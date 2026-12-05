@@ -31,9 +31,9 @@
 // uses one that does not only if its operator says so (--allow-unsandboxed).
 //
 // A component module exports a RunComponent, with engines, environments, tools,
-// or several: `export default defineRunComponent({ name, engines, environments })`. The host
-// refuses a component whose apiVersion differs from RUN_API_VERSION, or whose version of a
-// kind it brings differs from that kind's (RUN_KINDS, 0326). What runs on Node alone (finding
+// or several: `export default defineRunComponent({ name, engines, environments })`. Its
+// package's manifest requires each kind it brings at the version it was written for
+// (`kuraa.run.devices`, …, 0326, 0403), and the host refuses one it does not serve. What runs on Node alone (finding
 // a program, the workspace's files) is `@kuraa/run-kit/node`'s. Each kind is a module of its own too
 // (`@kuraa/run-kit/devices` and so on: 0326); this entry gives them all.
 export * from './base.js';

@@ -14,8 +14,6 @@ const sleep = (ms, signal) => new Promise((resolve) => {
 });
 
 export default {
-  apiVersion: 4,
-  kinds: { code: '1.0' },
   name: 'render-engine',
   engines: [{
     id: 'paper',

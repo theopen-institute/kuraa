@@ -7,7 +7,7 @@
 // Each feature has one context for as long as the page is open (FeatureContexts):
 // how features stand changing is read through it, never by making it anew, so a
 // panel, layout or view drawn stays drawn and a feature started stays started.
-import { FORMAT_API_MINOR, FORMAT_API_VERSION, isBlockRenderer, isFormat, type Format } from '@kuraa/editor-kit';
+import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa/editor-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
@@ -28,7 +28,12 @@ import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 import type { PopupMenu } from '@kuraa/feature-kit/platform';
-import { SPEND, type Budget, type Moment } from '@kuraa/feature-kit/client';
+import { POINTS as FEATURE_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa/feature-kit/client';
+
+/** The core's points this page offers (0403), the device's apart (the app says those): what a component's page half may require. */
+const PAGE_POINTS: { readonly [point: string]: PointVersion } = Object.fromEntries(
+  Object.entries({ ...FEATURE_POINTS, ...EDITOR_POINTS }).filter(([p]) => !p.startsWith('platform.')),
+);
 
 /** What the ⋯ menu's entries are given of the open document, as the menu opens (0094). */
 export interface OpenDocument {
@@ -175,7 +180,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const tried = new Set<string>();
   const clients = (): Record<string, ClientFeature> => ({ ...loaded.value, ...o.clients() });
   async function loadClients(at: HostApi): Promise<void> {
-    let list: { id: string; url: string }[];
+    let list: { id: string; url: string; requires?: { [point: string]: string } }[];
     try {
       list = await at.componentClients();
     } catch {
@@ -183,10 +188,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
     const add: Record<string, ClientFeature> = {};
     const formats: Format[] = [];
-    for (const { id, url } of list) {
+    for (const { id, url, requires } of list) {
       const href = new URL(url, at.baseUrl).href;
       if (tried.has(href)) continue;
       tried.add(href);
+      // The core's points its manifest requires that this page does not serve (0403: a page may be another version
+      // than its host, the app's showing a server's): its module not used, saying which.
+      const unserved = Object.entries(requires ?? {}).filter(([p, v]) => p in PAGE_POINTS && !serves(PAGE_POINTS[p]!, v));
+      if (unserved.length) {
+        console.warn(`[kuraa] the component ${id}'s page half was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_POINTS[p]}`).join(', ')}: not used`);
+        continue;
+      }
       if (new URL(href).origin !== location.origin) {
         console.warn(`[kuraa] the component ${id}'s client half is not loaded: it is from another host than this page`);
         continue;
@@ -200,11 +212,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
             // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
             addBlockRenderer(f, id);
           } else if (isFormat(f)) {
-            // A format's page half (its type, and its editor or view), where its version is one this page serves.
-            const minor = f.apiMinor ?? 0;
-            if (f.apiVersion === FORMAT_API_VERSION && minor <= FORMAT_API_MINOR) formats.push(f);
-            else console.warn(`[kuraa] the component ${id}'s format ${f.type.id} was written for version ${f.apiVersion}.${minor} of the format API; this page speaks ${FORMAT_API_VERSION}.${FORMAT_API_MINOR}: not used`);
-          } else if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.apiVersion === 'number') add[c.id] = c as ClientFeature;
+            // A format's page half (its type, and its editor or view).
+            formats.push(f);
+          } else if (c && typeof c === 'object' && typeof c.id === 'string') add[c.id] = c as ClientFeature;
           else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a client half (defineClientFeature), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
         }
       } catch (e) {

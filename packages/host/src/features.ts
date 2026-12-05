@@ -22,7 +22,7 @@ import { isUtf8 } from 'node:buffer';
 import { dirname, join, posix } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
@@ -165,20 +165,13 @@ const namesAre = { error: ': the names of files it writes are plain file names (
 const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}" is not a companion suffix (a dot, then letters, digits, dots and dashes).` };
 const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
-const minorIs = { error: ': its apiMinor is a whole number from 0.' };
 /** The core's points and the device's, which no feature provides (0403): checked as a component loads, and on the page. */
 const isCorePoint = (point: string) => point.startsWith('kuraa.') || point.startsWith('platform.');
 const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
 const servicesAre = { error: ': the services it provides are objects, each by a name under its own id (library.cite).' };
 const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
 export const FeatureShape = z.looseObject({
-  apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
-    error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}.`,
-  }),
-  // A minor newer than this host's: written for what this host does not have yet (0196).
-  apiMinor: z.number(minorIs).int(minorIs).min(0, minorIs).refine((v) => v <= FEATURE_API_MINOR, {
-    error: (iss) => ` was written for version ${versionText(FEATURE_API_VERSION, Number(iss.input))} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}: it needs a newer Kuraa.`,
-  }).optional(),
+  // The version it was written for is its manifest's (0403), checked as its package is loaded: nothing in it says one.
   id: z.string(idIs).regex(FEATURE_ID, idIs),
   names: z.array(z.string(namesAre).regex(/^(?!@)(?!\.\.?$)[^/]+$/, namesAre), namesAre).optional(),
   label: z.string({ error: ' needs a label.' }).min(1, { error: ' needs a label.' }),

@@ -5,7 +5,7 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, POINTS as FEATURE_POINTS, pointOwner, publisherOf, versionParts, type PointVersion } from '@kuraa/feature-kit';
+import { FEATURE_ID, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type PointVersion } from '@kuraa/feature-kit';
 import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
 import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
 
@@ -104,13 +104,8 @@ export type Manifest = z.infer<typeof manifestSchema>;
 export const broughtBy = (m: Pick<Manifest, 'brings'>): [BringsKind, string][] =>
   Object.entries(m.brings ?? {}).flatMap(([kind, list]) => (list ?? []).map((id): [BringsKind, string] => [kind as BringsKind, id]));
 
-/** Whether an offer of a point serves one asked for: the same major, a minor no older. */
-export function serves(offered: PointVersion, asked: string): boolean {
-  const at = VERSION.exec(asked);
-  if (!at) return false;
-  const o = versionParts(offered);
-  return Number(at[1]) === o.major && Number(at[2]) <= o.minor;
-}
+/** Whether an offer of a point serves one asked for: the kit's rule (0403). */
+export { serves };
 
 /** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa/…` may take an id of Kuraa's own). */
 export function manifestProblem(m: unknown, packageName: string | null): string | null {

@@ -50,6 +50,17 @@ export const POINTS = Object.freeze({
   'platform.wake': '1.0',
 } as const satisfies { readonly [id: string]: PointVersion });
 
+/**
+ * Whether an offer of a point serves one asked for (0403): the same major, a minor no older. One asked for that is not
+ * a version (`major.minor`) is served by none.
+ */
+export function serves(offered: PointVersion, asked: string): boolean {
+  const at = /^(\d+)\.(\d+)$/.exec(asked);
+  if (!at) return false;
+  const o = versionParts(offered);
+  return Number(at[1]) === o.major && Number(at[2]) <= o.minor;
+}
+
 /** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
 export function versionParts(version: PointVersion): { major: number; minor: number } {
   const at = /^(\d+)\.(\d+)$/.exec(version);

@@ -17,6 +17,7 @@
       "kuraa.feature": "4.3"
     },
     "uses": {
+      "kuraa.folder-text": "1.0",
       "files.rows": "1.0",
       "onetext.seams": "1.0"
     }

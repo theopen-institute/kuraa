@@ -12,7 +12,7 @@
 //                GET text?path=             a document as it is now (its room's, else its file's)
 //                POST split {path,title,text}  the new document a split makes, after the one split
 //                POST text {folder}         a folder given a text of its own, titled by its name
-import { defineFeature, orderFileOf, parseOrder, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, FOLDER_TEXT, orderFileOf, parseOrder, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { arranged, byShownName, draftNames } from '@kuraa/files/contract';
 import { pathForTitle } from '@kuraa/kernel';
 import { folderTextName, placeAfter } from './contract.js';
@@ -80,7 +80,7 @@ export const subdocumentsFeature = defineFeature({
   id: 'subdocuments',
   // Off by default (0371): turned on, a folder's index.md is shown as the folder.
   // A folder's own text (0147): its index.md, for every view through the core.
-  folderText: (_folder, names) => folderTextName(names),
+  contributes: [contribute(FOLDER_TEXT, { of: (_folder, names) => folderTextName(names) })],
   open(ctx) {
     // Its client halves know which folders have text: told again when files change.
     const changed = () => ctx.tell({ changed: true });

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineFeature, type FeatureContext, type HostFeature } from '@kuraa/feature-kit/host';
+import { COMPILE_FOLDER, contribute, defineFeature, NEW_DOCUMENT, type FeatureContext, type HostFeature } from '@kuraa/feature-kit/host';
+import { manifestOf } from './manifest-of.js';
 import { HostFeatures, type FeaturePort } from '../src/features.js';
 
 const ME = 'a'.repeat(64);
@@ -15,7 +16,7 @@ afterEach(() => {
   HostFeatures.closeMs = 10_000;
 });
 
-function setUp(features: HostFeature[]) {
+function setUp(features: HostFeature[], manifests: readonly unknown[] = []) {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-host-features-'));
   dirs.push(dir);
   mkdirSync(join(dir, '.kuraa'));
@@ -44,7 +45,7 @@ function setUp(features: HostFeature[]) {
     create: async () => ({ created: [], skipped: [] }),
     setHeader: async () => undefined,
   } as unknown as FeaturePort;
-  const host = new HostFeatures(port, features);
+  const host = new HostFeatures(port, features, manifests);
   /** What .kuraa/features.json says, then read again. */
   const say = async (entries: object) => {
     writeFileSync(join(dir, '.kuraa/features.json'), JSON.stringify(entries));
@@ -57,8 +58,10 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe('the host’s features', () => {
   it('ask the features in use in the order they are listed, however they were turned off and on', async () => {
-    const giving = (id: string) => defineFeature({ id, label: id, onByDefault: true, open: () => ({ newDocument: () => ({ 'document-id': id }), compileFolder: async () => id }) });
-    const { host, say } = setUp([giving('first'), giving('second')]);
+    // The core's own points (0417 §5), each contributed by a session, its manifest naming them.
+    const giving = (id: string) => defineFeature({ id, label: id, onByDefault: true, open: () => ({ contributes: [contribute(NEW_DOCUMENT, { fields: () => ({ 'document-id': id }) }), contribute(COMPILE_FOLDER, { compile: async () => id })] }) });
+    const uses = { 'kuraa.new-document': '1.0', 'kuraa.compile-folder': '1.0' };
+    const { host, say } = setUp([giving('first'), giving('second')], [manifestOf('first', { uses }), manifestOf('second', { uses })]);
     await say({});
     // Off and on again: opened after the other, and still asked first.
     await say({ first: { on: false } });

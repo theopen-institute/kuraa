@@ -14,7 +14,7 @@
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
-import { WORKSPACE_INDEX_SERVICE, defineFeature, type FeatureContext, type FeatureResponse, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, WORKSPACE_INDEX_SERVICE, type FeatureContext, type FeatureResponse, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa/kernel';
 import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -256,35 +256,41 @@ export const linksFeature = defineFeature({
 
     return {
       // Documents imported from other workspaces (0415): each one's banner. Nothing kept in step, nothing to unlink.
-      outsideLinks: {
-        statuses: async () => {
-          await ready;
-          await queue;
-          return [...imports].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, i]) => importView(path, i, ctx.me()));
-        },
-        sync: async () => undefined,
-        unlink: async () => false,
-      },
-      // A document made here is given its id as it is made (0182), in its first version: no change of anyone else's
-      // later. One that comes with an id of its own keeps it, unless a document here has it already (a copy).
-      newDocument(path, text) {
-        const type = ctx.typeOf(path);
-        if (!type?.header || ctx.belongsTo(path) !== null) return null;
-        const own = idInHeader(type.header.read(text));
-        // Its own kept, unless a document here has it already; not known yet as the host starts: looked at once it is.
-        if (own && !allRead) {
-          unsure.push({ path, id: own });
-          return null;
-        }
-        if (own && !(own in ids.lookup().ids)) return null;
-        return idFields(newDocumentId());
-      },
-      // Links to documents in a render (Preview, Export, Compile): to their sections of a book, else words alone.
-      renderLinks: async (of) => {
-        await ready;
-        await queue;
-        return resolvedLinks(of, lookup());
-      },
+      contributes: [
+        contribute(OUTSIDE_LINKS, {
+          statuses: async () => {
+            await ready;
+            await queue;
+            return [...imports].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, i]) => importView(path, i, ctx.me()));
+          },
+          sync: async () => undefined,
+          unlink: async () => false,
+        }),
+        // A document made here is given its id as it is made (0182), in its first version: no change of anyone else's
+        // later. One that comes with an id of its own keeps it, unless a document here has it already (a copy).
+        contribute(NEW_DOCUMENT, {
+          fields(path, text) {
+            const type = ctx.typeOf(path);
+            if (!type?.header || ctx.belongsTo(path) !== null) return null;
+            const own = idInHeader(type.header.read(text));
+            // Its own kept, unless a document here has it already; not known yet as the host starts: looked at once it is.
+            if (own && !allRead) {
+              unsure.push({ path, id: own });
+              return null;
+            }
+            if (own && !(own in ids.lookup().ids)) return null;
+            return idFields(newDocumentId());
+          },
+        }),
+        // Links to documents in a render (Preview, Export, Compile): to their sections of a book, else words alone.
+        contribute(RENDER_LINKS, {
+          resolve: async (of) => {
+            await ready;
+            await queue;
+            return resolvedLinks(of, lookup());
+          },
+        }),
+      ],
       routes: [
         {
           // A document's headings as it is now (any document: the [[…# list, before it is given an id), and what they were renamed from.

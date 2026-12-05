@@ -18,6 +18,9 @@
       "kuraa.feature": "4.19"
     },
     "uses": {
+      "kuraa.new-document": "1.0",
+      "kuraa.outside-links": "1.0",
+      "kuraa.render-links": "1.0",
       "kuraa.documents": "1.0",
       "platform.save": "1.0",
       "inspector.sections": "1.0",

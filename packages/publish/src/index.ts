@@ -6,9 +6,6 @@ import { defineFeature } from '@kuraa/feature-kit/host';
 
 export const publishFeature = defineFeature({
   id: 'publish',
-  label: 'Publish',
-  description: 'A document’s pages published for anyone with a link, served by the workspace’s servers.',
-  onByDefault: true,
 });
 
 // Its manifest's host module (0333): the feature, as a component from elsewhere gives one.

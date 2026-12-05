@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "cover",
     "label": "Header art",
+    "description": "A picture across the top of a document: one of yours, or a photo found on Unsplash.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

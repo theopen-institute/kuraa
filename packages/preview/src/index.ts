@@ -7,9 +7,6 @@ import { defineFeature } from '@kuraa/feature-kit/host';
 
 export const previewFeature = defineFeature({
   id: 'preview',
-  label: 'Preview',
-  description: 'The document rendered beside it, and saved as HTML, Word or PDF (⇧⌘R).',
-  onByDefault: true,
 });
 
 // Its manifest's host module (0333): the feature, as a component from elsewhere gives one.

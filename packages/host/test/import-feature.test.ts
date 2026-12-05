@@ -3,6 +3,7 @@
 // made into folders of the workspace in one commit each, converted by the
 // host's convert (pandoc.wasm), added by its create (new files only).
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,7 +46,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
     writeFileSync(join(dir, 'books', 'keep.md'), '# Keep\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [importFeature, annotationsFeature, commentsFeature], run: { engines: [], components: [pandocComponent] } });
+    running = await startHost({ dir, manifests: standardManifests, features: [importFeature, annotationsFeature, commentsFeature], run: { engines: [], components: [pandocComponent] } });
   });
   afterEach(async () => {
     await running.close().catch(() => undefined);

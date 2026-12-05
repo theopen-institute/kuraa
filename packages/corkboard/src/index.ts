@@ -68,9 +68,6 @@ export async function cards(ctx: FeatureContext, folder: string): Promise<{ docu
 
 export const corkboardFeature = defineFeature({
   id: 'corkboard',
-  label: 'Corkboard and outline',
-  description: 'A folder’s documents as index cards, or as an outline, in the file tree’s order: drag to arrange them, edit their synopses and statuses in place.',
-  onByDefault: true,
   open(ctx) {
     // Told again: a document saved (its synopsis, its words), files moved or brought in.
     const changed = () => ctx.tell({ changed: true });

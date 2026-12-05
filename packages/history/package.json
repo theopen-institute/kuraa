@@ -7,9 +7,9 @@
   "kuraa": {
     "id": "history",
     "label": "History",
-    "host": "./src/index.ts",
+    "description": "The open document’s versions, its saves grouped into editing sessions, and versions saved by name.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["history"]
     },
@@ -21,7 +21,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

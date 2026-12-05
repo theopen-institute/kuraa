@@ -217,7 +217,11 @@ describe('components named by package', () => {
     // What it brings, by kind: the point each is brought under required, the half that brings it named.
     expect(manifestProblem({ id: 'acme.cloud', host: './h.js', requires: FEATURE }, null)).toMatch(/names a module \("host" or "page"\) but not what it brings/);
     expect(manifestProblem({ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] } }, null)).toMatch(/brings features but does not require "kuraa\.feature"/);
-    expect(manifestProblem({ id: 'acme.cloud', page: './p.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, null)).toMatch(/brings features \("acme\.cloud"\), which its host half brings, but names no "host" module/);
+    // A feature with a page half alone (0417 §4), known by its manifest; with neither half, nothing brings it.
+    expect(manifestProblem({ id: 'acme.cloud', page: './p.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.cloud', theme: './t.json', brings: { features: ['acme.cloud'] }, requires: { ...FEATURE, 'kuraa.theme': POINTS['kuraa.theme'] } }, null)).toMatch(/brings features \("acme\.cloud"\) but names no "host" or "page" module/);
+    // What people see of a feature, said only with one.
+    expect(manifestProblem({ id: 'acme.cloud', theme: './t.json', onByDefault: true, requires: { 'kuraa.theme': POINTS['kuraa.theme'] } }, null)).toMatch(/says what a feature does/);
     expect(manifestProblem({ id: 'acme.cloud', host: './h.js', brings: { gadgets: ['acme.x'] }, requires: FEATURE }, null)).toMatch(/"brings" names what it brings, by kind/);
     // A feature's own file types come with the feature contract.
     expect(manifestProblem({ id: 'acme.notes', host: './h.js', brings: { features: ['acme.notes'], formats: ['acme.note'] }, requires: FEATURE }, null)).toBeNull();

@@ -5,9 +5,10 @@
   "type": "module",
   "kuraa": {
     "id": "theme-editor",
-    "host": "./src/index.ts",
+    "label": "Theme editor",
+    "description": "Make a theme of your own, or change one, in Settings › You › Theme: its colours, light and dark, its fonts, and a document’s text size, line spacing and width, the app shown in it as you go. Saved for you alone, or as a file to give to others.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["theme-editor"]
     },
@@ -20,7 +21,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

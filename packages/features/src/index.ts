@@ -1,7 +1,9 @@
 // The features that ship with Kuraa (docs/decisions/0082-annotations.md): their
 // host halves, for the programs that start a host (the host's command line, the
 // desktop app, `pnpm dev`) to pass it, as @kuraa/run-components is for run
-// components. The host itself imports none. Their client halves are in
+// components, with their manifests. The host itself imports none. A feature whose
+// work is all in the page has no host half (0417 §4: the file tree, find, the
+// sidebar…): the host knows it by its manifest alone. Their client halves are in
 // ./client, for the shells to pass the client.
 //
 //   @kuraa/sidebar       navigation down the left (0087; on by default)
@@ -45,21 +47,11 @@ import { annotationsFeature } from '@kuraa/annotations';
 import { commentsFeature } from '@kuraa/comments';
 import { codingFeature } from '@kuraa/coding';
 import { codeFeature } from '@kuraa/code';
-import { filesFeature } from '@kuraa/files';
 import { compileFeature } from '@kuraa/compile';
-import { compositionFeature } from '@kuraa/composition';
 import { importFeature } from '@kuraa/import';
 import { notionImportFeature } from '@kuraa/import-notion';
 import { obsidianImportFeature } from '@kuraa/import-obsidian';
-import { themeEditorFeature } from '@kuraa/theme-editor';
-import { sidebarFeature } from '@kuraa/sidebar';
 import { outlineFeature } from '@kuraa/outline';
-import { findFeature } from '@kuraa/find';
-import { historyFeature } from '@kuraa/history';
-import { menuBarFeature } from '@kuraa/menu-bar';
-import { popupMenusFeature } from '@kuraa/popup-menus';
-import { hapticsFeature } from '@kuraa/haptics';
-import { notificationsFeature } from '@kuraa/notifications';
 import { publishFeature } from '@kuraa/publish';
 import { previewFeature } from '@kuraa/preview';
 import { searchFeature } from '@kuraa/search';
@@ -71,14 +63,13 @@ import { corkboardFeature } from '@kuraa/corkboard';
 import { setsFeature } from '@kuraa/sets';
 import { subdocumentsFeature } from '@kuraa/subdocuments';
 import { templatesFeature } from '@kuraa/templates';
-import { oneTextFeature } from '@kuraa/onetext';
 import { libraryFeature } from '@kuraa/library';
 import { linksFeature } from '@kuraa/links';
 import { devicesFeature } from '@kuraa/devices';
 import { readAloudFeature } from '@kuraa/read-aloud';
 import { coverFeature } from '@kuraa/cover';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, findFeature, historyFeature, publishFeature, menuBarFeature, popupMenusFeature, hapticsFeature, notificationsFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature, readAloudFeature, coverFeature];
+export const standardFeatures: HostFeature[] = [compileFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature];
 
 // Their manifests (0403), apart: JSON alone, for the host to know Kuraa's own without loading their code.
 export { standardManifests } from './manifests.js';

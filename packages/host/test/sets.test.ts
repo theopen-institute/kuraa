@@ -6,6 +6,7 @@
 // and a set made an ordinary folder again, every document's fields as they were.
 import WebSocket from 'ws';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,7 +40,7 @@ describe('document sets', () => {
     writeFileSync(join(dir, 'todo/list.csv'), 'a,b\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, features: [setsFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [setsFeature] });
   });
 
   afterEach(async () => {

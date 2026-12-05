@@ -45,7 +45,7 @@ implement it?"* And, offered this record and 0417 reworked on it first: *"yes, l
 
 Each contract so far has grown from its first use. The result:
 
-- **A feature reaches into everything.** It has one point at 4.21, a page context of 49 members, and 13 host halves
+- **A feature reaches into everything.** It has one point at 4.21, a page context of 49 members, and 11 host halves
   that are only a name (0417's census).
 - **The sidebar is a component, but the views in it plug into the core.**
 - **The editor is the core's,** and so is everything around it.

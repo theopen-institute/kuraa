@@ -6,9 +6,9 @@
   "kuraa": {
     "id": "composition",
     "label": "Composition mode",
-    "host": "./src/index.ts",
+    "description": "The page alone, full screen, with typewriter scrolling and the words at its foot: ⌥⌘P, or the document’s ⋯ menu.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["composition"]
     },
@@ -17,7 +17,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

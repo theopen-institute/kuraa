@@ -35,9 +35,6 @@ const NO_KEY: FeatureResponse = { status: 409, body: { message: 'Searching Unspl
 
 export const coverFeature = defineFeature({
   id: 'cover',
-  label: 'Header art',
-  description: 'A picture across the top of a document: one of yours, or a photo found on Unsplash.',
-  onByDefault: true,
   person(ctx) {
     return {
       routes: [

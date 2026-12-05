@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "devices",
     "label": "Devices",
+    "description": "Your paired devices (a reMarkable), in the sidebar: what was sent there and the marks made on it, notebooks to bring in, and its whole library to browse.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

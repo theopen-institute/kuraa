@@ -7,9 +7,9 @@
   "kuraa": {
     "id": "notifications",
     "label": "System notifications",
-    "host": "./src/index.ts",
+    "description": "Tells you what happened while Kuraa was not in front, in the system’s notifications: comments on your documents, long renders done, sync trouble that lasts, an update ready.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["notifications"]
     },
@@ -21,7 +21,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

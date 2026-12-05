@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "import-obsidian",
     "label": "Obsidian import",
+    "description": "An Obsidian vault (or any folder of Markdown notes) made into a folder: its notes documents, their [[links]] and embeds kept as Kuraa’s links and images. Import… on a folder’s menu.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

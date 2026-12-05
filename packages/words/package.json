@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "words",
     "label": "Word counts",
+    "description": "The open document’s words as you type, against a target for it, and the words you have written today, against a target of your own.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

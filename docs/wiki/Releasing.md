@@ -18,11 +18,18 @@ pushed until its fix is; one that passed all three already needs no candidate.
 `pnpm release 0.2.0` then releases the candidate's tip, once all three passed on it; with no candidate, the
 newest commit of origin's `main` they passed on since the last release (`--at` names another; `--untested`
 takes it as it is, a flaky browser test, say). It makes a commit on top of it that sets the app's version
-(`apps/tauri/package.json`) and nothing else, tags it `v0.2.0`, and pushes the two alone, to
+(`apps/tauri/package.json`) and the kits' (below) and nothing else, tags it `v0.2.0`, and pushes the two alone, to
 `candidate/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
 next. Tauri and Browsers skip that commit (`scripts/version-only.mjs`): its parent passed them. The
 candidate branch here is moved to it (or made at it, in its worktree), and `merge-to-main` there brings the
 version, and any fix, into `main`.
+
+The kits' packages (`@kuraa/feature-kit`, `editor-kit`, `run-kit`) are versioned by their tables of points
+([0403](../decisions/0403-one-manifest-versioned-points.md), step 7): a kit whose points changed since the last
+release takes its next minor, and its next major where a point's major went up or a point went. `node
+scripts/kit-versions.mjs` says what each would be released at. A major is refused until the repository's peer
+ranges of the kit take it: set them, and the kit's version, on the candidate. text-type, feature-ui and
+component-test carry no point and are versioned by hand. Nothing is published to npm yet.
 
 Its notes are written first ([0261](../decisions/0261-release-notes-written-before-releasing.md)). The
 first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning

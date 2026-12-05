@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: decided by the owner (2026-12-05). Steps 1 to 6 built.** The first of the majors the
+**Status: decided by the owner (2026-12-05). Built (steps 1 to 7).** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -309,6 +309,16 @@ repository change with publishing, its own step.
    (`kuraa.run.devices` 1.1, now in its `uses`); and the component template (`notify`, 4.3). Each manifest now says
    what its code uses. Not seen: a .vue file's template, and a service asked for by a name its type does not know.
 7. **Package versions from the tables**, set by `pnpm release`; nothing published yet.
+
+   *Built:* `scripts/kit-versions.mjs` compares each kit's table (`POINTS`) at the last release's tag with the commit
+   released: a point's major up, or a point gone, gives the kit's next major; a point added or a minor up, its next
+   minor; else it stays. From the kit's version at that release, or its version now where that is newer (a major set
+   by hand). `pnpm release` puts them in the release commit beside the app's version, saying which moved and why, and
+   refuses a major while the repository's peer ranges of the kit (its packages', the templates') do not take it;
+   `version-only.mjs` takes a commit of those versions alone for a release commit still, so CI skips it as before.
+   The first release after this gives each kit its next minor (v0.23.1 has no tables): feature-kit 4.1.0, editor-kit
+   3.1.0, run-kit 4.1.0. text-type, feature-ui and component-test carry no point, versioned by hand. Nothing is
+   published: that is with feature 5.0.
 
 `may` is named here and recorded from step 2, but checked for every write in feature 5.0, whose contexts are split by
 what they may do.

@@ -37,9 +37,9 @@ const KIT_OF: { [point: string]: string } = Object.fromEntries([
 ].filter(([p]) => !['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p!)));
 
 /**
- * The points whose major is their kit's package's today, so a peer range of another major is not of the point. The
- * others (a run kind's, the platform's services, the block renderer's) are versioned apart from their kit until the
- * kits' versions are made from their tables (0403, step 7).
+ * The points whose major is their kit's package's, so a peer range of another major is not of the point. The others (a
+ * run kind's, the platform's services, the block renderer's) have majors of their own; their kit's major goes up with
+ * any of theirs (scripts/kit-versions.mjs, 0403 step 7), so a peer range names a kit that has them, not their major.
  */
 const KIT_MAJOR = new Set(['kuraa.feature', 'kuraa.format']);
 

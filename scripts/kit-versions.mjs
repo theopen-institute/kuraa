@@ -1,0 +1,116 @@
+// The kits' package versions, from their tables of points (0403, step 7): what pnpm release sets them to in the release
+// commit, beside the app's version. A kit is types and pure helpers; at run time the host's and the page's copy is
+// always the one used, so its version is only for its authors, and says which points it describes:
+//
+//   - a point's major gone up since the last release, or a point gone: the kit's next major;
+//   - else a point added, or a point's minor gone up: its next minor;
+//   - else as it was.
+//
+// From the version the kit had at the last release (or has now, where that is newer: set by hand, with its peer
+// ranges, for a major). Where the last release has no table (before 0403), each kit takes its next minor.
+// text-type, feature-ui and component-test carry no point: versioned on their own, by hand.
+//
+//   node scripts/kit-versions.mjs [<since> [<at>]]   what each kit would be released at: since the newest version tag
+//                                                    (or <since>), at HEAD (or <at>)
+import { execFileSync } from 'node:child_process';
+import console from 'node:console';
+import { existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import process from 'node:process';
+import semver from 'semver';
+
+const ROOT = resolve(import.meta.dirname, '..');
+
+/** Each kit's package, and the file its table of points (`POINTS`) is in. */
+export const KITS = [
+  { name: '@kuraa/feature-kit', pkg: 'packages/feature-kit/package.json', table: 'packages/feature-kit/src/points.ts' },
+  { name: '@kuraa/editor-kit', pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' },
+  { name: '@kuraa/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
+];
+
+/** A table of points as its source writes it (`'kuraa.feature': '4.18',` in `export const POINTS = Object.freeze({ … })`). */
+export function parsePoints(source) {
+  const block = /export const POINTS = Object\.freeze\(\{([\s\S]*?)\}\s*as const/.exec(source)?.[1];
+  if (!block) return null;
+  return Object.fromEntries([...block.matchAll(/^\s*'([^']+)':\s*'(\d+)\.(\d+)',/gm)].map((m) => [m[1], { major: Number(m[2]), minor: Number(m[3]) }]));
+}
+
+/** How a kit's points changed from one table to another: 'major', 'minor' or null; and what changed, in words. */
+export function pointsChange(before, after) {
+  if (!before) return { change: 'minor', why: ['no table of points at the last release'] };
+  const why = [];
+  let change = null;
+  for (const [id, was] of Object.entries(before)) {
+    const now = after[id];
+    if (!now) {
+      why.push(`${id} gone`);
+      change = 'major';
+    } else if (now.major > was.major) {
+      why.push(`${id} ${was.major}.${was.minor} → ${now.major}.${now.minor}`);
+      change = 'major';
+    } else if (now.major === was.major && now.minor > was.minor) {
+      why.push(`${id} ${was.major}.${was.minor} → ${now.major}.${now.minor}`);
+      change ??= 'minor';
+    }
+  }
+  for (const [id, now] of Object.entries(after)) {
+    if (!before[id]) {
+      why.push(`${id} ${now.major}.${now.minor} added`);
+      change ??= 'minor';
+    }
+  }
+  return { change, why };
+}
+
+/**
+ * Each kit's version to release at: `from` (its package's now), `to`, and why. `read(rev, path)` gives a file at a
+ * revision, or null where it is not there; `since` is the last release's tag (null: none). A kit not there is passed over.
+ */
+export function kitVersions(read, since, at) {
+  return KITS.filter((kit) => read(at, kit.pkg) !== null).map((kit) => {
+    const now = JSON.parse(read(at, kit.pkg)).version;
+    const thenText = since ? read(since, kit.pkg) : null;
+    const then = thenText ? JSON.parse(thenText).version : now;
+    const before = since ? parsePoints(read(since, kit.table) ?? '') : null;
+    const after = parsePoints(read(at, kit.table) ?? '');
+    if (!after) throw new Error(`${kit.table} at ${at} has no table of points (export const POINTS = Object.freeze({ … }))`);
+    const { change, why } = since ? pointsChange(before, after) : { change: null, why: [] };
+    const bumped = change ? semver.inc(then, change) : then;
+    const to = semver.gt(now, bumped) ? now : bumped;
+    return { ...kit, from: now, to, why };
+  });
+}
+
+/**
+ * The repository's peer ranges of a kit that do not take the version it is to be released at (a major): its packages'
+ * and the templates', each as `<file>: "<range>"`.
+ */
+export function rangesNotTaking(read, at, kit, version) {
+  const files = ['packages', 'templates'].filter((top) => existsSync(join(ROOT, top))).flatMap((top) => readdirSync(join(ROOT, top), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${top}/${d.name}/package.json`));
+  return files.flatMap((file) => {
+    const text = read(at, file);
+    const range = text ? JSON.parse(text).peerDependencies?.[kit] : undefined;
+    return range && !semver.satisfies(version, range) ? [`${file}: "${range}"`] : [];
+  });
+}
+
+/** A package.json with its version set, as it is written otherwise. */
+export const withVersion = (text, version) => text.replace(/("version":\s*")[^"]+(")/, `$1${version}$2`);
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const read = (rev, path) => {
+    try {
+      return git('show', `${rev}:${path}`);
+    } catch {
+      return null;
+    }
+  };
+  const [givenSince, givenAt = 'HEAD'] = process.argv.slice(2);
+  const tags = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter((t) => semver.valid(t.slice(1)));
+  const since = givenSince ?? tags[0] ?? null;
+  for (const k of kitVersions(read, since, givenAt)) {
+    console.log(`${k.name}: ${k.from === k.to ? `${k.to}, as it is` : `${k.from} → ${k.to}`}${k.why.length ? ` (since ${since}: ${k.why.join(', ')})` : ''}`);
+    for (const r of rangesNotTaking(read, givenAt, k.name, k.to)) console.log(`  a peer range not taking ${k.to}: ${r}`);
+  }
+}

@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 const SCRIPT = resolve(import.meta.dirname, '../../../scripts/release.mjs');
 const VERSION_ONLY = resolve(import.meta.dirname, '../../../scripts/version-only.mjs');
 const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../scripts/release-notes.mjs');
+const KITS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/kit-versions.mjs');
 const PINS_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/pins.mjs');
 const PATCH = 'diff --git a/src/lib.rs b/src/lib.rs\n';
 const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
@@ -42,6 +43,7 @@ function repository(): { dir: string; origin: string; other: string } {
   mkdirSync(join(dir, 'packages/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
   cpSync(NOTES_SCRIPT, join(dir, 'scripts/release-notes.mjs'));
+  cpSync(KITS_SCRIPT, join(dir, 'scripts/kit-versions.mjs'));
   // libgit2 pinned for its es-git.patch, every platform (0408).
   mkdirSync(join(dir, 'packages/git-native/build'), { recursive: true });
   cpSync(PINS_SCRIPT, join(dir, 'packages/git-native/build/pins.mjs'));
@@ -116,6 +118,47 @@ describe('pnpm release', () => {
     // What Tauri and Browsers skip there: the release commit; not the commit it was made on.
     expect(versionOnly(tree)).toBe(0);
     expect(versionOnly(dir)).toBe(1);
+  });
+
+  it('sets the kits’ versions from their tables of points since the last release, in the release commit (0403, step 7)', async () => {
+    const { dir, origin } = repository();
+    const table = (points: string) => `export const POINTS = Object.freeze({\n${points}\n} as const satisfies { readonly [id: string]: string });\n`;
+    mkdirSync(join(dir, 'packages/feature-kit/src'), { recursive: true });
+    mkdirSync(join(dir, 'packages/editor-kit/src'), { recursive: true });
+    writeFileSync(join(dir, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa/feature-kit', version: '4.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.17',\n  'platform.notify': '1.0',"));
+    writeFileSync(join(dir, 'packages/editor-kit/package.json'), `${JSON.stringify({ name: '@kuraa/editor-kit', version: '3.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'packages/editor-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
+    commit(dir, 'Kits', true);
+    git(dir, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
+    git(dir, 'push', '-q', 'origin', 'v0.1.0');
+    // feature-kit's points move a minor; editor-kit's stay.
+    writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',\n  'platform.notify': '1.1',"));
+    const tested = commit(dir, 'Points', true);
+    const r = await release(dir, '0.2.0');
+    expect(r.said).toContain("@kuraa/feature-kit's 4.0.0 → 4.1.0 (kuraa.feature 4.17 → 4.18, platform.notify 1.0 → 1.1)");
+    expect(r.status).toBe(0);
+    const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
+    expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'packages/feature-kit/package.json']);
+    expect((JSON.parse(git(origin, 'show', `${released}:packages/feature-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
+    // Still a commit of versions alone, which Tauri and Browsers skip.
+    expect(versionOnly(join(dir, '.claude/worktrees/candidate-v0.2.0'))).toBe(0);
+
+    // A point's new major is the kit's: refused while the repository's peer ranges of it do not take it.
+    const { dir: next } = repository();
+    mkdirSync(join(next, 'packages/feature-kit/src'), { recursive: true });
+    mkdirSync(join(next, 'packages/acme'), { recursive: true });
+    writeFileSync(join(next, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa/feature-kit', version: '4.1.0' }, null, 2)}\n`);
+    writeFileSync(join(next, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',"));
+    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa/feature-kit': '^4.0.0' } }, null, 2)}\n`);
+    commit(next, 'Kits', true);
+    git(next, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
+    git(next, 'push', '-q', 'origin', 'v0.1.0');
+    writeFileSync(join(next, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '5.0',"));
+    commit(next, 'Feature 5', true);
+    const refused = await release(next, '0.2.0');
+    expect(refused.status).not.toBe(0);
+    expect(refused.said).toContain('@kuraa/feature-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
   });
 
   it('leaves out what was merged after the commit released', async () => {

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bibliographyEntries, keyOfName, libraryFeature, readSources, writeSources, SOURCES } from '@kuraa/library';
 import { startHost, type RunningHost } from '../src/index.js';
+import { standardManifests } from '@kuraa/features';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org' };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -55,7 +56,7 @@ describe('the Library’s routes', () => {
     for (const f of ['sources/smith2020.pdf', 'sources/scan-0042.pdf']) writeFileSync(join(dir, f), '%PDF-1.4\n%%EOF\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [libraryFeature] });
+    running = await startHost({ manifests: standardManifests, dir, features: [libraryFeature] });
   });
   afterEach(async () => {
     await running.close().catch(() => undefined);

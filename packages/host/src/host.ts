@@ -174,6 +174,12 @@ export interface HostOptions {
    */
   features?: HostFeature[];
   /**
+   * The manifests of the components that bring them (0403: Kuraa's own as @kuraa/features gives them,
+   * `standardManifests`; those named or in the Components folder as they are loaded): what each feature requires, uses,
+   * provides and may do. A feature no manifest brings is given nothing a manifest would name.
+   */
+  manifests?: readonly unknown[];
+  /**
    * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
    */
@@ -498,7 +504,7 @@ export class Host {
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
-    this.features = new HostFeatures(this.featurePort(), options.features);
+    this.features = new HostFeatures(this.featurePort(), options.features, options.manifests);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);

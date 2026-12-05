@@ -202,8 +202,8 @@ describe('components named by package', () => {
     // 1.4), a document's marks shown (0274 step 7, 1.5) or TTF and OTF fonts (step 8, 1.6); one for a theme format still
     // to come is refused.
     expect(manifestProblem(theme('1.1'), null)).toBeNull();
-    expect(manifestProblem(theme('1.6'), null)).toBeNull();
-    expect(manifestProblem(theme('1.7'), null)).toMatch(/it needs a newer Kuraa/);
+    expect(manifestProblem(theme('1.7'), null)).toBeNull();
+    expect(manifestProblem(theme('1.8'), null)).toMatch(/it needs a newer Kuraa/);
     // Points: the same major, a minor no newer than this host's.
     const devices = { id: 'acme.pad', host: './host.js', brings: { devices: ['acme.pad'] } };
     expect(manifestProblem({ ...devices, requires: { 'kuraa.run.devices': '1.0' } }, null)).toBeNull();

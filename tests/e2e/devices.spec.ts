@@ -16,7 +16,7 @@ import { createPerson } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/keys.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../../packages/host/src/peers/records.js';
 import { openSettings } from './settings.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];
@@ -50,13 +50,13 @@ test('people on two devices edit one document; a member made owner renames their
   const boPerson = await createPerson('Bo', join(keys, 'bo', 'person.json'));
   const asAda = { ...peers, person: adaPerson, signing: await keptKey(join(keys, 'ada', 'signing.json')) };
   const asBo = { ...peers, person: boPerson, signing: await keptKey(join(keys, 'bo', 'signing.json')) };
-  const a = await startHost({ features: standardFeatures, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: asAda, invites: { peers: asAda } });
+  const a = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: asAda, invites: { peers: asAda } });
   const dirB = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-dev-b-')), 'notes');
   // Invited as a member (as links do, unless they say admin).
   await joinWorkspace({ dir: dirB, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'laptop', bootstrap: peers.bootstrap, timeoutMs: 20_000, person: boPerson, signing: asBo.signing });
   git(dirB, 'config', 'user.name', 'Bo');
   git(dirB, 'config', 'user.email', 'bo@example.org');
-  const b = await startHost({ features: standardFeatures, dir: dirB, staticDir: STATIC, timings: TIMINGS, peers: asBo, invites: { peers: asBo } });
+  const b = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirB, staticDir: STATIC, timings: TIMINGS, peers: asBo, invites: { peers: asBo } });
   try {
     const open = async (h: typeof a, name: string) => {
       const page = await (await ownContext(browser)).newPage();
@@ -200,10 +200,10 @@ test('a member leaves the workspace from its settings: taken out, everyone told;
   const boPerson = await createPerson('Bo', join(keys, 'bo', 'person.json'));
   const asAda = { ...peers, person: adaPerson, signing: await keptKey(join(keys, 'ada', 'signing.json')) };
   const asBo = { ...peers, person: boPerson, signing: await keptKey(join(keys, 'bo', 'signing.json')) };
-  const a = await startHost({ features: standardFeatures, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: asAda, invites: { peers: asAda } });
+  const a = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: asAda, invites: { peers: asAda } });
   const dirB = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-leave-b-')), 'notes');
   await joinWorkspace({ dir: dirB, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'laptop', bootstrap: peers.bootstrap, timeoutMs: 20_000, person: boPerson, signing: asBo.signing });
-  const b = await startHost({ features: standardFeatures, dir: dirB, staticDir: STATIC, timings: TIMINGS, peers: asBo, invites: { peers: asBo } });
+  const b = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirB, staticDir: STATIC, timings: TIMINGS, peers: asBo, invites: { peers: asBo } });
   try {
     const open = async (h: typeof a, name: string) => {
       const page = await (await ownContext(browser)).newPage();

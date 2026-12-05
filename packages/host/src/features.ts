@@ -26,12 +26,13 @@ import {
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
-import { SPEND, type Budget, type Notice } from '@kuraa/feature-kit';
+import { SPEND, versionParts, type Budget, type FeaturePoints, type Notice, type PointVersion } from '@kuraa/feature-kit';
 import type { MemoryLevel } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
+import { manifestSchema, serves } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { CORE_FORMAT, FORMAT_FILE, FORMAT_NAME } from './workspaceFormat.js';
@@ -166,6 +167,8 @@ const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
 const minorIs = { error: ': its apiMinor is a whole number from 0.' };
 const requiresIs = { error: ": what it requires is a list of other features' ids." };
+/** The core's points and the device's, which no feature provides (0403): checked as a component loads, and on the page. */
+const isCorePoint = (point: string) => point.startsWith('kuraa.') || point.startsWith('platform.');
 const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
 const usesIs = { error: ': the services it uses are a list of names (lowercase words joined by dots or dashes: references, library.cite).' };
 const servicesAre = { error: ': the services it provides are objects, each by a name under its own id (library.cite).' };
@@ -342,14 +345,56 @@ export class HostFeatures {
   /** Told when the features on change, so contributions to their points may have (0146): by feature. */
   private readonly contributionListeners = new Map<string, Set<() => void>>();
 
+  /** Each feature's points, from the manifest of the component that brings it (0403); none where it has none. */
+  private readonly points = new Map<string, FeaturePoints>();
+
   constructor(
     private readonly port: FeaturePort,
     features: HostFeature[] = [],
+    manifests: readonly unknown[] = [],
   ) {
     for (const f of checkFeatures(features)) this.loaded.set(f.id, f);
-    for (const f of this.loaded.values()) {
-      for (const r of f.requires ?? []) if (!this.loaded.has(r)) port.log(`${f.id} requires the feature "${r}", which is not loaded: it stays off`);
+    for (const m of manifests) {
+      const parsed = manifestSchema.safeParse(m);
+      if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
+      const v = parsed.data;
+      for (const id of v.brings?.features ?? []) this.points.set(id, { requires: { ...v.requires }, uses: { ...v.uses }, provides: { ...v.provides }, may: [...(v.may ?? [])] });
     }
+    for (const f of this.loaded.values()) {
+      for (const [point, version] of Object.entries(this.pointsOf(f.id).requires)) {
+        if (isCorePoint(point)) continue;
+        if (!this.providersOf(point, version).length) port.log(`${f.id} requires ${point} ${version}, which no feature here provides: it stays off`);
+      }
+    }
+    const loop = requiresLoop([...this.loaded.keys()].map((id) => ({ id, requires: this.requiredFeatures(id) })));
+    if (loop) throw new Error(`Features that require each other can never be on: ${loop.join(' requires ')}.`);
+  }
+
+  /** The features loaded that provide a point at a version serving the one asked (0403: the same major, a minor no older). */
+  private providersOf(point: string, version: string): string[] {
+    return [...this.loaded.keys()].filter((id) => {
+      const offered = this.points.get(id)?.provides[point];
+      return offered !== undefined && serves(offered as PointVersion, version);
+    });
+  }
+
+  /**
+   * The features a feature is nothing without (0146, as 0403 says it): for each point of a component's it requires,
+   * the first loaded that provides it. One provided by none here: a feature that is never on ('').
+   */
+  private requiredFeatures(id: string): string[] {
+    return Object.entries(this.pointsOf(id).requires)
+      .filter(([point]) => !isCorePoint(point))
+      .flatMap(([point, version]) => {
+        const by = this.providersOf(point, version);
+        return by.length ? by.filter((x) => x !== id).slice(0, 1) : [''];
+      });
+  }
+
+  /** Whether a feature's manifest names a point as one it requires, uses or provides (0403). */
+  private names(id: string, point: string): boolean {
+    const p = this.pointsOf(id);
+    return point in p.requires || point in p.uses || point in p.provides;
   }
 
   /** Every loaded feature's file types (registered on or off: merging must not depend on it). */
@@ -461,7 +506,7 @@ export class HostFeatures {
 
   /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
   isOn(id: string): boolean {
-    return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.loaded.get(x)?.requires);
+    return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.requiredFeatures(x));
   }
 
   /** The workspace has it on: its entry says so, or says nothing of a feature on by default (0087). */
@@ -630,10 +675,16 @@ export class HostFeatures {
       mayChange,
       companions: f.companions ?? [],
       me: this.me,
-      requires: f.requires ?? [],
+      requires: this.requiredFeatures(f.id),
       provides: (f.provides ?? []).map(pointKey),
       contributes: (f.contributes ?? []).map((c) => pointKey(c.point)),
+      points: this.pointsOf(f.id),
     }));
+  }
+
+  /** A feature's points, as its component's manifest names them (0403): none where the host has no manifest for it. */
+  pointsOf(id: string): FeaturePoints {
+    return this.points.get(id) ?? { requires: {}, uses: {}, provides: {}, may: [] };
   }
 
   // ---------------------------------------------------------------------------
@@ -1057,14 +1108,21 @@ export class HostFeatures {
       notice: (n) => this.port.notice?.(n),
       // Its own points' contributions, from the features on (0146), each guarded.
       // One made from its component's own context (contributeOpened): once for as long as that is open here.
-      contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {
+      // Only where its manifest provides the point, its major the token's, and from those whose manifests name it (0403).
+      contributions: (point) => {
+        const own = this.pointsOf(f.id).provides[point.id];
+        if (own === undefined || versionParts(own as PointVersion).major !== point.version) {
+          throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
+        }
+        return contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)), (from, e) => {
         this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
       }, (from, make) => {
         const o = this.open.get(from);
         if (!o?.ctx) return undefined;
         if (!o.made.has(make)) o.made.set(make, make(o.ctx as never));
         return o.made.get(make);
-      }),
+      });
+      },
       onContributions: (fn) => {
         const set = this.contributionListeners.get(f.id) ?? new Set();
         set.add(fn);
@@ -1072,19 +1130,23 @@ export class HostFeatures {
         return () => set.delete(fn);
       },
       folderText: (folder, names) => this.folderText(folder, names),
-      // Services (0196 §5, step 10): only those it says it uses; the core's, else a feature's on that provides it.
+      // Services (0196 §5, step 10): only those its manifest names (0403), each a point: the core's (`kuraa.runs`), else
+      // a feature's on that provides it at a version serving the one named (`library.references`).
       service: <T extends object>(name: string): T | null => {
-        if (!(f.uses ?? []).includes(name)) throw new Error(`The feature ${f.id} uses the service ${name} without saying so (uses: ['${name}']).`);
+        const point = name.includes('.') ? name : `kuraa.${name}`;
+        const p = this.pointsOf(f.id);
+        const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
+        if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
         const core = this.port.coreService(name);
         if (core !== undefined) return core as T | null;
-        for (const x of this.loaded.values()) {
-          const s = x.services?.[name];
-          if (s && this.isOn(x.id)) return s as T;
+        for (const x of this.providersOf(point, asked)) {
+          const s = this.loaded.get(x)!.services?.[name];
+          if (s && this.isOn(x)) return s as T;
         }
         return null;
       },
       edit: async (path, change, o) => {
-        if (!(f.uses ?? []).includes('workspace.edit')) throw new Error(`The feature ${f.id} changes ${path} without saying it changes the workspace's files (uses: ['workspace.edit']).`);
+        if (!this.pointsOf(f.id).may.includes('workspace.edit')) throw new Error(`The feature ${f.id} changes ${path} without its manifest saying it may change the workspace's files ("may": ["workspace.edit"]).`);
         if (/^\.git(\/|$)/.test(path)) throw new HttpError(403, `${f.label} may not change ${path}`);
         return this.port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });
       },

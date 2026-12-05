@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type Device, type DeviceHighlight, type DeviceInk, type PdfMarkWrite, type ReferenceItem, type ReferenceSource, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { showView } from './sidebar.js';
 
 const PDF = new Uint8Array(readFileSync(new URL('../../packages/host/test/fixtures/field-note.pdf', import.meta.url)));
@@ -143,7 +143,7 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    features: standardFeatures,
+    features: standardFeatures, manifests: standardManifests,
     run: { engines: [], components: [defineRunComponent({ name: 'test-pdf-links', references: [source], devices: [device] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-pdf-links-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },

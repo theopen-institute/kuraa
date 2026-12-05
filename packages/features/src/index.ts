@@ -77,3 +77,6 @@ import { devicesFeature } from '@kuraa/devices';
 import { readAloudFeature } from '@kuraa/read-aloud';
 
 export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, findFeature, historyFeature, publishFeature, menuBarFeature, popupMenusFeature, hapticsFeature, notificationsFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature, readAloudFeature];
+
+// Their manifests (0403), apart: JSON alone, for the host to know Kuraa's own without loading their code.
+export { standardManifests } from './manifests.js';

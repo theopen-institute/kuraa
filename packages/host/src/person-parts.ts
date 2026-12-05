@@ -32,7 +32,10 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
   const seat = !host.options.managePerson;
   return {
     service: <T extends object>(name: string): T | null => {
-      if (!(f.uses ?? []).includes(name)) throw new Error(`The feature ${f.id} uses the service ${name} without saying so (uses: ['${name}']).`);
+      // Only those its manifest names (0403), each the core's point (`kuraa.references`).
+      const p = host.features.pointsOf(f.id);
+      const point = `kuraa.${name}`;
+      if (!(point in p.requires || point in p.uses)) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
       const make = SERVICES[name];
       return make && host.coreServices.get(name)?.() ? (make(host) as T) : null;
     },

@@ -6,6 +6,7 @@
 // has the tag, and says how to take back what a refused push leaves (0136). Its notes are drafted on a first run
 // and released with, in the tag, once written (0261).
 import { execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,6 +18,14 @@ import { describe, expect, it } from 'vitest';
 const SCRIPT = resolve(import.meta.dirname, '../../../scripts/release.mjs');
 const VERSION_ONLY = resolve(import.meta.dirname, '../../../scripts/version-only.mjs');
 const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../scripts/release-notes.mjs');
+const PINS_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/pins.mjs');
+const PATCH = 'diff --git a/src/lib.rs b/src/lib.rs\n';
+const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
+/** sources.json pinning libgit2 built from `patch` (PATCH: the fixture's es-git.patch), for every platform. */
+const pinnedSources = (patch = PATCH) => {
+  const release = { tag: 'es-git-abc-kuraa.1', commit: 'abc', patch: createHash('sha256').update(patch).digest('hex'), platforms: Object.fromEntries(PLATFORMS.map((p) => [p, {}])) };
+  return `${JSON.stringify({ esGit: { commit: 'abc' }, release }, null, 2)}\n`;
+};
 // Never the settings or hooks of whoever runs the tests, nor a repository it was started in.
 const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Re Lease', GIT_AUTHOR_EMAIL: 're@example.org', GIT_COMMITTER_NAME: 'Re Lease', GIT_COMMITTER_EMAIL: 're@example.org' };
 for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete ENV[k];
@@ -33,6 +42,11 @@ function repository(): { dir: string; origin: string; other: string } {
   mkdirSync(join(dir, 'packages/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
   cpSync(NOTES_SCRIPT, join(dir, 'scripts/release-notes.mjs'));
+  // libgit2 pinned for its es-git.patch, every platform (0408).
+  mkdirSync(join(dir, 'packages/git-native/build'), { recursive: true });
+  cpSync(PINS_SCRIPT, join(dir, 'packages/git-native/build/pins.mjs'));
+  writeFileSync(join(dir, 'packages/git-native/build/es-git.patch'), PATCH);
+  writeFileSync(join(dir, 'packages/git-native/build/sources.json'), pinnedSources());
   // What it imports (semver), from this repository's packages, not committed.
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   writeFileSync(join(dir, '.gitignore'), 'node_modules\n.claude/worktrees/\n');
@@ -148,6 +162,51 @@ describe('pnpm release', () => {
     // The old flags say what took their place.
     expect((await release(dir, '--fix', '0.3.0')).said).toContain('--fix is now --candidate');
     expect((await release(dir, '--into-main')).said).toContain('by merge-to-main in its candidate');
+  });
+
+  it('releases no commit that would carry no libgit2; makes its candidate, saying how to pin it there (0408)', async () => {
+    const { dir, origin } = repository();
+    const build = join(dir, 'packages/git-native/build');
+    const pushCommit = (message: string) => {
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', message);
+      git(dir, 'push', '-q', 'origin', 'HEAD:main');
+    };
+    // es-git.patch changed, its builds not yet published and pinned: as after an addition to es-git (0404).
+    writeFileSync(join(build, 'es-git.patch'), `${PATCH}+more\n`);
+    pushCommit('An addition to es-git');
+    const changed = await release(dir, '0.2.0');
+    expect(changed.status).toBe(1);
+    expect(changed.said).toContain('would carry no libgit2: es-git-abc-kuraa.1 was built from another es-git commit or es-git.patch than this one');
+    expect(changed.said).toContain('"Dependency: libgit2" workflow');
+    // A new release.tag, none of its builds pinned yet; untested or not.
+    writeFileSync(join(build, 'sources.json'), `${JSON.stringify({ esGit: { commit: 'abc' }, release: { tag: 'es-git-abc-kuraa.2' } }, null, 2)}\n`);
+    pushCommit('A new release of libgit2, to publish');
+    const none = await release(dir, '0.2.0', '--untested');
+    expect(none.status).toBe(1);
+    expect(none.said).toContain('none pinned (es-git-abc-kuraa.2)');
+    // One platform left out.
+    const sources = JSON.parse(pinnedSources(`${PATCH}+more\n`)) as { release: { platforms: Record<string, unknown> } };
+    delete sources.release.platforms['win32-arm64'];
+    writeFileSync(join(build, 'sources.json'), `${JSON.stringify(sources, null, 2)}\n`);
+    pushCommit('Pinned, but for five platforms');
+    expect((await release(dir, '0.2.0')).said).toContain('es-git-abc-kuraa.1 has none for win32-arm64');
+    expect(git(dir, 'tag', '--list')).toBe('');
+    expect(git(origin, 'tag', '--list')).toBe('');
+    // A candidate is made all the same, saying what to commit on it before releasing.
+    const c = await release(dir, '--candidate', '0.2.0');
+    expect(c.status).toBe(0);
+    expect(c.said).toContain('release: candidate/v0.2.0 is at');
+    expect(c.said).toContain('libgit2 is not pinned for it (es-git-abc-kuraa.1 has none for win32-arm64)');
+    expect(c.said).toContain('commit the pin on candidate/v0.2.0 before releasing');
+    // Pinned there: released.
+    const tree = join(dir, '.claude/worktrees/candidate-v0.2.0');
+    writeFileSync(join(tree, 'packages/git-native/build/sources.json'), pinnedSources(`${PATCH}+more\n`));
+    git(tree, 'commit', '-q', '-am', 'libgit2 pinned');
+    git(tree, 'push', '-q', 'origin', 'candidate/v0.2.0');
+    const r = await release(dir, '0.2.0');
+    expect(r.said).toContain('release: pushed v0.2.0');
+    expect(r.status).toBe(0);
   });
 
   it('makes nothing when origin has the tag already', async () => {

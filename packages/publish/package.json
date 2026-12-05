@@ -15,10 +15,16 @@
     },
     "requires": {
       "kuraa.feature": "4.3"
+    },
+    "uses": {
+      "kuraa.publications": "1.0",
+      "platform.share": "1.0",
+      "platform.open": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

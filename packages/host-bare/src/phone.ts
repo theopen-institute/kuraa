@@ -22,7 +22,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { standardFeatures } from '@kuraa/features';
+import { standardFeatures, standardManifests } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import pandocComponent from '@kuraa/render-pandoc';
 import backupComponent from '@kuraa/sync-git';
@@ -201,6 +201,7 @@ async function main(): Promise<void> {
     you: { dir: youDir(personFile()) },
     hosts: {
       features: standardFeatures,
+      manifests: standardManifests,
       languages: standardLanguages,
       // Of the run components that ship, those a phone can use: Markdown rendered, and documents imported (0300); and
       // your personal backup (0383), over https with a token you give it or one your other computers share with it

@@ -21,7 +21,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, join, resolve } from 'node:path';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { NOTES } from './env.js';
 import { APP_PAGES, appLog, connectControl, launchTauri, step, takeRan, TAURI_APP, TAURI_NODE, watchApp, type Launched } from './tauri-app.js';
 
@@ -251,7 +251,7 @@ test('kept in the menu bar, closing the window hides it: the hub runs on, at the
 
 test('joins a shared host without starting one, showing its own pages', async () => {
   const dir = makeRepo();
-  const host: RunningHost = await startHost({ features: standardFeatures, dir, port: 0, host: '127.0.0.1', staticDir: join(ROOT, 'apps/web/dist'), timings: TIMINGS });
+  const host: RunningHost = await startHost({ features: standardFeatures, manifests: standardManifests, dir, port: 0, host: '127.0.0.1', staticDir: join(ROOT, 'apps/web/dist'), timings: TIMINGS });
   try {
     const app = await launchTauri({ args: ['--join', host.url, '--token', host.token] });
     try {

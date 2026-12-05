@@ -8,7 +8,8 @@
 //      its fonts (scripts/fetch-render-tools.mjs, each checked), which the app's render page runs (0300), as an iPhone
 //      app may download no code to run;
 //   4. the app's crate (apps/tauri/src-tauri, the desktop app's) built as a static library for the phone or the
-//      Simulator: its iOS entry (src/mobile.rs) and its plugin, the app's Swift (plugin/: the host, what the app offers
+//      Simulator: its iOS entry (src/mobile.rs), with the page's bridge (apps/tauri/build/phone-bridge.js, staged by
+//      the desktop app's stage.mjs --bridge), and its plugin, the app's Swift (plugin/: the host, what the app offers
 //      its page), which cargo builds with swift-rs; and BareKit's framework (bare-kit-swift's release, pinned, its
 //      checksum checked), which the plugin's Swift calls;
 //   5. the Xcode project written (XcodeGen, a pinned release, its checksum checked): the app's own sources (App/: its
@@ -156,6 +157,8 @@ say('the app’s crate, for iOS');
 // For an iPhone or the Simulator (an Apple silicon Mac's), as it is debugged or released, as Xcode's build is.
 const rust = { triple: mode === 'simulator' ? 'aarch64-apple-ios-sim' : 'aarch64-apple-ios', profile: mode === 'archive' ? 'release' : 'debug' };
 const crate = join(ROOT, 'apps/tauri/src-tauri');
+// The pages' bridges, the phone's among them (the crate puts it in its window).
+run(execPath, [join(ROOT, 'apps/tauri/scripts/stage.mjs'), '--bridge']);
 // A static library alone (the crate names no crate-type, so a computer's build makes none): Xcode's app links it,
 // with BareKit's framework, which a dynamic library could not link without.
 run('cargo', ['rustc', '--lib', '--locked', '--crate-type', 'staticlib', '--target', rust.triple, ...(rust.profile === 'release' ? ['--release'] : [])], {

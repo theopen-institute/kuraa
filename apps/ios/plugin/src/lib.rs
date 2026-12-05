@@ -27,6 +27,26 @@ impl<R: Runtime> KuraaIos<R> {
         self.call("openUrl", serde_json::json!({ "url": url.as_str() }));
     }
 
+    /// What the app gives its page of the platform's services (0369): `{ "spelling": 1, … }`, or none if the Swift
+    /// cannot say. Waited on, so asked before the event loop runs (the Swift answers it on a queue of its own).
+    pub fn report(&self) -> serde_json::Value {
+        match self.0.run_mobile_plugin::<serde_json::Value>("report", ()) {
+            Ok(mut said) => said["report"].take(),
+            Err(e) => {
+                eprintln!("kuraa-ios: report: {e}");
+                serde_json::json!({})
+            }
+        }
+    }
+
+    /// A call of the page's to one of the platform's services (`service.method(...args)`), answered by the Swift: its
+    /// value, or why there is none.
+    pub async fn platform(&self, service: &str, method: &str, args: serde_json::Value) -> Result<serde_json::Value, String> {
+        let call = serde_json::json!({ "service": service, "method": method, "args": args });
+        let mut said = self.0.run_mobile_plugin_async::<serde_json::Value>("platform", call).await.map_err(|e| e.to_string())?;
+        Ok(said["value"].take())
+    }
+
     /// Not waited on: asked from wry's delegates, on the main thread, where the Swift answers.
     fn call(&self, command: &'static str, args: serde_json::Value) {
         let handle = self.0.clone();

@@ -2,6 +2,8 @@
 //
 //   build/bridge.js, build/updates-bridge.js   the pages' bridges (src/bridge.ts, src/updates-bridge.ts),
 //                                              which the shell puts in its windows (include_str!)
+//   build/phone-bridge.js                      the iOS app's (src/phone-bridge.ts, 0399), which mobile.rs puts
+//                                              in its window; in no computer's app
 //   build/pages/                               the app's own pages (pages/: the starting page, the
 //                                              launcher, the closing page, the updates window's)
 //   src-tauri/staged/host/                     the hub (src/host.ts, bundled as kuraa-desktop-main.mjs and
@@ -46,6 +48,7 @@ rmSync(BUILD, { recursive: true, force: true });
 const page = { bundle: true, platform: 'browser', format: 'iife', target: ['safari15', 'chrome110', 'firefox115'], logLevel: 'warning', legalComments: 'none' };
 await build({ ...page, entryPoints: [join(APP, 'src/bridge.ts')], outfile: join(BUILD, 'bridge.js') });
 await build({ ...page, entryPoints: [join(APP, 'src/updates-bridge.ts')], outfile: join(BUILD, 'updates-bridge.js') });
+await build({ ...page, entryPoints: [join(APP, 'src/phone-bridge.ts')], outfile: join(BUILD, 'phone-bridge.js') });
 mkdirSync(join(BUILD, 'pages'), { recursive: true });
 for (const p of ['starting.html', 'launcher.html', 'closing.html', 'updates.html']) cpSync(join(APP, 'pages', p), join(BUILD, 'pages', p));
 if (onlyBridge) {

@@ -6,7 +6,9 @@
 //     methods put in the app's delegate (0400, Push), notifications' delegate set (a click that starts the app is
 //     told only to a delegate set by then), going to the background and back heard;
 //   - given Tauri's web view (load(webview:)): set as Page was, the host started, its page loaded in it once it serves,
-//     with what the app offers its page (Platform.swift's WebKit bridge, for now), and its render page beside it;
+//     and its render page beside it;
+//   - what the app offers the page (Platform.swift) asked through the crate's commands (mobile.rs), which call
+//     `platform` here, and `report` as the window is made; what the app tells the page, by PlatformTeller;
 //   - downloads and links elsewhere are the crate's (Tauri's on_download, on_navigation), which call shareFile and
 //     openUrl here; new windows are this plugin's (NewWindows), as wry answers them on macOS alone;
 //   - links to Kuraa and Spotlight's results, which tao passes on only in part (Arrivals), and Shortcuts' actions
@@ -26,8 +28,10 @@ class KuraaPlugin: Plugin {
   /** The render page (0300), a web view of the plugin's own under Tauri's. */
   private var renders: WKWebView?
   private let rendersDelegate = RenderPageDelegate()
-  /** The page's side of the platform's services, for the page loaded now. */
-  private var services: PlatformServices?
+  /** The host's page, as it last said (each start of the host a new address): the one page answered. */
+  private var page: URL?
+  /** What the app tells the page (the device's facts as they change, a notification clicked, links waiting). */
+  private var teller: PlatformTeller?
   private var observers: [NSObjectProtocol] = []
   /** Kept: a web view holds its UI delegate weakly. */
   private var newWindows: NewWindows?
@@ -81,9 +85,7 @@ class KuraaPlugin: Plugin {
     #if DEBUG
     webview.isInspectable = true
     #endif
-    // What the app offers its page (Platform.swift), before the page's own scripts: put in once, answered by the
-    // PlatformServices of the page loaded now (heard).
-    webview.configuration.userContentController.addUserScript(PlatformServices.script)
+    teller = PlatformTeller(view: webview)
     // wry answers a new window (window.open, target="_blank") on macOS alone: on iOS Tauri's on_new_window is never
     // called, and WebKit opens nothing. In front of wry's UI delegate, the rest passed on to it.
     let windows = NewWindows(inner: webview.uiDelegate)
@@ -100,12 +102,7 @@ class KuraaPlugin: Plugin {
     guard let view else { return }
     switch said {
     case .served(let page, let renderPage):
-      let controller = view.configuration.userContentController
-      controller.removeScriptMessageHandler(forName: PlatformServices.handler, contentWorld: .page)
-      let services = PlatformServices(page: page)
-      services.view = view
-      controller.addScriptMessageHandler(services, contentWorld: .page, name: PlatformServices.handler)
-      self.services = services
+      self.page = page
       showRenderPage(renderPage, beside: view)
       view.load(URLRequest(url: page))
       #if DEBUG
@@ -177,7 +174,35 @@ class KuraaPlugin: Plugin {
     self.renders = renders
   }
 
-  // --- Commands: the crate's (mobile.rs), not the page's ---
+  // --- Commands: the crate's (mobile.rs), its own and the page's passed on ---
+
+  /** What the app gives its page (PlatformServices.report), for the crate to put before the page's scripts. Answered at once: the crate waits. */
+  @objc public func report(_ invoke: Invoke) {
+    invoke.resolve(["report": PlatformServices.report])
+  }
+
+  /**
+   * A call of the page's (`{ service, method, args }`), passed on by the crate's command for it, which the capabilities
+   * give the host's page alone: answered `{ value }`, if the page showing is still the host's.
+   */
+  @objc public func platform(_ invoke: Invoke) {
+    let call = (try? JSONSerialization.jsonObject(with: Data(invoke.getRawArgs().utf8))) as? [String: Any] ?? [:]
+    guard let service = call["service"] as? String, let method = call["method"] as? String else {
+      return invoke.reject("Not a call: { service, method, args }.")
+    }
+    let args = call["args"] as? [Any] ?? []
+    DispatchQueue.main.async { [weak self] in
+      let view = self?.view
+      // The page is always at a port of its own (47213), so its address names it.
+      guard let page = self?.page, let shown = view?.url, shown.scheme == page.scheme, shown.host == page.host, shown.port == page.port else {
+        return invoke.reject("Only Kuraa's own page may ask the app.")
+      }
+      PlatformServices.pageCall(service, method, args, from: view) { value, error in
+        if let error { return invoke.reject(error) }
+        invoke.resolve(["value": value ?? NSNull()])
+      }
+    }
+  }
 
   /** A download the crate's on_download kept: offered in the share sheet, its folder deleted once it is closed. */
   @objc public func shareFile(_ invoke: Invoke) throws {

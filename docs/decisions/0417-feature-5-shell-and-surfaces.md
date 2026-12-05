@@ -306,6 +306,51 @@ Step 4b, as built, reads §1's shell points and §7 so:
   `ownHeaderFields` (facts about a document's header, read without running anything: the manifest's, as a host part's
   `names` are), and `services` (the page part's own, made in `definePage`'s closure beside its contributions).
 
+Step 4d, as built, reads §3's last rows and 4a's and 4b's leftovers so (the base group: haptics, links, devices, the
+library, the inspector, onetext and the sidebar moved):
+
+- **`service('editor.embed')` and `service('shown.view')`** are the core's services to pages, their types and tokens
+  in `@kuraa/editor/contract` (`EDITOR_EMBED`, `SHOWN_VIEW`) and their versions in feature-kit's table beside the
+  editor's points, each named in `uses` and refused where the host does not offer it. `editor.embed` gives
+  `document(element, path, options?)` and `text(element, options)`, today's `mountEditor` and `mountTextEditor`.
+  `shown.view` gives `shows(name, mediaType?)` and `mount(element, file, { places? })`: `file` is `{ path }`, or
+  `{ bytes, name, mediaType? }`, its kind by the media type where given (the library's PDF from Zotero has a title,
+  not a filename). It draws the format's view alone: no `shown.places` contribution acts on it, and nothing is kept of
+  where it was left; `places` hears what the view says of its places. Devices' document page keeps importing
+  format-pdf's `PdfView`, as it draws an overlay on the page that the format's view does not take.
+- **A part's `services`**: `PagePart.services`, each by a name under its feature's id, offered to other parts
+  (`service(name)`) while it runs, made in the closure beside its contributions. The library's references and devices'
+  two services are so.
+- **`onMoment(fn)`** is on the base, beside `moment`: told each moment the core or a component says.
+  **`ctx.files.marks(path)`** gives every `kuraa.file-marks` contribution's marks for a file, as navigation has them.
+- **`restoreKeeps` and `ownHeaderFields` are the manifest's `header`**: `{ "own": [...], "kept": [...] }`, the field
+  names a feature owns (left out of Document settings' fields) and those a restored version keeps. The host reads
+  them and tells the page with the feature's status (`FeatureStatus.header`); the page unions them with feature 4's
+  members. Links' are its id field and its former name, and bookmarks.
+- **A part that draws navigation starts before the host has said**: `definePage(id, fn, { navigation: true })`. Such a
+  part is started as feature 4's assumed features were, before the host answers and with no workspace open; once it
+  has said, kept where in use and stopped where not, and kept running across a change of workspace where in use in
+  both. The sidebar, devices and the library say it (a navigation and two of its views); files and search should, as
+  they move.
+- **A panel is a surface**: its place `side` the region `beside`, `inspector` the region `side`, `dialog` the layer
+  `dialog`. A surface `about: 'document'` is given the open document by its frame (`SurfaceFrame.document`: path,
+  view, header, the feature's state, when it was last written, `onDocument`), offered only while one is open; the
+  ⋯ menu's Show lists the surfaces in `beside`, `side` and `over` with a check mark, as it listed panels. Its command
+  is the surface's id after the feature's (`{ command: 'inspector' }`, `{ command: 'linked-from' }`); its test ids
+  `feature-panel-<feature>-surface:<id>` and `feature-dialog-<feature>-surface:<id>`, and the inspector's place,
+  saved by its panel's id, is forgotten once.
+- **A part's contributions tell their readers as they come**, after the readers first looked: a part that starts
+  later than the page read its points (the host's answer, a workspace opened) is drawn.
+- **Each moved part's contributions**: haptics a function of `onMoment` alone; onetext a folder tab; the sidebar a
+  surface in navigation; the inspector a surface and its ⋯ entry; devices its services, settings, view and document
+  page; the library its service, citing, settings, view, Quote (`shown.places`), its note and link windows (dialog
+  surfaces), its item and file pages and its ⋯ entry; links its inspector sections, `editor.plugins` (given each
+  document's `openLink` and `format.editLink`), Link to document…, Linked from (a surface beside the document, asked
+  again as it is shown), its settings panel, `openLink` and its styles.
+- **Left**: `ctx.files.dragFile` and `dropTarget` (links' drop with ⌥ still reads Pragmatic drag-and-drop's
+  `FILE_DRAG`); `state` in file marks from devices and the library (§6); and feature 4's page frame, taken away once
+  every group has moved.
+
 This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its
 surfaces. 0418 says what is built and why. This record says the contract's members and the steps.

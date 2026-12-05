@@ -5350,6 +5350,27 @@ export declare class Repository {
    */
   statuses(options?: StatusOptions | undefined | null): Statuses
   /**
+   * Gather file status information, as `statuses` does, and return each
+   * file's path and status as plain values.
+   *
+   * The list libgit2 makes is freed before this returns: nothing is left
+   * waiting for the garbage collector. `statuses` keeps the list, with its
+   * diffs, until its `Statuses` (and every entry and iterator of it) has
+   * been collected, which may be long after it was last used.
+   *
+   * @category Repository/Methods
+   * @signature
+   * ```ts
+   * class Repository {
+   *   statusList(options?: StatusOptions | null | undefined): StatusListEntry[];
+   * }
+   * ```
+   *
+   * @param {StatusOptions} [options] - What to gather, as for `statuses`.
+   * @returns Each file's path and status, in libgit2's order.
+   */
+  statusList(options?: StatusOptions | undefined | null): Array<StatusListEntry>
+  /**
    * Set up a new git submodule for checkout.
    *
    * This does "git submodule add" up to the fetch and checkout of the
@@ -9835,6 +9856,12 @@ export interface Status {
   wtUnreadable: boolean
   ignored: boolean
   conflicted: boolean
+}
+
+/** A file's path and status, as `Repository.statusList` returns them. */
+export interface StatusListEntry {
+  path: string
+  status: Status
 }
 
 export interface StatusOptions {

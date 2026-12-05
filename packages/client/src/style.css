@@ -1310,6 +1310,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .pane-history ~ .folder-view-pane { padding-left: var(--sp-58); }
 /* The way back from a document in a set (0167), beside them. */
 .pane-history ~ .centre-stack .document-crumbs { left: 76px; max-width: calc(100% - 140px); }
+/* On a touch screen they are a finger's size (44px each, 0318), and what is beside them keeps clear of that: 108px. */
+@media (pointer: coarse) {
+  .pane-history ~ .centre-stack .document-crumbs { left: 108px; max-width: calc(100% - 172px); }
+  .pane-history ~ .centre-stack .format-bar-top { padding-left: 108px; }
+}
 .app.page-alone .pane-history { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .pane-history:hover, .app.page-alone .pane-history:focus-within { opacity: 1; }
 .document-crumb { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }

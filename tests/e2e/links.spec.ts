@@ -19,9 +19,9 @@ async function open(page: Page, path: string) {
   await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
-  // The editor made again with the components on (Links among them: its [[ list there, hidden), which a selection made
+  // The editor made again with the components on (Links among them: its [[ list said on the editor), which a selection made
   // before would not survive.
-  await expect(page.getByTestId('link-picker')).toBeAttached();
+  await expect(page.getByTestId('editor')).toHaveAttribute('data-link-list', '');
 }
 
 /** The cursor at the end of the paragraph holding these words (once the document is there, its room joined). */

@@ -13,7 +13,7 @@
       "features": ["devices"]
     },
     "requires": {
-      "kuraa.feature": "4.13"
+      "kuraa.feature": "4.22"
     },
     "uses": {
       "kuraa.devices": "1.0",

@@ -2,8 +2,9 @@
 // title, narrowed by what is typed after it; one chosen puts a link to it there,
 // `<doc:id>`. A document with no id yet is given one first (in its header, by
 // the core, as a change of its own), where the person may change it; where they
-// may not, the link is a relative path to it, as before.
-import type { FeatureEditorContext, NavigationFile } from '@kuraa/feature-kit/client';
+// may not, the link is a relative path to it, as before. The list is a popover of the window's (0417), placed by the
+// shell at the `[[` and kept there as the page scrolls; focus stays in the text, whose keys move in it.
+import type { FeatureEditorContext, NavigationFile, WindowTransient } from '@kuraa/feature-kit/client';
 import { isImportPath, relativeTarget } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
@@ -244,7 +245,10 @@ export function matching(files: readonly NavigationFile[], query: string, here: 
 }
 
 class PickerView {
+  /** The list, drawn in the popover while it is open. */
   private readonly dom: HTMLElement;
+  /** The popover, while the list is shown. */
+  private pop: WindowTransient | null = null;
   private items: Option[] = [];
   private active = 0;
   private shown: Open | null = null;
@@ -253,23 +257,56 @@ class PickerView {
 
   constructor(private readonly view: EditorView, private readonly ctx: FeatureEditorContext, private readonly deps: PickerDeps) {
     this.dom = document.createElement('div');
-    this.dom.className = 'kuraa-link-picker';
-    this.dom.dataset.testid = 'link-picker';
     this.dom.setAttribute('role', 'listbox');
-    this.dom.style.display = 'none';
+    this.dom.setAttribute('aria-label', S.pickerLabel);
     // A click on the list leaves the cursor where it is.
     this.dom.addEventListener('mousedown', (e) => e.preventDefault());
-    document.body.append(this.dom);
     pickers.set(view, this);
   }
 
   update(): void {
     const open = key.getState(this.view.state)?.open ?? null;
-    const changed = !open || !this.shown || open.query !== this.shown.query || open.from !== this.shown.from;
+    const opening = !!open && !this.pop?.open();
+    const changed = opening || !open || !this.shown || open.query !== this.shown.query || open.from !== this.shown.from;
     this.shown = open;
     if (!open) return this.hide();
+    if (opening) this.open();
     if (changed) this.fill(open);
-    this.place(open);
+    this.place();
+  }
+
+  /**
+   * The popover opened, at the `[[`; focus left in the text. Closed by the shell (a press outside the text, another
+   * opened), this `[[` is let be.
+   */
+  private open(): void {
+    const pop = this.ctx.window.popover(() => this.at(), (el) => {
+      el.append(this.dom);
+    }, {
+      label: S.pickerLabel, testid: 'link-picker', className: 'kuraa-link-picker', role: 'presentation', focus: false,
+      // A press in the text is the text's: the cursor moved there shows the list or not, as the `[[` says.
+      owner: () => this.view.dom,
+    });
+    this.pop = pop;
+    void pop.closed.then(() => {
+      if (this.pop !== pop) return;
+      this.pop = null;
+      this.items = [];
+      const shown = this.shown;
+      if (shown && !this.view.isDestroyed) this.view.dispatch(this.view.state.tr.setMeta(key, { dismiss: shown.from }));
+    });
+  }
+
+  /** Where the `[[` is on screen now. */
+  private at(): { left: number; top: number; bottom: number } | null {
+    const shown = this.shown;
+    if (!shown || this.view.isDestroyed) return null;
+    try {
+      const at = this.view.coordsAtPos(shown.from);
+      return { left: at.left, top: at.top, bottom: at.bottom };
+    } catch {
+      return null;
+    }
   }
 
   private fill(open: Open): void {
@@ -280,7 +317,7 @@ class PickerView {
       void options.then((o) => {
         if (asking !== this.asking || this.shown?.query !== open.query) return;
         this.show(o, S.noHeadingMatch);
-        this.place(open);
+        this.place();
       });
     } else this.show(options, S.noMatch);
   }
@@ -314,17 +351,16 @@ class PickerView {
     (this.dom.children[i] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' });
   }
 
-  private place(open: Open): void {
-    const at = this.view.coordsAtPos(open.from);
-    this.dom.style.display = '';
-    this.dom.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - this.dom.offsetWidth - 8))}px`;
-    const below = at.bottom + 4;
-    this.dom.style.top = below + this.dom.offsetHeight > window.innerHeight - 8 ? `${Math.max(4, at.top - this.dom.offsetHeight - 4)}px` : `${below}px`;
+  /** Placed again at the `[[`, at the size it now has. */
+  private place(): void {
+    this.pop?.move();
   }
 
   private hide(): void {
-    this.dom.style.display = 'none';
+    const pop = this.pop;
+    this.pop = null;
     this.items = [];
+    pop?.close('done');
   }
 
   /** Keys while the list is open: whether it took them. */
@@ -373,7 +409,7 @@ class PickerView {
   }
 
   destroy(): void {
-    this.dom.remove();
+    this.hide();
     pickers.delete(this.view);
   }
 }
@@ -396,6 +432,8 @@ export function pickerPlugin(ctx: FeatureEditorContext, deps: PickerDeps): Plugi
     },
     props: {
       handleKeyDown: (view, e) => pickers.get(view)?.key(e) ?? false,
+      // Said on the editor: `[[` lists documents here (what a test waits for, as the editor is made again with the components on).
+      attributes: { 'data-link-list': '' },
     },
     view: (view) => new PickerView(view, ctx, deps),
   });

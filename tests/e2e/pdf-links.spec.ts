@@ -217,7 +217,8 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await expect(icon).toHaveAttribute('aria-label', /In step with Refs|Linked to Refs/);
   // Nothing of it in words on the bar itself.
   await expect(page.locator('.ink-bar')).not.toContainText('Refs');
-  const menu = bar.getByTestId('bar-menu-pop');
+  // A popover of the window's (0417), over the page.
+  const menu = page.getByTestId('bar-menu-pop');
   await icon.click();
   await expect(menu).toContainText('From Refs');
   await expect(menu).toContainText('8 marks written to Refs');

@@ -16,6 +16,7 @@ import type { PlatformServiceName, PlatformServices, PopupMenu, SpeechService } 
 import { type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 import type { Budget } from './budget.js';
+import type { FeatureWindow } from './window.js';
 export * from './index.js';
 export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
@@ -27,7 +28,8 @@ export type Moment = 'menu' | 'dropped' | 'done' | 'refused';
 
 export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticsService, HapticWeight, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PopupMenu, PopupMenuItem, PopupMenuService, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
-export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
+export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa/editor-kit';
+export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
 
 /**
  * A feature's page half. The version of the contract it was written for is its manifest's (`requires`
@@ -269,6 +271,7 @@ export interface LayoutContext extends FeatureClientContext {
   /**
    * A menu of the layout's own items, under an element, drawn as the core's menus are (0232: the sidebar's views,
    * under the name of the one shown). @since 2.15
+   * @deprecated `window.menu` (0417), which every page half has; it goes at feature 5.0's step 4.
    */
   menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;
   /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0186). */
@@ -582,8 +585,20 @@ export interface FeatureClientContext {
    * it saved), and goes when another is opened (0136). @since 4.3 (`options`)
    */
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
-  /** Dialogs in the client's style. */
+  /**
+   * Dialogs in the client's style.
+   * @deprecated `window` (0417): `window.ask`, `window.confirm` and `window.chooseImages` for `ui.askText`,
+   * `ui.askConfirm` and `ui.chooseImages`, and `notify` for `ui.notify`. Kept only until feature 5.0's step 4 moves
+   * every page half.
+   */
   ui: EditorUi;
+  /**
+   * The window's primitives (0417 §3), the shell's: a menu (the System's pop-up menus where the device offers them),
+   * a popover, a dialog, a choice, and the questions asked in the client's dialogs. The shell gives focus to what
+   * opens and back as it closes, closes it on Escape, keeps one open at a time, and draws a popover as a sheet on a
+   * phone's width. @since 4.22
+   */
+  window: FeatureWindow;
   /** Open one of its panels. */
   openPanel(id: string): void;
   /** Close one of its panels, if it is open (0120). */
@@ -861,7 +876,8 @@ export interface OverTitle {
 
 /**
  * What a part of the band over the title (0414) is given: what the line under it is, and more. Its `ui` has
- * `chooseImages`, the dialog images are added through (0108), where the client has it. @since 4.20
+ * `chooseImages`, the dialog images are added through (0108), where the client has it (as `window.chooseImages` has,
+ * 0417). @since 4.20
  */
 export interface OverTitleContext extends UnderTitleContext {
   /** The workspace's files as the document reaches them (an image's address, an image kept beside it); null where there is no host to ask. */

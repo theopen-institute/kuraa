@@ -91,7 +91,9 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * 4.20: a document's icon in the file list (0413), `NavigationFile.icon`; the band over a document's title (0414),
  * `ClientFeature.overTitle` (`OverTitle`, `OverTitleContext`); a file a person part keeps beside the person's keys
  * (0414), `PersonContext.kept`. 4.21: a person's own files beside an import sent back to the document it is from
- * (0415, step 3), `FeatureSession.sendBack` (`SendBack`).
+ * (0415, step 3), `FeatureSession.sendBack` (`SendBack`). 4.22: the window's primitives (0417 §3, feature 5.0's step 3),
+ * `FeatureClientContext.window` (`FeatureWindow`: `menu`, `choose`, `popover`, `dialog`, `ask`, `confirm`,
+ * `chooseImages`), `ui` and `LayoutContext.menu` deprecated for it.
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

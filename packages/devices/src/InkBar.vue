@@ -5,12 +5,15 @@
 // whether what was done is being written. On a notebook, the text tool (0392): its
 // paragraph's style, the tablet's own, a dropdown (Undo is the text's own, ⌘Z).
 import { computed } from 'vue';
+import type { FeatureWindow, WindowMenuItem } from '@kuraa/feature-kit/client';
 import BarMenu from './BarMenu.vue';
 import type { Style } from './notebookText.js';
 import type { InkTool } from './PageInk.vue';
 import { S } from './strings.js';
 
 const props = defineProps<{
+  /** The window, whose menus the colours and widths are (0417). */
+  win: FeatureWindow;
   tool: InkTool;
   /** A PDF's text may be highlighted (step 4). */
   highlights?: boolean;
@@ -62,6 +65,12 @@ const WIDTHS = [{ w: 2, label: S.ink.thin }, { w: 4, label: S.ink.medium }, { w:
 const nameOf = (list: { css: string; label: string }[], css: string) => list.find((c) => c.css === css)?.label ?? css;
 /** A width's line, as drawn in the bar. */
 const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
+/** The colours as a menu's items (0417: the window's, the System's where the device draws them): the one in hand checked. */
+const colourItems = (list: { css: string; label: string }[], now: string, key: 'colour' | 'marker', testid: string): WindowMenuItem[] =>
+  list.map((c) => ({ label: c.label, swatch: c.css, checked: now === c.css, testid: `${testid}:${c.css}`, run: () => emit('set', key === 'colour' ? { colour: c.css } : { marker: c.css }) }));
+/** The widths as a menu's items, the one in hand checked. */
+const widthItems = (): WindowMenuItem[] =>
+  WIDTHS.map((w) => ({ label: w.label, checked: props.tool.width === w.w, testid: `ink-width:${w.w}`, run: () => emit('set', { width: w.w }) }));
 </script>
 
 <template>
@@ -83,19 +92,8 @@ const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
       </button>
     </span>
     <!-- The highlighter's colour, or the pen's kind, colour and width: each a dropdown. -->
-    <BarMenu v-if="tool.mode === 'highlighter'" :label="`${S.ink.colour}: ${nameOf(MARKERS, tool.marker)}`" data-testid="ink-marker-menu">
+    <BarMenu v-if="tool.mode === 'highlighter'" :win="win" :items="() => colourItems(MARKERS, tool.marker, 'marker', 'ink-marker')" :label="`${S.ink.colour}: ${nameOf(MARKERS, tool.marker)}`" data-testid="ink-marker-menu">
       <template #button><span class="ink-colour" :style="{ '--ink': tool.marker }" data-testid="ink-marker-now" /></template>
-      <template #default="{ close }">
-        <button
-          v-for="c in MARKERS"
-          :key="c.css"
-          type="button"
-          role="menuitemradio"
-          :aria-checked="tool.marker === c.css"
-          :data-testid="`ink-marker:${c.css}`"
-          @click="emit('set', { marker: c.css }); close()"
-        ><span class="ink-colour" :style="{ '--ink': c.css }" />{{ c.label }}</button>
-      </template>
     </BarMenu>
     <select
       v-if="tool.mode === 'text'"
@@ -112,33 +110,11 @@ const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
       <select :value="tool.pen" :aria-label="S.ink.penKind" :title="S.ink.penKind" data-testid="ink-pen-kind" @change="emit('set', { pen: ($event.target as HTMLSelectElement).value })">
         <option v-for="p in PENS" :key="p.id" :value="p.id">{{ p.label }}</option>
       </select>
-      <BarMenu :label="`${S.ink.colour}: ${nameOf(COLOURS, tool.colour)}`" data-testid="ink-colour-menu">
+      <BarMenu :win="win" :items="() => colourItems(COLOURS, tool.colour, 'colour', 'ink-colour')" :label="`${S.ink.colour}: ${nameOf(COLOURS, tool.colour)}`" data-testid="ink-colour-menu">
         <template #button><span class="ink-colour" :style="{ '--ink': tool.colour }" data-testid="ink-colour-now" /></template>
-        <template #default="{ close }">
-          <button
-            v-for="c in COLOURS"
-            :key="c.css"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="tool.colour === c.css"
-            :data-testid="`ink-colour:${c.css}`"
-            @click="emit('set', { colour: c.css }); close()"
-          ><span class="ink-colour" :style="{ '--ink': c.css }" />{{ c.label }}</button>
-        </template>
       </BarMenu>
-      <BarMenu :label="`${S.ink.width}: ${WIDTHS.find((w) => w.w === tool.width)?.label ?? tool.width}`" data-testid="ink-width-menu">
+      <BarMenu :win="win" :items="widthItems" :label="`${S.ink.width}: ${WIDTHS.find((w) => w.w === tool.width)?.label ?? tool.width}`" data-testid="ink-width-menu">
         <template #button><span class="ink-width" :style="lineOf(tool.width)" /></template>
-        <template #default="{ close }">
-          <button
-            v-for="w in WIDTHS"
-            :key="w.w"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="tool.width === w.w"
-            :data-testid="`ink-width:${w.w}`"
-            @click="emit('set', { width: w.w }); close()"
-          ><span class="ink-width" :style="lineOf(w.w)" />{{ w.label }}</button>
-        </template>
       </BarMenu>
     </template>
     <button v-if="tool.mode !== 'text'" type="button" class="ink-mode" :disabled="!undoable" :aria-label="S.ink.undo" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">

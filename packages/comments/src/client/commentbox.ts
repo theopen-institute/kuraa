@@ -1,13 +1,15 @@
 // Comments where the text is (docs/decisions/0082-annotations.md, "Comments
 // where the text is"): a card that opens just below a passage, to write a
 // comment on it, or to read its thread, reply, and edit or delete your own.
-// Drawn with the DOM alone, beside the text, above everything else; it follows
-// its passage as the document scrolls.
+// A popover of the window's (0417): the shell places it below its passage and
+// keeps it there as the document scrolls, gives it focus, keeps one open at a
+// time, and draws it as a sheet on a phone's width.
 //
 // A click elsewhere closes it, unless something is typed in it and not yet
 // saved (that stays until saved, or Esc). Esc closes it, wherever the focus is. Enter saves,
 // Shift+Enter is a new line.
-import { place, type ScreenBox } from '@kuraa/annotations/contract';
+import type { FeatureWindow, WindowClosing } from '@kuraa/feature-kit/client';
+import type { ScreenBox } from '@kuraa/annotations/contract';
 
 export interface CardOptions {
   testid: string;
@@ -21,7 +23,7 @@ export interface CardOptions {
   holding(): boolean;
   /** What opened it (a mark in the margin): a click there is not a click elsewhere (it opens or closes it itself). */
   owner?(): Element | null;
-  /** Closed: by a click elsewhere (`away`), by Esc (`escape`), or by what it did (`done`). */
+  /** Closed: by a click elsewhere, or another opened (`away`), by Esc (`escape`), or by what it did (`done`). */
   closed(how: Closing): void;
 }
 
@@ -36,55 +38,34 @@ export interface Card {
   element: HTMLElement;
 }
 
-/** Open a card. */
-export function openCard(o: CardOptions): Card {
-  const card = document.createElement('div');
-  card.className = 'kuraa-codebox kuraa-card';
-  card.dataset.testid = o.testid;
-  card.setAttribute('role', 'dialog');
-  card.setAttribute('aria-label', o.label);
-  card.tabIndex = -1;
-  let closed = false;
-  const close = (how: Closing = 'done') => {
-    if (closed) return;
-    closed = true;
-    document.removeEventListener('mousedown', outside, true);
-    document.removeEventListener('keydown', escape, true);
-    window.removeEventListener('scroll', follow, true);
-    window.removeEventListener('resize', follow);
-    card.remove();
-    o.closed(how);
-  };
-  const follow = (e?: Event) => {
-    if (e?.target instanceof globalThis.Node && card.contains(e.target)) return;
-    const at = o.at();
-    if (at) place(card, at);
-  };
-  const outside = (e: MouseEvent) => {
-    if (e.target instanceof globalThis.Node && (card.contains(e.target) || o.owner?.()?.contains(e.target))) return;
-    if (!o.holding()) close('away');
-  };
-  // Esc elsewhere (the text clicked into, something typed held in it): closed too, the focus left where it is.
-  const escape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !(e.target instanceof globalThis.Node && card.contains(e.target))) close('away');
-  };
-  card.addEventListener('keydown', (e) => {
-    // Its keys are its own (not the editor's, not the app's).
-    e.stopPropagation();
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close('escape');
-    }
+/** How the window's closing reads for a card: another opened in its place is as a click elsewhere. */
+const closing = (how: WindowClosing): Closing => (how === 'replaced' ? 'away' : how);
+
+/** Open a card, as a popover of the window's. */
+export function openCard(win: FeatureWindow, o: CardOptions): Card {
+  const pop = win.popover(() => o.at(), (card) => {
+    o.draw(card);
+    // Told at once, as the card was: what it closed for done before anything else is opened.
+    return (how) => o.closed(closing(how));
+  }, {
+    label: o.label,
+    testid: o.testid,
+    className: 'kuraa-codebox kuraa-card',
+    // Its box to write in, where it has one, takes focus (`data-autofocus`); else it is left in the text.
+    focus: false,
+    holding: () => o.holding(),
+    ...(o.owner ? { owner: () => o.owner!() } : {}),
   });
+  const card = pop.element;
   const redraw = () => {
-    if (closed) return;
+    if (!pop.open()) return;
     // The focus kept in it: in the box it was in, or (that gone: an edit saved, say) the one it opens with.
     const active = document.activeElement;
     const inside = active instanceof HTMLElement && card.contains(active);
     const had = inside && active instanceof HTMLTextAreaElement ? active.dataset.testid : null;
     card.replaceChildren();
     o.draw(card);
-    follow();
+    pop.move();
     if (inside) {
       const box = (had && card.querySelector<HTMLTextAreaElement>(`textarea[data-testid="${had}"]`)) || card.querySelector<HTMLTextAreaElement>('textarea[data-autofocus]');
       if (box) {
@@ -93,15 +74,7 @@ export function openCard(o: CardOptions): Card {
       } else card.focus();
     }
   };
-  document.body.append(card);
-  o.draw(card);
-  follow();
-  card.querySelector<HTMLTextAreaElement>('textarea[data-autofocus]')?.focus();
-  document.addEventListener('mousedown', outside, true);
-  document.addEventListener('keydown', escape, true);
-  window.addEventListener('scroll', follow, true);
-  window.addEventListener('resize', follow);
-  return { close, redraw, move: () => follow(), element: card };
+  return { close: (how = 'done') => pop.close(how), redraw, move: () => pop.move(), element: card };
 }
 
 export interface ComposerOptions {

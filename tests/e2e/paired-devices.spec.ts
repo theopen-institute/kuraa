@@ -613,8 +613,8 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await bar.getByTestId('ink-pen').click();
   // The colour a dropdown: chosen there, it closes and shows the colour chosen.
   await bar.getByTestId('ink-colour-menu').getByTestId('bar-menu-button').click();
-  await bar.getByTestId('ink-colour:#d63a2f').click();
-  await expect(bar.getByTestId('bar-menu-pop')).toHaveCount(0);
+  await page.getByTestId('context-menu').getByTestId('ink-colour:#d63a2f').click();
+  await expect(page.getByTestId('context-menu')).toHaveCount(0);
   await expect(bar.getByTestId('ink-colour-now')).toHaveCSS('background-color', 'rgb(214, 58, 47)');
   const box = (await sheet.boundingBox())!;
   const stroke = async (from: number, to: number, y: number) => {
@@ -694,11 +694,11 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
     await bar.getByTestId('ink-highlighter').click();
     const markers = bar.getByTestId('ink-marker-menu').getByTestId('bar-menu-button');
     await markers.click();
-    await bar.getByTestId('ink-marker:#3faa4f').click();
+    await page.getByTestId('context-menu').getByTestId('ink-marker:#3faa4f').click();
     // Chosen, the dropdown shows its colour, and checks it when opened again.
     await expect(bar.getByTestId('ink-marker-now')).toHaveCSS('background-color', 'rgb(63, 170, 79)');
     await markers.click();
-    await expect(bar.getByTestId('ink-marker:#3faa4f')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('context-menu').getByTestId('ink-marker:#3faa4f')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
     const line = first.locator('.textLayer span:not(.markedContent)').filter({ hasText: 'Three themes run through every interview' }).first();
     const b = (await line.boundingBox())!;

@@ -792,11 +792,13 @@ export class Hub {
   private peerOptions(): PeerOptions {
     // A server has no person (0099), whatever this computer keeps.
     const server = this.o.server ? { person: null } : {};
-    if (!this.o.settings) return { ...this.o.peers, ...server };
+    // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is.
+    const wake = { wake: () => this.wakeAt };
+    if (!this.o.settings) return { ...this.o.peers, ...server, ...wake };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
     const named = this.o.settings.current.deviceName;
-    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server };
+    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...wake };
   }
 
   /** What this hub's device is called in a workspace it joins or copies: as its person named it, else as a seat is (0170). */
@@ -963,7 +965,7 @@ export class Hub {
       // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
       if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
       this.hosts.set(e.id, h);
-      // Where this device can be woken (0400), told in its hellos.
+      // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.wakeAt) h.host.peers?.node.sayWake(this.wakeAt);
       this.errors.delete(e.id);
       // Listed for your other computers (0376), as it opens here.

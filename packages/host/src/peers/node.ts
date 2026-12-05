@@ -96,6 +96,8 @@ export interface NodeOptions {
   lookupsMs?: number[];
   /** Whether the device saves its battery (0389): looked up again less often (SAVING_BATTERY), unless `lookupsMs` says. */
   savingBattery?: () => boolean;
+  /** Where this device can be woken (0400) as these peers start: said again by `sayWake` as it changes. */
+  wake?: () => WakeAddress | null;
   /** Relays run by someone (relay.ts, `kuraa-host relay`), by key: gone through when no member offers one. */
   relays?: string[];
   /** Offer the workspace's other members a relay (relay.ts) when this network allows. Default: yes. */
@@ -308,8 +310,8 @@ export class PeerNode {
     });
   }
 
-  /** Where this device can be woken (0400), as its hello says: set by its hub (sayWake). */
-  private wakeAt: WakeAddress | null = null;
+  /** Where this device can be woken (0400), as its hello says: as it was when these peers started, then set by its hub (sayWake). */
+  private wakeAt: WakeAddress | null;
   /** The phones this device may wake (0400), as their hellos said. */
   private readonly wakes = new Wakes({
     kept: () => this.hints.wakes,
@@ -345,6 +347,7 @@ export class PeerNode {
 
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
     this.events = events;
+    this.wakeAt = readWake(o.wake?.() ?? null);
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).

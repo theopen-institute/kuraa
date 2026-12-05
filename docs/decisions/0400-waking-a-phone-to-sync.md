@@ -112,7 +112,6 @@ the only one there is to wake). C leaves most workspaces out; D after B, if want
    function?
 4. **The longer task while charging** (A's `BGProcessingTask`): build it now, whatever else is chosen?
 
-
 ## Decided
 
 The owner (2026-12-04), to the four questions: *"1. yes 2. yes 3. yes 4. yes"*.
@@ -180,8 +179,9 @@ Untried against Apple's service: no push key is on a server yet. Tried with a st
   among them (question 2).
 - **The push**: an empty background push wakes the app, which does a round (0327's) and tells the system it is done.
 
-Gaps left: a workspace whose peers start after the host registered tells its wake address at the next start or
-open of that workspace; the wake token is not renewed when a member is removed (they keep a token that can only
-wake the phone, at most every 20 minutes). Tried in tests (wake.test.ts, push.test.ts); nothing tried on a phone:
+Each workspace's peers read the wake address as they start (a peer option from the hub), whenever that is, and are
+told again as it changes. Left as it is: the wake token is not renewed when a member is removed. A removed
+member keeps a token that can only wake the phone, at most once every 20 minutes; the phone then syncs only with the
+devices that still let it in. Renewing it would tell every other device a new token, for little. Tried in tests (wake.test.ts, push.test.ts); nothing tried on a phone:
 no push key is on a server yet, and the app's identifier needs Push Notifications turned on in Apple's developer
 account first.

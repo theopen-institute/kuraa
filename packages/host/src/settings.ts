@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa/run-kit';
-import { SAVE_CHOICES, type SaveChoice } from '@kuraa/feature-kit';
+import { FEATURE_ID, SAVE_CHOICES, type SaveChoice } from '@kuraa/feature-kit';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
@@ -81,6 +81,11 @@ export interface Settings {
    */
   saveBattery: SaveChoice;
   saveData: SaveChoice;
+  /**
+   * The device's features switched on or off here (0417 §10: Settings › This device), by id; one not named is as its
+   * manifest's `onByDefault` says. Kept as the device's name is, apart from the rest (PUT /hub/api/device-features).
+   */
+  deviceFeatures: Record<string, boolean>;
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -98,8 +103,8 @@ export interface SettingsView {
   environments: { id: string; label: string; available: boolean; message: string }[];
   /** The document types the app has. */
   formats: { id: string; label: string }[];
-  /** The features the host has loaded (0082). */
-  features: { id: string; label: string; description: string }[];
+  /** The features the host has loaded (0082), and where each is switched on where not for a workspace (0417 §10). */
+  features: { id: string; label: string; description: string; scope?: 'person' | 'device' }[];
   /** New workspaces can be added here (not a server of one folder): where they go is a setting. */
   canAdd: boolean;
   /** Components from packages (0196, step 8), loaded or not, as each says it is. */
@@ -118,7 +123,7 @@ export const DEFAULT_SETTINGS: Settings = {
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, runFor: 'nobody', renderFor: 'own', dataDir: null,
   saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
-  saveBattery: 'system', saveData: 'system',
+  saveBattery: 'system', saveData: 'system', deviceFeatures: {},
 };
 
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
@@ -191,6 +196,11 @@ function settingsSchema(strict: boolean) {
     deviceName: field(text.pipe(valid((v) => v.length <= DEVICE_NAME_MAX, () => `A device's name should be at most ${DEVICE_NAME_MAX} letters.`).nullable()), null),
     saveBattery: field(z.enum(SAVE_CHOICES), DEFAULT_SETTINGS.saveBattery).optional().transform((v) => v ?? DEFAULT_SETTINGS.saveBattery),
     saveData: field(z.enum(SAVE_CHOICES), DEFAULT_SETTINGS.saveData).optional().transform((v) => v ?? DEFAULT_SETTINGS.saveData),
+    // Each a feature's id and true or false; anything else passed over.
+    deviceFeatures: z.preprocess(
+      (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) : {}),
+      z.record(z.string(), z.boolean()),
+    ),
   }));
 }
 const STRICT = settingsSchema(true);

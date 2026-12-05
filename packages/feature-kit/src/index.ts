@@ -157,17 +157,35 @@ export function ownerOf(path: string): string | null {
 /** A feature's settings for a workspace: its entry in .kuraa/features.json, without `on`. */
 export type FeatureSettings = { [key: string]: Json };
 
+/**
+ * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
+ * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components › You, kept with
+ * their settings); for this device (Settings › This device, kept on it).
+ */
+export type FeatureScope = 'workspace' | 'person' | 'device';
+
 /** A feature as the host says it stands, for the open workspace (GET /api/features). */
 export interface FeatureStatus {
   id: string;
   label: string;
   description: string;
-  /** On for this workspace here: the host has it, and the workspace has it on. */
+  /**
+   * On here, as far as the host decides: it has it, the workspace has it on, and every feature it requires is on. A
+   * person's or a device's feature (`scope`) is on here wherever the host has it: whether it is on for you, or for this
+   * device, is the page's to say (0417 §10).
+   */
   on: boolean;
   /** The host has it: always, as only what it has is listed (since 0201 no host turns one off; kept for components that read it). */
   host: boolean;
-  /** The workspace has it on (.kuraa/features.json). */
+  /**
+   * The workspace has it on (.kuraa/features.json). True for a person's or a device's feature, as no workspace decides
+   * it: an entry for it in the workspace's file is not read.
+   */
   workspace: boolean;
+  /** Where it is switched on (0417 §10): absent, for a workspace. */
+  scope?: FeatureScope;
+  /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
+  onByDefault?: boolean;
   /** Its settings for the workspace. */
   settings: FeatureSettings;
   /** Whether this person may change the workspace's choice and settings (who may change .kuraa/features.json). */

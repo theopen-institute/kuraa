@@ -86,9 +86,10 @@ export const SHELL_MENUS = extensionPoint<ShellMenus>('shell.menus', 1);
 
 /**
  * Where a settings panel is drawn (0417 §1): Settings › Components, the workspace's tier (its settings, while it is on
- * there), or yours. This device's (`device`) comes with scope, 0417's step 5. @since shell.settings 1.0
+ * there), or yours; or Settings › This device (`device`, 0417 §10), under its feature's switch there, for a setting
+ * this device keeps. @since shell.settings 1.0
  */
-export type SettingsPanelPlace = 'workspace' | 'you';
+export type SettingsPanelPlace = 'workspace' | 'you' | 'device';
 
 /** What a settings panel is given as it is drawn: which credential it is drawn below, where it is. @since shell.settings 1.0 */
 export interface SettingsPanelFrame {

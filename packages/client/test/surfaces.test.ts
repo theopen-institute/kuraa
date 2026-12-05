@@ -49,6 +49,10 @@ describe('surfaces read from the features in use', () => {
     const s = surface({ id: 'quickopen', label: 'Go to file', opens: { command: 'open', keys: 'Mod-p', help: 'Go to a file' } });
     expect(commandsOf(defineClientFeature({ id: 'quickopen' }), 'Finding', { surfaces: [s, surface({ id: 'quickopen.quiet' })] }))
       .toEqual([{ feature: 'quickopen', id: 'open', label: 'Go to file', keys: 'Mod-p', about: 'workspace', group: 'Finding', help: 'Go to a file', surface: 'quickopen' }]);
+    // One about the open document: its command too, offered only with one open.
+    const words = surface({ id: 'words', label: 'Words', place: { region: 'foot' }, about: 'document', opens: { keys: 'Mod-Alt-w' } });
+    expect(readSurfaces([active('words', [words])]).surfaces.map((x) => x.surface.id)).toEqual(['words']);
+    expect(commandsOf(defineClientFeature({ id: 'words' }), 'Words', { surfaces: [words] })[0]).toMatchObject({ about: 'document', surface: 'words' });
   });
 });
 

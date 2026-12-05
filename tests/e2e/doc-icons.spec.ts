@@ -18,6 +18,7 @@ async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
   git('config', 'user.name', 'Owner');
   git('config', 'user.email', 'owner@example.org');
   writeFileSync(join(dir, 'trip.md'), '---\ntitle: The trip\n---\n\nThe text.\n');
+  writeFileSync(join(dir, 'notes.md'), '---\ntitle: Notes\n---\n\nMore.\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   const host = await startHost({ features: standardFeatures, manifests: standardManifests,
@@ -48,11 +49,15 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
     // Above the title, and in the sidebar in place of the type's icon, before the host lists it.
     await expect(page.getByTestId('doc-icon').locator('svg.doc-icon-named')).toBeVisible();
     await expect(page.getByTestId('file:trip.md').locator('svg.doc-icon-named')).toBeVisible();
-    // In its tab, and in Quick Open.
+    // In its tab (shown once there are two: Notes in one of its own), and in Quick Open.
+    await page.getByTestId('file:notes.md').click({ modifiers: ['ControlOrMeta'] });
+    await expect(editor.locator('h1.doc-title')).toHaveText('Notes');
     await expect(page.getByTestId('tab:trip.md').locator('svg.doc-icon-named')).toBeVisible();
     await page.keyboard.press('ControlOrMeta+p');
     await expect(page.getByTestId('quick-open-item:trip.md').locator('svg.doc-icon-named')).toBeVisible();
     await page.keyboard.press('Escape');
+    await page.getByTestId('tab:trip.md').click();
+    await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
 
     // Taken away again: the type's icon is back.
     await page.getByTestId('doc-icon').click();

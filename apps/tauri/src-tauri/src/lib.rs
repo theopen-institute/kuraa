@@ -3,7 +3,8 @@
 //   desktop  the desktop app (desktop.rs): the window, the hub in the Node it carries, menus, the menu bar, updates;
 //            started by main.rs, the program
 //   mobile   the iOS app (mobile.rs): started by Xcode's app, which links this crate as a static library
-//            (`start_app`, Tauri's mobile entry); its host is the phone's, in a bare-kit worklet (0275)
+//            (`start_app`, Tauri's mobile entry); its host is the phone's, in a bare-kit worklet (0275), started by
+//            its plugin, the app's Swift (apps/ios/plugin)
 //
 // The desktop's modules are the desktop's alone: on a phone there is no Node to start, no menu bar, no updater (the
 // App Store updates it), and no program of the system's that most of them call.
@@ -52,5 +53,6 @@ pub use desktop::run;
 #[cfg(desktop)]
 pub(crate) use desktop::{failed_to_start, plain};
 
-#[cfg(mobile)]
+// Android, when it is built (0221's step 11), has an entry of its own.
+#[cfg(target_os = "ios")]
 mod mobile;

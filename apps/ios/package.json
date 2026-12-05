@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Kuraa for iOS (0221's step 8, 0275): the host in a Bare worklet, its page in a web view.",
+  "description": "Kuraa for iOS (0221's step 8, 0275; on Tauri, 0399): the host in a Bare worklet, its page in a web view.",
   "scripts": {
     "build": "node build.mjs"
   }

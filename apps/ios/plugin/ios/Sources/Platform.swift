@@ -5,7 +5,7 @@
 // packages/feature-kit/src/platform.ts, and each service's methods here are the ones it names.
 //
 // Only the page's own frame, at the host's own address, is answered: nothing else is shown in this web view, as links
-// elsewhere open in their own apps (Page's PageDelegate).
+// elsewhere open in their own apps (the crate's on_navigation, KuraaPlugin's NewWindows).
 //
 // The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
 // as the desktop app's bridge has it, called from here by `window.__kuraaPlatformTell`.
@@ -40,7 +40,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side.
     "keyStore": 1,
     // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportJson` below.
-    // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
+    // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
+    // KuraaPlugin's shareFile, not here.
   ]
 
   /** The report as JSON, for the host (0391: KURAA_PLATFORM), which takes the services its side has. */
@@ -435,6 +436,7 @@ final class Wake {
   /** The push token the system gave the app, as hex. */
   func got(_ device: Data) {
     token = device.map { String(format: "%02x", $0) }.joined()
+    appLog.info("push token given")
     tell()
   }
 
@@ -467,30 +469,58 @@ final class Wake {
   }
 }
 
-/** The app's delegate, for push alone (0400): SwiftUI gives the rest. */
-final class PushDelegate: NSObject, UIApplicationDelegate {
-  func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-    if Wake.relay != nil { application.registerForRemoteNotifications() }
-    return true
+/**
+ * The system's word of push (0400), told to the app's delegate: its push token, or why none, and a background push.
+ * The delegate is tao's (Tauri's), which has none of these methods, and UIKit reads which a delegate has as it is set:
+ * so `listen`, before UIApplicationMain (as the plugin is made), puts ours in `UIApplication.setDelegate:`, which adds
+ * them to the delegate's class before UIKit has it. Only in a build given a wake relay; it registers for pushes as
+ * the app finishes launching.
+ */
+enum Push {
+  private static var observer: NSObjectProtocol?
+
+  static func listen() {
+    guard Wake.relay != nil, let method = class_getInstanceMethod(UIApplication.self, #selector(setter: UIApplication.delegate)) else { return }
+    typealias SetDelegate = @convention(c) (UIApplication, Selector, AnyObject?) -> Void
+    let uikit = unsafeBitCast(method_getImplementation(method), to: SetDelegate.self)
+    let selector = #selector(setter: UIApplication.delegate)
+    let ours: @convention(block) (UIApplication, AnyObject?) -> Void = { app, delegate in
+      if let delegate { add(to: type(of: delegate)) }
+      uikit(app, selector, delegate)
+    }
+    method_setImplementation(method, imp_implementationWithBlock(ours))
+    observer = NotificationCenter.default.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: .main) { _ in
+      UIApplication.shared.registerForRemoteNotifications()
+    }
   }
 
-  func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-    MainActor.assumeIsolated { Wake.shared.got(deviceToken) }
-  }
-
-  func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-    MainActor.assumeIsolated { Wake.shared.refused(error) }
-  }
-
-  /** A background push from the wake relay: a round (0327's), then the system told it is done. */
-  func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
-    appLog.info("woken by push")
-    _ = MainActor.assumeIsolated {
-      Task {
-        await KuraaHost.shared.syncRound()
-        done(.newData)
+  /** The delegate's class given the three methods, where it has none of its own. */
+  private static func add(to cls: AnyClass) {
+    let token: @convention(block) (AnyObject, UIApplication, NSData) -> Void = { _, _, token in
+      MainActor.assumeIsolated { Wake.shared.got(token as Data) }
+    }
+    let refused: @convention(block) (AnyObject, UIApplication, NSError) -> Void = { _, _, error in
+      MainActor.assumeIsolated { Wake.shared.refused(error) }
+    }
+    // A background push from the wake relay: a round (0327's), then the system told it is done.
+    let pushed: @convention(block) (AnyObject, UIApplication, NSDictionary, @escaping @convention(block) (UInt) -> Void) -> Void = { _, _, _, done in
+      appLog.info("woken by push")
+      MainActor.assumeIsolated {
+        Task {
+          await KuraaHost.shared.syncRound()
+          done(UIBackgroundFetchResult.newData.rawValue)
+        }
       }
     }
+    let methods: [(String, Any, String)] = [
+      ("application:didRegisterForRemoteNotificationsWithDeviceToken:", token, "v@:@@"),
+      ("application:didFailToRegisterForRemoteNotificationsWithError:", refused, "v@:@@"),
+      ("application:didReceiveRemoteNotification:fetchCompletionHandler:", pushed, "v@:@@@?"),
+    ]
+    for (name, block, types) in methods where !class_addMethod(cls, NSSelectorFromString(name), imp_implementationWithBlock(block), types) {
+      appLog.error("the app's delegate has \(name, privacy: .public) of its own: pushes may not reach the app")
+    }
+    appLog.info("push: the app's delegate (\(NSStringFromClass(cls), privacy: .public)) told of pushes")
   }
 }
 
@@ -517,6 +547,7 @@ final class Links {
   func arrived(_ url: URL) {
     guard url.scheme?.lowercased() == "kuraa", waiting.count < 20 else { return }
     waiting.append(url.absoluteString)
+    appLog.info("a link to Kuraa: \(url.host ?? "?", privacy: .public), \(self.listeners.isEmpty ? "kept for the page" : "the page told", privacy: .public)")
     for fn in listeners.values { fn() }
   }
 
@@ -539,7 +570,8 @@ final class Links {
  * first time one would be shown; none while Kuraa is in front (the system shows none for the app in front unless asked,
  * and this never asks), so `show` says false then. What a click opens goes with the notification (its userInfo): told
  * to the page as it listens (`notify`'s `open`), or kept for the page to come, when the click started the app. Its
- * delegate is set as the app starts (KuraaApp), as the system tells a click only to a delegate set by then.
+ * delegate is set as the plugin is made (KuraaPlugin, before the app has finished launching), as the system tells a
+ * click only to a delegate set by then.
  */
 final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
   static let shared = SystemNotifications()

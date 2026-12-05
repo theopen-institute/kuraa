@@ -103,7 +103,7 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
     res.end();
   });
   await new Promise<void>((done, fail) => {
-    http.once('error', (e: NodeJS.ErrnoException) => fail(new Error(e.code === 'EACCES' ? `Port ${o.httpPort} needs leave to be used (Let's Encrypt asks there): see the README, or use --tls-cert and --tls-key, or --behind-proxy` : `Port ${o.httpPort}: ${e.message}`)));
+    http.once('error', (e: NodeJS.ErrnoException) => fail(new Error(e.code === 'EACCES' ? `Port ${o.httpPort} needs leave to be used (Let's Encrypt asks there): see docs/wiki/Servers.md, or use --tls-cert and --tls-key, or --behind-proxy` : `Port ${o.httpPort}: ${e.message}`)));
     http.listen(o.httpPort, o.httpHost, () => done());
   });
 

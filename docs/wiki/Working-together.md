@@ -1,0 +1,148 @@
+# On several devices: working together
+
+A workspace can be on several devices at once, each running its own host, with no server in
+between ([decision 0028](../decisions/0028-peers.md)). A workspace syncs once it is shared:
+inviting someone to it, or joining it from an invite link, makes it so, for good. One on this
+computer alone has nothing to sync with, so there is no setting for it
+([0048](../decisions/0048-shared-workspaces-always-sync.md)). When people on two devices
+have the same document open, they edit it together live, in one session of it; what is done apart
+reaches the other devices through git as soon as they meet, and their sessions become one
+([0077](../decisions/0077-one-leader-per-room.md)). Merges read documents and never stop: a passage both
+sides changed differently stays in the document with both versions and, below them, what both started
+from, to choose between there; a paragraph one side moved and the other changed is changed where it was
+moved to, and prose rewrapped on one side merges with words changed on the other
+([0025](../decisions/0025-merging.md), [0247](../decisions/0247-merge-version-9.md)).
+
+```sh
+# On the first device (inviting makes the workspace shared; its host syncs it from then on):
+pnpm host invite --dir ~/research/notes          # an invite link for one person, for a week, as a member
+pnpm host invite --anyone --forever --dir ~/research/notes   # or for anyone with it, with no expiry
+pnpm host invite --admin --dir ~/research/notes  # who joins by it is an admin
+# On another device:
+pnpm host join kuraa-invite:… --dir ~/notes      # fetches the workspace
+pnpm host --dir ~/notes --static apps/web/dist
+```
+
+**A workspace has an owner, admins and members** ([decisions 0066](../decisions/0066-permissions-without-a-centre.md),
+[0070](../decisions/0070-an-owner.md)). The owner, whoever made the workspace, is the one admin
+who makes and unmakes admins; they hand the role to someone else with **Make owner…**, staying an
+admin.
+everyone reads everything; only admins invite people, remove devices, make others admins or
+members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
+file's or folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
+them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
+change opens read only, saying who may. A change by anyone else (made outside the app) is kept out
+where it comes in: every device's merge keeps its own version of the file, and the change stays in
+the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
+maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
+policy made at the same time on different devices settle the same way everywhere: the one that
+gives less counts, whoever made it (out beats member beats admin; a removal beats what the one taken
+out did meanwhile; of two rules, the narrower), and each such clash is listed in Workspace settings,
+where whoever may can **Make it again** after both
+([0078](../decisions/0078-restrictive-wins.md)). What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+nothing anywhere; merges are made again by every device that brings them in, so none can slip a
+change past the rules. How every device works the policy out is in [docs/policy.md](../policy.md).
+
+**Devices are in as their people are** (0072): a computer is in the workspace where its key is
+vouched for by someone the workspace has in it; taking someone out takes their computers out, and
+**Block…**, beside a computer in its person's view, drops that computer's key for good (its own person,
+or an admin; [0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). Workspace settings list recent removals and who has confirmed each so far.
+
+**Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
+a file's or folder's **Permissions…** (its right-click menu, or a document's ⋯ menu) say who can
+read it and who can change it, each its own or as the folder above says (the nearest up the tree
+counts). Who can change anything is the admins' to say; who reads a file, whoever may change it;
+who reads a folder (and so what is made in it, which goes straight to its readers), the admins'.
+Permissions go with a file or folder when an admin moves it (anyone else is told they cannot move
+what has its own). The file list marks what fewer read (a lock) or fewer may change (a pen), and
+Workspace settings' **Permissions** lists them all. A permission about something private names it
+by a hash, so members who cannot see it do not learn its path.
+
+**Who can read a file**: everyone in the workspace, only you, or people and groups. A file read by fewer is kept in a *space*: a
+history of its own in the repository (`refs/spaces/…`), which devices send only to the devices
+of the people who may read it, so no one else's device ever has it, nor its history. On your
+device its files lie in the folder with the rest, marked with a lock in the file list, and kept
+out of plain git's way (`.git/info/exclude`). A folder read by fewer holds a space of its own:
+changing who reads it moves nothing, sends its history to whoever is added, and sends nothing new to
+whoever is taken out (0072). Code run for a document cannot see files fewer people read than the
+document, and nothing of a space goes to a personal backup.
+
+**Who is in** is a signed policy every device holds alike, so no device takes
+a removal from someone who is not an admin. Whoever makes a workspace is its first admin, and its
+owner. An invite link puts whoever joins
+by it in as a member, or as an admin (`--admin`, or the checkbox in the app); it is for one person
+(the first device it lets in uses it up) or for anyone who has it, and lasts a day, a week
+(`--hours`) or forever (`--forever`), unless revoked (`pnpm host revoke-invite <id>`; `pnpm host
+invites` lists them). Any running device of the workspace can let someone in. A link does not
+carry the workspace's secret: the device that lets its holder in gives it, and removing a device
+makes a new one, so the removed device can no longer find the others
+([0050](../decisions/0050-networking-review.md)).
+
+Joining in the app says how it is going: looking for a computer the workspace is on, being let in,
+copying, opening; and, on a network that makes direct connections take a few tries, that it may take
+a minute or two. The joined workspace goes on with the connection the join made. Devices tell each other whom they
+are connected to: a device reached through another shows as "online, through" it, its work reaching
+you that way, and while one is missing the workspace is looked up again, less and less often
+([0049](../decisions/0049-joining-on-slow-networks.md)).
+
+Two computers whose networks keep them from connecting directly (some office, campus and phone
+networks) connect through another device of the workspace that reaches both, which passes on what
+it cannot read, or through a relay: the workspace's other computers on ordinary networks offer one.
+**Devices** says how each device is connected (on this network, by its address, through another
+device), when an offline one was last seen, and when this computer's network is the problem
+([0053](../decisions/0053-reaching-each-other.md)). A workspace on only two computers needs one run elsewhere: `pnpm host relay`
+runs one and prints its key, to name in Settings (Other computers › Advanced) or with
+`--relay`. Computers on the same local network find each other there too, with or without the
+internet. All the workspaces on a computer share one connection to the DHT, which remembers the
+nodes it knew for next time ([0050](../decisions/0050-networking-review.md)).
+
+In the app, Workspace settings' **People** lists everyone, by kind (owner, admins, members, servers),
+online or not ([0068](../decisions/0068-people-and-their-computers.md),
+[0111](../decisions/0111-people-first.md)); nothing on the list changes anything. Each opens a view of
+their own: their role (a menu, for whoever may change it), their computers, each with how it is
+connected and **Block…** (blocking its key, for good: your own, whether or not you are an
+admin, its key revoked too where your identity is on this computer; anyone's, for admins), and
+**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
+lists invite links, to revoke; you rename this computer from your own view. At the end of Workspace
+settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the line beside the greyed-out button says),
+and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
+one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
+blocked from here, as it signs with the same key. A computer removed from its workspace with no way
+back in (blocked, or no one left to invite it) may **Start afresh…**: its copy goes on as a workspace
+of its own, you its owner, its files, history, permissions and private folders as they were
+([0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host
+devices` and `people` list them; `remove-device`, `role <person> admin|member`, `remove-person`,
+`name` and `fork` manage them. Paired devices
+are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
+
+Merges are the same on every device, so work done apart comes together into one history (of two
+devices, the one with the lower key makes the merges). A document open on several devices is one
+live session there, led by one of them (the one with the lowest key): it alone writes the file,
+commits it and brings changes from git into it; the others' copy of the file follows git, and an
+edit made outside the app on one of them is committed there and reaches the session through the
+leader ([0077](../decisions/0077-one-leader-per-room.md)). Commits are signed, for attribution only: each person has a signing key on each
+computer, which their identity vouches for, so `git log --show-signature` and the app can say who
+wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)). Your identity is made for
+you, from your name, the first time the app knows it; Settings › **You** says "You on this
+computer". Its **Sign in from another device** copies your identity to a second computer (it replaces
+the one made there) or takes one copied on another, lists your computers to revoke a lost one's key,
+and shows the keys themselves. Your identity is a stable ID whose key can change: Settings shows its
+**recovery key** until you say it is saved somewhere safe (then it is removed from the computer), and
+with it **Account recovery** recovers your identity on any computer if its key is lost or stolen; what the old key signs from then on is no one's
+([0066](../decisions/0066-permissions-without-a-centre.md)). From the command line, `pnpm host
+person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
+`pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
+
+**Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
+email and colour, formatting as you type and the features you hid are kept in a workspace of your own,
+`~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
+workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
+host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
+`KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
+browser, as before.
+
+Devices running different versions of kuraa can work together. Each tells the others how it merges
+(a version, and the document types that merge on their own); where two differ, only the one with
+the lower key makes the merges between them and the other takes them, so their histories never part.
+**Devices** in the menu marks such a device *other version*. Merges read files with every format the
+host has.

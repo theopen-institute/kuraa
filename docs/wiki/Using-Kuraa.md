@@ -1,0 +1,329 @@
+# Using Kuraa
+
+## Settings
+
+**Settings…** in the menu's **You** section, or ⌥⌘, (Ctrl+Alt+,; ⌘, is the menu's own), opens
+one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
+in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
+your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
+on this computer; and, where the app does not run the host itself, the host address and access
+code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
+documents that are on, running R code (and whether Podman is ready for it),
+whether documents may install packages and download tools, and where new workspaces go. Under
+**Advanced**: the starting points for finding other computers on a private network, the limits on each
+document's code (memory, CPUs, disk), what a workspace may ask for (writing to its own folder, the
+network), base images R may use, where packages and tools are kept, and how soon edits are written
+and versions saved. A value that is wrong is refused, saying what. Saving reopens every workspace
+with them, committing pending edits first, at the same address and access code, and the page reloads.
+A flag given at start wins over its setting, and the window says so. The desktop app keeps them in
+`preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
+`.dev-workspaces/settings.json` ([decision 0047](../decisions/0047-browser-equals-desktop.md)).
+
+## Writing
+
+The editor has no toolbar: type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and
+so on) and it is formatted as you type; Backspace straight afterwards undoes the conversion. The
+full list is in [decision 0008](../decisions/0008-markdown-cues.md). Citations are typed as
+Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
+bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
+marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
+offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
+workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
+any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
+([decision 0195](../decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
+with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the workspace's menu) browses them (collections;
+an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
+([decision 0179](../decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
+place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
+a note, a new note made from the document open) and offers to update cited
+entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](../decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
+step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
+back only from the version last in step, never what a note cannot hold
+([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired under
+Settings › Components › Devices (a one-time code from my.remarkable.com; the pairing stays on your
+computer), Export and Compile offer **Send to reMarkable**: the document rendered as a PDF and added to
+`Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
+Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
+there is shown to you alone, underlined in the document and listed in the Comments panel (*From your
+reMarkable*), and so is what you write by hand, its drawing beside the words it is on or next to;
+**Keep** makes one a highlight, or a comment with the drawing, of yours, which others see. The Comments
+panel's **Send to reMarkable with comments** sends the document with its comments drawn in, and
+**Import…** brings in a notebook you put in the Kuraa folder on the tablet, as a document. **Devices**, in
+the workspace's menu, shows what was sent from the workspace with the marks not kept yet, the notebooks to
+bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
+tab of its own, and never put in the workspace
+([decision 0181](../decisions/0181-devices.md)). In a browser signed in to a server, you pair it in
+your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
+off: `--no-seat-devices`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
+how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
+was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
+Select an image to drag its sides narrower or wider and, alone on its line, place it left, centred or
+right from the bar above it; drag an image or selected text to the side of a paragraph to put them in
+columns, and drag the gap between columns to share the line. The file keeps them as Pandoc and Quarto
+write them (`{width=60% fig-align=right}`, `:::: columns`), typed that way too, and every export
+follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)); `| a | b |` then Enter
+makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
+`$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
+the next conflict; clicking a file's conflict count opens it at the first
+([decision 0040](../decisions/0040-writing-in-the-editor.md)). An empty document says how to start,
+and ⌘/ (Ctrl+/), the menu, or the desktop app's Help menu lists everything that can be typed and
+pressed, from the same tables the editor binds its keys from
+([decision 0044](../decisions/0044-polish.md)).
+
+## Components
+
+The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
+in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
+on by default that a workspace can turn off (Settings › Components, in the Workspace column): the core draws no
+navigation, only what is done to files, and with no layout on, a menu at the upper left (the
+workspaces, **New file**, **Files…** and **Settings…**:
+[decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
+[0089](../decisions/0089-preview-search-and-outline-are-components.md),
+[0092](../decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
+by the core, which refuses keys something else has ([0091](../decisions/0091-the-feature-runtime-commands-and-places.md)).
+A component may offer **extension points** of its own for others to build on, and Settings › Components
+says under each what it needs, what it adds to and what adds to it; components use each other's code only
+through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)).
+
+## Arranging folders and compiling a book
+
+Any folder can be **arranged by hand**: drag a file or folder between two rows of the file tree (a line
+shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is kept in a plain
+`.kuraa-order` file in the folder (one name per line), which moves with it. Anything new in an arranged
+folder (made, dropped, imported or moved there) goes at its top and stays there until you move it; whatever
+the order does not name is shown first, by name ([0306](../decisions/0306-whats-new-in-an-arranged-folder-goes-at-the-top.md)).
+**Sort by name** on the folder's menu forgets the order. **Compile…** on any folder's
+menu makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
+where code runs): folders' names and documents' titles become headings, one level deeper for each folder
+down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
+a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
+
+## Importing
+
+**Import…** on a folder's menu (or the top level's: ▾ beside ＋) makes a Word document (or
+OpenDocument, RTF, EPUB, HTML) or a Scrivener project (2 or 3, its folder or a .zip of it) a folder
+of documents, converted by the built-in pandoc. A Word document gets a document for each chapter (or
+section), its comments as comments on the words they were on, its tracked changes accepted
+([0199](../decisions/0199-word-comments-imported.md)), and back out: the Comments panel's **Export to Word with
+comments** saves a document as Word with its comments as Word's own, each on its words
+([0216](../decisions/0216-comments-exported-to-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+label, status and keywords, what goes in its book and its title, author and target for Compile, its
+research files, its notes and project notes in a Notes folder, its comments as comments (on the
+words they were on) and its linked footnotes as footnotes ([0116](../decisions/0116-importing.md)).
+A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
+pages in it as a folder with its own text, each database as a document set whose columns are its
+properties (their kinds guessed from a Markdown & CSV export's values), and the links between its pages kept ([0194](../decisions/0194-importing-from-notion.md), [0200](../decisions/0200-notion-markdown-and-csv.md)).
+An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
+note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
+among its own files, and its callouts, highlights and comments in pandoc's Markdown
+([0197](../decisions/0197-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
+
+## Composition mode
+
+**Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full screen, until Escape:
+with typewriter scrolling, the document's words and target at the foot of the page, and the other
+paragraphs faded, as you choose in Settings › Components › Composition mode
+([0120](../decisions/0120-composition-mode.md)).
+
+## Read Aloud
+
+**Read Aloud** (⌥⌘R, or the document's ⋯ menu) reads the document from the cursor, the sentence being said
+shaded and each word marked as it is said; again pauses. A click on a word while reading goes there, and the
+player at the foot of the page steps a sentence back or forward and sets the speed and the voice. The desktop app
+reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
+Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
+nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
+with the tools in Settings › Components), and once they are here they come first for English; in French, Spanish,
+Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
+fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added under Settings › Components › Voices;
+what is read is sent to the service, so the player asks first, for each workspace, saying what the service says it does with it.
+A PDF is read from a passage you select in it (**Read
+Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
+numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)).
+
+## Word counts and targets
+
+The open document's **words** are at the foot of its ⋯ menu, below when it was saved: `Word count: 1,234 (Total today: +312)`, the total your net words today in every document; clicking it
+opens a panel to set a target for the document (kept in its header as
+`target-words`) and one for a day (yours, on this device), and to see everyone's words today and
+yours for the last seven days. Words by day come from the workspace's history: every save but merges
+counts on the day it was made, for everyone it names, on whichever device. Compile shows each document's words, the
+book's total, and a target for the book ([0094](../decisions/0094-word-counts-and-document-details.md)).
+
+## The inspector
+
+The **inspector** (**Inspector** in the ⋯ menu, or ⌥⇧⌘I) is a column beside the document that stays open as
+documents are opened, and after a reload, until it is closed. Its sections come from components: a
+**synopsis**, **label**, **status** and **keywords** (tags, each in its colour), kept in the document's header
+(`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; the
+workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
+Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
+and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
+everyone at once; **bookmarks** to documents (by their id: they never break) and web pages, the document's in
+its header and the workspace's in `.kuraa-bookmarks.yml`; when it was made and last changed; and the
+workspace's notes (`.kuraa-notes.md`) ([0210](../decisions/0210-the-inspector.md)).
+
+## Documents in documents
+
+A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
+`index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
+heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
+dropping a document onto another's row put documents in it; **Add text to this folder** gives a folder its text. **Split
+at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
+it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
+file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
+deletes it ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
+
+## Templates
+
+**Templates** are documents to start new ones from. Right-click a folder for **Use as templates folder**: its documents,
+and those in folders inside it, are templates (a pages icon marks it; it is kept in the folder's `.kuraa-templates.yml`).
+**New from template…** on a folder's menu, or ＋'s, lists them: choose one and give the new document a title, and it is
+made with the template's text and its label, status and keywords. **Save as template** on a document's menu copies it
+into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
+chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
+to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)).
+
+## A folder as one text
+
+Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
+another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
+next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](../decisions/0148-a-folder-as-one-text.md)).
+Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
+or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)).
+
+## Panes and tabs
+
+The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
+place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
+**⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
+or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
+closes the pane beside. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
+beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
+panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
+where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),
+[0192](../decisions/0192-one-page-tabs-and-beside.md)). In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
+name, with its keys.
+
+## Corkboard and outline
+
+Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
+where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
+tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
+(the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
+and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
+press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
+([0096](../decisions/0096-corkboard-and-outline.md)).
+
+## Document sets
+
+A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
+document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
+for each of its documents, with its title, its text below, and the set's columns, each a field of the
+documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
+without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
+whose default is unchecked). A default is shown faint and never written; a value is written into the document's
+header only when someone sets it in the list (× clears it, back to the default). **Columns** adds,
+names, arranges and takes away columns (taking one away leaves every document's field as it is; the fields
+the documents have that the set does not show are offered to add), **Filter** shows only the documents
+every condition holds for, and a column's heading sorts by it. The set is kept in the folder's
+`.kuraa-set.yml`, plain YAML for everyone in the workspace
+([0142](../decisions/0142-document-sets.md)).
+
+## The sidebar and files
+
+The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
+another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md)). The workspace's name opens
+the menu of workspaces, and below them the other views: the Library and Devices, and what other components add. Below
+the header are the files (⇧⌘E), with a quiet bar above them and a magnifier at its right for Search (⇧⌘F); ‹ in the bar
+goes back to the files from Search or another view. At the sidebar's foot, the button at its left puts it away (as ⌘\
+does), and brings it back from the same corner; ⚙ at its right opens Settings
+([0190](../decisions/0190-the-sidebar-without-its-strip.md)).
+Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
+text and source files by filename, each with a small icon its type defines (a page, code, data,
+settings, a bibliography, …: [decision 0023](../decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
+drawn by pdf.js, its text there to select and copy; it is shown, never changed
+([decision 0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
+**highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
+and drawn over its pages in everyone's colours; a comment's mark opens its thread
+([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
+which lists them, each opened at its passage. A PDF opens where you left it in its tab, at its page and zoom
+([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
+words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
+passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
+kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
+the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
+folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
+document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
+(`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
+apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
+file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the
+workspace name to move it to the top level; each move is committed. Right-click a file for
+**Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
+**Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
+Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu. A file is deleted at once, with **Undo** in the
+note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
+changed, and ⇧⌘Z does it again ([decision 0397](../decisions/0397-undo-for-files.md)).
+
+## A document's header
+
+A Markdown or R Markdown document's **header** (the YAML block at the top: title, authors, date,
+bibliography, PDF and HTML settings, …) is not shown in the page, except its **title**, which is the page's top
+heading and is typed there (↑ at the top of the text goes up to it, Enter comes back down; [decision 0055](../decisions/0055-title-in-the-page.md)).
+**Document settings** shows the whole header as fields
+to fill in, with Pandoc's standard fields (and R Markdown's `output` and `params`) offered by name,
+or as YAML; the Source view shows it as text ([decision 0021](../decisions/0021-document-header.md)).
+
+## The document menu and Search
+
+The open document's **⋯** (its top-right corner) is a menu of what to do with it
+([0074](../decisions/0074-the-document-menu-is-a-menu.md)): **Source** (the markdown, which you
+can edit there too, alongside others editing the rich view: [decision 0015](../decisions/0015-editable-source.md))
+and **History**, ticked when shown; **Export…** (below); **Find and replace…**, **Outline**, **Insert
+table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
+**Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
+them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
+typed, and the text of PDFs, read in the background and kept on this device, a result opening the PDF at the match:
+[0213](../decisions/0213-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
+[0203](../decisions/0203-search-by-properties.md), suggested as they are typed, and listed while nothing is
+([0217](../decisions/0217-search-suggests-properties.md)), and by what other components add: an annotation's code
+(`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md));
+a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
+condition ([0220](../decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](../decisions/0042-search.md),
+[0154](../decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
+below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](../decisions/0156-the-sidebars-header.md), [0190](../decisions/0190-the-sidebar-without-its-strip.md));
+CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
+([0157](../decisions/0157-quick-open.md)). There is no Sync button:
+devices sync as they connect and the personal backup every few minutes
+([0076](../decisions/0076-a-quieter-sidebar.md)).
+
+## The settings window
+
+Settings are in one window of four sections, each saying first who it applies to and where it is kept
+([decision 0064](../decisions/0064-four-kinds-of-settings.md), [0169](../decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
+colour, your key, and how each kind of document is edited for you; on this device), **Document**
+(the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
+workspace…**; packages, people and computers, its groups and permissions, and removing it from the
+list; in the workspace) and **Host** (its settings, only its owner changes them; and every component
+it has, the personal backup among them, with its settings for the open workspace). **Settings…** at
+the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none open, **Settings…** in the
+menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it
+syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
+(else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
+left it. A light left of the workspace's name
+says whether you are connected (green), and its tooltip who else is here; while the connection is lost, a banner says so, with how many changes are waiting to be sent and
+**Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
+Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
+conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was
+actually said behind **Details** ([decision 0044](../decisions/0044-polish.md)).
+
+## Past versions
+
+A past version opened from **History** (shown by its date and who made it) can be compared with the
+document now (**Compare with now**: changed paragraphs, the words in them marked) or restored
+(**Restore this version…**: an edit like any other, which everyone sees and ⌘Z undoes;
+[0043](../decisions/0043-past-versions.md)).

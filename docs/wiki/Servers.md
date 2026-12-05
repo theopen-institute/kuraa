@@ -1,0 +1,140 @@
+# Servers
+
+How to look after one once it runs is in [Running a server](../running-a-server.md).
+
+## A server that updates itself
+
+For a computer that runs kuraa all the time, each release has it on its own:
+`kuraa-server-<version>.tar.gz`, one program in two roles, needing only Node 24 and git 2.38 or later
+(and Podman to run R): a **host** serving the app to browsers (this section), or a **server**, a headless,
+always-on device of shared workspaces (the next section). Installed, it updates itself
+([decision 0052](../decisions/0052-the-server-updates-itself.md)):
+
+```sh
+v=$(curl -sLo /dev/null -w '%{url_effective}' https://github.com/<owner>/<repo>/releases/latest); v=${v##*/v}
+curl -L https://github.com/<owner>/<repo>/releases/download/v$v/kuraa-server-$v.tar.gz | tar xz
+node kuraa-server-*/kuraa-host.mjs install --service -- --workspaces ~/kuraa
+# Installed kuraa in ~/.kuraa/server, with a service (systemd on Linux, launchd on macOS) that runs
+# ~/.kuraa/server/kuraa-host --auto-update --workspaces ~/kuraa, with an access code of its own.
+systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it says
+```
+
+The flags after `--` are the server's (`--host`, `--port`, `--workspaces`, as above). For devices on
+networks that block UDP (many companies and universities), and to be where the workspace's devices
+start from, give it a public address: `-- --workspaces ~/kuraa --peer-port 5872 --public-address
+kuraa.example.org --dht-port 5872`, with that port open in its firewall (TCP and UDP 5872: kuraa's
+own number, as a server's below; a service cannot listen on one below 1024, such as 443).
+Members learn them from it, and invite links made from then on carry them. With
+`--auto-update`, it looks for a newer release every six hours, takes it only if it is signed with
+the release key, puts it beside the one running, and restarts to use it at night (between 3 and 5),
+or at once when a device of a workspace runs a newer kuraa (the two do not sync until then). It
+takes every release so, whatever protocol it speaks: devices still on an older one update themselves,
+and a server meant to stay on one version is run without `--auto-update`
+([decisions 0112](../decisions/0112-server-hardening.md), [0284](../decisions/0284-a-server-takes-every-release.md)). Removed
+from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it. `install --service --no-auto-update`
+makes a service that does not update itself: whoever runs it updates it, as below. Its
+service starts it again; the version before is kept. `~/.kuraa/server/kuraa-host update` takes the
+latest by hand, for the next start; `--version` says which runs. Run from the repository (`pnpm
+host`), a server does not update itself: `git pull`, `pnpm install` and `pnpm web:build`.
+
+## A server in your workspaces
+
+A server is in a workspace as itself, not as anyone's computer
+([decision 0099](../decisions/0099-servers.md)): always on, it keeps everyone's work and passes it
+on while people are apart; it reads everything in the workspace, as its owner does, files only some
+people read too ([decision 0110](../decisions/0110-the-owner-reads-everything.md)), and changes
+nothing. Only the workspace's owner adds one: **People › Add a server…**
+makes an invite link for one server.
+
+It is the same program as the host above, in its server role: `kuraa-host server`. For a computer
+that runs one unattended, install the release (as above) with a service that runs it as a server,
+updating itself and started again whenever it stops:
+
+```sh
+git --version                                                           # 2.38 or later (Ubuntu 22.04's is 2.34: ppa:git-core/ppa)
+sudo ufw allow 5872/tcp && sudo ufw allow 5872/udp                      # members' connections, and its DHT node
+node kuraa-server-*/kuraa-host.mjs install --service -- server --public-address kuraa.example.org
+systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it says (launchd on macOS)
+loginctl enable-linger "$USER"                                         # to run while no one is logged in
+~/.kuraa/server/kuraa-host server join 'kuraa-invite:…'                # the owner's link for a server
+~/.kuraa/server/kuraa-host server list                                 # what it holds, and whether each took it in
+~/.kuraa/server/kuraa-host server status                               # how it stands: release, updates, members, latest work
+~/.kuraa/server/kuraa-host server remove <id>                          # let a workspace go (its copy here taken away)
+```
+
+Before running one for others, read [Running a server](../running-a-server.md): what it holds
+(everything, every space too), who can read it, what to back up, and what to do when its key or its
+disk is lost.
+
+From the repository, `pnpm server` is the same (`pnpm server join …`, `pnpm server list`,
+`pnpm server key`), not updating itself. Its folder is `~/.kuraa/server-data` (`--data`): its key
+(one for all its workspaces; no identity), its workspaces, and `server.json` (where its API is, and
+its access code). It makes no workspaces and runs no code. Without `--web-domain` it is headless: it
+serves no page, and its port (`--port 4322`, on this computer only unless `--host` says otherwise) answers, with its
+access code, only what its commands ask: `join` (and how a join is going), `list`, `status`,
+`remove` and `new-key`. Members reach it on **5872**, TCP for their connections and UDP
+for its DHT node (`--peer-port`, `--dht-port` say otherwise; 0, any free port). `--public-address`
+tells them where, so devices on networks that block UDP reach it too; without it, it is reached as
+any device is. `server join` says how it goes, the copy included, however long it takes. The owner
+takes it out from its view under **People** (**Remove from workspace…**), and may invite it back with a
+new link; **Block this server's access…**, there too, shuts its key out for good (a server with a new
+key may join again). Either way, the server deletes its copy as soon as it hears. A server blocks
+its own key in every workspace it holds with `server new-key`, run while it runs; run again once it
+is stopped, it puts the old key aside and starts afresh. One
+service per computer: installing one as a server replaces a host's.
+
+### Signing in from a browser
+
+With `--web-domain`, people in the server's workspaces sign in from a browser at that address, with a
+passkey, and use the app there as on a computer of their own
+([decision 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)). Each has a **seat**
+on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
+workspaces, holding only what they may read. There is no open sign-up and no password:
+
+- someone with the Kuraa app chooses **I use the Kuraa app** on the sign-in page, and approves the code
+  it shows in the app, in **Settings › You › Sign in on a server**;
+- someone with only a browser chooses **I have an invite link** (a link for a workspace the server
+  holds), and keeps the recovery key their browser makes, which the server never has: with it, a lost
+  passkey is replaced (**Use your recovery key**);
+- after that, their passkey; another browser, a passkey the platform syncs, or the same code approved
+  from the app or a browser signed in.
+
+The server keeps a key that signs as each person signed in to it, so whoever runs it could make
+changes in their name; anyone may block their seat under their computers, as a lost laptop is.
+
+HTTPS is needed (passkeys need it, and a fixed domain), in one of three ways:
+
+```sh
+# Certificates from Let's Encrypt (it asks on port 80; renewed by the server):
+kuraa-host server --public-address kuraa.example.org --web-domain kuraa.example.org --acme-email you@example.org
+# Certificates of your own (taken again when they change on the disk):
+kuraa-host server … --web-domain kuraa.example.org --tls-cert /etc/ssl/kuraa.crt --tls-key /etc/ssl/kuraa.key
+# Behind a proxy that does HTTPS (the server listens on 127.0.0.1:4323, plain HTTP):
+kuraa-host server … --web-domain kuraa.example.org --behind-proxy
+```
+
+Ports below 1024 (443, and 80 for Let's Encrypt) need leave for an ordinary user on Linux
+(`sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80`, and in `/etc/sysctl.d/` to keep it), or a
+proxy. Behind Caddy, for one:
+
+```
+kuraa.example.org {
+  reverse_proxy 127.0.0.1:4323
+}
+```
+
+`--web-port` and `--web-host` say where it listens; `--web-origin`, where its pages are if not
+`https://<domain>`; `--trust-proxy`, a proxy on another computer; `--name`, what it is called to
+people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
+`pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
+`http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
+
+### Pages published
+
+A server with `--web-domain` also serves the pages its workspaces' members publish, to anyone with the link
+([0268](../decisions/0268-pages-published-from-a-server.md)). **Publish…** in a document's ⋯ menu makes a
+page of it as it is now, at `https://<domain>/p/<id>`, read with no account; it stays as it was until
+**Update page**, and **Unpublish** takes it away for good. Whoever may say who reads a file
+may publish it: an admin for the workspace's own files, whoever chose a space's readers (or the owner) for
+a file in one. Markdown documents only, for now: a server runs no code. A page runs nothing and asks search
+engines to pass it by.

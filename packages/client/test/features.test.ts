@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contribute, defineClientFeature, extensionPoint, SPEND, type FeaturePoints, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { contribute, defineClientFeature, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus } from '@kuraa/feature-kit/client';
 import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa/feature-kit/client';
 import { makePlatform } from '@kuraa/feature-kit/platform';
@@ -15,8 +15,8 @@ describe('features in the client', () => {
   it('are used where the host has them on, the workspace too, and the person has not hidden them', () => {
     const a = defineClientFeature({ id: 'a' });
     const b = defineClientFeature({ id: 'b' });
-    const old = { ...defineClientFeature({ id: 'c' }), apiVersion: 0 };
-    const all = [status('a', true), status('b', true), status('c', true), status('d', true), status('e', false)];
+    const old = defineClientFeature({ id: 'c' });
+    const all = [status('a', true), status('b', true), named('c', true, { requires: { 'kuraa.feature': '99.0' } }), status('d', true), status('e', false)];
     const list = activeFeatures({ a, b, c: old }, all, ['b'], new FeatureContexts(app, new FeatureMessages(), () => all));
     expect(list.map((f) => f.feature.id)).toEqual(['a']);
     // What they are told of how they stand is as it is now.
@@ -195,16 +195,17 @@ describe('features in the client', () => {
     expect(inBrowser[0]!.ctx.platform('speech')).toBeNull();
   });
 
-  it('say of a client half written for another version of the feature API that it is not used (0189)', () => {
-    const later = { ...defineClientFeature({ id: 'later' }), apiVersion: 99 };
-    const r = featureRelations([{ ...status('later', true), label: 'Later' }], { later });
-    expect(r.get('later')!.otherVersion).toBe(`99.${later.apiMinor}`);
+  it('say of a feature whose manifest requires a feature contract this page does not serve that it is not used (0189, 0403)', () => {
+    const half = defineClientFeature({ id: 'x' });
+    const relation = (requires: { [point: string]: string }) => featureRelations([{ ...named('x', true, { requires }), label: 'X' }], { x: half }).get('x')!.otherVersion;
+    const [major, minor] = POINTS['kuraa.feature'].split('.').map(Number) as [number, number];
+    expect(relation({ 'kuraa.feature': '99.0' })).toBe('99.0');
     // A newer minor (0196): written for what this page does not have yet.
-    const newer = { ...defineClientFeature({ id: 'newer' }), apiMinor: 99 };
-    expect(featureRelations([{ ...status('newer', true), label: 'Newer' }], { newer }).get('newer')!.otherVersion).toBe(`${newer.apiVersion}.99`);
-    // One with no minor at all is taken as written for .0, which every core of its major serves.
-    const { apiMinor: _, ...plain } = defineClientFeature({ id: 'plain' });
-    expect(featureRelations([{ ...status('plain', true), label: 'Plain' }], { plain }).get('plain')!.otherVersion).toBeNull();
+    expect(relation({ 'kuraa.feature': `${major}.${minor + 1}` })).toBe(`${major}.${minor + 1}`);
+    // This page's, or an older minor of its major: served.
+    expect(relation({ 'kuraa.feature': `${major}.${minor}` })).toBeNull();
+    expect(relation({ 'kuraa.feature': `${major}.0` })).toBeNull();
+    // Nothing said (no manifest here): nothing to refuse.
     expect(featureRelations([status('a', true)], { a: defineClientFeature({ id: 'a' }) }).get('a')!.otherVersion).toBeNull();
   });
 

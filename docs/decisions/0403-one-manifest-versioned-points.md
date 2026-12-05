@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: decided by the owner (2026-12-05). Steps 1, 2 and 3 built.** The first of the majors the
+**Status: decided by the owner (2026-12-05). Steps 1 to 4 built.** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -258,6 +258,19 @@ repository change with publishing, its own step.
    The tests holding the code to the manifests (`own-declarations.test.ts`) went with the fields.
 4. **No stamps.** The definitions stamp nothing; `otherVersion`, `apiVersion`, `apiMinor` and a run component's
    `kinds` go. Kuraa's own lists carry their manifests.
+
+   *Built:* `defineFeature`, `defineClientFeature`, `defineFormat`, `defineBlockRenderer` and `defineRunComponent`
+   give back what they are given (a block renderer still marked `kind: 'block-renderer'`); `apiVersion`, `apiMinor`,
+   `kinds` and `otherVersion` are gone, and nothing reads a version from a component's code. What a module gives is
+   told by its shape: a run component by its name and no id, a format by its type and no id. Versions are the
+   manifest's alone: the host's, as a package is loaded (step 2); the page's, which may be another version than its
+   host (the app's showing a server's), before it loads a component's page module (`/api/component-clients` gives
+   each its `requires`, and one requiring a core point this page does not serve is not loaded, saying which), and in
+   Settings, where a feature whose manifest requires a feature contract this page does not serve says so (from
+   `FeatureStatus.points`). The rule `serves` is feature-kit's. Kuraa's own lists: the features' manifests reach the
+   host (`standardManifests`, 3a); the run components', formats', languages' and block renderers' give the host
+   nothing to read at run time (no points to give), so a test holds all 52 of Kuraa's manifests to what the host asks
+   of any component's, and every feature the app starts to having its manifest (`kuraa-manifests.test.ts`).
 5. **The platform's services as points.** Apps say each service's versions; `platform` leaves the manifest's
    points; members added within today's platform minors become their services' minors.
 6. **`check` grown.** The least minor from `@since`, over TypeScript's checker; Bare's modules for `runtimes`; built

@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { acknowledgmentProblem, type Acknowledgment } from '@kuraa/kernel';
-import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, RUN_KIND_OF, RUN_KINDS, type RunKind, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool, type VoiceSource } from '@kuraa/run-kit';
+import { RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool, type VoiceSource } from '@kuraa/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
@@ -37,28 +37,9 @@ const declares = (c: unknown): c is { label: string; check: unknown } => !!c && 
 
 function check(component: unknown, from: string): RunComponent {
   const p = component as Partial<RunComponent> | null;
-  if (!p || typeof p !== 'object' || typeof p.apiVersion !== 'number') throw new Error(`${from} is not a Kuraa run component: it should export one made with defineRunComponent().`);
-  const speaks = `${RUN_API_VERSION}.${RUN_API_MINOR}`;
-  if (p.apiVersion !== RUN_API_VERSION) throw new Error(`${from} was written for version ${p.apiVersion} of the run component API; this host speaks version ${speaks}.`);
-  // A minor newer than this host's: written for what it does not have yet (0196).
-  const minor = p.apiMinor ?? 0;
-  if (typeof minor !== 'number' || !Number.isInteger(minor) || minor < 0) throw new Error(`${from}: its apiMinor is a whole number from 0.`);
-  if (minor > RUN_API_MINOR) throw new Error(`${from} was written for version ${RUN_API_VERSION}.${minor} of the run component API; this host speaks version ${speaks}: it needs a newer Kuraa.`);
-  // Each kind it brings, by that kind's own version (0326): a change to one kind refuses only what brings it.
-  const brings = new Set<RunKind>();
-  for (const [list, kind] of Object.entries(RUN_KIND_OF) as [keyof typeof RUN_KIND_OF, RunKind][]) {
-    const items = (p as Record<string, unknown>)[list];
-    if (Array.isArray(items) && items.length) brings.add(kind);
-  }
-  for (const kind of brings) {
-    const host = RUN_KINDS[kind];
-    const said = typeof p.kinds?.[kind] === 'string' ? /^(\d+)\.(\d+)$/.exec(p.kinds[kind]!) : null;
-    if (!said) throw new Error(`${from} brings ${kind} but does not say which version of the run.${kind} API it was written for: build it again with defineRunComponent().`);
-    const [major, kminor] = [Number(said[1]), Number(said[2])];
-    if (major !== host.major || kminor > host.minor) {
-      throw new Error(`${from} was written for version ${major}.${kminor} of the run.${kind} API; this host speaks version ${host.major}.${host.minor}${major === host.major ? ': it needs a newer Kuraa' : ''}.`);
-    }
-  }
+  // What it is, by its shape (a name, and what it brings); the versions it was written for are its manifest's (0403),
+  // checked as its package is loaded.
+  if (!p || typeof p !== 'object' || typeof p.name !== 'string' || 'id' in p) throw new Error(`${from} is not a Kuraa run component: it should export one made with defineRunComponent().`);
   for (const e of p.engines ?? []) {
     // Its id names folders of its own (its files, what it keeps for every workspace).
     if (typeof e?.id !== 'string' || !RUN_ID.test(e.id)) throw new Error(`${from}: an engine needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);

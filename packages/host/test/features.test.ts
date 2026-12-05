@@ -11,7 +11,7 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa/session/testing';
-import { contribute, contributeOpened, defineFeature, extensionPoint, FEATURE_API_MINOR, type FeatureContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
+import { contribute, contributeOpened, defineFeature, extensionPoint, type FeatureContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa/feature-example';
 import { MARK_NOTES } from '@kuraa/feature-example/contract';
 import { searchFeature } from '@kuraa/search';
@@ -159,8 +159,8 @@ describe('features', () => {
   });
 
   it('refuses a feature that does not keep to the contract', () => {
-    expect(() => checkFeatures([{ id: 'x' }])).toThrow(/defineFeature/);
-    expect(() => checkFeatures([{ ...marksFeature, apiVersion: 99 }])).toThrow(/version 99/);
+    expect(() => checkFeatures([{ id: 'x' }])).toThrow(/needs a label/);
+    expect(() => checkFeatures(['marks'])).toThrow(/defineFeature/);
     expect(() => checkFeatures([marksFeature, marksFeature])).toThrow(/Two features/);
     expect(() => checkFeatures([{ ...marksFeature, id: 'Bad Id' }])).toThrow(/id/);
     expect(() => checkFeatures([{ ...marksFeature, companions: ['marks'] }])).toThrow(/suffix/);
@@ -630,10 +630,7 @@ describe('the feature contract, checked', () => {
   const room = marksFeature.room!;
   const wrong: [string, unknown, string][] = [
     ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
-    ['no API version', { id: 'x' }, 'the feature "x" is not a Kuraa feature: it should be made with defineFeature().'],
-    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${FEATURE_API_MINOR}.`],
-    ['a newer minor version (0196)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${FEATURE_API_MINOR}: it needs a newer Kuraa.`],
-    ['a minor version not a whole number', { ...marksFeature, apiMinor: 1.5 }, 'the feature "marks": its apiMinor is a whole number from 0.'],
+    ['only an id', { id: 'x' }, 'the feature "x" needs a label.'],
     ['an id with capitals', { ...marksFeature, id: 'Marks' }, `the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['no id', { ...marksFeature, id: undefined }, `a feature needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['a name with a folder', { ...marksFeature, names: ['a/b'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],

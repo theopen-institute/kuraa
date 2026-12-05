@@ -126,8 +126,9 @@ come back to a phone in the page (0221's step 5), carried by the app.
 
 - **The encryption answer**, the owner's (2026-12-03): Kuraa uses standard encryption of its own (Noise, XChaCha20,
   Ed25519 through libsodium; OpenSSL in libgit2), not only Apple's, to protect its people's data: a mass-market item
-  (5D992.c, EAR §740.17(b)(1)), declared as such, not as exempt. Answered in App Store Connect for each build until
-  Apple gives a compliance code to put in the Info.plist (`ITSEncryptionExportComplianceCode`); France asks a
-  declaration of its own before the App Store offers the app there, to be settled before a release, not for TestFlight.
+  (5D992.c, EAR §740.17(b)(1)), declared as such, not as exempt. Declared in App Store Connect on 2026-12-05, not for
+  France: Apple asked for no documents and gave no compliance code, and said to set `ITSAppUsesNonExemptEncryption`
+  false in the Info.plist, which every build now does (0308). France asks a declaration of its own before the App
+  Store offers the app there, to be settled before a release, not for TestFlight.
 - **JavaScriptCore in place of V8:** if the host is too slow on an iPhone without a JIT, bare-kit-swift's other engine
   is tried then.

@@ -656,6 +656,8 @@ const fileRoutes: Route[] = [
     const b = await readChecked(req, body({ path: given('path'), text: z.string().min(1).max(1_000_000), by: opaque }));
     const path = host.relPath(b.path);
     checkPortable(path);
+    // Only to a document of a type this host reads as text: never into a PDF's or an image's bytes.
+    if (!host.typeFor(path)) throw new HttpError(415, `${path} is not a document text can be added to`);
     const changed = await host.editFile(path, (text) => appended(text, b.text), { message: `Add to ${path}`, by: personOf(b.by) });
     send(res, 200, { path, changed });
   }),

@@ -126,7 +126,7 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
 .saved-page { padding: var(--sp-14) var(--sp-20) var(--sp-30); font-size: var(--fs-13); overflow: auto; height: 100%; box-sizing: border-box; }
 .saved-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 10px; }
 .saved-head h2 { margin: 0; font-size: var(--fs-18); }
-.saved-query { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; }
+.saved-query { font-family: var(--mono); font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; }
 .saved-count { font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; }
 .saved-refresh { margin-left: auto; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
 .saved-list { border-collapse: collapse; width: 100%; }

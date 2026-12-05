@@ -8,6 +8,7 @@ import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
+import { fileTypeChoices } from './tree.js';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
@@ -578,6 +579,7 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
         await api.value.createFile(p, content);
         await refreshTree();
       },
+      newExtension: () => fileTypeChoices(registry.value).find((c) => c.isDefault)?.extension ?? '.md',
       appendToFile: (p, text) => api.value.appendToFile(p, text, { name: settings.value.name, email: settings.value.email }),
       commands: () => fh.commands.value,
       run: (c) => fh.runCommand(c),

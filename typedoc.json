@@ -8,8 +8,11 @@
     "packages/feature-kit/src/storage.ts",
     "packages/feature-kit/src/theme.ts",
     "packages/feature-kit/src/language.ts",
+    "packages/feature-kit/src/platform.ts",
     "packages/run-kit/src/index.ts",
-    "packages/editor-kit/src/index.ts"
+    "packages/run-kit/src/node.ts",
+    "packages/editor-kit/src/index.ts",
+    "packages/text-type/src/index.ts"
   ],
   "tsconfig": "tsconfig.contracts.json",
   "out": "dist/reference",

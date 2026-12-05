@@ -75,5 +75,5 @@ async function writes(id: string, on: boolean) {
 .devices-settings { margin-bottom: var(--sp-12, 12px); font-size: var(--fs-13, 13px); }
 .devices-settings label { display: inline-flex; gap: var(--sp-6, 6px); align-items: baseline; }
 .devices-settings-note { color: var(--muted, #666); }
-.devices-settings-problem { color: var(--danger, #b00020); }
+.devices-settings-problem { color: var(--warn); }
 </style>

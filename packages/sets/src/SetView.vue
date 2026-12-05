@@ -665,7 +665,7 @@ button.set-chip { cursor: pointer; padding-right: var(--sp-8); }
 .set-x-space { visibility: hidden; }
 .set-column-new { padding-top: var(--sp-6); border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .set-column-new button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-10); }
-.set-problem { color: var(--danger, #c33); font-size: var(--fs-12); }
+.set-problem { color: var(--warn); font-size: var(--fs-12); }
 .set-found { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
 .set-found-head { font-size: var(--fs-12); color: var(--muted); margin-right: 4px; }
 .set-body-toggle, .set-column-finishes { display: inline-flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-12); }

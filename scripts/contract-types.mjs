@@ -23,7 +23,7 @@ const KITS = {
   // The type of lines (0245): published as the contracts are, though no contract.
   'text-type': ['index'],
   // The look (step 11): Vue components among them, their declarations written by vue-tsc.
-  'feature-ui': ['index', 'FileIcon.vue'],
+  'feature-ui': ['index', 'FileIcon.vue', 'FieldInput.vue'],
   // The test kit (step 11): its own API alone (the host it carries is built in, its types none of the API's).
   'component-test': ['index'],
 };

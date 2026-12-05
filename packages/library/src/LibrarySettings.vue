@@ -151,7 +151,7 @@ function state(l: YourReferenceLibrary): string {
 .library-settings-list li { display: flex; flex-wrap: wrap; gap: var(--sp-8, 8px); align-items: baseline; }
 .library-settings label { display: inline-flex; gap: var(--sp-6, 6px); align-items: baseline; }
 .library-settings-state, .library-settings-note { color: var(--muted, #666); }
-.library-settings-problem { color: var(--danger, #b00020); margin: 0; flex-basis: 100%; }
+.library-settings-problem { color: var(--warn); margin: 0; flex-basis: 100%; }
 .library-settings-writes { display: grid; gap: var(--sp-4, 4px); margin-bottom: var(--sp-8, 8px); }
 .library-settings-writes > p { margin: 0; font-weight: 600; }
 </style>

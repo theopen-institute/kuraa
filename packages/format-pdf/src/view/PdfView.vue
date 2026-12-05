@@ -714,7 +714,7 @@ const step = (by: number) => {
 </template>
 
 <style>
-.pdf-view { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--sunken, #e9e7e3); }
+.pdf-view { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--panel); }
 .pdf-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .pdf-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }

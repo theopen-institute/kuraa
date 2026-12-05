@@ -47,6 +47,6 @@ onBeforeUnmount(close);
 .bar-menu-pop { position: absolute; left: 0; top: calc(100% + var(--sp-4)); z-index: 5; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); width: max-content; max-width: min(380px, 80vw); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4, 6px); background: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
 .bar-menu-right { left: auto; right: 0; }
 .bar-menu-pop button[role^='menuitem'] { display: flex; align-items: center; gap: var(--sp-8); text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-6); border-radius: var(--r-2); }
-.bar-menu-pop button[role^='menuitem']:hover:not(:disabled) { background: var(--hover); }
-.bar-menu-pop button[aria-checked='true'] { background: var(--accent-soft, var(--hover)); }
+.bar-menu-pop button[role^='menuitem']:hover:not(:disabled) { background: var(--selected); }
+.bar-menu-pop button[aria-checked='true'] { background: var(--accent-soft); }
 </style>

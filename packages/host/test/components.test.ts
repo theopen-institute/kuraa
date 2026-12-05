@@ -160,6 +160,18 @@ describe('run components', () => {
     await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker', components: standardRunComponents } })).rejects.toThrow('Unknown environment "docker". Known: podman.');
     const vague = defineRunComponent({ name: 'vague', environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
     await expect(startHost({ dir, port: 0, run: { engines: [], components: [vague] } })).rejects.toThrow('vague: the environment "vague" must say whether it is sandboxed.');
+    // Ids name folders: an engine's or an environment's of other letters is refused.
+    const odd = (id: string) => ({ id, label: 'Odd', handles: ['odd'], open: () => { throw new Error('no'); } }) as unknown as Engine;
+    await expect(loadRunComponents([defineRunComponent({ name: 'up', engines: [odd('../up')] })])).rejects.toThrow('up: an engine needs an id of lower-case letters, digits and dashes');
+    await expect(loadRunComponents([defineRunComponent({ name: 'caps', environments: [{ id: 'Box', label: 'a box', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] })])).rejects.toThrow('caps: an environment needs an id of lower-case letters, digits and dashes');
+  });
+
+  it('turns on one engine for each kind of chunk: two for one is refused, not left to the order they were loaded in', async () => {
+    const twin = defineRunComponent({ name: 'twin', engines: [{ id: 'echo-too', label: 'Echo too', handles: ['ECHO'], open: () => { throw new Error('no'); } } as unknown as Engine] });
+    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['echo', 'echo-too'], environment: 'fake', components: [ECHO, ENVS, twin] } }))
+      .rejects.toThrow('The engines "echo" and "echo-too" both run echo chunks: turn on one of them.');
+    running = await startHost({ dir, port: 0, run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS, twin] } });
+    expect((await echo()).text).toContain('echo hello');
   });
 
   it('says what open-source projects each rests on (0267): Kuraa’s own theirs, one said twice once, one not what it says refused', async () => {

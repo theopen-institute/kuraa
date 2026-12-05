@@ -39,7 +39,7 @@ describe('links to Kuraa (0391)', () => {
     expect(commandFor('nothing', cs)).toBeNull();
   });
 
-  function context(o: { allow?: boolean; files?: string[] } = {}) {
+  function context(o: { allow?: boolean; files?: string[]; extension?: string } = {}) {
     const files = new Set(o.files ?? []);
     const ctx = {
       workspaces: () => [{ id: 'w1', name: 'Notes' }],
@@ -47,6 +47,7 @@ describe('links to Kuraa (0391)', () => {
       openIn: vi.fn(async (_ws: string, _path?: string) => true),
       exists: (p: string) => files.has(p),
       createFile: vi.fn(async (p: string) => void files.add(p)),
+      newExtension: () => o.extension ?? '.md',
       appendToFile: vi.fn(async () => undefined),
       commands: () => [command('words', 'goal', 'Set a goal')],
       run: vi.fn(),
@@ -79,6 +80,13 @@ describe('links to Kuraa (0391)', () => {
     expect(yes.openIn).toHaveBeenLastCalledWith('w1', 'Idea.md');
     await followLink('kuraa://command?id=goal', yes);
     expect(yes.run).toHaveBeenCalledWith(expect.objectContaining({ id: 'goal' }));
+  });
+
+  it('makes a new document of the kind New file makes', async () => {
+    const org = context({ extension: '.org' });
+    await followLink('kuraa://new?title=Idea', org);
+    expect(org.createFile).toHaveBeenCalledWith('Idea.org', '');
+    expect(newPath('Inbox', 'Idea', () => false, '.Rmd')).toBe('Inbox/Idea.Rmd');
   });
 
   it('says what it could not follow', async () => {

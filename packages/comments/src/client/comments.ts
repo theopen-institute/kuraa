@@ -1321,7 +1321,7 @@ const COMMENTS_CSS = `
 .kuraa-card-tools { display: flex; gap: 10px; }
 .kuraa-card-link { all: unset; cursor: pointer; color: var(--muted, #666); font-size: 12px; }
 .kuraa-card-link:hover, .kuraa-card-link:focus-visible { color: var(--text, inherit); text-decoration: underline; }
-.kuraa-card-link.danger:hover { color: var(--danger, #b42318); }
+.kuraa-card-link.danger:hover { color: var(--warn); }
 .kuraa-card-composer { display: flex; flex-direction: column; gap: 4px; }
 .kuraa-card-composer textarea { resize: none; font: inherit; line-height: 1.4; padding: 5px 8px; border: 1px solid var(--border, #ddd); border-radius: 6px; background: var(--bg, #fff); color: inherit; outline: none; }
 .kuraa-card-composer textarea:focus { border-color: var(--accent, #c08a00); }

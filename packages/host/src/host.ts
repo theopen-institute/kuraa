@@ -1108,7 +1108,8 @@ export class Host {
     for (;;) {
       await this.writeForRender(run.path).catch(() => undefined);
       const text = await readFile(abs, 'utf8').catch(() => null);
-      if (text !== null && this.typeFor(run.path)) header = chunkHolding(text, run.language, run.code, !!run.chunk.partial);
+      const type = this.typeFor(run.path);
+      if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial);
       if (header !== null || Date.now() > end) break;
       await new Promise((r) => setTimeout(r, 500));
     }

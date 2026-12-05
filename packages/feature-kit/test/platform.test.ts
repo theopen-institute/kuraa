@@ -86,13 +86,13 @@ describe('choosing (0369, step 4)', () => {
 });
 
 describe("the system's menus (0369, step 4)", () => {
-  it('hands the app the menu as words and its point, and takes only an id as the item chosen', async () => {
+  it('hands the app the menu as words, keys and its point, and takes only an id as the item chosen', async () => {
     const said: unknown[] = [];
     const answers: unknown[] = ['2', null, 3];
     const menus = makePlatform({ popupMenus: 1 }, async (service, method, args) => (said.push([service, method, ...args]), answers.shift())).get('popupMenus')!;
-    const menu = { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', disabled: false }] };
+    const menu = { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', disabled: false, keys: 'Mod-v' }] };
     expect(await menus.show(menu)).toBe('2');
-    expect(said).toEqual([['popupMenus', 'show', { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste' }] }]]);
+    expect(said).toEqual([['popupMenus', 'show', { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', keys: 'Mod-v' }] }]]);
     expect(await menus.show(menu)).toBeNull();
     expect(await menus.show(menu)).toBeNull();
     // None where the app does not report it: the page draws its own.

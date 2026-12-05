@@ -26,8 +26,10 @@ A component's manifest says what it is before anything of it runs:
 }
 ```
 
-`contracts` names each contract it is written for, `major.minor`; its `peerDependencies` name the same packages at
-the same versions (`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it only against a Kuraa that serves it.
+`contracts` names each contract it is written for, `major.minor`: the minor is the newest whose additions (`@since`) it
+uses, and a host older than that refuses it. Its `peerDependencies` name the same packages at the same major
+(`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it only against a Kuraa of that major. A theme, a style or a
+language pack is data and names no package.
 
 ## Building
 
@@ -35,6 +37,10 @@ the same versions (`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it on
 Vue, and in the page CodeMirror's core: `@codemirror/state`, `view`, `language` and `@lezer/common`, `lr`, `highlight`): the host and
 the page give their own copies, one of each, so that what your component makes (a ProseMirror plugin, a document's
 nodes, a format's Source view) is the app's own kind. Anything else you use is built in.
+
+The page allows a client half no Web Workers, no frames and no WebAssembly (its Content-Security-Policy: `worker-src
+'none'`, `frame-src 'none'`, no `'wasm-unsafe-eval'`), kept for sandboxed kinds of component later (0196): do such work
+in the host half, and ask it with `request`.
 
 ## Testing
 

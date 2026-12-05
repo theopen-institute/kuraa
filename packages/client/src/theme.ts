@@ -210,7 +210,7 @@ async function loadInto(slot: FontSlot, files: { file: FontFile; n: number }[], 
       total += bytes.byteLength;
       // Checked here too, wherever they came from: a font, and no larger than a theme's may be.
       if (!isFontFile(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) || bytes.byteLength > FONT_FILE_LIMITS.bytes || total > FONT_FILE_LIMITS.total) throw new Error('not a font within the limits');
-      const face = new FontFace(fontFileFamily(file.family), bytes, { weight: file.weight ?? 'normal', style: file.style ?? 'normal' });
+      const face = new FontFace(fontFileFamily(file.family), bytes, { weight: file.weight ?? 'normal', style: file.style ?? 'normal', ...(file.unicodeRange ? { unicodeRange: file.unicodeRange } : {}) });
       await face.load();
       if (asked !== slot.asked) return;
       document.fonts.add(face);

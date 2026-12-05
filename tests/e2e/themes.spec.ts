@@ -1,7 +1,7 @@
 // Themes (decision 0196, step 4): the app's colours and fonts, chosen in Settings › You for this person alone,
 // among the host's owner's (a component with no code) and their own, added from a file; every one checked.
 import { expect, test, type Page } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -320,26 +320,31 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     const serif = editor.getByTestId('theme-editor-face-serif');
     const offered = (f: string) => editor.getByTestId(`theme-editor-face-${f}`).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
     // As it starts, the app's own: Plex Mono. Every face for a document's text; only the monospaced for its code, only
-    // the sans serifs for the app's own words.
+    // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
     await expect(serif).toHaveValue('mono');
-    expect(await offered('serif')).toHaveLength(11);
-    expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime']);
-    expect(await offered('font')).toEqual(['sans', 'atkinson-next', 'inter']);
+    expect(await offered('serif')).toHaveLength(12);
+    expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', '']);
+    expect(await offered('font')).toEqual(['system', 'sans', 'atkinson-next', 'inter', '']);
+    await expect(editor.getByTestId('theme-editor-face-font')).toHaveValue('system');
+    await expect(editor.getByTestId('theme-editor-font-serif')).toBeHidden();
 
-    // Chosen: its list in the field, the page shown in it at once.
+    // Chosen: the page shown in it at once.
     await serif.selectOption('literata');
-    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'Kuraa Face Literata', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Literata, Iowan Old Style/);
-    // Named by hand: another, none of Kuraa's.
+    // By name: its list to write, as it is; another, none of Kuraa's.
+    await serif.selectOption('');
+    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'Kuraa Face Literata', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
     await editor.getByTestId('theme-editor-font-serif').fill('Georgia, serif');
     await expect(serif).toHaveValue('');
     await serif.selectOption('source-serif');
+    await expect(editor.getByTestId('theme-editor-font-serif')).toBeHidden();
     await editor.getByTestId('theme-editor-face-font').selectOption('atkinson-next');
     // A title and headings' font (0274, step 8): the text's until one is chosen; any face.
     const title = editor.getByTestId('theme-editor-face-title');
     await expect(title).toHaveValue('text');
-    expect(await offered('title')).toHaveLength(12);
+    expect(await offered('title')).toHaveLength(13);
     await title.selectOption('inter');
+    await title.selectOption('');
     await expect(editor.getByTestId('theme-editor-font-title')).toHaveValue("'Kuraa Face Inter', system-ui, -apple-system, 'Segoe UI', sans-serif");
 
     // Saved as it changed: the theme's, kept.
@@ -403,14 +408,18 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await editor.getByTestId('theme-editor-name').fill('Blackletter');
 
     // Not a font, though named like one: refused, saying why.
-    await chooseFiles(editor.getByTestId('theme-editor-add-font-serif'), { name: 'Fake-Regular.woff2', mimeType: 'font/woff2', buffer: Buffer.from('<svg/>') });
+    await chooseFiles(editor.getByTestId('theme-editor-add-fonts'), { name: 'Fake-Regular.woff2', mimeType: 'font/woff2', buffer: Buffer.from('<svg/>') });
     await expect(editor.getByTestId('theme-editor-font-problem')).toContainText('Fake-Regular.woff2 was not added: it is not a WOFF2, TTF or OTF font');
-    // A font: first in a document's fonts, and the page drawn in it at once.
-    await chooseFiles(editor.getByTestId('theme-editor-add-font-serif'), join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
-    await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
-    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace");
+    // A font: chosen for a document's text, first in its fonts, and the page drawn in it at once.
+    await chooseFiles(editor.getByTestId('theme-editor-add-fonts'), join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
+    await expect(editor.getByTestId('theme-editor-family-0')).toContainText('KaTeX Fraktur');
+    await expect(editor.getByTestId('theme-editor-family-0')).toContainText('Regular');
+    await expect(editor.getByTestId('theme-editor-font-note')).toHaveText('KaTeX Fraktur added, and chosen for a document’s text.');
+    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:KaTeX Fraktur');
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, Kuraa Face Plex Mono, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Not for the app's own words.
+    await editor.getByTestId('theme-editor-face-font').selectOption('');
     await editor.getByTestId('theme-editor-font-font').fill('KaTeX Fraktur, sans-serif');
     await expect(editor.getByTestId('theme-editor-problem')).toContainText('may be a document\'s (serif, title, mono) but not the app\'s own (font)');
     await editor.getByTestId('theme-editor-font-font').fill('');
@@ -427,7 +436,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     await theme.getByTestId('theme-edit').click();
-    await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
+    await expect(editor.getByTestId('theme-editor-family-0')).toContainText('KaTeX Fraktur');
     const download = page.waitForEvent('download');
     await editor.getByTestId('theme-editor-save-file').click();
     const file = await download;
@@ -467,8 +476,8 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await theme.getByTestId('theme-new').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Gothic');
-    await chooseFiles(editor.getByTestId('theme-editor-add-font-serif'), TTF);
-    await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
+    await chooseFiles(editor.getByTestId('theme-editor-add-fonts'), TTF);
+    await expect(editor.getByTestId('theme-editor-family-0')).toContainText('KaTeX Fraktur');
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBeGreaterThan(0);
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await page.getByTestId('subpanel-back').click();
@@ -492,6 +501,85 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
     await theme.getByTestId('theme-remove').click();
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Plex Mono, /);
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
+  } finally {
+    await hub.close();
+  }
+});
+
+const FONTS = fileURLToPath(new URL('../../packages/client/src/fonts', import.meta.url));
+
+/** The faces by a family the page has loaded, each with the characters it is used for. */
+const rangesOf = (page: Page, family: string) => page.evaluate((f) => [...document.fonts].filter((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded').map((x) => x.unicodeRange), family);
+
+test('fonts added several at once, dropped, or a folder’s (0407): by family, as the fonts say, a variable font’s static weights left out, a face in pieces each drawn for its own', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    const editor = page.getByTestId('theme-editor');
+    await editor.getByTestId('theme-editor-name').fill('Pieces');
+
+    // Several at once, named as Fontsource names its pieces: the family the font says, not its name's first word; one
+    // monospaced, chosen for code; two files of one face, each loaded for its own characters.
+    await chooseFiles(editor.getByTestId('theme-editor-add-fonts'), [
+      join(FONTS, 'atkinson-hyperlegible-mono-latin-700-normal.woff2'),
+      join(FONTS, 'atkinson-hyperlegible-mono-latin-ext-700-normal.woff2'),
+    ]);
+    const family = editor.getByTestId('theme-editor-family-0');
+    await expect(family).toContainText('Atkinson Hyperlegible Mono');
+    await expect(family).toContainText('Bold · 2 files');
+    await expect(editor.getByTestId('theme-editor-face-mono')).toHaveValue('brought:Atkinson Hyperlegible Mono');
+    await expect.poll(() => rangesOf(page, 'Kuraa Atkinson Hyperlegible Mono')).toHaveLength(2);
+    const ranges = await rangesOf(page, 'Kuraa Atkinson Hyperlegible Mono');
+    expect(ranges.every((r) => r && !/^U\+0-10FFFF$/i.test(r))).toBe(true);
+    expect(new Set(ranges).size).toBe(2);
+
+    // Dropped: a font and a file that is not one (left out, said nothing of), on the fonts it brings.
+    const ttf = readFileSync(TTF).toString('base64');
+    await editor.getByTestId('theme-editor-brought').evaluate(async (zone, b64) => {
+      const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'KaTeX_Fraktur-Regular.ttf', { type: 'font/ttf' }));
+      data.items.add(new File(['SIL Open Font License'], 'OFL.txt', { type: 'text/plain' }));
+      zone.dispatchEvent(new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true }));
+      zone.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+    }, ttf);
+    await expect(editor.getByTestId('theme-editor-family-1')).toContainText('KaTeX Fraktur');
+    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:KaTeX Fraktur');
+    await expect(editor.getByTestId('theme-editor-font-problem')).toHaveCount(0);
+
+    // A folder: its variable font taken, chosen for a document's text, the same weights again in static/ left out.
+    const folder = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-fonts-')), 'Inter');
+    mkdirSync(join(folder, 'static'), { recursive: true });
+    copyFileSync(join(FONTS, 'inter-greek-opsz-normal.woff2'), join(folder, 'inter-greek-opsz-normal.woff2'));
+    copyFileSync(join(FONTS, 'IBMPlexSerif-Regular-Latin3.woff2'), join(folder, 'static', 'IBMPlexSerif-Regular-Latin3.woff2'));
+    writeFileSync(join(folder, 'OFL.txt'), 'SIL Open Font License');
+    await chooseFiles(editor.getByTestId('theme-editor-add-font-folder'), folder);
+    const inter = editor.getByTestId('theme-editor-family-2');
+    await expect(inter).toContainText('Inter');
+    await expect(inter).toContainText('100–900');
+    await expect(editor.getByTestId('theme-editor-family-3')).toHaveCount(0);
+    await expect(editor.getByTestId('theme-editor-font-note')).toHaveText(['Inter added, and chosen for a document’s text.', 'One static font was left out: the variable fonts cover their weights.']);
+    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:Inter');
+    // Another chosen in its place: Inter in no list, said so, and the theme not kept until it is chosen or removed.
+    await editor.getByTestId('theme-editor-face-serif').selectOption('brought:KaTeX Fraktur');
+    await expect(inter).toContainText('not chosen above');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('it brings "Inter" but its fonts do not name it');
+    await editor.getByTestId('theme-editor-face-title').selectOption('brought:Inter');
+    await expect(inter).not.toContainText('not chosen above');
+
+    // Kept; a family removed with its files and from every list.
+    await editor.getByTestId('theme-editor-remove-family-1').click();
+    await expect(editor.getByTestId('theme-editor-family-2')).toHaveCount(0);
+    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('mono');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await page.getByTestId('subpanel-back').click();
+    await expect(editor).toBeHidden();
+    await expect.poll(async () => unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Atkinson Hyperlegible Mono, /);
+    expect(unquoted(await token(page, '--title'))).toMatch(/^Kuraa Inter, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
   } finally {
     await hub.close();

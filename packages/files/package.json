@@ -13,7 +13,7 @@
       "features": ["files"]
     },
     "requires": {
-      "kuraa.feature": "4.12"
+      "kuraa.feature": "4.16"
     }
   },
   "exports": {

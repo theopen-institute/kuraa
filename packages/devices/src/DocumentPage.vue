@@ -376,12 +376,12 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 <template>
   <div ref="root" class="device-doc" data-testid="device-document" @pointerup="highlightSelection">
     <!-- The tools, and at their end how it stands with a library's PDF it is the same file as (0251), in a ⋯ menu. -->
-    <InkBar v-if="pdf && editable" highlights :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)">
-      <PdfLinkMenu v-if="pdfLink || match" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
+    <InkBar v-if="pdf && editable" :win="ctx.window" highlights :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)">
+      <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
     </InkBar>
     <div v-else-if="pdf && (drawn || pdfLink || match)" class="ink-bar device-pdf-bar">
       <span v-if="drawn" class="muted" data-testid="ink-off">{{ S.ink.off(label) }}</span>
-      <PdfLinkMenu v-if="pdfLink || match" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
+      <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
     </div>
     <p v-if="pdf && (linkSaid || linkFailed)" class="device-pdf-link-said" :class="{ 'device-doc-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
     <p v-if="pdf && added" class="device-doc-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
@@ -404,6 +404,7 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
       </header>
       <InkBar
         v-if="drawn && editable"
+        :win="ctx.window"
         typing
         :paragraph="caret?.style ?? null"
         :tool="ink.tool"

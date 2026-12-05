@@ -827,6 +827,23 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .context-menu .context-icon svg { display: block; }
 .context-menu .context-icon.spinning svg { animation: spin 1s linear infinite; }
 .context-count { font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
+/* A colour an item stands for (0417: a pen's), as a dot before its words. */
+.context-menu .context-swatch { display: inline-block; width: 12px; height: 12px; margin-right: var(--sp-6); border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 1px var(--border); }
+
+/* The window's primitives (0417, featureWindow.ts). A popover: placed by the shell, in the layer menus are in (one
+   opened from it is drawn after it, so over it); its look its feature's. On a phone's width, a sheet at the window's
+   foot, above the on-screen keyboard, as wide as the window. */
+.window-popover.window-popover { position: fixed; z-index: 30; }
+.window-popover:focus { outline: none; }
+.window-popover.window-sheet {
+  left: 0 !important; right: 0 !important; top: auto !important; bottom: var(--keyboard, 0px) !important;
+  width: auto !important; min-width: 0 !important; max-width: none !important; max-height: 60vh; overflow: auto;
+  border-radius: var(--r-10) var(--r-10) 0 0; padding-bottom: calc(var(--sp-8) + env(safe-area-inset-bottom));
+  box-shadow: 0 -6px 24px rgb(0 0 0 / 0.14);
+}
+/* A dialog: the client's modal window (its backdrop, its focus), its box's look and layout the feature's. */
+:where(.window-dialog-box) { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-10); max-width: 94vw; max-height: 90vh; overflow: auto; white-space: normal; font-size: var(--fs-14); text-align: left; }
+html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100% - 16px); }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .doc-title-block { cursor: default; }

@@ -15,7 +15,7 @@
       "features": ["library"]
     },
     "requires": {
-      "kuraa.feature": "4.13"
+      "kuraa.feature": "4.22"
     },
     "uses": {
       "kuraa.outside-links": "1.0",

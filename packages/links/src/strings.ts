@@ -35,6 +35,8 @@ export const S = {
   noneLinks: 'No document links to this one.',
   noDocument: 'Open a document to see what links to it.',
   looking: 'Looking…',
+  /** The list `[[` opens, said to a screen reader. */
+  pickerLabel: 'Documents to link to',
   /** Link to document…: the selected words a link to a document. */
   linkDocument: 'Link to document…',
   linkDocumentHelp: 'Make the selected words a link to a document (with nothing selected, a link showing its title)',

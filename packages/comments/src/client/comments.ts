@@ -213,7 +213,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
   let typed = '';
   let saved = false;
   const where = () => [ctx.state?.positionOf(pending.from) ?? null, ctx.state?.positionOf(pending.to) ?? null] as const;
-  store.card = openCard({
+  store.card = openCard(ctx.window, {
     testid: 'comment-box',
     label: 'Comment on the passage selected',
     at: () => screenAt(view, ...where()),
@@ -286,7 +286,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
     else if (sign(t) !== shownAs) card.redraw();
     else card.move();
   };
-  const card: Card = openCard({
+  const card: Card = openCard(ctx.window, {
     testid: 'comment-thread',
     label: 'A comment and its replies',
     owner: () => owner ?? null,

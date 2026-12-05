@@ -90,7 +90,6 @@ const byline = (authors: string[], year: string) => [authors.slice(0, 2).join(',
 
 <style>
 .library-dialog { border: 1px solid var(--border); border-radius: var(--r-10); background: var(--surface); color: var(--text); padding: var(--sp-16); box-shadow: 0 8px 30px rgb(0 0 0 / 0.2); }
-.library-dialog::backdrop { background: rgb(0 0 0 / 0.25); }
 .choose-reference { width: min(520px, 90vw); max-height: 70vh; display: flex; flex-direction: column; gap: var(--sp-8); }
 .choose-reference h3 { margin: 0; font-size: var(--fs-15); }
 .choose-reference h4 { margin: 6px 0 0; font-size: var(--fs-12); color: var(--muted); }

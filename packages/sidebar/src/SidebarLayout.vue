@@ -14,7 +14,7 @@
 // ⚙, Settings (at its right). A file dragged onto the header goes to the top level.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { browserStorage, type LayoutContext, type SearchField, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, type LayoutContext, type SearchField, type WindowMenuItem } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import ConnectionLight from './ConnectionLight.vue';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
@@ -110,12 +110,19 @@ function back() {
  * add them; the one shown checked. Not in the workspaces' menu (0190 had them there): that menu is the workspaces'.
  */
 const viewMenu = computed(() => workspace.value.open && views.value.length > 1);
-const viewItems = (): WorkspaceMenuItem[] => views.value.map((v) => ({
+const viewItems = (): WindowMenuItem[] => views.value.map((v) => ({
   label: v.label,
   run: () => choose(v.key),
   checked: v.key === shown.value?.key,
   testid: `sidebar-view:${v.key}`,
 }));
+/** The views' menu open (0417: the window's), for its button's aria-expanded. */
+const viewsOpen = ref(false);
+async function openViews(e: MouseEvent) {
+  viewsOpen.value = true;
+  await ctx.window.menu(e.currentTarget as HTMLElement, viewItems());
+  viewsOpen.value = false;
+}
 const hasMenu = computed(() => workspace.value.menu);
 /** The name and keys of the view under Search, for ‹'s tooltip. */
 const backTip = computed(() => {
@@ -294,7 +301,7 @@ onBeforeUnmount(() => stopDrop());
            where there are other views, opens a menu of them all (0232). -->
       <div v-if="shown && (searchShown || search || viewMenu)" class="sidebar-bar" data-testid="sidebar-bar">
         <template v-if="!searchShown">
-          <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" data-testid="sidebar-views" @click="ctx.menu($event.currentTarget as HTMLElement, viewItems())">
+          <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" :aria-expanded="viewsOpen" data-testid="sidebar-views" @click="openViews">
             <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="caret" aria-hidden="true">▾</span>
           </button>
           <span v-else class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span>

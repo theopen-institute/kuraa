@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // A PDF opened from a device and a library's file (0251), at the end of the tools' bar: a link icon that says how it
 // stands by how it looks (linked; linked but not kept in step; not linked, a link to be made), in words on hovering,
-// and opens a menu that says it in full with what may be done: Unlink, where linked; Copy marks and Link, where it is
-// the same file as the library's; or why marks may not be written there.
+// and opens a popover (the window's, 0417) that says it in full with what may be done: Unlink, where linked; Copy marks
+// and Link, where it is the same file as the library's; or why marks may not be written there.
+import type { FeatureWindow } from '@kuraa/feature-kit/client';
 import type { PdfLinkMatch, PdfLinkView } from './contract.js';
 import BarMenu from './BarMenu.vue';
 import { S } from './strings.js';
 
 const props = defineProps<{
+  /** The window, whose popover it opens. */
+  win: FeatureWindow;
   link: PdfLinkView | null;
   match: PdfLinkMatch | null;
   /** The device's label: 'reMarkable'. */
@@ -39,7 +42,7 @@ const state = () => {
 </script>
 
 <template>
-  <BarMenu class="pdf-link-menu" :class="`pdf-link-${kind()}`" :label="state()" align="right" bare data-testid="device-pdf-link" :data-state="kind()">
+  <BarMenu class="pdf-link-menu" :class="`pdf-link-${kind()}`" :win="win" :label="state()" bare data-testid="device-pdf-link" :data-state="kind()">
     <template #button>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">

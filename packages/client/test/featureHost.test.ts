@@ -33,7 +33,7 @@ describe('the features in use, as the host says', () => {
     const a = defineClientFeature({ id: 'a', activate: () => { started++; return () => { stopped++; }; } });
     const host = useFeatureHost({
       clients: () => ({ a }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.runAllTimersAsync();
     await nextTick();
@@ -81,7 +81,7 @@ describe('the features in use, as the host says', () => {
     const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
     const host = useFeatureHost({
       clients: () => ({ a, b }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     const settle = async (now: FeatureStatus[]) => {
       list = now;
@@ -106,7 +106,7 @@ describe('the features in use, as the host says', () => {
     const api = shallowRef<HostApi>({ features: async () => [status('nav')] } as unknown as HostApi);
     const host = useFeatureHost({
       clients: () => ({ nav }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await host.load();
     await nextTick();
@@ -132,7 +132,7 @@ describe("a menu of the page's drawn another way (0369, step 4)", () => {
     };
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.waitFor(() => expect(host.features.value.length).toBe(3));
     const menu = { at: { x: 1, y: 2 }, items: [{ id: '0', label: 'Cut' }, { id: '1', label: 'Copy' }] };
@@ -158,7 +158,7 @@ describe('moments a person may feel (0369, step 4)', () => {
     };
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.waitFor(() => expect(host.features.value.length).toBe(3));
     host.moment('menu');

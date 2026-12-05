@@ -28,6 +28,12 @@ export interface ContextItem {
   checked?: boolean;
   /** Its keys (keys.ts), shown at its right: a workspace's (0394). */
   keys?: string;
+  /** Shown, but not to be chosen now (0417: a feature's, `ctx.window.menu`). */
+  disabled?: boolean;
+  /** A colour (CSS) as a dot before its words (0417: a pen's colour); the System's menu shows its words alone. */
+  swatch?: string;
+  /** What it says when pointed at. */
+  title?: string;
 }
 
 /** An action as an icon at the right of an item's row: what it does is its tooltip. */
@@ -66,7 +72,7 @@ const giveBack = () => {
  */
 const drawn = props.items.some((i) => i.icons?.length)
   ? null
-  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}), ...(item.keys ? { keys: item.keys } : {}) }]) }) ?? null);
+  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}), ...(item.keys ? { keys: item.keys } : {}), ...(item.disabled ? { disabled: true } : {}) }]) }) ?? null);
 const elsewhere = ref(!!drawn);
 drawn?.then(
   (id) => {
@@ -183,14 +189,16 @@ function swallowTap(down: PointerEvent) {
             as="button"
             type="button"
             :model-value="item.checked"
+            :disabled="item.disabled"
             :class="{ danger: item.danger }"
+            :title="item.title"
             :data-testid="item.testid"
             @select="choose($event, item)"
           >
-            <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span>{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+            <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuItem v-else as="button" type="button" :class="{ danger: item.danger }" :data-testid="item.testid" @select="choose($event, item)">
-            <span v-if="checks" class="context-check" aria-hidden="true" />{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
+            <span v-if="checks" class="context-check" aria-hidden="true" /><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             v-for="icon in item.icons ?? []"

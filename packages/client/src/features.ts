@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, POINTS, browserStorage, contributionsTo, serves, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, POINTS, browserStorage, contributionsTo, serves, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
@@ -68,6 +68,8 @@ export interface FeatureApp {
   person(): Person;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   ui: EditorUi;
+  /** The window's primitives (0417), the shell's: the same for every feature. */
+  window: FeatureWindow;
   openPanel(feature: string, panel: string): void;
   closePanel(feature: string, panel: string): void;
   setPageAlone(on: boolean): void;
@@ -363,6 +365,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     },
     notify: (text, kind, options) => app.notify(text, kind, options),
     ui: app.ui,
+    window: app.window,
     openPanel: (id) => app.openPanel(feature.id, id),
     closePanel: (id) => app.closePanel(feature.id, id),
     setPageAlone: (on) => app.setPageAlone(on),
@@ -525,6 +528,8 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
         if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: tracking(s) }));
         return m.tracked as T;
       },
+      // Its popovers and dialogs (0417): closed with it, as what it heard is stopped.
+      ...(ctx.window ? { window: trackedWindow(ctx.window, stops) } : {}),
       onMessage: track(ctx.onMessage),
       onCredentialsChange: track(ctx.onCredentialsChange),
       onPageAlone: track(ctx.onPageAlone),
@@ -543,6 +548,18 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
       }
     },
   };
+}
+
+/** The window's primitives (0417) for a feature's context: the popovers and dialogs it opens closed when it is stopped. */
+function trackedWindow(window: FeatureWindow, stops: Set<() => void>): FeatureWindow {
+  const tracked = <A extends unknown[]>(open: (...args: A) => ReturnType<FeatureWindow['popover']>) => (...args: A) => {
+    const shown = open(...args);
+    const stop = () => shown.close('done');
+    stops.add(stop);
+    void shown.closed.then(() => stops.delete(stop));
+    return shown;
+  };
+  return { ...window, popover: tracked(window.popover), dialog: tracked(window.dialog) };
 }
 
 /**

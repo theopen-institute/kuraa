@@ -28,13 +28,9 @@ export function quotationMarkdown(text: string, key: string, locator?: string): 
   return paragraphs.map((p, i) => `> ${esc(p)}${i === paragraphs.length - 1 ? ` ${cite}` : ''}`).join('\n>\n');
 }
 
-/** Ask which reference the PDF is: a dialog over the page; null where none is chosen. */
+/** Ask which reference the PDF is: a dialog of the window's over the page (0417); null where none is chosen. */
 function choose(ctx: FeatureShownContext): Promise<SourceLink | null> {
   return new Promise((resolve) => {
-    const dialog = document.createElement('dialog');
-    dialog.className = 'library-dialog';
-    dialog.dataset.testid = 'choose-reference-dialog';
-    document.body.append(dialog);
     const search = async (text: string): Promise<ReferenceListItem[]> => {
       const out: ReferenceListItem[] = [];
       const refs = ctx.service<ReferenceService>(REFERENCE_SERVICE);
@@ -44,21 +40,17 @@ function choose(ctx: FeatureShownContext): Promise<SourceLink | null> {
       return out.slice(0, 20);
     };
     const entries = async () => (await ctx.request('GET', 'entries')) as unknown as BibliographyEntry[];
-    let done = false;
-    const finish = (link: SourceLink | null) => {
-      if (done) return;
-      done = true;
-      app.unmount();
-      dialog.remove();
-      resolve(link);
-    };
-    const app = createApp({ render: () => h(ChooseReference, { file: ctx.path.slice(ctx.path.lastIndexOf('/') + 1), entries, search, onChosen: (l: SourceLink) => finish(l), onCancel: () => finish(null) }) });
-    app.mount(dialog);
-    dialog.addEventListener('cancel', (e) => {
-      e.preventDefault();
-      finish(null);
-    });
-    dialog.showModal();
+    let chosen: SourceLink | null = null;
+    const dialog = ctx.window.dialog((box, shown) => {
+      const finish = (link: SourceLink | null) => {
+        chosen = link;
+        shown.close();
+      };
+      const app = createApp({ render: () => h(ChooseReference, { file: ctx.path.slice(ctx.path.lastIndexOf('/') + 1), entries, search, onChosen: (l: SourceLink) => finish(l), onCancel: () => finish(null) }) });
+      app.mount(box);
+      return () => app.unmount();
+    }, { label: S.chooseTitle, testid: 'choose-reference-dialog', className: 'library-dialog' });
+    void dialog.closed.then(() => resolve(chosen));
   });
 }
 

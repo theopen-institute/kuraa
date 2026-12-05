@@ -202,7 +202,7 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureSho
     if (!mine) return void ctx.notify(T.noIdentity, 'warn');
     closeCard();
     const rect = s.rect;
-    const c = openCard({
+    const c = openCard(ctx.window, {
       testid: 'pdf-comment-card',
       label: T.commentOn,
       at: () => box(rect),
@@ -263,7 +263,7 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureSho
     const a = held.find((x) => String(x.item.id) === id);
     if (!a) return;
     if (kindOf(a.item) === 'highlight') {
-      const c = openCard({
+      const c = openCard(ctx.window, {
         testid: 'pdf-highlight-card',
         label: T.highlightCard,
         at: () => box(rect),
@@ -312,7 +312,7 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureSho
       hover: () => undefined,
       leave: () => closeCard(),
     });
-    const c = openCard({
+    const c = openCard(ctx.window, {
       testid: 'pdf-thread-card',
       label: T.thread,
       at: () => box(rect),

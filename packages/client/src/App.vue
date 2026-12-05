@@ -71,6 +71,8 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, navigationContext, navigationEvents, Prefetcher, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
+import { featureWindow } from './featureWindow.js';
+import { chooseImages } from './chooseImages.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
@@ -207,6 +209,30 @@ const inviting = shallowRef<{ syncing: boolean } | null>(null);
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
 /** Whoever is told when what can be done may have changed (0369, step 4: the System menu bar). */
 const commandListeners = new Set<() => void>();
+/**
+ * The core's own menus, opened for navigation, and for features (`ctx.window.menu`, 0417: told once it has closed,
+ * `closed`, with the press elsewhere that closed it, if one did).
+ */
+const coreMenu = shallowRef<{ x: number; y: number; items: MenuItem[]; closed?: (outside?: Event) => void } | null>(null);
+/** The press that closed the core's menu, while it is being closed. */
+let menuClosedBy: Event | undefined;
+// Closed, or another opened in its place (not the same with its items said again): the one before told.
+watch(coreMenu, (now, was) => {
+  if (was?.closed && now?.closed !== was.closed) was.closed(menuClosedBy);
+}, { flush: 'sync' });
+function closeCoreMenu(outside?: Event) {
+  menuClosedBy = outside;
+  coreMenu.value = null;
+  menuClosedBy = undefined;
+}
+// The window's primitives (0417): the core's menu, its questions, popovers and dialogs (featureWindow.ts).
+const windowPrimitives = featureWindow({
+  menu: (at, items, closed) => (coreMenu.value = { ...at, items, closed }),
+  closeMenu: () => closeCoreMenu(),
+  ask: askText,
+  confirm: askConfirm,
+  chooseImages: (images) => chooseImages(images, () => api.value.storage().then((r) => r.history, () => null)),
+});
 const fh = useFeatureHost({
   clients: () => props.features,
   budget: () => deviceBudget.budget(),
@@ -222,6 +248,7 @@ const fh = useFeatureHost({
   person,
   notify,
   ui: { askText, askConfirm, notify },
+  window: windowPrimitives,
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
   commandList: () => commandList(),
   onCommandListChange: (fn) => {
@@ -336,8 +363,6 @@ const views = fh.views;
 const navEvents = navigationEvents();
 const prefetcher = new Prefetcher();
 onBeforeUnmount(() => prefetcher.stop());
-/** The core's own menus, opened for navigation: the workspaces', a layout's own (0232). */
-const coreMenu = shallowRef<{ x: number; y: number; items: MenuItem[] } | null>(null);
 /** Files…: the plain list of the workspace's files (the menu at the upper left). */
 const listingFiles = ref(false);
 /** The same list, what is chosen opened in a new tab of this pane (0343: the tabs' ＋, where one pane is seen). */
@@ -1369,7 +1394,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
-    <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
+    <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="closeCoreMenu" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
     <FilesList
       v-if="newTabIn && ready"

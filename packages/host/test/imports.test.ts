@@ -1,14 +1,16 @@
 // A document of another workspace of the hub imported into one (0415): a copy as it was at a commit there, in
 // .kuraa/imports/<workspace key>/<document id>.<extension>, with its own files, its header saying where it is from;
 // imported again, the import there is; changed there after, the import is not.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { standardManifests } from '@kuraa/features';
 import { linksFeature } from '@kuraa/links';
+import { annotationsFeature } from '@kuraa/annotations';
 import { startHub, type RunningHub } from '../src/index.js';
+import { createPerson } from '../src/peers/person.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -23,7 +25,7 @@ afterEach(async () => {
 async function hub(): Promise<RunningHub> {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-import-'));
   dirs.push(root);
-  const h = await startHub({ root, hosts: { manifests: standardManifests, timings: FAST, features: [linksFeature] } });
+  const h = await startHub({ root, hosts: { manifests: standardManifests, timings: FAST, features: [linksFeature, annotationsFeature] } });
   running.push(h);
   return h;
 }
@@ -216,4 +218,92 @@ describe('updating an import by hand (0415, step 2)', () => {
     expect((await call(h, '/hub/api/import/update', { workspace: two.id, path: elsewhere })).status).toBe(404);
     void one;
   });
+});
+
+describe('comments on an import sent back (0415, step 3)', () => {
+  let me = '';
+  const was = process.env.KURAA_PERSON;
+  beforeAll(async () => {
+    process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-import-person-')), 'person.json');
+    me = (await createPerson('Ana Lee')).id;
+  });
+  afterAll(() => {
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
+  });
+
+  const item = (id: string, motivation: string, target: unknown, value = id) => ({
+    id: `urn:uuid:${id}`, type: 'Annotation', motivation, created: '2026-12-05T10:00:00Z', modified: '2026-12-05T10:00:00Z',
+    creator: { id: `urn:kuraa:person:${me}`, type: 'Person', name: 'Ana Lee' },
+    body: { type: 'TextualBody', value, format: 'text/markdown', purpose: motivation }, target,
+  });
+  const page = (...items: unknown[]) => JSON.stringify({ '@context': 'http://www.w3.org/ns/anno.jsonld', type: 'AnnotationPage', items }, null, 2) + '\n';
+  const ids = (text: string | null) => (text === null ? null : (JSON.parse(text) as { items: { id: string }[] }).items.map((i) => i.id.slice(9)).sort());
+  const read = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
+  async function until<T>(what: () => T, ok: (v: T) => boolean, said: string): Promise<T> {
+    for (let i = 0; i < 300; i++) {
+      const v = what();
+      if (ok(v)) return v;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`${said}: ${JSON.stringify(what())}`);
+  }
+  const N = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  // Committed by the host itself, as your comments are (a commit by another program is not said to the hub).
+  const committedByHost = (dir: string) => until(() => git(dir, 'status', '--porcelain'), (st) => st === '', `${dir} never committed`);
+
+  it('sends your comments and replies (not codings) to your own file beside the document, and takes them away there when you do', async () => {
+    const h = await hub();
+    const one = await workspace(h, 'One');
+    const two = await workspace(h, 'Two');
+    // Annotations on where the document is (it is turned on with what is built on it: Comments, Coding).
+    const on = await fetch(`${h.url}/w/${one.id}/api/features/annotations`, { method: 'PATCH', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ on: true, by: { name: 'Ana Lee' } }) });
+    expect(on.status, await on.clone().text()).toBe(200);
+    await file(h, one.id, 'Notes/a.md', '---\ntitle: A\n---\n\nThe river rose in the night.\n');
+    const r = await call(h, '/hub/api/import', { from: one.id, path: 'Notes/a.md', to: two.id, by: { name: 'Ana' } });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const { path } = (await r.json()) as { path: string };
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    const selector = { type: 'TextQuoteSelector', exact: 'river rose', prefix: 'The ', suffix: ' in' };
+
+    // Yours there already, written in One: kept, whatever is sent.
+    const there = join(one.path, `Notes/a.md.annotations/@${me}.jsonld`);
+    mkdirSync(join(one.path, 'Notes/a.md.annotations'), { recursive: true });
+    writeFileSync(there, page(item(N(1), 'commenting', { source: '../a.md', selector }, 'Written in One')));
+    await settled(one.path);
+
+    // Your comment on the copy, a reply to it, and a coding.
+    const mine = join(two.path, `${path}.annotations/@${me}.jsonld`);
+    mkdirSync(join(two.path, `${path}.annotations`), { recursive: true });
+    const comment = item(N(2), 'commenting', { source: `../${name}`, selector }, 'Which night?');
+    const reply = item(N(3), 'replying', { source: `urn:uuid:${N(2)}` }, 'The ninth.');
+    const coding = item(N(4), 'classifying', { source: `../${name}`, selector });
+    // And one on the whole document, which names it alone.
+    const whole = item(N(5), 'commenting', `../${name}`, 'Who spoke?');
+    writeFileSync(mine, page(comment, reply, coding, whole));
+    await committedByHost(two.path);
+
+    const sent = await until(() => read(there), (t) => ids(t)?.length === 4, 'never sent back');
+    expect(ids(sent)).toEqual([N(1), N(2), N(3), N(5)]);
+    const items = (JSON.parse(sent!) as { items: Record<string, unknown>[] }).items;
+    const back = items.find((i) => i.id === comment.id)!;
+    // Named as the document there, said to be from Two (by its key), and the reply still on the comment.
+    expect(back.target).toMatchObject({ source: '../a.md', selector: { exact: 'river rose' } });
+    expect(back['kuraa:sentFrom']).toMatch(/^(root-)?[0-9a-f]+$/);
+    expect(items.find((i) => i.id === reply.id)!.target).toEqual({ source: comment.id });
+    expect(items.find((i) => i.id === whole.id)!.target).toBe('../a.md');
+    expect(items.find((i) => i.id === `urn:uuid:${N(1)}`)!['kuraa:sentFrom']).toBeUndefined();
+    // Committed there, saying where from.
+    await until(() => git(one.path, 'status', '--porcelain'), (s) => s === '', 'never committed in One');
+    expect(git(one.path, 'log', '-1', '--format=%s', '--', `Notes/a.md.annotations/@${me}.jsonld`)).toMatch(/from Two$/);
+
+    // The reply taken away here: there too, the rest as it was.
+    writeFileSync(mine, page(comment, coding, whole));
+    await committedByHost(two.path);
+    await until(() => ids(read(there)), (v) => v?.length === 3, 'the reply never taken away');
+    // Your file here gone: what was sent from it gone there, what you wrote there kept.
+    rmSync(join(two.path, `${path}.annotations`), { recursive: true });
+    await committedByHost(two.path);
+    expect(await until(() => ids(read(there)), (v) => v?.length === 1, 'never taken away')).toEqual([N(1)]);
+  }, 60_000);
 });

@@ -830,10 +830,16 @@ export const S = {
   outsideLink: {
     /** What it is linked to, as its feature says (0329); from a feature written before it, the source's name alone. */
     to: (label: string | undefined, source: string) => label || `Linked to ${source}`,
-    about: (about: string | undefined, source: string, both: boolean, pinned = false) => {
+    about: (about: string | undefined, source: string, both: boolean, pinned = false, from: string | null = null) => {
       const which = about || `Linked to ${source}`;
-      // Imported from another workspace (0415): a copy as it was then, read only here.
-      if (pinned) return `${which}. Read only here.`;
+      // Imported from another workspace (0415): a copy as it was then, read only here; your comments on it go back
+      // there (step 3) from a device that holds both workspaces.
+      if (pinned) {
+        const comments = from
+          ? `Your comments on it go to the document in ${from} too, as yours there; codings stay here.`
+          : 'Your comments on it go to the document it is from too, from a device of yours that holds both workspaces; codings stay here.';
+        return `${which}. Read only here. ${comments}`;
+      }
       const way = both
         ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
         : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;

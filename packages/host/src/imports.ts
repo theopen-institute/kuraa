@@ -4,8 +4,9 @@
 // they would a document sent to them; nothing changes it after, but a person updating it by hand (0415, step 2).
 
 import { lstatSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { DOCUMENT_ID, fieldIn, filesFolderOf, importFields, importOf, IMPORTS_FOLDER, isImportPath, kuraaField, type Imported } from '@kuraa/kernel';
+import { ownerOf } from '@kuraa/feature-kit';
 import type { PresenceUser } from '@kuraa/session/server';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
@@ -297,4 +298,60 @@ export async function updateImport(from: Host, to: Host, path: string, o: { name
   const copy = copyText(header, rel, now.text, imported);
   const changed = await to.editFile(here.rel, () => copy, { message: `Update ${titleOf(from, rel, now.text)} from ${o.names.from}`, by: o.by, files: now.own });
   return { commit: now.commit, changed };
+}
+
+// ---------------------------------------------------------------------------
+// Comments sent back (0415, step 3)
+
+/** A person's own files in a folder (`@<their id>…`), by name. */
+async function ownNamesIn(host: Host, folder: string, me: string): Promise<string[]> {
+  const names = await readdir(host.resolvePath(folder, { link: 'self' })).catch(() => [] as string[]);
+  return names.filter((n) => ownerOf(n) === me).sort();
+}
+
+/**
+ * This device's person's own files beside an import here (`path` of `to`: their comments on it), sent back to the
+ * document it is from in `from` (0415, step 3), each into their own file of the same name beside it there, as its
+ * feature makes it: what they put on the copy is said there too, what they took away taken away there. `sent`: what
+ * was last sent of each of their files here, by its path (null: none), kept by the caller so that one unchanged is not
+ * read there again. False where the document is open there now: asked again later.
+ */
+export async function sendComments(from: Host, to: Host, path: string, o: { names: { to: string }; sent: Map<string, string | null> }): Promise<boolean> {
+  const me = await to.personId();
+  const here = await readImport(to, path);
+  const key = await workspaceKey(to);
+  if (!me || !here || !key || !(await isSourceOf(from, here.imported))) return true;
+  let rel: string | null | undefined;
+  let done = true;
+  for (const folder of to.features.foldersOf(here.rel)) {
+    const suffix = folder.slice(here.rel.length);
+    const mine = await ownNamesIn(to, folder, me);
+    // Theirs there too: one gone here takes away what was sent of it.
+    rel ??= await sourcePathOf(from, here.imported, here.id);
+    if (!rel) return true;
+    const names = new Set([...mine, ...(await ownNamesIn(from, `${rel}${suffix}`, me))]);
+    for (const name of names) {
+      const at = `${folder}/${name}`;
+      const text = mine.includes(name) ? await readFile(to.resolvePath(at, { link: 'self' }), 'utf8').catch(() => null) : null;
+      if (o.sent.has(at) && o.sent.get(at) === text) continue;
+      const r = await from.features.sendBack(rel, suffix, name, { mine: text, from: key, workspace: o.names.to });
+      if (r === 'open') done = false;
+      // Not sent (nothing there sends it back, its document gone): asked again after the next commit.
+      else if (r !== 'none') o.sent.set(at, text);
+    }
+  }
+  return done;
+}
+
+/** The imports in a workspace, as they are on the disk. */
+export async function importsIn(to: Host): Promise<string[]> {
+  const out: string[] = [];
+  for (const key of await readdir(to.resolvePath(IMPORTS_FOLDER, { link: 'self' })).catch(() => [] as string[])) {
+    const folder = `${IMPORTS_FOLDER}/${key}`;
+    for (const name of (await readdir(to.resolvePath(folder, { link: 'self' })).catch(() => [] as string[])).sort()) {
+      const rel = `${folder}/${name}`;
+      if (to.typeFor(rel)?.header && to.belongsTo(rel) === null && to.features.documentOf(rel) === null) out.push(rel);
+    }
+  }
+  return out;
 }

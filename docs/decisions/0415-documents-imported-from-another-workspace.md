@@ -4,7 +4,7 @@
 > [0191](0191-outside-data-viewed-copied-or-linked.md)'s banner over a linked document to them. Builds on
 > [0393](0393-move-to-another-workspace.md) (the hub's other workspaces).
 
-**Status: accepted; steps 1 and 2 built.**
+**Status: accepted; steps 1 to 3 built.**
 
 The owner:
 
@@ -101,11 +101,12 @@ nothing kept in step to stop).
 2. **Update by hand** (*built*): where this device holds the other workspace and the document has changed there,
    the banner says so, with **Update** for someone who may change the import: the copy taken again, as the document
    is committed there now, in one commit here. Comments on it found again in the new text, as after any edit (0082).
-3. **Comments sent back**: a comment made on an import is also written into the other workspace, beside the
-   document there, by the commenter's own Kuraa (in a shared workspace a person's own file is theirs alone to write,
-   0082), where they may comment there. Each keeps its id and names the commit it was made against, so it is found
-   again there in the text as it is now, and never twice. Comments of people who cannot reach the other workspace
-   stay here, and the comment box says so. Codings stay here: their codes are this workspace's codebook's.
+3. **Comments sent back** (*built*): a comment made on an import is also written into the other workspace, beside
+   the document there, by the commenter's own Kuraa (in a shared workspace a person's own file is theirs alone to
+   write, 0082), where they may comment there. Each keeps its id, so it is there once however often it is sent, and
+   is found there by the passage it quotes, as after any edit. Comments of people who cannot reach the other
+   workspace stay here, and the banner says where they go. Codings stay here: their codes are this workspace's
+   codebook's.
 4. **From a workspace not on this device**: imported through another device of yours, or a server, that holds it.
 5. **Other kinds**: files with no header (a PDF, an image), whose source is kept beside them; and a list of the
    workspace's imports in Workspace settings.
@@ -167,3 +168,38 @@ Not tried: comments on an import found again after an update.
 Tested: `packages/host/test/imports.test.ts` (a commit leaving the document alone not a change; the document changed,
 moved and its own files changed there, said and followed; the update's text, header, own files and commit; nothing
 said of a document not imported, or of one whose workspace is not on the device).
+
+## As built (step 3)
+
+- **What goes.** This device's person's own files beside an import (`<import>.annotations/@<their id>.jsonld`), each
+  into their own file of the same name beside the document there, wherever it is now (as step 2 finds it). Their
+  comments, replies and highlights go, each with its id, its passage named as the document there (`../<its name>`; a
+  reply still names the comment it is on), and marked `kuraa:sentFrom` with the import's workspace's key. What else
+  is in their file there (what they wrote there, or sent from another workspace's import) is left as it is; what was
+  sent from this workspace and is no longer in their file here is taken away there, and their file here gone takes
+  away all that was sent from it. Codings and anything else stay here.
+- **Not the commit.** The record first said each comment would name the commit it was made against. It does not need
+  to: a comment is found by the passage it quotes (0082), there as here, and its id keeps it from being there twice.
+- **By whom, and when.** The hub, on a device that holds both workspaces: in a workspace with imports, a moment after
+  each commit (a burst of them once), and as it opens, so files synced from the person's other devices are sent too.
+  Only the person's own files, as only they may write theirs there. Each file there is written as the annotations
+  component writes its own (`HostFeatures.sendBack`: who may change it, the document's space), and committed with a
+  message saying where from (*… , from ‹workspace›*). While the document is open there its companions are its room's
+  to write, so it is sent again half a minute later. What was last sent of each file is kept in memory, so an
+  unchanged one is not read there again; after a restart each is compared once.
+- **The contract.** Feature 4.20: `FeatureSession.sendBack(o: SendBack)`, asked of the component whose companion the
+  file is, in the workspace the document is in; the annotations component (`sentBack` in its format) makes the file.
+- **The banner** over an import says, on hovering, that your comments go to the document in ‹workspace› too (or, where
+  this device does not hold it, from a device of yours that does), and that codings stay here.
+
+- **Where Annotations is off** in the workspace the document is in, nothing is sent; it is tried again after the next
+  commit here, so what was written meanwhile goes once it is turned on there.
+
+Tried in the app (`pnpm dev`, two workspaces): a comment on the whole of an open import, in the person's file beside
+the document in the other workspace some 30 seconds later (the host's own commit of it, then the send), named as it
+there, committed as *1 comment added, from ‹workspace›*. Not tried: a comment on a passage (the import's text is read
+only, so the comment box offers the whole document), or a document open in the other workspace meanwhile.
+
+Tested: `packages/host/test/imports.test.ts` (a comment, a reply, a comment on the whole document and a coding beside
+an import: all but the coding in the person's file beside the document there, named as it, marked, committed saying
+where from; what they wrote there kept; the reply taken away, then their file, taken away there).

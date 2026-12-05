@@ -234,8 +234,10 @@ function blankPos(v: EditorView, x: number, y: number): number {
 function onBlankMouseDown(e: MouseEvent) {
   const v = view.value;
   if (!v || e.button !== 0 || v.dom.contains(e.target as Node)) return;
-  // The band over the title (0414) is its parts': a press there is theirs (a cover dragged), not the text's.
-  if ((e.target as Element).closest?.('.over-title-band')) return;
+  // The band over the title (0414) is its parts': a press there is theirs (a cover dragged), not the text's. So is one in
+  // a dialog opened from over the title (the icon picker: 0413), which is inside this scroller though drawn over the page:
+  // taken, it kept the dialog's fields (the emoji search) from ever having the focus.
+  if ((e.target as Element).closest?.('.over-title-band, dialog')) return;
   e.preventDefault();
   const { doc } = v.state;
   if (e.shiftKey) {

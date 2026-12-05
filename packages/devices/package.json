@@ -30,7 +30,7 @@
       "devices.devices": "1.0",
       "devices.pdf-links": "1.0"
     },
-    "may": ["workspace.edit"]
+    "may": ["workspace.edit", "workspace.header", "workspace.create", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

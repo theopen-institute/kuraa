@@ -147,7 +147,7 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     writeFileSync(entry, `import { markLengthsFeature, marksFeature } from ${JSON.stringify(join(HERE, '../../feature-example/src/index.ts'))};\nexport default [marksFeature, markLengthsFeature];\n`);
     const pkg = join(work, 'pkg');
     await build({ entryPoints: { host: entry }, outdir: join(pkg, 'dist'), bundle: true, format: 'esm', platform: 'neutral', external: ['@kuraa/*', 'prosemirror-*'], logLevel: 'silent' });
-    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@kuraa/feature-example', version: '1.0.0', type: 'module', kuraa: { id: 'marks', host: './dist/host.js', runtimes: ['node', 'bare'], brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' } } }));
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@kuraa/feature-example', version: '1.0.0', type: 'module', kuraa: { id: 'marks', host: './dist/host.js', runtimes: ['node', 'bare'], brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] } }));
     const h = await startBare({ KURAA_COMPONENTS: pkg });
     const features = ((await (await api(h, '/api/features')).json()) as { features: { id: string }[] }).features.map((f) => f.id);
     expect(features).toEqual(expect.arrayContaining(['marks', 'mark-lengths']));

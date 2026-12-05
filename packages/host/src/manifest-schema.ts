@@ -39,8 +39,11 @@ export type BringsKind = keyof typeof BRINGS;
 export const RUNTIMES = ['node', 'bare'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 
-/** What a component may do to the workspace and the world, apart from points (feature 5.0 grows the list, and checks each). */
-export const MAY = ['workspace.edit'] as const;
+/**
+ * What a component may do to the workspace and the person, apart from points (0417 §9), each checked as it does it:
+ * change a file's text, its header, add files, move them, delete them, and tell the person something.
+ */
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'notify'] as const;
 
 /** A point's id: a word, then dot-separated words (kuraa.feature, files.rows, platform.menuBar, acme.wordcloud.shapes). */
 export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;

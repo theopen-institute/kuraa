@@ -1107,6 +1107,10 @@ export class HostFeatures {
   }
 
   private contextFor(f: KnownFeature, busOf: () => HookBus, sched: PartScheduler, stops: (() => void)[] = []): WorkspaceContext {
+    // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.
+    const may = (entry: string, doing: string) => {
+      if (!this.pointsOf(f.id).may.includes(entry)) throw new NotAllowed(`The feature ${f.id} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
+    };
     // Its own: this host's person's own files beside documents, and the files it declares.
     // Its own: called with a path as featurePath gives it, checked as the host will write it.
     const own = (path: string) => {
@@ -1156,6 +1160,7 @@ export class HostFeatures {
         const path = featurePath(given);
         const mine = path === null ? null : own(path);
         if (path === null || !mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${given}`);
+        may(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${given}` : `writes ${given}`);
         // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
         const check = async () => {
           // Beside a file that is there, whatever it holds (0202: a PDF, which is not text), as the gate has it.
@@ -1181,6 +1186,7 @@ export class HostFeatures {
         });
       },
       setHeader: async (given, fields, o) => {
+        may('workspace.header', `changes the header of ${given}`);
         const path = featurePath(given);
         if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
         if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
@@ -1201,6 +1207,7 @@ export class HostFeatures {
           return p;
         };
         const [from, to] = [kept(fromGiven), kept(toGiven)];
+        may('workspace.move', `moves ${fromGiven}`);
         if (this.port.spaceOf(from) !== this.port.spaceOf(to)) throw new HttpError(409, `${from} and ${to} are read by different people: not moved`);
         // Checked again in its turn (0189). A file open in a room is the room's: moved from under it, the room would write it back where it was.
         const check = async () => {
@@ -1227,9 +1234,15 @@ export class HostFeatures {
       edited: () => this.port.edited(),
       kept: (name) => keptInWorkspace(f.id, () => this.port.gitDir(), name),
       deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
-      convert: (name, bytes, o) => this.port.convert(name, bytes, o),
+      convert: (name, bytes, o) => {
+        may('workspace.create', `converts ${name} to add it`);
+        return this.port.convert(name, bytes, o);
+      },
       // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
-      create: (files, o) => this.port.create(files, { message: o.message, by: o.by ?? null }),
+      create: (files, o) => {
+        may('workspace.create', `adds ${files.map((x) => x.path).join(', ')}`);
+        return this.port.create(files, { message: o.message, by: o.by ?? null });
+      },
       me: () => this.me,
       companionOf: (doc, o) => ownFile(doc, o?.suffix ?? f.room?.companion ?? f.companions?.[0] ?? `.${f.id}`, o?.person ?? this.me ?? '', o?.extension ?? f.room?.extension ?? '.json'),
       companions: async (doc, suffix) => {
@@ -1259,7 +1272,10 @@ export class HostFeatures {
       budget: () => this.port.budget?.() ?? SPEND,
       onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
       onMemoryLow: (fn) => this.port.onMemoryLow?.(fn) ?? (() => undefined),
-      notice: (n) => this.port.notice?.(n),
+      notice: (n) => {
+        may('notify', 'tells the person something');
+        this.port.notice?.(n);
+      },
       every: (o) => sched.every(o),
       serial: () => sched.serial(),
       // Its own points' contributions, from the features on (0146), each guarded.
@@ -1302,7 +1318,7 @@ export class HostFeatures {
         return null;
       },
       edit: async (path, change, o) => {
-        if (!this.pointsOf(f.id).may.includes('workspace.edit')) throw new Error(`The feature ${f.id} changes ${path} without its manifest saying it may change the workspace's files ("may": ["workspace.edit"]).`);
+        may('workspace.edit', `changes ${path}`);
         if (/^\.git(\/|$)/.test(path)) throw new HttpError(403, `${f.label} may not change ${path}`);
         return this.port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });
       },

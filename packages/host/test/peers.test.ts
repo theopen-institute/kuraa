@@ -464,7 +464,7 @@ describe('devices of one workspace', () => {
 
 describe('annotations are their authors’ own (0082)', () => {
   it('someone who may not change a document marks it: live on the other device, committed as theirs, taken there despite the rule', async () => {
-    const { a, b, dirA, dirB } = await pair({ features: [marksFeature], manifests: [manifestOf('marks', { provides: { 'marks.notes': '1.0' } })] }, { features: [marksFeature], manifests: [manifestOf('marks', { provides: { 'marks.notes': '1.0' } })] });
+    const { a, b, dirA, dirB } = await pair({ features: [marksFeature], manifests: [manifestOf('marks', { may: ['workspace.delete', 'notify'], provides: { 'marks.notes': '1.0' } })] }, { features: [marksFeature], manifests: [manifestOf('marks', { may: ['workspace.delete', 'notify'], provides: { 'marks.notes': '1.0' } })] });
     const adaId = (await personFor(dirA)).id;
     const boId = (await personFor(dirB)).id;
     // Only Ada may change the document; marks on for the workspace.

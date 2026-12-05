@@ -26,7 +26,8 @@
       "platform.save": "1.0",
       "inspector.sections": "1.0",
       "kuraa.workspace-index": "1.0"
-    }
+    },
+    "may": ["workspace.edit", "workspace.header", "workspace.delete", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

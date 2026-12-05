@@ -600,6 +600,7 @@ export interface FeatureClientContext {
   /**
    * Say something in passing, as the client shows its notices. `document`: it is about the open document (a version of
    * it saved), and goes when another is opened (0136). @since 4.3 (`options`)
+   * @may notify
    */
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   /**

@@ -24,7 +24,8 @@
       "kuraa.renders": "1.0",
       "devices.devices": "1.0",
       "platform.save": "1.0"
-    }
+    },
+    "may": ["workspace.edit", "workspace.delete"]
   },
   "exports": {
     ".": "./src/index.ts",

@@ -45,6 +45,39 @@ export interface PointsUsed {
   asked: { [point: string]: string };
   /** Whether it asks for a service by a name that is not known as it is written (not a constant). */
   askedUnknown: boolean;
+  /** What it may do (0417 §9), by the kits' members it uses that say so (`@may`): each entry, and one use (where). */
+  may: { [entry: string]: { member: string; at: string } };
+}
+
+/**
+ * What a kit's member says a component must be allowed to do (`@may workspace.edit`), and what instead where its
+ * second argument is null (`@may workspace.edit; null: workspace.delete`: `write(path, null)` deletes).
+ */
+function mayOf(decl: ts.Declaration): { entry: string; withNull?: string } | null {
+  for (const tag of ts.getJSDocTags(decl)) {
+    if (tag.tagName.text !== 'may') continue;
+    const text = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
+    const said = /^\s*([a-z][\w.-]*)(?:\s*;\s*null:\s*([a-z][\w.-]*))?/.exec(text);
+    if (said) return { entry: said[1]!, ...(said[2] ? { withNull: said[2] } : {}) };
+  }
+  return null;
+}
+
+/**
+ * What a name is called with as its second argument: `null` (`ctx.write(path, null)`), what may be null (a text that
+ * is null at times, as the checker types it: `ctx.write(path, settingsOrNone)`), or neither (or it is not called).
+ */
+function secondArgument(checker: ts.TypeChecker, node: ts.Node): 'null' | 'maybe' | 'not' {
+  const access = node.parent;
+  const callee = ts.isPropertyAccessExpression(access) && access.name === node ? access : node;
+  const call = callee.parent;
+  if (!ts.isCallExpression(call) || call.expression !== callee) return 'not';
+  const arg = call.arguments[1];
+  if (!arg) return 'not';
+  if (arg.kind === ts.SyntaxKind.NullKeyword) return 'null';
+  const type = checker.getTypeAtLocation(arg);
+  const nullable = (t: ts.Type) => !!(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Any | ts.TypeFlags.Unknown));
+  return nullable(type) || (type.isUnion() && type.types.some(nullable)) ? 'maybe' : 'not';
 }
 
 /** A point named by a tag: itself, or the core's (`run.devices` → `kuraa.run.devices`). */
@@ -121,7 +154,7 @@ const servicePoint = (name: string) => (name.includes('.') ? name : `kuraa.${nam
 export function pointsUsed(program: ts.Program, files: readonly string[]): PointsUsed {
   const checker = program.getTypeChecker();
   const packages = new Map<string, string | null>();
-  const used: PointsUsed = { since: {}, asked: {}, askedUnknown: false };
+  const used: PointsUsed = { since: {}, asked: {}, askedUnknown: false, may: {} };
   const where = (node: ts.Node) => {
     const sf = node.getSourceFile();
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart());
@@ -138,6 +171,13 @@ export function pointsUsed(program: ts.Program, files: readonly string[]): Point
     for (const decl of symbol.declarations ?? []) {
       const kit = kitOf(decl);
       if (!kit) continue;
+      const may = mayOf(decl);
+      if (may) {
+        // Null deletes; what may be null both writes and deletes.
+        const second = may.withNull ? secondArgument(checker, node) : 'not';
+        const entries = second === 'null' ? [may.withNull!] : second === 'maybe' ? [may.entry, may.withNull!] : [may.entry];
+        for (const entry of entries) used.may[entry] ??= { member: symbol.name, at: where(node) };
+      }
       const since = sinceOf(decl, kit);
       if (!since) continue;
       const had = used.since[since.point];
@@ -185,6 +225,8 @@ export interface NamedPoints {
   requires?: { readonly [point: string]: string };
   uses?: { readonly [point: string]: string };
   provides?: { readonly [point: string]: string };
+  /** What it may do (0417 §9). */
+  may?: readonly string[];
 }
 
 /**
@@ -207,6 +249,12 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
   for (const [point, at] of Object.entries(used.asked).sort(([a], [b]) => a.localeCompare(b))) {
     if (named(point) === undefined) problems.push(`its code asks for the service ${point} (${at}), but its manifest names no ${point}: the host refuses it ("uses": { "${point}": "${POINTS[point] ?? '1.0'}" })`);
   }
+  // What it may do (0417 §9): each entry its code needs, said; each it says that its code never needs, left out.
+  const may = new Set(m.may ?? []);
+  for (const [entry, u] of Object.entries(used.may).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!may.has(entry)) problems.push(`its code uses ${u.member} (${u.at}), which needs "${entry}" in its manifest's "may": the host refuses it otherwise`);
+  }
+  for (const entry of [...may].filter((e) => !(e in used.may)).sort()) problems.push(`its manifest's "may" says "${entry}", but its code never needs it: leave it out`);
   // A service named that the code never asks for: only where every service it asks for is known by name.
   if (!used.askedUnknown) {
     const services = (p: string) => p.startsWith('platform.') || HOST_SERVICES.has(p);

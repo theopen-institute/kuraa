@@ -213,7 +213,12 @@
       "items": {
         "type": "string",
         "enum": [
-          "workspace.edit"
+          "workspace.edit",
+          "workspace.header",
+          "workspace.create",
+          "workspace.move",
+          "workspace.delete",
+          "notify"
         ]
       }
     }

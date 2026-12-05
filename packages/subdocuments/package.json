@@ -21,7 +21,8 @@
       "kuraa.folder-text": "1.0",
       "files.rows": "1.0",
       "onetext.seams": "1.0"
-    }
+    },
+    "may": ["workspace.create", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

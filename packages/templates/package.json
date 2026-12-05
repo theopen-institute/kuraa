@@ -20,7 +20,8 @@
     },
     "uses": {
       "kuraa.draft-text": "1.0"
-    }
+    },
+    "may": ["workspace.edit", "workspace.create", "workspace.delete", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

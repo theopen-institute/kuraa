@@ -14,6 +14,26 @@ routes: the contract, the host's serving, `ctx.route`, feature 4.23; the example
 Step 3b (the shell's frame and `shell.surfaces` 1.0, feature 4.24; the sidebar, quick open and find's
 bar moved onto it) merged with this. Step 2's other merges move the features' routes, a few features each, and its last takes away feature 4's frame.
 
+Step 6 (`may`, checked) built on worktree-may-checked, ahead of steps 4 and 5, as it stands apart from them.
+
+Step 6, as built, reads §9 so:
+
+- **The kits say what each member needs**, by a tag on it (`@may workspace.create`); `write` says
+  `@may workspace.edit; null: workspace.delete`, as `write(path, null)` deletes. `kuraa-component check` reads the
+  tags as it reads `@since`, through the checker: an entry the code needs and the manifest lacks is said, and so is
+  one the manifest says and the code never needs. Kuraa's manifests are written by `scripts/may-lists.ts` from the
+  same reading, and component-test's test of Kuraa's own components fails while one differs.
+- **Checked where the member runs**: the host's `write`, `edit`, `setHeader`, `create`, `convert`, `move` and
+  `notice`, a person part's `notice`, and the page's `notify`. A call without its entry is refused (403 over a
+  route), saying the entry it needs.
+- **`network` waits**: a host part reaches the network with the platform's own `fetch`, which the host cannot see in
+  the same process, and no context member stands for it. It comes with declared hosts, in the credentials step, where
+  a feature's own `fetch` has a reason to exist.
+- **The page's `files` gates wait for step 4**, whose base context brings `ctx.files`; `notify` is gated now. The
+  platform's `notify` is a point the manifest names already.
+- **What a test's feature does is in its manifest too**: the example's (`workspace.delete` for clearing a companion,
+  `notify` for its page) and any a test defines (`manifestOf(id, { may })`).
+
 Step 2a, as built, reads §8 so:
 
 - **One definition, both halves**: `defineRoute({ method, path, query?, body?, reply? })` in `@kuraa/feature-kit`,

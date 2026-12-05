@@ -18,7 +18,8 @@
     "requires": {
       "kuraa.host": "5.0",
       "kuraa.feature": "4.3"
-    }
+    },
+    "may": ["notify"]
   },
   "files": ["dist"],
   "scripts": {

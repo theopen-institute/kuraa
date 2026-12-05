@@ -18,7 +18,6 @@
     "requires": {
       "kuraa.host": "5.0",
       "kuraa.page": "5.0",
-      "kuraa.feature": "4.24",
       "shell.menus": "1.0",
       "shell.surfaces": "1.0"
     },

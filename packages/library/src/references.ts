@@ -113,11 +113,11 @@ export function libraryAccess(ctx: FeatureContext) {
 
   /** The entries read from each file, while its text is as it was. */
   const citedCache = new Map<string, { text: string; cited: Cited[] }>();
-  /** Every entry in the workspace's CSL JSON files cited from a library, by file. */
-  const citedIn = async (): Promise<Cited[]> => {
+  /** Every entry in the workspace's CSL JSON files cited from a library, by file: of `files`, where they were just listed. */
+  const citedIn = async (files?: string[]): Promise<Cited[]> => {
     const sources = service()?.sources().map((s) => s.id) ?? [];
     const out: Cited[] = [];
-    for (const path of await ctx.list()) {
+    for (const path of files ?? (await ctx.list())) {
       if (!/\.json$/i.test(path) || (path !== WORKSPACE_BIBLIOGRAPHY && /^(\.kuraa|\.git|node_modules)\//.test(path)) || path.includes('/node_modules/')) continue;
       const text = await ctx.read(path, { maxBytes: BIBLIOGRAPHY_MAX });
       if (text === null) continue;

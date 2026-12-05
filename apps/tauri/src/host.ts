@@ -226,9 +226,9 @@ const ensureHub = (): Promise<RunningHub> => device.ensure();
 const stopHub = (o: CloseOptions = {}): Promise<void> => device.stop(o);
 
 let quitting: Promise<never> | null = null;
-/** Stop the hub (writing and committing what is pending), and go; the shell told once everything is saved (0131). */
+/** Stop the hub (writing and committing what is pending), and go; the shell told once everything is saved (0131), and each workspace's step (0412). */
 function quit(): Promise<never> {
-  quitting ??= stopHub({ saved: () => tell({ event: 'saved' }) })
+  quitting ??= stopHub({ saved: () => tell({ event: 'saved' }), step: (s) => tell({ event: 'closing', ...s }) })
     .catch((e: Error) => console.error(`[desktop] stopping the hub: ${e.message}`))
     .then(() => process.exit(0));
   return quitting;

@@ -117,6 +117,21 @@ export interface HostTimings {
 export interface CloseOptions {
   /** Everything is written and committed on this computer: what is left (pushing, letting go of devices) may be cut short. */
   saved?: () => void;
+  /** Each step of a workspace's stopping as it begins, so the closing page shows what is under way (0412). */
+  step?: (step: CloseStep) => void;
+}
+
+/**
+ * A step of a workspace's stopping (0412): `saving` its open documents on this computer; `sending` the latest to its
+ * online copies (`online`, where it has any) and telling its other devices it is going (`devices`, where it has a
+ * device network); `done`. The hub adds which workspace it is (`workspace`, its id, and `name`).
+ */
+export interface CloseStep {
+  phase: 'saving' | 'sending' | 'done';
+  online?: boolean;
+  devices?: boolean;
+  workspace?: string;
+  name?: string;
 }
 
 export interface HostOptions {
@@ -773,6 +788,7 @@ export class Host {
     if (this.closed) return void o.saved?.();
     this.closed = true;
     const began = Date.now();
+    o.step?.({ phase: 'saving' });
     this.stopBudget();
     this.stopMemory();
     this.budgetHeard.clear();
@@ -805,6 +821,7 @@ export class Host {
     });
     const savedIn = Date.now() - began;
     o.saved?.();
+    o.step?.({ phase: 'sending', online: this.syncs.size > 0, devices: !!this.peers });
     // The saves just made, and any still waiting to be pushed, go to the online copies before they stop (a while at
     // most), while the other devices are let go of: neither waits for the other (0131). The write rules still judge
     // what a push brings in (another device pushed first) until it is done: Peers lets go of them only then.
@@ -830,6 +847,7 @@ export class Host {
     await this.relay.close();
     for (const rec of this.records.values()) clearTimers(rec);
     this.git.close();
+    o.step?.({ phase: 'done' });
     this.log(`stopped in ${Date.now() - began} ms (saved in ${savedIn} ms)`);
   }
 
@@ -992,12 +1010,16 @@ export class Host {
     this.relay.broadcast(rec.room, message);
   }
 
+  /** How many times files were said to have changed (filesChanged): a list of them kept by its count is as good as new while it stands. */
+  filesChangedCount = 0;
+
   /**
    * Files changed (their paths from the top, or null: any may have): every page of the workspace is told,
    * through the change feed (0204), a document open or not. `rooms`: the open rooms too, as they were told
    * before the feed (a page of an older version listens there alone): where the list's shape may have changed.
    */
   filesChanged(paths: readonly string[] | null, o: { rooms?: boolean } = {}): void {
+    this.filesChangedCount++;
     this.changes?.changed(paths);
     if (!o.rooms) return;
     const at = new Date().toISOString();

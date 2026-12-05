@@ -341,6 +341,13 @@ pub fn closing_saved(app: AppHandle, webview: Webview) -> Result<bool, String> {
     Ok(app.state::<Shared>().saved.load(std::sync::atomic::Ordering::SeqCst))
 }
 
+/// The closing page asks how each workspace's stopping stands so far (0412): it may have begun before the page listened.
+#[tauri::command]
+pub fn closing_steps(app: AppHandle, webview: Webview) -> Result<serde_json::Value, String> {
+    only(&app, &webview, &[Page::App])?;
+    Ok(app.state::<Shared>().closing_steps())
+}
+
 /// Quit Now on the closing page: the app stops waiting (only once everything is saved).
 #[tauri::command]
 pub fn quit_now(app: AppHandle, webview: Webview) -> Result<(), String> {

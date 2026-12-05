@@ -12,7 +12,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
@@ -20,7 +20,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp } from './features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
 import { guardPlugin } from './guardPlugin.js';
@@ -341,7 +341,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     typeOf: (p) => o.typeOf(p),
     changed: () => void load(),
     // Components' own points (0146): what the client halves in use bring, each guarded.
-    contributions: (feature, point) => contributionsTo(feature, point, features.value.map((f) => f.feature), (from, e) => {
+    // Only where its manifest provides the point, and from those whose manifests name it (0403).
+    contributions: (feature, point) => contributionsFor(feature, status.value.find((s) => s.id === feature.id)?.points, point, features.value, (from, e) => {
       console.error(`[kuraa] ${from}: its contribution to ${point.id} failed; taken as saying nothing`, e);
     }),
     onContributions: (feature, fn) => {

@@ -25,7 +25,6 @@ async function saveVersion(ctx: FeatureClientContext, path: string) {
 
 export const historyClient = defineClientFeature({
   id: 'history',
-  uses: ['documents'],
   panels: [{
     id: PANEL,
     label: S.title,

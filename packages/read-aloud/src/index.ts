@@ -29,7 +29,6 @@ export const readAloudFeature = defineFeature({
   label: 'Read aloud',
   description: 'Reads a document aloud, each word marked as it is said; a click on a word goes there: ⌥⌘R, or the document’s ⋯ menu.',
   onByDefault: true,
-  uses: [VOICES_SERVICE],
   open(ctx) {
     const voices = () => ctx.service<VoicesService>(VOICES_SERVICE);
     const route = (method: FeatureRoute['method'], path: string, handle: (v: VoicesService, body: Record<string, unknown>) => Promise<FeatureResponse>): FeatureRoute => ({

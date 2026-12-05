@@ -242,7 +242,6 @@ export const linksClient = defineClientFeature({
     };
   },
   // A document given an id when first linked to (its header set by the core, as a change of its own).
-  uses: ['documents', 'platform.save'],
   // Bookmarks, the document's and the workspace's, in the inspector (0210).
   contributes: bookmarkSections.map((b) => contribute(SECTIONS, b)),
   // A past version restored keeps the document's id: from before it had one (or another), it would take it away.

@@ -57,7 +57,6 @@ function mountSettings(el: HTMLElement, ctx: FeatureClientContext): () => void {
 
 export const notificationsClient = defineClientFeature({
   id: 'notifications',
-  uses: ['platform.notify'],
   settings: { you: { label: S.label, inline: true, mount: mountSettings } },
   activate(ctx) {
     // Asked once, while Kuraa is in front: on a phone, the only time the system asks; in a browser, where it may ask

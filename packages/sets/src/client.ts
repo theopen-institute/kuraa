@@ -39,7 +39,6 @@ async function make(ctx: FeatureClientContext, folder: string): Promise<void> {
 export const setsClient = defineClientFeature({
   id: 'sets',
   // A document's fields set in the list: its header, open or not.
-  uses: ['documents'],
   // A document of a set, in the inspector (0210): the set's columns, edited there.
   contributes: [contribute(SECTIONS, {
     id: 'set',

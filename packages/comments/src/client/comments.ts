@@ -1274,7 +1274,6 @@ export const commentsClient = defineClientFeature({
   id: 'comments',
   // Marks made on a device (0181), shown as the person's own layer and kept as highlights; the document sent there
   // with its comments (rendered first).
-  uses: [DEVICE_SERVICE, 'renders', 'platform.save'],
   activate: (ctx) => {
     ownCtx = ctx;
     return () => {

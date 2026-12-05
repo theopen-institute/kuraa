@@ -33,7 +33,6 @@ const user = defineFeature({
   id: 'caller',
   label: 'Caller',
   onByDefault: true,
-  uses: ['greeter.hello', 'workspace.edit', 'acme.nobody', 'core.thing'],
   open: (ctx) => {
     ctxOf.caller = ctx;
     return {
@@ -145,7 +144,6 @@ describe('the core’s services, as a feature opens', () => {
       id: 'early',
       label: 'Early',
       onByDefault: true,
-      uses: ['references', 'devices', 'linked-documents'],
       open: (ctx) => {
         for (const name of ['references', 'devices', 'linked-documents']) seen[name] = ctx.service(name) !== null;
         return {};
@@ -163,13 +161,12 @@ describe('the core’s services, as a feature opens', () => {
 });
 
 describe('a feature’s services, as its definition says them', () => {
-  it('are named under its own id, and what it uses are names', async () => {
+  it('are named under its own id', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-bad-'));
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
       const bad = (f: object) => startHost({ dir, features: [defineFeature({ id: 'bad', label: 'Bad', ...f })], run: { engines: [], components: [] } });
       await expect(bad({ services: { 'other.thing': {} } })).rejects.toThrow(/services it provides are objects, each by a name under its own id/);
-      await expect(bad({ uses: ['Not A Name'] })).rejects.toThrow(/services it uses are a list of names/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -185,7 +182,6 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     const theirs = defineFeature({
       id: 'theirs',
       label: 'Theirs',
-      uses: ['devices'],
       person: (ctx) => {
         const n = String(started.length + 1);
         started.push(n);

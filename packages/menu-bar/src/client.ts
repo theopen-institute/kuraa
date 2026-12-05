@@ -6,7 +6,6 @@ import { menusOf } from './menus.js';
 
 export const menuBarClient = defineClientFeature({
   id: 'menu-bar',
-  needs: ['platform.menuBar'],
   activate(ctx) {
     const bar = ctx.platform('menuBar');
     if (!bar) return;

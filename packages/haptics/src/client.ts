@@ -5,7 +5,6 @@ import { feel } from './feel.js';
 
 export const hapticsClient = defineClientFeature({
   id: 'haptics',
-  needs: ['platform.haptics'],
   onMoment: (moment, ctx) => {
     const haptics = ctx.platform('haptics');
     if (haptics) feel(moment, haptics);

@@ -6,7 +6,6 @@
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';
 import InspectorPanel from './InspectorPanel.vue';
-import { SECTIONS } from './contract.js';
 import { S } from './strings.js';
 
 // (⌥⌘I is R Markdown's New R chunk; ⇧⌘I, the browser's developer tools on Windows and Linux.)
@@ -15,8 +14,6 @@ const KEYS = 'Mod-Alt-Shift-i';
 export const inspectorClient = defineClientFeature({
   id: 'inspector',
   // A document's versions (its history section).
-  uses: ['documents'],
-  provides: [SECTIONS],
   panels: [{
     id: 'inspector',
     label: S.label,

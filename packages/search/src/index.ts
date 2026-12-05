@@ -13,7 +13,6 @@
 import { defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { badQuery, searchExact } from './search.js';
 import { WorkspaceIndex } from './workspace.js';
-import { PROPERTIES } from './contract.js';
 import { savedSearch, withoutSaved, withSaved, type SavedSearch } from './saved.js';
 import { readSaved, SEARCHES_FILE, writeSaved } from './savedFile.js';
 
@@ -33,7 +32,6 @@ export const searchFeature = defineFeature({
   acknowledges: [{ name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/', about: 'Searching a workspace.', group: 'documents' }],
   onByDefault: true,
   // Properties other components add (0218).
-  provides: [PROPERTIES],
   // The workspace's saved searches (0220).
   files: () => [SEARCHES_FILE],
   open(ctx) {

@@ -39,7 +39,6 @@ export const commentsFeature = defineFeature({
   id: 'comments',
   label: 'Comments',
   description: 'Comments and replies on passages and on documents, inline or in the margin: each person’s kept beside the document in a file of their own, never in it.',
-  requires: ['annotations'],
   onByDefault: true,
   contributes: [contribute(HOST_KINDS, { takes }), contributeOpened(PROPERTIES, properties)],
   open(ctx) {

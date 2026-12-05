@@ -12,7 +12,7 @@ import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
-import type { PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, SpeechService } from './platform.js';
+import type { PlatformServiceName, PlatformServices, PopupMenu, SpeechService } from './platform.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 import type { Budget } from './budget.js';
@@ -134,21 +134,10 @@ export interface ClientFeature {
    */
   activate?(ctx: FeatureClientContext): (() => void) | void;
   /**
-   * The services it uses (0091): the host's own (CoreHost: only these are given it), other features' client halves'
-   * by name (`ctx.service`, 0298), each under its feature's id ('devices.pdf-links'), and what the device offers
-   * (`ctx.platform`, 0369: 'platform.speech'), which may be absent on a device: asked, and null there.
-   */
-  uses?: (CoreService | FeatureServiceName | PlatformServiceRef)[];
-  /**
-   * What the device must offer for it to be any use (0369): 'platform.menuBar'. Where this device lacks one, it is not
-   * started here, though on for the workspace, and Settings › Components says why; on a device that has them, it is.
-   * Each is in `uses` too, or is taken to be. @since 4.4
-   */
-  needs?: PlatformServiceRef[];
-  /**
    * Services it offers other features' client halves in the page (0298, step 2), each by a name under its own id
-   * ('devices.pdf-links'), its type published from its `/contract` entry (0146). Each is made once, from this
-   * feature's own context (its routes, its notices), the first time a feature that uses it asks while both are in use.
+   * ('devices.pdf-links') and said in its manifest's `provides` (0403), its type published from its `/contract` entry
+   * (0146). Each is made once, from this feature's own context (its routes, its notices), the first time a feature
+   * whose manifest names it asks while both are in use.
    */
   services?: { [name: FeatureServiceName]: (ctx: FeatureClientContext) => object };
   /**
@@ -180,15 +169,9 @@ export interface ClientFeature {
    */
   search?: FeatureSearch;
   /**
-   * Extension points of its own (0146), client side: tokens made with
-   * extensionPoint() under its own id (`files.rows`), for other components'
-   * client halves to contribute to; it reads them with `ctx.contributions(point)`.
-   */
-  provides?: ExtensionPoint[];
-  /**
    * What it brings to other components' client points (0146):
    * `contribute(point, …)`. Used only while both are in use (on, and not
-   * hidden by this person). What it requires is its host half's (`requires`).
+   * hidden by this person). What it requires its manifest says (`requires`, 0403).
    */
   contributes?: Contribution[];
   /**
@@ -534,7 +517,7 @@ export interface FeatureClientContext {
   /**
    * A service of the device's (0369): its spell checker, its voices, … as the app it runs in (or the browser) offers it;
    * null where this device has none, which a feature does without (hiding what needs it). Ask each time it is wanted:
-   * a page may be shown by another app (a joined host). Throws for one it does not say it uses (`uses`). @since 4.4
+   * a page may be shown by another app (a joined host). Throws for one its manifest does not name (`uses`, 0403). @since 4.4
    */
   platform<K extends PlatformServiceName>(name: K): PlatformServices[K] | null;
   /**
@@ -639,14 +622,14 @@ export interface FeatureClientContext {
   openMatch(path: string, target: MatchTarget): void;
   /**
    * The host's own services (0089, 0091): the core's routes, not the feature's.
-   * Only those the feature says it uses (`uses`) are given it.
+   * Only those its manifest names (`kuraa.documents`, …, 0403) are given it.
    */
   host: CoreHost;
   /**
    * A service another feature's client half offers (`ClientFeature.services`, 0298), or its own, by name: null where
    * that feature is not in use here (not loaded, off for the workspace, hidden by you) or offers none by that name.
-   * Ask each time it is wanted: a feature may be switched on or off while the page is open. Throws where the feature
-   * does not say it uses it (`uses`).
+   * Ask each time it is wanted: a feature may be switched on or off while the page is open. Throws where its manifest
+   * does not name it (`uses`, 0403).
    */
   service<T extends object = object>(name: FeatureServiceName): T | null;
   /** An error in plain words, and what was actually said, as the client says errors everywhere. */
@@ -691,8 +674,8 @@ export interface FeatureClientContext {
   /**
    * What the components in use contribute to one of its own points (0146), in
    * the order components are listed: each function guarded, so one that throws
-   * or rejects is logged and says nothing (undefined). Throws if it does not
-   * offer the point (`provides`).
+   * or rejects is logged and says nothing (undefined). Throws if its manifest
+   * does not provide the point (`provides`, 0403).
    */
   contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on, off, hidden or shown). Returns how to stop. */
@@ -969,9 +952,9 @@ export interface ToolState {
 /**
  * The host's own services offered to components (0089, 0091), each a group of
  * the core's calls: what a component may ask of the host besides its own
- * routes. A feature says which it uses (`ClientFeature.uses`); one it did not
- * say it uses is not given it (using it throws, saying so). Each call rejects
- * as the client's own calls do.
+ * routes. A feature's manifest names which it uses (`kuraa.renders`, 0403);
+ * one it does not name is not given it (using it throws, saying so). Each call
+ * rejects as the client's own calls do.
  */
 export interface CoreHost {
   renders: RenderService;

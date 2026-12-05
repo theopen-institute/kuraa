@@ -5,10 +5,11 @@
 // beside your key, nothing of it in a workspace. Drawn below a source's key (`only`: that source), and as the
 // Library's own panel, every source.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeatureClientContext, Json } from '@kuraa/feature-kit/client';
+import type { FeatureClientContext } from '@kuraa/feature-kit/client';
 import type { YourReferenceLibrary } from './contract.js';
 import { S, when } from './strings.js';
 import { settingsChanged } from './reference-service.js';
+import { SWITCH_LIBRARY, UPDATE_SOURCES, YOUR_SOURCES } from './routes.js';
 
 const props = defineProps<{ ctx: FeatureClientContext; only?: string }>();
 
@@ -27,7 +28,7 @@ const copying = (list: Source[] | null) => !!list?.some((s) => s.account?.librar
 
 async function load() {
   try {
-    sources.value = ((await props.ctx.request('GET', 'sources')) as unknown as { sources: Source[] }).sources;
+    sources.value = (await props.ctx.route(YOUR_SOURCES)).sources;
     failed.value = null;
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
@@ -64,7 +65,7 @@ async function act(id: string, what: string, fn: () => Promise<unknown>) {
   }
 }
 const set = (source: string, library: string, change: { on?: boolean; edits?: boolean; marks?: boolean }) =>
-  act(source, Object.keys(change)[0]!, () => props.ctx.request('POST', 'sources/library', { source, library, ...change } as Json));
+  act(source, Object.keys(change)[0]!, () => props.ctx.route(SWITCH_LIBRARY, { body: { source, library, ...change } }));
 
 /** The libraries switched on that the key may change: what may be written back to them is asked apart. */
 const writable = (ls: YourReferenceLibrary[]) => ls.filter((l) => l.on && l.write);
@@ -105,7 +106,7 @@ function state(l: YourReferenceLibrary): string {
         </li>
       </ul>
       <p v-if="s.account.libraries.some((l) => l.on)">
-        <button type="button" :disabled="!!busy" data-testid="references-update" @click="act(s.id, 'update', () => ctx.request('POST', 'sources/update', { source: s.id }))">{{ busy === 'update' ? S.updating : S.updateNow }}</button>
+        <button type="button" :disabled="!!busy" data-testid="references-update" @click="act(s.id, 'update', () => ctx.route(UPDATE_SOURCES, { body: { source: s.id } }))">{{ busy === 'update' ? S.updating : S.updateNow }}</button>
       </p>
       <p class="library-settings-note">{{ S.librariesAbout }}</p>
 

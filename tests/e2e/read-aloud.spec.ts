@@ -270,12 +270,13 @@ async function fakeHostVoices(page: Page, per = 0.2) {
     await route.fulfill({ json: { sources: [kokoro()], voices } });
   });
   await page.route('**/api/features/read-aloud/fetch', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ body: { source: 'kokoro' }, by: expect.anything() });
+    // A typed route's body as it is, who asks in its header (0417 §8).
+    expect(route.request().postDataJSON()).toEqual({ source: 'kokoro' });
     state.phase = 'downloading';
-    await route.fulfill({ status: 202, json: { ok: true } });
+    await route.fulfill({ json: { ok: true } });
   });
   await page.route('**/api/features/read-aloud/say', async (route) => {
-    const { body } = route.request().postDataJSON() as { body: { source: string; voice: string; text: string } };
+    const body = route.request().postDataJSON() as { source: string; voice: string; text: string };
     state.said.push({ voice: `${body.source}:${body.voice}`, text: body.text });
     const rate = 24000;
     const words = [...body.text.matchAll(/\S+/g)];

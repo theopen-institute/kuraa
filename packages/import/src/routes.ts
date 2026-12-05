@@ -1,0 +1,53 @@
+// Import's routes (0417 §8), defined once: its host part serves them (./index.ts) and its dialog asks them
+// (./ImportDialog.vue).
+import { BYTES, defineRoute } from '@kuraa/feature-kit';
+import { z } from 'zod';
+
+/** Which import: one session's files, staged until it runs or is cancelled. */
+const Session = z.string().regex(/^[A-Za-z0-9-]{8,64}$/, 'session: which import');
+
+/** A file, or the next part of one (`start`: where it goes on), sent as its bytes. */
+export const UPLOAD = defineRoute({
+  method: 'POST',
+  path: 'upload',
+  query: z.object({
+    session: Session,
+    path: z.string().min(1, 'path: the file’s place among what is sent').max(600, 'path: the file’s place among what is sent'),
+    start: z.coerce.number().int().min(0).default(0),
+  }),
+  body: BYTES,
+  reply: z.object({ path: z.string(), size: z.number() }),
+});
+
+/** What a session sent, forgotten. */
+export const CANCEL = defineRoute({
+  method: 'POST',
+  path: 'cancel',
+  body: z.object({ session: z.string().optional() }),
+});
+
+/** What was sent, made into a folder in `into` ('' the top). */
+export const RUN = defineRoute({
+  method: 'POST',
+  path: 'run',
+  body: z.object({
+    session: Session,
+    kind: z.enum(['word', 'scrivener', 'source'], 'kind: word, scrivener or source'),
+    /** For another component's kind (0194): that component's id. */
+    source: z.string().optional(),
+    into: z.string().optional(),
+    name: z.string().optional(),
+    split: z.enum(['chapters', 'sections', 'none']).optional(),
+    snapshots: z.boolean().optional(),
+  }),
+  reply: z.object({
+    folder: z.string(),
+    first: z.string().nullable(),
+    documents: z.number(),
+    folders: z.number(),
+    images: z.number(),
+    others: z.number(),
+    comments: z.number(),
+    left: z.array(z.string()),
+  }),
+});

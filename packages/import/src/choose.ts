@@ -153,10 +153,3 @@ export async function fromDrop(data: DataTransfer, sources: Sources = []): Promi
   const file = data.files[0];
   return file ? fromFile(file, sources) : null;
 }
-
-/** Bytes as base64, in pieces small enough for the browser. */
-export function toBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}

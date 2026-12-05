@@ -19,6 +19,7 @@ import { libraryFeature } from '@kuraa/library';
 import { fileSource } from '@kuraa/references-file';
 import { createPerson, personFile } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa/features';
+import { ASKED_BY } from '@kuraa/feature-kit';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -153,18 +154,18 @@ describe('reference libraries on a host', () => {
   let dir: string;
   let running: RunningHost;
   // What the Library does with the person's libraries is its own routes' now (0196, step 10): those paths go there, a
-  // body as a feature's route takes one (its own, and who asks).
+  // body as a typed route takes one (0417 §8: the body as it is, who asks in a header).
   const moved = (path: string) => {
     if (path === '/api/references') return '/api/features/library/sources';
     if (path === '/api/references/library') return '/api/features/library/sources/library';
     const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|links\/sync|links\/take-over|links\/unlink|links|note\/link-document|note\/link|note\/edit|note\/save|note\/key|note\/new|note\/start|note\/copy|note)(?=\?|$)(.*)$/.exec(path);
     return m ? `/api/features/library/${m[1]}${m[2]}` : null;
   };
-  const api = (path: string, init: RequestInit = {}) =>
-    fetch(running.url + (moved(path) ?? path), { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const api = (path: string, init: RequestInit = {}, by?: unknown) =>
+    fetch(running.url + (moved(path) ?? path), { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', ...(by ? { [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) } : {}) } });
   const post = (path: string, b: object) => {
     const { by, ...rest } = b as { by?: unknown };
-    return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
+    return moved(path) ? api(path, { method: 'POST', body: JSON.stringify(rest) }, by) : api(path, { method: 'POST', body: JSON.stringify(b) });
   };
   const start = async (o: { managePerson?: boolean; timings?: Partial<HostTimings> } = { managePerson: true }) => {
     running = await startHost({ manifests: standardManifests, dir, timings: o.timings ?? FAST, managePerson: o.managePerson, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
@@ -638,7 +639,7 @@ describe('reference libraries on a host', () => {
     // banner above the document, which asks every feature's links: 0298).
     const differs = await post('/api/references/links/take-over', { path: 'paper.md', by: ANA });
     expect(differs.status).toBe(409);
-    expect(((await differs.json()) as { error: string }).error).toMatch(/differ/);
+    expect(((await differs.json()) as { error: { message: string } }).error.message).toMatch(/differ/);
     const fromBanner = await post('/api/outside-links/take-over', { path: 'paper.md', by: ANA });
     expect(fromBanner.status).toBe(409);
     expect(((await fromBanner.json()) as { error: string }).error).toMatch(/differ/);
@@ -688,7 +689,7 @@ describe('reference libraries on a host', () => {
       expect(NOTE_NOW.sent).toEqual([]);
       const taken = await post('/api/references/links/take-over', { path: 'reading-notes.md', by: ANA });
       expect(taken.status).toBe(403);
-      expect(((await taken.json()) as { error: string }).error).toMatch(/Only Bo Chen, who linked it/);
+      expect(((await taken.json()) as { error: { message: string } }).error.message).toMatch(/Only Bo Chen, who linked it/);
       const banner = await post('/api/outside-links/take-over', { path: 'reading-notes.md', by: ANA });
       expect(banner.status).toBe(409);
       expect(((await banner.json()) as { error: string }).error).toMatch(/Only Bo Chen, who linked it/);
@@ -739,17 +740,17 @@ describe('reference libraries on a host', () => {
     // A group the key may not write in: refused, saying how to allow it.
     const group = await post('/api/references/note/new', { item: GROUP[0]!.id, file: 'paper.md', by: ANA });
     expect(group.status).toBe(403);
-    expect(((await group.json()) as { error: string }).error).toMatch(/may not add notes to Refuge group/);
+    expect(((await group.json()) as { error: { message: string } }).error.message).toMatch(/may not add notes to Refuge group/);
     // What a note cannot hold: nothing sent, and why.
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nA footnote.[^1]\n\n[^1]: Here.\n');
     const cannot = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
     expect(cannot.status).toBe(422);
-    expect(((await cannot.json()) as { error: string }).error).toMatch(/Not sent to Refs: the document holds what a note cannot: a footnote/);
+    expect(((await cannot.json()) as { error: { message: string } }).error.message).toMatch(/Not sent to Refs: the document holds what a note cannot: a footnote/);
     // A document of nothing: nothing sent (an empty note is started from the item, 0239).
     writeFileSync(join(dir, 'paper.md'), '---\nbibliography: references.json\n---\n\n');
     const empty = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
     expect(empty.status).toBe(422);
-    expect(((await empty.json()) as { error: string }).error).toBe('Not sent to Refs: the document has no text.');
+    expect(((await empty.json()) as { error: { message: string } }).error.message).toBe('Not sent to Refs: the document has no text.');
     expect(ADDED).toHaveLength(1);
   }, 30_000);
 
@@ -760,7 +761,7 @@ describe('reference libraries on a host', () => {
     // Editing My Library's notes from Kuraa off: refused, saying how to switch it on.
     const off = await post('/api/references/note/start', { item: ITEMS[0]!.id });
     expect(off.status).toBe(409);
-    expect(((await off.json()) as { error: string }).error).toMatch(/Editing My Library’s notes from Kuraa is off/);
+    expect(((await off.json()) as { error: { message: string } }).error.message).toMatch(/Editing My Library’s notes from Kuraa is off/);
     // A group the key may not write in.
     const group = await post('/api/references/note/start', { item: GROUP[0]!.id });
     expect(group.status).toBe(403);
@@ -817,7 +818,8 @@ describe('two reference sources, side by side', () => {
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) =>
     fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
-  const library = (path: string, b?: object) => api(`/api/features/library/${path}`, b ? { method: 'POST', body: JSON.stringify({ body: b, by: ANA }) } : {});
+  const library = (path: string, b?: object) =>
+    fetch(`${running.url}/api/features/library/${path}`, { ...(b ? { method: 'POST', body: JSON.stringify(b) } : {}), headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', [ASKED_BY]: encodeURIComponent(JSON.stringify(ANA)) } });
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-two-sources-'));

@@ -3,8 +3,9 @@
 // workspace again. Against a workspace of its own making, which counts what is read.
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa/kernel';
-import type { WorkspaceContext, FeatureEvents, FeatureRoute, Json } from '@kuraa/feature-kit/host';
+import { callRoute, type WorkspaceContext, type FeatureEvents, type Json } from '@kuraa/feature-kit/host';
 import { detailsFeature } from '../src/index.js';
+import { DOCUMENTS } from '../src/routes.js';
 
 /** A type whose header is a first line of `%key=value` pairs. */
 const plain = {
@@ -55,8 +56,7 @@ describe('what the host knows of documents’ details', () => {
       'map.png': 'a picture',
     });
     const open = await detailsFeature.workspace!(w.ctx);
-    const route = open!.routes![0]! as FeatureRoute;
-    const documents = async () => ((await route.handle({ method: 'GET', path: 'documents', query: new URLSearchParams(), body: undefined } as never)).body as { documents: Record<string, { label: string | null; status: string | null }> }).documents;
+    const documents = async () => (await callRoute(open!.routes, DOCUMENTS)).documents;
     return { w, documents };
   };
 

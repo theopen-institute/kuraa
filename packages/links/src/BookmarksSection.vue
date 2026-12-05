@@ -11,6 +11,7 @@ import { docHref } from './contract.js';
 import { BOOKMARKS_FIELD, bookmarkKind, readBookmarks, typedBookmark } from './bookmarks.js';
 import { matching, titleOf } from './picker.js';
 import { S } from './strings.js';
+import { BOOKMARKS, SET_BOOKMARKS } from './routes.js';
 
 /** A bookmark as it is shown: what it says, and where it goes (a document's path, or a web address); missing where not found. */
 export interface ShownBookmark {
@@ -46,7 +47,7 @@ function read() {
 }
 async function load() {
   try {
-    list.value = ((await ctx.request('GET', 'bookmarks')) as { bookmarks: string[] }).bookmarks;
+    list.value = (await ctx.route(BOOKMARKS)).bookmarks;
   } catch {
     // Said nothing: what was shown stays.
   }
@@ -76,7 +77,7 @@ async function save(next: string[]) {
   const was = list.value;
   list.value = next;
   try {
-    list.value = ((await ctx.request('POST', 'bookmarks', { bookmarks: next })) as { bookmarks: string[] }).bookmarks;
+    list.value = (await ctx.route(SET_BOOKMARKS, { body: { bookmarks: next } })).bookmarks;
   } catch (e) {
     list.value = was;
     ctx.notify(ctx.explain(e).text, 'warn');

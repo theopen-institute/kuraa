@@ -9,9 +9,11 @@
 // (./kinds): their files, routes and search properties are theirs; the files of annotations, and the room, the base's.
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
-import { COMMIT_LINE, contribute, defineHost, OWN_NAME, SEND_BACK, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { routeError } from '@kuraa/feature-kit';
+import { COMMIT_LINE, contribute, defineHost, OWN_NAME, route, SEND_BACK, type Json } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
 import { HOST_KINDS } from './kinds.js';
+import { SHOWN } from './routes.js';
 
 export * from './format.js';
 export { HOST_KINDS, KINDS, type RoomAnnotation } from './kinds.js';
@@ -91,41 +93,35 @@ export const annotationsFeature = defineHost({
       // A person's annotations on an import, sent back to the document it is from (0415, step 3).
       contributes: [contribute(SEND_BACK, { send: (o) => sentBack(o) })],
       routes: [
-        {
-          // Your annotations on a file shown as it is (0202: a PDF), which has no room: one added or changed (`put`, by
-          // its id), or taken away (`remove`, an id), in your own file beside it, committed. Highlights, comments and
-          // replies; a document's are kept in its room, not here.
-          method: 'POST',
-          path: 'shown',
-          handle: ({ body, person }) => inTurn(async (): Promise<FeatureResponse> => {
-            const me = ctx.me();
-            if (!me) return { status: 409, body: { error: 'You have no identity here yet, so nothing of yours can be kept' } };
-            const b = (body ?? {}) as { path?: unknown; put?: unknown; remove?: unknown };
-            const path = typeof b.path === 'string' ? b.path : '';
-            if (!path || !(await ctx.list()).includes(path)) return { status: 404, body: { error: `No file ${path} here` } };
-            if (ctx.typeOf(path)) return { status: 400, body: { error: `${path} is a document: its annotations are kept as it is edited` } };
-            const file = ctx.companionOf(path);
-            const was = await ctx.read(file);
-            if (was !== null && !isPage(was)) return { status: 409, body: { error: `${file} is not a page of annotations as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost` } };
-            const items = new Map(readPage(was).map((i) => [String(i.id), i]));
-            if (typeof b.remove === 'string') items.delete(b.remove);
-            else if (b.put && typeof b.put === 'object' && !Array.isArray(b.put)) {
-              const item = b.put as Item;
-              const id = typeof item.id === 'string' && /^urn:uuid:[0-9a-f-]{36}$/.test(item.id) ? item.id : null;
-              // Taken by the type it is of (comments: highlights, comments and replies), where one here takes it there.
-              const said = ctx.contributions(HOST_KINDS).map((k) => k.value.takes?.(item)).find((t) => t !== undefined);
-              if (!id || said === undefined) return { status: 400, body: { error: 'Not an annotation of a type kept on a file shown as it is' } };
-              if (said !== null) return { status: 400, body: { error: said } };
-              // Named as the file it is beside, from its own file (JSON-LD resolves it there), wherever the page said.
-              const target: Json = aboutOf(item)?.kind === 'annotation' ? (item.target as Json) : { ...(item.target as Item), source: sourceOf(path) };
-              // Made now: modified as made (so not shown as edited); changed: modified now, made when it was.
-              const made = items.get(id)?.created ?? (typeof item.created === 'string' ? item.created : new Date().toISOString());
-              items.set(id, ownedBy({ ...item, target, created: made, modified: items.has(id) ? new Date().toISOString() : made }, me));
-            } else return { status: 400, body: { error: 'Say what to put or remove' } };
-            await ctx.write(file, items.size ? writePage([...items.values()], me) : null, { by: person });
-            return { body: { file, items: [...items.values()] as unknown as Json } };
-          }),
-        },
+        // Your annotations on a file shown as it is (0202: a PDF), which has no room: one added or changed (`put`, by
+        // its id), or taken away (`remove`, an id), in your own file beside it, committed. Highlights, comments and
+        // replies; a document's are kept in its room, not here.
+        route(SHOWN, ({ body: { path, put, remove }, person }) => inTurn(async () => {
+          const me = ctx.me();
+          if (!me) throw routeError('conflict', 'You have no identity here yet, so nothing of yours can be kept');
+          if (!path || !(await ctx.list()).includes(path)) throw routeError('not-found', `No file ${path} here`);
+          if (ctx.typeOf(path)) throw routeError('bad-request', `${path} is a document: its annotations are kept as it is edited`);
+          const file = ctx.companionOf(path);
+          const was = await ctx.read(file);
+          if (was !== null && !isPage(was)) throw routeError('conflict', `${file} is not a page of annotations as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost`);
+          const items = new Map(readPage(was).map((i) => [String(i.id), i]));
+          if (remove !== undefined) items.delete(remove);
+          else if (put) {
+            const item = put as Item;
+            const id = typeof item.id === 'string' && /^urn:uuid:[0-9a-f-]{36}$/.test(item.id) ? item.id : null;
+            // Taken by the type it is of (comments: highlights, comments and replies), where one here takes it there.
+            const said = ctx.contributions(HOST_KINDS).map((k) => k.value.takes?.(item)).find((t) => t !== undefined);
+            if (!id || said === undefined) throw routeError('bad-request', 'Not an annotation of a type kept on a file shown as it is');
+            if (said !== null) throw routeError('bad-request', said);
+            // Named as the file it is beside, from its own file (JSON-LD resolves it there), wherever the page said.
+            const target: Json = aboutOf(item)?.kind === 'annotation' ? (item.target as Json) : { ...(item.target as Item), source: sourceOf(path) };
+            // Made now: modified as made (so not shown as edited); changed: modified now, made when it was.
+            const made = items.get(id)?.created ?? (typeof item.created === 'string' ? item.created : new Date().toISOString());
+            items.set(id, ownedBy({ ...item, target, created: made, modified: items.has(id) ? new Date().toISOString() : made }, me));
+          } else throw routeError('bad-request', 'Say what to put or remove');
+          await ctx.write(file, items.size ? writePage([...items.values()], me) : null, { by: person });
+          return { file, items: [...items.values()] };
+        })),
       ],
     };
   },

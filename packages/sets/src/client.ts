@@ -9,6 +9,7 @@ import { SECTIONS } from '@kuraa/inspector/contract';
 import SetSection from './SetSection.vue';
 import SetUnderTitle from './SetUnderTitle.vue';
 import SetView from './SetView.vue';
+import { SAVE_SET, UNSET } from './routes.js';
 import { SET_FILE } from './set.js';
 import { forget, load, sets, setKnown } from './store.js';
 import { S } from './strings.js';
@@ -27,7 +28,7 @@ const inSet = (path: string): boolean => sets.value.has(folderOf(path)) && nameO
 /** A folder made a set, with no columns yet: shown in its list at once, its columns to be chosen. */
 async function make(ctx: FeatureClientContext, folder: string): Promise<void> {
   try {
-    await ctx.request('POST', 'set', { folder });
+    await ctx.route(SAVE_SET, { body: { folder } });
     setKnown(ctx, folder, true);
     ctx.filesChanged();
     if (!ctx.showFolder(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));
@@ -98,7 +99,7 @@ export const setsClient = defineClientFeature({
         run: () => void (async () => {
           if (!(await ctx.ui.askConfirm(S.unmakeAsk(nameOf(folder)), S.unmakeOk))) return;
           try {
-            await ctx.request('DELETE', `set?folder=${encodeURIComponent(folder)}`);
+            await ctx.route(UNSET, { query: { folder } });
             setKnown(ctx, folder, false);
             ctx.filesChanged();
           } catch (e) {

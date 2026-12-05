@@ -4,10 +4,12 @@
 // person's own key (asked for here the first time; kept on this computer, never in a workspace). A photo chosen is
 // told to Unsplash, as its guidelines require, and kept as a link, its photographer credited.
 import { computed, onMounted, ref } from 'vue';
+import type { RouteError } from '@kuraa/feature-kit';
 import type { FeaturePanelContext, OverTitleContext } from '@kuraa/feature-kit/client';
 import type { ImageToAdd } from '@kuraa/editor-kit';
 import { relativeTarget } from '@kuraa/kernel';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, IMAGE, UNSPLASH_PAGE } from './cover.js';
+import { FORGET_KEY, KEEP_KEY, KEY, SEARCH, USED } from './routes.js';
 import type { Photo } from './unsplash.js';
 import { S } from './strings.js';
 
@@ -81,7 +83,6 @@ function chooseImage(path: string) {
 }
 
 // Unsplash: the person's key, then photos for words.
-type Refusal = { status?: number; message?: string; body?: { needsKey?: boolean } };
 const hasKey = ref<boolean | null>(null);
 const notHere = ref(false);
 const keyText = ref('');
@@ -94,9 +95,10 @@ async function showUnsplash() {
   tab.value = 'unsplash';
   if (hasKey.value !== null || notHere.value) return;
   try {
-    hasKey.value = !!((await props.ctx.request('GET', 'unsplash/key')) as { has?: boolean }).has;
+    hasKey.value = (await props.ctx.route(KEY)).has;
   } catch (e) {
-    if ((e as Refusal).status === 404) notHere.value = true;
+    // No person part here (a server's browser seat): no such route.
+    if ((e as RouteError).code === 'not-found') notHere.value = true;
     else problem.value = (e as Error).message;
   }
 }
@@ -104,7 +106,7 @@ async function saveKey() {
   problem.value = null;
   busy.value = S.picker.keyChecking;
   try {
-    hasKey.value = !!((await props.ctx.request('POST', 'unsplash/key', { key: keyText.value })) as { has?: boolean }).has;
+    hasKey.value = (await props.ctx.route(KEEP_KEY, { body: { key: keyText.value } })).has;
     keyText.value = '';
   } catch (e) {
     problem.value = (e as Error).message;
@@ -113,7 +115,7 @@ async function saveKey() {
   }
 }
 async function forgetKey() {
-  await props.ctx.request('DELETE', 'unsplash/key').catch(() => null);
+  await props.ctx.route(FORGET_KEY).catch(() => null);
   hasKey.value = false;
   photos.value = [];
   searched.value = false;
@@ -125,21 +127,22 @@ async function search(more = false) {
   busy.value = S.picker.searching;
   const next = more ? page.value + 1 : 1;
   try {
-    const found = (await props.ctx.request('GET', `unsplash/search?q=${encodeURIComponent(q)}&page=${next}`)) as unknown as { photos: Photo[]; pages: number };
+    const found = await props.ctx.route(SEARCH, { query: { q, page: next } });
     photos.value = more ? [...photos.value, ...found.photos] : found.photos;
     page.value = next;
     pages.value = found.pages;
     searched.value = true;
   } catch (e) {
     problem.value = (e as Error).message;
-    if ((e as Refusal).body?.needsKey) hasKey.value = false;
+    // The key is the trouble (none kept, or Unsplash refuses it): asked for again.
+    if ((e as RouteError).code === 'conflict') hasKey.value = false;
   } finally {
     busy.value = null;
   }
 }
 async function choosePhoto(p: Photo) {
   // Told to Unsplash as it is chosen (its guidelines); a failure to tell it does not keep the cover from being set.
-  void props.ctx.request('POST', 'unsplash/used', { downloadLocation: p.downloadLocation }).catch(() => null);
+  void props.ctx.route(USED, { body: { downloadLocation: p.downloadLocation } }).catch(() => null);
   setCover({ [COVER]: p.image, [COVER_BY]: p.by, [COVER_BY_LINK]: p.byLink });
 }
 

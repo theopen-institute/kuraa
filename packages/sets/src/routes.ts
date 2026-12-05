@@ -1,0 +1,101 @@
+// Document sets' routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
+// (./client.ts, ./store.ts, ./SetView.vue, ./SetSection.vue, ./SetUnderTitle.vue), each typed from the same object.
+import { defineRoute } from '@kuraa/feature-kit';
+import { z } from 'zod';
+import { OPS, PROPERTY_TYPES } from './set.js';
+
+const FOLDER_SAID = 'folder: a folder of the workspace';
+
+/** A property's value (set.ts, Value). */
+const Value = z.union([z.boolean(), z.number(), z.string(), z.array(z.string()), z.null()]);
+
+/** A set as its file says it (set.ts, DocumentSet). */
+const DocumentSet = z.object({
+  folder: z.string(),
+  properties: z.array(z.object({
+    key: z.string(),
+    name: z.string(),
+    type: z.enum(PROPERTY_TYPES),
+    default: Value,
+    options: z.array(z.string()),
+    finishes: z.boolean(),
+    page: z.boolean().optional(),
+  })),
+  list: z.object({
+    body: z.boolean(),
+    titleAt: z.number(),
+    hideFinished: z.boolean(),
+    filters: z.array(z.object({ key: z.string(), op: z.enum(OPS), value: Value })),
+    sort: z.object({ key: z.string(), descending: z.boolean() }).nullable(),
+  }),
+});
+
+/** A moment in a document's history (values.ts, Stamp). */
+const Stamp = z.object({ date: z.string(), by: z.array(z.string()) });
+
+/** A document of a set, as the list shows it (values.ts, SetItem). */
+const SetItem = z.object({
+  path: z.string(),
+  title: z.string().nullable(),
+  fields: z.record(z.string(), z.unknown()),
+  body: z.string(),
+  history: z.object({ created: Stamp.nullable(), modified: Stamp.nullable(), people: z.array(z.string()).optional() }).optional(),
+});
+
+/** The folders that are sets. */
+export const SETS = defineRoute({
+  method: 'GET',
+  path: 'sets',
+  reply: z.object({ sets: z.array(z.string()) }),
+});
+
+/**
+ * A set and its documents: null for a folder that is not one. `items: 'no'`: the set alone, its documents not read
+ * (the line under a document's title, 0375, asked again at every save).
+ */
+export const SET = defineRoute({
+  method: 'GET',
+  path: 'set',
+  query: z.object({ folder: z.string(FOLDER_SAID), items: z.literal('no').optional() }),
+  reply: z.object({ set: DocumentSet.nullable(), items: z.array(SetItem) }),
+});
+
+/**
+ * A set made, with no columns (where the folder is not one yet: the folder made if it is not there; `new`: never a
+ * folder that is there already), or its properties and list changed (what the body names). Each property and
+ * condition is read as the file is: one that will not do is passed over.
+ */
+export const SAVE_SET = defineRoute({
+  method: 'POST',
+  path: 'set',
+  body: z.object({
+    folder: z.string(FOLDER_SAID),
+    new: z.boolean().optional(),
+    properties: z.array(z.unknown(), 'properties: a list of properties').optional(),
+    list: z.object({
+      body: z.boolean().optional(),
+      titleAt: z.number().optional(),
+      hideFinished: z.boolean().optional(),
+      filters: z.array(z.unknown()).optional(),
+      sort: z.object({ key: z.string(), descending: z.boolean().optional() }).nullable().optional(),
+    }).optional(),
+  }),
+  reply: z.object({ set: DocumentSet }),
+});
+
+/** A folder no longer a set: its file removed, its documents and their fields as they are. */
+export const UNSET = defineRoute({
+  method: 'DELETE',
+  path: 'set',
+  query: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({ folder: z.string() }),
+});
+
+const TITLE_SAID = 'title: what the new document is called';
+/** A new document in a set, by its title (0278: its header what the list's conditions set). */
+export const ADD_ITEM = defineRoute({
+  method: 'POST',
+  path: 'item',
+  body: z.object({ folder: z.string(FOLDER_SAID), title: z.string(TITLE_SAID) }),
+  reply: z.object({ path: z.string() }),
+});

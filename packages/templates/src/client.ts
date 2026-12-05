@@ -7,6 +7,7 @@ import { createApp } from 'vue';
 import { defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
 import NewFromTemplate from './NewFromTemplate.vue';
 import { inTemplates } from './contract.js';
+import { MAKE_FOLDER, SAVE, UNMAKE_FOLDER } from './routes.js';
 import { count, folders, forget, into, load, mode } from './store.js';
 import { S } from './strings.js';
 
@@ -18,7 +19,7 @@ const warn = (ctx: FeatureClientContext, e: unknown) => ctx.notify(ctx.explain(e
 
 async function makeFolder(ctx: FeatureClientContext, folder: string): Promise<void> {
   try {
-    await ctx.request('POST', 'folder', { folder });
+    await ctx.route(MAKE_FOLDER, { body: { folder } });
     ctx.notify(S.madeFolder(nameOf(folder)));
     ctx.filesChanged();
     await load(ctx);
@@ -30,7 +31,7 @@ async function makeFolder(ctx: FeatureClientContext, folder: string): Promise<vo
 async function unmakeFolder(ctx: FeatureClientContext, folder: string): Promise<void> {
   if (!(await ctx.ui.askConfirm(S.unmakeAsk(nameOf(folder)), S.unmakeOk))) return;
   try {
-    await ctx.request('DELETE', `folder?folder=${encodeURIComponent(folder)}`);
+    await ctx.route(UNMAKE_FOLDER, { query: { folder } });
     ctx.filesChanged();
     await load(ctx);
   } catch (e) {
@@ -40,7 +41,7 @@ async function unmakeFolder(ctx: FeatureClientContext, folder: string): Promise<
 
 async function saveAsTemplate(ctx: FeatureClientContext, path: string): Promise<void> {
   try {
-    const r = (await ctx.request('POST', 'save', { path })) as { path: string; folder: string; title: string };
+    const r = await ctx.route(SAVE, { body: { path } });
     ctx.filesChanged();
     ctx.notify(S.saved(r.title, nameOf(r.folder)));
     await load(ctx);

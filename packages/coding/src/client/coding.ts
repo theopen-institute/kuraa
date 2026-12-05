@@ -13,6 +13,7 @@ import { contribute, defineClientFeature, type FeatureClientContext, type Featur
 import { KINDS, KIT_CSS, authorIn, button, codeOf, creator, el, namesOf, topAction, useStyle, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type Shown, type Store } from '@kuraa/annotations/contract';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
+import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
 
 const CODE_KEYS = 'Mod-Alt-u';
 
@@ -60,7 +61,7 @@ const byView = new WeakMap<EditorView, Doc>();
 /** The codebook for a feature context (its workspace), loaded once and kept up to date. */
 export function codesOf(given: FeatureClientContext): Codes {
   const ctx = own(given);
-  let c = codebooks.get(ctx.request);
+  let c = codebooks.get(ctx.route);
   if (c) return c;
   const codes: Codes = {
     book: { scheme: '', label: 'Codebook', codes: [] },
@@ -69,7 +70,7 @@ export function codesOf(given: FeatureClientContext): Codes {
     listeners: new Set(),
     async reload() {
       try {
-        const r = (await ctx.request('GET', 'codebook')) as unknown as { path: string; book: Codebook };
+        const r = await ctx.route(CODEBOOK_NOW);
         codes.book = r.book;
         codes.path = r.path;
       } catch { /* off, or the host cannot say: as it was */ }
@@ -78,7 +79,7 @@ export function codesOf(given: FeatureClientContext): Codes {
     },
   };
   c = codes;
-  codebooks.set(ctx.request, c);
+  codebooks.set(ctx.route, c);
   ctx.onMessage((m) => {
     if (m && typeof m === 'object' && !Array.isArray(m) && (m as { codebook?: unknown }).codebook) void codes.reload();
   });
@@ -174,7 +175,7 @@ const inCode = (...at: ResolvedPos[]) => at.some(($p) => !!$p.parent.type.spec.c
 async function newCode(given: FeatureClientContext, codes: Codes, label: string): Promise<string | null> {
   const ctx = own(given);
   try {
-    const r = (await ctx.request('POST', 'codebook', { op: 'add', label })) as unknown as { id: string | null; book: Codebook };
+    const r = await ctx.route(CHANGE_CODEBOOK, { body: { op: 'add', label } });
     codes.book = r.book;
     for (const fn of [...codes.listeners]) fn();
     return r.id;
@@ -516,7 +517,7 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   };
   const loadCounts = async () => {
     try {
-      const got = (await pctx.request('GET', 'counts')) as unknown as { [id: string]: number };
+      const got = await pctx.route(COUNTS);
       if (JSON.stringify(got) === JSON.stringify(counts)) return;
       counts = got;
     } catch {
@@ -530,10 +531,10 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
     clearTimeout(countsTimer);
     countsTimer = setTimeout(() => void loadCounts(), 1500);
   };
-  const change = async (b: Json) => {
+  const change = async (b: CodebookChange) => {
     error = null;
     try {
-      const r = (await pctx.request('POST', 'codebook', b)) as unknown as { id: string | null; book: Codebook };
+      const r = await pctx.route(CHANGE_CODEBOOK, { body: b });
       codes.book = r.book;
       for (const fn of [...codes.listeners]) fn();
       return r.id;
@@ -688,7 +689,7 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
       return;
     }
     try {
-      const got = (await pctx.request('GET', `retrieve?code=${encodeURIComponent(wanted.code)}&below=${wanted.below ? 1 : 0}`)) as unknown as typeof rows;
+      const got = await pctx.route(RETRIEVE, { query: { code: wanted.code, below: wanted.below ? '1' : '0' } });
       if (n === asked) rows = got;
     } catch {
       if (n === asked) rows = [];
@@ -770,7 +771,7 @@ const swatch = (color: string | undefined) => {
 function forWorkspace(ctx: FeatureClientContext): () => void {
   const afresh = (read: boolean) => {
     retrieveWanted = null;
-    const codes = codebooks.get(ctx.request);
+    const codes = codebooks.get(ctx.route);
     if (!codes) return;
     codes.book = { scheme: '', label: 'Codebook', codes: [] };
     codes.path = CODEBOOK;

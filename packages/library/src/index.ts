@@ -5,10 +5,11 @@
 // your own key); this, its host half, says what it is and that it is on by
 // default, and keeps which reference each PDF of the workspace is (0215: Quote,
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
-import { contribute, defineHost, OUTSIDE_LINKS, WORKSPACE_BIBLIOGRAPHY, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineHost, OUTSIDE_LINKS, route, routeError, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/feature-kit/host';
 import { libraryAccess, NOT_HERE, referenceRoutes } from './references.js';
 import { noteLinks } from './links.js';
 import { libraryPart } from './person-part.js';
+import { ENTRIES, LINK_PDF, PDF_SOURCE, YOUR_SOURCES } from './routes.js';
 
 /** Which reference each PDF of the workspace is (0215), by path: the workspace's, kept with it, read by anyone. */
 export const SOURCES = '.kuraa/sources.json';
@@ -116,46 +117,31 @@ export const libraryFeature = defineHost({
         ...links.routes,
         // The person's libraries as their settings have them are its person part's (person-part.ts), served before
         // these where the host manages its person: anywhere else, asked for here, refused, saying why.
-        { method: 'GET', path: 'sources', handle: async () => ({ status: 404, body: { error: NOT_HERE } }) },
-        {
-          // A PDF's reference (0215): as linked, else by its name where the workspace's bibliography has that key; null where neither.
-          method: 'POST',
-          path: 'source',
-          async handle({ body }): Promise<FeatureResponse> {
-            const path = typeof (body as { path?: unknown })?.path === 'string' ? (body as { path: string }).path : '';
-            if (!path) return { status: 400, body: { error: 'Say which file' } };
-            const linked = readSources(await ctx.read(SOURCES))?.[path];
-            if (linked) return { body: { link: linked as unknown as Json, by: 'linked' } };
-            const named = keyOfName(path);
-            if (named && (await entries()).some((e) => e.key === named)) return { body: { link: { key: named }, by: 'named' } };
-            return { body: { link: null, by: null } };
-          },
-        },
-        {
-          // A PDF linked to its reference (0215), or the link taken away (neither key nor id).
-          method: 'POST',
-          path: 'link',
-          handle: ({ body, person }) => inTurn(async (): Promise<FeatureResponse> => {
-            const b = (body ?? {}) as { path?: unknown; key?: unknown; id?: unknown };
-            const path = typeof b.path === 'string' ? b.path : '';
-            if (!path || !(await ctx.list()).includes(path)) return { status: 404, body: { error: `No file ${path} here` } };
-            const links = readSources(await ctx.read(SOURCES));
-            if (!links) return { status: 409, body: { error: `${SOURCES} is not a list of links as it stands (perhaps an edit by hand went wrong): put it right first` } };
-            if (typeof b.key === 'string' && KEY.test(b.key)) links[path] = { key: b.key };
-            else if (typeof b.id === 'string' && b.id) links[path] = { id: b.id };
-            else delete links[path];
-            await ctx.write(SOURCES, writeSources(links), { by: person });
-            return { body: { link: (links[path] ?? null) as unknown as Json } };
-          }),
-        },
-        {
-          // The workspace's bibliography's entries, to choose a PDF's reference from.
-          method: 'GET',
-          path: 'entries',
-          async handle(): Promise<FeatureResponse> {
-            return { body: (await entries()) as unknown as Json };
-          },
-        },
+        route(YOUR_SOURCES, () => {
+          throw routeError('not-found', NOT_HERE);
+        }),
+        // A PDF's reference (0215): as linked, else by its name where the workspace's bibliography has that key; null where neither.
+        route(PDF_SOURCE, async ({ body: { path } }) => {
+          const linked = readSources(await ctx.read(SOURCES))?.[path];
+          if (linked) return { link: linked, by: 'linked' as const };
+          const named = keyOfName(path);
+          if (named && (await entries()).some((e) => e.key === named)) return { link: { key: named }, by: 'named' as const };
+          return { link: null, by: null };
+        }),
+        // A PDF linked to its reference (0215), or the link taken away (neither key nor id).
+        route(LINK_PDF, ({ body: b, person }) => inTurn(async () => {
+          const path = b.path;
+          if (!(await ctx.list()).includes(path)) throw routeError('not-found', `No file ${path} here`);
+          const links = readSources(await ctx.read(SOURCES));
+          if (!links) throw routeError('conflict', `${SOURCES} is not a list of links as it stands (perhaps an edit by hand went wrong): put it right first`);
+          if (b.key !== undefined && KEY.test(b.key)) links[path] = { key: b.key };
+          else if (b.id) links[path] = { id: b.id };
+          else delete links[path];
+          await ctx.write(SOURCES, writeSources(links), { by: person });
+          return { link: links[path] ?? null };
+        })),
+        // The workspace's bibliography's entries, to choose a PDF's reference from.
+        route(ENTRIES, () => entries()),
       ],
     };
   },

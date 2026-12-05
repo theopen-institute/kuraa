@@ -5,10 +5,11 @@
 // the workspace's history (./wordlog.ts, 0125), keeping what it counted on this
 // device; a folder's book's words are the core's, as Compile shows them.
 //
-//   its routes   GET days?since=YYYY-MM-DD
+//   its routes   GET days?since=YYYY-MM-DD (./routes.ts)
 //   it writes    nothing; it keeps its counts in its store
-import { defineHost, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, route } from '@kuraa/feature-kit/host';
 import { WordLog } from './wordlog.js';
+import { DAYS_WRITTEN } from './routes.js';
 
 export type { WordsDay } from './wordlog.js';
 
@@ -17,16 +18,10 @@ export const wordsFeature = defineHost({
   workspace(ctx) {
     const log = new WordLog(ctx);
     return {
-      routes: [{
+      routes: [
         // Words written each day, by person, from a day on: the history, and what is typed here not committed yet.
-        method: 'GET',
-        path: 'days',
-        handle: async (req): Promise<FeatureResponse> => {
-          const since = req.query.get('since') ?? '';
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return { status: 400, body: { message: 'since: a day, as YYYY-MM-DD' } };
-          return { body: { days: (await log.days(since)) as unknown as Json } };
-        },
-      }],
+        route(DAYS_WRITTEN, async ({ query: { since } }) => ({ days: await log.days(since) })),
+      ],
     };
   },
 });

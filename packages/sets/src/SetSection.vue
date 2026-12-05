@@ -10,6 +10,7 @@ import type { FeatureClientContext } from '@kuraa/feature-kit/client';
 import type { InspectorHere } from '@kuraa/inspector/contract';
 import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
+import { SET } from './routes.js';
 import type { DocumentSet, Property, Value } from './set.js';
 import { coerce, shown, usedValues, valueOf, type SetItem } from './values.js';
 import { S } from './strings.js';
@@ -24,7 +25,7 @@ const set = shallowRef<DocumentSet | null>(null);
 const items = shallowRef<SetItem[]>([]);
 async function load() {
   try {
-    const r = (await ctx.request('GET', `set?folder=${encodeURIComponent(props.folder)}`)) as unknown as { set: DocumentSet | null; items: SetItem[] };
+    const r = await ctx.route(SET, { query: { folder: props.folder } });
     set.value = r.set;
     items.value = r.items;
     raw.value = null;

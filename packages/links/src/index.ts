@@ -14,7 +14,9 @@
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
-import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type FeatureResponse, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
+//                each defined once in ./routes.ts, for the host part and its pages
+import { routeError } from '@kuraa/feature-kit';
+import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa/kernel';
 import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -23,6 +25,7 @@ import { LinksCache, linksTo } from './linked.js';
 import { anchorNow, HeadingBook, headingsOf, type Heading } from './headings.js';
 import { S } from './strings.js';
 import { PROJECT_BOOKMARKS, readBookmarks, readBookmarksFile, writeBookmarksFile } from './bookmarks.js';
+import { BOOKMARKS, HEADINGS, ID, IDS, LINKING_DOCUMENTS, SET_BOOKMARKS } from './routes.js';
 
 export { DocumentIds, type Carried } from './ids.js';
 export { LinksCache, linksOut, linksTo, type LinksOut } from './linked.js';
@@ -298,91 +301,56 @@ export const linksFeature = defineHost({
         }),
       ],
       routes: [
-        {
-          // A document's headings as it is now (any document: the [[…# list, before it is given an id), and what they were renamed from.
-          method: 'GET',
-          path: 'headings',
-          handle: async ({ query }): Promise<FeatureResponse> => {
-            const path = query.get('path') ?? '';
-            if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
-            const type = ctx.typeOf(path);
-            const text = type ? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES })) : null;
-            if (!type || text === null) return { status: 404, body: { message: `No document ${path} here` } };
-            await ready;
-            const headings = headingsOf(type.parse(text).doc, text).map(({ anchor, text: words, level, line }) => ({ anchor, text: words, level, line }));
-            return { body: { headings, aliases: book.aliasesOf(path) } };
-          },
-        },
-        {
-          // What links to a document (0182): every document this device holds, read as it is now and parsed.
-          method: 'GET',
-          path: 'linked-from',
-          handle: async ({ query }): Promise<FeatureResponse> => {
-            const path = query.get('path') ?? '';
-            if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
-            await ready;
-            await settled();
-            // The workspace's index (0196, step 14), which reads each document once as it changes, for every component:
-            // those linking to it by its path or by the id it carries.
-            const index = ctx.service<WorkspaceIndexService>(WORKSPACE_INDEX_SERVICE);
-            if (index) {
-              const documents = (await index.linksTo(path)).map((d) => ({ path: d.path, title: d.title }));
-              return { body: { documents } };
-            }
-            // A core without the index (none before 2.14): each document read and parsed here.
-            const id = ids.idOf(path);
-            const documents: { path: string; title: string | null }[] = [];
-            const all = (await ctx.list()).sort();
-            outgoing.keepOnly(all);
-            for (const from of all) {
-              const type = ctx.typeOf(from);
-              if (from === path || !type?.title || ctx.belongsTo(from) !== null) continue;
-              const text = (await ctx.live(from)) ?? (await ctx.read(from, { maxBytes: MAX_BYTES }));
-              if (text === null) continue;
-              if (linksTo(outgoing.of(from, text, () => type.parse(text).doc), path, id)) documents.push({ path: from, title: type.title.read(text) });
-            }
-            return { body: { documents } };
-          },
-        },
-        {
-          // The id a document carries now (its room's text, else its file's), before one is given it: never written over.
-          method: 'GET',
-          path: 'id',
-          handle: async ({ query }): Promise<FeatureResponse> => {
-            const path = query.get('path') ?? '';
-            if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
-            return { body: { id: (await carriedBy(ctx, path))?.id ?? null } };
-          },
-        },
-        {
-          // The workspace's bookmarks (0210).
-          method: 'GET',
-          path: 'bookmarks',
-          handle: async (): Promise<FeatureResponse> => ({ body: { bookmarks: readBookmarksFile(await ctx.read(PROJECT_BOOKMARKS)) } }),
-        },
-        {
-          // The workspace's bookmarks set, whole (none: the file taken away), and everyone's pages told.
-          method: 'POST',
-          path: 'bookmarks',
-          handle: async ({ body, person }): Promise<FeatureResponse> => {
-            const list = readBookmarks((body as { bookmarks?: unknown } | undefined)?.bookmarks);
-            const was = await ctx.read(PROJECT_BOOKMARKS);
-            if (JSON.stringify(readBookmarksFile(was)) !== JSON.stringify(list) || (was === null) !== !list.length) {
-              await ctx.write(PROJECT_BOOKMARKS, list.length ? writeBookmarksFile(list) : null, { by: person });
-              ctx.tell({ bookmarks: true });
-            }
-            return { body: { bookmarks: list } };
-          },
-        },
-        {
-          method: 'GET',
-          path: 'ids',
-          handle: async (): Promise<FeatureResponse> => {
-            await ready;
-            await settled();
-            return { body: lookup() as unknown as FeatureResponse['body'] };
-          },
-        },
+        // A document's headings as it is now (any document: the [[…# list, before it is given an id), and what they were renamed from.
+        route(HEADINGS, async ({ query: { path } }) => {
+          const type = ctx.typeOf(path);
+          const text = type ? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES })) : null;
+          if (!type || text === null) throw routeError('not-found', `No document ${path} here`);
+          await ready;
+          const headings = headingsOf(type.parse(text).doc, text).map(({ anchor, text: words, level, line }) => ({ anchor, text: words, level, line }));
+          return { headings, aliases: book.aliasesOf(path) };
+        }),
+        // What links to a document (0182): every document this device holds, read as it is now and parsed.
+        route(LINKING_DOCUMENTS, async ({ query: { path } }) => {
+          await ready;
+          await settled();
+          // The workspace's index (0196, step 14), which reads each document once as it changes, for every component:
+          // those linking to it by its path or by the id it carries.
+          const index = ctx.service<WorkspaceIndexService>(WORKSPACE_INDEX_SERVICE);
+          if (index) return { documents: (await index.linksTo(path)).map((d) => ({ path: d.path, title: d.title })) };
+          // A core without the index (none before 2.14): each document read and parsed here.
+          const id = ids.idOf(path);
+          const documents: { path: string; title: string | null }[] = [];
+          const all = (await ctx.list()).sort();
+          outgoing.keepOnly(all);
+          for (const from of all) {
+            const type = ctx.typeOf(from);
+            if (from === path || !type?.title || ctx.belongsTo(from) !== null) continue;
+            const text = (await ctx.live(from)) ?? (await ctx.read(from, { maxBytes: MAX_BYTES }));
+            if (text === null) continue;
+            if (linksTo(outgoing.of(from, text, () => type.parse(text).doc), path, id)) documents.push({ path: from, title: type.title.read(text) });
+          }
+          return { documents };
+        }),
+        // The id a document carries now (its room's text, else its file's), before one is given it: never written over.
+        route(ID, async ({ query: { path } }) => ({ id: (await carriedBy(ctx, path))?.id ?? null })),
+        // The workspace's bookmarks (0210).
+        route(BOOKMARKS, async () => ({ bookmarks: readBookmarksFile(await ctx.read(PROJECT_BOOKMARKS)) })),
+        // The workspace's bookmarks set, whole (none: the file taken away), and everyone's pages told.
+        route(SET_BOOKMARKS, async ({ body, person }) => {
+          const list = readBookmarks(body.bookmarks);
+          const was = await ctx.read(PROJECT_BOOKMARKS);
+          if (JSON.stringify(readBookmarksFile(was)) !== JSON.stringify(list) || (was === null) !== !list.length) {
+            await ctx.write(PROJECT_BOOKMARKS, list.length ? writeBookmarksFile(list) : null, { by: person });
+            ctx.tell({ bookmarks: true });
+          }
+          return { bookmarks: list };
+        }),
+        route(IDS, async () => {
+          await ready;
+          await settled();
+          return lookup();
+        }),
       ],
       close: () => stops.forEach((s) => s()),
     };

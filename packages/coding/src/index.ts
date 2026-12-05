@@ -6,9 +6,11 @@
 // coded with a code, and what a search can be narrowed by of a document's codes. Its client half is ./client.
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
-import { contributeOpened, defineHost, type WorkspaceContext, type FeatureResponse, type FeatureSettings, type Json } from '@kuraa/feature-kit/host';
+import { routeError } from '@kuraa/feature-kit';
+import { contributeOpened, defineHost, route, type WorkspaceContext, type FeatureSettings } from '@kuraa/feature-kit/host';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
 import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa/annotations/contract';
+import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE } from './routes.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 
 export * from './codebook.js';
@@ -143,116 +145,92 @@ export const codingFeature = defineHost({
     ctx.onSettings(() => void moveIn());
     return {
       routes: [
-        {
-          // The codebook, and where it is.
-          method: 'GET',
-          path: 'codebook',
-          async handle(): Promise<FeatureResponse> {
-            return { body: { path: await where(), book: (await codebook()) as unknown as Json } };
-          },
-        },
-        {
-          // Change the codebook: add, change (name, definition, colour, parent), merge one code into another, delete one.
-          method: 'POST',
-          path: 'codebook',
-          handle: ({ body, person }) => inTurn(async (): Promise<FeatureResponse> => {
-            const b = (body ?? {}) as { op?: string; id?: string; into?: string; label?: string; definition?: string | null; color?: string; broader?: string | null };
-            const book = await codebookToChange();
-            if (!book) return { status: 409, body: { error: `${await where()} is not a codebook as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost` } };
-            const now = new Date().toISOString();
-            const byId = new Map(book.codes.map((c) => [c.id, c]));
-            const label = typeof b.label === 'string' ? b.label.replace(/\s+/g, ' ').trim().slice(0, 200) : undefined;
-            const colour = typeof b.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.color) ? b.color.toLowerCase() : undefined;
-            const parentOk = (parent: string | null | undefined, self?: string) => parent === null || parent === undefined || (byId.has(parent) && (!self || !codeAndBelow(book, self).has(parent)));
-            let id = b.id;
-            if (b.op === 'add') {
-              if (!label) return { status: 400, body: { error: 'A code needs a name' } };
-              if (!parentOk(b.broader)) return { status: 400, body: { error: 'No such code to put it under' } };
-              id = `urn:uuid:${randomId()}`;
-              book.codes.push({ id, label, ...(b.broader ? { broader: b.broader } : {}), color: colour ?? randomColour(), ...(typeof b.definition === 'string' && b.definition.trim() ? { definition: b.definition.trim() } : {}), modified: now });
+        // The codebook, and where it is.
+        route(CODEBOOK_NOW, async () => ({ path: await where(), book: await codebook() })),
+        // Change the codebook: add, change (name, definition, colour, parent), merge one code into another, delete one.
+        route(CHANGE_CODEBOOK, ({ body: b, person }) => inTurn(async () => {
+          const book = await codebookToChange();
+          if (!book) throw routeError('conflict', `${await where()} is not a codebook as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost`);
+          const now = new Date().toISOString();
+          const byId = new Map(book.codes.map((c) => [c.id, c]));
+          const label = b.label?.replace(/\s+/g, ' ').trim().slice(0, 200);
+          const colour = b.color && /^#[0-9a-fA-F]{6}$/.test(b.color) ? b.color.toLowerCase() : undefined;
+          const parentOk = (parent: string | null | undefined, self?: string) => parent === null || parent === undefined || (byId.has(parent) && (!self || !codeAndBelow(book, self).has(parent)));
+          let id = b.id;
+          if (b.op === 'add') {
+            if (!label) throw routeError('bad-request', 'A code needs a name');
+            if (!parentOk(b.broader)) throw routeError('bad-request', 'No such code to put it under');
+            id = `urn:uuid:${randomId()}`;
+            book.codes.push({ id, label, ...(b.broader ? { broader: b.broader } : {}), color: colour ?? randomColour(), ...(b.definition?.trim() ? { definition: b.definition.trim() } : {}), modified: now });
+          } else {
+            const code = id ? byId.get(id) : undefined;
+            if (!code) throw routeError('not-found', 'No such code');
+            if (b.op === 'change') {
+              if (label !== undefined && !label) throw routeError('bad-request', 'A code needs a name');
+              if (!parentOk(b.broader, code.id)) throw routeError('bad-request', 'A code cannot be put under itself, or one under it');
+              if (label) code.label = label;
+              if (b.definition !== undefined) {
+                if (b.definition && b.definition.trim()) code.definition = b.definition.trim();
+                else delete code.definition;
+              }
+              if (colour) code.color = colour;
+              if (b.broader !== undefined) {
+                if (b.broader) code.broader = b.broader;
+                else delete code.broader;
+              }
+            } else if (b.op === 'merge') {
+              const into = b.into ? resolveCode(book, b.into) : null;
+              if (!into || into.id === code.id || codeAndBelow(book, code.id).has(into.id)) throw routeError('bad-request', 'Merge it into another code, not itself or one under it');
+              // Kept, saying what replaces it: codings of it, everyone's own, count as the other's. Its children move up to it.
+              code.replacedBy = into.id;
+              for (const c of book.codes) if (c.broader === code.id) {
+                c.broader = into.id;
+                c.modified = now;
+              }
             } else {
-              const code = id ? byId.get(id) : undefined;
-              if (!code) return { status: 404, body: { error: 'No such code' } };
-              if (b.op === 'change') {
-                if (label !== undefined && !label) return { status: 400, body: { error: 'A code needs a name' } };
-                if (!parentOk(b.broader, code.id)) return { status: 400, body: { error: 'A code cannot be put under itself, or one under it' } };
-                if (label) code.label = label;
-                if (b.definition !== undefined) {
-                  if (b.definition && b.definition.trim()) code.definition = b.definition.trim();
-                  else delete code.definition;
-                }
-                if (colour) code.color = colour;
-                if (b.broader !== undefined) {
-                  if (b.broader) code.broader = b.broader;
-                  else delete code.broader;
-                }
-              } else if (b.op === 'merge') {
-                const into = b.into ? resolveCode(book, b.into) : null;
-                if (!into || into.id === code.id || codeAndBelow(book, code.id).has(into.id)) return { status: 400, body: { error: 'Merge it into another code, not itself or one under it' } };
-                // Kept, saying what replaces it: codings of it, everyone's own, count as the other's. Its children move up to it.
-                code.replacedBy = into.id;
-                for (const c of book.codes) if (c.broader === code.id) {
-                  c.broader = into.id;
-                  c.modified = now;
-                }
-              } else if (b.op === 'delete') {
-                for (const c of book.codes) if (c.broader === code.id) {
-                  if (code.broader) c.broader = code.broader;
-                  else delete c.broader;
-                  c.modified = now;
-                }
-                // Kept, marked deleted, never taken away: codings may name it that no device here can see (not yet saved, on
-                // another device, of a code merged into it), and they are their makers' own, not to be rewritten.
-                code.deleted = true;
-              } else return { status: 400, body: { error: 'Not a change to the codebook' } };
-              code.modified = now;
+              for (const c of book.codes) if (c.broader === code.id) {
+                if (code.broader) c.broader = code.broader;
+                else delete c.broader;
+                c.modified = now;
+              }
+              // Kept, marked deleted, never taken away: codings may name it that no device here can see (not yet saved, on
+              // another device, of a code merged into it), and they are their makers' own, not to be rewritten.
+              code.deleted = true;
             }
-            await ctx.write(await where(), writeCodebook(book), { by: person });
-            ctx.tell({ codebook: true });
-            return { body: { id: id ?? null, book: book as unknown as Json } };
-          }),
-        },
-        {
-          // How many passages each code has (merged codes' counting as what replaces them), everyone's, this device holds.
-          method: 'GET',
-          path: 'counts',
-          async handle(): Promise<FeatureResponse> {
-            const book = await codebook();
-            const counts: { [id: string]: number } = {};
-            for (const c of await everyonesCodings(ctx)) {
-              const id = codeOf(c.item);
-              const code = id ? resolveCode(book, id) : null;
-              if (code) counts[code.id] = (counts[code.id] ?? 0) + 1;
-            }
-            return { body: counts };
-          },
-        },
-        {
-          // Every passage coded with a code (and the codes under it, if asked), across the documents this device holds; and
-          // every document coded with it as a whole (`whole`, first in its document).
-          method: 'GET',
-          path: 'retrieve',
-          async handle({ query }): Promise<FeatureResponse> {
-            const book = await codebook();
-            const wanted = query.get('code') ?? '';
-            if (!book.codes.some((c) => c.id === wanted)) return { status: 404, body: { error: 'No such code' } };
-            const codes = query.get('below') === '1' ? codeAndBelow(book, wanted) : new Set(book.codes.filter((c) => resolveCode(book, c.id)?.id === wanted || c.id === wanted).map((c) => c.id));
-            const rows: Json[] = [];
-            for (const c of await everyonesCodings(ctx)) {
-              const id = codeOf(c.item);
-              if (!id || !codes.has(id)) continue;
-              const about = aboutOf(c.item);
-              const at = about?.kind === 'passage' && c.docText !== null ? findPassage(c.docText, about) : null;
-              rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, whole: about?.kind === 'document' });
-            }
-            rows.sort((a, b) => {
-              const x = a as { path: string; at: { from: number } | null; whole: boolean };
-              const y = b as { path: string; at: { from: number } | null; whole: boolean };
-              return x.path.localeCompare(y.path) || Number(y.whole) - Number(x.whole) || (x.at?.from ?? 0) - (y.at?.from ?? 0);
-            });
-            return { body: rows };
-          },
-        },
+            code.modified = now;
+          }
+          await ctx.write(await where(), writeCodebook(book), { by: person });
+          ctx.tell({ codebook: true });
+          return { id: id ?? null, book };
+        })),
+        // How many passages each code has (merged codes' counting as what replaces them), everyone's, this device holds.
+        route(COUNTS, async () => {
+          const book = await codebook();
+          const counts: { [id: string]: number } = {};
+          for (const c of await everyonesCodings(ctx)) {
+            const id = codeOf(c.item);
+            const code = id ? resolveCode(book, id) : null;
+            if (code) counts[code.id] = (counts[code.id] ?? 0) + 1;
+          }
+          return counts;
+        }),
+        // Every passage coded with a code (and the codes under it, if asked), across the documents this device holds; and
+        // every document coded with it as a whole (`whole`, first in its document).
+        route(RETRIEVE, async ({ query: { code: wanted, below } }) => {
+          const book = await codebook();
+          if (!book.codes.some((c) => c.id === wanted)) throw routeError('not-found', 'No such code');
+          const codes = below === '1' ? codeAndBelow(book, wanted) : new Set(book.codes.filter((c) => resolveCode(book, c.id)?.id === wanted || c.id === wanted).map((c) => c.id));
+          const rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; whole: boolean }[] = [];
+          for (const c of await everyonesCodings(ctx)) {
+            const id = codeOf(c.item);
+            if (!id || !codes.has(id)) continue;
+            const about = aboutOf(c.item);
+            const at = about?.kind === 'passage' && c.docText !== null ? findPassage(c.docText, about) : null;
+            rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, whole: about?.kind === 'document' });
+          }
+          rows.sort((x, y) => x.path.localeCompare(y.path) || Number(y.whole) - Number(x.whole) || (x.at?.from ?? 0) - (y.at?.from ?? 0));
+          return rows;
+        }),
       ],
     };
   },

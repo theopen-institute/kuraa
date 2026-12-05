@@ -10,6 +10,7 @@ import type { FilePlaces, SystemSpeech } from '@kuraa/feature-kit/client';
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText } from './text.js';
 import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type Around, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
+import { CONSENT, FETCH } from './routes.js';
 
 export type ReaderState = 'stopped' | 'starting' | 'playing' | 'paused';
 
@@ -242,7 +243,7 @@ export class Reader {
     if (!this.host || this.fetching.has(id)) return;
     this.fetching.add(id);
     try {
-      await this.host('POST', 'fetch', { source: id });
+      await this.host(FETCH, { body: { source: id } });
       for (;;) {
         const s = (await this.refreshHost()).find((x) => x.id === id);
         if (!s || s.download?.state !== 'downloading') {
@@ -445,7 +446,7 @@ export class Reader {
     this.set({ asking: null });
     if (!asked?.sends || !this.host) return;
     try {
-      await this.host('POST', 'consent', { source: asked.sends.source, yes });
+      await this.host(CONSENT, { body: { source: asked.sends.source, yes } });
     } catch (e) {
       this.onError(e);
       return;

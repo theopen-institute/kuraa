@@ -3,9 +3,12 @@
 // theirs: their keys, settings' store, credentials, pairings), and started again for another as they switch. The one
 // running is closed as quitting closes it (every edit written and committed, 0131), then the other's is started, on the
 // same address and access code where the app keeps them, so that its page need only load again.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { DevicePeople, FIRST, type PersonHere } from './devicePeople.js';
+import { basename } from 'node:path';
+import { DevicePeople, FIRST, type Away, type PersonHere } from './devicePeople.js';
+import { deleteKeys } from './peers/person.js';
+import { onlyHereAt } from './peers/onlyHere.js';
 import type { CloseOptions } from './host.js';
 import type { RunningHub } from './hub.js';
 
@@ -17,11 +20,33 @@ export interface PeopleOnHub {
   list(): Promise<PersonHere[]>;
   /** Whether a signed-out person's workspaces are kept out of sight (a phone's, out of the Files app's); else anyone using the device may open them. */
   outOfSight?: boolean;
+  /** Someone whose keys were deleted, where this hub is theirs: only their identity signs in here (step 3). */
+  away?: Away | null;
+  /** Their identity is here again: what they left is said, and they are no longer away (DevicePeople.arrived). */
+  arrived?(): Promise<boolean>;
   /**
    * Switch to someone kept here, or sign out (null): this hub is closed, and theirs started in its place. `remove`: the
    * person leaving takes their workspaces off the device as they go (their folders deleted once the hub has closed).
+   * `deleteKeys`: their keys too (Hub.leave), their name kept for them to sign in again.
    */
-  switchTo(folder: string | null, o?: { remove?: boolean }): Promise<void>;
+  switchTo(folder: string | null, o?: SwitchOptions): Promise<void>;
+  /**
+   * Forget someone whose keys were deleted, with the workspaces kept for them: refused, naming them, where one has work
+   * no other device is known to hold, unless `force`.
+   */
+  forget(folder: string, o?: { force?: boolean }): Promise<{ onlyHere: { id: string; name: string }[] } | null>;
+}
+
+/** How someone leaves: their workspaces removed, their keys deleted. */
+export interface SwitchOptions {
+  remove?: boolean;
+  deleteKeys?: boolean;
+}
+
+/** What the person leaving left (Hub.leave): folders to delete once the hub has closed, and, keys deleted, who they were. */
+export interface Left {
+  dirs: string[];
+  away?: Away;
 }
 
 /** Whose hub to start, for the app that starts it. */
@@ -47,6 +72,8 @@ export interface DeviceHubOptions {
   outOfSight?: boolean;
   /** Start the hub for this person (KURAA_PERSON is already theirs). */
   start(person: PersonStart): Promise<RunningHub>;
+  /** A person's list of workspaces, in their own data (`PersonStart.data`): to remove theirs as they are forgotten. */
+  registryOf?(data: string): string;
   log(m: string): void;
 }
 
@@ -54,6 +81,17 @@ export interface DeviceHubOptions {
 export function folderLabel(name: string): string {
   const clean = name.replace(/[/\\:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
   return clean.slice(0, 60).trim();
+}
+
+/** The workspaces a list keeps (a hub's registry), each where it is; none where it cannot be read. */
+function listed(registry: string): { id: string; name: string; dir: string }[] {
+  try {
+    const list = JSON.parse(readFileSync(registry, 'utf8')) as unknown;
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((e: { id?: unknown; name?: unknown; dir?: unknown }) => (e && typeof e.id === 'string' && typeof e.dir === 'string' ? [{ id: e.id, name: typeof e.name === 'string' ? e.name : '', dir: e.dir }] : []));
+  } catch {
+    return [];
+  }
 }
 
 /** The name in an identity's file as it is now; null where there is none. */
@@ -105,17 +143,24 @@ export class DeviceHub {
    * wake this one, the system's notifications and search cleared; their workspaces removed, with `remove`), the hub
    * closed, theirs started.
    */
-  switchTo(folder: string | null, o: { remove?: boolean } = {}): Promise<RunningHub> {
+  switchTo(folder: string | null, o: SwitchOptions = {}): Promise<RunningHub> {
     const run = this.switching.then(async () => {
       const people = this.o.people;
       if (!people) throw new Error('This device keeps one person alone');
       if (folder !== null && !people.read().people.some((p) => p.folder === folder)) throw new Error('No one by that folder is kept on this device');
       if (folder !== null && folder === people.signedIn() && this.running) return this.running;
       const leaving = this.running;
-      const gone = leaving ? await leaving.hub.leave(o).catch((e: Error) => (this.o.log(`letting go of the person leaving: ${e.message}`), [] as string[])) : [];
+      const from = people.signedIn();
+      const left: Left = leaving ? await leaving.hub.leave(o).catch((e: Error) => (this.o.log(`letting go of the person leaving: ${e.message}`), { dirs: [] })) : { dirs: [] };
       await this.stop().catch((e: Error) => this.o.log(`stopping the hub to switch: ${e.message}`));
-      for (const dir of gone) {
+      for (const dir of left.dirs) {
         await rm(dir, { recursive: true, force: true, maxRetries: 3 }).then(() => this.o.log(`removed ${dir} from this device`), (e: Error) => this.o.log(`could not remove ${dir}: ${e.message}`));
+      }
+      // Their keys, once nothing of theirs runs to use them: their name kept, for them to sign in again.
+      if (o.deleteKeys && left.away) {
+        await people.keysDeleted(from, left.away);
+        const gone = await deleteKeys(people.personFileOf(from));
+        this.o.log(`deleted ${left.away.name}’s keys from this device (${gone.join(', ') || 'none'})`);
       }
       if (folder === null) this.o.log(`signed out: ${await people.signOut()} as on a first run`);
       else {
@@ -123,6 +168,34 @@ export class DeviceHub {
         this.o.log(`signed in: ${folder || 'the first person'}`);
       }
       return this.ensure();
+    });
+    this.switching = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Forget someone whose keys were deleted (PeopleOnHub.forget), between switches. */
+  forget(folder: string, o: { force?: boolean } = {}): Promise<{ onlyHere: { id: string; name: string }[] } | null> {
+    const run = this.switching.then(async () => {
+      const people = this.o.people;
+      if (!people?.awayOf(folder)) throw new Error('Only someone whose keys were deleted from this device is forgotten');
+      const registry = this.o.registryOf?.(DevicePeople.dataOf(this.o.data, folder));
+      const entries = registry ? listed(registry) : [];
+      if (!o.force) {
+        const only: { id: string; name: string }[] = [];
+        for (const e of entries) {
+          if (!existsSync(e.dir)) continue;
+          const left = await onlyHereAt(e.dir).catch(() => ['?']);
+          if (left.length) only.push({ id: e.id, name: e.name || basename(e.dir) });
+        }
+        if (only.length) return { onlyHere: only };
+      }
+      for (const e of entries) {
+        await rm(e.dir, { recursive: true, force: true, maxRetries: 3 }).then(() => this.o.log(`removed ${e.dir} from this device`), (err: Error) => this.o.log(`could not remove ${e.dir}: ${err.message}`));
+      }
+      if (registry) await rm(registry, { force: true });
+      await people.forget(folder);
+      this.o.log(`forgot someone whose keys were deleted (${folder || 'the first person'})`);
+      return null;
     });
     this.switching = run.catch(() => undefined);
     return run;
@@ -141,7 +214,12 @@ export class DeviceHub {
       folder,
       list: () => people.list(),
       ...(this.o.outOfSight ? { outOfSight: true } : {}),
+      get away() {
+        return people.awayOf(folder);
+      },
+      arrived: () => people.arrived(folder),
       switchTo: async (to, o) => void (await this.switchTo(to, o)),
+      forget: (f, o) => this.forget(f, o),
     };
     const started = await this.o.start({ folder, data: DevicePeople.dataOf(this.o.data, folder), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control });
     this.running = started;

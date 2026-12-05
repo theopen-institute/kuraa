@@ -240,6 +240,7 @@ async function main(): Promise<void> {
     data: app,
     // Signed out, their workspaces leave Documents, which the Files app shows (inSight).
     outOfSight: true,
+    registryOf,
     start: async (person) => {
       const h = await startFor(person);
       port = Number(new URL(h.url).port) || port;

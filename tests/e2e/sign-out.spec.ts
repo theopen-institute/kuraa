@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/src/index.js';
-import { createPerson } from '../../packages/host/src/peers/person.js';
+import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -55,6 +55,73 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     expect(people.signedIn()).toBe(FIRST);
     // The folder no one was in let go of: Ada alone is kept.
     expect(people.read().people.map((p) => p.folder)).toEqual([FIRST]);
+  } finally {
+    await device.stop();
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('deletes your keys as you sign out, warned, and signs you back in only as yourself', async ({ page }) => {
+  test.setTimeout(120_000);
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-keys-'));
+  const was = process.env.KURAA_PERSON;
+  const data = join(base, 'data');
+  const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
+  const ada = await createPerson('Ada', people.personFileOf(FIRST));
+  const line = exportPerson(ada);
+  let port = 0;
+  const device = new DeviceHub({
+    people,
+    data,
+    registryOf: (d) => join(d, 'workspaces.json'),
+    start: async (p) => {
+      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
+      port = Number(new URL(h.url).port);
+      return h;
+    },
+    log: () => undefined,
+  });
+  try {
+    const hub = await device.ensure();
+    await page.goto(`${hub.url}/?token=tok&name=Ada`);
+    await expect(page.getByTestId('no-workspace')).toBeVisible();
+
+    // Deleting her keys: warned in place that this is the last copy, her recovery key offered, and asked once more.
+    await page.getByTestId('sidebar-settings').click();
+    await page.getByTestId('device-sign-out').click();
+    const dialog = page.getByTestId('sign-out-dialog');
+    await dialog.getByTestId('sign-out-delete-keys').check();
+    const warning = dialog.getByTestId('sign-out-keys-warning');
+    await expect(warning).toContainText('this device’s key is revoked');
+    await expect(warning).toContainText('This is the only device with your identity');
+    await warning.getByTestId('sign-out-show-recovery').click();
+    await expect(warning.getByTestId('sign-out-recovery-line')).toHaveValue(/^kuraa-recovery:/);
+    await dialog.getByTestId('sign-out-confirm').click();
+    await expect(dialog.getByTestId('sign-out-last-copy')).toBeVisible();
+    await dialog.getByTestId('sign-out-delete-anyway').click();
+
+    // Signed out, her keys gone: her name still offered, to sign in again.
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
+    const her = welcome.getByTestId('who-is:Ada');
+    await expect(her).toContainText('signs in again', { timeout: 30_000 });
+    expect(await readPerson(people.personFileOf(FIRST))).toBeNull();
+    await her.click();
+
+    // Her folder asks for her keys: another's are refused, hers sign her in.
+    const away = page.getByTestId('away-sign-in');
+    await expect(away).toContainText('Sign in as Ada', { timeout: 30_000 });
+    const bo = await createPerson('Bo', join(base, 'bo', 'person.json'));
+    await away.getByTestId('away-line').fill(exportPerson(bo));
+    await away.getByTestId('away-sign-in-button').click();
+    await expect(away.getByTestId('away-error')).toContainText('not Ada’s');
+    await away.getByTestId('away-line').fill(line);
+    await away.getByTestId('away-sign-in-button').click();
+    await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
+    await expect(away).toHaveCount(0);
+    expect((await readPerson(people.personFileOf(FIRST)))?.id).toBe(ada.id);
+    expect(people.awayOf(FIRST)).toBeNull();
   } finally {
     await device.stop();
     if (was === undefined) delete process.env.KURAA_PERSON;

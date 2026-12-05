@@ -9,7 +9,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Switch to someone kept on this device, or sign out (null), and load the page again as theirs. Returns the workspaces
  * with work no other device holds where removing them was asked and refused (nothing switched then).
  */
-export async function switchPerson(hub: HubApi, folder: string | null, o: { remove?: boolean; force?: boolean } = {}, reload: () => void = () => location.reload()): Promise<{ onlyHere: OnlyHere[] } | null> {
+export async function switchPerson(hub: HubApi, folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean } = {}, reload: () => void = () => location.reload()): Promise<{ onlyHere: OnlyHere[] } | null> {
   const before = (await hub.people())?.signedIn;
   const refused = await hub.switchPerson(folder, o);
   if (refused) return refused;

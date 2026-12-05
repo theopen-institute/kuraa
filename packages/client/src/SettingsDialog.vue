@@ -63,6 +63,26 @@ async function choose(p: PersonHere & { name: string }) {
   }
 }
 
+/** Forgetting someone whose keys were deleted: asked first, and again, naming them, where their work is only here. */
+const forgetting = shallowRef<{ person: PersonHere & { name: string }; onlyHere: string[] | null } | null>(null);
+
+async function forget(force: boolean) {
+  const f = forgetting.value;
+  if (!f || !props.hub) return;
+  switchError.value = null;
+  try {
+    const refused = await props.hub.forgetPerson(f.person.folder, force);
+    if (refused) {
+      forgetting.value = { person: f.person, onlyHere: refused.onlyHere.map((w) => w.name) };
+      return;
+    }
+    others.value = others.value.filter((x) => x.folder !== f.person.folder);
+    forgetting.value = null;
+  } catch (e) {
+    switchError.value = (e as Error).message;
+  }
+}
+
 function onEscape() {
   if (props.cancellable) emit('cancel');
 }
@@ -78,9 +98,21 @@ function onEscape() {
           <legend>{{ S.onDevice.whoIs }}</legend>
           <p class="menu-facts">{{ S.onDevice.whoIsAbout }}</p>
           <div class="menu-actions">
-            <button v-for="p in others" :key="p.folder" type="button" :disabled="!!switching" :data-testid="`who-is:${p.name}`" @click="choose(p)">
-              {{ switching?.folder === p.folder ? S.onDevice.switching(p.name) : p.name }}
-            </button>
+            <span v-for="p in others" :key="p.folder" class="who-is-person">
+              <button type="button" :disabled="!!switching || !!forgetting" :data-testid="`who-is:${p.name}`" @click="choose(p)">
+                {{ switching?.folder === p.folder ? S.onDevice.switching(p.name) : p.name }}
+                <span v-if="!p.keys" class="muted">({{ S.onDevice.keysGone }})</span>
+              </button>
+              <!-- Their keys deleted from this device: theirs to sign in to again, or forgotten here (0402, step 3). -->
+              <button v-if="!p.keys" type="button" class="link" :title="S.onDevice.forgetTitle(p.name)" :disabled="!!switching || !!forgetting" :data-testid="`who-is-forget:${p.name}`" @click="forgetting = { person: p, onlyHere: null }">{{ S.onDevice.forget }}</button>
+            </span>
+          </div>
+          <div v-if="forgetting" class="who-is-forget" role="alert" data-testid="who-is-forgetting">
+            <p class="menu-facts">{{ forgetting.onlyHere ? S.onDevice.forgetOnlyHere(forgetting.onlyHere) : S.onDevice.forgetAsk(forgetting.person.name) }}</p>
+            <div class="menu-actions">
+              <button type="button" @click="forgetting = null">{{ S.common.cancel }}</button>
+              <button type="button" class="danger" data-testid="who-is-forget-confirm" @click="forget(!!forgetting.onlyHere)">{{ forgetting.onlyHere ? S.onDevice.forgetAnyway : S.onDevice.forget }}</button>
+            </div>
           </div>
           <p v-if="switchError" class="menu-facts person-error" role="status">{{ switchError }}</p>
         </fieldset>

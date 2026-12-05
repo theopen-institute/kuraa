@@ -216,7 +216,7 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
 }
 
 /** This app's hub: the signed-in person's (0402), one at a time. */
-const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, log: (m) => console.log(`[desktop] ${m}`) });
+const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), log: (m) => console.log(`[desktop] ${m}`) });
 
 /** This app's hub, started if it is not running (or the one starting). */
 const ensureHub = (): Promise<RunningHub> => device.ensure();

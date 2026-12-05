@@ -62,6 +62,7 @@ import DocumentMenu from './DocumentMenu.vue';
 import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
+import AwaySignIn from './AwaySignIn.vue';
 import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
@@ -131,6 +132,17 @@ const moveElsewhere = computed(() => {
 });
 // What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
 // page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
+/**
+ * Signed in as someone whose keys were deleted from this device as they signed out (0402, step 3): their name, while
+ * they sign in again, before anything else; null otherwise (or where the hub keeps no people).
+ */
+const awayName = ref<string | null>(null);
+watch(hubApi, (h) => {
+  void h.people().then((p) => {
+    const me = p?.people.find((x) => x.signedIn);
+    awayName.value = me?.name && !me.keys ? me.name : null;
+  }, () => undefined);
+}, { immediate: true });
 const deviceBudget = useDeviceBudget({ platform: () => props.shell.platform ?? NO_PLATFORM, hub: () => hubApi.value, owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceBudget.stop);
 provide(BUDGET, deviceBudget);
@@ -1433,8 +1445,9 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @close="fh.closePanel(d.active.feature.id, d.panel.id)"
     />
 
+    <AwaySignIn v-if="awayName" :hub="hubApi" :name="awayName" />
     <SettingsDialog
-      v-if="editingSettings"
+      v-if="editingSettings && !awayName"
       :initial="settings"
       :shell="shell"
       :cancellable="isComplete(settings)"

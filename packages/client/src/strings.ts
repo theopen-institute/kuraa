@@ -337,6 +337,33 @@ export const S = {
     signOutButton: 'Sign out',
     signingOut: 'Signing out…',
     failed: (why: string) => `Could not sign out: ${why}`,
+    /** Deleting your keys as you sign out (step 3): warned of, never refused. */
+    deleteKeys: 'Delete my keys from this device',
+    deleteKeysWarning: 'Your identity and its keys are deleted from this device, and this device’s key is revoked. To sign in here again you will need Kuraa on another device (Settings › You › Sign in from another device), or your recovery key.',
+    noOtherDevice: 'No other device of yours is known to this one: to sign in again, here or anywhere, you will need your recovery key.',
+    recoveryOnlyHere: 'Your recovery key is on this device only, and is deleted with the rest: save it somewhere safe first.',
+    lastCopy: 'This is the only device with your identity, and your recovery key is not saved anywhere else. If you delete your keys, no one can sign in as you again, here or anywhere.',
+    credentialsLost: (names: string[]) => `Kept on this device alone, and lost with your keys: ${list(names)}. Those your other devices share come back when you sign in again.`,
+    showRecovery: 'Show my recovery key',
+    recoveryLabel: 'Your recovery key',
+    recoverySaved: 'I have saved it',
+    deleteAnywayAsk: 'Delete your keys anyway?',
+    deleteAnywayAbout: 'Your work stays yours in your workspaces, but no one can sign in as you again, here or anywhere, or do anything as you in them.',
+    deleteAnyway: 'Delete them anyway',
+    /** Signing in again where your keys were deleted. */
+    signInAs: (name: string) => `Sign in as ${name}`,
+    signInAsAbout: (name: string) => `${name}’s keys were deleted from this device when they signed out. Type the three words Kuraa shows on another device of ${name}’s (Settings › You › Sign in from another device › Show as words), or paste ${name}’s identity line or recovery key.`,
+    signInAsLabel: 'Words, identity line or recovery key',
+    signInAsButton: 'Sign in',
+    signingInAs: 'Signing in…',
+    notThem: (name: string) => `Not ${name}?`,
+    /** Who is using Kuraa?: someone whose keys were deleted, and forgetting them. */
+    keysGone: 'signs in again',
+    forget: 'Forget',
+    forgetTitle: (name: string) => `Take ${name} off this device, with the workspaces kept for them`,
+    forgetAsk: (name: string) => `Forget ${name}? Their name, their settings and the workspaces kept for them are deleted from this device.`,
+    forgetOnlyHere: (names: string[]) => `${list(names)} ${names.length === 1 ? 'has' : 'have'} work no other device has yet: forgetting loses it.`,
+    forgetAnyway: 'Forget anyway',
   },
 
   settings: {

@@ -6,8 +6,8 @@
 > (a browser's storage kept by person, forgotten on signing out) and [0386](0386-welcome-signs-you-in-from-another-device.md)
 > (signing in on a device from another device's words).
 
-**Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out. Steps 1
-and 2 built (the device made for several people; signing out and in); deleting your keys to come.** The server's seats
+**Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out. Built:
+steps 1 to 3 (the device made for several people; signing out and in; deleting your keys).** The server's seats
 are unchanged.
 
 ## What there is today
@@ -271,3 +271,44 @@ and *I am new to Kuraa* (0386).
   using Kuraa?*. **Untried by hand**: the desktop app and the iPhone (notifications cleared, workspaces moved out of
   Files).
 
+## Built: step 3
+
+- **Delete my keys from this device** in *Sign out…*, off by default (`SignOutDialog.vue`). Ticked, its warning shows
+  in place, from `GET /hub/api/people/keys` (`Hub.keysHere`): always what goes and how to sign in again; then the
+  graver of: *This is the only device with your identity…* (the recovery key here only and no other device or seat
+  known to hold the identity's keys: `knownKeys` less this device's and those revoked), *Your recovery key is on this
+  device only…*, or *No other device of yours is known…*; and the credentials kept here alone (not taken from your
+  settings' store), by name and account. **Show my recovery key** and **I have saved it** are there
+  (`/hub/api/people/recovery`, `…/recovery/saved`: the hub's own, so that they work with no workspace open). Where
+  nothing would be left to sign in with, signing out asks once more, saying so. It is never refused.
+- **Leaving with them** (`Hub.leave`'s `deleteKeys`, `letKeysGo`): this device's signing key revoked by the identity
+  (`ownRevocation`: `revokeKey` refuses the key in use), kept in `revoked.json` and said at once in every workspace and
+  your settings' store (`personChanged`); every credential in the person's folder forgotten, the key store's by the
+  person's name (`credentialsIn`, `forgetCredentials`: whichever component keeps it, found by its file). Once the hub
+  has closed, `DeviceHub` deletes the key files (`deleteKeys`: identity, recovery key, signing key, revocations, the
+  seal key of what you share, any kept aside) and keeps the person by name (`DevicePeople.keysDeleted`: `away`, with
+  their identity's id and the revocation). Their settings' store and workspaces stay, unless removed as in step 2.
+- **The revocation reaches** the devices each workspace reaches as it next syncs: at once where they are connected,
+  else when the copy kept here syncs again, which is when its person is back. It is kept with their name too, and put
+  in their `revoked.json` as they sign in again (`DevicePeople.arrived`), so every workspace says it then. A workspace
+  removed as they left takes it with it unless it reached another device first. The key itself is gone from the
+  device, so the revocation matters only against a copy taken before.
+- **Who is using Kuraa?** lists them as *Ada (signs in again)*. Chosen, their folder is signed in with no keys, and the
+  page shows **Sign in as Ada** (`AwaySignIn.vue`) before anything else: the three words their other device shows, their
+  identity's line or their recovery key, in one box (`POST /hub/api/people/sign-in`, `Hub.signInAgain`). Only their
+  identity is taken (another's keys are refused, naming whose they are). By the recovery key, the identity is recovered
+  keeping every other key the workspaces know as theirs, less this device's old one. Then a new signing key for this
+  device, the workspaces kept here used again, and the page loads as theirs. *Not Ada?* signs out again.
+- **Forget** beside their name (`POST /hub/api/people/forget`, `DeviceHub.forget`): their name, folder and data, with
+  the workspaces kept for them (each app's list, `registryOf`), asked again, naming them, where a workspace has work no
+  other device is known to hold (`onlyHereAt`, for a workspace not open). The first person's folder is the device's
+  too: what is theirs in it goes (their settings' store), and their preferences in the app's data stay for whoever
+  signs in there next.
+- **Tests**: `devicePeople.test.ts` (kept by name, only their identity back, the revocation kept; deleting keys and
+  signing in again by the recovery key on real hubs; forgetting, asked again), `keyStore.test.ts` (credentials found
+  and forgotten, the store's too), and `sign-out.spec.ts` (the warnings and the second ask, then *Sign in as Ada*,
+  another's line refused, hers taken).
+- **Untried by hand**: the desktop app and the iPhone (the system's key store emptied of the person's credentials).
+- **Found on the way, not changed here**: on a hub with no workspace open, the page reaches no identity routes
+  (`/api/person` answers that this is a hub), so 0386's *I use Kuraa on another device* is not offered in the welcome
+  of a device with no workspaces. *Sign in as Ada* uses the hub's own route, so it does not depend on that.

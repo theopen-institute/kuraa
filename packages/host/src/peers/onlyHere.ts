@@ -3,6 +3,7 @@
 // it last said it. Another device's branches are its tracking branches here (`refs/remotes/<device>/<branch>`, moved to
 // what it says as it says it), and its spaces as fetched from it (`PEER_SPACES`).
 import type { Repository } from '../repository.js';
+import { repositoryAt } from '../repositoryAt.js';
 import { SPACES } from '../spaces.js';
 import { PEER_SPACES } from './transfer.js';
 
@@ -35,4 +36,16 @@ export async function onlyHere(git: Pick<Repository, 'refs' | 'isAncestor'>, hea
     if (!held) out.push(key);
   }
   return out;
+}
+
+/** The same for a workspace not open (0402: someone's kept for them, forgotten): its branches as its folder has them. */
+export async function onlyHereAt(dir: string): Promise<string[]> {
+  const git = repositoryAt(dir);
+  try {
+    const heads: Record<string, string> = {};
+    for (const { name, oid } of await git.refs('refs/heads/')) heads[name.slice('refs/heads/'.length)] = oid;
+    return await onlyHere(git, heads);
+  } finally {
+    git.close();
+  }
 }

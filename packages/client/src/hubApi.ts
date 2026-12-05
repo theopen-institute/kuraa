@@ -167,6 +167,20 @@ export interface PersonHere {
   name: string | null;
   id: string | null;
   signedIn: boolean;
+  /** Whether their keys are on this device; false where they deleted them signing out: they sign in again (0386). */
+  keys: boolean;
+}
+
+/** What deleting your keys from this device would cost (0402, step 3), for its warning to say. */
+export interface KeysHere {
+  /** Whether an identity is kept here at all. */
+  identity: boolean;
+  /** Your recovery key: still here only ('here', deleted with the rest), saved elsewhere, or none here to tell. */
+  recovery: 'here' | 'saved' | null;
+  /** Other devices or seats known to hold your keys. */
+  others: number;
+  /** Credentials kept on this device alone (not from your other devices), lost with your keys. */
+  credentials: { name: string; account: string | null }[];
 }
 
 /** The people kept on this device (0402), and whose folder is signed in. */
@@ -326,7 +340,39 @@ export class HubApi extends HostApi {
    * theirs on this address. `remove`: your workspaces taken off this device as you go; refused while some have work no
    * other device holds (those returned), unless `force`.
    */
-  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
+  /** What deleting your keys here would cost (0402, step 3). */
+  keysHere(): Promise<KeysHere> {
+    return this.json<KeysHere>('/hub/api/people/keys');
+  }
+
+  /** Your recovery key, while it is on this device only. */
+  recoveryHere(): Promise<string> {
+    return this.json<{ line: string }>('/hub/api/people/recovery').then((r) => r.line);
+  }
+
+  /** You saved your recovery key elsewhere: removed from this device. */
+  recoverySavedHere(): Promise<KeysHere> {
+    return this.json<KeysHere>('/hub/api/people/recovery/saved', { method: 'POST' });
+  }
+
+  /** Signing in again where you deleted your keys: words, your identity's line, or your recovery key, yours alone. */
+  signInAgain(line: string): Promise<{ name: string }> {
+    return this.json<{ name: string }>('/hub/api/people/sign-in', { method: 'POST', body: JSON.stringify({ line }) });
+  }
+
+  /** Forget someone whose keys were deleted, with the workspaces kept for them; refused where one has work only here. */
+  async forgetPerson(folder: string, force = false): Promise<{ onlyHere: OnlyHere[] } | null> {
+    try {
+      await this.json('/hub/api/people/forget', { method: 'POST', body: JSON.stringify({ folder, force }) });
+      return null;
+    } catch (e) {
+      const onlyHere = e instanceof ApiError && e.status === 409 ? (e.body as { onlyHere?: OnlyHere[] } | undefined)?.onlyHere : undefined;
+      if (onlyHere) return { onlyHere };
+      throw e;
+    }
+  }
+
+  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
     try {
       await this.json('/hub/api/people/switch', { method: 'POST', body: JSON.stringify({ folder, ...o }) });
       return null;

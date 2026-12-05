@@ -1,12 +1,12 @@
 // Credentials in the system's key store (0391, step 4): the credential there, the rest in its file; one from before
 // moved over; the file keeping it where the store will not.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { KeyStoreService } from '@kuraa/feature-kit/platform';
-import { keyStoreName, keyStorePrefix, plainKeeper, useKeyStore } from '../src/credentials.js';
+import { credentialsIn, forgetCredentials, keyStoreName, keyStorePrefix, plainKeeper, useKeyStore } from '../src/credentials.js';
 
 let dir = '';
 const was = process.env.KURAA_PERSON;
@@ -97,5 +97,31 @@ describe('the key store', () => {
     // No store (the command line's host): what is in the store is not read.
     useKeyStore(null);
     expect(await plainKeeper(join(dir, 'online')).read('github.com')).toBeNull();
+  });
+
+  it('finds every credential in a person’s folder, and forgets each, the store’s too (0402: keys deleted)', async () => {
+    const { s: st, kept } = store();
+    useKeyStore(st, undefined, keyStorePrefix('0123456789abcdef'));
+    await plainKeeper(join(dir, 'voices')).keep('elevenlabs', { credential: 'v', account: { name: 'ada@voices' } });
+    await plainKeeper(join(dir, 'github.com')).keep('example.org', { credential: 't', account: { name: 'ada' } }, { fromStore: true });
+    await plainKeeper(join(dir, 'voices')).cacheDir('elevenlabs');
+    // Not credentials: the settings' store, a cache, a file of another shape.
+    await mkdir(join(dir, 'you'), { recursive: true });
+    await writeFile(join(dir, 'you', 'x.json'), JSON.stringify({ credential: 'no', account: { name: 'no' } }));
+    await writeFile(join(dir, 'voices', 'consents.json'), JSON.stringify({ given: [] }));
+    expect(kept.size).toBe(2);
+
+    const found = await credentialsIn(dir);
+    expect(found.map((c) => [c.name, c.account, c.fromStore, c.inKeyStore])).toEqual([
+      ['github.com/example.org', 'ada', true, true],
+      ['voices/elevenlabs', 'ada@voices', false, true],
+    ]);
+    await forgetCredentials(found);
+    expect(kept.size).toBe(0);
+    expect(await credentialsIn(dir)).toEqual([]);
+    expect(existsSync(join(dir, 'voices', 'elevenlabs.json'))).toBe(false);
+    expect(existsSync(join(dir, 'voices', 'cache', 'elevenlabs'))).toBe(false);
+    // What is not a credential stays.
+    expect(JSON.parse(await readFile(join(dir, 'voices', 'consents.json'), 'utf8'))).toEqual({ given: [] });
   });
 });

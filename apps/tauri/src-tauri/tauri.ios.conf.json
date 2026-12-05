@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "org.kuraa.ios",
+  "build": {
+    "frontendDist": "../ios/pages"
+  },
+  "bundle": {
+    "externalBin": [],
+    "resources": []
+  }
+}

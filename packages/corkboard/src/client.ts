@@ -14,7 +14,6 @@ const mountAs = (mode: 'cards' | 'rows') => (element: HTMLElement, ctx: FolderVi
 export const corkboardClient = defineClientFeature({
   id: 'corkboard',
   // Editing a document's synopsis, label, status or target in place: its header, open or not.
-  uses: ['documents'],
   folderViews: [
     { id: 'corkboard', label: S.corkboard, mount: mountAs('cards') },
     { id: 'outline', label: S.outline, mount: mountAs('rows') },

@@ -6,12 +6,10 @@
 // Yours are in the room, changed live; everyone else's are in the room while a device of theirs is, else read from
 // their files and found again by quote. Drawn with the DOM alone: a feature does not depend on the client's framework.
 import { defineClientFeature } from '@kuraa/feature-kit/client';
-import { KINDS } from './kinds.js';
 import { editor, shown } from './client/base.js';
 
 export const annotationsClient = defineClientFeature({
   id: 'annotations',
-  provides: [KINDS],
   editor,
   // A file shown as it is (0202: a PDF): the types that show annotations there (comments).
   shown,

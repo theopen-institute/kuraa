@@ -80,25 +80,11 @@ export interface HostFeature {
    */
   person?(ctx: PersonContext): PersonSession;
   /**
-   * Extension points of its own (0146), host side: tokens made with
-   * extensionPoint() under its own id (`subdocuments.split`), for other
-   * components' host halves to contribute to; it reads them with
-   * `ctx.contributions(point)`.
-   */
-  provides?: ExtensionPoint[];
-  /**
    * What it brings to other components' host points (0146): `contribute(point, …)`, or, where what it gives reads the
    * workspace as it does, `contributeOpened(point, (ctx) => …)`, made from its context for each workspace it is open
    * for (0218, @since 2.12). Used only while both are on.
    */
   contributes?: Contribution[];
-  /**
-   * The services it uses (0196 §5, step 10), by name: the core's (`workspace.edit`: `ctx.edit`; `references` and
-   * `devices`: the person's reference libraries and devices, as the run contract types them), or one another feature
-   * provides (`services`, named under that feature's id). It has each from `ctx.service(name)`, or `ctx.edit`, only
-   * if it says so here: what it asks of the host is in its definition, and Settings can say it. @since 2.11
-   */
-  uses?: string[];
   /**
    * A shelf of the device's data of its own (0319): what each device publishes there, signed by it, goes to every
    * other device of the workspace, and it reads theirs (`FeatureContext.deviceData`). `maxBytes`: the most one
@@ -106,17 +92,11 @@ export interface HostFeature {
    */
   deviceData?: { maxBytes: number };
   /**
-   * Services it provides to other features' host halves, each named under its own id (`library.cite`): an object a
-   * feature that `uses` it has from `ctx.service(name)`, while both are on. @since 2.11
+   * Services it provides to other features' host halves, each named under its own id (`library.cite`) and said in its
+   * manifest's `provides` (0403): an object a feature whose manifest names it has from `ctx.service(name)`, while both
+   * are on. @since 2.11
    */
   services?: { [name: string]: object };
-  /**
-   * The components it is nothing without (0146), by id: it is on only while
-   * every one of them is (all the way down), and Settings says so. Building on
-   * a component needs none: a contribution is simply not asked for while the
-   * component offering its point is off.
-   */
-  requires?: string[];
   /**
    * Which file in a folder is the folder's own text (0147: a document with
    * documents in it, as `chapter/index.md`), by its name among `names` (what
@@ -532,16 +512,16 @@ export interface FeatureContext {
   /**
    * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or
-   * rejects is logged and says nothing (undefined). Throws if it does not
-   * offer the point (`provides`).
+   * rejects is logged and says nothing (undefined). Throws if its manifest
+   * does not provide the point (`provides`, 0403).
    */
   contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
   onContributions(fn: () => void): () => void;
   /**
-   * A service it `uses` (0196 §5, step 10), by its name: the core's, or one a feature on provides; null where there
+   * A service its manifest names (0196 §5, step 10; 0403), by its name: the core's, or one a feature on provides; null where there
    * is none here now (the feature providing it off; the person's libraries and devices on a host that is not their
-   * own). Throws for one it does not say it uses. Its type is the contract's that defines it (run-kit's
+   * own). Throws for one its manifest does not name. Its type is the contract's that defines it (run-kit's
    * `ReferencesService` for `references`). @since 2.11
    */
   service<T extends object = object>(name: string): T | null;
@@ -643,10 +623,10 @@ export type ResolvedLinks = { [href: string]: { to: string | null; text: string 
 /** What a feature's person part is given (0298, step 1). */
 export interface PersonContext {
   /**
-   * A service it `uses`, the core's of the person: `references` and `devices` (the person's reference libraries and
+   * A service its manifest names (0403), the core's of the person: `references` and `devices` (the person's reference libraries and
    * devices, as the run contract types them); null where the core has none here now. A member that is a workspace's
    * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws: no workspace is the person part's.
-   * Throws for a service it does not say it uses.
+   * Throws for a service its manifest does not name.
    */
   service<T extends object = object>(name: string): T | null;
   /** The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is. */

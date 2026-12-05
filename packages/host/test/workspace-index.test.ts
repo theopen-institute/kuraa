@@ -32,7 +32,7 @@ describe('the workspace’s index (0196, step 14)', () => {
     git('commit', '-q', '-m', 'Initial');
     // As a feature has it: the core's service, by its name, declared.
     let svc: WorkspaceIndexService | null = null;
-    const reader = defineFeature({ id: 'reader', label: 'Reader', onByDefault: true, uses: ['workspace-index'], open: (ctx) => {
+    const reader = defineFeature({ id: 'reader', label: 'Reader', onByDefault: true, open: (ctx) => {
       svc = ctx.service<WorkspaceIndexService>('workspace-index');
       return {};
     } });

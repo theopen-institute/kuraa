@@ -38,7 +38,6 @@ export const marksFeature = defineFeature({
   id: 'marks',
   label: 'Marks (example)',
   description: 'Mark passages in a document, kept beside it in a file of their own.',
-  provides: [MARK_NOTES],
   types: [marksType],
   companions: [SUFFIX],
   room: {

@@ -89,7 +89,6 @@ export const linksFeature = defineFeature({
   description: S.description,
   onByDefault: true,
   // The workspace's index (0196, step 14): what links to a document, read once for every component.
-  uses: [WORKSPACE_INDEX_SERVICE],
   // The workspace's bookmarks (0210), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],
   open(ctx) {

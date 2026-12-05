@@ -3,7 +3,6 @@
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';
 import FilesView from './FilesView.vue';
-import { ROWS } from './contract.js';
 import { KEYS, S } from './strings.js';
 
 const h = S.help;
@@ -11,7 +10,6 @@ const h = S.help;
 export const filesClient = defineClientFeature({
   id: 'files',
   // Its rows (0146): what other components may do with a row dropped onto a document's.
-  provides: [ROWS],
   views: [{
     id: 'files',
     label: S.label,

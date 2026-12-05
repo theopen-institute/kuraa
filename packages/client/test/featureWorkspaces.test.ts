@@ -2,7 +2,7 @@
 // asked of one is never given once another is open, and what an activation
 // subscribed to is undone with it.
 import { describe, expect, it } from 'vitest';
-import { defineClientFeature, type CoreHost, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { type CoreHost, type FeatureClientContext } from '@kuraa/feature-kit/client';
 import { forThisWorkspace, servicesFor, trackedContext, WorkspaceChanged } from '../src/features.js';
 
 describe('a feature’s context across workspaces', () => {
@@ -20,14 +20,14 @@ describe('a feature’s context across workspaces', () => {
     let current = 1;
     let answer: (v: unknown) => void = () => undefined;
     const host = { renders: { info: () => new Promise((r) => { answer = r; }), output: async () => 'now' }, tools: { list: async () => ({ tools: [] }) } } as unknown as CoreHost;
-    const services = servicesFor(defineClientFeature({ id: 'a', uses: ['renders'] }), host, () => current);
+    const services = servicesFor({ id: 'a' }, () => ({ requires: {}, uses: { 'kuraa.renders': '1.0' }, provides: {}, may: [] }), host, () => current);
     const info = services.renders.info('notes.md');
     current = 2;
     answer({ formats: [] });
     await expect(info).rejects.toThrow(/Another workspace/);
     await expect(services.renders.output('notes.md', 'html')).resolves.toBe('now');
     expect(services.renders).toBe(services.renders);
-    expect(() => services.tools).toThrow(/uses the host's tools without saying so/);
+    expect(() => services.tools).toThrow(/uses the host's tools without its manifest saying so/);
   });
 
   it('undoes, with an activation, every subscription made through its context, once', () => {

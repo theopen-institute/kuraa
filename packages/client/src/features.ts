@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, contributionsTo, otherVersion, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
@@ -14,6 +14,30 @@ import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
 
 const HIDDEN_KEY = 'kuraa:features-hidden';
+
+/** Whether a feature's manifest names a point (0403): one it requires, uses or provides. */
+export const namesPoint = (points: FeaturePoints | undefined, point: string): boolean =>
+  !!points && (point in points.requires || point in points.uses || point in points.provides);
+
+/** Whether a feature's manifest provides an extension point in its token's major (0403): `files.rows` 1 as 1.n. */
+export const providesPoint = (points: FeaturePoints | undefined, point: { id: string; version: number }): boolean => {
+  const own = points?.provides[point.id];
+  return own !== undefined && versionParts(own as `${number}.${number}`).major === point.version;
+};
+
+/**
+ * What the client halves in use contribute to one of a feature's own points (0146): only where its manifest provides
+ * the point, in the token's major, and from those whose manifests name it (0403); each guarded, its failures told.
+ */
+export function contributionsFor<T>(feature: { id: string }, points: FeaturePoints | undefined, point: ExtensionPoint<T>, inUse: readonly { feature: ClientFeature; status: FeatureStatus }[], failed: (from: string, e: unknown) => void): Contributed<T>[] {
+  if (!providesPoint(points, point)) {
+    throw new Error(`The feature ${feature.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
+  }
+  return contributionsTo({ id: feature.id, provides: [point] }, point, inUse.filter((f) => namesPoint(f.status.points, point.id)).map((f) => f.feature), failed);
+}
+
+/** What the device must offer for a feature to be any use (0369): the platform's points its manifest requires (0403). */
+const platformNeeds = (points: FeaturePoints | undefined): string[] => Object.keys(points?.requires ?? {}).filter((p) => p.startsWith('platform.'));
 
 /** The features this person has hidden, in this browser (Settings › Components, You). */
 export function loadHiddenFeatures(): string[] {
@@ -193,8 +217,8 @@ const saidOtherVersion = new Set<string>();
  * The client halves to use: written for this contract, with their host half
  * loaded and on for the workspace, and not hidden by this person, nor any
  * feature it requires (0146: the host has already counted those that are
- * off), and with all this device offers that it `needs` (0369). In the order
- * the host lists them.
+ * off), and with all this device offers that its manifest requires (0369,
+ * 0403: `platform.menuBar`). In the order the host lists them.
  */
 export function activeFeatures(clients: Record<string, ClientFeature>, status: FeatureStatus[], hidden: string[], contexts: FeatureContexts): ActiveFeature[] {
   const by = new Map(status.map((s) => [s.id, s]));
@@ -209,7 +233,7 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
     }
     if (!feature || other !== null || !inUse(s.id)) continue;
     // What it needs of the device, where this one lacks it: not started here, never pretended (0369). Settings says why.
-    if (platformLacks(feature.needs, contexts.platform()).length) continue;
+    if (platformLacks(platformNeeds(s.points), contexts.platform()).length) continue;
     out.push(contexts.of(feature, s));
   }
   return out;
@@ -217,7 +241,7 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
 
 /** How a feature stands with others (0146), for Settings › Components: each a list of features' labels, or sentences. */
 export interface FeatureRelations {
-  /** What it requires (its host half's `requires`). */
+  /** The features it requires (those providing the points of others' its manifest requires, as the host says). */
   needs: string[];
   /** Of those, what is off here, or hidden by you: why it is not in use. */
   waitingFor: string[];
@@ -237,20 +261,24 @@ export interface FeatureRelations {
 const fromKey = (key: string): { id: string; version: number } => ({ id: key.slice(0, key.lastIndexOf('@')), version: Number(key.slice(key.lastIndexOf('@') + 1)) });
 
 /**
- * How each feature the host lists stands with the others (0146): from its host
- * half's `requires`, `provides` and `contributes` (as the host says) and its
- * client half's (as the page has it). Host points and client points are
- * apart: a contribution reaches only a point on its own half.
+ * How each feature the host lists stands with the others (0146): from what it
+ * requires and provides, as its manifest says (0403, through the host), and
+ * what each half contributes (the host's as the host says, the page's as the
+ * page has it). A contribution reaches only a point on its own half; which half
+ * offers a point the manifest does not say, so each is taken to.
  */
 export function featureRelations(status: FeatureStatus[], clients: Record<string, ClientFeature>, hidden: string[] = [], platform: Platform = NO_PLATFORM): Map<string, FeatureRelations> {
   const label = (id: string) => status.find((s) => s.id === id)?.label ?? id;
   const owner = (point: string) => point.slice(0, point.indexOf('.'));
+  // Its own points, as its manifest says them (0403), each in its major: the manifest does not say which half offers
+  // one, so each half is taken to.
+  const own = (s: FeatureStatus) => Object.entries(s.points?.provides ?? {}).map(([id, v]) => ({ id, version: versionParts(v as `${number}.${number}`).major }));
   const hostHalves: Extending[] = status.map((s) => ({
     id: s.id,
-    provides: (s.provides ?? []).map((k) => ({ ...fromKey(k) })),
+    provides: own(s),
     contributes: (s.contributes ?? []).map((k) => ({ point: fromKey(k), contribution: null })),
   }));
-  const clientHalves: Extending[] = status.flatMap((s) => (clients[s.id] ? [{ id: s.id, provides: clients[s.id]!.provides, contributes: clients[s.id]!.contributes }] : []));
+  const clientHalves: Extending[] = status.flatMap((s) => (clients[s.id] ? [{ id: s.id, provides: own(s), contributes: clients[s.id]!.contributes }] : []));
   const loaded = new Set(status.map((s) => s.id));
   const out = new Map<string, FeatureRelations>();
   for (const s of status) {
@@ -274,7 +302,7 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
       .filter((x) => x.from === s.id)
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
-    const lacks = client ? platformLacks(client.needs, platform).map(platformServiceLabel) : [];
+    const lacks = client ? platformLacks(platformNeeds(s.points), platform).map(platformServiceLabel) : [];
     out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? otherVersion(client) : null, lacks });
   }
   return out;
@@ -282,11 +310,10 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
 
 /** What a client half is given, wherever it is used; `services`, other features' services by name (0298), where they are in use. */
 export function clientContext(feature: ClientFeature, status: () => FeatureStatus, app: FeatureApp, messages: FeatureMessages, services: (name: string) => object | null = () => null): FeatureClientContext {
-  const uses = new Set<string>(feature.uses ?? []);
-  // What it needs of the device it uses too (0369).
-  for (const n of feature.needs ?? []) uses.add(n);
+  // Only what its manifest names (0403), as the host says it now.
+  const named = (point: string) => namesPoint(status().points, point);
   const platform = (name: string): object | null => {
-    if (!uses.has(`platform.${name}`)) throw new Error(`The feature ${feature.id} uses the device's ${name} without saying so (uses: ['platform.${name}']).`);
+    if (!named(`platform.${name}`)) throw new Error(`The feature ${feature.id} uses the device's ${name} without its manifest saying so ("uses": { "platform.${name}": "1.0" }).`);
     const service = platformServiceOf(`platform.${name}`);
     return service ? (app.platform?.() ?? NO_PLATFORM).get(service) : null;
   };
@@ -335,12 +362,12 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     },
     onMessage: (fn) => messages.on(feature.id, fn),
     openMatch: (path, target) => app.openMatch(path, target),
-    host: servicesFor(feature, app.host, app.api),
-    // Another feature's service (0298): only one it says it uses, as on the host; asked anew each time, as features go in and out of use.
+    host: servicesFor(feature, () => status().points, app.host, app.api),
+    // Another feature's service (0298): only one its manifest names, as on the host; asked anew each time, as features go in and out of use.
     service: <T extends object>(name: string) => {
       // The device's, by the same name (0369): 'platform.speech'.
       if (name.startsWith('platform.')) return platform(name.slice('platform.'.length)) as T | null;
-      if (!uses.has(name)) throw new Error(`The feature ${feature.id} uses the service ${name} without saying so (uses: ['${name}']).`);
+      if (!named(name)) throw new Error(`The feature ${feature.id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
       return services(name) as T | null;
     },
     explain: (error) => app.explain(error),
@@ -406,20 +433,19 @@ function forWorkspaceOnly<T extends object>(service: T, current: () => unknown):
 }
 
 /**
- * The host's services a feature is given (0091): those it says it uses. Using
- * one it did not say throws, saying so, so what each feature asks of the host
- * is in its definition. With `current` (the workspace's API now), an answer
- * that comes once another workspace is open is refused (0189).
+ * The host's services a feature is given (0091): those its manifest names, each the core's point (`kuraa.documents`,
+ * 0403), read from `points` each time. Using one it does not name throws, saying so, so what each feature asks of the
+ * host is in its manifest. With `current` (the workspace's API now), an answer that comes once another workspace is
+ * open is refused (0189).
  */
-export function servicesFor(feature: ClientFeature, host: CoreHost, current?: () => unknown): CoreHost {
-  const uses = new Set<string>(feature.uses ?? []);
+export function servicesFor(feature: { id: string }, points: () => FeaturePoints | undefined, host: CoreHost, current?: () => unknown): CoreHost {
   const out = {} as CoreHost;
   const made = new Map<CoreService, unknown>();
   for (const name of Object.keys(host) as CoreService[]) {
     Object.defineProperty(out, name, {
       enumerable: true,
       get: () => {
-        if (!uses.has(name)) throw new Error(`The feature ${feature.id} uses the host's ${name} without saying so (uses: ['${name}']).`);
+        if (!namesPoint(points(), `kuraa.${name}`)) throw new Error(`The feature ${feature.id} uses the host's ${name} without its manifest saying so ("uses": { "kuraa.${name}": "1.0" }).`);
         const service = host[name];
         if (!current || !service) return service;
         if (!made.has(name)) made.set(name, forWorkspaceOnly(service, current));

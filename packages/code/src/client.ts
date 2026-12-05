@@ -65,7 +65,6 @@ function mountSettings(el: HTMLElement, ctx: FeatureClientContext): () => void {
 
 export const codeClient = defineClientFeature({
   id: 'code',
-  uses: ['code'],
   panels: [{
     id: 'packages',
     label: S.panel,

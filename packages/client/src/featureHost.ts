@@ -20,10 +20,10 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts } from '@kuraa/editor/contract';
+import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa/editor/contract';
 import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import { contributedTo, contributes, pointRefusals } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import { activeFeatures, drawsNavigation, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import { isNarrow, narrowForm, readSurfaces, type PlacedSurface, type Refusal } from './surfaces.js';
 import { providersFor, shellOf, shellRefusals, tabsOf } from './shellPoints.js';
 import { editorLayers, layerFor } from './editorLayer.js';
@@ -131,6 +131,8 @@ export interface FeatureHostOptions {
   mountEditor?(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177: a note in place). */
   mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+  /** A file shown by its format's view inside a contribution (0417 §3: `shown.view`). */
+  shownView?(): ShownView | null;
   /** What this device offers (0369): the shell's services, and the browser's. */
   platform?(): Platform;
 }
@@ -141,6 +143,8 @@ type OpenPanel = { feature: string; panel: string; asks: number; arg?: Json };
 export type ShownPanel = { active: ActiveFeature; panel: FeaturePanelSpec; asks: number };
 
 const LAYOUT_KEY = 'kuraa:layout';
+/** Where a surface is shown with the document, listed under Show in its ⋯ menu as panels beside it are (0417 §2). */
+const SHOWN_BESIDE = new Set(['side', 'beside', 'over']);
 /** The inspector open on this device (0210): `feature:panel`, or nothing. */
 const INSPECTOR_KEY = 'kuraa:inspector';
 function readInspector(): OpenPanel | null {
@@ -194,8 +198,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
    */
   const loaded = shallowRef<Record<string, ClientFeature | Page>>({});
   const tried = new Set<string>();
-  // Feature 5.0's page parts (definePage) read as page halves are, while the core reads both frames (0417 §3).
-  const asFeature = pageFeatures();
+  // Feature 5.0's page parts (definePage) read as page halves are, while the core reads both frames (0417 §3), given
+  // what the core gives every part: moments, every component's marks on a file, a shown file's view.
+  const momentListeners = new Set<(m: Moment) => void>();
+  const asFeature = pageFeatures({
+    onMoment: (fn) => {
+      momentListeners.add(fn);
+      return () => momentListeners.delete(fn);
+    },
+    marks: (p) => fileMarks(p),
+    shownView: () => o.shownView?.() ?? null,
+  });
   const clients = (): Record<string, ClientFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, f]) => [id, asFeature(f)]));
   async function loadClients(at: HostApi): Promise<void> {
     let list: { id: string; url: string; requires?: { [point: string]: string } }[];
@@ -434,8 +447,18 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const r of refusals.value) out.get(r.feature)?.refused.push(r.text);
     return out;
   });
-  // The client halves in use changed: those that listen are told, as what is contributed to their points may have.
-  watch(() => features.value.map((f) => f.feature.id).join(' '), () => {
+  // The client halves in use changed, or what one contributes (a page part's, made as it starts: 0417 §3): those that
+  // listen are told, as what is contributed to their points may have.
+  const contributionsSeen = new WeakMap<object, number>();
+  let contributionsMade = 0;
+  const contributionsKey = (f: ActiveFeature): string => {
+    const list = f.feature.contributes;
+    if (!list) return f.feature.id;
+    let n = contributionsSeen.get(list);
+    if (n === undefined) contributionsSeen.set(list, (n = ++contributionsMade));
+    return `${f.feature.id}#${n}`;
+  };
+  watch(() => features.value.map(contributionsKey).join(' '), () => {
     const inUse = new Set(features.value.map((f) => f.feature.id));
     for (const [id, set] of contributionListeners) {
       if (!inUse.has(id)) continue;
@@ -455,51 +478,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function setHidden(ids: string[]) {
     hidden.value = ids;
     saveHiddenFeatures(ids);
-  }
-
-  // Features in use are started (activate), and stopped when they go out of use or another workspace opens: their
-  // own stop, then every subscription made through the context they were started with (0189).
-  const activated = new Map<string, () => void>();
-  /** Those whose activate threw: not started again (at every change) until they go out of use and come back. */
-  const failedToStart = new Set<string>();
-  const stop = (id: string, fn: () => void) => {
-    try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
-  };
-  watch(features, (list) => {
-    const keep = new Set<string>();
-    for (const f of list) {
-      if (!f.feature.activate) continue;
-      const id = f.feature.id;
-      keep.add(id);
-      if (activated.has(id) || failedToStart.has(id)) continue;
-      const tracked = trackedContext(f.ctx);
-      try {
-        const own = f.feature.activate(tracked.ctx);
-        activated.set(id, () => {
-          try {
-            if (typeof own === 'function') own();
-          } finally {
-            tracked.undo();
-          }
-        });
-      } catch (e) {
-        console.error(`[kuraa] the feature ${id} could not start`, e);
-        tracked.undo();
-        failedToStart.add(id);
-      }
-    }
-    for (const [id, fn] of [...activated]) {
-      if (keep.has(id)) continue;
-      activated.delete(id);
-      stop(id, fn);
-    }
-    for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
-  }, { immediate: true });
-  function dispose() {
-    clearTimeout(retry);
-    for (const [id, fn] of activated) stop(id, fn);
-    activated.clear();
-    failedToStart.clear();
   }
 
   // The page alone (0120): asked by a component (composition mode); the app hides all else and goes full screen.
@@ -899,6 +877,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
         console.error(`[kuraa] the feature ${f.feature.id} failed on a moment`, e);
       }
     }
+    // A page part's, told through its context (`onMoment`, 0417 §3): only those in use listen.
+    for (const fn of [...momentListeners]) {
+      try {
+        fn(m);
+      } catch (e) {
+        console.error('[kuraa] a feature failed on a moment', e);
+      }
+    }
   }
   /**
    * Every feature's commands and panels that may be used now, by name (0192: Go to file's, after `>`): a document's and
@@ -944,9 +930,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const c = isCommandItem(e) ? find(e.command) : undefined;
         const line = menuItem(e, find, runCommand);
         if (!line) continue;
-        // A panel shown with the document (beside it, over it, at its foot) under Show; one that is a dialog, a thing
-        // to do, with the rest.
+        // A panel shown with the document (beside it, over it, at its foot) under Show, and a surface beside it or over
+        // it (0417 §2); one that is a dialog, a thing to do, with the rest.
+        const surface = c?.surface ? surfaceById(c.surface)?.surface : undefined;
         if (c?.panel && !isMenuNote(line) && findPanel(f.feature.id, c.panel)?.place !== 'dialog') panels.push({ ...line, checked: panelOpen(f.feature.id, c.panel) });
+        else if (surface && !isMenuNote(line) && SHOWN_BESIDE.has(surface.place.region ?? surface.place.layer ?? '')) panels.push({ ...line, checked: surfaceOpen(surface.id) });
         else lines.push(line);
       }
       if (!lines.length) continue;
@@ -967,13 +955,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
-  /** Header fields the features in use keep for themselves (0182): not listed in Document settings' fields. */
+  /**
+   * Header fields the features in use keep for themselves (0182): not listed in Document settings' fields. As their
+   * manifests say (`header.own`, 0417), and a feature 4 page half's member.
+   */
   function ownHeaderFields(): string[] {
-    return [...new Set(features.value.flatMap((f) => f.feature.ownHeaderFields ?? []))];
+    return [...new Set(features.value.flatMap((f) => [...(f.status.header?.own ?? []), ...(f.feature.ownHeaderFields ?? [])]))];
   }
-  /** Header fields a past version restored keeps as they are now (0182), as the features in use say. */
+  /** Header fields a past version restored keeps as they are now (0182), as the features in use say (`header.kept`). */
   function restoreKeeps(): string[] {
-    return [...new Set(features.value.flatMap((f) => f.feature.restoreKeeps ?? []))];
+    return [...new Set(features.value.flatMap((f) => [...(f.status.header?.kept ?? []), ...(f.feature.restoreKeeps ?? [])]))];
   }
   /** A link followed in a document, offered to the features first (0182; 0417 §7: each provider in turn): whether one took it. */
   function openLink(href: string, from: string | null): boolean {
@@ -1160,10 +1151,65 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (settled.value) return features.value;
     const assumed: FeatureStatus[] = Object.values(clients())
-      .filter((f) => f.layout || f.views?.length || f.contributes?.some((c) => c.point.id === SHELL_SURFACES.id || c.point.id === SIDEBAR_VIEWS.id))
+      .filter((f) => f.layout || f.views?.length || drawsNavigation(f) || f.contributes?.some((c) => c.point.id === SHELL_SURFACES.id || c.point.id === SIDEBAR_VIEWS.id))
       .map((f) => ({ id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null }));
     return activeFeatures(clients(), assumed, hidden.value, contexts);
   });
+  /**
+   * What is started: the features in use, and until the host has said how features stand, the page parts that draw
+   * navigation or what it shows, as assumed (0417 §3: `{ navigation: true }`), whose contributions exist only while they
+   * run. A page part's started so is kept running once the host has said, where it is in use, and stopped where not.
+   */
+  const startable = computed((): ActiveFeature[] => {
+    if (settled.value) return features.value;
+    const ids = new Set(features.value.map((f) => f.feature.id));
+    return [...features.value, ...navFeatures.value.filter((f) => drawsNavigation(f.feature) && !ids.has(f.feature.id))];
+  });
+
+  // Features in use are started (activate), and stopped when they go out of use or another workspace opens: their
+  // own stop, then every subscription made through the context they were started with (0189).
+  const activated = new Map<string, () => void>();
+  /** Those whose activate threw: not started again (at every change) until they go out of use and come back. */
+  const failedToStart = new Set<string>();
+  const stop = (id: string, fn: () => void) => {
+    try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
+  };
+  watch(startable, (list) => {
+    const keep = new Set<string>();
+    for (const f of list) {
+      if (!f.feature.activate) continue;
+      const id = f.feature.id;
+      keep.add(id);
+      if (activated.has(id) || failedToStart.has(id)) continue;
+      const tracked = trackedContext(f.ctx);
+      try {
+        const own = f.feature.activate(tracked.ctx);
+        activated.set(id, () => {
+          try {
+            if (typeof own === 'function') own();
+          } finally {
+            tracked.undo();
+          }
+        });
+      } catch (e) {
+        console.error(`[kuraa] the feature ${id} could not start`, e);
+        tracked.undo();
+        failedToStart.add(id);
+      }
+    }
+    for (const [id, fn] of [...activated]) {
+      if (keep.has(id)) continue;
+      activated.delete(id);
+      stop(id, fn);
+    }
+    for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
+  }, { immediate: true });
+  function dispose() {
+    clearTimeout(retry);
+    for (const [id, fn] of activated) stop(id, fn);
+    activated.clear();
+    failedToStart.clear();
+  }
   /**
    * Navigation in use (0087; 0417 §2, §7: the navigation region, a slot): the one this person chose (in this browser),
    * else the first, among the features' surfaces in the navigation region and their layouts (deprecated, read beside

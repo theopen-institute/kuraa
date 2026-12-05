@@ -22,7 +22,7 @@
 // notebook (0392), the text tool: each page's typed text typed on where it is
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { FeaturePageContext } from '@kuraa/feature-kit/client';
+import type { PageContext, PageTabFrame } from '@kuraa/feature-kit/client';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import PdfView from '@kuraa/format-pdf/PdfView.vue';
 import InkBar from './InkBar.vue';
@@ -35,11 +35,12 @@ import { S } from './strings.js';
 import type { DeviceDocument, DevicePages, DeviceService } from './contract.js';
 import { DEVICE_SERVICE } from './contract.js';
 
-const props = defineProps<{ ctx: FeaturePageContext }>();
+// Its feature's context, and its tab (what it shows, navigation's own).
+const props = defineProps<{ ctx: PageContext; tab: PageTabFrame }>();
 
 /** What the view gave it: the device, the document, and what they are called. */
 interface Arg { device?: string; label?: string; id?: string; name?: string }
-const arg = (props.ctx.arg() ?? {}) as Arg;
+const arg = (props.tab.arg() ?? {}) as Arg;
 const label = arg.label ?? 'device';
 
 const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
@@ -398,7 +399,7 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
         <span class="muted device-notebook-where">{{ S.notInWorkspace(label) }}</span>
         <span class="device-notebook-actions">
           <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="device-bring-in" @click="bringIn(false)">{{ bringing === 'take' ? S.bringing : S.bringIn }}</button>
-          <button v-if="linked" type="button" class="device-linked" :title="S.linkedTitle(linked)" data-testid="device-linked" @click="ctx.open(linked)">{{ S.linked }}</button>
+          <button v-if="linked" type="button" class="device-linked" :title="S.linkedTitle(linked)" data-testid="device-linked" @click="tab.navigation.open(linked)">{{ S.linked }}</button>
           <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label)" data-testid="device-link" @click="bringIn(true)">{{ bringing === 'link' ? S.linking : S.link }}</button>
         </span>
       </header>
@@ -419,7 +420,7 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
       </div>
       <p v-if="brought" class="device-notebook-said" data-testid="device-brought">
         {{ S.broughtIn(brought) }}
-        <button type="button" class="device-open-brought" data-testid="device-open-brought" @click="ctx.open(brought)">{{ S.open }}</button>
+        <button type="button" class="device-open-brought" data-testid="device-open-brought" @click="tab.navigation.open(brought)">{{ S.open }}</button>
       </p>
       <p v-if="bringFailed" class="device-notebook-said device-doc-warn" role="alert">{{ bringFailed }}</p>
       <p v-if="drawn && !editable" class="device-notebook-said muted" data-testid="ink-off">{{ S.ink.off(label) }}</p>

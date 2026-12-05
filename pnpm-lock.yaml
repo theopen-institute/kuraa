@@ -749,6 +749,9 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      '@kuraa/sidebar':
+        specifier: workspace:*
+        version: link:../sidebar
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1619,6 +1622,9 @@ importers:
 
   packages/inspector:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -1661,6 +1667,9 @@ importers:
       '@kuraa/devices':
         specifier: workspace:*
         version: link:../devices
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
@@ -1670,15 +1679,15 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/format-pdf':
-        specifier: workspace:*
-        version: link:../format-pdf
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      '@kuraa/sidebar':
+        specifier: workspace:*
+        version: link:../sidebar
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1691,6 +1700,9 @@ importers:
       '@atlaskit/pragmatic-drag-and-drop':
         specifier: 4.0.0
         version: 4.0.0
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -1755,6 +1767,9 @@ importers:
 
   packages/onetext:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

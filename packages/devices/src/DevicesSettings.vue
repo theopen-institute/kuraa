@@ -3,12 +3,12 @@
 // (Settings › Components › Devices), whether its pages may be written from Kuraa (0252). Yours, kept on this computer
 // beside the pairing. Drawn below a device's pairing (`only`: that device), and as the feature's own panel, every one.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import { settingsChanged } from './device-service.js';
 import { PAIRED, PAIRED_WRITES } from './routes.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; only?: string }>();
+const props = defineProps<{ ctx: PageContext; only?: string }>();
 
 interface Paired { id: string; label: string; account: { name: string } | null; writes: boolean | null }
 

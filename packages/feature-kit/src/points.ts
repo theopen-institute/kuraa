@@ -27,6 +27,9 @@ export const POINTS = Object.freeze({
   // The editor's (0417 §1, 0418 §3: built in, its points under its own name), declared in @kuraa/editor/contract; and
   // the views of shown files', beside them. Their members are marked `@since editor.footer 1.n` and so on.
   'editor.plugins': '1.0', 'editor.overTitle': '1.0', 'editor.underTitle': '1.0', 'editor.footer': '1.0', 'shown.places': '1.0',
+  // Their services, which a page part asks for by name (0417 §3: `ctx.service('editor.embed')`): an editor inside a
+  // contribution, in place of feature 4's `mountEditor` and `mountTextEditor`; a file shown by its format's view.
+  'editor.embed': '1.0', 'shown.view': '1.0',
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0',
   // The shell's menus, settings, tabs and providers (0417 §1, step 4b; shell.ts), each marked `@since shell.<point> 1.n`.

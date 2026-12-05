@@ -12,17 +12,18 @@
 // is, and linked: what is marked on it there written to the library as its
 // annotations (0251), how each link stands shown under its file.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type FeaturePageContext } from '@kuraa/feature-kit/client';
+import { openIn, type PageContext, type PageTabFrame } from '@kuraa/feature-kit/client';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa/devices/contract';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
-import { editing, lastDocument } from './store.js';
+import { editing, lastDocument, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceItemView, ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
 import type { DeviceService, DeviceView } from '@kuraa/devices/contract';
 import { REFERENCE_SERVICE } from './contract.js';
 
-const props = defineProps<{ ctx: FeaturePageContext }>();
+// Its feature's context, and its tab (what it shows, navigation's own).
+const props = defineProps<{ ctx: PageContext; tab: PageTabFrame }>();
 
 const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
@@ -31,7 +32,7 @@ const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVI
 // The Devices feature's (0298), while it is in use: none, and nothing is sent or linked from here.
 const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;
 
-const id = String((props.ctx.arg() as { id?: string } | null)?.id ?? '');
+const id = String((props.tab.arg() as { id?: string } | null)?.id ?? '');
 const item = shallowRef<ReferenceItemView | null>(null);
 const notes = shallowRef<ReferenceNoteView[]>([]);
 const links = shallowRef<ReferenceLinkView[]>([]);
@@ -166,7 +167,7 @@ function open(f: File, e?: MouseEvent) {
     item: id, key: f.key, title: f.name ?? f.title, type: f.type, name: f.name,
     itemTitle: item.value?.title || S.untitled, from: item.value?.source.label ?? '',
   };
-  props.ctx.showPage('file', arg, { in: e ? openIn(e) : 'here' });
+  props.ctx.window.showPage('file', arg, { in: e ? openIn(e) : 'here' });
 }
 
 /** Any file kept at the library: saved, by its name, how far it has come shown as it comes. */
@@ -198,7 +199,7 @@ async function cite() {
   if (!refs || !doc) return props.ctx.notify(S.noDocument, 'info');
   busy.value = true;
   try {
-    props.ctx.openFile(doc);
+    props.ctx.files.open(doc);
     for (let tries = 0; tries < 30; tries++) {
       await new Promise((r) => setTimeout(r, 100));
       if (await refs.citeInDocument(id)) return;
@@ -235,7 +236,7 @@ async function startNote() {
     const n = await refs.startNote(id);
     notes.value = [...notes.value, n];
     editing.value = n.id;
-    props.ctx.openPanel('note');
+    props.ctx.window.open(NOTE_WINDOW);
   } catch (e) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
   } finally {
@@ -349,7 +350,7 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
             <h2>{{ S.notesHeading(notes.length) }}</h2>
             <button v-if="refs" type="button" class="library-link" :disabled="starting" :title="S.startNoteTitle(item.source.label)" data-testid="item-start-note" @click="startNote">{{ starting ? S.starting : S.startNote }}</button>
           </div>
-          <NoteList v-if="notes.length && refs" :ctx="ctx" :refs="refs" :notes="notes" :links="links" @links="(l) => (links = l)" />
+          <NoteList v-if="notes.length && refs" :ctx="ctx" :nav="tab.navigation" :refs="refs" :notes="notes" :links="links" @links="(l) => (links = l)" />
           <p v-else class="muted">{{ S.noNotes }}</p>
         </section>
 

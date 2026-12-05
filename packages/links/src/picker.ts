@@ -4,7 +4,7 @@
 // the core, as a change of its own), where the person may change it; where they
 // may not, the link is a relative path to it, as before. The list is a popover of the window's (0417), placed by the
 // shell at the `[[` and kept there as the page scrolls; focus stays in the text, whose keys move in it.
-import type { FeatureEditorContext, NavigationFile, WindowTransient } from '@kuraa/feature-kit/client';
+import type { Elsewhere, FeatureWindow, NavigationFile, WindowTransient } from '@kuraa/feature-kit/client';
 import { isImportPath, relativeTarget } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
@@ -185,6 +185,27 @@ export function kept(view: EditorView, keptTokens: number[]): ({ from: number; t
   return at;
 }
 
+/**
+ * What links' parts in an open document are given (0417 §3): made from its page context and the document
+ * `editor.plugins` gives each contribution (client.ts).
+ */
+export interface LinkEditor {
+  /** The open document's path. */
+  path: string;
+  /** The document is shown, not changed (a past version, or not this person's to change). */
+  readOnly: boolean;
+  /** The workspace's files, as navigation has them. */
+  files(): NavigationFile[];
+  /** The other workspaces this device holds (0415), where it holds any. */
+  elsewhere(): Elsewhere | null;
+  /** Files were made here: navigation looks again. */
+  filesChanged(): void;
+  /** A document's header fields set, by the core, as a change of its own. */
+  setHeader(path: string, fields: { [key: string]: unknown }): Promise<void>;
+  notify(text: string, kind?: 'info' | 'warn'): void;
+  window: Pick<FeatureWindow, 'popover'>;
+}
+
 /** What a document is shown as in a list: its title, else its filename. */
 export const titleOf = (file: NavigationFile): string => file.title || file.path.slice(file.path.lastIndexOf('/') + 1);
 
@@ -193,7 +214,7 @@ export const titleOf = (file: NavigationFile): string => file.title || file.path
  * its own); null where it may not be given one (not this person's to change, or a header not to be read as fields),
  * and then the link is by its path, which works until it is moved, and the person is told so.
  */
-export async function idFor(ctx: Pick<FeatureEditorContext, 'host' | 'notify'>, deps: Pick<PickerDeps, 'knownId' | 'idOf' | 'reload'>, file: NavigationFile): Promise<string | null> {
+export async function idFor(ctx: Pick<LinkEditor, 'setHeader' | 'notify'>, deps: Pick<PickerDeps, 'knownId' | 'idOf' | 'reload'>, file: NavigationFile): Promise<string | null> {
   const known = deps.knownId(file.path);
   if (known) return known;
   try {
@@ -201,7 +222,7 @@ export async function idFor(ctx: Pick<FeatureEditorContext, 'host' | 'notify'>, 
     const has = await deps.idOf(file.path);
     if (has) return has;
     const id = newDocumentId();
-    await ctx.host.documents.setHeader(file.path, idFields(id));
+    await ctx.setHeader(file.path, idFields(id));
     void deps.reload();
     return id;
   } catch {
@@ -255,7 +276,7 @@ class PickerView {
   /** Which asking of the host's for headings is the latest. */
   private asking = 0;
 
-  constructor(private readonly view: EditorView, private readonly ctx: FeatureEditorContext, private readonly deps: PickerDeps) {
+  constructor(private readonly view: EditorView, private readonly ctx: LinkEditor, private readonly deps: PickerDeps) {
     this.dom = document.createElement('div');
     this.dom.setAttribute('role', 'listbox');
     this.dom.setAttribute('aria-label', S.pickerLabel);
@@ -414,7 +435,7 @@ class PickerView {
   }
 }
 
-export function pickerPlugin(ctx: FeatureEditorContext, deps: PickerDeps): Plugin<PickerState> {
+export function pickerPlugin(ctx: LinkEditor, deps: PickerDeps): Plugin<PickerState> {
   return new Plugin<PickerState>({
     key,
     state: {

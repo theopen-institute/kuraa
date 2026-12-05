@@ -9,32 +9,35 @@
 // seam between one document and the next, what components offer to do there
 // (`onetext.seams`, 0192: Join), shown as it is pointed at.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type EmbeddedEditor, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
+import { openIn, type EmbeddedEditor, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa/feature-kit/client';
+import { EDITOR_EMBED, type EditorEmbed } from '@kuraa/editor/contract';
 import { SEAMS, type SeamAction } from './contract.js';
 import { chosenSections, nextDocument, sections, type Section } from './sections.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FolderViewContext }>();
-const ctx = props.ctx;
-const folder = ctx.folder();
+// Its feature's context, and the folder's tab (what it shows, navigation's own).
+const props = defineProps<{ ctx: PageContext; tab: FolderTabFrame }>();
+const { ctx, tab } = props;
+const nav = tab.navigation;
+const folder = tab.folder();
 /** The files and folders chosen together in the file tree, where it shows those (0150); null for a folder. */
-const chosen = ctx.selection();
+const chosen = tab.selection();
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 // What navigation says (the files, the folders' orders), asked again when it says they changed.
-const files = shallowRef<NavigationFile[]>(ctx.files());
+const files = shallowRef<NavigationFile[]>(nav.files());
 const changes = ref(0);
-const stopChange = ctx.onChange(() => {
-  files.value = ctx.files();
+const stopChange = nav.onChange(() => {
+  files.value = nav.files();
   changes.value++;
 });
 
 /** A document to write in: of a type with words (0123). */
-const isDocument = (p: string) => !!ctx.typeOf(p)?.prose;
+const isDocument = (p: string) => !!ctx.files.typeOf(p)?.prose;
 const list = computed<Section[]>(() => {
   void changes.value;
-  const orders = (f: string) => ctx.order(f);
-  const texts = (f: string, names: readonly string[]) => ctx.folderText(f, names);
+  const orders = (f: string) => nav.order(f);
+  const texts = (f: string, names: readonly string[]) => ctx.files.folderText(f, names);
   return chosen ? chosenSections(files.value, chosen, orders, texts, isDocument) : sections(files.value, folder, orders, texts, isDocument);
 });
 const documents = computed(() => list.value.filter((s) => s.kind === 'document').length);
@@ -51,28 +54,30 @@ function seamActions(i: number): SeamAction[] {
     }
   });
 }
-const title = computed(() => (chosen ? S.chosen(chosen.length) : folder ? nameOf(folder) : ctx.workspaceName() || S.top));
+const title = computed(() => (chosen ? S.chosen(chosen.length) : folder ? nameOf(folder) : nav.workspaceName() || S.top));
 /** The folders above it, from the workspace down, each to show here instead. */
 const above = computed(() => {
   const parts = folder && !chosen ? folder.split('/') : [];
-  return parts.length ? [{ path: '', name: ctx.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
+  return parts.length ? [{ path: '', name: nav.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
 });
-const views = computed(() => ctx.folderViews());
+const views = computed(() => tab.folderViews());
 
 // The editors: each document's, made as it comes near the screen, kept until it goes from the folder or this view closes.
 const root = ref<HTMLElement | null>(null);
 const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
 const made = ref(new Set<string>());
-const cannot = !ctx.mountEditor;
+// The core's editor inside the view (`editor.embed`, 0417 §3).
+const embed = ctx.service<EditorEmbed>(EDITOR_EMBED);
+const cannot = !embed;
 
 function make(path: string): EmbeddedEditor | null {
   const have = editors.get(path);
   if (have) return have;
   const el = targets.get(path);
-  if (!el || !ctx.mountEditor) return null;
+  if (!el || !embed) return null;
   try {
-    const e = ctx.mountEditor(el, path, { onGone: () => changes.value++ });
+    const e = embed.document(el, path, { onGone: () => changes.value++ });
     editors.set(path, e);
     made.value = new Set([...made.value, path]);
     return e;
@@ -160,7 +165,7 @@ function onKey(e: KeyboardEvent) {
     <header class="onetext-head">
       <nav class="onetext-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
-          <button type="button" class="onetext-crumb" :data-testid="`one-text-crumb:${c.path}`" @click="ctx.showFolder(c.path, ctx.viewKey())">{{ c.name }}</button>
+          <button type="button" class="onetext-crumb" :data-testid="`one-text-crumb:${c.path}`" @click="nav.showFolder(c.path, tab.viewKey())">{{ c.name }}</button>
           <span class="onetext-crumb-sep" aria-hidden="true">›</span>
         </template>
         <h2 data-testid="one-text-title">{{ title }}</h2>
@@ -171,9 +176,9 @@ function onKey(e: KeyboardEvent) {
           v-for="v in views"
           :key="v.key"
           type="button"
-          :aria-pressed="v.key === ctx.viewKey()"
+          :aria-pressed="v.key === tab.viewKey()"
           :data-testid="`one-text-view:${v.key}`"
-          @click="chosen ? ctx.showFiles(chosen, v.key) : ctx.showFolder(folder, v.key)"
+          @click="chosen ? nav.showFiles(chosen, v.key) : nav.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>
@@ -187,7 +192,7 @@ function onKey(e: KeyboardEvent) {
           <div v-if="seamActions(i).length" class="onetext-seam" :data-testid="`one-text-seam:${s.path}`">
             <button v-for="a in seamActions(i)" :key="a.label" type="button" :title="a.title" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
           </div>
-          <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="ctx.open(s.path, { in: openIn($event) })">↗</button>
+          <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="nav.open(s.path, { in: openIn($event) })">↗</button>
           <!-- Until its editor is made: its title, holding its place. The editor is drawn into the element below, which this view leaves alone. -->
           <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span class="onetext-waiting-note">{{ S.opening }}</span></div>
           <div :ref="(el) => target(s.path, el as Element | null)" class="onetext-mount" data-onetext :data-path="s.path" />

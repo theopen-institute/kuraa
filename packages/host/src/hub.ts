@@ -77,10 +77,12 @@ import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type HeldHere, type Offered } from './yourWorkspaces.js';
-import { readPerson, renamePerson } from './peers/person.js';
+import { personFile, readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
 import { readEveryKept } from './credentialed.js';
-import { useKeyStore } from './credentials.js';
+import { keyStorePrefix, useKeyStore } from './credentials.js';
+import { FIRST } from './devicePeople.js';
+import type { PeopleOnHub } from './deviceHub.js';
 import { letGoOfDevices } from './devices.js';
 import { errorBody } from './error-kinds.js';
 import { startLibgitThread } from './repositoryThreaded.js';
@@ -189,6 +191,18 @@ export interface HubOptions {
    * (HostOptions.seatDevices); let go of as the hub stops.
    */
   seatDevices?: { folder: string };
+  /**
+   * On a device that several people use (0402): whose hub this is (their folder; `FIRST` for the first person), the
+   * people kept there, and the switch to another, which the app's host makes by starting their hub in place of this
+   * one. Their credentials are named by their folder in the system's key store, the page keeps its storage by it, and
+   * their devices are let go of as the hub stops.
+   */
+  people?: PeopleOnHub;
+  /**
+   * Where the system's search keeps its record, and whose documents it holds (0402: the device's one record, so that
+   * the next person's hub takes the last one's out of the system's index). Default: beside the list, the first person's.
+   */
+  systemSearch?: { file: string; owner: string };
   /** false: no new workspace is made here (0170: a seat holds what its person is in, or joins by a link). */
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
@@ -372,6 +386,8 @@ export class Hub {
   private readonly tunnels = new Set<import('node:net').Socket>();
   /** Closing: no WebSocket passed through from now on. */
   private closing = false;
+  /** Its person's folder, on a device several people use (0402): their devices let go of as it stops. */
+  private readonly personDir: string | null;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
   /** Joins under way, by the id the app gave to ask how each is going. */
@@ -387,6 +403,7 @@ export class Hub {
     if (!o.root && !o.folder && !o.settings && !o.defaultRoot) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder)');
     this.rootDir = this.rootFor();
     this.registry = o.registry ?? join(this.rootDir, '.kuraa-workspaces.json');
+    this.personDir = o.people ? dirname(personFile()) : null;
     // An empty access code is what git sends with no password (kuraa:), and what a room could send: anyone would be let in.
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
@@ -401,7 +418,7 @@ export class Hub {
     this.platform = o.platform ?? NO_PLATFORM;
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = o.server ? null : this.platform.get('keyStore');
-    if (keyStore) useKeyStore(keyStore, (m) => this.log(m));
+    if (keyStore) useKeyStore(keyStore, (m) => this.log(m), keyStorePrefix(o.people?.folder ?? FIRST));
     this.notices = new Notices({
       platform: this.platform,
       you: async () => (this.you ? this.you.read() : null),
@@ -477,7 +494,8 @@ export class Hub {
   private startSearch(): void {
     const index = this.platform.get('searchIndex');
     if (!index || this.o.server || this.search) return;
-    this.search = new SystemSearch({ index, file: join(dirname(this.registry), '.kuraa-system-search.json'), log: (m) => this.log(m) });
+    const kept = this.o.systemSearch ?? { file: join(dirname(this.registry), '.kuraa-system-search.json'), owner: FIRST };
+    this.search = new SystemSearch({ index, ...kept, log: (m) => this.log(m) });
     let first = true;
     this.searchClock = paced(() => this.keepSearch(), () => {
       if (first) {
@@ -1749,7 +1767,10 @@ export class Hub {
       if (this.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res);
       // Components' client halves (0196, step 6), the same for every workspace.
       if (await serveComponentFile(this.o.hosts?.clients, req, res)) return;
-      serveStaticFrom(this.o.staticDir, req, res);
+      // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a seat's
+      // page does by the seat (0173). The first person's says nothing, and keeps it as before.
+      const folder = this.o.people?.folder;
+      serveStaticFrom(this.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
       if (!res.headersSent) send(res, status, errorBody(err));
@@ -1894,6 +1915,18 @@ export class Hub {
     if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving') this.mayOwn();
     // This device's name (0332): what it is called in every workspace, the owner's to give.
     if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
+    // The people on this device (0402): who is kept here, and switching to another, or signing out (folder null).
+    if (route === 'GET /hub/api/people' || route === 'POST /hub/api/people/switch') {
+      this.mayOwn();
+      const people = this.o.people;
+      if (!people) return send(res, 404, { error: 'This host is one person’s' });
+      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list() });
+      const { folder } = await readChecked(req, z.object({ folder: z.string().nullable() }, { error: 'Whose folder to switch to (folder), or null to sign out' }));
+      if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
+      // Answered first: the switch closes this hub, and the page waits for the next and loads again.
+      res.once('finish', () => void people.switchTo(folder).catch((e: Error) => this.log(`could not switch: ${e.message}`)));
+      return send(res, 202, { ok: true });
+    }
     if (route === 'GET /hub/api/saving') return send(res, 200, this.saveChoices());
     if (route === 'PUT /hub/api/saving') return send(res, 200, await this.setSaveChoices(await readChecked(req, z.unknown())));
     if (route === 'PUT /hub/api/device') return send(res, 200, await this.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name));
@@ -2162,8 +2195,10 @@ export class Hub {
     void Promise.all(saves).then(() => o.saved?.());
     await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
     this.hosts.clear();
-    // A seat's person's devices (0385): not heard or held open while nobody uses the seat.
+    // A seat's person's devices (0385): not heard or held open while nobody uses the seat. On a device several people
+    // use (0402), its person's, as another may be signed in next.
     if (this.o.seatDevices) letGoOfDevices(this.o.seatDevices.folder);
+    if (this.personDir) letGoOfDevices(this.personDir);
   }
 }
 

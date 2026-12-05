@@ -118,6 +118,26 @@ describe('the system search', () => {
     expect(calls.map((c) => c[0])).toEqual(['clear', 'put']);
   });
 
+  it('takes out the last person’s documents where another is signed in on the device (0402)', async () => {
+    const { i, file } = await search();
+    const w = workspace('w1', 'T', { 'a.md': { title: 'A', text: 'A', stamp: 'file:1' } });
+    // The first person's, as every record before 0402: no owner said.
+    await new SystemSearch({ index: i.service, file, log: () => undefined }).keep([w], ['w1']);
+    expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
+    expect(JSON.parse(await readFile(file, 'utf8')).owner).toBeUndefined();
+    // Another person's hub: what the system holds is not theirs, so it is cleared before theirs is given.
+    const theirs = workspace('w2', 'U', { 'b.md': { title: 'B', text: 'B', stamp: 'file:1' } });
+    await new SystemSearch({ index: i.service, file, owner: '0123456789abcdef', log: () => undefined }).keep([theirs], ['w2']);
+    expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
+    expect(JSON.parse(await readFile(file, 'utf8')).owner).toBe('0123456789abcdef');
+    // Theirs again: nothing changed, nothing given.
+    await new SystemSearch({ index: i.service, file, owner: '0123456789abcdef', log: () => undefined }).keep([theirs], ['w2']);
+    expect(i.take()).toEqual([]);
+    // The first person back: cleared, and theirs given again.
+    await new SystemSearch({ index: i.service, file, log: () => undefined }).keep([w], ['w1']);
+    expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
+  });
+
   it('is the host side only: a page is never given it', () => {
     const report = { searchIndex: 1, notify: 1, links: 1 };
     expect(reportFor('page', report)).toEqual({ notify: 1, links: 1 });

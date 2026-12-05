@@ -26,7 +26,7 @@ import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import pandocComponent from '@kuraa/render-pandoc';
 import backupComponent from '@kuraa/sync-git';
-import { appPlatform, DeviceBudget, DeviceMemory, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
+import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa/host';
 import { bench } from './bench.js';
 import { followMoved } from './folders.js';
 
@@ -140,7 +140,10 @@ async function main(): Promise<void> {
   mkdirSync(app, { recursive: true });
   // Your identity and its keys, and what the DHT and relays keep, in the app's folder (person.ts, dht.ts and relay.ts
   // read these): a phone's own, as a computer's are in ~/.kuraa, never among the workspaces the Files app shows.
-  env.KURAA_PERSON ??= join(app, 'person.json');
+  // The people kept on the phone (0402): the first one's identity in the app's folder, as before, each other's in a
+  // folder of their own beneath it; KURAA_PERSON is set to the signed-in person's as their hub starts. One given (the
+  // tests) is the only one.
+  const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'));
   env.KURAA_DHT_NODES ??= join(app, 'dht-nodes.json');
   env.KURAA_RELAY_KEY ??= join(app, 'relay.json');
   // What it says, to its log in the app's folder too: an app's worklet has no console anyone sees.
@@ -174,25 +177,31 @@ async function main(): Promise<void> {
     say(`port ${port} is taken: serving on another, where the page has kept nothing`);
     port = 0;
   }
-  const registry = join(app, 'host-workspaces.json');
-  followMoved(registry, join(app, 'folders.json'), { app, root }, say);
-  const settings = new SettingsStore(join(app, 'settings.json'), {
+  // Each person's list of workspaces (the first one's in the app's folder, each other's in theirs), followed wherever
+  // the app's folders moved, all before any hub reads one.
+  const registryOf = (data: string) => join(data, 'host-workspaces.json');
+  followMoved((people?.read().people ?? [{ folder: FIRST }]).map((p) => registryOf(DevicePeople.dataOf(app, p.folder))), join(app, 'folders.json'), { app, root }, say);
+  const flagged = {
     ...(env.KURAA_BOOTSTRAP ? { bootstrap: env.KURAA_BOOTSTRAP.split(',') } : {}),
     // No git program on a phone (KURAA_GIT=libgit2-alone): Settings shows the setting as given (0283).
     ...gitProgramFlag(),
-  });
-  const hub = await startHub({
-    registry,
-    defaultRoot: root,
-    settings,
+  };
+  // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer); the
+  // same for everyone on the phone, whose page then only loads again as they switch (0402).
+  const token = env.KURAA_HOST_TOKEN || randomBytes(18).toString('base64url');
+  const startFor = (person: PersonStart) => startHub({
+    registry: registryOf(person.data),
+    // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
+    defaultRoot: person.folder === FIRST ? root : join(root, person.label),
+    settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
+    ...(person.people ? { people: person.people, systemSearch: { file: join(app, '.kuraa-system-search.json'), owner: person.folder } } : {}),
     budget,
     memory,
     // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
     platform: fromApp.platform,
     host: '127.0.0.1',
     port,
-    // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer).
-    token: env.KURAA_HOST_TOKEN || randomBytes(18).toString('base64url'),
+    token,
     staticDir: env.KURAA_WEB_DIR,
     // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
     withoutComponents: true,
@@ -210,16 +219,30 @@ async function main(): Promise<void> {
     },
     log: say,
   });
+  // The signed-in person's hub (0402), one at a time, each on the port the first took, so the page only loads again.
+  const device = new DeviceHub({
+    people,
+    data: app,
+    start: async (person) => {
+      const h = await startFor(person);
+      port = Number(new URL(h.url).port) || port;
+      return h;
+    },
+    log: say,
+  });
+  const started = await device.ensure();
+  /** The hub running: none for a moment while someone switches. */
+  const hub = () => device.current;
   // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
   // (lastresort.ts); Bare would otherwise end the app at the first.
-  lastResort({ log: (m) => say(m), save: () => hub.hub.saveAll(), stop: () => void hub.close() });
+  lastResort({ log: (m) => say(m), save: async () => hub()?.hub.saveAll(), stop: () => void device.stop() });
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.
   bare?.on?.('suspend', () => {
     const started = Date.now();
     say('to the background: saving');
-    void hub.hub.suspend().then(
+    void (hub()?.hub.suspend() ?? Promise.resolve()).then(
       () => say(`suspended in ${Date.now() - started} ms`),
       (e: Error) => say(`could not suspend: ${e.message}`),
     ).finally(() => tell({ suspended: true }));
@@ -229,7 +252,7 @@ async function main(): Promise<void> {
   bare?.on?.('resume', () => {
     back++;
     say('back from the background');
-    void hub.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+    void hub()?.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
   // Woken in the background by the app, which the system gave a little time to sync (0327): every workspace's devices
   // reached, waited on until they and it have taken each other's work, then everything saved and let go of again, all
@@ -243,22 +266,24 @@ async function main(): Promise<void> {
     say(`woken to sync, for ${within} ms`);
     void (async () => {
       try {
-        const round = await hub.hub.round(within);
+        const h = hub();
+        if (!h) throw new Error('no one’s hub is running (someone is switching)');
+        const round = await h.hub.round(within);
         say(`synced: ${round.settled} of ${round.workspaces} workspaces in step, with ${round.met} devices, in ${round.ms} ms (the first device let in after ${round.metMs ?? '–'} ms; fetching or serving for ${round.busyMs} ms)`);
       } catch (e) {
         say(`could not sync: ${(e as Error).message}`);
       }
-      if (back === was) await hub.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`));
+      if (back === was) await hub()?.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`));
     })().finally(() => {
       rounding = false;
       tell({ round: true, back: back !== was });
     });
   });
-  tell({ url: hub.url, token: hub.token });
-  say(`serving ${hub.url}`);
+  tell({ url: started.url, token: started.token });
+  say(`serving ${started.url}`);
   // For a run outside an app (the tests): its access code on a line of its own. Never in an app, whose console goes to
   // the system log.
-  if (!ipc) console.log(`KURAA_READY ${hub.url} ${hub.token}`);
+  if (!ipc) console.log(`KURAA_READY ${started.url} ${started.token}`);
 }
 
 main().catch((e: Error) => {

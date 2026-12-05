@@ -35,6 +35,11 @@ interface Given {
 
 interface Record {
   version: number;
+  /**
+   * Whose documents the system's index holds, on a device several people use (0402): their folder. Absent: the first
+   * person's (`''`), as every record before.
+   */
+  owner?: string;
   workspaces: { [id: string]: Given };
 }
 
@@ -51,7 +56,7 @@ export function recordOf(text: string | null): Record | null {
   try {
     const o = JSON.parse(text) as Partial<Record>;
     if (o?.version !== RECORD_VERSION || !o.workspaces || typeof o.workspaces !== 'object') return null;
-    return { version: RECORD_VERSION, workspaces: o.workspaces };
+    return { version: RECORD_VERSION, ...(typeof o.owner === 'string' && o.owner ? { owner: o.owner } : {}), workspaces: o.workspaces };
   } catch {
     return null;
   }
@@ -99,6 +104,8 @@ export class SystemSearch {
       index: SearchIndexService;
       /** Where the record is kept. */
       file: string;
+      /** Whose hub this is, on a device several people use (0402): their folder; '' (or none) for the first person. */
+      owner?: string;
       log: (m: string) => void;
     },
   ) {}
@@ -108,11 +115,13 @@ export class SystemSearch {
     if (!this.loaded) {
       this.loaded = true;
       this.record = recordOf(await readFile(this.o.file, 'utf8').catch(() => null));
+      // Someone else's documents (0402: the last person signed in on this device): none of them left for this one.
+      if (this.record && (this.record.owner ?? '') !== (this.o.owner ?? '')) this.record = null;
     }
     if (!this.record) {
-      // Nothing known of what the system has of Kuraa's: none of it kept.
+      // Nothing known of what the system has of Kuraa's, or not this person's: none of it kept.
       await this.o.index.clear();
-      this.record = { version: RECORD_VERSION, workspaces: {} };
+      this.record = { version: RECORD_VERSION, ...(this.o.owner ? { owner: this.o.owner } : {}), workspaces: {} };
       await this.save();
     }
     return this.record;

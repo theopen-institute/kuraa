@@ -3,7 +3,8 @@
 // first by main.ts.
 //
 // Signed in to a server (0170), the server says in the page which seat this is, and whether it was
-// signed in to as a shared computer; anywhere else the storage is this computer's own person's.
+// signed in to as a shared computer; anywhere else the storage is this computer's own person's, by
+// their folder where the device keeps several people (0402).
 import { useBrowserStorage } from '@kuraa/feature-kit/storage';
 
 /** What the server says in the page of who is signed in (a tag it adds: no script of its own). */
@@ -30,7 +31,16 @@ export function signedInHere(): SignedIn | null {
   }
 }
 
+/**
+ * On a device several people use (0402), whose page this is: the folder of the person signed in, which its hub says in
+ * the page; '' for the device's first person, whose page says nothing and keeps its storage as before.
+ */
+export function personHere(): string {
+  const folder = document.querySelector<HTMLMetaElement>('meta[name="kuraa-person"]')?.content ?? '';
+  return /^[0-9a-f]{16}$/.test(folder) ? folder : '';
+}
+
 const who = signedInHere();
 const seat = typeof who?.seat === 'string' && /^[0-9a-f]{16}$/.test(who.seat) ? who.seat : '';
 // Signed in but with no seat said (a server from before): nothing kept, as no one's storage can be told apart.
-useBrowserStorage(who ? { scope: seat || 'unknown', shared: who.shared === true || !seat } : { scope: '', shared: false });
+useBrowserStorage(who ? { scope: seat || 'unknown', shared: who.shared === true || !seat } : { scope: personHere(), shared: false });

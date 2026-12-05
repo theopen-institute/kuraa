@@ -21,18 +21,27 @@ import { personFile } from './peers/person.js';
 let keyStore: KeyStoreService | null = null;
 /** Said where the store fails: the hub's log. */
 let storeLog: (m: string) => void = () => undefined;
+/** What the names of the person signed in begin with (0402): nothing for a device's first person, as before. */
+let storePrefix = '';
 
-/** Keep credentials in the system's key store from now on (null: in files). */
-export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void): void {
+/** What a person's credentials are named by in the key store, on a device several people use (0402): by their folder. */
+export const keyStorePrefix = (folder: string): string => (folder ? `people/${folder}/` : '');
+
+/** Keep credentials in the system's key store from now on (null: in files), named for the person signed in (`prefix`). */
+export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void, prefix = ''): void {
   keyStore = store;
   if (log) storeLog = log;
+  storePrefix = prefix;
 }
 
-/** A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts. */
+/**
+ * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
+ * on a device several people use, after their folder's (`people/<folder>/`), so that no one's is another's.
+ */
 export function keyStoreName(file: string): string {
   const base = file.replace(/\.json$/, '');
   const rel = relative(dirname(personFile()), base);
-  return (rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : base).split(/[\\/]/).join('/');
+  return storePrefix + (rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : base).split(/[\\/]/).join('/');
 }
 
 /** What is kept for a credential: it, whose account it reaches, and whether it came from the person's other computers. */

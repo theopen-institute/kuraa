@@ -6,8 +6,9 @@
 > (a browser's storage kept by person, forgotten on signing out) and [0386](0386-welcome-signs-you-in-from-another-device.md)
 > (signing in on a device from another device's words).
 
-**Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out; nothing
-built.** The server's seats are unchanged.
+**Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out. Step 1
+built (the device made for several people); signing out and in, and deleting your keys, to come.** The server's seats
+are unchanged.
 
 ## What there is today
 
@@ -106,34 +107,46 @@ synced while you are signed out, and they come back when you sign in. You can al
 
 ## The shape it takes
 
-- **Each person on a device a folder of their own**, as each seat has on a server: `~/.kuraa/people/<id>/` on a
-  computer, `<app>/people/<id>/` on a phone. It holds their identity, recovery and signing keys, `revoked.json`, their
-  settings' store (`you/`), their credentials and their list of workspaces. `personFile()` is read from it, and so is
-  every path made from the person's folder (credentials' names, `youDir`). The device's own things stay where they
-  are: `dht-nodes.json`, `relay.json`, `preferences.json`, the device's name (0332), the hub's address (0244).
-- **One person signed in at a time.** The app's host runs one hub, for the person signed in. Signing out closes it
-  as quitting does (every edit written and committed, 0131). The host then runs a hub with no one, as on the first
-  run, which shows *Who is using Kuraa?*, the welcome with the people kept here above *I use Kuraa on another device*
-  and *I am new to Kuraa*. Signing in starts a hub with that person's folder. Several people signed in at once, each
-  syncing in the background, is left for later: it would need keys usable while their person is away, which is
-  what signing out is for.
-- **Everything of the person's goes with them**, each to be checked off as it is built:
-  - credentials in the key store, named by person (`<id>/references/zotero`, service `Kuraa`), so two people's do not
-    collide;
-  - the page's storage, kept by the person's id as a seat's is (0173's `scope`), and forgotten on signing out;
-  - the person's entries in the system's search index (CoreSpotlight), removed on signing out, or another person at
-    the device would find their documents from the system's search;
-  - pending notifications, removed;
-  - the phone's push wake registrations (0400) and background rounds (0327), for the person signed in only;
-  - `kuraa:` links and Shortcuts, opened only in the signed-in person's workspaces. A link to anyone else's shows
-    *Who is using Kuraa?*.
-- **The workspaces folder becomes a person's setting on the device.** The first person keeps `~/Kuraa Workspaces`.
-  Others are offered `~/Kuraa Workspaces (<name>)`. On a phone, each person's workspaces are in `Documents/<name>/`.
-- **The existing person is moved in once**: `~/.kuraa/person.json` and what is beside it go to `people/<id>/`, the
-  app's list of workspaces with them. Phones are on TestFlight and computers are few (merit over compatibility): one
-  move as the host starts, no old layout kept.
-- **Not on servers or the command line.** A server's seats sign out already. A host given `KURAA_PERSON` (the command
-  line, `pnpm dev`, tests) is one person as now, and the page shows no sign-out there.
+- **Each person on a device a folder of their own**, as each seat has on a server. The first person's stays where one
+  person always was (`~/.kuraa` on a computer, the app's own folder on a phone), so that the command line and `pnpm
+  dev` find them as before and nothing is moved. Each person added since has `people/<folder>/` beside it, by a name of
+  its own (16 hex digits), never their identity's id, which signing in from another device replaces (0386).
+  `people.json` there lists them and says who is signed in. None yet: the first person alone, as on every device
+  before. A folder holds the person's identity, recovery and signing keys, `revoked.json`, their settings' store
+  (`you/`), their credentials and pairings: everything kept beside `personFile()`. The device's own things stay where
+  they are: `dht-nodes.json`, `relay.json`, the hub's address and access code (0244), the app's components and logs.
+- **Each person's own data in the app's data folder** likewise: their preferences (the workspaces folder, what runs,
+  the device's name as they gave it, 0332) and their list of workspaces, the first person's where they always were,
+  each other's in `people/<folder>/` there. Preferences are a person's and not the device's, as each person sets up
+  Kuraa on the device as on a device of their own, and one person's choices (a folder, R images, servers) are not
+  another's.
+- **One person signed in at a time.** The app's host runs one hub, for the person signed in, with `KURAA_PERSON` set
+  to their identity's file before it starts. Switching closes it as quitting does (every edit written and committed,
+  0131) and starts theirs on the same address and access code, so that the page need only load again. Signed out,
+  the hub is a folder's with no identity in it, as on a first run, which the welcome fills. Choosing someone kept
+  there lets that empty folder go. Several people signed in at once, each syncing in the background, is left for
+  later: it would need keys usable while their person is away.
+- **Everything of the person's goes with them:**
+  - credentials in the key store, named after the person's folder (`people/<folder>/references/zotero`, service
+    `Kuraa`), so that two people's do not collide; the first person's named as before;
+  - the page's storage, kept by the person's folder as a seat's is by the seat (0173's `scope`). The hub puts
+    `<meta name="kuraa-person">` in the page for anyone but the first person, whose page keeps its storage as before;
+  - the system's search (CoreSpotlight): one record for the device, saying whose documents the system holds. A hub
+    finding another person's clears the system's index before giving its own, so no one finds another's documents
+    from the system's search;
+  - the person's devices (reMarkable and others, 0385) let go of as their hub stops;
+  - pending notifications, removed on signing out. This needs a `clear` in the platform's `notify` (the app's side on
+    each system), and so comes with step 2, when someone can sign out;
+  - push wake (0400) and background rounds (0327): a round syncs the signed-in person's hub alone. The wake relay
+    holds the phone's one push token for everyone's workspaces, so a push for someone signed out wakes the phone for
+    nothing. Telling their devices to stop is step 2's, with signing out;
+  - `kuraa:` links and Shortcuts open in the signed-in person's workspaces, where one not on their list is said not to
+    be here, as now.
+- **New workspaces by person.** The first person's go where they always did. Each other's go in a folder by their
+  name: `~/Kuraa Workspaces (<name>)` beside the first person's on a computer, `Documents/<name>/` on a phone (named
+  by their folder until their identity is made: the welcome, step 2, sets it).
+- **Not on servers, the command line or tests.** A server's seats sign out already. A host given `KURAA_PERSON` (the
+  command line, `pnpm dev`, tests, `pnpm try`) is one person, and the hub has no people routes there.
 - **Where it is, and what it asks:** see *Decided*, below.
 
 ## Recommended, before the decision
@@ -193,10 +206,37 @@ and *I am new to Kuraa* (0386).
 
 ### Steps
 
-1. **The device made for several people:** folders by person, the one-hub switch, the existing person moved in
-   once, and everything of the person's kept by person (credentials' names, the page's storage scope, Spotlight
-   entries, notifications, push wake, `kuraa:` links). On its own it changes nothing a person sees.
-2. **Signing out and in (A):** the dialog with *Remove my workspaces*, *Who is using Kuraa?*, workspaces moved out of
-   Documents on an iPhone while their person is signed out.
+1. **The device made for several people:** folders by person, the one-hub switch, and everything of the person's
+   kept by person (credentials' names, the page's storage scope, Spotlight entries, their devices). On its own it
+   changes nothing a person sees. *Built* (below).
+2. **Signing out and in (A):** the dialog with *Remove my workspaces*, *Who is using Kuraa?* (the welcome naming its
+   new person's workspaces folder), workspaces moved out of Documents on an iPhone while their person is signed out,
+   notifications cleared (`notify.clear`), and the signed-out person's devices told to stop waking the phone.
 3. **Delete my keys (C):** the warnings, the recovery key check, the signing key revoked, and signing in again by 0386
    with the copies kept here used again.
+
+## Built: step 1
+
+- **`DevicePeople`** (`packages/host/src/devicePeople.ts`): `people.json` read and written, the first person always
+  among the people (`FIRST`, `''`), each other's folder `people/<16 hex>/`; `signOut()` signs in as a folder with no
+  identity in it (one kept empty, else a new one), `signIn(folder)` lets go of the empty one left, and the app's data
+  folder for it; `list()` reads each one's name and identity's id.
+- **`DeviceHub`** (`deviceHub.ts`): the app's one hub, started for whoever is signed in (`KURAA_PERSON` set first),
+  switched by closing it and starting theirs; one switch at a time. Without people (`KURAA_PERSON` given), the one
+  person's hub as before.
+- **The hub** (`HubOptions.people`, `systemSearch`): `GET /hub/api/people` (who is kept, who is signed in) and `POST
+  /hub/api/people/switch` (`{ folder }`, or `null` to sign out), the owner's routes, answered 202 before the hub
+  closes; the person's credentials named by their folder in the key store (`keyStorePrefix`); the page given
+  `<meta name="kuraa-person">` (`serveStaticFrom`'s `head`, index.html never kept by the browser); the system search's
+  record by owner (`SystemSearch`'s `owner`: another's cleared first); the person's devices let go of as it closes.
+- **The page** (`apps/web/src/scope.ts`, `personHere`): its storage kept by the person's folder where the tag says one.
+- **The desktop app** (`apps/tauri/src/host.ts`): `~/.kuraa/people.json` and the app's data folder; each person's
+  preferences, list and workspaces folder; the computer's one system search record.
+- **The phone** (`packages/host-bare/src/phone.ts`): `people.json` in the app's folder; each person's settings, list,
+  and `Documents/<name>/`; one access code for the run, so that a switch only loads the page again; every person's
+  list followed where the app's folders moved (`followMoved`).
+- **Tests**: `devicePeople.test.ts` (the people kept, signing out and in, a record not sound, real hubs switched on
+  one address with the page saying whose), `systemSearch.test.ts` (another person's documents cleared), and
+  `keyStore.test.ts` (names by folder).
+- **Untried by hand**: nothing in the app reaches the switch yet (step 2's *Who is using Kuraa?* and *Sign out…* do).
+

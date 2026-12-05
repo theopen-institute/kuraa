@@ -6,7 +6,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { KeyStoreService } from '@kuraa/feature-kit/platform';
-import { keyStoreName, plainKeeper, useKeyStore } from '../src/credentials.js';
+import { keyStoreName, keyStorePrefix, plainKeeper, useKeyStore } from '../src/credentials.js';
 
 let dir = '';
 const was = process.env.KURAA_PERSON;
@@ -44,6 +44,14 @@ describe('the key store', () => {
   it('names a credential by its path from the person folder', () => {
     expect(keyStoreName(join(dir, 'voices', 'elevenlabs.json'))).toBe('voices/elevenlabs');
     expect(keyStoreName('/elsewhere/seat/online/github.com.json')).toBe('/elsewhere/seat/online/github.com');
+  });
+
+  it('names a credential after its person’s folder on a device several people use (0402)', () => {
+    useKeyStore(store().s, undefined, keyStorePrefix('0123456789abcdef'));
+    expect(keyStoreName(join(dir, 'voices', 'elevenlabs.json'))).toBe('people/0123456789abcdef/voices/elevenlabs');
+    // The first person's, as before.
+    useKeyStore(store().s, undefined, keyStorePrefix(''));
+    expect(keyStoreName(join(dir, 'voices', 'elevenlabs.json'))).toBe('voices/elevenlabs');
   });
 
   it('keeps the credential in the store and the rest in its file, and takes it out with it', async () => {

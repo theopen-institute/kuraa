@@ -4,9 +4,9 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 /**
  * The app's folders moved since it last started (iOS gives an app a new container, its files carried over, when it is
  * updated or installed again): the workspaces in the list that were in the old ones taken where they are now, before
- * the hub reads the list. Where the folders were is kept beside the list (`folders`).
+ * the hub reads the list: each person's list on the phone (0402). Where the folders were is kept beside them (`folders`).
  */
-export function followMoved(registry: string, folders: string, now: { app: string; root: string }, say: (m: string) => void): void {
+export function followMoved(registries: string[], folders: string, now: { app: string; root: string }, say: (m: string) => void): void {
   let was: { app?: unknown; root?: unknown } = {};
   try {
     was = JSON.parse(readFileSync(folders, 'utf8')) as typeof was;
@@ -16,7 +16,8 @@ export function followMoved(registry: string, folders: string, now: { app: strin
   const moves = (['root', 'app'] as const)
     .filter((k) => typeof was[k] === 'string' && was[k] !== now[k])
     .map((k) => [was[k] as string, now[k]] as const);
-  if (moves.length && existsSync(registry)) {
+  for (const registry of moves.length ? registries : []) {
+    if (!existsSync(registry)) continue;
     try {
       const list = JSON.parse(readFileSync(registry, 'utf8')) as { dir?: unknown }[];
       let moved = 0;

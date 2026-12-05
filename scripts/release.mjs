@@ -30,6 +30,9 @@
 //   pnpm release 0.2.0 --dry-run             say what would be done, and do nothing
 //   pnpm release 0.2.0 --untested            whatever passed on the commit (a flaky browser test, say)
 //
+// A release starts by pushing main here to origin as it is (--candidate, or the first run with no candidate): GitHub runs
+// the Release workflow as origin's main has it. Only forward: where origin's main has commits main here lacks, it stops.
+//
 // Each run deletes the candidate branches on origin that its main has already: done with (0228, 0237, 0272).
 //
 // Nothing is done in a working tree but the candidate's: the release commit is made from the tested commit's tree,
@@ -165,6 +168,25 @@ if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) fail(`${tag} is a 
 const branch = `candidate/${tag}`;
 const where = join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), '.claude/worktrees', `candidate-${tag}`);
 const pushedCandidate = sha(`refs/remotes/origin/${branch}`);
+
+// A release starts by pushing main here to origin, as it is (the owner, 2026-12-05): chats merge into main here and do
+// not push, so origin's main is only as new as the last release. The Release workflow is started by Check's run on a
+// candidate (workflow_run), and GitHub runs it as origin's main has it: release.yml as main had it a release ago (0.23.2's
+// iOS job lacked a step main had added). The candidate is where the release is tested and fixed; main is pushed, not
+// tested for it. Started with --candidate, or with no candidate made yet; only forward (main here has origin's).
+if (candidating || !pushedCandidate) {
+  const here = sha('refs/heads/main');
+  const there = sha('refs/remotes/origin/main');
+  if (here && here !== there) {
+    if (there && !ok('merge-base', '--is-ancestor', there, here)) fail(`origin's main has commits main here lacks: bring them into main first (git pull, in the main checkout), then run this again`);
+    const n = there ? git('rev-list', '--count', `${there}..${here}`) : 'all its';
+    if (dry) console.log(`release: would push main (${n} commits) to origin, as a release starts`);
+    else if (ok('push', '--quiet', 'origin', `${here}:refs/heads/main`)) {
+      ok('fetch', '--quiet', 'origin', 'main');
+      console.log(`release: pushed main (${n} commits) to origin, as a release starts`);
+    } else fail(`could not push main to origin (git says why, above): push it, then run this again`);
+  }
+}
 
 // The commit to release: of origin's main, so it is main's history, pushed, and tested there; or of a candidate
 // branch pushed to origin: a commit of main, perhaps with a fix on top, tested as it is.

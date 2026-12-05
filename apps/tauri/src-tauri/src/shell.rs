@@ -32,6 +32,10 @@ pub struct Shell {
     pub saved: AtomicBool,
     /// Quit Now: the app stops waiting for the host.
     cut: AtomicBool,
+    /// The host has stopped as the app quits: it goes now, its window not to be shown again (0412).
+    gone: AtomicBool,
+    /// Each workspace's step as the app quits, in the order they were first heard of (0412): the closing page's list.
+    closing: Mutex<Vec<Value>>,
     /// Tests run the app out of sight (KURAA_HIDDEN_WINDOWS=1).
     pub hidden: bool,
     /// Whether the code running has shown it works, this start (0145).
@@ -188,6 +192,8 @@ impl Shell {
             quitting: AtomicBool::new(false),
             saved: AtomicBool::new(false),
             cut: AtomicBool::new(false),
+            gone: AtomicBool::new(false),
+            closing: Mutex::new(Vec::new()),
             hidden,
             trial: crate::code::Trial::new(std::time::Instant::now()),
             state: Mutex::new(State { zoom: ZOOM_ACTUAL, ..State::default() }),
@@ -507,7 +513,22 @@ impl Shell {
             return;
         }
         // The page first, while the host still listens: what the client had still to send goes. Not waited for long.
-        if Self::window(app).is_some() {
+        if let Some(w) = Self::window(app) {
+            // The Dock's (taskbar's) icon says it is busy too, until the app has gone (0412).
+            let _ = w.set_progress_bar(ProgressBarState { status: Some(ProgressBarStatus::Indeterminate), progress: None });
+            // Kept in the menu bar, its window hidden: nothing would show the app is still at work. Shown, should
+            // stopping take more than a moment (most quits are over by then).
+            if !self.hidden && !w.is_visible().unwrap_or(true) {
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(1500));
+                    let shell = app.state::<Shared>().inner().clone();
+                    if !shell.gone.load(Ordering::SeqCst) {
+                        eprintln!("[tauri] closing: taking a while, the window shown");
+                        crate::tray::show_window(&app);
+                    }
+                });
+            }
             eprintln!("[tauri] closing: the closing page shown");
             self.show(app, app_url(if restart { "closing.html?restart=1" } else { "closing.html" }), None);
             eprintln!("[tauri] closing: the closing page asked for");
@@ -518,12 +539,37 @@ impl Shell {
             log(app, format!("[tauri] {}: the window says so while every workspace is saved", if restart { "restarting" } else { "closing" }));
         }
         self.stop_host();
+        self.gone.store(true, Ordering::SeqCst);
     }
 
     /// Everything saved, as the app quits (the host says so): the closing page offers Quit Now.
     pub fn closing_saved(&self, app: &AppHandle) {
         self.saved.store(true, Ordering::SeqCst);
         self.emit(app, "closing-saved", Value::Null);
+    }
+
+    /// A workspace's step as the app quits (0412: `{ workspace, name, phase, online, devices }`): kept, in place of its
+    /// last, and the whole list told to the closing page.
+    pub fn closing_step(&self, app: &AppHandle, step: &Value) {
+        let mut step = step.clone();
+        if let Some(o) = step.as_object_mut() {
+            o.remove("event");
+        }
+        let list = {
+            let mut list = self.closing.lock().unwrap();
+            let id = step.get("workspace").cloned();
+            match list.iter_mut().find(|s| s.get("workspace") == id.as_ref()) {
+                Some(s) => *s = step,
+                None => list.push(step),
+            }
+            Value::Array(list.clone())
+        };
+        self.emit(app, "closing-steps", list);
+    }
+
+    /// Each workspace's step so far, as the app quits (0412).
+    pub fn closing_steps(&self) -> Value {
+        Value::Array(self.closing.lock().unwrap().clone())
     }
 
     /// Quit Now (the closing page's, or asked to quit again): the app stops waiting for the host, once everything is saved; never sooner.

@@ -27,7 +27,7 @@ pub struct Host {
 }
 
 impl Host {
-    /// Start it. `on_event` hears what it says unasked (`ready`, `newer`); `on_call`, what it asks of the app's
+    /// Start it. `on_event` hears what it says unasked (`ready`, `newer`), with the whole message; `on_call`, what it asks of the app's
     /// platform (`{ call, service, method, args }`, answered by `answer`); `on_exit`, that it is gone, and how (its
     /// exit code or signal, or that it closed its output while still running), for the log.
     pub fn spawn(
@@ -35,7 +35,7 @@ impl Host {
         script: &Path,
         args: &[String],
         env: &[(&str, String)],
-        on_event: impl Fn(&str) + Send + 'static,
+        on_event: impl Fn(&str, &Value) + Send + 'static,
         on_call: impl Fn(Value) + Send + 'static,
         on_exit: impl FnOnce(String) + Send + 'static,
     ) -> std::io::Result<Arc<Host>> {
@@ -75,7 +75,7 @@ impl Host {
                 if v.get("call").is_some_and(Value::is_u64) {
                     on_call(v);
                 } else if let Some(event) = v.get("event").and_then(Value::as_str) {
-                    on_event(event);
+                    on_event(event, &v);
                 } else if let Some(id) = v.get("id").and_then(Value::as_u64) {
                     if let Some(tx) = reader.waiting.lock().unwrap().remove(&id) {
                         let r = match v.get("error").and_then(Value::as_str) {

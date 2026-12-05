@@ -140,13 +140,18 @@ const OWN_ONLY = new Set(['pick', 'notify', 'links']);
 const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || !OWN_ONLY.has(service)));
 definePlatform(report);
 
-// The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, and Quit Now.
+// The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, each workspace's
+// step meanwhile (0412), and Quit Now.
 if (isAppPage) {
   Object.defineProperty(window, 'kuraaClosing', {
     value: Object.freeze({
       onSaved: (show: () => void) => {
         listen('closing-saved', () => show());
         void invoke<boolean>('closing_saved').then((saved) => saved && show(), () => undefined);
+      },
+      onSteps: (show: (steps: unknown[]) => void) => {
+        listen('closing-steps', (steps) => Array.isArray(steps) && show(steps));
+        void invoke<unknown[]>('closing_steps').then((steps) => steps.length > 0 && show(steps), () => undefined);
       },
       quitNow: () => void invoke('quit_now').catch(() => undefined),
     }),

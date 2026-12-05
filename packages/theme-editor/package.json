@@ -12,7 +12,7 @@
       "features": ["theme-editor"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.16"
     }
   },
   "exports": {

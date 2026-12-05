@@ -83,6 +83,7 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * and `onBudget` (`Budget`), and the host's halves' (`FeatureContext`, `PersonContext`), with `roundDue` for a round on
  * a clock. 4.14: what the system's notifications tell the person (0391), `FeatureContext.notice` (`Notice`, `NoticeKind`).
  * 4.15: memory short on the device (0401), `FeatureContext.onMemoryLow` and `PersonContext.onMemoryLow` (`MemoryLevel`).
+ * 4.16: a theme an editor made, forgotten when it is back where it started (0406), `ThemeEditorContext.forget`.
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

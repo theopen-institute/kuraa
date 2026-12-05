@@ -3,11 +3,11 @@
 // context: the theme to start from and the fonts it brings, the page shown in a theme as it is made, and a theme kept
 // as one of the person's own with its fonts (checked again here, as any theme is) and chosen. Left, or Settings
 // closed, the page shows the theme chosen. The editor saves as the theme changes (0405), as it is left too: a save
-// may come as it is disposed, and is kept still.
+// may come as it is disposed, and is kept still. A theme it made, forgotten when it is back where it started (0409).
 import { onMounted, onUnmounted, useTemplateRef } from 'vue';
 import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { Theme } from '@kuraa/feature-kit/theme';
-import { fontsOf, previewTheme, saveOwnTheme, type EditStart } from './theme.js';
+import { chooseTheme, chosenTheme, fontsOf, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
 
 const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();
 const emit = defineEmits<{ done: [] }>();
@@ -16,6 +16,8 @@ const el = useTemplateRef<HTMLElement>('el');
 let dispose: (() => void) | null = null;
 /** The person's own theme being edited: the one it started from, or once kept, the one kept (so it is not kept twice). */
 let own = props.start.own;
+/** The theme chosen as the editor opened: chosen again if a theme it made is forgotten (0409). */
+const before = chosenTheme();
 /** A theme as plain data, whatever it came as (the chooser's is reactive, which structuredClone refuses). */
 const copy = (theme: Theme): Theme => JSON.parse(JSON.stringify(theme)) as Theme;
 /** The fonts `own` has kept, as the editor was given them or last saved them: not written again while the same (0405). */
@@ -40,6 +42,15 @@ onMounted(() => {
       own = r.id;
       keptFonts = fonts;
       return { id: r.id };
+    },
+    forget: () => {
+      // Only a theme made here: one it started from stays, whatever it is changed back to.
+      if (props.start.own || !own) return Promise.resolve();
+      removeOwnTheme(own);
+      own = null;
+      keptFonts = null;
+      chooseTheme(before);
+      return Promise.resolve();
     },
     done: () => emit('done'),
   };

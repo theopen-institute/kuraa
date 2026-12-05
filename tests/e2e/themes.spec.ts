@@ -226,6 +226,33 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await theme.getByTestId('theme-edit').click();
     await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);
+
+    // A copy made, then reverted (0409): forgotten, the theme chosen before chosen again, as if nothing had changed.
+    await choice.selectOption({ label: 'Sepia' });
+    await theme.getByTestId('theme-edit-copy').click();
+    await editor.getByTestId('theme-editor-hex-accent').fill('#336699');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(2);
+    await editor.getByTestId('theme-editor-revert').click();
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Your changes are saved as you make them, as one of your themes in this browser.');
+    await page.getByTestId('subpanel-back').click();
+    await expect(choice.locator('option:checked')).toHaveText('Sepia');
+    await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);
+    // New theme…, changed and undone back to where it started: forgotten too, even left at once.
+    await theme.getByTestId('theme-new').click();
+    await editor.getByTestId('theme-editor-name').fill('Passing');
+    await expect(editor.getByTestId('theme-editor-hex-accent')).toBeVisible();
+    await editor.getByTestId('theme-editor-range-doc-text').fill('22');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await expect(choice.locator('option', { hasText: 'Passing' })).toHaveCount(1);
+    // Undone step by step (the name and the size may be one step or two, as close together as they came).
+    const undo = editor.getByTestId('theme-editor-undo');
+    while (await undo.isEnabled()) await undo.click();
+    await expect(editor.getByTestId('theme-editor-revert')).toBeDisabled();
+    await page.getByTestId('subpanel-back').click();
+    await expect(choice.locator('option', { hasText: 'Passing' })).toHaveCount(0);
+    await expect(choice.locator('option:checked')).toHaveText('Sepia');
+    await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
   } finally {
     await hub.close();
   }
@@ -531,10 +558,11 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     await page.getByTestId('theme-new').click();
     await page.getByTestId('theme-editor-range-doc-leading').fill('2');
     await expect.poll(() => token(page, '--doc-leading')).toBe('2');
-    // Reverted: the style's again.
+    // Reverted: the style's again, and the theme it made forgotten (0409).
     await page.getByTestId('theme-editor-revert').click();
     await page.getByTestId('subpanel-back').click();
     await expect.poll(() => token(page, '--doc-leading')).toBe('1.35');
+    await expect(page.getByTestId('theme-choice').locator('option', { hasText: '(yours)' })).toHaveCount(0);
 
     // Kept in this browser: there at once as the page opens.
     await page.reload();

@@ -91,19 +91,21 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
   const now = ownThemes();
   browserStorage().local.set(OWN_KEY, JSON.stringify(now.some((t) => t.id === id) ? now.map((t) => (t.id === id ? saved : t)) : [...now, saved]));
   chooseTheme({ from: 'own', id, theme });
-  for (const fn of savedListeners) fn();
   return saved;
 }
 
-const savedListeners = new Set<() => void>();
+const changeListeners = new Set<() => void>();
 /**
- * Told each time a theme of one's own is kept and chosen: the theme chooser, drawn again as the theme editor is left
- * while its last save is under way (0405), shows what it kept.
+ * Told each time a theme is chosen, or one of one's own removed: the theme chooser, drawn again as the theme editor is
+ * left while its last save is under way (0405), or a theme it made forgotten (0409), shows what is so now.
  */
-export function onOwnThemeSaved(fn: () => void): () => void {
-  savedListeners.add(fn);
-  return () => savedListeners.delete(fn);
+export function onThemesChanged(fn: () => void): () => void {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
 }
+const told = () => {
+  for (const fn of changeListeners) fn();
+};
 
 /** The largest theme file taken: a .zip with its fonts, or its JSON. */
 const MOST_FILE = FONT_FILE_LIMITS.total + 1_000_000;
@@ -152,6 +154,7 @@ export function removeOwnTheme(id: string): void {
   void forgetOwnFonts(id).catch(() => undefined);
   const chosen = chosenTheme();
   if (chosen?.from === 'own' && chosen.id === id) chooseTheme(null);
+  told();
 }
 
 /** The theme chosen in this browser, or null for the app's own. */
@@ -166,6 +169,7 @@ export function chooseTheme(choice: ThemeChoice | null): void {
   if (choice) browserStorage().local.set(CHOSEN_KEY, JSON.stringify(choice));
   else browserStorage().local.remove(CHOSEN_KEY);
   applyTheme(choice);
+  told();
 }
 
 // ── Fonts a theme brings (0212, step 3): loaded from their bytes, under the app's own name for each

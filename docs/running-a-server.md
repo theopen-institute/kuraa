@@ -1,7 +1,7 @@
 # Running a server
 
 For whoever runs a Kuraa server for a team: what it holds, who can read it, how to look after it, and
-what to do when something goes wrong. How to install one is in the [README](../README.md) (*A server
+what to do when something goes wrong. How to install one is in the wiki's [Servers](wiki/Servers.md) page (*A server
 in your workspaces*); why it works as it does is in decisions
 [0099](decisions/0099-servers.md), [0110](decisions/0110-the-owner-reads-everything.md),
 [0112](decisions/0112-server-hardening.md) and [0121](decisions/0121-server-review.md).
@@ -27,8 +27,8 @@ To keep it that way:
 - **The release key reads everything as well.** A server that updates itself runs whatever is signed
   with the release key; with every space on it, that key is trusted with everything. If that is too
   much, install its service with `--no-auto-update` and update it yourself (`kuraa-host update`), or
-  build releases with a key of your own (`KURAA_UPDATES`, `SERVER_SIGNING_KEY`: see the README's
-  *Releases*).
+  build releases with a key of your own (`KURAA_UPDATES`, `SERVER_SIGNING_KEY`: see the wiki's
+  [Releasing](wiki/Releasing.md)).
 
 The workspaces' owners hold everything too, on their own computers (0110): their laptops want an
 encrypted disk as much as the server does.

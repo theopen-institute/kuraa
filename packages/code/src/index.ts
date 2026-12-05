@@ -33,6 +33,7 @@ export const codeFeature = defineHost({
       forget: (ids) => runs.forget(ids),
       changed: (path, added, removed) => runs.changed(path, added, removed),
       log: (m) => ctx.log(m),
+      serial: ctx.serial(),
       ...outputTimings,
     });
     const stops = [

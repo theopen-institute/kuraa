@@ -13,7 +13,6 @@
 // What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
 // step and the notebook's text then, each character with its id) is beside the person's pairings (`devices/links/`:
 // the `devices` service's `kept`), never in the workspace.
-import { roundDue } from '@kuraa/feature-kit';
 import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
 import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
 import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa/run-kit';
@@ -345,24 +344,29 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DevicesService |
   // Kept in step while the host runs: a moment after a device says it changed (`nudge`, by whoever listens to the
   // devices), and every two minutes (less often after rounds that failed: NOTEBOOK_REST). Only on a host that is the person's own: on any other, their pairing is not
   // reached. Each round first tells whoever asked (`onRound`): the devices are listened to as they are first seen.
+  // The rounds are the host's (ctx.every, 0417 §4): at their resting pace while the device saves its battery, and none
+  // offline (0389); on the clock, none while they rest after failing (0287), though news of a change still starts one.
   const rounds = new Set<() => void>();
-  /** When the last round began. */
-  let lastRound = 0;
-  const keep = () => {
-    lastRound = Date.now();
-    for (const fn of rounds) fn();
-    void sync().catch((e: Error) => ctx.log(`could not keep linked notebooks in step: ${e.message}`));
-  };
-  let soon: ReturnType<typeof setTimeout> | null = null;
-  const nudge = () => {
-    if (soon) return;
-    soon = setTimeout(() => {
-      soon = null;
-      keep();
-    }, 2000);
-    soon.unref?.();
-  };
   const here = !!devices();
+  /** Whether the round coming was asked for by news of a change, not by the clock. */
+  let news = false;
+  const round = here
+    ? ctx.every({
+        ms: NOTEBOOK_SYNC_MS,
+        first: 5000,
+        due: async () => {
+          const asked = news;
+          news = false;
+          if (!asked && Date.now() < restUntil) return;
+          for (const fn of rounds) fn();
+          await sync().catch((e: Error) => ctx.log(`could not keep linked notebooks in step: ${e.message}`));
+        },
+      })
+    : null;
+  const nudge = () => {
+    news = true;
+    round?.nudge();
+  };
   // A linked notebook's document committed (typed in here: 0252, step 5): kept in step a moment after.
   const offCommit = here
     ? ctx.on('commit', async ({ paths }) => {
@@ -371,16 +375,8 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DevicesService |
         if (docs.some((d) => paths.includes(d.path))) nudge();
       })
     : null;
-  // The clock's rounds: none while they rest (0287); at their resting pace while the device saves its battery, and
-  // none offline (0389).
-  const timer = here ? setInterval(() => Date.now() >= restUntil && roundDue(ctx.budget(), lastRound) && keep(), NOTEBOOK_SYNC_MS) : null;
-  timer?.unref?.();
-  const first = here ? setTimeout(keep, 5000) : null;
-  first?.unref?.();
   const stop = () => {
-    if (timer) clearInterval(timer);
-    if (first) clearTimeout(first);
-    if (soon) clearTimeout(soon);
+    round?.stop();
     offCommit?.();
   };
 

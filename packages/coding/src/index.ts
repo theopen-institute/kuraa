@@ -106,12 +106,7 @@ export const codingFeature = defineHost({
   contributes: [contributeOpened(PROPERTIES, properties)],
   workspace(ctx) {
     // The codebook's changes, one at a time: each reads what the last wrote.
-    let queue: Promise<unknown> = Promise.resolve();
-    const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
-      const next = queue.then(fn, fn);
-      queue = next.catch(() => undefined);
-      return next;
-    };
+    const inTurn = ctx.serial();
     const where = () => codebookAt(ctx);
     const codebook = async () => readCodebook(await ctx.read(await where()));
     /** The codebook to change: null (refused, never overwritten) where its file is not a codebook as it stands. */

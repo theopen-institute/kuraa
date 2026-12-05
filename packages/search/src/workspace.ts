@@ -175,10 +175,13 @@ export class WorkspaceIndex {
   /** Changed since it was last kept. */
   private unkept = false;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
-  private queue: Promise<unknown> = Promise.resolve();
+  /** Its changes to the index, one at a time (the part's queue, 0417 §4). */
+  private readonly serial: <T>(fn: () => Promise<T>) => Promise<T>;
   private closed = false;
 
-  constructor(private readonly ctx: WorkspaceContext) {}
+  constructor(private readonly ctx: WorkspaceContext) {
+    this.serial = ctx.serial();
+  }
 
   /** A room opened a document here. */
   opened(path: string): void {
@@ -490,11 +493,6 @@ export class WorkspaceIndex {
     return out;
   }
 
-  private serial<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(fn, fn);
-    this.queue = run.catch(() => undefined);
-    return run;
-  }
 
   /** The index brought up to date with the files, and open documents with their rooms. */
   private async update(): Promise<void> {

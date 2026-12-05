@@ -86,12 +86,7 @@ export const annotationsFeature = defineHost({
   contributes: [contribute(COMMIT_LINE, { line: ({ before, after }) => describePages(before, after) })],
   workspace(ctx) {
     // Changes, one at a time: each reads what the last wrote.
-    let queue: Promise<unknown> = Promise.resolve();
-    const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
-      const next = queue.then(fn, fn);
-      queue = next.catch(() => undefined);
-      return next;
-    };
+    const inTurn = ctx.serial();
     return {
       // A person's annotations on an import, sent back to the document it is from (0415, step 3).
       contributes: [contribute(SEND_BACK, { send: (o) => sentBack(o) })],

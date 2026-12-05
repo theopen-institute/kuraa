@@ -15,6 +15,8 @@ import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, Sha
 import type { Json } from '@kuraa/feature-kit/host';
 import { DATA, DeviceData, dataRefspec, fetchedFrom, type DeviceDataDeps, type LiveFrame } from '../src/peers/deviceData.js';
 import { repositoryAt } from '../src/repositoryAt.js';
+import { partScheduler } from '../src/scheduler.js';
+import { SPEND } from '@kuraa/feature-kit';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
@@ -95,6 +97,7 @@ async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial
       },
       changed: (path, added, removed) => d.changes.push({ path, added, removed }),
       log: () => undefined,
+      serial: partScheduler(() => SPEND, () => undefined).serial(),
       publishMs: 60_000,
       ...opts.out,
     });

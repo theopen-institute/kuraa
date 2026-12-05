@@ -11,7 +11,7 @@ let own: FeatureClientContext | null = null;
 const save = (file: PlatformFile): Promise<void> => own?.platform('save')?.save(file) ?? Promise.resolve();
 /** Files chosen with the system's picker (a font's). */
 const pick = (o: { accept?: string[]; multiple?: boolean }): Promise<PickedFile[]> => own?.platform('pick')?.files(o) ?? Promise.resolve([]);
-/** A folder's files (a folder of fonts, 0404), where the device chooses folders; absent where it cannot. */
+/** A folder's files (a folder of fonts, 0407), where the device chooses folders; absent where it cannot. */
 const folderPick = (): (() => Promise<PickedFile[]>) | undefined => {
   const service = own?.platform('pick');
   return service?.folderFiles ? () => service.folderFiles!() : undefined;

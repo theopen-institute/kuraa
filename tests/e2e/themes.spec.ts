@@ -293,7 +293,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     const serif = editor.getByTestId('theme-editor-face-serif');
     const offered = (f: string) => editor.getByTestId(`theme-editor-face-${f}`).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
     // As it starts, the app's own: Plex Mono. Every face for a document's text; only the monospaced for its code, only
-    // the sans serifs for the app's own words; and another, by name (0404). The list itself shown only for that.
+    // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
     await expect(serif).toHaveValue('mono');
     expect(await offered('serif')).toHaveLength(12);
     expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', '']);
@@ -482,7 +482,7 @@ const FONTS = fileURLToPath(new URL('../../packages/client/src/fonts', import.me
 /** The faces by a family the page has loaded, each with the characters it is used for. */
 const rangesOf = (page: Page, family: string) => page.evaluate((f) => [...document.fonts].filter((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded').map((x) => x.unicodeRange), family);
 
-test('fonts added several at once, dropped, or a folder’s (0404): by family, as the fonts say, a variable font’s static weights left out, a face in pieces each drawn for its own', async ({ page }) => {
+test('fonts added several at once, dropped, or a folder’s (0407): by family, as the fonts say, a variable font’s static weights left out, a face in pieces each drawn for its own', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);

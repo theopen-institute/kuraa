@@ -1746,7 +1746,7 @@ export interface ThemeEditorContext {
  */
 export const FILE_DRAG = 'kuraa-path';
 
-// ── What was dropped from the computer (0209, 0297, 0301; in the kit since 0404, for any component taking files):
+// ── What was dropped from the computer (0209, 0297, 0301; in the kit since 0407, for any component taking files):
 // files on their own, and folders walked to their files, each with its path in the folder dropped (the folder's name
 // first). Hidden files and folders (a name starting with a dot: .DS_Store, .git) are left out, as the computer's own
 // file manager leaves them unshown. A dropped item says whether it is a folder only while the drop is going on

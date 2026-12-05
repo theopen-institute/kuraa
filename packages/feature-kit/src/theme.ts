@@ -17,7 +17,7 @@
  * of `doc-width`, which is still read. 1.5 (0274, step 7): `marks`, a document's Markdown marks shown around what they
  * make in the rich view. 1.6 (0274, step 8): `fontFiles` TrueType or OpenType too (`.ttf`, `.otf`), as a browser loads
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
- * 1.7 (0404): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
+ * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
  * by script, as Fontsource gives them) are each used for their own.
  */
 export const THEME_API_VERSION = 1;
@@ -240,7 +240,7 @@ function luminance(hex: string): number {
   const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1);
   const [r, g, b] = [0, 2, 4].map((i) => {
     const c = parseInt(h.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    return c <= 0.04075 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }

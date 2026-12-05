@@ -111,7 +111,7 @@ describe('font files (0212, theme 1.2)', () => {
     expect(themeProblem({ label: 'X', fonts: { serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'fonts/Literata.woff2' }] })).toBeNull();
   });
 
-  it('take a font file’s characters as CSS has them (0404, theme 1.7), within a theme’s limit', () => {
+  it('take a font file’s characters as CSS has them (0407, theme 1.7), within a theme’s limit', () => {
     const one = (unicodeRange: unknown) => themeProblem({ label: 'X', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'l.woff2', unicodeRange } as never] });
     expect(one('U+0-FF, U+131, U+152-153, U+10FFFF')).toBeNull();
     expect(one(Array.from({ length: 200 }, (_, i) => `U+${(i * 2).toString(16).toUpperCase()}`).join(', '))).toBeNull();

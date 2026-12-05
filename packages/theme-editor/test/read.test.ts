@@ -1,4 +1,4 @@
-// What a font file says of itself (0404): read from real fonts, WOFF2 and TrueType, static and variable.
+// What a font file says of itself (0407): read from real fonts, WOFF2 and TrueType, static and variable.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

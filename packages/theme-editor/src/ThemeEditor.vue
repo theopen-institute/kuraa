@@ -69,12 +69,12 @@ function setFont(f: ThemeFont, v: string) {
 }
 
 // ── Kuraa's own faces (0274, step 8), offered beside each font: the app's own words in a sans serif, a document's
-// text in any, its code in a monospaced one; and the fonts the theme brings (0404), for a document's alone. Chosen,
+// text in any, its code in a monospaced one; and the fonts the theme brings (0407), for a document's alone. Chosen,
 // the font's list is the face's; a font it brings put first in it, before the rest. "Another, by name…" shows the
 // list itself, to write; it is shown, too, wherever the list is none of these.
 const KINDS: Record<ThemeFont, FaceKind[]> = { font: ['sans'], serif: ['mono', 'serif', 'sans'], title: ['mono', 'serif', 'sans'], mono: ['mono'] };
 const facesOf = (kind: FaceKind) => BUNDLED_FACES.filter((x) => x.kind === kind);
-/** The fonts the theme brings, by family (0404). */
+/** The fonts the theme brings, by family (0407). */
 const families = computed(() => familiesOf(draft.fontFiles));
 const familyNames = computed(() => families.value.map((x) => x.family));
 const BROUGHT = 'brought:';
@@ -104,7 +104,7 @@ function chooseFace(f: ThemeFont, id: string) {
   if (face) setFont(f, face.stack);
 }
 
-// ── Fonts it brings (0212, step 3; 0404): files, several at once, a folder's, or dropped; for a document's text,
+// ── Fonts it brings (0212, step 3; 0407): files, several at once, a folder's, or dropped; for a document's text,
 // title or code, never the app's own. Each read for what it says of itself (read.ts), checked as the core checks
 // them; a family new to the theme chosen at once for a document's text, or its code where it is monospaced.
 const fontProblems = ref<string[]>([]);
@@ -375,7 +375,7 @@ function saveToFile() {
         </div>
         <span class="te-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
       </div>
-      <!-- Fonts it brings (0212, step 3; 0404): by family, once, for any of a document's fonts; added from files, a
+      <!-- Fonts it brings (0212, step 3; 0407): by family, once, for any of a document's fonts; added from files, a
            folder, or dropped here. -->
       <div
         class="te-brought"

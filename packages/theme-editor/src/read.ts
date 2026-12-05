@@ -1,4 +1,4 @@
-// What a font file says of itself (0404): its family, weight, style and characters, read from the font, WOFF2 too, by
+// What a font file says of itself (0407): its family, weight, style and characters, read from the font, WOFF2 too, by
 // fontkit (pdf-lib's, as the reMarkable component has it), loaded only when fonts are added. Null where it cannot be
 // read; the editor then reads its file's name, as it did before.
 import { familyOf, weightOf, type FontFacts } from './model.js';

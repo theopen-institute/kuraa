@@ -70,7 +70,7 @@ describe('the theme editor', () => {
     }
   });
 
-  it('puts a family it brings first in a document’s fonts, in place of the brought ones it began with (0404)', () => {
+  it('puts a family it brings first in a document’s fonts, in place of the brought ones it began with (0407)', () => {
     expect(withBroughtFirst("'Iowan Old Style', serif", 'Literata', ['Literata'])).toBe("Literata, 'Iowan Old Style', serif");
     expect(withBroughtFirst('serif', 'Fira Code', ['Fira Code'])).toBe("'Fira Code', serif");
     expect(withBroughtFirst("'Fira Code', monospace", 'Fira Code', ['Fira Code'])).toBe("'Fira Code', monospace");
@@ -82,7 +82,7 @@ describe('the theme editor', () => {
     expect(themeOf(draft).fontFiles).toEqual([{ family: 'Literata', file: 'fonts/l.woff2', unicodeRange: 'U+0-FF' }]);
   });
 
-  it('reads a font’s family, weight and characters as its file says them (0404)', () => {
+  it('reads a font’s family, weight and characters as its file says them (0407)', () => {
     // The typographic family first; else the family, its maker's weight and style words taken off its end.
     expect(familyOf('Source Sans Pro Light', 'Source Sans Pro')).toBe('Source Sans Pro');
     expect(familyOf('Atkinson Hyperlegible Mono ExtraLight', null)).toBe('Atkinson Hyperlegible Mono');
@@ -112,7 +112,7 @@ describe('the theme editor', () => {
     expect(['._a.ttf', 'OFL.txt', 'a.ttc', 'a.woff'].some(isFontName)).toBe(false);
   });
 
-  it('leaves out the static fonts a variable font chosen with them covers (0404)', () => {
+  it('leaves out the static fonts a variable font chosen with them covers (0407)', () => {
     const font = (path: string, family: string, o: Partial<FontFacts> = {}) => ({ name: path.split('/').pop()!, path, facts: { family, weight: '400', style: 'normal' as const, variable: false, fixed: false, codePoints: [], ...o } });
     // Google Fonts' folder: the variable fonts, and static/ again, each optical size a family of its own.
     const roman = font('Literata/Literata-VariableFont_opsz,wght.ttf', 'Literata', { variable: true, weight: '200 900' });
@@ -128,7 +128,7 @@ describe('the theme editor', () => {
     expect(fontsToAdd([...statics, unread])).toEqual({ add: [...statics, unread], covered: [] });
   });
 
-  it('shows the fonts it brings by family, each style once, and finds a face split into files (0404)', () => {
+  it('shows the fonts it brings by family, each style once, and finds a face split into files (0407)', () => {
     const files = [
       { family: 'iA Writer Mono', file: 'fonts/a.woff2', style: 'italic' as const },
       { family: 'iA Writer Mono', file: 'fonts/b.woff2' },

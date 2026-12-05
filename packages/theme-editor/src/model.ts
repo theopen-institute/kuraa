@@ -96,7 +96,7 @@ export function fontFileOf(name: string, taken: readonly string[]): FontFile {
   return { family, file, weight, ...(/italic|oblique/i.test(stylePart) ? { style: 'italic' as const } : {}) };
 }
 
-// ── Fonts as their files say they are (0404): read by the editor (read.ts) from the font itself, its name table, its
+// ── Fonts as their files say they are (0407): read by the editor (read.ts) from the font itself, its name table, its
 // weight and its characters, not guessed from its file's name, which says too little where it is named as a font
 // service names its pieces (`ia-writer-mono-latin-400-italic.woff2`). The name is the fallback where a file says
 // nothing readable.

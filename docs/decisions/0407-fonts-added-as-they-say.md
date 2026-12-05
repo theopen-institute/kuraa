@@ -1,4 +1,4 @@
-# 0404 · Fonts added several at once, from folders, as they say they are
+# 0407 · Fonts added several at once, from folders, as they say they are
 
 > Adds to [0212](0212-theming.md) step 3 (fonts a theme brings) and [0274](0274-typography-for-writing.md)
 > step 8 (fonts of one's own, TTF and OTF); moves 0297's dropped-folder walk into the feature kit.

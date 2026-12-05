@@ -4,7 +4,7 @@ import { withComponents } from './component-packages.js';
 import { localUrl } from './http.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 
-export { Host, DEFAULT_TIMINGS, type CloseOptions, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
+export { Host, DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './errors.js';
 export { gitVersion, useGit } from './git.js';
 export { gitInUse, gitProgramFlag, gitWarning, repositoryAt, useGitProgram } from './repositoryAt.js';

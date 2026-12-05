@@ -347,6 +347,9 @@ class CodeView implements NodeView {
     b.className = `chunk-button ${className}`;
     b.textContent = label;
     b.title = title;
+    // Focus stays where it is: a drawn block's header, shown while its code has focus, is not hidden under the press
+    // (WebKit gives a pressed button no focus, so the code would lose it to nothing).
+    b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', (e) => {
       e.preventDefault();
       onClick();

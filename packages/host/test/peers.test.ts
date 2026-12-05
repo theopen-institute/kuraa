@@ -12,6 +12,7 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { rmarkdown } from '@kuraa/format-rmarkdown';
 import { standardTypes } from '@kuraa/formats';
 import { mergeLines, type DocumentType, type FormatType } from '@kuraa/kernel';
 import { searchFeature } from '@kuraa/search';
@@ -49,6 +50,8 @@ import { manifestOf } from './manifest-of.js';
 /** A 1×1 PNG: an image to add (0109). */
 const PIXEL = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
 const NOTES = '---\ntitle: Field notes\n---\n\n# Day one\n\nThe tide was out.\n\nWe counted crabs.\n\n# Day two\n\nIt rained.\n';
+/** An R Markdown document with a chunk of code (`{echo count}`): what a device runs for another is a chunk its type can run (0368). */
+const counts = (code: string) => `# Counts\n\n\`\`\`{echo count}\n${code}\n\`\`\`\n`;
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#d33' };
 const BO = { name: 'Bo', email: 'bo@example.org', color: '#33d' };
@@ -188,9 +191,10 @@ const api = (h: RunningHost, path: string, init: RequestInit = {}) =>
 /** The room each client was given. */
 const roomOf = new WeakMap<HeadlessClient, string>();
 
-async function connect(h: RunningHost, user = ADA): Promise<HeadlessClient> {
-  const { room } = (await (await api(h, '/api/rooms?path=notes.md')).json()) as { room: string };
-  const c = connectHeadless({ url: h.url.replace(/^http/, 'ws') + '/collab', room, token: h.token, user, schema: pandocMarkdown.schema });
+async function connect(h: RunningHost, user = ADA, path = 'notes.md'): Promise<HeadlessClient> {
+  const { room } = (await (await api(h, `/api/rooms?path=${encodeURIComponent(path)}`)).json()) as { room: string };
+  const schema = path.endsWith('.Rmd') ? rmarkdown.schema : pandocMarkdown.schema;
+  const c = connectHeadless({ url: h.url.replace(/^http/, 'ws') + '/collab', room, token: h.token, user, schema });
   clients.push(c);
   roomOf.set(c, room);
   await c.ready;
@@ -539,7 +543,7 @@ describe('run outputs between devices (0058)', () => {
   const ENVS = join(import.meta.dirname, 'fixtures/environments');
   // Runs are shared by the code component (0319), with search as every device here has it.
   const SHARING = [searchFeature, codeFeature];
-  const runsOn = async (h: RunningHost) => ((await (await api(h, '/api/runs?path=notes.md')).json()) as { runs: RunRecord[] }).runs;
+  const runsOn = async (h: RunningHost, path = 'notes.md') => ((await (await api(h, `/api/runs?path=${encodeURIComponent(path)}`)).json()) as { runs: RunRecord[] }).runs;
 
   it('show a chunk run on one device on the other, outside the branches, and clear it on both from either', async () => {
     const { a, b, dirA, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, features: SHARING }, { features: SHARING });
@@ -624,18 +628,18 @@ describe('run outputs between devices (0058)', () => {
     hosts.splice(hosts.indexOf(a), 1);
     await until(async () => !(await b.host.peers!.status()).devices.find((d) => d.key === adaKey)?.online, 15_000, 'Ada’s device offline');
     // Bo runs a chunk: it waits on his device, shown as waiting for Ada's.
-    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\nshrimps\n\`\`\`\n`);
-    await connect(b, BO);
-    const res = await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'shrimps', chunk: { label: 'count', index: 0, codeHash: hashText('shrimps') }, by: BO }) });
+    writeFileSync(join(dirB, 'counts.Rmd'), counts('shrimps'));
+    await connect(b, BO, 'counts.Rmd');
+    const res = await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'counts.Rmd', engine: 'echo', code: 'shrimps', chunk: { label: 'count', index: 0, codeHash: hashText('shrimps') }, by: BO }) });
     expect(res.status).toBe(202);
     const waiting = (await res.json()) as RunRecord;
     expect(waiting).toMatchObject({ state: 'queued', waiting: true, device: expect.any(String), by: { name: 'Bo' } });
-    const pending = async () => ((await (await api(b, '/api/runs?path=notes.md')).json()) as { pending: RunRecord[] }).pending;
+    const pending = async () => ((await (await api(b, '/api/runs?path=counts.Rmd')).json()) as { pending: RunRecord[] }).pending;
     expect((await pending()).map((r) => r.id)).toContain(waiting.id);
     // Ada's device back: the run is sent, run there under the same id, and shown on Bo's as done.
     await start(dirA, RUNS);
-    await until(async () => (await runsOn(b)).some((r) => r.id === waiting.id && r.state === 'done'), 40_000, 'the run that waited done');
-    expect((await runsOn(b)).find((r) => r.id === waiting.id)!.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo shrimps') });
+    await until(async () => (await runsOn(b, 'counts.Rmd')).some((r) => r.id === waiting.id && r.state === 'done'), 40_000, 'the run that waited done');
+    expect((await runsOn(b, 'counts.Rmd')).find((r) => r.id === waiting.id)!.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo shrimps') });
     expect((await pending()).some((r) => r.id === waiting.id && r.waiting)).toBe(false);
   });
 
@@ -644,21 +648,22 @@ describe('run outputs between devices (0058)', () => {
     const adaKey = (await a.host.peers!.status()).device.key;
     // Bo's device hears that Ada's would run echo for it.
     await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
-    const ask = (code: string) => api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code, chunk: { label: 'count', index: 0, codeHash: hashText(code) }, by: BO }) });
+    const ask = (code: string) => api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'counts.Rmd', engine: 'echo', code, chunk: { label: 'count', index: 0, codeHash: hashText(code) }, by: BO }) });
+    // The chunk written on Bo's device, the document open there (a run is asked from an open document, whose edits are
+    // committed before it is asked).
+    writeFileSync(join(dirB, 'counts.Rmd'), counts('crabs'));
+    await connect(b, BO, 'counts.Rmd');
     // Code the document does not have: not run there, saying why.
     const refused = await ask('rm -rf ~');
     expect(refused.status).toBe(403);
     expect(await refused.text()).toMatch(/does not have that code/);
-    // The chunk written on Bo's device, the document open there (a run is asked from an open document, whose edits are
-    // committed before it is asked): asked, run on Ada's, and shown on Bo's as Ada's device's run, by Bo.
-    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\ncrabs\n\`\`\`\n`);
-    await connect(b, BO);
+    // Its chunk: asked, run on Ada's, and shown on Bo's as Ada's device's run, by Bo.
     const res = await ask('crabs');
     expect(res.status).toBe(202);
     const record = (await res.json()) as RunRecord;
     expect(record).toMatchObject({ device: expect.any(String), by: { name: 'Bo' }, chunk: { label: 'count' } });
-    await until(async () => (await runsOn(b)).some((r) => r.id === record.id && r.state === 'done'), 20_000, 'the run done, on Bo’s device');
-    const shown = (await runsOn(b)).find((r) => r.id === record.id)!;
+    await until(async () => (await runsOn(b, 'counts.Rmd')).some((r) => r.id === record.id && r.state === 'done'), 20_000, 'the run done, on Bo’s device');
+    const shown = (await runsOn(b, 'counts.Rmd')).find((r) => r.id === record.id)!;
     expect(shown.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo crabs') });
     expect(shown.device).toBeTruthy();
   });
@@ -669,18 +674,18 @@ describe('run outputs between devices (0058)', () => {
     const { a, b, dirB } = await pair(both('members'), both('nobody'));
     const adaKey = (await a.host.peers!.status()).device.key;
     await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online) && (await b.host.peers!.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offers heard');
-    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\ncrabs\n\`\`\`\n`);
-    await connect(b, BO);
-    const ask = async () => (await (await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: BO }) })).json()) as RunRecord;
+    writeFileSync(join(dirB, 'counts.Rmd'), counts('crabs'));
+    await connect(b, BO, 'counts.Rmd');
+    const ask = async () => (await (await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'counts.Rmd', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: BO }) })).json()) as RunRecord;
     // Spending: run here, as ever.
     const here = await ask();
-    await until(async () => (await runsOn(b)).some((r) => r.id === here.id && r.state === 'done'), 20_000, 'the run here done');
+    await until(async () => (await runsOn(b, 'counts.Rmd')).some((r) => r.id === here.id && r.state === 'done'), 20_000, 'the run here done');
     // Saving battery: Ada's device, which offers to, asked first.
     b.host.budget.setChoices({ saveBattery: 'always', saveData: 'system' });
     const there = await ask();
     expect(there.device).toBeTruthy();
     expect(there.device).not.toBe(here.device);
-    await until(async () => (await runsOn(b)).some((r) => r.id === there.id && r.state === 'done'), 20_000, 'the run there done');
+    await until(async () => (await runsOn(b, 'counts.Rmd')).some((r) => r.id === there.id && r.state === 'done'), 20_000, 'the run there done');
     // And a render, which Bo's device could make itself, made on Ada's.
     expect((await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO }) })).status).toBe(202);
     type State = { state: string; message: string; format: string };

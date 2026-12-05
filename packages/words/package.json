@@ -10,9 +10,14 @@
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
+    "runtimes": [
+      "node",
+      "bare"
+    ],
     "brings": {
-      "features": ["words"]
+      "features": [
+        "words"
+      ]
     },
     "requires": {
       "kuraa.host": "5.0",
@@ -37,5 +42,8 @@
     "prosemirror-model": "^1.25.13",
     "vue": "^3.5.45",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@kuraa/component-fakes": "workspace:*"
   }
 }

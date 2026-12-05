@@ -1,7 +1,8 @@
 // The inspector (0210): which sections it shows and in what order, and its host half making notes files.
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa/kernel';
-import { callRoute, type WorkspaceContext } from '@kuraa/feature-kit/host';
+import { callRoute } from '@kuraa/feature-kit/host';
+import { fakeHostContext } from '@kuraa/component-fakes';
 import { notesOf, PROJECT_NOTES, type InspectorSection } from '../src/contract.js';
 import { inspectorFeature } from '../src/index.js';
 import { MAKE_NOTES, NOTES } from '../src/routes.js';
@@ -53,28 +54,14 @@ describe('the inspector’s sections', () => {
 describe('the inspector’s host half', () => {
   const md = {} as DocumentType;
   const start = async (files: Record<string, string>) => {
-    const w = new Map(Object.entries(files));
-    const made: { path: string; message: string; by: unknown }[] = [];
-    const ctx = {
-      list: async () => [...w.keys()],
-      typeOf: (p: string) => (p.endsWith('.md') ? md : undefined),
-      belongsTo: (p: string) => (/\.files\//.test(p) ? p.slice(0, p.indexOf('.files/')) : null),
-      read: async (p: string) => w.get(p) ?? null,
-      create: async (fs: { path: string; text?: string }[], o: { message: string; by?: unknown }) => {
-        for (const f of fs) {
-          w.set(f.path, f.text ?? '');
-          made.push({ path: f.path, message: o.message, by: o.by });
-        }
-        return { created: fs.map((f) => f.path), skipped: [] };
-      },
-    } as unknown as WorkspaceContext;
+    const ctx = fakeHostContext({ feature: inspectorFeature, files, typeOf: (p) => (p.endsWith('.md') ? md : undefined) });
     const routes = inspectorFeature.workspace!(ctx)!.routes!;
     const person = { name: 'Ana', email: 'ana@example.org', color: '#d33' };
     const ask = (document?: string) => callRoute(routes, NOTES, { query: document === undefined ? {} : { document }, person });
     const make = (document?: string) => callRoute(routes, MAKE_NOTES, { body: document === undefined ? {} : { document }, person });
     /** The status a route failed with. */
     const failed = (p: Promise<unknown>) => p.then(() => 0, (e: { status: number }) => e.status);
-    return { w, made, ask, make, failed };
+    return { w: ctx.files, made: ctx.commits, ask, make, failed };
   };
 
   it('makes a document’s notes, empty, once, credited to whoever asked; then says they are there', async () => {
@@ -83,7 +70,7 @@ describe('the inspector’s host half', () => {
     expect(await make('a.md')).toEqual({ path: 'a.md.files/notes.md', made: true });
     expect(w.get('a.md.files/notes.md')).toBe('');
     expect(await make('a.md')).toEqual({ path: 'a.md.files/notes.md', made: false });
-    expect(made).toEqual([{ path: 'a.md.files/notes.md', message: 'Notes for a.md', by: { name: 'Ana', email: 'ana@example.org', color: '#d33' } }]);
+    expect(made).toEqual([{ paths: ['a.md.files/notes.md'], message: 'Notes for a.md', by: { name: 'Ana', email: 'ana@example.org', color: '#d33' } }]);
     expect(await ask('a.md')).toEqual({ path: 'a.md.files/notes.md', there: true });
   });
 

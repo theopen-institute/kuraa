@@ -18,5 +18,5 @@ const load: HostHalfLoader = (file, fresh) => {
 
 /** Components' host halves loaded by Bare's loader, where this runs under Bare; under Node, by Node's (as it was). */
 export function useBareHostHalves(): void {
-  if (underBare()) setHostHalfLoader(load);
+  if (underBare()) setHostHalfLoader(load, 'bare');
 }

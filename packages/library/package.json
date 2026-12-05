@@ -7,9 +7,13 @@
     "id": "library",
     "label": "Library",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.13"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["library"]
+    },
+    "requires": {
+      "kuraa.feature": "4.13"
     }
   },
   "exports": {

@@ -132,7 +132,15 @@ export interface ComponentInfo {
   funding: string | null;
   from: 'flag' | 'folder';
   path: string;
-  brings: ('feature' | 'format' | 'theme' | 'style' | 'run' | 'client')[];
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'run' | 'block' | 'client')[];
+  /** Its manifest's points (0403), each `major.minor`. */
+  requires: { [point: string]: string };
+  uses: { [point: string]: string };
+  provides: { [point: string]: string };
+  /** What it may do, apart from points. */
+  may: string[];
+  /** Where its host half runs; null where it has none. */
+  runtimes: ('node' | 'bare')[] | null;
   problem: string | null;
   removed?: boolean;
 }

@@ -7,9 +7,13 @@
     "id": "read-aloud",
     "label": "Read aloud",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["read-aloud"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
     }
   },
   "exports": {

@@ -8,13 +8,18 @@
       "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$",
       "description": "Its id: its publisher's, a dot, and its own (acme.cloud)."
     },
+    "label": {
+      "description": "What people call it, up to 60 characters.",
+      "type": "string",
+      "maxLength": 60
+    },
     "host": {
       "description": "Its module for the host, relative to the package (./dist/host.js).",
       "type": "string",
       "minLength": 1
     },
-    "client": {
-      "description": "Its module for the page, relative to the package (./dist/client.js).",
+    "page": {
+      "description": "Its module for the page, relative to the package (./dist/page.js).",
       "type": "string",
       "minLength": 1
     },
@@ -37,35 +42,170 @@
         "minLength": 1
       }
     },
-    "label": {
-      "description": "What people call it, up to 60 characters.",
-      "type": "string",
-      "maxLength": 60
+    "runtimes": {
+      "description": "Where its host half can run: \"node\" (computers and servers), \"bare\" (phones). Unsaid, Node alone.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "node",
+          "bare"
+        ]
+      }
     },
-    "contracts": {
-      "description": "The contracts it was written for, each as major.minor: { \"feature\": \"4.3\" }.",
+    "brings": {
+      "description": "What its code brings, by kind, each a list of ids: { \"features\": [\"acme.cloud\"] }.",
+      "type": "object",
+      "properties": {
+        "features": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "formats": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "engines": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "environments": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "tools": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "renderers": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "syncs": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "references": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "devices": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "voices": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "formatServices": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        },
+        "blocks": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "requires": {
+      "description": "Points it is nothing without, each major.minor: off where one is missing or too old.",
       "type": "object",
       "propertyNames": {
-        "enum": [
-          "feature",
-          "run",
-          "run.code",
-          "run.syncs",
-          "run.references",
-          "run.devices",
-          "run.voices",
-          "run.formats",
-          "format",
-          "block",
-          "theme",
-          "style",
-          "language",
-          "platform"
-        ]
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z][a-zA-Z0-9-]*)+$"
       },
       "additionalProperties": {
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
+      },
+      "examples": [
+        {
+          "kuraa.feature": "4.15"
+        }
+      ]
+    },
+    "uses": {
+      "description": "Points it uses where they are there, each major.minor: still on where one is missing.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z][a-zA-Z0-9-]*)+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(\\d+)\\.(\\d+)$"
+      }
+    },
+    "provides": {
+      "description": "Its own points (extension points and services), each major.minor.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z][a-zA-Z0-9-]*)+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(\\d+)\\.(\\d+)$"
+      }
+    },
+    "may": {
+      "description": "What it may do to the workspace and the world, apart from points.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "workspace.edit"
+        ]
       }
     }
   },
@@ -81,7 +221,7 @@
     },
     {
       "required": [
-        "client"
+        "page"
       ]
     },
     {
@@ -99,5 +239,19 @@
         "languages"
       ]
     }
-  ]
+  ],
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "client"
+        ]
+      },
+      {
+        "required": [
+          "contracts"
+        ]
+      }
+    ]
+  }
 }

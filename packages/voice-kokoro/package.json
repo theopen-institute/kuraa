@@ -6,9 +6,12 @@
   "kuraa": {
     "id": "voice-kokoro",
     "host": "./src/index.ts",
-    "contracts": {
-      "run": "4.0",
-      "run.voices": "1.0"
+    "runtimes": ["node"],
+    "brings": {
+      "voices": ["kokoro", "kokoro-languages"]
+    },
+    "requires": {
+      "kuraa.run.voices": "1.0"
     }
   },
   "exports": {

@@ -6,9 +6,13 @@
   "kuraa": {
     "id": "links",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["links"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
     }
   },
   "exports": {

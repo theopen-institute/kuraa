@@ -88,7 +88,7 @@ describe('a component made outside the repository, with the published kit (0196)
       problems: [],
       features: [['example.hello', true]],
       hello: { hello: 'from the host' },
-      clients: [{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.host': '5.0', 'kuraa.feature': '4.3' } }],
+      clients: [{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'shell.menus': '1.0' } }],
     });
   });
 });

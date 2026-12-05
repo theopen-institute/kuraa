@@ -1,7 +1,8 @@
 # A Kuraa component
 
 The start of a component of your own: a feature that says hello, with a command and a line in a document's ⋯ menu
-(its page half, `src/client.ts`), and a route on the host (its host part, `src/host.ts`). How components work, and
+(its page part, `src/client.ts`), and a typed route on the host (its host part, `src/host.ts`, the route's shape in
+`src/routes.ts`). How components work, and
 why, is [decision 0196](../../docs/decisions/0196-components-from-elsewhere.md).
 
 ## Making it yours
@@ -26,7 +27,7 @@ A component's manifest says what it is before anything of it runs:
   "page": "./dist/client.js",
   "runtimes": ["node", "bare"],
   "brings": { "features": ["acme.wordcount"] },
-  "requires": { "kuraa.host": "5.0", "kuraa.feature": "4.3" }
+  "requires": { "kuraa.host": "5.0", "kuraa.page": "5.0", "shell.menus": "1.0" }
 }
 ```
 
@@ -38,7 +39,7 @@ runs: `node` (computers and servers), and
 brings, by kind (`features`, `formats`, `engines`, `environments`, `tools`, `renderers`, `syncs`, `references`,
 `devices`, `voices`, `formatServices`, `blocks`) and id: a host loads it only where its host half gives all of that and
 nothing more. `requires` names each point it is nothing without, `major.minor` (`kuraa.host` for a feature's host
-part, `kuraa.feature` for its page half, `kuraa.format` for a format, `kuraa.run.code` for an engine, …): the minor is
+part, `kuraa.page` for its page part, each shell's or editor's point it contributes to (`shell.menus`), `kuraa.format` for a format, `kuraa.run.code` for an engine, …): the minor is
 the newest whose additions (`@since`) it
 uses, and a host older than that refuses it. `uses` names points it uses where they are there (another component's
 `files.rows`, a device's `platform.save`), `provides` its own, `may` what it may do (`workspace.edit`). Its
@@ -55,7 +56,8 @@ in, a module of Kuraa's that is not shared too.
 
 The page allows a client half no Web Workers, no frames and no WebAssembly (its Content-Security-Policy: `worker-src
 'none'`, `frame-src 'none'`, no `'wasm-unsafe-eval'`), kept for sandboxed kinds of component later (0196): do such work
-in the host half, and ask it with `request`.
+in the host half, and ask it through a typed route (`ctx.route(HELLO)`, the route defined once with `defineRoute`
+and a schema, as `src/routes.ts` does).
 
 ## Testing
 
@@ -89,8 +91,8 @@ What a component should do, so that people can trust it and it keeps working as 
 - **Say when you go on the network**, in your description and where it happens. A component that sends a
   document anywhere says so before it does.
 - **Keep what you make in your own files** (your companions, the names you declare), never in someone's document.
-- **Answer at once.** A host part's `workspace()` returns its part for the workspace, not a promise; a page half's
-  `activate` returns how to undo it.
+- **Answer at once.** A host part's `workspace()` returns its part for the workspace, not a promise; a page part's
+  function returns its contributions, and its `close` undoes what it started.
 - **Be quiet when off.** Turned off, a feature is closed: nothing of it runs, nothing it listened to is told.
 - **Version honestly.** A change a component built for your last version could break on is a new major version of
   your package, as Kuraa's contracts are versioned.

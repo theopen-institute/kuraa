@@ -187,7 +187,7 @@ said of a document not imported, or of one whose workspace is not on the device)
   message saying where from (*… , from ‹workspace›*). While the document is open there its companions are its room's
   to write, so it is sent again half a minute later. What was last sent of each file is kept in memory, so an
   unchanged one is not read there again; after a restart each is compared once.
-- **The contract.** Feature 4.20: `FeatureSession.sendBack(o: SendBack)`, asked of the component whose companion the
+- **The contract.** Feature 4.21: `FeatureSession.sendBack(o: SendBack)`, asked of the component whose companion the
   file is, in the workspace the document is in; the annotations component (`sentBack` in its format) makes the file.
 - **The banner** over an import says, on hovering, that your comments go to the document in ‹workspace› too (or, where
   this device does not hold it, from a device of yours that does), and that codings stay here.

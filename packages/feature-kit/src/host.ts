@@ -693,7 +693,7 @@ export interface FeatureSession {
    * leave that as it is. `mine`, their file beside the import (null: gone); `there`, their file beside the document
    * there now (null: none); `from`, the key of the workspace the import is in, for what was sent from it before (to
    * take away what is no longer in `mine`); `document`, the document's name there, as a file beside it names it.
-   * Asked of the feature whose companion it is, in the workspace the document is in; quick, and never throwing. @since 4.20
+   * Asked of the feature whose companion it is, in the workspace the document is in; quick, and never throwing. @since 4.21
    */
   sendBack?(o: SendBack): string | null | undefined;
   /**
@@ -737,7 +737,7 @@ export interface OutsideLinks {
   takeOver?(path: string, by: Person | null): Promise<boolean>;
 }
 
-/** A person's own file beside an import, to go back to the document it was imported from (0415, step 3). @since 4.20 */
+/** A person's own file beside an import, to go back to the document it was imported from (0415, step 3). @since 4.21 */
 export interface SendBack {
   /** Whose file it is (their identity ID). */
   person: string;

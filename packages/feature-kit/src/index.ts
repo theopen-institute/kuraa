@@ -87,7 +87,7 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
  * `FeatureStatus.points` (`FeaturePoints`). 4.18: a theme an editor made, forgotten when it is back where it started
  * (0409), `ThemeEditorContext.forget`. 4.19: documents of other workspaces imported for a link (0415),
- * `FeatureClientContext.elsewhere` (`Elsewhere`), and a link's `pinned` state (`OutsideLinkView.state`). 4.20: a
+ * `FeatureClientContext.elsewhere` (`Elsewhere`), and a link's `pinned` state (`OutsideLinkView.state`). 4.21: a
  * person's own files beside an import sent back to the document it is from (0415, step 3), `FeatureSession.sendBack`
  * (`SendBack`).
  */

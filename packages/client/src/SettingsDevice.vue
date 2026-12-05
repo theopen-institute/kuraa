@@ -7,7 +7,7 @@
 import { computed, ref } from 'vue';
 import type { FeatureStatus } from '@kuraa/feature-kit/client';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
-import { settingsOf } from './shellPoints.js';
+import { settingsOf } from './pointsInUse.js';
 import { S } from './strings.js';
 import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';

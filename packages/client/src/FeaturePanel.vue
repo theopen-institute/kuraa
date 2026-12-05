@@ -1,27 +1,25 @@
 <script setup lang="ts">
-// A feature's panel (0082), drawn by the feature into the panel's body: beside
-// the document, with a head (its name, and closing it) that is the client's, as
-// every side panel's is; or, for an `over` panel, over the document's top left,
-// all of it the feature's (0089); or, for a `dialog`, in a window over the whole
-// page, modal, its frame the client's and all in it the feature's (0092); or, for the `inspector`, in a column of
-// its own at the right edge, headed as a side panel is (0210). What the panel is told of the open document
-// (it changed, another was opened) goes to whoever the feature asked to be
-// told; each time it is asked for, to whoever listens for that (onAsk).
+// A surface placed as a panel (0082; 0417 §2, step 4d), drawn by its feature into the panel's body: beside the
+// document, with a head (its name, and closing it) that is the client's, as every side panel's is; or, `over`, over
+// the document's top left, all of it the feature's (0089); or, a `dialog`, in a window over the whole page, modal, its
+// frame the client's and all in it the feature's (0092); or, the `inspector`, in a column of its own at the right
+// edge, headed as a side panel is (0210). What the panel is told of the open document (it changed, another was
+// opened) goes to whoever its surface asked to be told; each time it is asked for, to whoever listens for that.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import type { DocumentVersion, FeaturePanel, FeaturePanelContext, FeatureState, SurfaceNarrow, WindowClosing } from '@kuraa/feature-kit/client';
+import type { DocumentVersion, FeatureState, SurfaceNarrow, WindowClosing } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa/editor-kit';
 import type { ActiveFeature } from './features.js';
 import { ONE_PANE_QUERY } from './navColumn.js';
 import { sheetSwipe } from './sheetSwipe.js';
-import { narrowQuery } from './surfaces.js';
+import { narrowQuery, type PanelFrame, type SurfacePanel } from './surfaces.js';
 import { S } from './strings.js';
 import { useDialog, useReturnFocus } from './vue.js';
 import FeatureMount from './FeatureMount.vue';
 
 const props = defineProps<{
   active: ActiveFeature;
-  panel: FeaturePanel;
+  panel: SurfacePanel;
   /** The open document, if any. */
   path: string | null;
   /** Goes up whenever the open document, or the feature's state in it, changes. */
@@ -30,7 +28,7 @@ const props = defineProps<{
   state: () => FeatureState | null;
   /** The open document as the client follows it (when last written, edits not yet at the host). */
   document: { path: string; writtenAt: string | null; unsynced: number } | null;
-  /** Goes up each time the panel is asked for (its keys, a menu, openPanel). */
+  /** Goes up each time the panel is asked for (its keys, a menu, `window.open`). */
   asks: number;
   /** How the open document's format keeps its header, if it has one (0094). */
   headerSpec?: HeaderSpec | null;
@@ -100,9 +98,8 @@ onBeforeUnmount(() => clearTimeout(first));
 
 // A new context (and drawing) only for another panel: the document changing is told, not redrawn.
 const mount = computed(() => {
-  const { active, panel } = props;
-  const ctx: FeaturePanelContext = {
-    ...active.ctx,
+  const { panel } = props;
+  const ctx: PanelFrame = {
     path: () => props.path,
     view: () => props.view(),
     state: () => props.state(),

@@ -39,7 +39,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import UnderTitle from './UnderTitle.vue';
 import OverTitle from './OverTitle.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
-import { providersFor } from './shellPoints.js';
+import { providersFor } from './pointsInUse.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { contributes } from './pointsInUse.js';
 import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
@@ -1006,34 +1006,12 @@ watch(user, (u) => connection?.setUser(u));
 // kept clear of each other, and what can be done with the selection, beside it.
 const scroller = useTemplateRef<HTMLDivElement>('scroller');
 const overs = useTemplateRef<HTMLDivElement>('overs');
-/** How to stop what each feature draws over this editor (FeatureEditor.over: 0313), while it is drawn. */
+/** How to stop the layer over this editor, while it is drawn. */
 let overStops: (() => void)[] = [];
-/**
- * Each feature's part over the editor, in an element of its own, and the layer for the surfaces that go over an editor
- * (0417 §2: find's bar, opened by its id over this one): over the rich view only.
- */
+/** The layer for the surfaces that go over an editor (0417 §2: find's bar, opened by its id over this one): over the rich view only. */
 function drawOvers(v: EditorView) {
   stopOvers();
   if (overs.value) overStops.push(editorLayer(v, overs.value).stop);
-  overStops.push(...featureEditors.filter((f) => f.editor.over).map((f) => {
-    const el = document.createElement('div');
-    el.dataset.feature = f.id;
-    overs.value?.append(el);
-    let stop = () => {};
-    try {
-      stop = f.editor.over!(el, v);
-    } catch (e) {
-      console.error(`[kuraa] the feature ${f.id} could not draw over the editor`, e);
-    }
-    return () => {
-      try {
-        stop();
-      } catch (e) {
-        console.error(`[kuraa] the feature ${f.id} could not stop what it drew over the editor`, e);
-      }
-      el.remove();
-    };
-  }));
 }
 function stopOvers() {
   for (const s of overStops.splice(0)) s();

@@ -67,7 +67,7 @@ async function remove(id: string) {
 }
 
 const brings = (c: ComponentInfo) => c.brings.map((b) => S.elsewhere.brings[b] ?? b);
-/** Points as its manifest says them (0403): `kuraa.feature 4.15`. */
+/** Points as its manifest says them (0403): `kuraa.page 5.0`. */
 const points = (p: { [point: string]: string } | undefined) => Object.entries(p ?? {}).map(([id, v]) => `${id} ${v}`);
 </script>
 

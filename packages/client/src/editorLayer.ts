@@ -98,7 +98,7 @@ export function editorLayer(view: EditorView, host: HTMLElement): { layer: Edito
       hold: () => undefined,
     };
     try {
-      stop = surface.mount(el, frame, active.ctx);
+      stop = surface.mount(el, frame);
     } catch (e) {
       console.error(`[kuraa] the feature ${active.feature.id}'s surface ${surface.id} could not draw`, e);
       close('done');

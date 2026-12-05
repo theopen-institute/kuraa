@@ -2,7 +2,7 @@
 // asked of one is never given once another is open, and what an activation
 // subscribed to is undone with it.
 import { describe, expect, it } from 'vitest';
-import { type CoreHost, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { type CoreHost, type PageContext, type ToolService } from '@kuraa/feature-kit/client';
 import { forThisWorkspace, servicesFor, trackedContext, WorkspaceChanged } from '../src/features.js';
 
 describe('a feature’s context across workspaces', () => {
@@ -40,19 +40,24 @@ describe('a feature’s context across workspaces', () => {
         live.delete(name);
       };
     };
+    const tools = { onChanged: sub('tools'), list: async () => ({ tools: [] }) };
+    const none = () => () => undefined;
     const ctx = {
-      onMessage: sub('message'), onPageAlone: sub('alone'), onFilesChange: sub('files'), onContributions: sub('contributions'),
+      onMessage: sub('message'), onContributions: sub('contributions'), onBudget: none, onMoment: none, onCredentialsChange: none,
+      files: { onChange: sub('files') },
+      window: { onPageAlone: sub('alone'), onCommandListChange: none, popover: none, dialog: none },
       you: { get: () => ({}), set: () => undefined, onChanged: sub('you') },
-      host: { tools: { onChanged: sub('tools'), list: async () => ({ tools: [] }) } },
-      request: async () => null,
-    } as unknown as FeatureClientContext;
+      settings: { onChanged: none },
+      service: (name: string) => (name === 'kuraa.tools' ? tools : null),
+      route: async () => null,
+    } as unknown as PageContext;
     const t = trackedContext(ctx);
     t.ctx.onMessage(() => undefined);
-    t.ctx.onPageAlone(() => undefined);
-    t.ctx.onFilesChange!(() => undefined);
-    t.ctx.onContributions!(() => undefined);
+    t.ctx.window.onPageAlone(() => undefined);
+    t.ctx.files.onChange(() => undefined);
+    t.ctx.onContributions(() => undefined);
     t.ctx.you.onChanged(() => undefined);
-    const stopTools = t.ctx.host.tools.onChanged(() => undefined);
+    const stopTools = t.ctx.service<ToolService>('kuraa.tools')!.onChanged(() => undefined);
     // Everything else is the context's own.
     expect(t.ctx.route).toBe(ctx.route);
     expect([...live].sort()).toEqual(['alone', 'contributions', 'files', 'message', 'tools', 'you']);

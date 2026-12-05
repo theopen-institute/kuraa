@@ -1,33 +1,30 @@
-// The features at work in the client (0082, 0087, 0089, 0091): how each the host
-// has stands for the open workspace, which this person hid, the client halves in
-// use with what each is given, and everything drawn from what they contribute
-// (their panels, menu items, help lines, layouts and views, and what they show
-// on a past version). App.vue only places what this gives it.
+// The features at work in the page (0082, 0087, 0089, 0091; 0417 §3): how each the host has stands for the open
+// workspace, which this person hid, the page parts in use with what each is given, and everything drawn from what they
+// contribute (their surfaces, menu items, help lines, navigation and views, and what they show on a past version).
+// App.vue only places what this gives it.
 //
-// Each feature has one context for as long as the page is open (FeatureContexts):
-// how features stand changing is read through it, never by making it anew, so a
-// panel, layout or view drawn stays drawn and a feature started stays started.
+// Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
+// through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
 import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa/editor-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, browserStorage, isPage, type ClientFeature, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type PanelPlace, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa/feature-kit/client';
+import { KURAA_FILE_MARKS, SHELL_MENUS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
+import type { FilePlaces, FileSelection } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
 import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa/editor/contract';
 import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
-import { contributedTo, contributes, pointRefusals } from './pointsInUse.js';
-import { activeFeatures, drawsNavigation, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type FeatureChoices, type ShellWindow } from './features.js';
+import { contributedTo, contributes, ownTo, pointRefusals, providersFor, tabsOf } from './pointsInUse.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
-import { isNarrow, narrowForm, readSurfaces, type PlacedSurface, type Refusal } from './surfaces.js';
-import { providersFor, shellOf, shellRefusals, tabsOf } from './shellPoints.js';
+import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type Refusal, type SurfacePanel } from './surfaces.js';
 import { editorLayers, layerFor } from './editorLayer.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
@@ -53,8 +50,8 @@ export interface OpenDocument {
 const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
 
 export interface FeatureHostOptions {
-  /** The client halves the shell passed, by id. */
-  clients: () => Record<string, ClientFeature>;
+  /** The page parts the shell passed (definePage), by their features' ids. */
+  clients: () => Record<string, Page>;
   /** Each feature's settings for you (0205, part 4: ctx.you): yours, kept where your settings are; else none kept. */
   you?: {
     get(feature: string): FeatureSettings;
@@ -75,7 +72,6 @@ export interface FeatureHostOptions {
   device?: DeviceFeatures;
   person(): Person;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
-  ui: EditorUi;
   /** The window's primitives (0417): a menu, a popover, a dialog, a choice, the questions. */
   window: ShellWindow;
   /** The open document's live editor, where a surface over an editor opens with none named or focused (0417 §2). */
@@ -121,7 +117,7 @@ export interface FeatureHostOptions {
   panelAsked?(): void;
   /** Keys that are not features' to take (0091): the app's, and the formats' editor modules'. */
   takenKeys?(): KeyOwner[];
-  /** Do a feature's `editor` command in the open document (its FeatureEditor's `commands`). */
+  /** Do a feature's `editor` command in the open document (its `editor.plugins` contribution's `commands`). */
   runEditorCommand?(feature: string, id: string): boolean | undefined;
   /** The open document's code session (0092), if it runs code. */
   codeSession?(): CodeSession | null;
@@ -146,15 +142,16 @@ export interface FeatureHostOptions {
   platform?(): Platform;
 }
 
-/** A panel open, and how many times it has been asked for (0089); a surface's, what it was last opened with (0417 §2). */
+/** A surface open as a panel (`surface:<id>`), how many times it has been asked for (0089), and what it was last opened with (0417 §2). */
 type OpenPanel = { feature: string; panel: string; asks: number; arg?: Json };
-/** A panel open that can be shown now, with its feature in use and its spec. */
-export type ShownPanel = { active: ActiveFeature; panel: FeaturePanelSpec; asks: number };
+/** A panel open that can be shown now, with its feature in use and its surface as a panel. */
+export type ShownPanel = { active: ActiveFeature; panel: SurfacePanel; asks: number };
 
+/** The navigation this person chose, in this browser: its surface's id (a layout's before 0417 step 4, never read again). */
 const LAYOUT_KEY = 'kuraa:layout';
 /** Where a surface is shown with the document, listed under Show in its ⋯ menu as panels beside it are (0417 §2). */
 const SHOWN_BESIDE = new Set(['side', 'beside', 'over']);
-/** The inspector open on this device (0210): `feature:panel`, or nothing. */
+/** The inspector open on this device (0210): `feature:surface:<id>`, or nothing. */
 const INSPECTOR_KEY = 'kuraa:inspector';
 function readInspector(): OpenPanel | null {
   const v = browserStorage().local.get(INSPECTOR_KEY);
@@ -213,24 +210,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
     known.value = true;
   }
   /**
-   * Components' client halves the host serves (0196, step 6), loaded once each for this page: a module of this page's
-   * origin (the only scripts its policy lets run), its default export a client half or a list of them, which import
-   * what the page shares (its import map). The app's own, built into the page, come first where both have an id.
+   * Components' page parts the host serves (0196, step 6), loaded once each for this page: a module of this page's
+   * origin (the only scripts its policy lets run), its default export a page part (definePage) or a list of them, which
+   * import what the page shares (its import map). The app's own, built into the page, come first where both have an id.
    */
-  const loaded = shallowRef<Record<string, ClientFeature | Page>>({});
+  const loaded = shallowRef<Record<string, Page>>({});
   const tried = new Set<string>();
-  // Feature 5.0's page parts (definePage) read as page halves are, while the core reads both frames (0417 §3), given
-  // what the core gives every part: moments, every component's marks on a file, a shown file's view.
+  // Each page part run as a record of 5.0's shape (0417 §3: its contributions, services and styles while it runs).
   const momentListeners = new Set<(m: Moment) => void>();
-  const asFeature = pageFeatures({
-    onMoment: (fn) => {
-      momentListeners.add(fn);
-      return () => momentListeners.delete(fn);
-    },
-    marks: (p) => fileMarks(p),
-    shownView: () => o.shownView?.() ?? null,
-  });
-  const clients = (): Record<string, ClientFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, f]) => [id, asFeature(f)]));
+  const asFeature = pageFeatures();
+  const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, page]) => [id, asFeature(page)]));
   async function loadClients(at: HostApi): Promise<void> {
     let list: { id: string; url: string; requires?: { [point: string]: string } }[];
     try {
@@ -238,7 +227,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     } catch {
       return;
     }
-    const add: Record<string, ClientFeature | Page> = {};
+    const add: Record<string, Page> = {};
     const formats: Format[] = [];
     for (const { id, url, requires } of list) {
       const href = new URL(url, at.baseUrl).href;
@@ -248,18 +237,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
       // than its host, the app's showing a server's): its module not used, saying which.
       const unserved = Object.entries(requires ?? {}).filter(([p, v]) => p in PAGE_POINTS && !serves(PAGE_POINTS[p]!, v));
       if (unserved.length) {
-        console.warn(`[kuraa] the component ${id}'s page half was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_POINTS[p]}`).join(', ')}: not used`);
+        console.warn(`[kuraa] the component ${id}'s page part was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_POINTS[p]}`).join(', ')}: not used`);
         continue;
       }
       if (new URL(href).origin !== location.origin) {
-        console.warn(`[kuraa] the component ${id}'s client half is not loaded: it is from another host than this page`);
+        console.warn(`[kuraa] the component ${id}'s page part is not loaded: it is from another host than this page`);
         continue;
       }
       try {
         const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
         const given = mod.default ?? mod;
         for (const f of Array.isArray(given) ? given : [given]) {
-          const c = f as Partial<ClientFeature> | null;
           if (isPage(f)) {
             // A feature's page part (0417 §3: definePage).
             add[f.id] = f;
@@ -269,11 +257,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
           } else if (isFormat(f)) {
             // A format's page half (its type, and its editor or view).
             formats.push(f);
-          } else if (c && typeof c === 'object' && typeof c.id === 'string') add[c.id] = c as ClientFeature;
-          else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a page part (definePage), a client half (defineClientFeature), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
+          } else console.warn(`[kuraa] the component ${id}'s page module gives something that is neither a page part (definePage), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
         }
       } catch (e) {
-        console.warn(`[kuraa] the component ${id}'s client half could not be loaded`, e);
+        console.warn(`[kuraa] the component ${id}'s page module could not be loaded`, e);
       }
     }
     if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
@@ -375,12 +362,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     api: () => api.value,
     person: () => o.person(),
     notify: (text, kind, options) => o.notify(text, kind, options),
-    ui: o.ui,
     window: o.window,
     openSurface: (id, arg, how) => openSurface(id, arg, how),
     closeSurface: (id) => closeSurface(id),
-    openPanel: (feature, panel) => askPanel(feature, panel),
-    closePanel: (feature, panel) => closePanel(feature, panel),
     setPageAlone: (on) => setPageAlone(on),
     pageAlone: () => pageAlone.value,
     onPageAlone: (fn) => {
@@ -391,6 +375,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
     commandList: () => o.commandList?.() ?? [],
     onCommandListChange: (fn) => o.onCommandListChange?.(fn) ?? (() => undefined),
     moment: (m) => moment(m),
+    // Moments told to every part in use (0369: haptics).
+    onMoment: (fn) => {
+      momentListeners.add(fn);
+      return () => momentListeners.delete(fn);
+    },
     budget: () => o.budget?.() ?? SPEND,
     onBudget: (fn) => o.onBudget?.(fn) ?? (() => undefined),
     openMatch: (p, target) => o.openMatch(p, target),
@@ -407,9 +396,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     openSettings: (place) => o.openSettings?.(place),
     filesChanged: () => o.filesChanged?.(),
     marksChanged: () => o.marksChanged?.(),
+    marks: (p) => fileMarks(p),
     typeOf: (p) => o.typeOf(p),
     changed: () => void load(),
-    // Components' own points (0146): what the client halves in use bring, each guarded.
+    // Components' own points (0146): what the page parts in use bring, each guarded.
     // Only where its manifest provides the point, and from those whose manifests name it (0403).
     contributions: (feature, point) => contributionsFor(feature, statusNow.value.find((s) => s.id === feature.id)?.points, point, features.value, (from, e) => {
       console.error(`[kuraa] ${from}: its contribution to ${point.id} failed; taken as saying nothing`, e);
@@ -450,9 +440,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
       if (!o.mountTextEditor) throw new Error('Text cannot be edited from here.');
       return o.mountTextEditor(element, opts);
     },
+    shownView: () => o.shownView?.() ?? null,
     platform: () => o.platform?.() ?? NO_PLATFORM,
   };
-  /** Told, by feature, when the client halves in use change, so contributions to its points may have (0146). */
+  /** Told, by feature, when the page parts in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();
   /** The host has said how features stand for the open workspace. */
   const settled = computed(() => known.value && ready.value);
@@ -462,12 +453,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
    * workspace, as both list them.
    */
   const statusNow = computed(() => (settled.value ? status.value : scopedStatus.value));
-  // The client halves in use offer each other services (0298): those of `features`, as they stand when one is asked for.
+  // The page parts in use offer each other services (0298): those of `features`, as they stand when one is asked for.
   const contexts = new FeatureContexts(app, messages, () => statusNow.value, (): readonly ActiveFeature[] => features.value);
 
-  /** The client halves in use: on for the workspace, and not hidden by this person; those for you and this device as switched. */
+  /** The page parts in use: on for the workspace, and not hidden by this person; those for you and this device as switched. */
   const features = computed((): ActiveFeature[] => activeFeatures(clients(), statusNow.value, hidden.value, contexts, choices.value));
-  /** Every client half on for the workspace, hidden or not, and for you and this device as switched: for their parts of Settings. */
+  /** Every page part on for the workspace, hidden or not, and for you and this device as switched: for their parts of Settings. */
   const forSettings = computed(() => activeFeatures(clients(), statusNow.value, [], contexts, choices.value));
   /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components › You and Settings › This device. */
   const scoped = computed(() => statusNow.value.filter((s) => (s.scope ?? 'workspace') !== 'workspace'));
@@ -478,13 +469,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const r of refusals.value) out.get(r.feature)?.refused.push(r.text);
     return out;
   });
-  // The client halves in use changed, or what one contributes (a page part's, made as it starts: 0417 §3): those that
-  // listen are told, as what is contributed to their points may have.
+  // The page parts in use changed, or what one contributes (made as it starts: 0417 §3): those that listen are told, as
+  // what is contributed to their points may have.
   const contributionsSeen = new WeakMap<object, number>();
   let contributionsMade = 0;
   const contributionsKey = (f: ActiveFeature): string => {
     const list = f.feature.contributes;
-    if (!list) return f.feature.id;
     let n = contributionsSeen.get(list);
     if (n === undefined) contributionsSeen.set(list, (n = ++contributionsMade));
     return `${f.feature.id}#${n}`;
@@ -532,30 +522,30 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
   }
 
-  // Panels (0082, 0089): one beside the document at a time, and any over it (the Outline).
+  // Surfaces placed as panels (0082, 0089; 0417 §2): one beside the document at a time, and any over it (the Outline).
   const side = shallowRef<OpenPanel | null>(null);
   const over = shallowRef<OpenPanel[]>([]);
   // The inspector (0210): a column of its own beside the side panel, one at a time, open until closed, and
-  // remembered on this device (`feature:panel`), so it is there again after a reload or in another workspace.
+  // remembered on this device (`feature:surface:<id>`), so it is there again after a reload or in another workspace.
   const inspector = shallowRef<OpenPanel | null>(readInspector());
   watch(inspector, (open) => {
     if (open) browserStorage().local.set(INSPECTOR_KEY, `${open.feature}:${open.panel}`);
     else browserStorage().local.remove(INSPECTOR_KEY);
   });
   // The shell's surfaces (0417 §2): what the features in use contribute to `shell.surfaces`, read as what is in use
-  // changes. Those in `side`, `beside`, `over` and `dialog` are placed as panels are, by `surface:<id>` among their
-  // feature's, one at a time in each place of the layer; the one in navigation as a layout is (`navigation`); those
-  // over an editor in that editor's layer (editorLayer.ts).
+  // changes. Those in `side`, `beside`, `foot`, `over` and `dialog` are placed as panels, by `surface:<id>` among their
+  // feature's, one at a time in each place of the layer; the one in navigation in its slot (`navigation`); those over
+  // an editor in that editor's layer (editorLayer.ts).
   const surfacesRead = computed(() => readSurfaces(features.value));
   const surfaces = computed(() => surfacesRead.value.surfaces);
   const surfaceById = (id: string) => surfaces.value.find((x) => x.surface.id === id);
   const SURFACE = 'surface:';
   /** Each surface placed as a panel, made once for it (so what is drawn is not drawn again as how features stand changes). */
-  const asPanels = new WeakMap<Surface, FeaturePanelSpec>();
+  const asPanels = new WeakMap<Surface, SurfacePanel>();
   /** How each surface placed as a panel was last closed (by `feature:panel`), for its stop. */
   const closings = new Map<string, WindowClosing>();
   const PANEL_PLACE: { readonly [place: string]: PanelPlace } = { dialog: 'dialog', over: 'over', beside: 'side', side: 'inspector', foot: 'foot' };
-  function surfacePanel(placed: PlacedSurface): FeaturePanelSpec | null {
+  function surfacePanel(placed: PlacedSurface): SurfacePanel | null {
     const { active, surface } = placed;
     const place = PANEL_PLACE[surface.place.layer ?? surface.place.region ?? ''];
     if (!place) return null;
@@ -571,7 +561,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
         ...(surface.versions ? { versions: true } : {}),
         ...(surface.icon ? { icon: surface.icon } : {}),
         place,
-        help: false,
         mount(element, panelCtx) {
           const frame: SurfaceFrame = {
             id: surface.id,
@@ -602,7 +591,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
             },
             hold: (on) => panelCtx.holdOpen(on),
           };
-          const stop = surface.mount(element, frame, active.ctx);
+          const stop = surface.mount(element, frame);
           return () => {
             const key = `${active.feature.id}:${panel}`;
             const how = closings.get(key) ?? 'away';
@@ -616,28 +605,26 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
     return made;
   }
-  const ofPanels = new WeakMap<FeaturePanelSpec, Surface>();
-  /** A panel's narrow form, where it is a surface's placed as a panel (0417 §2): for its frame's look on a small screen. */
-  const panelNarrow = (panel: FeaturePanelSpec): SurfaceNarrow | null => {
+  const ofPanels = new WeakMap<SurfacePanel, Surface>();
+  /** A panel's narrow form (0417 §2): for its frame's look on a small screen. */
+  const panelNarrow = (panel: SurfacePanel): SurfaceNarrow | null => {
     const surface = ofPanels.get(panel);
     return surface ? narrowForm(surface) : null;
   };
-  const findPanel = (feature: string, panel: string): FeaturePanelSpec | undefined => {
-    if (panel.startsWith(SURFACE)) {
-      const placed = surfaceById(panel.slice(SURFACE.length));
-      return placed && placed.active.feature.id === feature ? surfacePanel(placed) ?? undefined : undefined;
-    }
-    return features.value.find((f) => f.feature.id === feature)?.feature.panels?.find((p) => p.id === panel);
+  const findPanel = (feature: string, panel: string): SurfacePanel | undefined => {
+    if (!panel.startsWith(SURFACE)) return undefined;
+    const placed = surfaceById(panel.slice(SURFACE.length));
+    return placed && placed.active.feature.id === feature ? surfacePanel(placed) ?? undefined : undefined;
   };
   /** Whether a panel may be shown now: a workspace's always; a document's with a document, beside a shown file where it says so (0214), or beside a version of it where it says so (0317). */
-  const panelHere = (panel: FeaturePanelSpec) => panel.about !== 'document' || o.documentShown() || (!!panel.shown && !!o.fileShown?.())
+  const panelHere = (panel: SurfacePanel) => panel.about !== 'document' || o.documentShown() || (!!panel.shown && !!o.fileShown?.())
     || (!!panel.versions && !!o.versionShown?.());
-  /** Whether a command may be used now: a document's with a document; a panel's where its panel may be shown. */
+  /** Whether a command may be used now: a document's with a document; a surface's where it may be shown. */
   const commandHere = (c: BoundCommand) => {
     if (c.about !== 'document') return true;
     if (o.documentShown()) return true;
-    // A panel's, or a surface's about the document (beside a shown file, or a version, where it says so).
-    const panel = c.panel ? findPanel(c.feature, c.panel) : c.surface ? findPanel(c.feature, `${SURFACE}${c.surface}`) : undefined;
+    // A surface's about the document (beside a shown file, or a version, where it says so).
+    const panel = c.surface ? findPanel(c.feature, `${SURFACE}${c.surface}`) : undefined;
     return !!panel && panelHere(panel);
   };
   function shown(open: OpenPanel | null): ShownPanel | null {
@@ -662,15 +649,15 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return same(sidePanel.value) || same(inspectorPanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
   }
   /**
-   * Ask for a panel: open it (beside the document, in place of the one there, or over it), or ask it again if it is
-   * open; a surface's, with what it is opened with (`arg`).
+   * Ask for a surface placed as a panel: open it (beside the document, in place of the one there, or over it), or ask
+   * it again if it is open, with what it is opened with (`arg`).
    */
   function askPanel(feature: string, panel: string, arg?: Json) {
     o.panelAsked?.();
     const spec = findPanel(feature, panel);
     if (!spec) return;
     const same = (x: OpenPanel | null) => x?.feature === feature && x.panel === panel;
-    const again = (x: OpenPanel): OpenPanel => ({ ...x, asks: x.asks + 1, ...(panel.startsWith(SURFACE) ? { arg } : {}) });
+    const again = (x: OpenPanel): OpenPanel => ({ ...x, asks: x.asks + 1, arg });
     const first: OpenPanel = { feature, panel, asks: 1, ...(arg !== undefined ? { arg } : {}) };
     if (spec.place === 'inspector') {
       const was = inspector.value;
@@ -683,9 +670,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       side.value = was && same(was) && sidePanel.value ? again(was) : first;
     }
   }
-  /** Close a panel, if it is open; a surface's told how (0417 §2: `escape`, `away`, `replaced`, `done`). */
+  /** Close a panel, if it is open, its surface told how (0417 §2: `escape`, `away`, `replaced`, `done`). */
   function closePanel(feature: string, panel: string, how: WindowClosing = 'done') {
-    if (panel.startsWith(SURFACE) && panelOpen(feature, panel)) closings.set(`${feature}:${panel}`, how);
+    if (panelOpen(feature, panel)) closings.set(`${feature}:${panel}`, how);
     if (side.value?.feature === feature && side.value.panel === panel) side.value = null;
     if (inspector.value?.feature === feature && inspector.value.panel === panel) inspector.value = null;
     over.value = over.value.filter((x) => !(x.feature === feature && x.panel === panel));
@@ -705,7 +692,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (narrowForm(surface) === 'hidden' && isNarrow(surface)) return;
     const { layer, region } = surface.place;
     if (region === 'navigation') {
-      // Navigation's is the one in use, chosen as a layout is (0417 §7: a slot): opened, it is shown.
+      // Navigation's is the one in use, chosen in its slot (0417 §7): opened, it is shown.
       if (navigation.value?.surface?.id === id) o.showNavigation?.();
       return;
     }
@@ -786,19 +773,19 @@ export function useFeatureHost(o: FeatureHostOptions) {
       return () => {};
     }
   }
-  /** The workspace's panels with an icon: offered as buttons where navigation is (0089). */
-  const panelButtons = computed(() => features.value.flatMap((f) => (f.feature.panels ?? [])
-    .filter((p) => p.about === 'workspace' && p.icon)
-    .map((p) => ({ feature: f.feature.id, id: p.id, label: p.label, keys: p.keys, icon: p.icon! }))));
+  /** The workspace's surfaces beside the document with an icon: offered as buttons where navigation is (0089, 0417 §2). */
+  const panelButtons = computed(() => surfaces.value
+    .filter(({ surface: x }) => x.place.region === 'beside' && (x.about ?? 'workspace') === 'workspace' && x.icon)
+    .map(({ active, surface: x }) => ({ feature: active.feature.id, id: `${SURFACE}${x.id}`, label: x.label, keys: commands.value.find((c) => c.surface === x.id)?.keys, icon: x.icon! })));
 
   /** A feature's group, as its contributions to `shell.menus` say it (the first that does): its sheet's heading, its menus'. */
-  const groupOf = (f: ActiveFeature): string | undefined => shellOf(f, SHELL_MENUS).find((m) => m?.group !== undefined)?.group;
-  // Commands (0091): each feature's, and one for each of its panels, with their
-  // keys bound once (the first to claim keys has them; keys the app or a format
-  // has are never taken), filling menu items that name them, and on the sheet.
-  // Each feature's from the shell's points (0417 §1: `shell.menus`, its search from `shell.providers`).
+  const groupOf = (f: ActiveFeature): string | undefined => ownTo(f, SHELL_MENUS).find((m) => m.group !== undefined)?.group;
+  // Commands (0091): each feature's, and one for each of its surfaces with keys and its views, with their keys bound
+  // once (the first to claim keys has them; keys the app or a format has are never taken), filling menu items that name
+  // them, and on the sheet. Each feature's from the shell's points (0417 §1: `shell.menus`, its search from
+  // `shell.providers`).
   const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, groupOf(f) ?? f.status.label, {
-    menus: shellOf(f, SHELL_MENUS),
+    menus: ownTo(f, SHELL_MENUS),
     search: providersFor([f], 'search')[0]?.given.search ?? null,
     surfaces: surfaces.value.filter((x) => x.active === f).map((x) => x.surface),
     documentPath: () => o.documentPath?.() ?? null,
@@ -822,12 +809,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
       console.warn(`[kuraa] the feature ${c.feature}'s command ${c.id} is not bound to ${c.keys}: ${by} has those keys`);
     }
   }, { immediate: true });
-  /** What is refused of the features' contributions to the shell's other points (0417 §1: a point their manifest does not name). */
-  const shellRefused = computed(() => shellRefusals(features.value));
   const saidSurface = new Set<string>();
-  /** What is refused of the features' contributions to the editor's points, the sidebar's views and file marks (step 4c). */
+  /** What is refused of the features' contributions to the shell's other points, the editor's, the sidebar's views and file marks. */
   const pointsRefused = computed(() => pointRefusals(features.value));
-  watch(() => [...surfacesRead.value.refused, ...shellRefused.value, ...pointsRefused.value], (refused) => {
+  watch(() => [...surfacesRead.value.refused, ...pointsRefused.value], (refused) => {
     for (const r of refused) {
       const k = `${r.feature}:${r.text}`;
       if (saidSurface.has(k)) continue;
@@ -838,7 +823,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** What the shell refused of each feature in use (0417 §2), in words: keys something else has, surfaces it cannot place. */
   const refusals = computed((): Refusal[] => [
     ...surfacesRead.value.refused,
-    ...shellRefused.value,
     ...pointsRefused.value,
     ...claimed.value.refused.map(({ command: c, by }) => ({ feature: c.feature, text: S.features.keysRefused(keyLabel(c.keys!), c.label, by) })),
   ]);
@@ -848,14 +832,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (c.surface) openSurface(c.surface);
     else if (c.search) askSearch();
     else if (c.view) askView(`${c.feature}:${c.view}`);
-    else if (c.panel) askPanel(c.feature, c.panel);
     else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
     else if (!commandHere(c)) return;
     else c.run?.();
   }
   /**
-   * A key pressed on the page that a command answers to: done. A panel's keys open it; if it is open, close it, or
-   * ask it again where it does not toggle (0089). An `editor` one's, pressed outside the editor (which does it
+   * A key pressed on the page that a command answers to: done. A surface's keys open it; if it is open, close it, or
+   * ask it again where it does not toggle (0089, 0417 §2). An `editor` one's, pressed outside the editor (which does it
    * itself), is done in the open document's editor, where it is shown and the command applies (0313: ⌘F with the
    * focus elsewhere). True if it was a command's.
    */
@@ -878,10 +861,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
         askSearch();
       } else if (c.view) {
         askView(`${c.feature}:${c.view}`);
-      } else if (c.panel) {
-        const spec = findPanel(c.feature, c.panel);
-        if (panelOpen(c.feature, c.panel) && spec?.toggle !== false) closePanel(c.feature, c.panel);
-        else askPanel(c.feature, c.panel);
       } else {
         c.run?.();
       }
@@ -904,16 +883,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
     return null;
   }
-  /** A moment a person may feel (0369, step 4: haptics), the core's or a feature's: every feature in use told of it. */
+  /** A moment a person may feel (0369, step 4: haptics), the core's or a feature's: every part in use told of it (`onMoment`). */
   function moment(m: Moment): void {
-    for (const f of features.value) {
-      try {
-        f.feature.onMoment?.(m, f.ctx);
-      } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} failed on a moment`, e);
-      }
-    }
-    // A page part's, told through its context (`onMoment`, 0417 §3): only those in use listen.
     for (const fn of [...momentListeners]) {
       try {
         fn(m);
@@ -923,7 +894,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
   }
   /**
-   * Every feature's commands and panels that may be used now, by name (0192: Go to file's, after `>`): a document's and
+   * Every feature's commands that may be used now, by name (0192: Go to file's, after `>`): a document's and
    * the editor's only while a document is shown; Go to file's own dialog, and a search's field, not among them.
    */
   function featureCommandList(): PaletteCommand[] {
@@ -942,8 +913,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
 
   /**
-   * What features add to the open document's ⋯ menu (0192): their panels, together under Show, each ticked while it
-   * is open; and the rest, each feature's lines in a group of their own, those of features with one heading on the
+   * What features add to the open document's ⋯ menu (0192): their surfaces shown with the document, together under
+   * Show, each ticked while it is open; and the rest, each feature's lines in a group of their own, those of features with one heading on the
    * shortcuts sheet (Preview's and the Outline's) together. Made as the menu opens, each given the document's live
    * view and header (0094: its words).
    */
@@ -955,7 +926,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       try {
         // Its entries from `shell.menus` (0417 §1), each given the document.
         const document: DocumentMenuContext = { path, type, source, view: () => doc.view(), header: () => doc.header() };
-        entries = shellOf(f, SHELL_MENUS).flatMap((m) => m?.documentMenu?.(document) ?? []);
+        entries = ownTo(f, SHELL_MENUS).flatMap((m) => m.documentMenu?.(document) ?? []);
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);
         continue;
@@ -966,11 +937,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const c = isCommandItem(e) ? find(e.command) : undefined;
         const line = menuItem(e, find, runCommand);
         if (!line) continue;
-        // A panel shown with the document (beside it, over it, at its foot) under Show, and a surface beside it or over
-        // it (0417 §2); one that is a dialog, a thing to do, with the rest.
+        // A surface beside the document, in the side column or over it under Show (0417 §2); one that is a dialog, a
+        // thing to do, with the rest.
         const surface = c?.surface ? surfaceById(c.surface)?.surface : undefined;
-        if (c?.panel && !isMenuNote(line) && findPanel(f.feature.id, c.panel)?.place !== 'dialog') panels.push({ ...line, checked: panelOpen(f.feature.id, c.panel) });
-        else if (surface && !isMenuNote(line) && SHOWN_BESIDE.has(surface.place.region ?? surface.place.layer ?? '')) panels.push({ ...line, checked: surfaceOpen(surface.id) });
+        if (surface && !isMenuNote(line) && SHOWN_BESIDE.has(surface.place.region ?? surface.place.layer ?? '')) panels.push({ ...line, checked: surfaceOpen(surface.id) });
         else lines.push(line);
       }
       if (!lines.length) continue;
@@ -991,16 +961,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
-  /**
-   * Header fields the features in use keep for themselves (0182): not listed in Document settings' fields. As their
-   * manifests say (`header.own`, 0417), and a feature 4 page half's member.
-   */
+  /** Header fields the features in use keep for themselves (0182): not listed in Document settings' fields, as their manifests say (`header.own`, 0417). */
   function ownHeaderFields(): string[] {
-    return [...new Set(features.value.flatMap((f) => [...(f.status.header?.own ?? []), ...(f.feature.ownHeaderFields ?? [])]))];
+    return [...new Set(features.value.flatMap((f) => f.status.header?.own ?? []))];
   }
   /** Header fields a past version restored keeps as they are now (0182), as the features in use say (`header.kept`). */
   function restoreKeeps(): string[] {
-    return [...new Set(features.value.flatMap((f) => [...(f.status.header?.kept ?? []), ...(f.feature.restoreKeeps ?? [])]))];
+    return [...new Set(features.value.flatMap((f) => f.status.header?.kept ?? []))];
   }
   /** A link followed in a document, offered to the features first (0182; 0417 §7: each provider in turn): whether one took it. */
   function openLink(href: string, from: string | null): boolean {
@@ -1017,7 +984,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function fileMenu(path: string): ContextItem[] {
     return features.value.flatMap((f) => {
       try {
-        return menuItems(f.feature.id, shellOf(f, SHELL_MENUS).flatMap((m) => m?.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid }));
+        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS).flatMap((m) => m.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid }));
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to a file's menu`, e);
         return [];
@@ -1038,7 +1005,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   /** Their lines on the Markdown and shortcuts sheet, as editor modules' are given: their commands' keys, then their own lines. */
   const help = computed(() => Object.fromEntries(features.value.flatMap((f) => {
-    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id)), ...shellOf(f, SHELL_MENUS).flatMap((m) => m?.help ?? [])];
+    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id)), ...ownTo(f, SHELL_MENUS).flatMap((m) => m.help ?? [])];
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
 
@@ -1178,15 +1145,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
     };
   }
 
-  // Navigation (0087): a layout places it, views show the files. Until the host
-  // has said how features stand for the workspace (and with none open), the
-  // client's own layouts and views are used, as on by default, so the page does
-  // not start without them and then change.
+  // Navigation (0087; 0417 §2): a surface in the navigation region places it, views show the files. Until the host has
+  // said how features stand for the workspace (and with none open), the page parts that draw navigation or what it
+  // shows (`{ navigation: true }`) are used, as on by default, so the page does not start without them and then change.
   const storedLayout = browserStorage().local.get(LAYOUT_KEY);
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (settled.value) return features.value;
     const assumed: FeatureStatus[] = Object.values(clients())
-      .filter((f) => f.layout || f.views?.length || drawsNavigation(f) || f.contributes?.some((c) => c.point.id === SHELL_SURFACES.id || c.point.id === SIDEBAR_VIEWS.id))
+      .filter((f) => f.navigation)
       .map((f) => ({ id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null }));
     return activeFeatures(clients(), assumed, hidden.value, contexts);
   });
@@ -1198,13 +1164,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const startable = computed((): ActiveFeature[] => {
     if (settled.value) return features.value;
     const ids = new Set(features.value.map((f) => f.feature.id));
-    return [...features.value, ...navFeatures.value.filter((f) => drawsNavigation(f.feature) && !ids.has(f.feature.id))];
+    return [...features.value, ...navFeatures.value.filter((f) => f.feature.navigation && !ids.has(f.feature.id))];
   });
 
-  // Features in use are started (activate), and stopped when they go out of use or another workspace opens: their
-  // own stop, then every subscription made through the context they were started with (0189).
+  // Page parts in use are started, and stopped when they go out of use or another workspace opens: their own close,
+  // then every subscription made through the context they were started with (0189).
   const activated = new Map<string, () => void>();
-  /** Those whose activate threw: not started again (at every change) until they go out of use and come back. */
+  /** Those whose function threw: not started again (at every change) until they go out of use and come back. */
   const failedToStart = new Set<string>();
   const stop = (id: string, fn: () => void) => {
     try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
@@ -1212,23 +1178,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
   watch(startable, (list) => {
     const keep = new Set<string>();
     for (const f of list) {
-      if (!f.feature.activate) continue;
       const id = f.feature.id;
       keep.add(id);
       if (activated.has(id) || failedToStart.has(id)) continue;
-      const tracked = trackedContext(f.ctx);
       try {
-        const own = f.feature.activate(tracked.ctx);
-        activated.set(id, () => {
-          try {
-            if (typeof own === 'function') own();
-          } finally {
-            tracked.undo();
-          }
-        });
+        activated.set(id, f.feature.start(f.ctx));
       } catch (e) {
         console.error(`[kuraa] the feature ${id} could not start`, e);
-        tracked.undo();
         failedToStart.add(id);
       }
     }
@@ -1247,33 +1203,30 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   /**
    * Navigation in use (0087; 0417 §2, §7: the navigation region, a slot): the one this person chose (in this browser),
-   * else the first, among the features' surfaces in the navigation region and their layouts (deprecated, read beside
-   * them until step 4), in the order features are listed. Its key: `surface:<id>` for a surface, `feature:layout` for a
-   * layout.
+   * else the first, among the features' surfaces in the navigation region, in the order features are listed. Its key:
+   * `surface:<id>`.
    */
   const navigation = computed((): NavigationSlot | null => {
-    const placed = settled.value ? surfaces.value : readSurfaces(navFeatures.value, true).surfaces;
-    const slots: NavigationSlot[] = navFeatures.value.flatMap((f): NavigationSlot[] => [
-      ...placed.filter((x) => x.active === f && x.surface.place.region === 'navigation').map((x) => ({ active: f, key: `surface:${x.surface.id}`, id: x.surface.id, surface: x.surface })),
-      ...(f.feature.layout ? [{ active: f, key: `${f.feature.id}:${f.feature.layout.id}`, id: f.feature.layout.id, surface: null }] : []),
-    ]);
+    const placed = settled.value ? surfaces.value : readSurfaces(navFeatures.value).surfaces;
+    const slots: NavigationSlot[] = navFeatures.value.flatMap((f): NavigationSlot[] => placed
+      .filter((x) => x.active === f && x.surface.place.region === 'navigation')
+      .map((x) => ({ active: f, key: `surface:${x.surface.id}`, id: x.surface.id, surface: x.surface })));
     return slots.find((x) => x.id === storedLayout) ?? slots[0] ?? null;
   });
-  /** The feature in use whose layout or surface gives navigation. */
-  const layout = computed(() => navigation.value?.active ?? null);
-  /** The layout that could not draw itself (its key), if one could not (0189): taken as none. */
+  /** The navigation that could not draw itself (its key), if one could not (0189): taken as none. */
   const layoutFailed = ref<string | null>(null);
-  /** A layout's mount threw: navigation is the core's menu, as with no layout, rather than an empty column. */
+  /** Navigation's mount threw: navigation is the core's menu, as with none, rather than an empty column. */
   function layoutCouldNotDraw(key: string) {
     layoutFailed.value = key;
   }
   /**
-   * No layout gives navigation (or the one there is could not draw itself): the core's own menu at the upper left. A
-   * surface in the navigation region gives it (it offers the workspaces and Settings), as a layout saying `navigation`.
+   * No surface gives navigation (or the one there is could not draw itself, or says it is not navigation, a bar of its
+   * own): the core's own menu at the upper left. A surface in the navigation region gives it (it offers the workspaces
+   * and Settings).
    */
   const fallback = computed(() => {
     const n = navigation.value;
-    return !n || (n.surface ? n.surface.navigation === false : !n.active.feature.layout?.navigation) || layoutFailed.value === n.key;
+    return !n || n.surface.navigation === false || layoutFailed.value === n.key;
   });
   /** The views of the files (`sidebar.views`, 0417 §1), for whichever navigation is in place: the shell keeps their keys. */
   const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SIDEBAR_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));
@@ -1291,19 +1244,19 @@ export function useFeatureHost(o: FeatureHostOptions) {
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
-    layout, navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
+    navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
   };
 }
 
-/** What gives navigation (0417 §2): a surface in the navigation region, or a feature's layout (deprecated). */
+/** What gives navigation (0417 §2): a surface in the navigation region. */
 export interface NavigationSlot {
   active: ActiveFeature;
-  /** `surface:<id>`, or `feature:layout`. */
+  /** `surface:<id>`. */
   key: string;
-  /** The surface's id, or the layout's: what this person's choice names. */
+  /** The surface's id: what this person's choice names. */
   id: string;
-  surface: Surface | null;
+  surface: Surface;
 }
 
 export type FeatureHost = ReturnType<typeof useFeatureHost>;

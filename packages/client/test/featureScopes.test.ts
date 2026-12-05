@@ -3,8 +3,8 @@
 // by the browser, so that one browser's choice is not another's.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { defineClientFeature, SPEND, type FeatureStatus } from '@kuraa/feature-kit/client';
-import { activeFeatures, chosenOn, FeatureContexts, FeatureMessages, type FeatureApp } from '../src/features.js';
+import { definePage, SPEND, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { activeFeatures, chosenOn, FeatureContexts, FeatureMessages, pageFeatures, type FeatureApp } from '../src/features.js';
 import { loadPersonFeatures, savePersonFeatures, useDeviceFeatures } from '../src/featureScopes.js';
 import type { HubApi } from '../src/hubApi.js';
 
@@ -26,7 +26,8 @@ describe('a person’s and a device’s features in use', () => {
   const theme = status('theme', { scope: 'person', onByDefault: true });
   const words = status('words');
   const all = [taps, menus, theme, words];
-  const clients = Object.fromEntries(all.map((s) => [s.id, defineClientFeature({ id: s.id })]));
+  const asFeature = pageFeatures();
+  const clients = Object.fromEntries(all.map((s) => [s.id, asFeature(definePage(s.id, () => ({})))]));
   const ids = (hidden: string[], choices = { person: {}, device: {} }) => activeFeatures(clients, all, hidden, new FeatureContexts(app, new FeatureMessages(), () => all), choices).map((f) => f.feature.id);
 
   it('are as switched, else as on by default; hiding is a workspace’s features’ alone', () => {

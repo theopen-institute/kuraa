@@ -4,10 +4,8 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { browserStorage } from '@kuraa/feature-kit/client';
 
 export interface NavColumnContext {
-  /** Whether a layout draws navigation: with none, the column is not there to be styled. */
+  /** Whether a surface draws navigation: with none, the column is not there to be styled. */
   drawn: () => boolean;
-  /** The layout's column's width while navigation is put away (0180), where it has a narrow form. */
-  narrow: () => number | null;
   /** Where the focus goes when the column is put away with it inside: the open document's page. */
   focusPage: () => void;
 }
@@ -25,9 +23,8 @@ export const COMPACT_QUERY = '(max-width: 700px)';
 export const ONE_PANE_QUERY = '(max-width: 900px)';
 
 export function useNavColumn(ctx: NavColumnContext) {
-  // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
-  // quieter page; ⌘\ (Ctrl+\) shows it again, as does the layout drawn narrow meanwhile where it has a narrow form
-  // (0180), else the quiet button at its lower left (0190). Kept for you in this browser.
+  // Navigation hidden (0168): put away (still mounted, so its place and search are as they were), for a quieter page;
+  // ⌘\ (Ctrl+\) shows it again, as does the quiet button at its lower left (0190). Kept for you in this browser.
   const storedHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
   // A window as narrow as a phone (0294): navigation a drawer over the page, closed until asked for and closed again
   // once something is opened from it; whether it is open is not kept, and leaves the choice above as it was.
@@ -78,13 +75,9 @@ export function useNavColumn(ctx: NavColumnContext) {
   const navMax = computed(() => Math.max(NAV_MIN, Math.min(NAV_MAX, windowWidth.value - NAV_PAGE_MIN)));
   /** The column as drawn: the width chosen, else the first (280px; 236px in a narrow window, as the stylesheet has it). */
   const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= 900 ? 236 : 280), navMax.value));
-  /** The column's style: put away, its narrow form's width (0180), where it has one; else the width chosen, if any. */
+  /** The column's style: the width chosen, if any, while it is shown. */
   const navStyle = computed(() => {
-    if (!ctx.drawn() || compact.value) return undefined;
-    if (navHidden.value) {
-      const narrow = ctx.narrow();
-      return narrow !== null ? { '--nav': `${narrow}px` } : undefined;
-    }
+    if (!ctx.drawn() || compact.value || navHidden.value) return undefined;
     return navWidth.value !== null ? { '--nav': `${navDrawn.value}px` } : undefined;
   });
   function navWidthDone() {

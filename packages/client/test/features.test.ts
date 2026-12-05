@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contribute, defineClientFeature, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus } from '@kuraa/feature-kit/client';
-import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa/feature-kit/client';
+import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, marginLayout, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa/feature-kit/client';
 import { makePlatform } from '@kuraa/feature-kit/platform';
 
@@ -9,14 +9,22 @@ const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, des
 const points = (p: Partial<FeaturePoints>): FeaturePoints => ({ requires: {}, uses: {}, provides: {}, may: [], ...p });
 /** How a feature stands, its manifest's points with it. */
 const named = (id: string, on: boolean, p: Partial<FeaturePoints>): FeatureStatus => ({ ...status(id, on), points: points(p) });
-const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], window: {} as FeatureApp['window'], openSurface: () => undefined, closeSurface: () => undefined, openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], onCommandListChange: () => () => undefined, moment: () => undefined, budget: () => SPEND, onBudget: () => () => undefined, files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
+const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, window: {} as FeatureApp['window'], openSurface: () => undefined, closeSurface: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], onCommandListChange: () => () => undefined, moment: () => undefined, budget: () => SPEND, onBudget: () => () => undefined, files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
+/** A page part as the core holds it (definePage, 0417 §3), its part what its page function gives. */
+const asFeature = pageFeatures();
+const page = (id: string, part: PagePart | ((ctx: PageContext) => PagePart) = {}) => asFeature(definePage(id, typeof part === 'function' ? part : () => part));
+/** The parts in use started, as the core starts them: their contributions and services what each gave. */
+const started = (list: ActiveFeature[]): ActiveFeature[] => {
+  for (const f of list) f.feature.start(f.ctx);
+  return list;
+};
 
 describe('features in the client', () => {
   it('are used where the host has them on, the workspace too, and the person has not hidden them', () => {
-    const a = defineClientFeature({ id: 'a' });
-    const b = defineClientFeature({ id: 'b' });
-    const old = defineClientFeature({ id: 'c' });
-    const all = [status('a', true), status('b', true), named('c', true, { requires: { 'kuraa.feature': '99.0' } }), status('d', true), status('e', false)];
+    const a = page('a');
+    const b = page('b');
+    const old = page('c');
+    const all = [status('a', true), status('b', true), named('c', true, { requires: { 'kuraa.page': '99.0' } }), status('d', true), status('e', false)];
     const list = activeFeatures({ a, b, c: old }, all, ['b'], new FeatureContexts(app, new FeatureMessages(), () => all));
     expect(list.map((f) => f.feature.id)).toEqual(['a']);
     // What they are told of how they stand is as it is now.
@@ -28,7 +36,7 @@ describe('features in the client', () => {
   });
 
   it('keep one context each while how they stand changes (0091)', () => {
-    const a = defineClientFeature({ id: 'a' });
+    const a = page('a');
     let now = [status('a', true)];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => now);
     const [first] = activeFeatures({ a }, now, [], contexts);
@@ -49,32 +57,27 @@ describe('features in the client', () => {
     expect(() => given.renders).toThrow(/finder uses the host's renders without its manifest saying so/);
   });
 
-  it('have the services other client halves in use offer, where their manifests name them (0298, 0403)', () => {
+  it('have the services other page parts in use offer, where their manifests name them (0298, 0403)', () => {
     interface Greeter {
       greet(name: string): string;
       onGreet(fn: () => void): () => void;
     }
     const made: string[] = [];
     const listeners = new Set<() => void>();
-    const greeter = defineClientFeature({
-      id: 'greeter',
-      services: {
-        'greeter.hello': (ctx) => {
-          made.push(ctx.status().id);
-          return { greet: (n: string) => `Hello, ${n}`, onGreet: (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn)) } satisfies Greeter;
-        },
-      },
+    const greeter = page('greeter', (ctx) => {
+      made.push(ctx.status().id);
+      return { services: { 'greeter.hello': { greet: (n: string) => `Hello, ${n}`, onGreet: (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn)) } satisfies Greeter } };
     });
-    const caller = defineClientFeature({ id: 'caller' });
+    const caller = page('caller');
     const calling = named('caller', true, { uses: { 'greeter.hello': '1.0', 'acme.none': '1.0' } });
-    const quiet = defineClientFeature({ id: 'quiet' });
+    const quiet = page('quiet');
     let now = [status('greeter', true), calling, status('quiet', true)];
     let inUse: ReturnType<typeof activeFeatures> = [];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => now, () => inUse);
     const use = () => (inUse = activeFeatures({ greeter, caller, quiet }, now, [], contexts));
-    use();
+    started(use());
     const ctx = inUse.find((f) => f.feature.id === 'caller')!.ctx;
-    // Made once, from the provider's own context, and the same each time it is asked.
+    // Made once, by the provider's page function, and the same each time it is asked.
     expect(ctx.service<Greeter>('greeter.hello')?.greet('Ada')).toBe('Hello, Ada');
     expect(ctx.service('greeter.hello')).toBe(ctx.service('greeter.hello'));
     expect(made).toEqual(['greeter']);
@@ -94,16 +97,20 @@ describe('features in the client', () => {
     now = [status('greeter', true), calling, status('quiet', true)];
     use();
     expect(ctx.service<Greeter>('greeter.hello')?.greet('Bo')).toBe('Hello, Bo');
+    // Stopped, its services go with it.
+    const stop = greeter.start(inUse.find((f) => f.feature.id === 'greeter')!.ctx);
+    stop();
+    expect(ctx.service('greeter.hello')).toBeNull();
   });
 
   it('have their own services before the host has said how features stand (a view kept over a reload, 0403)', () => {
     const made: string[] = [];
-    const library = defineClientFeature({ id: 'library', services: { 'library.references': (ctx) => (made.push(ctx.status().id), { list: () => ['a'] }) } });
-    const other = defineClientFeature({ id: 'other' });
+    const library = page('library', (ctx) => (made.push(ctx.status().id), { services: { 'library.references': { list: () => ['a'] } } }));
+    const other = page('other');
     // As assumed until the host says: no manifest's points, none in use as the host has it.
     const assumed = [status('library', true), status('other', true)];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => [], () => []);
-    const [mine, theirs] = activeFeatures({ library, other }, assumed, [], contexts);
+    const [mine, theirs] = started(activeFeatures({ library, other }, assumed, [], contexts));
     const own = mine!.ctx.service<{ list(): string[] }>('library.references');
     expect(own?.list()).toEqual(['a']);
     expect(mine!.ctx.service('library.references')).toBe(own);
@@ -112,7 +119,7 @@ describe('features in the client', () => {
     expect(() => theirs!.ctx.service('library.references')).toThrow(/other uses the service library\.references without its manifest saying so/);
   });
 
-  it('hear what their host halves tell them, each its own', () => {
+  it('hear what their host parts tell them, each its own', () => {
     const bus = new FeatureMessages();
     const heard: unknown[] = [];
     const off = bus.on('a', (m, p) => heard.push([m, p]));
@@ -124,9 +131,9 @@ describe('features in the client', () => {
   });
 
   it('are not used while a feature they require is hidden by this person (0146)', () => {
-    const a = defineClientFeature({ id: 'a' });
-    const b = defineClientFeature({ id: 'b' });
-    const c = defineClientFeature({ id: 'c' });
+    const a = page('a');
+    const b = page('b');
+    const c = page('c');
     // b requires a, c requires b: the host has them all on; hiding a takes b and c out of use here.
     const all = [status('a', true), { ...status('b', true), requires: ['a'] }, { ...status('c', true), requires: ['b'] }];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => all);
@@ -138,15 +145,15 @@ describe('features in the client', () => {
 
   it('read what the features in use contribute to their own points through their context (0146)', () => {
     const ROWS = extensionPoint<{ badge(path: string): string }>('rows.badges', 1);
-    const rows = defineClientFeature({ id: 'rows' });
-    const stars = defineClientFeature({ id: 'stars', contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
-    const broken = defineClientFeature({ id: 'broken', contributes: [contribute(ROWS, { badge: () => { throw new Error('no'); } })] });
+    const rows = page('rows');
+    const stars = page('stars', { contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
+    const broken = page('broken', { contributes: [contribute(ROWS, { badge: () => { throw new Error('no'); } })] });
     const all = [named('rows', true, { provides: { 'rows.badges': '1.0' } }), named('stars', true, { uses: { 'rows.badges': '1.0' } }), named('broken', true, { uses: { 'rows.badges': '1.3' } }), status('unsaid', true)];
-    const unsaid = defineClientFeature({ id: 'unsaid', contributes: [contribute(ROWS, { badge: () => 'not asked' })] });
+    const unsaid = page('unsaid', { contributes: [contribute(ROWS, { badge: () => 'not asked' })] });
     const failed: string[] = [];
     let inUse: ActiveFeature[] = [];
     const withPoints: FeatureApp = { ...app, contributions: (f, point) => contributionsFor(f, all.find((s) => s.id === f.id)!.points, point, inUse, (from) => failed.push(from)) };
-    const list = activeFeatures({ rows, stars, broken, unsaid }, all, [], new FeatureContexts(withPoints, new FeatureMessages(), () => all));
+    const list = started(activeFeatures({ rows, stars, broken, unsaid }, all, [], new FeatureContexts(withPoints, new FeatureMessages(), () => all)));
     inUse = list;
     const ctx = list[0]!.ctx;
     expect(ctx.contributions!(ROWS).map((c) => [c.from, c.value.badge('a.md')])).toEqual([['stars', '★ a.md'], ['broken', undefined]]);
@@ -161,14 +168,16 @@ describe('features in the client', () => {
   it('say how each stands with the others: what it needs, adds to, and what builds on it (0146)', () => {
     const ROWS = extensionPoint<object>('files.rows', 2);
     const OLD = extensionPoint<object>('files.rows', 1);
-    const files = defineClientFeature({ id: 'files' });
-    const nest = defineClientFeature({ id: 'nest', contributes: [contribute(ROWS, {})] });
-    const old = defineClientFeature({ id: 'old', contributes: [contribute(OLD, {}), contribute(extensionPoint<object>('nowhere.x', 1), {})] });
+    const files = page('files');
+    const nest = page('nest', { contributes: [contribute(ROWS, {})] });
+    const old = page('old', { contributes: [contribute(OLD, {}), contribute(extensionPoint<object>('nowhere.x', 1), {})] });
     const all: FeatureStatus[] = [
       { ...named('files', false, { provides: { 'files.rows': '2.0' } }), label: 'Files' },
       { ...named('nest', true, { requires: { 'files.rows': '2.0' }, provides: { 'nest.split': '1.0' } }), label: 'Nesting', requires: ['files'] },
       { ...status('old', true), label: 'Old', contributes: ['nest.split@1'] },
     ];
+    // What a part contributes is what it gave as it started.
+    started(activeFeatures({ nest, old }, all, [], new FeatureContexts(app, new FeatureMessages(), () => all)));
     const r = featureRelations(all, { files, nest, old });
     expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [] });
     expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);
@@ -186,10 +195,10 @@ describe('features in the client', () => {
       return method === 'voices' ? [{ id: 'v', name: 'V', language: 'en', quality: 'default' }] : null;
     });
     const onMac: FeatureApp = { ...app, platform: () => mac };
-    const reader = defineClientFeature({ id: 'reader' });
-    const speller = defineClientFeature({ id: 'speller' });
-    const newer = defineClientFeature({ id: 'newer' });
-    const quiet = defineClientFeature({ id: 'quiet' });
+    const reader = page('reader');
+    const speller = page('speller');
+    const newer = page('newer');
+    const quiet = page('quiet');
     const all = [named('reader', true, { uses: { 'platform.speech': '1.0' } }), named('speller', true, { requires: { 'platform.spelling': '1.0' } }), named('newer', true, { requires: { 'platform.teleport': '1.0' } }), status('quiet', true)];
     const list = activeFeatures({ reader, speller, newer, quiet }, all, [], new FeatureContexts(onMac, new FeatureMessages(), () => all));
     // What it needs this device lacks (the spell checker), or this page does not know (a newer contract's): not started.
@@ -209,25 +218,25 @@ describe('features in the client', () => {
     // A device offering a service at an older minor than the manifest names (0403): not started, the version said.
     const older = makePlatform({ popupMenus: '1.0' }, async () => null);
     const menus = [named('menus', true, { requires: { 'platform.popupMenus': '1.1' } })];
-    expect(activeFeatures({ menus: defineClientFeature({ id: 'menus' }) }, menus, [], new FeatureContexts({ ...app, platform: () => older }, new FeatureMessages(), () => menus))).toEqual([]);
-    expect(featureRelations(menus, { menus: defineClientFeature({ id: 'menus' }) }, [], older).get('menus')!.lacks).toEqual(["the system's menus 1.1"]);
+    expect(activeFeatures({ menus: page('menus') }, menus, [], new FeatureContexts({ ...app, platform: () => older }, new FeatureMessages(), () => menus))).toEqual([]);
+    expect(featureRelations(menus, { menus: page('menus') }, [], older).get('menus')!.lacks).toEqual(["the system's menus 1.1"]);
     // In a browser that offers nothing: the reader is used, and has no system voices.
     const inBrowser = activeFeatures({ reader }, [status('reader', true)], [], new FeatureContexts(app, new FeatureMessages(), () => all));
     expect(inBrowser[0]!.ctx.platform('speech')).toBeNull();
   });
 
-  it('say of a feature whose manifest requires a feature contract this page does not serve that it is not used (0189, 0403)', () => {
-    const half = defineClientFeature({ id: 'x' });
-    const relation = (requires: { [point: string]: string }) => featureRelations([{ ...named('x', true, { requires }), label: 'X' }], { x: half }).get('x')!.otherVersion;
-    const [major, minor] = POINTS['kuraa.feature'].split('.').map(Number) as [number, number];
-    expect(relation({ 'kuraa.feature': '99.0' })).toBe('99.0');
+  it('say of a feature whose manifest requires a kuraa.page this page does not serve that it is not used (0189, 0403)', () => {
+    const part = page('x');
+    const relation = (requires: { [point: string]: string }) => featureRelations([{ ...named('x', true, { requires }), label: 'X' }], { x: part }).get('x')!.otherVersion;
+    const [major, minor] = POINTS['kuraa.page'].split('.').map(Number) as [number, number];
+    expect(relation({ 'kuraa.page': '99.0' })).toBe('99.0');
     // A newer minor (0196): written for what this page does not have yet.
-    expect(relation({ 'kuraa.feature': `${major}.${minor + 1}` })).toBe(`${major}.${minor + 1}`);
+    expect(relation({ 'kuraa.page': `${major}.${minor + 1}` })).toBe(`${major}.${minor + 1}`);
     // This page's, or an older minor of its major: served.
-    expect(relation({ 'kuraa.feature': `${major}.${minor}` })).toBeNull();
-    expect(relation({ 'kuraa.feature': `${major}.0` })).toBeNull();
+    expect(relation({ 'kuraa.page': `${major}.${minor}` })).toBeNull();
+    expect(relation({ 'kuraa.page': `${major}.0` })).toBeNull();
     // Nothing said (no manifest here): nothing to refuse.
-    expect(featureRelations([status('a', true)], { a: defineClientFeature({ id: 'a' }) }).get('a')!.otherVersion).toBeNull();
+    expect(featureRelations([status('a', true)], { a: page('a') }).get('a')!.otherVersion).toBeNull();
   });
 
   it('keep margin marks clear of each other, in order down the page', () => {

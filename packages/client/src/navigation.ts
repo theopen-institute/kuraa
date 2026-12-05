@@ -1,10 +1,9 @@
-// Navigation as the core gives it (docs/decisions/0087-navigation-is-made-of-components.md):
-// what layouts and navigation views are given, made from what the app knows and
-// does. The core draws none of it: a layout places the workspace, its
-// connection, the core's menus and the views; a view shows the files; what is
-// done to files is the core's (FileActions.vue). With no layout that gives
-// navigation, the core's own menu at the upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FileMark, FolderTabFrame, LayoutContext, NavigationContext, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+// Navigation as the core gives it (docs/decisions/0087-navigation-is-made-of-components.md; 0417 §2): what a surface in
+// the navigation region, the views and the tabs are given, made from what the app knows and does. The core draws none
+// of it: navigation places the workspace, its connection, the core's menus and the views; a view shows the files; what
+// is done to files is the core's (FileActions.vue). With no surface that gives navigation, the core's own menu at the
+// upper left (FallbackMenu.vue).
+import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
@@ -15,10 +14,9 @@ import type { ViewNavigation } from '@kuraa/sidebar/contract';
 
 /** What the app gives navigation: its state, as it is now, and what it does. */
 export interface NavigationApp {
-  workspace(): ReturnType<LayoutContext['workspace']>;
+  workspace(): ReturnType<NavigationRegion['workspace']>;
   connection(): ConnectionInfo;
   workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
-  menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;
   settings(): void;
   syncTrouble(): void;
   newMenu(at: HTMLElement): void;
@@ -30,17 +28,17 @@ export interface NavigationApp {
   showNavigation(): void;
   navigationHidden(): boolean;
   navigationKeys(): string;
-  search: LayoutContext['search'];
-  mountSearch: LayoutContext['mountSearch'];
-  onSearchAsked: LayoutContext['onSearchAsked'];
-  onViewAsked: LayoutContext['onViewAsked'];
+  search: NavigationRegion['search'];
+  mountSearch: NavigationRegion['mountSearch'];
+  onSearchAsked: NavigationRegion['onSearchAsked'];
+  onViewAsked: NavigationRegion['onViewAsked'];
   blank(): void;
-  panelButtons(): ReturnType<LayoutContext['panelButtons']>;
+  panelButtons(): ReturnType<NavigationRegion['panelButtons']>;
   askPanel(feature: string, id: string): void;
-  views(): ReturnType<LayoutContext['views']>;
+  views(): ReturnType<NavigationRegion['views']>;
   workspaceName(): string;
   files(): NavigationFile[];
-  folders(): ReturnType<NavigationContext['folders']>;
+  folders(): ReturnType<TabNavigation['folders']>;
   selected(): string | null;
   open(path: string, o?: { in?: OpenIn }): void;
   openConflicts(path: string): void;
@@ -83,8 +81,8 @@ export class Listeners<A extends unknown[] = []> {
 }
 
 /**
- * What navigation is told: layouts of the workspace and what they place changing; views of the files changing, and
- * places to show; navigation shown again after being put away (a surface's `onShown`, 0417 §2).
+ * What navigation is told: the workspace and what navigation places changing (`layout`); views of the files changing,
+ * and places to show; navigation shown again after being put away (a surface's `onShown`, 0417 §2).
  */
 export interface NavigationEvents {
   layout: Listeners;
@@ -95,19 +93,13 @@ export interface NavigationEvents {
 
 export const navigationEvents = (): NavigationEvents => ({ layout: new Listeners(), files: new Listeners(), reveal: new Listeners(), shown: new Listeners() });
 
-/** What a layout is given: its feature's context, and the core's navigation. */
-export function layoutContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents): LayoutContext {
-  return { ...base, ...navigationRegion(app, events) };
-}
-
-/** The core's navigation, as a surface in the navigation region's frame has it (0417 §2), and a layout beside its context. */
+/** The core's navigation, as a surface in the navigation region's frame has it (0417 §2). */
 export function navigationRegion(app: NavigationApp, events: NavigationEvents): NavigationRegion {
   return {
     workspace: () => app.workspace(),
     connection: () => app.connection(),
     onChange: (fn) => events.layout.add(fn),
     workspaceMenu: (at, more) => app.workspaceMenu(at, more),
-    menu: (at, items) => app.menu(at, items),
     settings: () => app.settings(),
     syncTrouble: () => app.syncTrouble(),
     newMenu: (at) => app.newMenu(at),
@@ -130,15 +122,10 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
   };
 }
 
-/** What a navigation view is given: its feature's context, and navigation's. */
-export function navigationContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents): NavigationContext {
-  return { ...base, ...tabNavigation(app, events) };
-}
-
 /** What navigation gives a view (`sidebar.views`, 0417 §1), beside its own component's context: navigation's own. */
 export const viewNavigation = (app: NavigationApp, events: NavigationEvents): ViewNavigation => tabNavigation(app, events);
 
-/** Navigation's own, without a feature's context: what a view is given beside it, and a tab (0417 §1: `shell.tabs`). */
+/** Navigation's own: what a view is given, and a tab (0417 §1: `shell.tabs`). */
 export function tabNavigation(app: NavigationApp, events: NavigationEvents): TabNavigation {
   return {
     workspaceName: () => app.workspaceName(),

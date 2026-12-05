@@ -1,7 +1,7 @@
 // A component's manifest ("kuraa" in its package.json) as a schema (0344; its shape 0403's): checked with zod, its
 // words for the author, and published as JSON Schema (scripts/json-schemas.mjs) so an author's editor checks it as they
 // write it. Everything a host needs to know of a component before any of its code runs is in it: its modules and its
-// data, where its host half runs, what it brings by kind and id, the points it requires, uses and provides (each
+// data, where its host part runs, what it brings by kind and id, the points it requires, uses and provides (each
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
@@ -15,12 +15,11 @@ export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_
 
 /**
  * What a component may bring, by kind: each kind the points it is brought under, and the half that brings it (`either`:
- * a feature, whose host part is only for work in the background, 0417 §4: one with a page half alone is known by its
- * manifest; its host part under `kuraa.host`, its page half under `kuraa.page`, or feature 4's `kuraa.feature` until the last
- * is moved).
+ * a feature, whose host part is only for work in the background, 0417 §4: one with a page part alone is known by its
+ * manifest; its host part under `kuraa.host`, its page part under `kuraa.page`).
  */
 export const BRINGS = {
-  features: { points: ['kuraa.host', 'kuraa.page', 'kuraa.feature'], half: 'either', label: 'features' },
+  features: { points: ['kuraa.host', 'kuraa.page'], half: 'either', label: 'features' },
   // A format's types (defineFormat), or a feature's own file types (its `types`), which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
   engines: { points: ['kuraa.run.code'], half: 'host', label: 'engines' },
@@ -47,7 +46,7 @@ export type Runtime = (typeof RUNTIMES)[number];
  */
 export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'notify'] as const;
 
-/** A point's id: a word, then dot-separated words (kuraa.feature, files.rows, platform.menuBar, acme.wordcloud.shapes). */
+/** A point's id: a word, then dot-separated words (kuraa.page, files.rows, platform.menuBar, acme.wordcloud.shapes). */
 export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;
 const VERSION = /^(\d+)\.(\d+)$/;
 
@@ -71,6 +70,11 @@ const points = (field: string, example: string) => {
     .record(z.string().regex(POINT_ID, { error: say }), z.string({ error: say }).regex(VERSION, { error: say }), { error: say })
     .optional();
 };
+
+/** Feature 4's page half (defineClientFeature), gone with feature 5.0 (0417 step 4): refused by name, saying what took its place. */
+const FEATURE_4 = 'kuraa.feature';
+const FEATURE_4_GONE =
+  'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "5.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "sidebar.views", …)';
 
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
 /** A list of header fields' names, in `header`. */
@@ -116,7 +120,7 @@ export const manifestSchema = z
         })
         .optional()
         .describe('What its code brings, by kind, each a list of ids: { "features": ["acme.cloud"] }.'),
-      requires: points('requires', '"kuraa.feature": "5.0"').describe('Points it is nothing without, each major.minor: off where one is missing or too old.'),
+      requires: points('requires', '"kuraa.page": "5.0"').describe('Points it is nothing without, each major.minor: off where one is missing or too old.'),
       uses: points('uses', '"files.rows": "1.0"').describe('Points it uses where they are there, each major.minor: still on where one is missing.'),
       provides: points('provides', '"acme.cloud.shapes": "1.0"').describe('Its own points (extension points and services), each major.minor.'),
       may: z
@@ -137,8 +141,9 @@ export const manifestSchema = z
     { error: 'its "kuraa" field in package.json is not an object' },
   )
   .refine((m) => !('client' in m) && !('contracts' in m), {
-    error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.feature": "4.3"), with "brings" saying what it brings (0403)',
+    error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.page": "5.0"), with "brings" saying what it brings (0403)',
   })
+  .refine((m) => !(FEATURE_4 in (m.requires ?? {})) && !(FEATURE_4 in (m.uses ?? {})), { error: FEATURE_4_GONE })
   .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
     error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
   });
@@ -189,11 +194,10 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
     const b = BRINGS[kind];
     if (!b.points.some((p) => asked.has(p))) return `it brings ${b.label} but does not require "${b.points[0]}" ("requires": { "${b.points[0]}": "${OFFERED[b.points[0]]}" })`;
   }
-  // A feature's host part is written for kuraa.host, its page half for kuraa.page (0417 §3, §4) or, until the last is
-  // moved, feature 4's kuraa.feature, each required where it is.
+  // A feature's host part is written for kuraa.host, its page part for kuraa.page (0417 §3, §4), each required where it is.
   if (v.brings?.features?.length) {
-    if (v.host !== undefined && !asked.has('kuraa.host')) return `its host half brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${OFFERED['kuraa.host']}" })`;
-    if (v.page !== undefined && !asked.has('kuraa.page') && !asked.has('kuraa.feature')) return `its page half brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${OFFERED['kuraa.page']}" })`;
+    if (v.host !== undefined && !asked.has('kuraa.host')) return `its host part brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${OFFERED['kuraa.host']}" })`;
+    if (v.page !== undefined && !asked.has('kuraa.page')) return `its page part brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${OFFERED['kuraa.page']}" })`;
   }
   if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${OFFERED['kuraa.theme']}" })`;
   if (v.languages !== undefined && !asked.has('kuraa.language')) return `it brings language packs but does not require "kuraa.language" ("requires": { "kuraa.language": "${OFFERED['kuraa.language']}" })`;
@@ -232,10 +236,13 @@ export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): stri
  */
 export function manifestJsonSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { target: 'draft-2020-12', unrepresentable: 'any' }) as Record<string, unknown> & { properties: Record<string, Record<string, unknown>> };
+  // Feature 4's page half refused by name (FEATURE_4_GONE), in what it requires and uses.
   schema.properties.requires = {
     ...schema.properties.requires,
+    not: { required: [FEATURE_4] },
     examples: [Object.fromEntries(Object.entries(OFFERED).slice(0, 1))],
   };
+  schema.properties.uses = { ...schema.properties.uses, not: { required: [FEATURE_4] } };
   return {
     title: 'A Kuraa component’s manifest ("kuraa" in its package.json)',
     ...schema,

@@ -1,4 +1,4 @@
-// A component's client half loaded by the page (decision 0196, step 6): a package named to the hub, its client module
+// A component's page part loaded by the page (decision 0196, step 6): a package named to the hub, its page module
 // served from this origin under /components/, imported by the page, the contracts and ProseMirror it imports by name
 // the page's own (its import map). Its plugin, made with prosemirror-state as the page has it, is in the editor.
 import { expect, test } from '@playwright/test';
@@ -29,7 +29,7 @@ async function withHello(): Promise<RunningHub> {
   return hub;
 }
 
-test('a component’s client half from a package: loaded by the page, sharing its ProseMirror', async ({ page }) => {
+test('a component’s page part from a package: loaded by the page, sharing its ProseMirror', async ({ page }) => {
   const hub = await withHello();
   const problems: string[] = [];
   page.on('console', (m) => {

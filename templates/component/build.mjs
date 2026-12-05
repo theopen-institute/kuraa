@@ -4,7 +4,7 @@
 //
 //   node build.mjs            once
 //   node build.mjs --watch    again at each change, for a host started with --component-dev <this folder>, which
-//                             loads it again as its build changes (reload the page for its page half)
+//                             loads it again as its build changes (reload the page for its page part)
 import { build, context } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

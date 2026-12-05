@@ -15,7 +15,6 @@
     },
     "requires": {
       "editor.plugins": "1.0",
-      "kuraa.feature": "4.24",
       "kuraa.page": "5.0",
       "shell.menus": "1.0",
       "shell.surfaces": "1.0"

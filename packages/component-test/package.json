@@ -35,7 +35,7 @@
   },
   "peerDependencies": {
     "@kuraa/editor-kit": "^3.0.0",
-    "@kuraa/feature-kit": "^4.0.0",
+    "@kuraa/feature-kit": "^5.0.0",
     "@kuraa/run-kit": "^4.0.0",
     "@kuraa/text-type": "^1.0.0",
     "prosemirror-model": "^1.25.13",

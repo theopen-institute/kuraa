@@ -1,6 +1,6 @@
 // kuraa-component check, grown (0403, step 6): the versions a component's sources use against its manifest (their
 // `@since`, read with TypeScript's checker), what its built halves import against what is shared, and Kuraa's own
-// components held to it, so that a member added at 4.n and used by a component still saying less fails before it merges.
+// components held to it, so that a member added in a minor and used by a component still saying less fails before it merges.
 import { afterAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +17,6 @@ describe('the versions its sources use', () => {
     const m = (JSON.parse(readFileSync(join(FIXTURE, 'package.json'), 'utf8')) as { kuraa: object }).kuraa;
     const problems = checkSources(FIXTURE, m);
     expect(problems).toEqual([
-      expect.stringMatching(/uses window \(kuraa\.feature 4\.22, .*src\/client\.ts:\d+\), but its manifest's "requires" says kuraa\.feature 4\.3: say "4\.22"/),
       // In a .vue file's script, at its line in the file.
       expect.stringMatching(/uses clear \(platform\.notify 1\.1, .*src\/Panel\.vue:8\), but its manifest's "requires" says platform\.notify 1\.0: say "1\.1"/),
       expect.stringMatching(/asks for the service kuraa\.runs \(.*src\/host\.ts:10\), but its manifest names no kuraa\.runs/),
@@ -29,7 +28,7 @@ describe('the versions its sources use', () => {
   });
 
   it('is content with a manifest that says what its code uses', () => {
-    const m = { requires: { 'kuraa.host': '5.0', 'kuraa.feature': '4.22', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
+    const m = { requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'shell.surfaces': '1.0', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
     expect(checkSources(FIXTURE, m)).toEqual([]);
   });
 
@@ -46,11 +45,9 @@ describe('the versions its sources use', () => {
   });
 
   it('asks nothing of an older major’s members, nor of a newer minor than it uses', () => {
-    const used = { since: { 'kuraa.feature': { version: '4.3' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
-    expect(versionProblems({ requires: { 'kuraa.feature': '4.18' } }, used)).toEqual([]);
-    expect(versionProblems({ requires: { 'kuraa.feature': '4.2' } }, used)).toEqual([expect.stringContaining('say "4.3"')]);
-    // A page part is given feature 4's members it shares (the window's, a moment): kuraa.page asks for no kuraa.feature.
-    expect(versionProblems({ requires: { 'kuraa.page': '5.0' } }, used)).toEqual([]);
+    const used = { since: { 'kuraa.format': { version: '3.1' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
+    expect(versionProblems({ requires: { 'kuraa.format': '3.3' } }, used)).toEqual([]);
+    expect(versionProblems({ requires: { 'kuraa.format': '3.0' } }, used)).toEqual([expect.stringContaining('say "3.1"')]);
     // A data file's point (a theme's) is not for a manifest to name.
     expect(versionProblems({}, { since: { 'kuraa.theme': { version: '1.7', member: 'unicodeRange', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} })).toEqual([]);
     // A service asked for by a name not known as written: none named is said to be unused.
@@ -85,9 +82,9 @@ describe('what its built halves import', () => {
     const dir = built({
       'dist/host.js': "import { defineHost } from '@kuraa/feature-kit/host';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
       'dist/chunk.js': "import { EditorState } from 'prosemirror-state';\n",
-      'dist/client.js': "import { ref } from 'vue';\nimport { defineClientFeature } from '@kuraa/feature-kit/client';\n",
+      'dist/client.js': "import { ref } from 'vue';\nimport { definePage } from '@kuraa/feature-kit/client';\n",
     });
-    const pkg = { dependencies: { 'left-pad': '1.0.0' }, peerDependencies: { '@kuraa/feature-kit': '^4.0.0', 'prosemirror-state': '^1.4.0', vue: '^3.5.0' } };
+    const pkg = { dependencies: { 'left-pad': '1.0.0' }, peerDependencies: { '@kuraa/feature-kit': '^5.0.0', 'prosemirror-state': '^1.4.0', vue: '^3.5.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['node', 'bare'] }, pkg)).toEqual([]);
   });
 

@@ -3,7 +3,7 @@
 // runs:
 //
 //   "kuraa": { "id": "acme.cloud", "host": "./dist/host.js", "page": "./dist/page.js", "runtimes": ["node", "bare"],
-//              "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.feature": "4.15" } }
+//              "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.page": "5.0" } }
 //
 // A component with no code says so: only a `theme` (a JSON file of the page's colours and fonts, step 4) or
 // `languages` (language packs, JSON files of messages: 0269), read as data and checked, never run. It is safe to add;

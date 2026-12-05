@@ -186,9 +186,14 @@
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
       },
+      "not": {
+        "required": [
+          "kuraa.feature"
+        ]
+      },
       "examples": [
         {
-          "kuraa.feature": "4.24"
+          "kuraa.host": "5.0"
         }
       ]
     },
@@ -202,6 +207,11 @@
       "additionalProperties": {
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
+      },
+      "not": {
+        "required": [
+          "kuraa.feature"
+        ]
       }
     },
     "provides": {

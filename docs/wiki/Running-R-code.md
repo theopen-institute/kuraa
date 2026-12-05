@@ -84,7 +84,7 @@ field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere
 [0403](../decisions/0403-one-manifest-versioned-points.md)), read before any of its code runs: its id, its modules
 (`host`, `page`), where its host half runs (`runtimes`: `node`, `bare` for phones; Node alone where unsaid), what it
 brings by kind and id (`brings`), and the points it requires (`requires`, each `major.minor`: `kuraa.host` for a
-feature's host part, `kuraa.feature` for its page half, `kuraa.format`, `kuraa.run.code`, …), uses and provides. The
+feature's host part, `kuraa.page` and each point it contributes to, such as `shell.surfaces`, for its page part, `kuraa.format`, `kuraa.run.code`, …), uses and provides. The
 host module's default export is a run component, a feature's host part (`defineHost` from `@kuraa/feature-kit/host`:
 what it brings, and its parts, `workspace` for each workspace where it is on and `person` for its person), a format,
 or a list of them: what `brings` says, all of it and nothing more. A feature's name for people, a sentence on what it does and whether a workspace has

@@ -1,9 +1,9 @@
 // A component's versions from its sources (0403, step 6): which of Kuraa's points its code uses, and at which minor,
 // read with TypeScript's own checker, so that its manifest need not be kept by hand.
 //
-// Each member a kit adds within a major is marked `@since`: `@since platform.notify 1.1`, `@since run.devices 1.1`
+// Each member a kit adds within a major is marked `@since`: `@since platform.notify 1.1`, `@since page 5.1`
 // (a point named, `kuraa.` left out where it is the core's), or a bare `@since 4.13`, which is the kit's own point
-// (feature-kit's kuraa.feature, editor-kit's kuraa.format; run-kit's bare tags are its base's, no point). The editor's
+// (editor-kit's kuraa.format; feature-kit's name their point, and run-kit's are its base's, no point). The editor's
 // contract (@kuraa/editor) marks its points' members so too, and so may a component's /contract, its own points'
 // (`@since sidebar.views 1.0`), at the version its manifest provides. A tag of an
 // older major than the point's is all there in its .0, and asks for nothing. The code's use of a member is any name
@@ -28,7 +28,8 @@ const POINTS: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, 
 
 /** The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. */
 const BARE_SINCE: { readonly [kit: string]: string | null } = {
-  '@kuraa/feature-kit': 'kuraa.feature',
+  // Each of its tags names its point (`@since page 5.1`, 0417 step 4): a point's .0 members carry none.
+  '@kuraa/feature-kit': null,
   '@kuraa/editor-kit': 'kuraa.format',
   '@kuraa/run-kit': null,
   // The editor's points (0417 §1), their versions in feature-kit's table.
@@ -261,10 +262,6 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
   const problems: string[] = [];
   const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point];
   for (const [point, u] of Object.entries(used.since).sort(([a], [b]) => a.localeCompare(b))) {
-    // A page part (0417, `kuraa.page` 5.0) is given what feature 4's members it shares were (the window's primitives,
-    // a moment, a menu's entry), tagged with the minor of feature 4 they came in: named by `kuraa.page`, they ask for
-    // nothing more.
-    if (point === 'kuraa.feature' && named('kuraa.page') !== undefined) continue;
     const said = named(point);
     if (said === undefined) {
       if (!DATA_POINTS.has(point)) problems.push(`its code uses ${u.member} (${point} ${u.version}, ${u.at}), but its manifest names no ${point}: "requires" (or "uses", where it does without) { "${point}": "${u.version}" }`);

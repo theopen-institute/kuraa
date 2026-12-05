@@ -6,11 +6,15 @@
   "kuraa": {
     "id": "office",
     "host": "./src/format-component.ts",
-    "client": "./src/view/component.ts",
-    "contracts": {
-      "format": "3.0",
-      "run": "4.0",
-      "run.formats": "1.0"
+    "page": "./src/view/component.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "formats": ["office"],
+      "formatServices": ["office"]
+    },
+    "requires": {
+      "kuraa.format": "3.0",
+      "kuraa.run.formats": "1.0"
     }
   },
   "exports": {

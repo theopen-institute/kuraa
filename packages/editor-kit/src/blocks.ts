@@ -6,15 +6,16 @@
 // document: without the renderer, a block is its text, as it was.
 
 import type { Acknowledgment } from '@kuraa/kernel';
+import { POINTS, versionParts } from './points.js';
 
 /**
  * The block contract's version: major and minor, as every contract's (0196). A renderer written for 1.n
  * (`defineBlockRenderer` stamps the kit's) is refused where the minor is older. A manifest names it as
  * `"contracts": { "block": "1.0" }`.
  */
-export const BLOCK_API_VERSION = 1;
+export const BLOCK_API_VERSION = versionParts(POINTS['kuraa.block']).major;
 /** The block contract's minor version (BLOCK_API_VERSION is its major). 1.1: `acknowledges`. */
-export const BLOCK_API_MINOR = 1;
+export const BLOCK_API_MINOR = versionParts(POINTS['kuraa.block']).minor;
 
 /** What a renderer is told as it draws a block. */
 export interface BlockRenderOptions {

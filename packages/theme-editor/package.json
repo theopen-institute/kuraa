@@ -6,9 +6,13 @@
   "kuraa": {
     "id": "theme-editor",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["theme-editor"]
+    },
+    "requires": {
+      "kuraa.feature": "4.16"
     }
   },
   "exports": {
@@ -17,6 +21,7 @@
   },
   "dependencies": {
     "@kuraa/feature-kit": "workspace:*",
+    "@pdf-lib/fontkit": "1.1.1",
     "fflate": "^0.8.3",
     "vue": "^3.5.45"
   }

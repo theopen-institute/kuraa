@@ -10,6 +10,8 @@
 //
 //   { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
 
+import { POINTS, versionParts } from './points.js';
+
 /**
  * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
  * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
@@ -17,9 +19,11 @@
  * of `doc-width`, which is still read. 1.5 (0274, step 7): `marks`, a document's Markdown marks shown around what they
  * make in the rich view. 1.6 (0274, step 8): `fontFiles` TrueType or OpenType too (`.ttf`, `.otf`), as a browser loads
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
+ * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
+ * by script, as Fontsource gives them) are each used for their own.
  */
-export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 6;
+export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
+export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
 
 /**
  * Whether a document's Markdown marks (`**`, `*`, `[…](…)`, `#`…) are shown around what they make in the rich view
@@ -165,6 +169,11 @@ export interface FontFile {
   /** Its weight or range of weights, as CSS has them: `400`, `100 900`; normal if not said. */
   weight?: string;
   style?: 'normal' | 'italic';
+  /**
+   * The characters it is used for, as CSS's `unicode-range` has them (`U+0000-00FF, U+0131`): all it has where not
+   * said. For a face split into several files, each with its own characters. @since 1.7
+   */
+  unicodeRange?: string;
 }
 
 /** How many font files a theme may bring, and how large: each, and all together, in bytes. */
@@ -221,8 +230,11 @@ const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/;
 const FONT_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}(?:\/[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}){0,3}\.(?:woff2|ttf|otf)$/;
 const WEIGHT = /^[1-9]00(?: [1-9]00)?$/;
+/** Characters as CSS's `unicode-range` has them: up to UNICODE_RANGES code points or ranges of them, by commas. */
+export const UNICODE_RANGES = 200;
+const RANGE = /^U\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?(?:, U\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?){0,199}$/;
 /** The patterns a theme's values are checked by, for the JSON Schema published for its authors (0344). */
-export const THEME_PATTERNS = { colour: COLOUR, font: FONT, family: FAMILY, fontFile: FONT_FILE, weight: WEIGHT } as const;
+export const THEME_PATTERNS = { colour: COLOUR, font: FONT, family: FAMILY, fontFile: FONT_FILE, weight: WEIGHT, unicodeRange: RANGE } as const;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A colour's relative luminance (WCAG 2), from #rgb or #rrggbb. */
@@ -230,7 +242,7 @@ function luminance(hex: string): number {
   const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1);
   const [r, g, b] = [0, 2, 4].map((i) => {
     const c = parseInt(h.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    return c <= 0.04075 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
@@ -315,13 +327,14 @@ export function themeProblem(v: unknown): string | null {
     const named = (k: ThemeFont) => fontNames(fonts[k] ?? '').map((f) => f.toLowerCase());
     for (const f of files as unknown[]) {
       if (!isObject(f)) return 'each font file is an object: { "family": "Literata", "file": "fonts/Literata.woff2" }';
-      const odd = Object.keys(f).filter((k) => !['family', 'file', 'weight', 'style'].includes(k));
-      if (odd.length) return `a font file has only a family, a file, a weight and a style; not ${odd.map((k) => `"${k}"`).join(', ')}`;
+      const odd = Object.keys(f).filter((k) => !['family', 'file', 'weight', 'style', 'unicodeRange'].includes(k));
+      if (odd.length) return `a font file has only a family, a file, a weight, a style and a unicodeRange; not ${odd.map((k) => `"${k}"`).join(', ')}`;
       if (typeof f.family !== 'string' || !FAMILY.test(f.family) || RESERVED.test(f.family)) return `a font file's family is a name (letters, digits, spaces and dashes, up to 60), not ${JSON.stringify(f.family)}`;
       if (BUNDLED.has(fontFileFamily(f.family).toLowerCase())) return `"${f.family}" is the name of one of Kuraa's own fonts: give the font it brings another`;
       if (typeof f.file !== 'string' || !FONT_FILE.test(f.file) || f.file.split('/').some((p) => p === '.' || p === '..')) return `the font file of "${f.family}" is a .woff2, .ttf or .otf file beside the theme (fonts/${f.family}.woff2), not ${JSON.stringify(f.file)}`;
       if (f.weight !== undefined && (typeof f.weight !== 'string' || !WEIGHT.test(f.weight))) return `the weight of "${f.family}" is a weight or two, 100 to 900 (400, or 100 900), not ${JSON.stringify(f.weight)}`;
       if (f.style !== undefined && f.style !== 'normal' && f.style !== 'italic') return `the style of "${f.family}" is normal or italic, not ${JSON.stringify(f.style)}`;
+      if (f.unicodeRange !== undefined && (typeof f.unicodeRange !== 'string' || !RANGE.test(f.unicodeRange))) return `the unicodeRange of "${f.family}" is characters as CSS has them, by commas (U+0000-00FF, U+0131), up to ${UNICODE_RANGES}`;
       const family = f.family.toLowerCase();
       if (named('font').includes(family)) return `"${f.family}" is a font it brings, which may be a document's (serif, title, mono) but not the app's own (font), in which its words and warnings are drawn`;
       if (!named('serif').includes(family) && !named('title').includes(family) && !named('mono').includes(family)) return `it brings "${f.family}" but its fonts do not name it: put it in its serif, title or mono`;
@@ -359,8 +372,8 @@ export function withFontFiles(list: string, files: FontFile[] | undefined): stri
 // in CSS can be made safe: added only by the host's owner, and shown only to those who choose it.
 
 /** The style contract's version: a manifest's `"contracts": { "style": "1.0" }`. What a style may rely on is the page's tokens alone (`var(--accent)`). */
-export const STYLE_API_VERSION = 1;
-export const STYLE_API_MINOR = 0;
+export const STYLE_API_VERSION = versionParts(POINTS['kuraa.style']).major;
+export const STYLE_API_MINOR = versionParts(POINTS['kuraa.style']).minor;
 
 /** The largest style a host takes, in bytes. */
 export const STYLE_LIMIT = 512_000;

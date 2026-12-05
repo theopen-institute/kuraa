@@ -1,7 +1,7 @@
 // The theme editor's model (0212): every colour in one group, a draft made from a theme and back, and its file.
 import { describe, expect, it } from 'vitest';
 import { THEME_COLOURS, themeProblem, type Theme } from '@kuraa/feature-kit/theme';
-import { GROUPS, draftOf, fileName, fontFileOf, longHex, themeOf, themeText, withFamilyFirst } from '../src/model.js';
+import { GROUPS, draftOf, familiesOf, familyOf, fileName, fontFileFrom, fontFileOf, fontsToAdd, isFontName, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, weightOf, withBroughtFirst, withoutFamily, type FontFacts } from '../src/model.js';
 import { S } from '../src/strings.js';
 
 describe('the theme editor', () => {
@@ -66,16 +66,82 @@ describe('the theme editor', () => {
     // Whatever it is called, what the theme check takes.
     for (const name of ['Ünïcode Fönt-Light.woff2', '.hidden.woff2', '----.woff2', 'a b c.WOFF2']) {
       const f = fontFileOf(name, []);
-      expect(themeProblem({ label: 'X', fonts: { serif: withFamilyFirst('serif', f.family) }, fontFiles: [f] })).toBeNull();
+      expect(themeProblem({ label: 'X', fonts: { serif: withBroughtFirst('serif', f.family, [f.family]) }, fontFiles: [f] })).toBeNull();
     }
   });
 
-  it('puts a family it brings first in a document’s fonts, once', () => {
-    expect(withFamilyFirst("'Iowan Old Style', serif", 'Literata')).toBe("Literata, 'Iowan Old Style', serif");
-    expect(withFamilyFirst('serif', 'Fira Code')).toBe("'Fira Code', serif");
-    expect(withFamilyFirst("'Fira Code', monospace", 'Fira Code')).toBe("'Fira Code', monospace");
-    const draft = draftOf({ label: 'Lit', fonts: { serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'fonts/l.woff2' }] });
-    expect(themeOf(draft).fontFiles).toEqual([{ family: 'Literata', file: 'fonts/l.woff2' }]);
+  it('puts a family it brings first in a document’s fonts, in place of the brought ones it began with (0407)', () => {
+    expect(withBroughtFirst("'Iowan Old Style', serif", 'Literata', ['Literata'])).toBe("Literata, 'Iowan Old Style', serif");
+    expect(withBroughtFirst('serif', 'Fira Code', ['Fira Code'])).toBe("'Fira Code', serif");
+    expect(withBroughtFirst("'Fira Code', monospace", 'Fira Code', ['Fira Code'])).toBe("'Fira Code', monospace");
+    expect(withBroughtFirst("'Fira Code', Literata, Georgia, serif", 'iA Writer Mono', ['Fira Code', 'Literata', 'iA Writer Mono'])).toBe("'iA Writer Mono', Georgia, serif");
+    // Taken out of every list with its files; nothing left, Kuraa's own again.
+    expect(withoutFamily("'iA Writer Mono', 'Kuraa Face Plex Mono', monospace", 'ia writer mono')).toBe("'Kuraa Face Plex Mono', monospace");
+    expect(withoutFamily('Literata', 'Literata')).toBe('');
+    const draft = draftOf({ label: 'Lit', fonts: { serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'fonts/l.woff2', unicodeRange: 'U+0-FF' }] });
+    expect(themeOf(draft).fontFiles).toEqual([{ family: 'Literata', file: 'fonts/l.woff2', unicodeRange: 'U+0-FF' }]);
+  });
+
+  it('reads a font’s family, weight and characters as its file says them (0407)', () => {
+    // The typographic family first; else the family, its maker's weight and style words taken off its end.
+    expect(familyOf('Source Sans Pro Light', 'Source Sans Pro')).toBe('Source Sans Pro');
+    expect(familyOf('Atkinson Hyperlegible Mono ExtraLight', null)).toBe('Atkinson Hyperlegible Mono');
+    expect(familyOf('Literata Semi Bold Italic', undefined)).toBe('Literata');
+    expect(familyOf('Bold', null)).toBe('Bold');
+    expect(familyOf('iA Writer Mono S', null)).toBe('iA Writer Mono S');
+    expect(familyOf('思源宋体', null)).toBeNull();
+    expect(familyOf('Ünïcode_Fönt', null)).toBe('Unicode Font');
+    // A weight class to the hundred; a variable font's range.
+    expect(weightOf(400)).toBe('400');
+    expect(weightOf(350)).toBe('400');
+    expect(weightOf(1000)).toBe('900');
+    expect(weightOf(undefined)).toBe('400');
+    expect(weightOf(400, { min: 100, max: 900 })).toBe('100 900');
+    expect(weightOf(400, { min: 250, max: 780 })).toBe('300 800');
+    expect(weightOf(700, { min: 700, max: 700 })).toBe('700');
+    // Characters as CSS has them, runs as ranges; none, or more than a theme takes, none said.
+    expect(unicodeRangeOf([0x41, 0x20, 0x21, 0x22, 0x7e, 0x131, 0x41])).toBe('U+20-22, U+41, U+7E, U+131');
+    expect(unicodeRangeOf([])).toBeNull();
+    expect(unicodeRangeOf(Array.from({ length: 201 }, (_, i) => i * 2))).toBeNull();
+    // From what it says of itself; its name read only where it says nothing.
+    const facts: FontFacts = { family: 'iA Writer Mono', weight: '400', style: 'italic', variable: false, fixed: true, codePoints: [] };
+    expect(fontFileFrom('ia-writer-mono-latin-400-italic.woff2', facts, [])).toEqual({ family: 'iA Writer Mono', file: 'fonts/ia-writer-mono-latin-400-italic.woff2', weight: '400', style: 'italic' });
+    expect(fontFileFrom('Literata-Bold.ttf', null, [])).toEqual({ family: 'Literata', file: 'fonts/Literata-Bold.ttf', weight: '700' });
+    expect(fontFileFrom('Literata-Bold.ttf', { ...facts, family: null }, [])).toMatchObject({ family: 'Literata' });
+    expect(['a.woff2', 'b.TTF', 'c.otf'].every(isFontName)).toBe(true);
+    expect(['._a.ttf', 'OFL.txt', 'a.ttc', 'a.woff'].some(isFontName)).toBe(false);
+  });
+
+  it('leaves out the static fonts a variable font chosen with them covers (0407)', () => {
+    const font = (path: string, family: string, o: Partial<FontFacts> = {}) => ({ name: path.split('/').pop()!, path, facts: { family, weight: '400', style: 'normal' as const, variable: false, fixed: false, codePoints: [], ...o } });
+    // Google Fonts' folder: the variable fonts, and static/ again, each optical size a family of its own.
+    const roman = font('Literata/Literata-VariableFont_opsz,wght.ttf', 'Literata', { variable: true, weight: '200 900' });
+    const italic = font('Literata/Literata-Italic-VariableFont_opsz,wght.ttf', 'Literata', { variable: true, weight: '200 900', style: 'italic' });
+    const statics = [font('Literata/static/Literata_18pt-Bold.ttf', 'Literata 18pt', { weight: '700' }), font('Literata/static/Literata_72pt-Italic.ttf', 'Literata 72pt', { style: 'italic' })];
+    expect(fontsToAdd([roman, ...statics, italic])).toEqual({ add: [roman, italic], covered: statics });
+    // One family's static font beside its variable one, in no static folder: its style covered, another not.
+    const bold = font('Bold.ttf', 'Literata', { weight: '700' });
+    const otherItalic = font('Italic.ttf', 'Literata', { style: 'italic' });
+    expect(fontsToAdd([roman, bold, otherItalic])).toEqual({ add: [roman, otherItalic], covered: [bold] });
+    // No variable font: all of them, static folder or not; unreadable ones too (refused later, if not fonts).
+    const unread = { name: 'x.ttf', path: 'static/x.ttf', facts: null };
+    expect(fontsToAdd([...statics, unread])).toEqual({ add: [...statics, unread], covered: [] });
+  });
+
+  it('shows the fonts it brings by family, each style once, and finds a face split into files (0407)', () => {
+    const files = [
+      { family: 'iA Writer Mono', file: 'fonts/a.woff2', style: 'italic' as const },
+      { family: 'iA Writer Mono', file: 'fonts/b.woff2' },
+      { family: 'Literata', file: 'fonts/l.woff2', weight: '200 900' },
+      { family: 'ia writer mono', file: 'fonts/c.woff2', weight: '400' },
+      { family: 'iA Writer Mono', file: 'fonts/d.woff2', weight: '700' },
+    ];
+    const families = familiesOf(files);
+    expect(families.map((f) => [f.family, f.files.map((x) => x.n), f.styles])).toEqual([
+      ['iA Writer Mono', [0, 1, 3, 4], [{ weight: '400', italic: false }, { weight: '400', italic: true }, { weight: '700', italic: false }]],
+      ['Literata', [2], [{ weight: '200 900', italic: false }]],
+    ]);
+    expect(splitFaces(files)).toEqual([1, 3]);
   });
 
   it('saves a file Add a theme from a file… takes, named by the theme', () => {

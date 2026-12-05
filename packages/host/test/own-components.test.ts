@@ -1,19 +1,20 @@
 // Kuraa's own components through the check a component from elsewhere goes through (0333): each package in the
 // standard lists has a manifest ("kuraa" in its package.json), and is loaded by its folder as one from elsewhere is
-// (loadComponents, as `--component <path>` names one): its manifest read and checked (its contracts against this host's), its host module imported, each
-// id it brings claimed, its client module found. What they bring together is what the standard lists give the hosts.
+// (loadComponents, as `--component <path>` names one): its manifest read and checked (its points against this host's,
+// 0403), its host module imported and found to give what its `brings` says, each id it brings claimed, its page module
+// found. What they bring together is what the standard lists give the hosts.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { standardFeatures } from '@kuraa/features';
 import { standardTypes } from '@kuraa/formats';
 import { standardRunComponents } from '@kuraa/run-components';
-import { RUN_KIND_OF, type RunComponent } from '@kuraa/run-kit';
+import type { RunComponent } from '@kuraa/run-kit';
 import { loadComponents } from '../src/component-packages.js';
 
 /** A package of this repository's, by its name: its folder (as a component's folder is named, `--component <path>`). */
 const dirOf = (name: string) => fileURLToPath(new URL(`../../${name.slice('@kuraa/'.length)}`, import.meta.url));
-const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/package.json`, 'utf8')) as { dependencies?: Record<string, string>; kuraa?: { contracts?: Record<string, string> } };
+const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/package.json`, 'utf8')) as { dependencies?: Record<string, string>; kuraa?: { runtimes?: string[] } };
 
 /** What the standard lists are made of: the packages each list's package depends on, and the page's block renderer. */
 const LISTS = ['@kuraa/features', '@kuraa/run-components', '@kuraa/formats'];
@@ -43,17 +44,8 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     expect(loaded.components.filter((c) => c.brings.includes('client')).length).toBe(loaded.clients.length);
   });
 
-  it('names in each manifest the kinds of run component it brings, and only those', async () => {
-    for (const name of named) {
-      const contracts = packageJson(name).kuraa?.contracts ?? {};
-      if (!contracts.run) continue;
-      const { run } = await loadComponents([dirOf(name)]);
-      const brought = new Set<string>();
-      for (const r of run) {
-        if (typeof r === 'string') continue;
-        for (const [list, kind] of Object.entries(RUN_KIND_OF)) if (((r as unknown as Record<string, unknown[] | undefined>)[list] ?? []).length) brought.add(`run.${kind}`);
-      }
-      expect(Object.keys(contracts).filter((c) => c.startsWith('run.')).sort(), name).toEqual([...brought].sort());
-    }
+  it('says Bare for what the phone’s host runs (0403: a phone loads only a host half that says so)', () => {
+    const onPhone = new Set([...standardFeatures.map((f) => `@kuraa/${f.id}`), '@kuraa/render-pandoc', '@kuraa/sync-git']);
+    for (const name of onPhone) if (packageJson(name).kuraa) expect(packageJson(name).kuraa?.runtimes, name).toContain('bare');
   });
 });

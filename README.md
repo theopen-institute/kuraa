@@ -101,7 +101,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
 | `--podman` | found on the `PATH` or where the installers put it | The Podman program to run containers with; or set `KURAA_PODMAN` | Command line only: it names a program run with your rights |
-| `--component` | none | Load a component by path or package name: a package whose `package.json` has a `kuraa` manifest (a feature, run components, or both), or a run component's module | Command line only: code run with your rights |
+| `--component` | none | Load a component by path or package name: a package (or a folder laid out as one) whose `package.json` has a `kuraa` manifest: a feature, a format, run components, a theme, a language pack, or several | Command line only: code run with your rights |
 | `--without-components` | off | Start without components from elsewhere: neither those named with `--component` nor those in the Components folder (`components/` beside the settings, or in the desktop app's data), whose components are otherwise loaded as it starts, one that fails listed in Settings › Components rather than stopping it | Command line only |
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 
@@ -861,19 +861,22 @@ running without it. Each workspace records its packages in `.kuraa/r-packages.js
 so collaborators and other machines get the same ones; each package version is stored once per
 computer. Installs are allowed unless Settings (or `--no-allow-installs`) turn them off
 ([decision 0014](docs/decisions/0014-packages.md)). A run component is a module exporting `defineRunComponent({ name, engines,
-environments, tools })` from `@kuraa/run-kit`: examples of [an engine](packages/host/test/fixtures/echo-engine.mjs),
-[environments](packages/host/test/fixtures/environments.mjs) and [a tool](packages/host/test/fixtures/tools.mjs),
-loaded with `--component <path>`.
+environments, tools })` from `@kuraa/run-kit`, in a package: examples of [an engine](packages/host/test/fixtures/echo-engine/),
+[environments](packages/host/test/fixtures/environments/) and [a tool](packages/host/test/fixtures/tools/),
+loaded with `--component <folder>`.
 
-A component of any kind can also be a package (or a folder laid out as one) whose `package.json` says what it is
-in a `kuraa` field: its id, its module for the host, and the contracts it was written for
-([decision 0196](docs/decisions/0196-components-from-elsewhere.md)). The host module's default export is a run
-component, a feature's host half (`defineFeature` from `@kuraa/feature-kit/host`), or a list of them. A component
-from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are single words. An example:
-[a feature in a package](packages/host/test/fixtures/acme-cloud/).
+A component of any kind is a package (or a folder laid out as one) whose `package.json` says what it is in a `kuraa`
+field, its manifest ([decision 0196](docs/decisions/0196-components-from-elsewhere.md), its shape
+[0403](docs/decisions/0403-one-manifest-versioned-points.md)), read before any of its code runs: its id, its modules
+(`host`, `page`), where its host half runs (`runtimes`: `node`, `bare` for phones; Node alone where unsaid), what it
+brings by kind and id (`brings`), and the points it requires (`requires`, each `major.minor`: `kuraa.feature`,
+`kuraa.format`, `kuraa.run.code`, …), uses and provides. The host module's default export is a run component, a
+feature's host half (`defineFeature` from `@kuraa/feature-kit/host`), a format, or a list of them: what `brings`
+says, all of it and nothing more. A component from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's
+own are single words. An example: [a feature in a package](packages/host/test/fixtures/acme-cloud/).
 
 ```json
-"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "4.0" } }
+"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.feature": "4.0" } }
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
@@ -898,7 +901,7 @@ who choose it in Settings › You. It may rely on the page's tokens (`var(--acce
 example: [Compact](packages/host/test/fixtures/acme-compact).
 
 ```json
-"kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css", "contracts": { "style": "1.0" } }
+"kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css" }
 ```
 
 A language is a component with no code too ([decision 0269](docs/decisions/0269-languages-as-components.md)): a
@@ -911,7 +914,7 @@ own from a file. Kuraa's own English is such a component, built in: start a tran
 [some French](packages/host/test/fixtures/acme-french/fr.json).
 
 ```json
-"kuraa": { "id": "acme.french", "label": "French", "languages": ["./fr.json"], "contracts": { "language": "1.0" } }
+"kuraa": { "id": "acme.french", "label": "French", "languages": ["./fr.json"], "requires": { "kuraa.language": "1.0" } }
 ```
 
 The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as

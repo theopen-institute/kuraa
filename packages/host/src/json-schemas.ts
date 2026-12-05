@@ -63,6 +63,7 @@ export function themeJsonSchema(): Record<string, unknown> {
             file: { type: 'string', pattern: THEME_PATTERNS.fontFile.source, description: 'Its .woff2, .ttf or .otf file, beside the theme: fonts/Literata.woff2.' },
             weight: { type: 'string', pattern: THEME_PATTERNS.weight.source, description: 'Its weight or range of weights: 400, or 100 900.' },
             style: { enum: ['normal', 'italic'] },
+            unicodeRange: { type: 'string', pattern: THEME_PATTERNS.unicodeRange.source, description: 'The characters it is used for, as CSS’s unicode-range: U+0000-00FF, U+0131. All it has where not said; for a face split into several files, each with its own.' },
           },
           required: ['family', 'file'],
           additionalProperties: false,

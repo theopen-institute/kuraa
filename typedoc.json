@@ -20,5 +20,9 @@
   "excludePrivate": true,
   "excludeInternal": true,
   "skipErrorChecking": true,
-  "validation": { "notExported": false, "invalidLink": false, "notDocumented": false }
+  "validation": {
+    "notExported": false,
+    "invalidLink": false,
+    "notDocumented": false
+  }
 }

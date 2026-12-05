@@ -2,5 +2,15 @@
   "name": "@acme/kuraa-lines",
   "version": "1.0.0",
   "type": "module",
-  "kuraa": { "id": "acme.lines", "host": "./host.mjs", "client": "./client.mjs", "contracts": { "format": "3.0" } }
+  "kuraa": {
+    "id": "acme.lines",
+    "host": "./host.mjs",
+    "page": "./client.mjs",
+    "brings": {
+      "formats": ["acme.lines"]
+    },
+    "requires": {
+      "kuraa.format": "3.0"
+    }
+  }
 }

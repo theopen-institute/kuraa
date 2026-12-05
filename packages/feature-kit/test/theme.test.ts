@@ -111,6 +111,13 @@ describe('font files (0212, theme 1.2)', () => {
     expect(themeProblem({ label: 'X', fonts: { serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'fonts/Literata.woff2' }] })).toBeNull();
   });
 
+  it('take a font file’s characters as CSS has them (0407, theme 1.7), within a theme’s limit', () => {
+    const one = (unicodeRange: unknown) => themeProblem({ label: 'X', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'l.woff2', unicodeRange } as never] });
+    expect(one('U+0-FF, U+131, U+152-153, U+10FFFF')).toBeNull();
+    expect(one(Array.from({ length: 200 }, (_, i) => `U+${(i * 2).toString(16).toUpperCase()}`).join(', '))).toBeNull();
+    for (const bad of ['', 'U+00-FF;', 'u+0-ff', 'U+0-FF,U+131', Array.from({ length: 201 }, (_, i) => `U+${(i * 2).toString(16)}`).join(', '), 12]) expect(one(bad), String(bad)).toMatch(/unicodeRange of "Lit"/);
+  });
+
   it('refuse a file not beside the theme, not WOFF2, or more than a theme may bring', () => {
     const one = (file: object) => themeProblem({ label: 'X', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'l.woff2', ...file }] });
     expect(one({ file: '../../etc/l.woff2' })).toMatch(/a \.woff2, \.ttf or \.otf file beside the theme/);

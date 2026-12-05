@@ -1,15 +1,15 @@
-// What the host shares with components' host halves (docs/decisions/0196-components-from-elsewhere.md, step 6): the
-// contracts and ProseMirror's own, one copy each, the host's. A component built elsewhere imports them by name and
+// What the host shares with components' host halves (docs/decisions/0196-components-from-elsewhere.md, step 6; the
+// table of them, 0403): the contracts and ProseMirror's own, one copy each, the host's. A component built elsewhere imports them by name and
 // is given them by Node's resolve hook (shared-hook.mjs), registered once, before the first component is loaded.
 //
 // The desktop app's and the server's entry register it before their bundle, with the copies they carry beside it
 // (their builds: scripts/host-shared.mjs). A host run from source (pnpm dev, the tests run in a process of their own)
 // registers it here, with the copies it uses itself, found as it finds them.
 import { register } from 'node:module';
-import list from './shared-modules.json' with { type: 'json' };
+import table from '@kuraa/feature-kit/shared-modules.json' with { type: 'json' };
 
-/** The modules shared, by name. */
-export const HOST_SHARED: readonly string[] = list.modules;
+/** The modules shared with host halves, by name: the table's (feature-kit's shared-modules.json, 0403) given to the host. */
+export const HOST_SHARED: readonly string[] = (table.modules as { name: string; host?: boolean }[]).filter((m) => m.host).map((m) => m.name);
 
 /** Set by whoever registers the hook (the shipped entry, or shareWithComponents), so that it is registered once. */
 const REGISTERED = Symbol.for('kuraa.sharedModules');

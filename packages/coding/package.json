@@ -7,9 +7,14 @@
     "id": "coding",
     "label": "Coding",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["coding"],
+      "formats": ["codebook"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
     }
   },
   "exports": {

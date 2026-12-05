@@ -6,9 +6,12 @@
   "kuraa": {
     "id": "tool-tinytex",
     "host": "./src/index.ts",
-    "contracts": {
-      "run": "4.0",
-      "run.code": "1.0"
+    "runtimes": ["node"],
+    "brings": {
+      "tools": ["tinytex"]
+    },
+    "requires": {
+      "kuraa.run.code": "1.0"
     }
   },
   "exports": {

@@ -67,6 +67,8 @@ async function remove(id: string) {
 }
 
 const brings = (c: ComponentInfo) => c.brings.map((b) => S.elsewhere.brings[b] ?? b);
+/** Points as its manifest says them (0403): `kuraa.feature 4.15`. */
+const points = (p: { [point: string]: string } | undefined) => Object.entries(p ?? {}).map(([id, v]) => `${id} ${v}`);
 </script>
 
 <template>
@@ -87,6 +89,13 @@ const brings = (c: ComponentInfo) => c.brings.map((b) => S.elsewhere.brings[b] ?
           <template v-if="c.from === 'flag'"> {{ S.elsewhere.flag }}</template>
           <a v-if="c.homepage" :href="c.homepage" target="_blank" rel="noopener noreferrer"> {{ S.elsewhere.homepage }}</a>
           <a v-if="c.funding" :href="c.funding" target="_blank" rel="noopener noreferrer"> {{ S.elsewhere.funding }}</a>
+        </p>
+        <p class="menu-facts" data-testid="component-manifest">
+          <template v-if="points(c.requires).length">{{ S.elsewhere.requiresList(points(c.requires)) }}</template>
+          <template v-if="points(c.uses).length"> {{ S.elsewhere.usesList(points(c.uses)) }}</template>
+          <template v-if="points(c.provides).length"> {{ S.elsewhere.providesList(points(c.provides)) }}</template>
+          <template v-if="c.may?.length"> {{ S.elsewhere.mayList(c.may.map((m) => S.elsewhere.may[m] ?? m)) }}</template>
+          <template v-if="c.runtimes"> {{ S.elsewhere.runsOn(c.runtimes.map((r) => S.elsewhere.runtimes[r] ?? r)) }}</template>
         </p>
         <p v-if="c.problem" class="elsewhere-problem" data-testid="component-problem">{{ S.elsewhere.notInUse(c.problem) }}</p>
         <p v-if="c.removed" class="menu-facts" data-testid="component-removed">{{ S.elsewhere.removed }}</p>

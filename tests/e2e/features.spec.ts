@@ -72,7 +72,7 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   // Its panel, from the document's menu: the mark, and removing it.
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-example-marks').click();
-  const panel = page.getByTestId('feature-panel-marks-marks');
+  const panel = page.getByTestId('feature-panel-marks-surface:marks');
   await expect(panel.getByTestId('example-mark-row')).toHaveCount(1);
   // Its keys close it again, and open it.
   await page.keyboard.press(`${MOD}+Alt+j`);

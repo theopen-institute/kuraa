@@ -2,13 +2,13 @@
 // The player (0254), at the page's foot while a document is read: pause and go on, a sentence back and forward,
 // the speed, the voice, back to the reading once the page was scrolled away, and stop.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { SurfaceFrame } from '@kuraa/feature-kit/client';
 import { reader, type Shown } from './reader.js';
 import { SPEEDS } from './prefs.js';
 import { voiceGroups, type Voice } from './voices.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ frame: SurfaceFrame }>();
 const shown = ref<Shown>(reader.state());
 const stop = reader.onChange((s) => (shown.value = s));
 onBeforeUnmount(stop);
@@ -33,7 +33,7 @@ const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
 
 /** ▶ and ⏸: what is being read, else the open document, else the file shown. */
 function toggle() {
-  const view = props.ctx.view();
+  const view = props.frame.document?.view() ?? null;
   const surface = reader.reading() ?? (view ? reader.editorSurface(view) : reader.lastFileShown());
   if (surface) reader.toggle(surface);
 }

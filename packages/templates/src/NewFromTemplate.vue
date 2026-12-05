@@ -6,13 +6,13 @@
 // blank document) first, the one the folder names chosen; saved in the folder's
 // file.
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import { pathForTitle } from '@kuraa/kernel';
 import { DEFAULT, NEW, TEMPLATES } from './routes.js';
 import { into, load, mode } from './store.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 
 type Template = { path: string; title: string; folder: string };
@@ -38,7 +38,7 @@ const extensionOf = (p: string) => {
   return name.lastIndexOf('.') > 0 ? name.slice(name.lastIndexOf('.')) : '.md';
 };
 const path = computed(() => (chosen.value && title.value.trim()
-  ? pathForTitle(title.value.replace(/\s+/g, ' ').trim(), extensionOf(chosen.value), folder ? `${folder}/` : '', ctx.files().map((f) => f.path))
+  ? pathForTitle(title.value.replace(/\s+/g, ' ').trim(), extensionOf(chosen.value), folder ? `${folder}/` : '', ctx.files.list().map((f) => f.path))
   : ''));
 
 onMounted(async () => {
@@ -59,18 +59,18 @@ onMounted(async () => {
 /** The folder's template for new documents saved ('' none). */
 async function setDefault() {
   busy.value = true;
-  ctx.holdOpen(true);
+  props.surface.hold(true);
   try {
     const template = chosen.value || null;
     await ctx.route(DEFAULT, { body: { folder, template } });
     const title = template ? templates.value?.find((t) => t.path === template)?.title ?? template : null;
     ctx.notify(title ? S.defaultSet(title, where) : S.defaultCleared(where));
     void load(ctx);
-    ctx.holdOpen(false);
-    ctx.close();
+    props.surface.hold(false);
+    props.surface.close();
   } catch (e) {
     error.value = ctx.explain(e).text;
-    ctx.holdOpen(false);
+    props.surface.hold(false);
   } finally {
     busy.value = false;
   }
@@ -92,17 +92,17 @@ async function create() {
     return;
   }
   busy.value = true;
-  ctx.holdOpen(true);
+  props.surface.hold(true);
   try {
     const r = await ctx.route(NEW, { body: { template: chosen.value, folder, title: clean } });
-    ctx.filesChanged();
+    ctx.files.changed();
     void load(ctx);
-    ctx.holdOpen(false);
-    ctx.openFile(r.path);
-    ctx.close();
+    props.surface.hold(false);
+    ctx.files.open(r.path);
+    props.surface.close();
   } catch (e) {
     error.value = ctx.explain(e).text;
-    ctx.holdOpen(false);
+    props.surface.hold(false);
   } finally {
     busy.value = false;
   }
@@ -138,7 +138,7 @@ async function create() {
     </template>
     <p v-if="error" class="templates-error" role="alert">{{ error }}</p>
     <div class="templates-actions">
-      <button type="button" @click="ctx.close()">{{ S.cancel }}</button>
+      <button type="button" @click="surface.close()">{{ S.cancel }}</button>
       <button v-if="templates?.length" type="submit" class="primary" data-testid="template-create" :disabled="busy">{{ asDefault ? S.save : S.create }}</button>
     </div>
   </form>

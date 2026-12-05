@@ -52,7 +52,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await page.getByTestId('document-menu-button').click();
   await expect(page.getByTestId('menu-example-marks')).toContainText('Marks');
   await page.getByTestId('menu-example-marks').click();
-  await expect(page.getByTestId('feature-panel-marks-marks')).toBeVisible();
+  await expect(page.getByTestId('feature-panel-marks-surface:marks')).toBeVisible();
 
   // A navigation view, in the sidebar beside the file tree; its item in ＋, a command done anywhere.
   await showView(page, 'marks:marked');
@@ -64,8 +64,8 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await page.getByTestId('context:example-hello').click();
   await expect(page.getByTestId('notice')).toContainText('Hello from Marks (example).');
 
-  // Its layout, where this browser names it: no navigation of its own, so the core's menu at the upper left.
-  await page.evaluate(() => localStorage.setItem('kuraa:layout', 'example-bar'));
+  // Its navigation surface, where this browser names it: not the workspace's navigation, so the core's menu at the upper left.
+  await page.evaluate(() => localStorage.setItem('kuraa:layout', 'marks.example-bar'));
   await page.reload();
   await expect(page.getByTestId('example-layout')).toBeVisible();
   await expect(page.getByTestId('fallback-menu')).toBeVisible();

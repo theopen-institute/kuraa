@@ -15,10 +15,11 @@ export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_
 /**
  * What a component may bring, by kind: each kind the points it is brought under, and the half that brings it (`either`:
  * a feature, whose host part is only for work in the background, 0417 §4: one with a page half alone is known by its
- * manifest; its host part under `kuraa.host`, its page half under `kuraa.feature`).
+ * manifest; its host part under `kuraa.host`, its page half under `kuraa.page`, or feature 4's `kuraa.feature` until the last
+ * is moved).
  */
 export const BRINGS = {
-  features: { points: ['kuraa.host', 'kuraa.feature'], half: 'either', label: 'features' },
+  features: { points: ['kuraa.host', 'kuraa.page', 'kuraa.feature'], half: 'either', label: 'features' },
   // A format's types (defineFormat), or a feature's own file types (its `types`), which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
   engines: { points: ['kuraa.run.code'], half: 'host', label: 'engines' },
@@ -163,11 +164,11 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
     const b = BRINGS[kind];
     if (!b.points.some((p) => asked.has(p))) return `it brings ${b.label} but does not require "${b.points[0]}" ("requires": { "${b.points[0]}": "${OFFERED[b.points[0]]}" })`;
   }
-  // A feature's host part is written for kuraa.host, its page half for kuraa.feature (0417 §4), each required where it is.
+  // A feature's host part is written for kuraa.host, its page half for kuraa.page (0417 §3, §4) or, until the last is
+  // moved, feature 4's kuraa.feature, each required where it is.
   if (v.brings?.features?.length) {
-    for (const [half, point] of [['host', 'kuraa.host'], ['page', 'kuraa.feature']] as const) {
-      if (v[half] !== undefined && !asked.has(point)) return `its ${half} half brings features but it does not require "${point}" ("requires": { "${point}": "${OFFERED[point]}" })`;
-    }
+    if (v.host !== undefined && !asked.has('kuraa.host')) return `its host half brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${OFFERED['kuraa.host']}" })`;
+    if (v.page !== undefined && !asked.has('kuraa.page') && !asked.has('kuraa.feature')) return `its page half brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${OFFERED['kuraa.page']}" })`;
   }
   if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${OFFERED['kuraa.theme']}" })`;
   if (v.languages !== undefined && !asked.has('kuraa.language')) return `it brings language packs but does not require "kuraa.language" ("requires": { "kuraa.language": "${OFFERED['kuraa.language']}" })`;

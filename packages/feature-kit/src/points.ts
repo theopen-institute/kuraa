@@ -18,6 +18,9 @@ export const POINTS = Object.freeze({
   // A feature's host part (0417 §4): its data and its parts, for a workspace and for its person (defineHost). Its
   // members are marked `@since host 5.1` from its first minor on.
   'kuraa.host': '5.0',
+  // A feature's page part (0417 §3): its base context, `files`, `window` and `styles` (definePage). Its members are marked
+  // `@since page 5.1` from its first minor on.
+  'kuraa.page': '5.0',
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 1.n`.
   'shell.surfaces': '1.0',

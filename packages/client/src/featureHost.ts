@@ -12,7 +12,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { browserStorage, SHELL_SURFACES, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type PanelPlace, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing } from '@kuraa/feature-kit/client';
+import { browserStorage, isPage, SHELL_SURFACES, type ClientFeature, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type PanelPlace, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
@@ -20,7 +20,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import { isNarrow, narrowForm, readSurfaces, type PlacedSurface, type Refusal } from './surfaces.js';
 import { editorLayers, layerFor } from './editorLayer.js';
 import { explain } from './errors.js';
@@ -188,9 +188,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
    * origin (the only scripts its policy lets run), its default export a client half or a list of them, which import
    * what the page shares (its import map). The app's own, built into the page, come first where both have an id.
    */
-  const loaded = shallowRef<Record<string, ClientFeature>>({});
+  const loaded = shallowRef<Record<string, ClientFeature | Page>>({});
   const tried = new Set<string>();
-  const clients = (): Record<string, ClientFeature> => ({ ...loaded.value, ...o.clients() });
+  // Feature 5.0's page parts (definePage) read as page halves are, while the core reads both frames (0417 §3).
+  const asFeature = pageFeatures();
+  const clients = (): Record<string, ClientFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, f]) => [id, asFeature(f)]));
   async function loadClients(at: HostApi): Promise<void> {
     let list: { id: string; url: string; requires?: { [point: string]: string } }[];
     try {
@@ -198,7 +200,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     } catch {
       return;
     }
-    const add: Record<string, ClientFeature> = {};
+    const add: Record<string, ClientFeature | Page> = {};
     const formats: Format[] = [];
     for (const { id, url, requires } of list) {
       const href = new URL(url, at.baseUrl).href;
@@ -220,14 +222,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const given = mod.default ?? mod;
         for (const f of Array.isArray(given) ? given : [given]) {
           const c = f as Partial<ClientFeature> | null;
-          if (isBlockRenderer(f)) {
+          if (isPage(f)) {
+            // A feature's page part (0417 §3: definePage).
+            add[f.id] = f;
+          } else if (isBlockRenderer(f)) {
             // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
             addBlockRenderer(f, id);
           } else if (isFormat(f)) {
             // A format's page half (its type, and its editor or view).
             formats.push(f);
           } else if (c && typeof c === 'object' && typeof c.id === 'string') add[c.id] = c as ClientFeature;
-          else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a client half (defineClientFeature), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
+          else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a page part (definePage), a client half (defineClientFeature), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
         }
       } catch (e) {
         console.warn(`[kuraa] the component ${id}'s client half could not be loaded`, e);

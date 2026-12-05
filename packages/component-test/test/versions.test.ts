@@ -33,6 +33,18 @@ describe('the versions its sources use', () => {
     expect(checkSources(FIXTURE, m)).toEqual([]);
   });
 
+  it('reads a page part (kuraa.page 5.0, 0417 §3): the point it is written for, and what its files may do', () => {
+    const dir = join(import.meta.dirname, 'fixtures/acme-page');
+    const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: object }).kuraa;
+    expect(checkSources(dir, m)).toEqual([
+      expect.stringMatching(/uses definePage \(kuraa\.page 5\.0, .*src\/client\.ts:2\), but its manifest names no kuraa\.page/),
+      expect.stringMatching(/uses create \(.*src\/client\.ts:6\), which needs "workspace\.create" in its manifest's "may"/),
+      expect.stringMatching(/uses place \(.*src\/client\.ts:7\), which needs "workspace\.edit" in its manifest's "may"/),
+      'its manifest\'s "may" says "workspace.move", but its code never needs it: leave it out',
+    ]);
+    expect(checkSources(dir, { requires: { 'kuraa.page': '5.0' }, may: ['workspace.create', 'workspace.edit'] })).toEqual([]);
+  });
+
   it('asks nothing of an older major’s members, nor of a newer minor than it uses', () => {
     const used = { since: { 'kuraa.feature': { version: '4.3' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
     expect(versionProblems({ requires: { 'kuraa.feature': '4.18' } }, used)).toEqual([]);

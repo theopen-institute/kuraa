@@ -214,7 +214,9 @@ describe('components named by package', () => {
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 5\.\d+$/);
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '5.99' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Both halves: each its contract.
-    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page half brings features but it does not require "kuraa\.feature"/);
+    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page half brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "5\.0" \}\)/);
+    expect(manifestProblem({ ...ok, page: './page.js', requires: { ...FEATURE, 'kuraa.page': '5.0' } }, null)).toBeNull();
+    // Feature 4's page half, until the last is moved (0417 step 4).
     expect(manifestProblem({ ...ok, page: './page.js', requires: { ...FEATURE, 'kuraa.feature': '4.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...ok, requires: { ...FEATURE, 'kuraa.sandbox': '1.0' } }, null)).toMatch(/it requires "kuraa\.sandbox", which this Kuraa does not offer/);
     // A device's service at this Kuraa's version; a component's point, the host's to serve as it loads (0403, step 3).

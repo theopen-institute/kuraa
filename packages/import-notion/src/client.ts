@@ -1,13 +1,12 @@
-// Notion import's page half (0194): a Notion export recognised among what is
-// dropped or chosen in Import's dialog, and what of it to send.
-import { contribute, defineClientFeature } from '@kuraa/feature-kit/client';
+// Notion import's page part (0194; 0417 §3): a Notion export recognised among what is dropped or chosen in Import's
+// dialog, and what of it to send.
+import { contribute, definePage } from '@kuraa/feature-kit/client';
 import { SOURCES } from '@kuraa/import/contract';
 import { notionSource } from './recognize.js';
 
-export const notionImportClient = defineClientFeature({
-  id: 'import-notion',
+export const notionImportPage = definePage('import-notion', () => ({
   contributes: [contribute(SOURCES, notionSource)],
-});
+}));
 
-// Its manifest's client module (0333): the feature's client half.
-export default notionImportClient;
+// Its manifest's page module (0333): the feature's page part.
+export default notionImportPage;

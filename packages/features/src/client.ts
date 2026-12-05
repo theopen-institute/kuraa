@@ -2,7 +2,7 @@
 // halves), by id, for the shells to pass the client (mountApp's `features`): feature 5.0's page parts (definePage) among
 // them, which the client tells apart (0417 §3).
 import type { ClientFeature } from '@kuraa/feature-kit/client';
-import { annotationsClient } from '@kuraa/annotations/client';
+import { annotationsPage } from '@kuraa/annotations/client';
 import { commentsClient } from '@kuraa/comments/client';
 import { codingClient } from '@kuraa/coding/client';
 import { codeClient } from '@kuraa/code/client';
@@ -66,7 +66,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   subdocuments: subdocumentsClient,
   templates: templatesClient,
   onetext: oneTextClient,
-  annotations: annotationsClient,
+  annotations: annotationsPage,
   comments: commentsClient,
   coding: codingClient,
   code: codeClient,

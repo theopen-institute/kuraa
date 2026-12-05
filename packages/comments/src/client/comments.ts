@@ -25,9 +25,9 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { defineClientFeature, contribute, type SentComment, type FeatureClientContext, type FeatureEditor, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { defineClientFeature, contribute, type SentComment, type FeatureClientContext, type FeatureEditor, type FeaturePanelContext, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa/devices/contract';
-import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa/annotations/contract';
+import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 import { RECENT } from '../routes.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
@@ -75,10 +75,11 @@ interface Doc {
 const docs = new Map<string, Doc>();
 const byView = new WeakMap<EditorView, Doc>();
 
-/** This component's own context, for the workspace open (its panels, its uses: devices, renders). */
+/**
+ * This component's own context, for the workspace open (its panels, its uses: devices, renders); none yet on a page
+ * with no workspace activated, as in a test. The base's, which its drawing is given, is the annotations base's.
+ */
 let ownCtx: FeatureClientContext | null = null;
-/** Its own context; the base's where it has none yet (a page with no workspace activated, as in a test). */
-const own = (fallback: FeatureClientContext): FeatureClientContext => ownCtx ?? fallback;
 
 /** A device's mark, not kept, where it is in the text. */
 interface Placed { mark: DeviceMark; from: number; to: number }
@@ -160,7 +161,7 @@ function keepMark(store: Doc, mark: DeviceMark): boolean {
  * The document's threads as they are sent with it to a device (step 4): each comment or highlight kept, on its
  * passage or the document, with its replies; one whose passage is gone goes too, and is said to be not found.
  */
-function threadsToSend(ctx: FeatureClientContext, all: readonly Shown[]): SentComment[] {
+function threadsToSend(ctx: PeopleContext, all: readonly Shown[]): SentComment[] {
   const replies = new Map<string, Shown[]>();
   for (const a of all) if (a.kind === 'reply' && a.about?.kind === 'annotation') replies.set(a.about.id, [...(replies.get(a.about.id) ?? []), a]);
   return all.filter((a) => threaded(a.kind)).sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity) || String(a.item.created).localeCompare(String(b.item.created))).map((a) => {
@@ -189,7 +190,7 @@ function drawingEl(item: Item): HTMLElement | null {
 
 
 /** A comment of yours changed: its text, and when. */
-function editComment(state: NonNullable<FeatureEditorContext['state']>, id: string, text: string) {
+function editComment(state: FeatureState, id: string, text: string) {
   const was = state.entries()[id] as unknown as RoomAnnotation | undefined;
   if (!was) return;
   const b = (was.item.body && typeof was.item.body === 'object' && !Array.isArray(was.item.body) ? was.item.body : {}) as { [k: string]: Json };
@@ -364,7 +365,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
       box.append(el('div', { cls: 'kuraa-card-foot' }, button('All comments in the panel', () => {
         card.close('done');
         store.focus = id;
-        own(ctx).openPanel('comments');
+        ownCtx?.openPanel('comments');
         store.base.tell();
       }, 'thread-panel', 'kuraa-card-link')));
     },
@@ -672,7 +673,7 @@ function editor(base: Store): KindEditor {
   // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
   // The Devices feature's (0298), while it is in use: none, and no marks are asked for.
-  const devices: DeviceService | undefined = ctx.state ? own(ctx).service<DeviceService>(DEVICE_SERVICE) ?? undefined : undefined;
+  const devices: DeviceService | undefined = ctx.state ? (ownCtx ? ownCtx.service<DeviceService>(DEVICE_SERVICE) : ctx.service<DeviceService>(DEVICE_SERVICE)) ?? undefined : undefined;
   store.loadMarks = (fresh = false) => {
     if (!devices) return;
     devices.marks(ctx.path, fresh).then((r) => {
@@ -801,7 +802,7 @@ function editor(base: Store): KindEditor {
 const BUBBLE = { paths: ['M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7.5l-3.25 2.75v-2.75H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z'] };
 
 /** A new annotation of this person's: a comment or a reply, with its text; a highlight (0202), with none. */
-function newItem(ctx: FeatureClientContext, me: string, motivation: 'commenting' | 'replying' | 'highlighting', value: string, target: Json): Item {
+function newItem(ctx: PeopleContext, me: string, motivation: 'commenting' | 'replying' | 'highlighting', value: string, target: Json): Item {
   const now = new Date().toISOString();
   return {
     id: `urn:uuid:${crypto.randomUUID()}`,
@@ -1268,7 +1269,7 @@ export const commentsKind: ClientKind = {
   },
   // A file shown as it is (0202: a PDF), with the base's context (whose route writes the files there): its passages
   // highlighted and commented on.
-  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, openPanel: (id) => own(ctx).openPanel(id) }),
+  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, openPanel: (id) => ownCtx?.openPanel(id) }),
 };
 
 export const commentsClient = defineClientFeature({

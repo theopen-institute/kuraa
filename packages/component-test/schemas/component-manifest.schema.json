@@ -221,6 +221,29 @@
           "notify"
         ]
       }
+    },
+    "header": {
+      "description": "What the feature it brings does with documents’ header fields (0182): read without running anything.",
+      "type": "object",
+      "properties": {
+        "own": {
+          "description": "Header fields it keeps for itself, not the writer’s to fill in: not listed among a document’s fields in Document settings.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "kept": {
+          "description": "Header fields a past version restored keeps as the document has them now (a document’s id).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [

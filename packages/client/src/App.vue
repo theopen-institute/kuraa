@@ -287,6 +287,8 @@ const fh = useFeatureHost({
     if (!t) throw new Error(S.editor.cannotEmbed(o.type));
     return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.platform?.get('spelling') ?? undefined });
   },
+  // A file shown by its format inside a component's element (0417 §3: `shown.view`).
+  shownView: () => shownView,
   // The system's voices, for reading aloud (0254): the desktop app's.
   platform: () => props.shell.platform ?? NO_PLATFORM,
   documentShown: () => !!(path.value && type.value && !viewing.value),
@@ -951,7 +953,7 @@ const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, tre
   draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,
 });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
-const { shownAt, shownMountOf, revealMatch } = useShownFiles({
+const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
   api: () => api.value,
   shownTypes,
   views: () => allViews.value,

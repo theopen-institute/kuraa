@@ -1,8 +1,8 @@
-// The person's PDF links (0251) in the page: the service the Devices feature's client half offers (0298, step 2),
+// The person's PDF links (0251) in the page: the service the Devices feature's page part offers (0298, step 2),
 // `devices.pdf-links`, made from its own context and asking its own routes (its part for the person, pdf-link-part.ts).
 // What is done through it is said to whoever listens, so every view of links looks again: the Devices view's, a
 // device's document's page, the Library's item page.
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import type { PdfLinkService, PdfLinkTarget } from './contract.js';
 import { PDF_LINK_COPY, PDF_LINK_KEEP, PDF_LINK_LINK, PDF_LINK_MATCH, PDF_LINK_SEND, PDF_LINK_UNLINK, PDF_LINKS } from './routes.js';
 
@@ -19,7 +19,7 @@ function told(): void {
   }
 }
 
-export function pdfLinkService(ctx: FeatureClientContext): PdfLinkService {
+export function pdfLinkService(ctx: PageContext): PdfLinkService {
   const changed = <T>(v: T): T => {
     told();
     return v;

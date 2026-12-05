@@ -5,13 +5,14 @@
 // history; nothing in Zotero changes), or A new note, made from the document,
 // which the document is then linked to. Either way the two are kept in step.
 import { onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceNoteView, ReferenceService } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+// Its feature's context, and its window's frame (closing it).
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 
 const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
@@ -55,12 +56,12 @@ const who = (names: string[]) => (names.length > 2 ? `${names[0]} et al.` : name
 
 async function link(note: ReferenceNoteView) {
   if (!refs || !path) return;
-  if (!(await props.ctx.ui.askConfirm(S.linkOpenAsk(path, note.title || S.untitledNote), S.linkOpenOk))) return;
+  if (!(await props.ctx.window.confirm(S.linkOpenAsk(path, note.title || S.untitledNote), S.linkOpenOk))) return;
   busy.value = true;
   try {
     await refs.linkDocument(note.id, path);
     props.ctx.notify(S.linkedNow(path), 'info');
-    props.ctx.closePanel('link');
+    props.surface.close();
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -74,7 +75,7 @@ async function newNote() {
   try {
     const r = await refs.newNote(chosen.value.id, path);
     props.ctx.notify(r.linked ? S.noteAddedLinked(r.note.title || S.untitledNote, r.linked) : S.noteAdded(r.note.title || S.untitledNote), 'info');
-    props.ctx.closePanel('link');
+    props.surface.close();
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -90,7 +91,7 @@ async function newNote() {
         <h2>{{ S.linkWindow }}</h2>
         <p class="muted">{{ path }}</p>
       </div>
-      <button type="button" class="note-close" :aria-label="S.close" data-testid="link-close" @click="ctx.closePanel('link')">×</button>
+      <button type="button" class="note-close" :aria-label="S.close" data-testid="link-close" @click="surface.close()">×</button>
     </header>
     <p v-if="failed" class="note-warn" role="alert">{{ failed }}</p>
     <div class="link-body">

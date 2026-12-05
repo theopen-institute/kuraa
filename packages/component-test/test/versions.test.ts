@@ -49,6 +49,8 @@ describe('the versions its sources use', () => {
     const used = { since: { 'kuraa.feature': { version: '4.3' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
     expect(versionProblems({ requires: { 'kuraa.feature': '4.18' } }, used)).toEqual([]);
     expect(versionProblems({ requires: { 'kuraa.feature': '4.2' } }, used)).toEqual([expect.stringContaining('say "4.3"')]);
+    // A page part is given feature 4's members it shares (the window's, a moment): kuraa.page asks for no kuraa.feature.
+    expect(versionProblems({ requires: { 'kuraa.page': '5.0' } }, used)).toEqual([]);
     // A data file's point (a theme's) is not for a manifest to name.
     expect(versionProblems({}, { since: { 'kuraa.theme': { version: '1.7', member: 'unicodeRange', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} })).toEqual([]);
     // A service asked for by a name not known as written: none named is said to be unused.

@@ -3,7 +3,8 @@
 // the PDF is: as linked (`.kuraa/sources.json`, kept by the host half, following the PDF as it moves), else as its name
 // says (`smith2020.pdf` where the workspace's bibliography has `smith2020`), else asked, once, and linked.
 import { createApp, h } from 'vue';
-import type { FeatureShown, FeatureShownContext, FileSelection, Quotation } from '@kuraa/feature-kit/client';
+import type { FileSelection, PageContext, Quotation } from '@kuraa/feature-kit/client';
+import type { ShownFile, ShownParts } from '@kuraa/editor/contract';
 import ChooseReference from './ChooseReference.vue';
 import type { SourceLink } from './index.js';
 import { ENTRIES, LINK_PDF, PDF_SOURCE } from './routes.js';
@@ -12,9 +13,9 @@ import type { ReferenceListItem } from './contract.js';
 import { REFERENCE_SERVICE, type ReferenceService } from './contract.js';
 
 /** Where a place is in a PDF, as a citation's locator says it: its printed page where it has one, else its page. */
-function locatorOf(ctx: FeatureShownContext, offset: number): string | undefined {
-  const label = ctx.places.pageLabel?.(offset) ?? null;
-  const page = label ?? /^page=(\d+)$/.exec(ctx.places.fragment(offset)?.value ?? '')?.[1] ?? null;
+function locatorOf(file: ShownFile, offset: number): string | undefined {
+  const label = file.places.pageLabel?.(offset) ?? null;
+  const page = label ?? /^page=(\d+)$/.exec(file.places.fragment(offset)?.value ?? '')?.[1] ?? null;
   return page ? `p. ${page}` : undefined;
 }
 
@@ -30,7 +31,7 @@ export function quotationMarkdown(text: string, key: string, locator?: string): 
 }
 
 /** Ask which reference the PDF is: a dialog of the window's over the page (0417); null where none is chosen. */
-function choose(ctx: FeatureShownContext): Promise<SourceLink | null> {
+function choose(ctx: PageContext, file: ShownFile): Promise<SourceLink | null> {
   return new Promise((resolve) => {
     const search = async (text: string): Promise<ReferenceListItem[]> => {
       const out: ReferenceListItem[] = [];
@@ -47,7 +48,7 @@ function choose(ctx: FeatureShownContext): Promise<SourceLink | null> {
         chosen = link;
         shown.close();
       };
-      const app = createApp({ render: () => h(ChooseReference, { file: ctx.path.slice(ctx.path.lastIndexOf('/') + 1), entries, search, onChosen: (l: SourceLink) => finish(l), onCancel: () => finish(null) }) });
+      const app = createApp({ render: () => h(ChooseReference, { file: file.path.slice(file.path.lastIndexOf('/') + 1), entries, search, onChosen: (l: SourceLink) => finish(l), onCancel: () => finish(null) }) });
       app.mount(box);
       return () => app.unmount();
     }, { label: S.chooseTitle, testid: 'choose-reference-dialog', className: 'library-dialog' });
@@ -55,22 +56,22 @@ function choose(ctx: FeatureShownContext): Promise<SourceLink | null> {
   });
 }
 
-export function quoteIn(ctx: FeatureShownContext): FeatureShown {
+export function quoteIn(ctx: PageContext, file: ShownFile): ShownParts {
   async function quote(sel: FileSelection) {
-    const text = ctx.places.text.slice(sel.from, sel.to).trim();
+    const text = file.places.text.slice(sel.from, sel.to).trim();
     if (!text) return;
-    const locator = locatorOf(ctx, sel.from);
+    const locator = locatorOf(file, sel.from);
     try {
-      const r = await ctx.route(PDF_SOURCE, { body: { path: ctx.path } });
+      const r = await ctx.route(PDF_SOURCE, { body: { path: file.path } });
       let link = r.link;
       if (!link) {
-        link = await choose(ctx);
+        link = await choose(ctx, file);
         if (!link) return;
-        await ctx.route(LINK_PDF, { body: { path: ctx.path, ...link } });
+        await ctx.route(LINK_PDF, { body: { path: file.path, ...link } });
       }
       const q: Quotation = { text, ...(locator ? { locator } : {}), ...link };
       if (await ctx.service<ReferenceService>(REFERENCE_SERVICE)?.quoteInDocument(q)) {
-        ctx.places.clearSelection();
+        file.places.clearSelection();
         ctx.notify(link.key ? S.quoted(link.key) : S.quotedItem);
         return;
       }

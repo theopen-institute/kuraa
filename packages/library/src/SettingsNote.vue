@@ -3,17 +3,17 @@
 // opening Settings there (Components › Reference libraries, and one source's own settings where it names one), where
 // the core can (`openSettings`); in words alone in a core from before it.
 import { computed } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; text: string; source?: string | null }>();
+const props = defineProps<{ ctx: PageContext; text: string; source?: string | null }>();
 
 const parts = computed(() => {
   const i = props.text.indexOf(S.settingsPlace);
   return i < 0 ? null : { before: props.text.slice(0, i), after: props.text.slice(i + S.settingsPlace.length) };
 });
 function go() {
-  props.ctx.openSettings({ section: 'components', kind: 'references', ...(props.source ? { id: props.source } : {}) });
+  props.ctx.window.openSettings({ section: 'components', kind: 'references', ...(props.source ? { id: props.source } : {}) });
 }
 </script>
 

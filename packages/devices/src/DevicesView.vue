@@ -7,13 +7,13 @@
 // Kuraa (0390), a folder can be made at its top or in any folder, and a folder or
 // a document moved to its trash, asked first, never deleted for good.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type NavigationContext } from '@kuraa/feature-kit/client';
+import { openIn, type PageContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import type { DeviceLibraryEntry, DeviceOverview, DeviceService, PdfLinkService } from './contract.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';
 import { PAIRED } from './routes.js';
 
-const props = defineProps<{ ctx: NavigationContext }>();
+const props = defineProps<{ ctx: PageContext }>();
 
 /** The core's devices; absent in a core from before them. */
 const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
@@ -126,7 +126,7 @@ function toggle(device: string, id: string) {
 }
 
 function openDocument(d: DeviceOverview, e: DeviceLibraryEntry, ev?: MouseEvent) {
-  props.ctx.showPage('document', { device: d.id, label: d.label, id: e.id, name: e.name }, { in: ev ? openIn(ev) : 'here' });
+  props.ctx.window.showPage('document', { device: d.id, label: d.label, id: e.id, name: e.name }, { in: ev ? openIn(ev) : 'here' });
 }
 
 function setBusy(device: string, on: boolean) {
@@ -139,7 +139,7 @@ function setBusy(device: string, on: boolean) {
 /** A folder made on the device (0390), its name asked for: at its top, or in `parent`. */
 async function newFolder(d: DeviceOverview, parent: DeviceLibraryEntry | null) {
   if (!devices || busy.value.has(d.id)) return;
-  const name = (await props.ctx.ui.askText(S.newFolderAsk(parent ? parent.name : S.top(d.label)), '', S.newFolderOk))?.trim();
+  const name = (await props.ctx.window.ask(S.newFolderAsk(parent ? parent.name : S.top(d.label)), '', S.newFolderOk))?.trim();
   if (!name) return;
   setBusy(d.id, true);
   try {
@@ -182,7 +182,7 @@ async function toTrash(d: DeviceOverview, e: DeviceLibraryEntry) {
   const own = e.id === l.own || inside.some((x) => x.id === l.own);
   const message = S.trashAsk(d.label, e.folder ? S.trashFolder(e.name) : S.trashDocument(e.name), S.trashInside(docs, inside.length - docs))
     + (linkedCount ? S.trashLinked(linkedCount, e.folder) : '') + (own ? S.trashOwn : '');
-  if (!(await props.ctx.ui.askConfirm(message, S.trashOk, true))) return;
+  if (!(await props.ctx.window.confirm(message, S.trashOk, true))) return;
   setBusy(d.id, true);
   try {
     await devices.trash(d.id, [e.id]);
@@ -195,7 +195,7 @@ async function toTrash(d: DeviceOverview, e: DeviceLibraryEntry) {
 }
 
 function goPair() {
-  props.ctx.openSettings({ section: 'components', kind: 'devices' });
+  props.ctx.window.openSettings({ section: 'components', kind: 'devices' });
 }
 const pairNote = computed(() => {
   const text = S.notPaired(unpaired.value.map((d) => d.label).join(' or '));

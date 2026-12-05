@@ -26,7 +26,7 @@ import {
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
-import { SPEND, versionParts, type Budget, type FeaturePoints, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
+import { SPEND, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
@@ -402,6 +402,8 @@ export class HostFeatures {
 
   /** Each feature's points, from the manifest of the component that brings it (0403); none where it has none. */
   private readonly points = new Map<string, FeaturePoints>();
+  /** What each feature's manifest says of documents' header fields (0182), where it says anything. */
+  private readonly headers = new Map<string, FeatureHeaderFields>();
 
   constructor(
     private readonly port: FeaturePort,
@@ -415,7 +417,10 @@ export class HostFeatures {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
       const v = parsed.data;
-      for (const id of v.brings?.features ?? []) this.points.set(id, { requires: { ...v.requires }, uses: { ...v.uses }, provides: { ...v.provides }, may: [...(v.may ?? [])] });
+      for (const id of v.brings?.features ?? []) {
+        this.points.set(id, { requires: { ...v.requires }, uses: { ...v.uses }, provides: { ...v.provides }, may: [...(v.may ?? [])] });
+        if (v.header) this.headers.set(id, { own: [...(v.header.own ?? [])], kept: [...(v.header.kept ?? [])] });
+      }
     }
     for (const f of this.loaded.values()) {
       for (const [point, version] of Object.entries(this.pointsOf(f.id).requires)) {
@@ -777,6 +782,7 @@ export class HostFeatures {
       requires: this.requiredFeatures(f.id),
       contributes: (f.contributes ?? []).map((c) => pointKey(c.point)),
       points: this.pointsOf(f.id),
+      ...(this.headers.has(f.id) ? { header: this.headers.get(f.id)! } : {}),
     }));
   }
 

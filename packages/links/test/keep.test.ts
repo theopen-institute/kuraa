@@ -3,12 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { FeatureEditorContext } from '@kuraa/feature-kit/client';
+import type { LinkEditor } from '../src/picker.js';
 import { pandocMarkdown as md } from '@kuraa/format-pandoc';
 import { keep, kept, pickerPlugin } from '../src/picker.js';
 
 function view(text: string) {
-  let state = EditorState.create({ doc: md.parse(text).doc, plugins: [pickerPlugin({ readOnly: false } as FeatureEditorContext, { idOf: async () => null, knownId: () => null, reload: async () => {}, headings: async () => [] })] });
+  let state = EditorState.create({ doc: md.parse(text).doc, plugins: [pickerPlugin({ readOnly: false } as LinkEditor, { idOf: async () => null, knownId: () => null, reload: async () => {}, headings: async () => [] })] });
   const v = {
     get state() { return state; },
     dispatch: (tr: ReturnType<EditorState['tr']['setMeta']>) => { state = state.apply(tr); },

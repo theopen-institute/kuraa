@@ -1,7 +1,7 @@
 // The person's reference libraries in the page (0177; `CoreHost.references` until 0298): the service the Library's
-// client half offers (`library.references`, ./contract), made from its own context and asking its own routes (its
+// page part offers (`library.references`, ./contract), made from its own context and asking its own routes (its
 // workspace part's, references.ts and links.ts; its part for the person's, person-part.ts).
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import { citeInOpenDocument, quoteInOpenDocument } from './citing.js';
 import type { ReferenceService } from './contract.js';
 import { CITED, COLLECTIONS, COPY_NOTE, EDIT_NOTE, FILE, ITEM, ITEMS, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE, NOTE_KEY, NOTES, SAVE_NOTE, SEARCH, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK, UPDATE_CITED, YOUR_SOURCES } from './routes.js';
@@ -21,7 +21,7 @@ export function settingsChanged(): void {
 }
 
 /** Told of a credential's change, or of its settings'. Returns how to stop. */
-function onChanged(ctx: FeatureClientContext, fn: () => void): () => void {
+function onChanged(ctx: PageContext, fn: () => void): () => void {
   settingsListeners.add(fn);
   const stop = ctx.onCredentialsChange(fn);
   return () => {
@@ -30,7 +30,7 @@ function onChanged(ctx: FeatureClientContext, fn: () => void): () => void {
   };
 }
 
-export function referenceService(ctx: FeatureClientContext): ReferenceService {
+export function referenceService(ctx: PageContext): ReferenceService {
   return {
     sources: async () => (await ctx.route(YOUR_SOURCES)).sources.map((s) => ({
       id: s.id,
@@ -72,7 +72,7 @@ export function referenceService(ctx: FeatureClientContext): ReferenceService {
 }
 
 /** One of an item's files, as it comes: `progress` told (bytes so far, and of how many where known), `signal` stops it. */
-async function fileOf(ctx: FeatureClientContext, item: string, key: string, o: { progress?(got: number, total: number | null): void; signal?: AbortSignal } = {}): Promise<Blob> {
+async function fileOf(ctx: PageContext, item: string, key: string, o: { progress?(got: number, total: number | null): void; signal?: AbortSignal } = {}): Promise<Blob> {
   const res = await ctx.route(FILE, { query: { item, key }, ...(o.signal ? { signal: o.signal } : {}) });
   const said = Number(res.headers.get('content-length'));
   const total = res.headers.has('content-length') && Number.isFinite(said) ? said : null;

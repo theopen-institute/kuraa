@@ -5,7 +5,7 @@
 // of its own; ⌥: beside); × takes one away. A bookmark is added by a document's
 // title (the list as `[[` shows it) or a web address, typed in the field.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type FeatureClientContext, type NavigationFile } from '@kuraa/feature-kit/client';
+import { openIn, type NavigationFile, type PageContext } from '@kuraa/feature-kit/client';
 import type { InspectorHere } from '@kuraa/inspector/contract';
 import { docHref } from './contract.js';
 import { BOOKMARKS_FIELD, bookmarkKind, readBookmarks, typedBookmark } from './bookmarks.js';
@@ -22,7 +22,7 @@ export interface ShownBookmark {
 }
 
 const props = defineProps<{
-  ctx: FeatureClientContext;
+  ctx: PageContext;
   /** Where it is, for a document's bookmarks; null for the workspace's. */
   here: InspectorHere | null;
   resolve: (b: string) => ShownBookmark;
@@ -92,7 +92,7 @@ const shown = computed(() => {
 });
 function open(s: ShownBookmark, e: MouseEvent) {
   if (s.href) window.open(s.href, '_blank', 'noopener');
-  else if (s.path) ctx.openFile(s.path, undefined, { in: openIn(e) });
+  else if (s.path) ctx.files.open(s.path, undefined, { in: openIn(e) });
   else ctx.notify(S.bookmarkMissing, 'warn');
 }
 
@@ -102,7 +102,7 @@ const files = shallowRef<NavigationFile[]>([]);
 const choice = ref(0);
 const options = computed(() => (typed.value.trim() && !typedBookmark(typed.value) ? matching(files.value, typed.value, path ?? '').slice(0, 8) : []));
 function focusField() {
-  files.value = ctx.files();
+  files.value = ctx.files.list();
   choice.value = 0;
 }
 async function choose(f: NavigationFile) {

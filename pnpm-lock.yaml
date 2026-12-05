@@ -319,6 +319,9 @@ importers:
 
   packages/annotations:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

@@ -16,11 +16,15 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "kuraa.feature": "4.24",
+      "shell.menus": "1.0",
+      "shell.surfaces": "1.0"
     },
     "uses": {
       "kuraa.commit-line": "1.0",
       "kuraa.compile-folder": "1.0",
+      "kuraa.file-marks": "1.0",
       "kuraa.renders": "1.0",
       "devices.devices": "1.0",
       "platform.save": "1.0"

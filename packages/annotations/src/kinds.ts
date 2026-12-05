@@ -10,7 +10,8 @@ import { extensionPoint } from '@kuraa/feature-kit';
 import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import type { FeatureEditorContext, FeatureShown, FeatureShownContext, MarginItem } from '@kuraa/feature-kit/client';
+import type { MarginItem, PageContext } from '@kuraa/feature-kit/client';
+import type { EditorDocument, ShownFile, ShownParts } from '@kuraa/editor/contract';
 import type { WorkspaceContext, Json } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, readPage, type About, type Item } from './format.js';
 
@@ -39,10 +40,23 @@ export interface Shown {
 /** Whose annotations are shown: the reader's choice (0082), kept in this browser. */
 export type Whose = 'everyone' | 'mine';
 
+/**
+ * The base's context for one open document: its page part's context (0417 §3), and the document as the editor gives
+ * it (`editor.plugins`), whose room (`state`) is the base's: where annotations are written.
+ */
+export type AnnotatedDocument = PageContext & EditorDocument;
+
+/**
+ * The base's context for a file shown as it is (0202: a PDF), which has no room: its page part's context, whose `route`
+ * reaches the base's `shown` route (the only writer of the files there), and the file as its view gives it
+ * (`shown.places`).
+ */
+export type AnnotatedFile = PageContext & ShownFile;
+
 /** What the base gives a type for one open document. */
 export interface Store {
   /** The base's context for the document: its room (`state`) is where annotations are written. */
-  ctx: FeatureEditorContext;
+  ctx: AnnotatedDocument;
   view: EditorView | null;
   /** What is typed, by composer, so drawing again keeps it. */
   drafts: Map<string, string>;
@@ -110,10 +124,10 @@ export interface ClientKind {
   /** What it does in an open document: given the base's store, made while the type is in use. */
   editor(store: Store): KindEditor;
   /**
-   * A file shown as it is (0202: a PDF), which has no room: given the base's context, whose `request` reaches the
-   * base's `shown` route (the only writer of the files there). Returns how to stop, or what it shows.
+   * A file shown as it is (0202: a PDF), which has no room: given the base's context, whose `route` reaches the base's
+   * `shown` route (the only writer of the files there). Returns how to stop, or what it shows.
    */
-  shown?(ctx: FeatureShownContext): FeatureShown | (() => void) | void;
+  shown?(ctx: AnnotatedFile): ShownParts | (() => void) | void;
 }
 
 /** A type of annotation, on the host. */

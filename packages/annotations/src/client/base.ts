@@ -10,12 +10,13 @@
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { browserStorage, type FeatureEditor, type FeatureEditorContext, type FeatureShown, type FeatureShownContext, type Json } from '@kuraa/feature-kit/client';
+import { browserStorage, type Json } from '@kuraa/feature-kit/client';
+import type { EditorParts, ShownParts } from '@kuraa/editor/contract';
 import { SUFFIX, aboutOf, findPassage, isPoint, kindOf, readPage, type About } from '../format.js';
-import { KINDS, type KindEditor, type RoomAnnotation, type Shown, type Store, type TopPart, type Whose } from '../kinds.js';
+import { KINDS, type AnnotatedDocument, type AnnotatedFile, type KindEditor, type RoomAnnotation, type Shown, type Store, type TopPart, type Whose } from '../kinds.js';
 import { el } from '../kit/dom.js';
 import { namesOf } from '../kit/people.js';
-import { KIT_CSS, useStyle } from '../kit/style.js';
+import { KIT_CSS } from '../kit/style.js';
 import { LINE_ICON_CSS } from '../kit/view.js';
 
 /** The base's own, for one open document, besides what it gives the types. */
@@ -153,8 +154,7 @@ function drawTop(store: Base, parts: TopPart[], view: EditorView, doc: Node): bo
 // ---------------------------------------------------------------------------
 // The editor: one plugin, asking each type in use.
 
-export function editor(ctx: FeatureEditorContext): FeatureEditor {
-  injectStyle();
+export function editor(ctx: AnnotatedDocument): EditorParts {
   // What it draws in the text never stops the editor (0136): a prop of a plugin that throws breaks the document it is
   // in for as long as it is open, so where this one fails it draws nothing, and says so once (not at every keystroke).
   const said = new Set<string>();
@@ -318,8 +318,8 @@ export function editor(ctx: FeatureEditorContext): FeatureEditor {
 }
 
 /** A file shown as it is (0202: a PDF): each type in use that shows annotations there, with the base's context. */
-export function shown(ctx: FeatureShownContext): FeatureShown {
-  const all = ctx.contributions(KINDS).flatMap((c): FeatureShown[] => {
+export function shown(ctx: AnnotatedFile): ShownParts {
+  const all = ctx.contributions(KINDS).flatMap((c): ShownParts[] => {
     const s = c.value.shown?.(ctx);
     return typeof s === 'function' ? [{ stop: s }] : s ? [s] : [];
   });
@@ -331,11 +331,6 @@ export function shown(ctx: FeatureShownContext): FeatureShown {
   };
 }
 
-/** Its styles, once: what the types share, and the band under the title. */
-export function injectStyle() {
-  useStyle('annotations', KIT_CSS);
-  useStyle('annotations-top', TOP_CSS);
-}
 
 /**
  * On the document as a whole, under its title: set apart from the text, as an inline comment's thread is. What begins
@@ -358,3 +353,6 @@ const TOP_CSS = `
 .kuraa-top-action:focus-visible { outline: 2px solid var(--accent, #4a7); outline-offset: -2px; }
 .kuraa-top-icon { width: 14px; height: 14px; ${LINE_ICON_CSS} }
 `;
+
+/** Its styles, on the page while it is in use (0417 §3): what the types share, and the band under the title. */
+export const STYLES = KIT_CSS + TOP_CSS;

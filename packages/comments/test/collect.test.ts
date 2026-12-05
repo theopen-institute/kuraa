@@ -1,13 +1,13 @@
 // Where everyone's annotations are in the text is found once for a document and a state of the room (0136), not by
 // each of the editor's readers (its decorations, the tags and bubbles in the margin, the panel) at every transaction:
-// each anchor's place costs a walk of the document. The feature's editor half, with no DOM: its plugin's
+// each anchor's place costs a walk of the document. The base's contribution to the editor, with no DOM: its plugin's
 // decorations and its margin asked as the editor asks them.
 import { describe, expect, it } from 'vitest';
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { DecorationSet, EditorView } from 'prosemirror-view';
-import type { FeatureEditorContext, FeatureState, Json } from '@kuraa/feature-kit/client';
-import { annotationsClient } from '@kuraa/annotations/client';
+import type { FeatureState, Json, MarginItem, PageContext } from '@kuraa/feature-kit/client';
+import { annotationsPage } from '@kuraa/annotations/client';
 import { commentsKind } from '../src/client.js';
 
 const schema = new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*', toDOM: () => ['p', 0] }, text: {} } });
@@ -47,11 +47,13 @@ const comment = (id: string, from: number, to: number): Json => ({
   to,
 });
 
+/** What the base contributes to the editor (`editor.plugins`), as much of it as is asked here. */
+interface EditorPlugins {
+  open(document: object): { plugins?(): Plugin[]; margin?(view: EditorView): MarginItem[] };
+}
+
 function open(state: FeatureState, people?: () => Promise<{ [id: string]: string }>) {
   const ctx = {
-    path: 'a.md',
-    schema,
-    state,
     status: () => ({ settings: {}, me: state.me }),
     person: () => ({ name: 'Ada', color: '#aa3355' }),
     people,
@@ -60,13 +62,14 @@ function open(state: FeatureState, people?: () => Promise<{ [id: string]: string
     onMessage: () => () => undefined,
     // No other feature in use: no devices' service (0298), so no marks are asked for.
     service: () => null,
-    companions: async () => [],
-    redraw: () => undefined,
     // The base, with comments the one type in use.
     contributions: () => [{ from: 'comments', value: commentsKind }],
     onContributions: () => () => undefined,
-  } as unknown as FeatureEditorContext;
-  const editor = annotationsClient.editor!(ctx)!;
+  } as unknown as PageContext;
+  // The base's page part started, and its contribution to the editor given the document.
+  const part = annotationsPage.page(ctx) ?? {};
+  const plugins = (part.contributes ?? []).find((c) => c.point.id === 'editor.plugins')!.contribution as EditorPlugins;
+  const editor = plugins.open({ path: 'a.md', schema, state, companions: async () => [], redraw: () => undefined });
   const plugin = editor.plugins!()[0] as Plugin;
   const decorations = (s: EditorState) => plugin.props.decorations!.call(plugin, s) as DecorationSet;
   return { editor, plugin, decorations };

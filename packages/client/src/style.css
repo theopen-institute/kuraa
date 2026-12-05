@@ -223,7 +223,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
    sideways (0343): it wraps, and what is wider than it (a table, a block of code) scrolls on its own. */
 @container (max-width: 480px) {
   .editor-mount:not(.editor-mount-lines), .editor-embedded .editor-mount:not(.editor-mount-lines) { padding-left: var(--sp-18); padding-right: var(--sp-18); }
-  .editor-scroll.margin-marks .editor-mount:not(.editor-mount-lines) { padding-right: 40px; }
+  .editor-scroll.margin-marks .editor-mount:not(.editor-mount-lines) { padding-right: var(--sp-40); }
   .editor-scroll:not(:has(> .editor-mount-lines)) { overflow-x: hidden; }
   .prose h1.doc-title { font-size: calc(1em + 0.45em * var(--doc-headings)); }
 }
@@ -324,22 +324,23 @@ html.keyboard .format-bar { padding-bottom: 0; }
    buttons centred over the column; the document's crumbs there, it goes below them. Smaller than a finger's. */
 .format-bar-place { flex: none; }
 .format-bar-top { min-height: 42px; box-sizing: border-box; border-top: 0; border-bottom: 1px solid var(--border); background: var(--bg); padding: 0 var(--sp-48) 0 var(--sp-48); }
-.pane-history ~ .centre-stack .format-bar-top { padding-left: 76px; }
+.pane-history ~ .centre-stack .format-bar-top { padding-left: var(--sp-76); }
 .centre-stack:has(> .document-crumbs) .format-bar-top { margin-top: 38px; border-top: 1px solid var(--border); }
 .format-bar-top .format-bar-items { justify-content: safe center; flex-wrap: wrap; overflow: visible; row-gap: var(--sp-2); padding: var(--sp-6) 0; }
-.format-bar-top .format-bar-button { min-width: 30px; height: 30px; padding: 0 var(--sp-6); font-size: 15px; color: var(--muted); }
+.format-bar-top .format-bar-button { min-width: 30px; height: 30px; padding: 0 var(--sp-6); font-size: var(--fs-15); color: var(--muted); }
 .format-bar-top .format-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }
 .format-bar-top .format-bar-button.on { color: var(--text); }
 .format-bar-top .format-bar-button svg { width: 16px; height: 16px; }
-.format-bar-top .format-bar-mono { font-size: 12px; }
+.format-bar-top .format-bar-mono { font-size: var(--fs-12); }
 .format-bar-top .format-bar-divider { height: 18px; margin: 0 var(--sp-4); }
 .format-bar-choices { flex: none; height: 28px; max-width: 11rem; padding: 0 var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--surface); color: var(--text); font: 13px var(--font); cursor: pointer; }
 /* With the bar over it, the text's top need not clear what floats in that band. */
 .centre-stack:has(> .format-bar-place > .format-bar-top) .editor-mount:not(.editor-mount-lines) { padding-top: var(--sp-32); }
 .app.page-alone .format-bar-top { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .format-bar-top:hover, .app.page-alone .format-bar-top:focus-within { opacity: 1; }
-/* While it is shown, the drawer's button is not, over the text being written; the keyboard put away, it is back. */
-.panes.nav-drawer:has(.format-bar) .nav-show { display: none; }
+/* While the touch screen's bar is shown, the drawer's button is not, over the text being written; the keyboard put away,
+   it is back. Not for a computer's bar at the top (0396), always there: a narrow window would have no way to its drawer. */
+.panes.nav-drawer:has(.format-bar:not(.format-bar-top)) .nav-show { display: none; }
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
 .at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
 .at-cursor.above { transform: translateY(-100%); }
@@ -618,7 +619,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } }
   /* Its head drawn down closes it (0345): a handle drawn there, as a phone's sheets have. */
   .pane-right > .pane-header { padding-top: var(--sp-14); touch-action: none; }
-  .pane-right > .pane-header::before { content: ''; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
+  .pane-right > .pane-header::before { content: ''; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: var(--r-2); background: var(--border); }
   .pane-right { animation: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1); }
   /* The sidebar's button, at the lower left, would lie over the sheet's fields (0349): gone while a sheet is open. The
      drawer is still drawn out from the left edge, and the button is back as the sheet goes. */
@@ -1501,6 +1502,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   --sp-48: calc(48px * var(--density));
   --sp-56: calc(56px * var(--density));
   --sp-58: calc(58px * var(--density));
+  --sp-76: calc(76px * var(--density));
 }
 /*
  * A setting of yours set differently on this device (0241): the offer beside its name, seen as the setting is pointed

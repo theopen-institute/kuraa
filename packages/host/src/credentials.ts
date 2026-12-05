@@ -5,9 +5,35 @@
 // a commit, a log or a page. Beside each, a folder of the component's own for what it
 // remembers (`<folder>/cache/<id>/`), removed with it. On their other computers where they
 // say so: shared-credentials.ts.
-import { join } from 'node:path';
+//
+// Where the device's app offers the system's key store (0391, step 4: the platform's `keyStore`), the credential itself
+// is kept there, by its file's path from the person's folder (`references/zotero`), and its file keeps the rest, saying
+// so (`inKeyStore`): another program the person runs reads files, not the store. One kept in its file before is moved
+// over as it is first read. Where the store cannot take it, the file keeps it, as it did. Where there is no app (a
+// server, the command line's host), files alone: a credential in the store is not read there.
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import type { KeyStoreService } from '@kuraa/feature-kit/platform';
 import { writePrivate } from './keys.js';
+import { personFile } from './peers/person.js';
+
+/** The system's key store, where this device's app offers it (0391): set once by the hub that keeps the person. */
+let keyStore: KeyStoreService | null = null;
+/** Said where the store fails: the hub's log. */
+let storeLog: (m: string) => void = () => undefined;
+
+/** Keep credentials in the system's key store from now on (null: in files). */
+export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void): void {
+  keyStore = store;
+  if (log) storeLog = log;
+}
+
+/** A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts. */
+export function keyStoreName(file: string): string {
+  const base = file.replace(/\.json$/, '');
+  const rel = relative(dirname(personFile()), base);
+  return (rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : base).split(/[\\/]/).join('/');
+}
 
 /** What is kept for a credential: it, whose account it reaches, and whether it came from the person's other computers. */
 export interface KeptCredential {
@@ -56,13 +82,53 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
   read(id: string): Promise<T | null> {
     let k = this.kept.get(id);
     if (!k) {
-      k = readFile(this.file(id), 'utf8').then((t) => {
-        const v = JSON.parse(t) as T;
-        return v && typeof v.credential === 'string' && this.valid(v) ? v : null;
-      }).catch(() => null);
-      this.kept.set(id, k);
+      // What could not be read is asked again next time (a phone's store, locked until it is first unlocked).
+      const reading: Promise<T | null> = this.readNow(id).catch(() => {
+        if (this.kept.get(id) === reading) this.kept.delete(id);
+        return null;
+      });
+      this.kept.set(id, (k = reading));
     }
     return k;
+  }
+
+  private async readNow(id: string): Promise<T | null> {
+    const file = this.file(id);
+    const v = JSON.parse(await readFile(file, 'utf8')) as T & { inKeyStore?: boolean };
+    if (!v || typeof v !== 'object') return null;
+    const store = keyStore;
+    if (v.inKeyStore === true) {
+      // Its credential in the store: none here where there is none (no app, or another device's file).
+      if (!store) return null;
+      const credential = await store.get(keyStoreName(file)).catch((e: Error) => {
+        storeLog(`the key store did not give ${keyStoreName(file)}: ${e.message}`);
+        throw e;
+      });
+      if (credential === null) return null;
+      const { inKeyStore: _, ...rest } = v;
+      const out = { ...rest, credential } as unknown as T;
+      return this.valid(out) ? out : null;
+    }
+    if (typeof v.credential !== 'string' || !this.valid(v)) return null;
+    // Kept in its file before the store was there: moved over.
+    if (store) await this.write(id, v).catch((e: Error) => storeLog(`${keyStoreName(file)} stays in its file: ${e.message}`));
+    return v;
+  }
+
+  /** Written: the credential in the key store where there is one and it takes it, the rest (or all) in the file. */
+  private async write(id: string, value: T): Promise<void> {
+    const file = this.file(id);
+    await mkdir(this.dir, { recursive: true });
+    const store = keyStore;
+    if (store) {
+      const stored = await store.set(keyStoreName(file), value.credential).then(() => true, (e: Error) => (storeLog(`the key store did not take ${keyStoreName(file)}, kept in its file: ${e.message}`), false));
+      if (stored) {
+        const { credential: _, ...rest } = value;
+        await writePrivate(file, JSON.stringify({ ...rest, inKeyStore: true }));
+        return;
+      }
+    }
+    await writePrivate(file, JSON.stringify(value));
   }
 
   /** The ids something is kept for here. */
@@ -71,16 +137,16 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
     return names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -'.json'.length));
   }
 
-  /** Keep it, readable only by this computer's owner. */
+  /** Keep it: in the key store where there is one, else readable only by this computer's owner. */
   async keep(id: string, value: T): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    await writePrivate(this.file(id), JSON.stringify(value));
+    await this.write(id, value);
     this.kept.set(id, Promise.resolve(value));
   }
 
-  /** Removed from this computer, with the component's folder. */
+  /** Removed from this computer, with the component's folder (and from the key store). */
   async remove(id: string): Promise<void> {
     await rm(this.file(id), { force: true });
+    await keyStore?.remove(keyStoreName(this.file(id))).catch((e: Error) => storeLog(`the key store did not let go of ${keyStoreName(this.file(id))}: ${e.message}`));
     await rm(join(this.dir, 'cache', id), { recursive: true, force: true });
     this.kept.set(id, Promise.resolve(null));
   }

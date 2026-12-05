@@ -294,7 +294,7 @@ defineExpose({ focusEnd });
 
 <style>
 /* The text block, typed on: the tablet's sizes; a caret, and a faint edge to say where its words go. */
-.page-text { position: absolute; min-height: 69.6px; padding-top: 14px; color: #1a1a1a; outline: 2px dashed rgb(0 0 0 / 0.12); outline-offset: 8px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text; -webkit-user-select: text; caret-color: currentColor; }
+.page-text { position: absolute; min-height: 69.6px; padding-top: var(--sp-14); color: #1a1a1a; outline: 2px dashed rgb(0 0 0 / 0.12); outline-offset: 8px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text; -webkit-user-select: text; caret-color: currentColor; }
 .page-text:focus { outline-color: color-mix(in srgb, var(--accent, #2563eb) 45%, transparent); }
 .page-text-p { position: relative; margin: 0; min-height: 1lh; }
 /* A list's mark, before its words, as the page draws it. */

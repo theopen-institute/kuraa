@@ -78,6 +78,8 @@ import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type HeldHere, type Offered } from './yourWorkspaces.js';
 import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
+import { readEveryKept } from './credentialed.js';
+import { useKeyStore } from './credentials.js';
 import { letGoOfDevices } from './devices.js';
 import { errorBody } from './error-kinds.js';
 import { startLibgitThread } from './repositoryThreaded.js';
@@ -387,6 +389,9 @@ export class Hub {
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
     this.budget = o.budget ?? new DeviceBudget();
     this.platform = o.platform ?? NO_PLATFORM;
+    // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
+    const keyStore = o.server ? null : this.platform.get('keyStore');
+    if (keyStore) useKeyStore(keyStore, (m) => this.log(m));
     this.notices = new Notices({
       platform: this.platform,
       you: async () => (this.you ? this.you.read() : null),
@@ -920,6 +925,8 @@ export class Hub {
       });
       // What your other computers share (0206), taken in as the workspace opens.
       void takeShared(h.host).catch((err: Error) => this.log(`your shared credentials: ${err.message}`));
+      // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
+      if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
       this.hosts.set(e.id, h);
       this.errors.delete(e.id);
       // Listed for your other computers (0376), as it opens here.

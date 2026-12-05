@@ -327,8 +327,11 @@ test('opens folders with the system’s dialog: from the page, from the menu, an
     expect(await app.url()).toBe(`${APP_PAGES}launcher.html`);
     // Your workspaces, from the launcher: all three.
     await clickLauncher(app, 'home');
+    // The workspaces' menu, opened again should anything have closed it meanwhile (the window losing the focus).
     await click(app, 'workspace-switcher');
-    for (const d of [plain, repo, another]) await app.waitFor(inPage(`return document.body.textContent.includes(${JSON.stringify(basename(d))});`));
+    for (const d of [plain, repo, another]) {
+      await app.waitFor(inPage(`if (!$t('context-menu')) $t('workspace-switcher')?.click(); return document.body.textContent.includes(${JSON.stringify(basename(d))});`));
+    }
   } finally {
     await app.quit();
   }

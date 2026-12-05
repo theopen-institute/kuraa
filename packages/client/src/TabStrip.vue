@@ -106,6 +106,8 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
             @click="emit('show', t.id)"
             @auxclick.prevent="(e) => e.button === 1 && emit('close', t.id)"
             @mousedown="(e) => e.button === 1 && e.preventDefault()"
+            @pointerdown="(e) => ((e.currentTarget as HTMLElement).dataset.pointed = '')"
+            @blur="(e: FocusEvent) => delete (e.currentTarget as HTMLElement).dataset.pointed"
             @contextmenu.prevent="(e) => emit('menu', t.id, { x: e.clientX, y: e.clientY })"
             @keydown="onKey($event, i)"
           >

@@ -54,6 +54,10 @@ pub fn platform_report() -> Value {
     if crate::spotlight::offered() {
         report.insert("searchIndex".into(), json!(1));
     }
+    // The system's key store (0391, step 4), for the host's credentials.
+    if crate::keystore::offered() {
+        report.insert("keyStore".into(), json!(1));
+    }
     // A folder by the system's dialog (choose_folder), for the host on this computer: bridge.ts tells only its own pages.
     report.insert("pick".into(), json!(1));
     Value::Object(report)
@@ -67,6 +71,7 @@ pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<V
         ("notify", "allow") if crate::notifications::offered() => Ok(json!(crate::notifications::allow().await)),
         ("device", "facts") if crate::device::offered() => Ok(crate::device::facts()),
         ("searchIndex", _) => crate::spotlight::call(method, args).await,
+        ("keyStore", _) => crate::keystore::call(method, args).await,
         _ => Err(format!("The app gives its host no {service}.{method}.")),
     }
 }

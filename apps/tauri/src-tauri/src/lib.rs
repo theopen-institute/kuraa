@@ -21,6 +21,8 @@ mod haptics;
 #[cfg(desktop)]
 mod host;
 #[cfg(desktop)]
+mod keystore;
+#[cfg(desktop)]
 mod links;
 #[cfg(desktop)]
 mod menu;

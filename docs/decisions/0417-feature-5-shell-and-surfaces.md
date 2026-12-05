@@ -339,6 +339,8 @@ library, the inspector, onetext and the sidebar moved):
   is the surface's id after the feature's (`{ command: 'inspector' }`, `{ command: 'linked-from' }`); its test ids
   `feature-panel-<feature>-surface:<id>` and `feature-dialog-<feature>-surface:<id>`, and the inspector's place,
   saved by its panel's id, is forgotten once.
+- **`check` asks a page part for no `kuraa.feature`**: the members it shares with feature 4 (the window's primitives,
+  a moment, a menu's entry) keep their `@since 4.n`, and a manifest naming `kuraa.page` is taken to have them.
 - **A part's contributions tell their readers as they come**, after the readers first looked: a part that starts
   later than the page read its points (the host's answer, a workspace opened) is drawn.
 - **Each moved part's contributions**: haptics a function of `onMoment` alone; onetext a folder tab; the sidebar a

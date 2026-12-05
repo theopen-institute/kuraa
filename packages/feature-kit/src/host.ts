@@ -6,18 +6,18 @@ import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
 import type { Budget } from './budget.js';
 import type { Notice } from './notices.js';
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
+import { type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 export type MemoryLevel = 'low' | 'critical';
 
+/**
+ * A feature's host half. The version of the contract it was written for is its manifest's (`requires`
+ * `kuraa.feature`, 0403): nothing in it says one.
+ */
 export interface HostFeature {
-  /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineFeature. */
-  apiVersion: number;
-  /** The minor version of the contract it was written for (0196); stamped by defineFeature. Absent, 0. */
-  apiMinor?: number;
   /** Its id (FEATURE_ID): 'annotations'. */
   id: string;
   /** What people call it: 'Annotations'. */
@@ -813,6 +813,7 @@ export interface WorkspaceIndexService {
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). @since 2.7 */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
-export function defineFeature(feature: Omit<HostFeature, 'apiVersion' | 'apiMinor'>): HostFeature {
-  return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };
+/** A feature's host half, its type checked: it stamps nothing (0403), the manifest says its version. */
+export function defineFeature(feature: HostFeature): HostFeature {
+  return feature;
 }

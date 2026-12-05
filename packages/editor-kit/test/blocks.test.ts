@@ -1,7 +1,7 @@
 // Block renderers' contract (0196, step 12): a block's language read from its info string, its text as drawings are
 // kept by it (what a renderer draws is checked by the core: @kuraa/drawing-check, 0331).
 import { describe, expect, it } from 'vitest';
-import { BLOCK_API_MINOR, BLOCK_API_VERSION, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer } from '../src/index.js';
+import { blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer } from '../src/index.js';
 
 describe('a block’s language', () => {
   it('is its first word, or its attributes’ first class, lowercase', () => {
@@ -31,10 +31,11 @@ describe('a block’s text, as drawings are kept by it', () => {
 });
 
 describe('a block renderer', () => {
-  it('is stamped with the contract’s version, and known as one', () => {
+  it('is marked as one, and known as one; its version is its manifest’s (0403)', () => {
     const r = defineBlockRenderer({ id: 'acme.abc', label: 'ABC', version: '1.0.0', languages: ['abc'], render: async () => ({ svg: '<svg/>' }) });
-    expect(r).toMatchObject({ apiVersion: BLOCK_API_VERSION, apiMinor: BLOCK_API_MINOR, kind: 'block-renderer' });
+    expect(r).toMatchObject({ kind: 'block-renderer' });
+    expect(r).not.toHaveProperty('apiVersion');
     expect(isBlockRenderer(r)).toBe(true);
-    expect(isBlockRenderer({ id: 'x', apiVersion: 1 })).toBe(false);
+    expect(isBlockRenderer({ id: 'x', kind: 'block-renderer' })).toBe(false);
   });
 });

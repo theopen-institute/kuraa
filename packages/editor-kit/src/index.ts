@@ -545,7 +545,7 @@ export interface PassageMark {
 
 /**
  * The format contract's version (0196): major and minor, as the feature contract's. A format written for 2.n
- * (`defineFormat` stamps the kit's) is refused where the minor is older, and one written for another major always.
+ * (its manifest's `requires` `kuraa.format`, 0403) is refused where the minor is older, and one written for another major always.
  * 2 since 0245: the type of lines (`createTextType`) is no longer given here, but by @kuraa/text-type. 3 since 0331:
  * the drawing checker (`@kuraa/editor-kit/drawing`) is no longer given here, but kept by the core, so that no format
  * installs what it needs. Members marked `@since 1.n` and `2.n` are all there in 3.0; what is added now says
@@ -561,12 +561,8 @@ export const FORMAT_API_VERSION = versionParts(POINTS['kuraa.format']).major;
  */
 export const FORMAT_API_MINOR = versionParts(POINTS['kuraa.format']).minor;
 
-/** A format, as a component gives it. */
+/** A format, as a component gives it. The version of the contract it was written for is its manifest's (`requires` `kuraa.format`, 0403). */
 export interface Format {
-  /** The major version of the contract it was written for; stamped by defineFormat. */
-  apiVersion: number;
-  /** The minor version of the contract it was written for; stamped by defineFormat. Absent, 0. */
-  apiMinor?: number;
   /** Its type: a document type (parsed, edited, merged) or a shown type (shown as it is). */
   type: FormatType;
   /** What it does in the editor, for a document type: given in the page's half. */
@@ -575,14 +571,15 @@ export interface Format {
   view?: FormatView;
 }
 
-export function defineFormat(format: Omit<Format, 'apiVersion' | 'apiMinor'>): Format {
-  return { apiVersion: FORMAT_API_VERSION, apiMinor: FORMAT_API_MINOR, ...format };
+/** A format, its type checked: it stamps nothing (0403), the manifest says its version. */
+export function defineFormat(format: Format): Format {
+  return format;
 }
 
-/** Whether something a component gives is a format (made with defineFormat): a type with an id, and the contract's version. */
+/** Whether something a component gives is a format (defineFormat): a type with an id, and no id of its own (a feature's). */
 export function isFormat(v: unknown): v is Format {
   const f = v as Partial<Format> | null;
-  return !!f && typeof f === 'object' && typeof f.apiVersion === 'number' && !!f.type && typeof f.type === 'object' && typeof (f.type as { id?: unknown }).id === 'string';
+  return !!f && typeof f === 'object' && !Array.isArray(f) && !('id' in f) && !!f.type && typeof f.type === 'object' && typeof (f.type as { id?: unknown }).id === 'string';
 }
 
 /**

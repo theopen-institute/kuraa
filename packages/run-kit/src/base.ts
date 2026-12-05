@@ -47,8 +47,8 @@ export function versionParts(version: PointVersion): { major: number; minor: num
 export const RUN_API_VERSION = 4;
 /**
  * The base's minor version (0196; RUN_API_VERSION is its major): bumped by what is added to the base, each addition
- * marked `@since 4.n`. A component written for 4.n (`defineRunComponent` stamps the kit's) is refused by a host whose
- * minor is older.
+ * marked `@since 4.n`. A component written for 4.n (its manifest's `requires`, 0403) is refused by a host whose minor
+ * is older.
  */
 export const RUN_API_MINOR = 0;
 
@@ -144,13 +144,11 @@ export interface CredentialDeclaration<A extends CredentialAccount = CredentialA
 // ---------------------------------------------------------------------------
 // Components
 
+/**
+ * A run component: what it brings, by kind. The version of each kind it was written for is its manifest's
+ * (`requires` `kuraa.run.devices`, …, 0403): nothing in it says one.
+ */
 export interface RunComponent {
-  /** The major version of the contract it was written for (RUN_API_VERSION); stamped by defineRunComponent. */
-  apiVersion: number;
-  /** The minor version of the contract it was written for (0196); stamped by defineRunComponent. Absent, 0. */
-  apiMinor?: number;
-  /** The version of each kind of the contract it was written for (0326: RUN_KINDS), as `major.minor`; stamped by defineRunComponent. */
-  kinds?: { [kind in RunKind]?: string };
   name: string;
   /** Languages. */
   engines?: Engine[];
@@ -177,11 +175,9 @@ export interface RunComponent {
   acknowledges?: Acknowledgment[];
 }
 
-/** The kit's version of every kind, as defineRunComponent stamps them. */
-const KIND_STAMPS = Object.fromEntries(Object.entries(RUN_KINDS).map(([k, v]) => [k, `${v.major}.${v.minor}`])) as { [kind in RunKind]: string };
-
-export function defineRunComponent(component: Omit<RunComponent, 'apiVersion' | 'apiMinor' | 'kinds'>): RunComponent {
-  return { apiVersion: RUN_API_VERSION, apiMinor: RUN_API_MINOR, kinds: { ...KIND_STAMPS }, ...component };
+/** A run component, its type checked: it stamps nothing (0403), the manifest says its versions. */
+export function defineRunComponent(component: RunComponent): RunComponent {
+  return component;
 }
 
 // ---------------------------------------------------------------------------

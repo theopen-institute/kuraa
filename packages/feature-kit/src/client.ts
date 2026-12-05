@@ -13,7 +13,7 @@ import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
 import type { PlatformServiceName, PlatformServices, PopupMenu, SpeechService } from './platform.js';
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
+import { type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 import type { Budget } from './budget.js';
 export * from './index.js';
@@ -29,11 +29,11 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
+/**
+ * A feature's page half. The version of the contract it was written for is its manifest's (`requires`
+ * `kuraa.feature`, 0403): nothing in it says one.
+ */
 export interface ClientFeature {
-  /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineClientFeature. */
-  apiVersion: number;
-  /** The minor version of the contract it was written for (0196); stamped by defineClientFeature. Absent, 0. */
-  apiMinor?: number;
   /** The id of its host half. */
   id: string;
   /** For each open document: the live one, and past versions (read only). */
@@ -1795,6 +1795,7 @@ async function entriesOf(dir: FileSystemDirectoryEntry): Promise<FileSystemEntry
 
 const fileOf = (e: FileSystemFileEntry) => new Promise<File>((resolve, reject) => e.file(resolve, reject));
 
-export function defineClientFeature(feature: Omit<ClientFeature, 'apiVersion' | 'apiMinor'>): ClientFeature {
-  return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };
+/** A feature's page half, its type checked: it stamps nothing (0403), the manifest says its version. */
+export function defineClientFeature(feature: ClientFeature): ClientFeature {
+  return feature;
 }

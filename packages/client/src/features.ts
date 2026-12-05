@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, contributionsTo, otherVersion, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, POINTS, browserStorage, contributionsTo, serves, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
@@ -34,6 +34,15 @@ export function contributionsFor<T>(feature: { id: string }, points: FeaturePoin
     throw new Error(`The feature ${feature.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
   }
   return contributionsTo({ id: feature.id, provides: [point] }, point, inUse.filter((f) => namesPoint(f.status.points, point.id)).map((f) => f.feature), failed);
+}
+
+/**
+ * The feature contract a feature's manifest requires, where this page does not serve it (0403: a page may be another
+ * version than its host): as people read it ('4.30'). Null where it does, or the host has no manifest for it.
+ */
+export function featureNotServed(points: FeaturePoints | undefined): string | null {
+  const asked = points?.requires['kuraa.feature'];
+  return asked !== undefined && !serves(POINTS['kuraa.feature'], asked) ? asked : null;
 }
 
 /** What the device must offer for a feature to be any use (0369): the platform's points its manifest requires (0403). */
@@ -226,7 +235,7 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
   const out: ActiveFeature[] = [];
   for (const s of status) {
     const feature = clients[s.id];
-    const other = feature ? otherVersion(feature) : null;
+    const other = feature ? featureNotServed(s.points) : null;
     if (other !== null && !saidOtherVersion.has(s.id)) {
       saidOtherVersion.add(s.id);
       console.warn(`[kuraa] the feature ${s.id}'s client half was written for version ${other} of the feature API; this client speaks ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}: not used`);
@@ -251,7 +260,7 @@ export interface FeatureRelations {
   builtOnBy: string[];
   /** Its contributions no feature here can use, and why. */
   passedOver: { point: string; version: number; offered: number[]; owner: string | null }[];
-  /** The version of the feature API its client half was written for, where it is not this client's (0189): it is not used. */
+  /** The feature contract its manifest requires, where this page does not serve it (0189, 0403): it is not used. */
   otherVersion: string | null;
   /** What its client half needs of the device that this one does not offer (0369), as people read it: it is not used here. */
   lacks: string[];
@@ -303,7 +312,7 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
     const lacks = client ? platformLacks(platformNeeds(s.points), platform).map(platformServiceLabel) : [];
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? otherVersion(client) : null, lacks });
+    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? featureNotServed(s.points) : null, lacks });
   }
   return out;
 }

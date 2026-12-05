@@ -2,5 +2,18 @@
   "name": "@acme/kuraa-both",
   "version": "1.0.0",
   "type": "module",
-  "kuraa": { "id": "acme.both", "host": "./host.mjs", "client": "./client.mjs", "contracts": { "feature": "4.0", "run": "4.0", "run.code": "1.0" } }
+  "kuraa": {
+    "id": "acme.both",
+    "host": "./host.mjs",
+    "page": "./client.mjs",
+    "runtimes": ["node"],
+    "brings": {
+      "features": ["acme.both"],
+      "engines": ["acme.echo"]
+    },
+    "requires": {
+      "kuraa.feature": "4.0",
+      "kuraa.run.code": "1.0"
+    }
+  }
 }

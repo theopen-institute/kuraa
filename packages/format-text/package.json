@@ -6,9 +6,13 @@
   "kuraa": {
     "id": "format-text",
     "host": "./src/component.ts",
-    "client": "./src/editor/component.ts",
-    "contracts": {
-      "format": "3.0"
+    "page": "./src/editor/component.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "formats": ["text"]
+    },
+    "requires": {
+      "kuraa.format": "3.0"
     }
   },
   "exports": {

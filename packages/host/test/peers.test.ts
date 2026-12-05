@@ -533,8 +533,8 @@ describe('a personal backup (0115)', () => {
 });
 
 describe('run outputs between devices (0058)', () => {
-  const ECHO = join(import.meta.dirname, 'fixtures/echo-engine.mjs');
-  const ENVS = join(import.meta.dirname, 'fixtures/environments.mjs');
+  const ECHO = join(import.meta.dirname, 'fixtures/echo-engine');
+  const ENVS = join(import.meta.dirname, 'fixtures/environments');
   // Runs are shared by the code component (0319), with search as every device here has it.
   const SHARING = [searchFeature, codeFeature];
   const runsOn = async (h: RunningHost) => ((await (await api(h, '/api/runs?path=notes.md')).json()) as { runs: RunRecord[] }).runs;
@@ -591,7 +591,7 @@ describe('run outputs between devices (0058)', () => {
   });
 
   it('render a document on a device that renders for the members, from one that renders nothing, kept there as its own (0368)', async () => {
-    const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
+    const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
     const { a, b } = await pair({ run: { engines: ['paper'], environment: 'fake', components: [PAPER, ENVS], runFor: 'members' } }, { run: { engines: [], components: [] } });
     const adaKey = (await a.host.peers!.status()).device.key;
     await until(async () => (await b.host.peers!.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to render heard');
@@ -662,7 +662,7 @@ describe('run outputs between devices (0058)', () => {
   });
 
   it('saving battery, send a run and a render first to a device that offers them, though this one could make them (0389)', async () => {
-    const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
+    const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
     const both = (runFor: 'members' | 'nobody') => ({ run: { engines: ['echo', 'paper'], environment: 'fake', components: [ECHO, PAPER, ENVS], runFor }, features: SHARING });
     const { a, b, dirB } = await pair(both('members'), both('nobody'));
     const adaKey = (await a.host.peers!.status()).device.key;

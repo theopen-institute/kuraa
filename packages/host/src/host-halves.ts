@@ -19,11 +19,19 @@ const nodes: HostHalfLoader = async (file, fresh) => {
 };
 
 let loader: HostHalfLoader = nodes;
+let runtime: 'node' | 'bare' = 'node';
 
-/** The runtime's way of loading host halves, where it is not Node's (host-bare, under Bare). */
-export function setHostHalfLoader(given: HostHalfLoader): void {
+/**
+ * The runtime's way of loading host halves, where it is not Node's (host-bare, under Bare), and which runtime it is: a
+ * component's manifest says where its host half runs (`runtimes`, 0403), and one not saying this runtime is not loaded.
+ */
+export function setHostHalfLoader(given: HostHalfLoader, under: 'node' | 'bare'): void {
   loader = given;
+  runtime = under;
 }
+
+/** The runtime host halves are loaded under: Node's, unless one set its own. */
+export const hostHalfRuntime = (): 'node' | 'bare' => runtime;
 
 /** A component's host half, by its file (fresh: loaded again, as a module of its own). */
 export function loadHostHalf(file: string, fresh?: number): Promise<{ default?: unknown }> {

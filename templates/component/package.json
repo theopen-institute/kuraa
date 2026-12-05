@@ -8,8 +8,14 @@
     "id": "example.hello",
     "label": "Hello",
     "host": "./dist/host.js",
-    "client": "./dist/client.js",
-    "contracts": { "feature": "4.0" }
+    "page": "./dist/client.js",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["example.hello"]
+    },
+    "requires": {
+      "kuraa.feature": "4.0"
+    }
   },
   "files": ["dist"],
   "scripts": {

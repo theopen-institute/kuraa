@@ -7,9 +7,13 @@
     "id": "sidebar",
     "label": "Sidebar",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.8"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["sidebar"]
+    },
+    "requires": {
+      "kuraa.feature": "4.8"
     }
   },
   "exports": {

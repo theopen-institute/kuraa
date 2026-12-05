@@ -2,5 +2,9 @@
   "name": "@acme/kuraa-compact",
   "version": "1.0.0",
   "description": "Tighter lines and square corners.",
-  "kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css", "contracts": { "style": "1.0" } }
+  "kuraa": {
+    "id": "acme.compact",
+    "label": "Compact",
+    "style": "./style.css"
+  }
 }

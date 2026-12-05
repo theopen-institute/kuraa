@@ -1,5 +1,5 @@
 // Rendering documents through run components: the host knows no renderer, so
-// these use one from outside the packages (fixtures/render-engine.mjs) and the
+// these use one from outside the packages (fixtures/render-engine) and the
 // test environments, which start no real process. Rendering in Podman, with
 // R and pandoc, is in render-podman.test.ts.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -18,8 +18,8 @@ import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
 import type { Runner } from '../src/runner.js';
 
-const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
-const ENVS = join(import.meta.dirname, 'fixtures/environments.mjs');
+const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
+const ENVS = join(import.meta.dirname, 'fixtures/environments');
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
 

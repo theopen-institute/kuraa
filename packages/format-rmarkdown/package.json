@@ -6,9 +6,13 @@
   "kuraa": {
     "id": "format-rmarkdown",
     "host": "./src/component.ts",
-    "client": "./src/editor/component.ts",
-    "contracts": {
-      "format": "3.0"
+    "page": "./src/editor/component.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "formats": ["rmarkdown"]
+    },
+    "requires": {
+      "kuraa.format": "3.0"
     }
   },
   "exports": {

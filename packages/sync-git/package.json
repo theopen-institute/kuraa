@@ -6,9 +6,12 @@
   "kuraa": {
     "id": "sync-git",
     "host": "./src/index.ts",
-    "contracts": {
-      "run": "4.0",
-      "run.syncs": "1.0"
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "syncs": ["online"]
+    },
+    "requires": {
+      "kuraa.run.syncs": "1.0"
     }
   },
   "exports": {

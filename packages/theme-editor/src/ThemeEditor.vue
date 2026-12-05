@@ -468,7 +468,8 @@ function saveToFile() {
       </template>
     </fieldset>
 
-    <p v-if="problem || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(saveProblem ?? problem!, saved || !!ctx.start.own) }}</p>
+    <!-- What it starts from is not said to be wrong (a new theme gives nothing yet): only once something is changed. -->
+    <p v-if="(problem && canRevert) || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(saveProblem ?? problem!, saved || !!ctx.start.own) }}</p>
     <p v-else class="menu-facts te-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : saved ? S.saved : S.asYouGo }}</p>
     <div class="menu-actions">
       <button type="button" :disabled="!canUndo" :title="S.undoAbout" data-testid="theme-editor-undo" @click="undo">{{ S.undo }}</button>
@@ -476,7 +477,6 @@ function saveToFile() {
       <button type="button" :disabled="!canRevert" :title="S.revertAbout" data-testid="theme-editor-revert" @click="revert">{{ S.revert }}</button>
       <span class="te-gap" />
       <button type="button" :disabled="!!problem || !fontsReady" :title="S.saveFileAbout" data-testid="theme-editor-save-file" @click="saveToFile">{{ S.saveFile }}</button>
-      <button type="button" class="primary" :title="S.doneAbout" data-testid="theme-editor-done" @click="ctx.done()">{{ S.done }}</button>
     </div>
   </div>
 </template>

@@ -287,7 +287,7 @@ test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the 
   await editor.getByTestId('theme-editor-marks-shown').check();
   await expect(page.locator('html')).toHaveAttribute('data-doc-marks', 'shown');
   await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
-  await editor.getByTestId('theme-editor-done').click();
+  await page.getByTestId('subpanel-back').click();
   await expect(editor).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);

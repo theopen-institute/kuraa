@@ -107,8 +107,6 @@
       "colours.warn-soft": "Warnings’ background",
       "dark": "Dark",
       "description": "Make a theme of your own, or change one, in Settings › You › Theme: its colours, light and dark, its fonts, and a document’s text size, line spacing and width, the app shown in it as you go. Saved for you alone, or as a file to give to others.",
-      "done": "Done",
-      "doneAbout": "Leave the editor: your changes are saved already",
       "faceKinds.mono": "Monospaced",
       "faceKinds.sans": "Sans serif",
       "faceKinds.serif": "Serif",

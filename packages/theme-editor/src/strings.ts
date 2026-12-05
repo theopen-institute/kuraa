@@ -97,7 +97,5 @@ export const S = messages('theme-editor', {
   revertAbout: 'Back to the theme as it was when you opened the editor (Undo brings your changes back)',
   saveFile: 'Save as file…',
   saveFileAbout: 'A theme file, to add in another browser, or to give to others',
-  done: 'Done',
-  doneAbout: 'Leave the editor: your changes are saved already',
   notSaved: message('Not saved yet: {problem}.{kept, select, true { The version saved last is kept.} other {}}', 'problem', 'kept'),
 });

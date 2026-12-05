@@ -12,9 +12,9 @@ made when changes happen, especially if there's undo functionality?"*
 
 **The theme editor saves as the theme changes.** A moment (0.4 s) after the last change, the theme is kept
 as one of yours and chosen, as Save did; and at once as the editor is left, however it is left: its
-**Done**, the way back to You, Settings closed (its Done, Escape, a click outside), or the page going away.
+way back to You (‹ You), Settings closed (its Done, Escape, a click outside), or the page going away.
 The line above the buttons says which: *Your changes are saved as you make them…*, *Saving…*, *Saved as
-one of your themes.* **Save** and **Cancel** are gone; **Save as file…** stays, and **Done** leaves.
+one of your themes.* **Save** and **Cancel** are gone, and no Done of its own (Settings has one beside it); **Save as file…** stays. What it starts from is not said to be wrong until something is changed (a new theme gives nothing yet).
 
 **Nothing is kept until something changes.** Opened and left untouched, the editor keeps nothing. So Kuraa's
 own theme, a host's (Edit a copy…) or New theme… becomes a theme of yours at the first change, and every
@@ -60,6 +60,6 @@ editor gives other bytes than those kept (`saveOwnTheme`'s `fontsKept`).
 
 `packages/theme-editor/src/ThemeEditor.vue` (saving as it goes, the buttons, the keys), `steps.ts` (the
 history, and the keys it takes; `test/steps.test.ts`); the core's `ThemeEditorMount.vue` (fonts not written
-again), `theme.ts` (`saveOwnTheme`'s `fontsKept`), `menuUndo.ts` (Edit › Undo asking what has the focus);
+again), `theme.ts` (`saveOwnTheme`'s `fontsKept`; `onOwnThemeSaved`, so the chooser, drawn again as the editor is left, shows a save that ends after), `ThemeChooser.vue`, `menuUndo.ts` (Edit › Undo asking what has the focus);
 `tests/e2e/themes.spec.ts` (saved once readable, reverted, ⌘Z and ⇧⌘Z, Settings closed at once after a
 change, Edit a copy… kept only once changed).

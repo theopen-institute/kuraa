@@ -91,7 +91,18 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
   const now = ownThemes();
   browserStorage().local.set(OWN_KEY, JSON.stringify(now.some((t) => t.id === id) ? now.map((t) => (t.id === id ? saved : t)) : [...now, saved]));
   chooseTheme({ from: 'own', id, theme });
+  for (const fn of savedListeners) fn();
   return saved;
+}
+
+const savedListeners = new Set<() => void>();
+/**
+ * Told each time a theme of one's own is kept and chosen: the theme chooser, drawn again as the theme editor is left
+ * while its last save is under way (0405), shows what it kept.
+ */
+export function onOwnThemeSaved(fn: () => void): () => void {
+  savedListeners.add(fn);
+  return () => savedListeners.delete(fn);
 }
 
 /** The largest theme file taken: a .zip with its fonts, or its JSON. */

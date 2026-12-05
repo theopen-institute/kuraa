@@ -145,7 +145,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
 
     // Saved as it changed: one of yours, chosen, shown in the system's scheme; light alone, as dark gives nothing.
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     await expect(editor).toBeHidden();
     const choice = theme.getByTestId('theme-choice');
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
@@ -190,7 +190,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(accent).toHaveValue('#7a1f5c');
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     // Left: the theme as saved, every size as it has them.
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
     await expect.poll(probe).toEqual({ text: '12px', corner: '6px', padding: '8px' });
@@ -220,11 +220,11 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Sepia (copy)');
     await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
     await editor.getByTestId('theme-editor-hex-accent').fill('#8a4b12');
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option:checked')).toHaveText('Sepia (copy) (yours)');
     // Opened and left unchanged: nothing more kept.
     await theme.getByTestId('theme-edit').click();
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);
   } finally {
     await hub.close();
@@ -344,7 +344,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
 
     // Saved as it changed: the theme's, kept.
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     await expect(editor).toBeHidden();
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Source Serif, /);
     expect(unquoted(await token(page, '--font'))).toMatch(/^Kuraa Face Atkinson Next, system-ui/);
@@ -417,7 +417,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
 
     // Kept as it changed, with its font, in this browser: there again as the page opens.
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
@@ -434,7 +434,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     expect(file.suggestedFilename()).toBe('blackletter.zip');
     const zipPath = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-zip-')), 'blackletter.zip');
     await file.saveAs(zipPath);
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
 
     // Removed, its font with it; added again from the .zip.
     await theme.getByTestId('theme-remove').click();
@@ -471,7 +471,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBeGreaterThan(0);
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
-    await editor.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
 
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, /);
@@ -533,7 +533,7 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     await expect.poll(() => token(page, '--doc-leading')).toBe('2');
     // Reverted: the style's again.
     await page.getByTestId('theme-editor-revert').click();
-    await page.getByTestId('theme-editor-done').click();
+    await page.getByTestId('subpanel-back').click();
     await expect.poll(() => token(page, '--doc-leading')).toBe('1.35');
 
     // Kept in this browser: there at once as the page opens.

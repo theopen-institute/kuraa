@@ -15,14 +15,17 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "shell.menus": "1.0",
+      "shell.providers": "1.0"
     },
     "uses": {
       "kuraa.folder-text": "1.0",
+      "editor.plugins": "1.0",
       "files.rows": "1.0",
       "onetext.seams": "1.0"
     },
-    "may": ["workspace.create", "notify"]
+    "may": ["workspace.edit", "workspace.create", "workspace.move", "workspace.delete", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",
@@ -31,6 +34,7 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
+    "@kuraa/editor": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/files": "workspace:*",
     "@kuraa/onetext": "workspace:*",

@@ -4,13 +4,16 @@
 // with the core's editor, as any document is, by everyone in it at once. Until
 // something is written there is no file: a line to click, which makes it.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
-import type { EmbeddedEditor, FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { EmbeddedEditor, PageContext } from '@kuraa/feature-kit/client';
+import { EDITOR_EMBED, type EditorEmbed } from '@kuraa/editor/contract';
 import { notesOf, PROJECT_NOTES } from './contract.js';
 import { MAKE_NOTES, NOTES } from './routes.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; document: string | null }>();
+const props = defineProps<{ ctx: PageContext; document: string | null }>();
 const ctx = props.ctx;
+// The core's editor inside the section (`editor.embed`, 0417 §3).
+const embed = ctx.service<EditorEmbed>(EDITOR_EMBED);
 const path = props.document ? notesOf(props.document) : PROJECT_NOTES;
 const which = props.document ? { document: props.document } : {};
 
@@ -22,7 +25,7 @@ let gone = false;
 
 /** The notes' editor drawn, once the file list has the file (just made, it may not yet): tried a few seconds. */
 async function draw(focus: boolean) {
-  if (!ctx.mountEditor) {
+  if (!embed) {
     state.value = 'cannot';
     return;
   }
@@ -30,7 +33,7 @@ async function draw(focus: boolean) {
   for (let i = 0; i < 50 && !gone; i++) {
     try {
       if (!target.value) throw new Error('not drawn yet');
-      editor = ctx.mountEditor(target.value, path, {
+      editor = embed.document(target.value, path, {
         compact: true,
         onGone: () => {
           editor?.destroy();
@@ -49,7 +52,7 @@ async function draw(focus: boolean) {
 
 async function ask() {
   // A draft (0097: its file made as something is first typed): its notes once it is a file.
-  if (props.document && !ctx.files().some((f) => f.path === props.document)) {
+  if (props.document && !ctx.files.list().some((f) => f.path === props.document)) {
     state.value = 'draft';
     return;
   }
@@ -67,7 +70,7 @@ async function make() {
   state.value = 'making';
   try {
     await ctx.route(MAKE_NOTES, { body: which });
-    ctx.filesChanged();
+    ctx.files.changed();
     await draw(true);
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
@@ -76,12 +79,12 @@ async function make() {
 }
 
 onMounted(() => void ask());
-const stopFiles = ctx.onFilesChange?.(() => {
+const stopFiles = ctx.files.onChange(() => {
   if (state.value === 'draft') void ask();
 });
 onBeforeUnmount(() => {
   gone = true;
-  stopFiles?.();
+  stopFiles();
   editor?.destroy();
 });
 </script>

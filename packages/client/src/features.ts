@@ -14,6 +14,8 @@ import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa/feature-kit';
 import type { EditorView } from 'prosemirror-view';
+import { EDITOR_EMBED, SHOWN_VIEW, type EditorEmbed, type ShownView } from '@kuraa/editor/contract';
+import type { FileMark } from '@kuraa/feature-kit/client';
 import { shallowRef, watch } from 'vue';
 
 /**
@@ -204,6 +206,9 @@ export class FeatureContexts {
     // A feature's own service, asked by itself: its own context, in use or not yet said to be (a view drawn before the
     // host has said how features stand, as on reload: the same context, and so the same service, once it has).
     const provider = this.inUse().find((f) => f.feature.id === owner) ?? (by === owner ? this.made.get(owner)?.active : undefined);
+    // A page part's (0417 §3): made in its function, beside its contributions, while it runs.
+    const part = provider ? pagePartOf(provider.feature) : undefined;
+    if (part) return part.services()?.[name] ?? null;
     const make = (provider?.feature.services as Record<string, ((ctx: FeatureClientContext) => object) | undefined> | undefined)?.[name];
     if (!provider || !make) return null;
     let m = this.offered.get(name);
@@ -594,32 +599,62 @@ function trackedWindow(window: FeatureWindow, stops: Set<() => void>): FeatureWi
 }
 
 /**
+ * What the core gives every page part beside its feature's context (0417 §3): moments to be told of, every component's
+ * marks on a file, and a shown file's view. A test's core may give none.
+ */
+export interface PageCore {
+  onMoment?(fn: (moment: Moment) => void): () => void;
+  marks?(path: string): FileMark[];
+  shownView?(): ShownView | null;
+}
+
+/** A page part as the core runs it: its page, and the services it made, while it runs. */
+interface RunningPart {
+  readonly page: Page;
+  services(): { readonly [name: string]: object } | null;
+}
+
+/** Each page part read as a client half, by that client half. */
+const pageParts = new WeakMap<ClientFeature, RunningPart>();
+
+/** The page part a client half is, if it is one (0417 §3). */
+export const pagePartOf = (feature: ClientFeature): RunningPart | undefined => pageParts.get(feature);
+
+/**
+ * Whether a client half is a page part that draws navigation or what navigation shows (`definePage(…, { navigation:
+ * true })`): started before the host has said how features stand.
+ */
+export const drawsNavigation = (feature: ClientFeature): boolean => !!pageParts.get(feature)?.page.navigation;
+
+/**
  * Feature 5.0's page parts (0417 §3, `definePage`) as the core reads page halves while it reads both frames: each a
  * client half whose `activate` calls the part's function with its context (made from the feature's tracked context, so
  * every subscription is undone as it stops), and whose `contributes` are what the part gave, while it runs, read by
- * whatever is drawn from contributions (`contributionsFor`, the shell's surfaces) as they come and go. Feature 4's page
- * halves are given back as they are. One made for each part (its state this core's), so its context lasts.
+ * whatever is drawn from contributions (`contributionsFor`, the shell's surfaces) as they come and go; its services
+ * likewise, for other features (FeatureContexts). Feature 4's page halves are given back as they are. One made for each
+ * part (its state this core's), so its context lasts.
  */
-export function pageFeatures(): (module: ClientFeature | Page) => ClientFeature {
+export function pageFeatures(core: PageCore = {}): (module: ClientFeature | Page) => ClientFeature {
   const made = new WeakMap<Page, ClientFeature>();
   return (module) => {
     if (!isPage(module)) return module;
     let feature = made.get(module);
-    if (!feature) made.set(module, (feature = pageFeature(module)));
+    if (!feature) made.set(module, (feature = pageFeature(module, core)));
     return feature;
   };
 }
 
-/** A page part as a client half: started as `activate` is, its contributions those it gave while it runs. */
-function pageFeature(page: Page): ClientFeature {
+/** A page part as a client half: started as `activate` is, its contributions and services those it gave while it runs. */
+function pageFeature(page: Page, core: PageCore): ClientFeature {
   const running = shallowRef<Contribution[]>([]);
-  return {
+  let services: { readonly [name: string]: object } | null = null;
+  const feature: ClientFeature = {
     id: page.id,
     get contributes() {
       return running.value;
     },
     activate(ctx) {
-      const made = pageContext(page.id, ctx);
+      const made = pageContext(page.id, ctx, core);
       let part: PagePart;
       try {
         part = page.page(made.ctx) ?? {};
@@ -628,11 +663,13 @@ function pageFeature(page: Page): ClientFeature {
         throw e;
       }
       const styles = part.styles ? addStyles(page.id, part.styles) : null;
+      services = ownServices(page.id, part.services);
       running.value = [...(part.contributes ?? [])];
-      // Its contributions withdrawn first (what is drawn of them taken down), then its own close, then its styles and
-      // what it subscribed to through its context.
+      // Its contributions and services withdrawn first (what is drawn of them taken down), then its own close, then its
+      // styles and what it subscribed to through its context.
       return () => {
         running.value = [];
+        services = null;
         try {
           part.close?.();
         } finally {
@@ -642,6 +679,22 @@ function pageFeature(page: Page): ClientFeature {
       };
     },
   };
+  pageParts.set(feature, { page, services: () => services });
+  return feature;
+}
+
+/** A page part's services (0298), only those named under its feature's id: any other said, and left out. */
+function ownServices(feature: string, given: PagePart['services']): { readonly [name: string]: object } | null {
+  if (!given) return null;
+  const out: { [name: string]: object } = {};
+  for (const [name, service] of Object.entries(given)) {
+    if (name.slice(0, name.indexOf('.')) !== feature || !service || typeof service !== 'object') {
+      console.error(`[kuraa] the feature ${feature}'s service ${name} is not one of its own (${feature}.…), or not an object: left out`);
+      continue;
+    }
+    out[name] = service;
+  }
+  return out;
 }
 
 /** A feature's styles on the page (0417 §3), as it comes into use: taken away (`remove`) as it goes. */
@@ -660,8 +713,24 @@ function addStyles(feature: string, css: string): HTMLStyleElement | null {
  * (0417 §9), as the host refuses its host part. What it subscribes to of its own (its settings changing) is undone by
  * `undo`.
  */
-export function pageContext(feature: string, ctx: FeatureClientContext): { ctx: PageContext; undo(): void } {
+export function pageContext(feature: string, ctx: FeatureClientContext, core: PageCore = {}): { ctx: PageContext; undo(): void } {
   const stops = new Set<() => void>();
+  /** A subscription of its own, undone with the context. */
+  const own = (stop: () => void): (() => void) => {
+    const once = () => {
+      if (!stops.delete(once)) return;
+      stop();
+    };
+    stops.add(once);
+    return once;
+  };
+  // The editor inside a contribution (0417 §3: `mountEditor` and `mountTextEditor` before), as the page gives them.
+  const embed: EditorEmbed = { document: (element, path, o) => ctx.mountEditor(element, path, o), text: (element, o) => ctx.mountTextEditor(element, o) };
+  /** The editor's service and the views of shown files' (`editor.embed`, `shown.view`): only where its manifest names them. */
+  const coreService = (name: string): object | null => {
+    if (!namesPoint(ctx.status().points, name)) throw new Error(`The feature ${feature} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+    return name === EDITOR_EMBED ? embed : core.shownView?.() ?? null;
+  };
   const may = (entry: string, doing: string) => {
     if (!ctx.status().points?.may.includes(entry)) throw new Error(`The feature ${feature} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
   };
@@ -679,27 +748,23 @@ export function pageContext(feature: string, ctx: FeatureClientContext): { ctx: 
       get: settings,
       save: (s) => ctx.saveSettings(s),
       // How the feature stands is the host's answer, which the page follows: told when its settings are other than they were.
-      onChanged: (fn) => {
-        const stop = watch(() => JSON.stringify(settings()), () => fn(settings()));
-        stops.add(stop);
-        return () => {
-          stops.delete(stop);
-          stop();
-        };
-      },
+      onChanged: (fn) => own(watch(() => JSON.stringify(settings()), () => fn(settings()))),
     },
     route: ctx.route,
     notify: (text, kind, options) => ctx.notify(text, kind, options),
     platform: ctx.platform,
     // The core's by its point (`kuraa.documents`: `host` goes, 0417 §3), else another feature's, its own or the device's.
     service: ((name: string) => {
-      const core = name.startsWith('kuraa.') ? name.slice('kuraa.'.length) : null;
-      if (core && core in ctx.host) return ctx.host[core as CoreService];
+      const kuraa = name.startsWith('kuraa.') ? name.slice('kuraa.'.length) : null;
+      if (kuraa && kuraa in ctx.host) return ctx.host[kuraa as CoreService];
+      if (name === EDITOR_EMBED || name === SHOWN_VIEW) return coreService(name);
       return ctx.service(name as FeatureServiceName);
     }) as PageContext['service'],
     budget: () => ctx.budget(),
     onBudget: (fn) => ctx.onBudget(fn),
     moment: (m) => ctx.moment(m),
+    // Moments told to every part in use (0369: haptics), undone as it stops.
+    onMoment: (fn) => own(core.onMoment?.(fn) ?? (() => undefined)),
     explain: (error) => ctx.explain(error),
     keyLabel: (keys) => ctx.keyLabel(keys),
     onMessage: (fn) => ctx.onMessage(fn),
@@ -721,6 +786,7 @@ export function pageContext(feature: string, ctx: FeatureClientContext): { ctx: 
       place: gated('workspace.edit', 'arranges a folder', (path: string, folder: string, names: string[]) => ctx.place(path, folder, names)),
       changed: () => ctx.filesChanged(),
       marksChanged: () => ctx.marksChanged(),
+      marks: (path) => core.marks?.(path) ?? [],
     },
     window: {
       ...ctx.window,
@@ -738,7 +804,13 @@ export function pageContext(feature: string, ctx: FeatureClientContext): { ctx: 
   return {
     ctx: page,
     undo: () => {
-      for (const stop of [...stops]) stop();
+      for (const stop of [...stops]) {
+        try {
+          stop();
+        } catch (e) {
+          console.error('[kuraa] a subscription did not stop cleanly', e);
+        }
+      }
       stops.clear();
     },
   };

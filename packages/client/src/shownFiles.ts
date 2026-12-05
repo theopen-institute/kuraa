@@ -3,6 +3,7 @@
 import type { ComputedRef } from 'vue';
 import type { ShownType } from '@kuraa/kernel';
 import type { FilePlaces, FormatView } from '@kuraa/editor-kit';
+import type { ShownSource, ShownView } from '@kuraa/editor/contract';
 import type { HostApi, TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
 import { cachedMount, keepMount } from './mountCache.js';
@@ -122,5 +123,45 @@ export function useShownFiles(ctx: ShownFilesContext) {
     }
     return m;
   }
-  return { shownAt, shownMountOf, revealMatch };
+  /**
+   * The shown type a file is, among those on here: by its media type where given (`image/*` a family's), else by its
+   * name; the one of highest priority that matches it.
+   */
+  const typeOfFile = (name: string, mediaType?: string): ShownType | undefined => {
+    const fits = (t: ShownType) => (mediaType
+      ? t.mediaType === mediaType || (t.mediaType.endsWith('/*') && mediaType.startsWith(t.mediaType.slice(0, -1)))
+      : t.match(name));
+    return [...ctx.shownTypes.value].filter(fits).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))[0];
+  };
+  /**
+   * A file shown inside a component's element by its type's view (0417 §3: `shown.view`): the workspace's by its path,
+   * its bytes from the host; bytes from elsewhere by their name. Its view alone: no feature acts on it, and nothing is
+   * kept of where it was left.
+   */
+  const shownView: ShownView = {
+    shows: (name, mediaType) => !!typeOfFile(name, mediaType),
+    mount(element: HTMLElement, file: ShownSource, o?: { places?(places: FilePlaces): void }) {
+      const path = 'path' in file ? file.path : null;
+      const t = path ? shownAt(path) ?? typeOfFile(path) : 'name' in file ? typeOfFile(file.name, file.mediaType) : undefined;
+      const view = t ? ctx.views()[t.id] : undefined;
+      if (!t || !view) throw new Error(`No view here shows ${path ?? ('name' in file ? file.name : 'it')}.`);
+      const host = ctx.api();
+      const own = document.createElement('div');
+      own.className = 'shown-file-view';
+      element.append(own);
+      const unmount = view.mount(own, {
+        path: path ?? ('name' in file ? file.name : ''),
+        name: path ? ctx.nameOf(path) : 'name' in file ? file.name : '',
+        file: (opts) => (path ? host.rawFile(path, opts?.signal) : Promise.resolve('bytes' in file ? file.bytes : new Blob())),
+        // Its type's service in the host, for one of the workspace's; none for bytes from elsewhere.
+        request: (method, route, opts) => (path ? host.formatRequest(t.id, method, route, { ...opts, by: ctx.person() }) : Promise.reject(new Error('A file from elsewhere has no service in the host.'))),
+        offer: (places) => o?.places?.(places),
+      });
+      return () => {
+        unmount();
+        own.remove();
+      };
+    },
+  };
+  return { shownAt, shownMountOf, revealMatch, shownView };
 }

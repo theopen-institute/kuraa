@@ -32,7 +32,6 @@ describe('the standard features’ keys', () => {
     // asks of the window's frames, never run.
     vi.stubGlobal('requestAnimationFrame', () => 0);
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
-    // Each page started, its commands read from the shell's points (0417 step 4), as the shell binds them.
     const { commands, failed } = moduleCommands(Object.values({ ...standardFeatureClients, ...exampleClients }), nothing);
     expect(failed.map((f) => `${f.feature}: ${String(f.error)}`)).toEqual([]);
     const { refused } = claimKeys(commands, takenKeys(standardEditors));

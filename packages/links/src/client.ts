@@ -1,4 +1,4 @@
-// Links' client half (0182): a link to a document by its id drawn as what it
+// Links' page part (0182; 0417 §3): a link to a document by its id drawn as what it
 // links to. `<doc:k7f3q2>` (the format's `doc_link`) shows the document's title
 // as it is now; `[words](doc:k7f3q2)` its words, marked as a link to a
 // document. A link no document here carries the id of is marked as such.
@@ -7,33 +7,34 @@
 // heading of its own document (`#the-harbour`) goes there (0250).
 //
 // Where each id is, and each such document's title, come from the host half
-// (`GET ids`), again whenever it says they changed.
+// (`GET ids`), again whenever it says they changed. The header fields it owns, and those a past version restored
+// keeps, are its manifest's (`header`).
 import { createApp } from 'vue';
-import { contribute, defineClientFeature, type FeatureClientContext, type NavigationFile } from '@kuraa/feature-kit/client';
-import { documentLinkOf, fieldNames } from '@kuraa/kernel';
+import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa/feature-kit/client';
+import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa/editor/contract';
+import { documentLinkOf } from '@kuraa/kernel';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa/inspector/contract';
 import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
-import { BOOKMARKS_FIELD, bookmarkKind, webText } from './bookmarks.js';
-import { idFor } from './picker.js';
+import { bookmarkKind, webText } from './bookmarks.js';
+import { idFor, pickerPlugin, type LinkEditor, type PickerDeps } from './picker.js';
 import { anchorNow } from './headings.js';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
-import { docHref, ID_FIELD, type IdLookup } from './contract.js';
-import { LINKED_FROM, linkedFromPanel, textsChanged } from './linkedPanel.js';
-import { pickerPlugin, type PickerDeps } from './picker.js';
+import { docHref, type IdLookup } from './contract.js';
+import { linkedFromSurface, textsChanged } from './linkedPanel.js';
 import { chooseDocument } from './chooser.js';
 import { dropPlugin } from './drop.js';
 import { linkAtCursor } from './atCursor.js';
 import { OUTSIDE_FILTER, OUTSIDE_FILTER_NAME } from './outsideFilter.js';
 import { HEADINGS, ID, IDS } from './routes.js';
+import { S } from './strings.js';
 
 /** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
 const LINK_DOCUMENT = 'link-document';
-import { S } from './strings.js';
 
 /** This component's context while it is in use. */
-let active: FeatureClientContext | null = null;
+let active: PageContext | null = null;
 /** Where each id is, as the host half last said; null until it has. */
 let lookup: IdLookup | null = null;
 /** What draws links now: told when what they show may have changed. */
@@ -43,7 +44,7 @@ const redraw = () => {
   for (const fn of [...drawn]) fn();
 };
 
-async function load(ctx: FeatureClientContext): Promise<void> {
+async function load(ctx: PageContext): Promise<void> {
   try {
     lookup = await ctx.route(IDS);
   } catch {
@@ -60,27 +61,31 @@ function shownBookmark(b: string): ShownBookmark {
     const s = shown(b.slice(DOC_PREFIX.length));
     return { text: s.state === 'missing' ? S.missingBookmark(b) : s.text, path: s.path, href: null, missing: s.state === 'missing' };
   }
-  const f = active?.files().find((x) => x.path === b);
+  const f = active?.files.list().find((x) => x.path === b);
   return { text: f ? f.title || b.slice(b.lastIndexOf('/') + 1) : S.missingBookmark(b), path: f ? b : null, href: null, missing: !f };
 }
 const DOC_PREFIX = docHref('');
 
+/** The id a document carries, as the host half last said; null where it said none. */
+const knownId = (path: string): string | null => {
+  for (const [id, p] of Object.entries(lookup?.ids ?? {})) if (p === path) return id;
+  return null;
+};
+
+/** A document's header fields set by the core, as a change of its own (an id given it). */
+const setHeader = (ctx: PageContext) => (path: string, fields: { [key: string]: unknown }) => ctx.service('kuraa.documents').setHeader(path, fields);
+
 /** The id to bookmark a document by: the one it carries, else one given it now; null where it may not be (by its path). */
-function bookmarkId(ctx: FeatureClientContext, file: NavigationFile): Promise<string | null> {
-  return idFor(ctx, {
+function bookmarkId(ctx: PageContext, file: NavigationFile): Promise<string | null> {
+  return idFor({ setHeader: setHeader(ctx), notify: (text, kind) => ctx.notify(text, kind) }, {
     idOf: async (path) => (await ctx.route(ID, { query: { path } })).id,
-    knownId: (path) => {
-      for (const [id, p] of Object.entries(lookup?.ids ?? {})) if (p === path) return id;
-      return null;
-    },
+    knownId,
     reload: () => load(ctx),
   }, file);
 }
 
 /** A bookmarks section: a document's (where it is) or the workspace's. */
-const bookmarksMount = (forDocument: boolean) => (element: HTMLElement, here: InspectorHere) => {
-  const ctx = active;
-  if (!ctx) return () => {};
+const bookmarksMount = (ctx: PageContext, forDocument: boolean) => (element: HTMLElement, here: InspectorHere) => {
   const app = createApp(BookmarksSection, {
     ctx,
     here: forDocument ? here : null,
@@ -94,9 +99,9 @@ const bookmarksMount = (forDocument: boolean) => (element: HTMLElement, here: In
   app.mount(element);
   return () => app.unmount();
 };
-const bookmarkSections: InspectorSection[] = [
-  { id: 'bookmarks', label: S.bookmarks, about: 'document', order: 70, shows: (path) => !!active?.typeOf(path)?.header, mount: bookmarksMount(true) },
-  { id: 'project-bookmarks', label: S.projectBookmarks, about: 'workspace', order: 95, shut: true, mount: bookmarksMount(false) },
+const bookmarkSections = (ctx: PageContext): InspectorSection[] => [
+  { id: 'bookmarks', label: S.bookmarks, about: 'document', order: 70, shows: (path) => !!ctx.files.typeOf(path)?.header, mount: bookmarksMount(ctx, true) },
+  { id: 'project-bookmarks', label: S.projectBookmarks, about: 'workspace', order: 95, shut: true, mount: bookmarksMount(ctx, false) },
 ];
 
 /** What a link to a document shows, and how. */
@@ -223,95 +228,109 @@ function linksPlugin(): Plugin<DecorationSet> {
   });
 }
 
-export const linksClient = defineClientFeature({
-  id: 'links',
-  activate(ctx) {
-    active = ctx;
-    void load(ctx);
-    const stops = [ctx.onMessage((m) => {
-      const said = (m ?? {}) as { ids?: boolean; texts?: boolean };
-      if (said.ids) void load(ctx);
-      if (said.texts) textsChanged();
-    })];
-    addStyles();
-    return () => {
-      stops.forEach((s) => s());
+/** What links' parts in one open document are given: the page's, and the document's. */
+const linkEditor = (ctx: PageContext, document: EditorDocument): LinkEditor => ({
+  path: document.path,
+  readOnly: document.readOnly,
+  files: () => ctx.files.list(),
+  elsewhere: () => ctx.files.elsewhere(),
+  filesChanged: () => ctx.files.changed(),
+  setHeader: setHeader(ctx),
+  notify: (text, kind) => ctx.notify(text, kind),
+  window: ctx.window,
+});
+
+/** What links do in an open document: draw them, `[[`, a document dropped with ⌥, Link to document…, the bubble. */
+function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
+  const editor = linkEditor(ctx, document);
+  const deps: PickerDeps = {
+    idOf: async (path) => (await ctx.route(ID, { query: { path } })).id,
+    knownId,
+    reload: () => load(ctx),
+    headings: async (path) => (await ctx.route(HEADINGS, { query: { path } })).headings,
+  };
+  return {
+    plugins: () => [linksPlugin(), pickerPlugin(editor, deps), dropPlugin(editor, deps)],
+    commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, editor, deps) },
+    // The link the cursor is in (0250): where it goes, Open (as ⌘-click), and for a format's link Edit (as ⌘K). A
+    // plain click in a link puts the cursor there to edit it; where the document may not be changed it opens it, and
+    // there is no bubble.
+    atCursor: (view) => {
+      const at = linkAtCursor(view);
+      const { openLink } = document;
+      if (!at || !openLink) return null;
+      const edit = at.mark ? document.format.editLink : undefined;
+      return {
+        pos: at.pos,
+        label: S.bubble,
+        text: at.text,
+        title: at.href,
+        testid: 'link-bubble',
+        textTestid: 'link-bubble-to',
+        items: [
+          { label: S.open, title: S.openKeys(ctx.keyLabel('Mod-Click')), testid: 'link-bubble-open', run: () => openLink(at.href) },
+          ...(edit ? [{ label: S.edit, keys: 'Mod-k', testid: 'link-bubble-edit', run: () => void edit(view.state, view.dispatch, view) }] : []),
+        ],
+      };
+    },
+  };
+}
+
+/** A link followed in a document: to a document by its id, or to a heading of its own; false for any other. */
+function followed(ctx: PageContext, href: string, from: string | null): boolean {
+  // A heading of the document the link is in, found as one in another is (by its identifier, or what it was renamed from).
+  if (href.startsWith('#') && href.length > 1 && from) {
+    void toHeading(ctx, from, href.slice(1));
+    return true;
+  }
+  const to = documentLinkOf(href);
+  if (!to) return false;
+  const s = shown(to.id, to.anchor);
+  // To the heading where it goes to one and it is found (its line), else the document; a heading not found is said.
+  if (s.path && s.heading?.line) ctx.files.openMatch(s.path, { line: s.heading.line, at: 0, query: s.heading.text, caseSensitive: true });
+  else if (s.path) ctx.files.open(s.path);
+  if (!s.path || s.state === 'no-heading') ctx.notify(s.tip, 'warn');
+  return true;
+}
+
+export const linksClient = definePage('links', (ctx) => {
+  active = ctx;
+  void load(ctx);
+  ctx.onMessage((m) => {
+    const said = (m ?? {}) as { ids?: boolean; texts?: boolean };
+    if (said.ids) void load(ctx);
+    if (said.texts) textsChanged();
+  });
+  return {
+    contributes: [
+      // Bookmarks, the document's and the workspace's, in the inspector (0210).
+      ...bookmarkSections(ctx).map((b) => contribute(SECTIONS, b)),
+      // A document given an id when first linked to (its header set by the core, as a change of its own).
+      contribute(EDITOR_PLUGINS, { open: (document) => editorParts(ctx, document) }),
+      contribute(SHELL_MENUS, {
+        group: S.label,
+        commands: [{ id: LINK_DOCUMENT, label: S.linkDocument, keys: 'Mod-Shift-l', about: 'editor', help: S.linkDocumentHelp }],
+        // The documents that link to the open one: its surface's command.
+        documentMenu: () => [{ command: 'linked-from', testid: 'menu-linked-from' }],
+      }),
+      // The documents that link to the open one (0182), beside it.
+      contribute(SHELL_SURFACES, linkedFromSurface(ctx)),
+      // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
+      contribute(SHELL_SETTINGS, { place: 'workspace', label: S.outside, inline: true, mount: (root) => mountOutside(root, ctx) }),
+      contribute(SHELL_PROVIDERS, { openLink: (href, from) => followed(ctx, href, from) }),
+    ],
+    styles: STYLES,
+    close() {
       if (active === ctx) {
         active = null;
         lookup = null;
       }
-    };
-  },
-  // A document given an id when first linked to (its header set by the core, as a change of its own).
-  // Bookmarks, the document's and the workspace's, in the inspector (0210).
-  contributes: bookmarkSections.map((b) => contribute(SECTIONS, b)),
-  // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
-  restoreKeeps: fieldNames(ID_FIELD),
-  // Its own, not the writer's to fill in: not listed among the document's fields in Document settings (its
-  // bookmarks too, the inspector's, 0210).
-  ownHeaderFields: [...fieldNames(ID_FIELD), BOOKMARKS_FIELD],
-  editor: (ctx) => {
-    const deps: PickerDeps = {
-      idOf: async (path) => (await ctx.route(ID, { query: { path } })).id,
-      knownId: (path) => {
-        for (const [id, p] of Object.entries(lookup?.ids ?? {})) if (p === path) return id;
-        return null;
-      },
-      reload: () => load(ctx),
-      headings: async (path) => (await ctx.route(HEADINGS, { query: { path } })).headings,
-    };
-    return {
-      plugins: () => [linksPlugin(), pickerPlugin(ctx, deps), dropPlugin(ctx, deps)],
-      commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, ctx, deps) },
-      // The link the cursor is in (0250): where it goes, Open (as ⌘-click), and for a format's link Edit (as ⌘K). A
-      // plain click in a link puts the cursor there to edit it; where the document may not be changed it opens it, and
-      // there is no bubble.
-      atCursor: (view) => {
-        const at = linkAtCursor(view);
-        const { openLink } = ctx;
-        if (!at || !openLink) return null;
-        const edit = at.mark ? ctx.format.editLink : undefined;
-        return {
-          pos: at.pos,
-          label: S.bubble,
-          text: at.text,
-          title: at.href,
-          testid: 'link-bubble',
-          textTestid: 'link-bubble-to',
-          items: [
-            { label: S.open, title: S.openKeys(ctx.keyLabel('Mod-Click')), testid: 'link-bubble-open', run: () => openLink(at.href) },
-            ...(edit ? [{ label: S.edit, keys: 'Mod-k', testid: 'link-bubble-edit', run: () => void edit(view.state, view.dispatch, view) }] : []),
-          ],
-        };
-      },
-    };
-  },
-  commands: [{ id: LINK_DOCUMENT, label: S.linkDocument, keys: 'Mod-Shift-l', about: 'editor', help: S.linkDocumentHelp }],
-  helpGroup: S.label,
-  // The documents that link to the open one (0182).
-  panels: [linkedFromPanel],
-  // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
-  settings: { workspace: { label: S.outside, inline: true, mount: (root, ctx) => mountOutside(root, ctx) } },
-  documentMenu: () => [{ command: `panel:${LINKED_FROM}`, testid: 'menu-linked-from' }],
-  openLink(href, from, ctx) {
-    // A heading of the document the link is in, found as one in another is (by its identifier, or what it was renamed from).
-    if (href.startsWith('#') && href.length > 1 && from) {
-      void toHeading(ctx, from, href.slice(1));
-      return true;
-    }
-    const to = documentLinkOf(href);
-    if (!to) return false;
-    const s = shown(to.id, to.anchor);
-    // To the heading where it goes to one and it is found (its line), else the document; a heading not found is said.
-    if (s.path && s.heading?.line) ctx.openMatch(s.path, { line: s.heading.line, at: 0, query: s.heading.text, caseSensitive: true });
-    else if (s.path) ctx.openFile(s.path);
-    if (!s.path || s.state === 'no-heading') ctx.notify(s.tip, 'warn');
-    return true;
-  },
+    },
+  };
 });
 
 /** To a heading of a document as it is now (0250: `#the-harbour` in it); said where it has none by that name. */
-async function toHeading(ctx: FeatureClientContext, path: string, written: string): Promise<void> {
+async function toHeading(ctx: PageContext, path: string, written: string): Promise<void> {
   let anchor = written;
   try {
     anchor = decodeURIComponent(written);
@@ -327,12 +346,12 @@ async function toHeading(ctx: FeatureClientContext, path: string, written: strin
   }
   const now = anchorNow(anchor, found, aliases);
   const heading = now ? found.find((h) => h.anchor === now) : undefined;
-  if (heading?.line) ctx.openMatch(path, { line: heading.line, at: 0, query: heading.text, caseSensitive: true });
+  if (heading?.line) ctx.files.openMatch(path, { line: heading.line, at: 0, query: heading.text, caseSensitive: true });
   else ctx.notify(S.noHeadingHere(anchor), 'warn');
 }
 
 /** The filter for rendering outside Kuraa, saved where the person says (0369: the desktop app asks where). */
-function mountOutside(root: HTMLElement, ctx: FeatureClientContext): () => void {
+function mountOutside(root: HTMLElement, ctx: PageContext): () => void {
   const box = document.createElement('div');
   box.className = 'kuraa-links-outside';
   const about = document.createElement('span');
@@ -347,13 +366,7 @@ function mountOutside(root: HTMLElement, ctx: FeatureClientContext): () => void 
   return () => box.remove();
 }
 
-let styled = false;
-function addStyles(): void {
-  if (styled || typeof document === 'undefined') return;
-  styled = true;
-  const style = document.createElement('style');
-  style.dataset.feature = 'links';
-  style.textContent = `
+const STYLES = `
 .kuraa-doc-link { color: var(--accent, #2e6b5a); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; cursor: text; }
 .kuraa-doc-link.ProseMirror-selectednode { outline: 2px solid var(--accent-soft, #cde); border-radius: 2px; }
 .kuraa-doc-link-text { text-decoration-style: dotted; }
@@ -377,8 +390,6 @@ function addStyles(): void {
 .kuraa-linked-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kuraa-linked-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
-  document.head.append(style);
-}
 
-// Its manifest's client module (0333): the feature's client half.
+// Its manifest's page module (0333): the feature's page part.
 export default linksClient;

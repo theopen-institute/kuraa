@@ -4,14 +4,14 @@
 // Where the device holds other workspaces (0415), a choice of workspace above the field: a document of another is
 // imported into this one, and the link made to the import. A popover of the window's (0417): the shell places it at the
 // cursor, gives its field focus and the text it back, and closes it on Escape, a press elsewhere or another opened.
-import type { Elsewhere, FeatureEditorContext, NavigationFile, WindowTransient } from '@kuraa/feature-kit/client';
+import type { Elsewhere, NavigationFile, WindowTransient } from '@kuraa/feature-kit/client';
 import { relativeTarget } from '@kuraa/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { docHref } from './contract.js';
-import { idFor, keep, kept, optionElement, optionsFor, titleOf, type Option, type PickerDeps } from './picker.js';
+import { idFor, keep, kept, optionElement, optionsFor, titleOf, type LinkEditor, type Option, type PickerDeps } from './picker.js';
 import { S } from './strings.js';
 
-export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps: PickerDeps): boolean {
+export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDeps): boolean {
   if (ctx.readOnly || !view.editable) return false;
   const { from, to } = view.state.selection;
   const tokens = keep(view, [from, to]);
@@ -26,7 +26,7 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
   const list = document.createElement('div');
   list.setAttribute('role', 'listbox');
   // Other workspaces (0415): this one first, then each by name; another's documents asked of it once chosen.
-  const elsewhere: Elsewhere | null = ctx.elsewhere?.() ?? null;
+  const elsewhere: Elsewhere | null = ctx.elsewhere();
   let source: string | null = null;
   const theirs = new Map<string, Promise<NavigationFile[]>>();
   let which: HTMLSelectElement | null = null;

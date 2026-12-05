@@ -1,8 +1,8 @@
-// The person's devices in the page (0181; `CoreHost.devices` until 0298): the service the Devices feature's client half
+// The person's devices in the page (0181; `CoreHost.devices` until 0298): the service the Devices feature's page part
 // offers (`devices.devices`, ./contract), made from its own context and asking its own routes (its workspace part's,
 // index.ts; its part for the person's, person-part.ts). A device that synced is told by its person part to every page
-// (`{ type: 'changed' }`, FeatureClientContext.onMessage): what shows its marks asks again.
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+// (`{ type: 'changed' }`, PageContext.onMessage): what shows its marks asks again.
+import type { PageContext } from '@kuraa/feature-kit/client';
 import type { DeviceDocument, DevicePageEdit, DevicePages, DeviceService, DeviceView } from './contract.js';
 import { CAPTURES, DOCUMENT, EDIT, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, PAIRED, SEND, TAKE } from './routes.js';
 
@@ -21,7 +21,7 @@ export function settingsChanged(): void {
 }
 
 /** Told of a credential's change, or of its settings'. Returns how to stop. */
-function onChanged(ctx: FeatureClientContext, fn: () => void): () => void {
+function onChanged(ctx: PageContext, fn: () => void): () => void {
   settingsListeners.add(fn);
   const stop = ctx.onCredentialsChange(fn);
   return () => {
@@ -30,7 +30,7 @@ function onChanged(ctx: FeatureClientContext, fn: () => void): () => void {
   };
 }
 
-export function deviceService(ctx: FeatureClientContext): DeviceService {
+export function deviceService(ctx: PageContext): DeviceService {
   const signal = (o?: { signal?: AbortSignal }) => (o?.signal ? { signal: o.signal } : {});
   return {
     list: async (): Promise<DeviceView[]> => {

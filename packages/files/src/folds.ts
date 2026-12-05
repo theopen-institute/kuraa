@@ -3,11 +3,11 @@
 // on one closes on another that has the workspace open. Kept by workspace id, each workspace a key of the file tree's
 // settings for you, so that two devices folding in two workspaces at once lose neither (0379, the host merging a
 // feature's settings key by key). Where the host does not keep your settings, `ctx.you` keeps them in this browser.
-import { browserStorage, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { browserStorage, type PageContext } from '@kuraa/feature-kit/client';
 import type { Folder } from './tree.js';
 
 /** Where they are kept: the file tree's settings for you, or a stand-in in tests. */
-export type FoldSettings = Pick<FeatureClientContext['you'], 'get' | 'set'>;
+export type FoldSettings = Pick<PageContext['you'], 'get' | 'set'>;
 
 /** Where they were kept before 0379, in this browser alone: a stand-in in tests. */
 export type FoldStorage = Pick<Storage, 'getItem' | 'removeItem'>;

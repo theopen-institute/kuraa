@@ -1030,6 +1030,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/sidebar':
+        specifier: workspace:*
+        version: link:../sidebar
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

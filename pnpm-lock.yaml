@@ -379,6 +379,9 @@ importers:
       '@kuraa/drawing-check':
         specifier: workspace:*
         version: link:../drawing-check
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
@@ -394,6 +397,9 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
+      '@kuraa/sidebar':
+        specifier: workspace:*
+        version: link:../sidebar
       '@kuraa/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -762,6 +768,28 @@ importers:
       postcss:
         specifier: ^8.5.33
         version: 8.5.33
+
+  packages/editor:
+    dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+    devDependencies:
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
 
   packages/editor-kit:
     devDependencies:

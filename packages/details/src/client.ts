@@ -1,10 +1,10 @@
 // Document details' client half (0094, 0210): its parts of the inspector (a
 // document's synopsis; its label, status and keywords, keywords as coloured
 // tags; the workspace's own fields), a label's colour by each document in the
-// file tree (its label and status said on pointing), and its settings: the
-// workspace's statuses, fields and keywords' colours.
+// file tree (its label and status said on pointing: a file mark, `kuraa.file-marks`,
+// 0417 §6), and its settings: the workspace's statuses, fields and keywords' colours.
 import { createApp, type Component } from 'vue';
-import { contribute, defineClientFeature, type FeatureClientContext, type FileMark } from '@kuraa/feature-kit/client';
+import { contribute, defineClientFeature, KURAA_FILE_MARKS, type FeatureClientContext, type FileMark } from '@kuraa/feature-kit/client';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa/inspector/contract';
 import DetailsSection from './DetailsSection.vue';
 import DetailsSettings from './DetailsSettings.vue';
@@ -35,7 +35,17 @@ const sections: InspectorSection[] = [
 export const detailsClient = defineClientFeature({
   id: 'details',
   // A document's header set by its path (0136): what was typed in a section for a document no longer the open one.
-  contributes: sections.map((s) => contribute(SECTIONS, s)),
+  contributes: [
+    ...sections.map((s) => contribute(SECTIONS, s)),
+    // A document's label, as a fact about its file (0417 §6): its colour, its label and status in words.
+    contribute(KURAA_FILE_MARKS, {
+      mark(path): FileMark | null {
+        const d = known.value[path];
+        if (!d?.label) return null;
+        return { label: S.mark(d.label, d.status), color: labelColour(d.label), testid: `mark:label:${path}` };
+      },
+    }),
+  ],
   activate(ctx) {
     active = ctx;
     forget();
@@ -46,11 +56,6 @@ export const detailsClient = defineClientFeature({
       forget();
       if (active === ctx) active = null;
     };
-  },
-  marks(path): FileMark | null {
-    const d = known.value[path];
-    if (!d?.label) return null;
-    return { label: S.mark(d.label, d.status), color: labelColour(d.label), testid: `mark:label:${path}` };
   },
   settings: { workspace: { label: S.settings, inline: true, mount: mountSettings } },
 });

@@ -6,7 +6,7 @@
 import { computed } from 'vue';
 import type { SurfaceFrame, SurfaceNarrow } from '@kuraa/feature-kit/client';
 import type { FeatureHost } from './featureHost.js';
-import { layoutContext, navigationContext, navigationRegion, viewNewItems, type NavigationApp, type NavigationEvents } from './navigation.js';
+import { layoutContext, navigationRegion, viewNavigation, viewNewItems, type NavigationApp, type NavigationEvents } from './navigation.js';
 import { frameRole, isNarrow, narrowForm } from './surfaces.js';
 
 export interface NavigationLayoutContext {
@@ -23,7 +23,7 @@ export function useNavigationLayout(ctx: NavigationLayoutContext) {
   const views = fh.views;
 
   /** What the views add to ＋. */
-  const viewItems = () => viewNewItems(views.value.filter(({ view }) => view.newItems).map(({ active, view }) => () => fh.menuItems(active.feature.id, view.newItems!(navigationContext(active.ctx, navApp, navEvents)))));
+  const viewItems = () => viewNewItems(views.value.filter(({ view }) => view.newItems).map(({ active, view }) => () => fh.menuItems(active.feature.id, view.newItems!(viewNavigation(navApp, navEvents)))));
   /** A layout's column's width while navigation is put away (0180), where it has a narrow form; else none, the column gone. */
   const navNarrow = computed(() => (nav.value && !nav.value.surface ? nav.value.active.feature.layout?.narrow ?? null : null));
   /** Navigation's form at a phone's width (0294, 0417 §2): a surface's, or a layout's drawer. */

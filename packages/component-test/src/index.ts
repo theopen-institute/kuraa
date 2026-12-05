@@ -31,7 +31,9 @@ export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoint
  * name for a point it requires or uses. Not a theme's, a style's or a language pack's: data, depending on no package.
  */
 const KIT_OF: { [point: string]: string } = Object.fromEntries([
-  ...Object.keys(FEATURE_POINTS).map((p) => [p, '@kuraa/feature-kit']),
+  // The editor's points and the views of shown files' (0417 §1): their versions in feature-kit's table, their tokens
+  // and types in @kuraa/editor/contract.
+  ...Object.keys(FEATURE_POINTS).map((p) => [p, /^(editor|shown)\./.test(p) ? '@kuraa/editor' : '@kuraa/feature-kit']),
   ...Object.keys(EDITOR_POINTS).map((p) => [p, '@kuraa/editor-kit']),
   ...Object.keys(RUN_POINTS).map((p) => [p, '@kuraa/run-kit']),
 ].filter(([p]) => !['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p!)));

@@ -1,0 +1,238 @@
+// The editor's points (0417 §1, 0418 §3, §7): what a component contributes to the editor of text documents, the
+// surface every text format is edited in, and to the views of shown files (a PDF's). The editor is built into the
+// client for now, and offers its points under its own name all the same, so that nothing contributed to them changes
+// when its code moves out into a component of its own (0418 §3). Types and tokens only: no code of the editor's.
+//
+//   editor.plugins 1.0     what a component does in each open document: plugins, at-cursor, the margin, the bar
+//                          beside a selection, its editor commands
+//   editor.overTitle 1.0   a part of the band over a document's title, and what it offers in the row above it
+//   editor.underTitle 1.0  a part of the line under a document's title
+//   editor.footer 1.0      a line at the foot of the open document's ⋯ menu
+//   shown.places 1.0       what is drawn on places in a file shown as it is (a PDF's passages)
+//
+// A component contributes with `contribute(EDITOR_FOOTER, { … })`, and its manifest names the point it contributes to
+// (`"uses": { "editor.footer": "1.0" }`); the host offers them as the core's, as it does `shell.` points. Each point's
+// context gives only what is that point's own (0417 §3): the document a part is drawn for, the editor's view. What
+// every contribution needs (notices, routes, the window) is the page part's own context, which a contribution closes
+// over.
+//
+// `shown.places` is the views of shown files' (0418's table: format-pdf's and format-image's surfaces). Their frame
+// (the places a view names, the layer over it) is the client's, as the editor's is, so their point is declared beside
+// the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
+import { extensionPoint } from '@kuraa/feature-kit';
+import type { DocumentHeader, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem } from '@kuraa/feature-kit/client';
+import type { FilePlaces, FileSelection, FormatCommands, WorkspaceFiles } from '@kuraa/editor-kit';
+import type { DocumentType, SourceMap } from '@kuraa/kernel';
+import type { Node, Schema } from 'prosemirror-model';
+import type { Plugin } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+
+// ---------------------------------------------------------------------------------------------------------------
+// editor.plugins
+
+/**
+ * An open document, as a contribution to `editor.plugins` is given it: the live one, or a past version (read only).
+ * @since editor.plugins 1.0
+ */
+export interface EditorDocument {
+  path: string;
+  type: DocumentType;
+  schema: Schema;
+  /**
+   * A past version, or a document this person may not change: the document is shown, not changed. What is theirs to
+   * say about it (their own annotations) they may, where `state` is given.
+   */
+  readOnly: boolean;
+  /**
+   * The live document's state for the contributing component (its room's), shared with everyone in it; null for a past
+   * version, or where nothing you do here would be kept (you have no identity yet, or the room keeps none of yours).
+   */
+  state: FeatureState | null;
+  /**
+   * Everyone's own files beside the document by a suffix, with their text: as they are (for people with no device in
+   * the room) or, for a past version, as they were then.
+   */
+  companions(suffix: string): Promise<{ person: string; text: string }[]>;
+  /** Places in a document and in its text, for the document as it is in `doc` (with its text, from the type). */
+  sourceMap(doc: Node): SourceMap;
+  /** Ask the editor to draw again what it draws for the contribution (the margin, the selection's actions). */
+  redraw(): void;
+  /**
+   * Follow a link from this document, by its address as written, as ⌘-click on it does: a component's, else the core's
+   * (a web address, a file). Absent where nothing is followed from (a past version).
+   */
+  openLink?(href: string): void;
+  /** What the document's format offers by name (⌘K's `editLink`, …), to be done in its editor: none for a past version. */
+  format: FormatCommands;
+}
+
+/** What a contribution does in one open document. @since editor.plugins 1.0 */
+export interface EditorParts {
+  /** ProseMirror plugins: decorations, keys. After the format's, before the editor's generic ones. */
+  plugins?(): Plugin[];
+  /** Marks for the margin beside the text, each at a place in the document. */
+  margin?(view: EditorView): MarginItem[];
+  /** What can be done with the selected text, offered beside it while there is a selection. */
+  selectionActions?(view: EditorView): FeatureMenuEntry[];
+  /**
+   * How this document does its component's `editor` commands (0091), by id: true if it did. Their keys are bound in the
+   * editor, while it has the focus.
+   */
+  commands?: { [id: string]: (view: EditorView) => boolean };
+  /**
+   * What it shows beside the cursor (0250: the link the cursor is in), drawn by the editor under the line, or over it
+   * where the selection's actions are under it; one at a time, the first contribution's to offer one. Asked as the
+   * selection moves, only while the editor has the focus and the document may be changed.
+   */
+  atCursor?(view: EditorView): FeatureAtCursor | null;
+  /** The document closed, or the component gone out of use. */
+  destroy?(): void;
+}
+
+/** A contribution to `editor.plugins`: what it does in each open document, given the document. @since editor.plugins 1.0 */
+export interface EditorPlugins {
+  open(document: EditorDocument): EditorParts;
+}
+
+/** The editor's plugins, version 1: `contribute(EDITOR_PLUGINS, { open(document) { … } })`. @since editor.plugins 1.0 */
+export const EDITOR_PLUGINS = extensionPoint<EditorPlugins>('editor.plugins', 1);
+
+// ---------------------------------------------------------------------------------------------------------------
+// editor.underTitle and editor.overTitle
+
+/**
+ * The document a part of the line under its title is drawn for (0375), and its header. @since editor.underTitle 1.0
+ */
+export interface TitleDocument {
+  /** The document it is drawn for. */
+  path(): string;
+  /** Its live view, while it is ready. */
+  view(): EditorView | null;
+  /** Its header (0094), while it is ready; changing it is an edit everyone sees, undone as any. */
+  header(): DocumentHeader | null;
+  /** Whether the person may not change it here (what they set is not kept): show, do not offer to change. */
+  readOnly(): boolean;
+  /** Be told when it is edited, or whether it may be changed changes. Returns how to stop. */
+  onDocument(fn: () => void): () => void;
+}
+
+/**
+ * A part of the line under the open document's title (0375: a set's fields), where its format draws a title. The line
+ * is the editor's: its parts side by side in the order components are listed, hidden while every part is empty. Not
+ * part of the document. @since editor.underTitle 1.0
+ */
+export interface UnderTitlePart {
+  /** Its id among its component's parts. */
+  id: string;
+  /** Whether it is drawn for this document; absent, for every one. Asked as the document is opened. */
+  shows?(path: string): boolean;
+  /** Draw it into `element`; returns how to take it down. Drawing nothing takes no room. */
+  mount(element: HTMLElement, document: TitleDocument): () => void;
+}
+
+/** The line under the title, version 1: `contribute(EDITOR_UNDER_TITLE, { id, mount })`. @since editor.underTitle 1.0 */
+export const EDITOR_UNDER_TITLE = extensionPoint<UnderTitlePart>('editor.underTitle', 1);
+
+/**
+ * What a part of the band over the title (0414) is given: what a part of the line under it is, the document's files,
+ * and the row above the title to offer something in. @since editor.overTitle 1.0
+ */
+export interface OverTitleDocument extends TitleDocument {
+  /** The workspace's files as the document reaches them (an image's address); null where there is no host to ask. */
+  documentFiles(): WorkspaceFiles | null;
+  /**
+   * What the part offers in the row above the title, as a button beside Add icon (Add cover, while there is none), or
+   * null for nothing; each call in place of the one before. Shown while the pointer is over the title's area or the row
+   * has the focus; never where the document may not be changed. `run` is given the button.
+   */
+  offer(button: { label: string; run(from: HTMLElement): void } | null): void;
+}
+
+/**
+ * A part of the band over the open document's title (0414: its header art), where its format draws a title: the whole
+ * width of the editor, its parts one above another in the order components are listed, hidden while none draws
+ * anything. Not part of the document. @since editor.overTitle 1.0
+ */
+export interface OverTitlePart {
+  /** Its id among its component's parts. */
+  id: string;
+  /** Whether it is drawn for this document; absent, for every one. Asked as the document is opened. */
+  shows?(path: string): boolean;
+  /** Draw it into `element`; returns how to take it down. Drawing nothing takes no room. */
+  mount(element: HTMLElement, document: OverTitleDocument): () => void;
+}
+
+/** The band over the title, version 1: `contribute(EDITOR_OVER_TITLE, { id, mount })`. @since editor.overTitle 1.0 */
+export const EDITOR_OVER_TITLE = extensionPoint<OverTitlePart>('editor.overTitle', 1);
+
+// ---------------------------------------------------------------------------------------------------------------
+// editor.footer
+
+/** The open document, as the foot of its ⋯ menu is made for it (0094). @since editor.footer 1.0 */
+export interface FooterDocument {
+  path: string;
+  type: DocumentType;
+  /** The Source view is shown, not the rich one. */
+  source: boolean;
+  /** Its live view, while it is ready (its words, counted as the menu opens). */
+  view(): EditorView | null;
+  /** Its header, while it is ready. */
+  header(): DocumentHeader | null;
+}
+
+/**
+ * A line at the foot of the open document's ⋯ menu, below when it was saved (0094: its word count). With `run`, it is
+ * chosen as an item is (clicked, or Enter): the menu closes, then it runs. @since editor.footer 1.0
+ */
+export interface FooterLine {
+  text: string;
+  testid?: string;
+  title?: string;
+  run?(): void;
+}
+
+/** A contribution to `editor.footer`: its line, made as the menu opens; null for none. @since editor.footer 1.0 */
+export interface EditorFooter {
+  line(document: FooterDocument): FooterLine | null;
+}
+
+/** The document's foot, version 1: `contribute(EDITOR_FOOTER, { line(document) { … } })`. @since editor.footer 1.0 */
+export const EDITOR_FOOTER = extensionPoint<EditorFooter>('editor.footer', 1);
+
+// ---------------------------------------------------------------------------------------------------------------
+// shown.places
+
+/** A file shown as it is (0198: a PDF), open in a pane, with the places its view names in it (0202). @since shown.places 1.0 */
+export interface ShownFile {
+  path: string;
+  /** Its shown type's id ('pdf'). */
+  type: string;
+  /** The places in it: its text, the passage selected, marks drawn over it. */
+  places: FilePlaces;
+  /** Everyone's own files beside it by a suffix, with their text, as they are (0082). */
+  companions(suffix: string): Promise<{ person: string; text: string }[]>;
+  /**
+   * An element over the file, as large as what shows it, to draw in (a bar beside the selection, a box beside a mark):
+   * positioned, its own pointer events off, so what is in it takes them only where something is drawn. Emptied when the
+   * file is closed.
+   */
+  layer: HTMLElement;
+}
+
+/**
+ * What a contribution does in a shown file, open (0215): what it offers for the passage selected, drawn by the view in
+ * one bar above the selection with every contribution's, and how to stop. @since shown.places 1.0
+ */
+export interface ShownParts {
+  selectionActions?(selection: FileSelection): FeatureMenuItem[];
+  /** The file closed, or the component gone out of use. */
+  stop?(): void;
+}
+
+/** A contribution to `shown.places`: what it does in each shown file whose view names places. @since shown.places 1.0 */
+export interface ShownPlaces {
+  open(file: ShownFile): ShownParts;
+}
+
+/** The places in shown files, version 1: `contribute(SHOWN_PLACES, { open(file) { … } })`. @since shown.places 1.0 */
+export const SHOWN_PLACES = extensionPoint<ShownPlaces>('shown.places', 1);

@@ -29,7 +29,7 @@ import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
-import type { FormatBarItem, FormatCommands, ImageToAdd, WorkspaceFiles } from '@kuraa/editor-kit';
+import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
@@ -40,6 +40,8 @@ import UnderTitle from './UnderTitle.vue';
 import OverTitle from './OverTitle.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
+import { contributes } from './pointsInUse.js';
+import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
 import { readOnlyGuard } from './readOnly.js';
 import { editorLayer } from './editorLayer.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
@@ -177,7 +179,6 @@ overTitle.dataset.testid = 'over-title';
 /** The workspace's files as the open document reaches them, for what is drawn over its title (0414: an image kept beside it). */
 const pageFiles = shallowRef<WorkspaceFiles | null>(null);
 /** Images added over the title (0414: header art uploaded) through the dialog for images (0108), as the text's are. */
-const pickImages = (images: ImageToAdd[]) => chooseImages(images, () => props.api.storage().then((r) => r.history, () => null));
 /** Commands the format offers by name (insert a table, the next conflict). */
 let commands: FormatCommands = {};
 /** The formatting bar's (0315): the format's buttons, and the document's undo and redo. */
@@ -923,7 +924,7 @@ onMounted(() => {
 });
 // The features on that do something in a document, by id: one turned on or off opens the document again, with it
 // or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0136).
-const featureKey = computed(() => (props.features ?? []).filter((f) => f.feature.editor).map((f) => f.feature.id).join(' '));
+const featureKey = computed(() => (props.features ?? []).filter((f) => contributes(f, EDITOR_PLUGINS)).map((f) => f.feature.id).join(' '));
 watch([() => props.api, () => props.path, () => props.type, () => props.settings.token, () => props.formatEditor, featureKey], (now, was) => {
   // Not opened yet (waiting for its features): it opens with what there is then.
   if (featuresWait) return;
@@ -1306,7 +1307,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
-      <OverTitle v-if="view && !embedded && !type.editor?.layout && formatEditor?.header?.fieldsOf" :features="features ?? []" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :choose-images="pickImages" :row="overTitle" />
+      <OverTitle v-if="view && !embedded && !type.editor?.layout && formatEditor?.header?.fieldsOf" :features="features ?? []" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
       <div ref="mount" :class="type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <button
         v-for="m in margin"

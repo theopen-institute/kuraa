@@ -16,7 +16,9 @@ bar moved onto it) merged (e30c2dc4). Step 6 (`may`, checked), built ahead of st
 them, merged (13e3f5b4). Step 2b (every feature's routes typed, and their pages' calls) merged (1a24598f). Step 2c
 (feature 4's frame gone: `FeatureRoute`, `request`, `fetch`; the template's route typed) merged (09c39c39), and
 finishes step 2. Step 4a (`definePage` and the page's base context, `kuraa.page` 5.0; the menu bar and Notion
-import moved) merged with this.
+import moved) merged (17a96b2b). Step 4c (the editor's points in `@kuraa/editor/contract`, `shown.places`, `sidebar.views`,
+`kuraa.file-marks` with `state`; their consumers read points alone, feature 4's members adapted; Document details'
+marks moved) merged with this.
 
 Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
 
@@ -187,6 +189,45 @@ Step 3a, as built, reads §3's `ctx.window` rows so:
   links' chooser and `[[` list, comments' cards), one dialog (library's reference choice), and the sidebar's views
   menu, through the deprecated `LayoutContext.menu`.
 - **Deprecated until step 4**: `FeatureClientContext.ui`, and `LayoutContext.menu`.
+
+Step 4c, as built, reads §1, §3 and §6 so:
+
+- **The editor's points are in `@kuraa/editor/contract`**, a package of types and tokens alone (`packages/editor`),
+  their versions in feature-kit's table beside the core's. The host takes `editor.` points as it takes `shell.` ones:
+  the core's, provided by no component. `kuraa-component check` reads the package as a kit.
+- **`shown.places` is declared beside them**, under its own name: the views of shown files are formats' surfaces, but
+  their frame (the places a view names, the layer over it) is the client's, as the editor's is, and editor-kit takes
+  from the kernel alone. Format 4.0's record may give it a contract of its own.
+- **A contribution is an object, its context the point's own**: `editor.plugins` `{ open(document) }`, giving what it
+  does there (`EditorParts`: plugins, margin, the selection's actions, its editor commands, at-cursor); `shown.places`
+  `{ open(file) }`, its selection's actions and `stop`; `editor.footer` `{ line(document) }`; `kuraa.file-marks`
+  `{ mark(path) }`; a part over or under the title `{ id, shows?, mount(el, document) }`. Each document is today's
+  context less the base: the room's state is the contributing feature's, one for all its contributions.
+- **`editor.footer` is the ⋯ menu's foot**, as `documentFooter` was (a word count, the Words panel), not a foot drawn
+  on the page.
+- **`FeatureEditor.over` is not in `editor.plugins`**: the over-editor layer took it (3b). The editor still reads it
+  from a feature 4 page half's editor, deprecated.
+- **A part over the title chooses images by `window.chooseImages`**, as every page part may; the band no longer hands
+  its parts the editor's dialog.
+- **`sidebar.views` is the sidebar's, gathered by the shell**: its token and types in `@kuraa/sidebar/contract`, its
+  manifest providing it. The shell reads the views of the features whose manifests name it, keeps their keys (each a
+  command, `view:<id>`) and gives them to whichever navigation is in place, as 0418 §5 lets a second navigation offer
+  the same point. The core reads that one component's contract, its types and token, and nothing else of it. A view's
+  `ViewNavigation` keeps five members the base has too (`files`, `order`, `place`, `newFile`, `showFolder`), as
+  navigation says them its own way (a new document's row, a move shown at once).
+- **`kuraa.file-marks` is feature-kit's** (`KURAA_FILE_MARKS`, `FileMark` in `marks.ts`, with `state`: a word and
+  `ok`, `behind` or `trouble`). Navigation's `marks(path)` gives every contribution's, as before. Nothing draws
+  `state` yet: the file tree will, with the first component that gives one (devices, the library).
+- **Consumers read only points**: the editor, past versions, the title's bands, the menu's foot, shown files, the
+  views (and their commands) and file marks. A feature's own contributions count where its manifest names the point,
+  in its major; otherwise they are refused, said in the console and in Settings › Components. Feature 4's seven
+  members are contributions made from its own context, once for each feature in use (`feature4Editor.ts`), after its
+  own.
+- **`check` knows a component's own points**: a component's `/contract` may mark its members `@since sidebar.views
+  1.0`, and the version is read from the manifest of the package that provides the point.
+- **Moved**: Document details' label marks, to `kuraa.file-marks`, while it stays feature 4.
+- **Left**: every other page half's members, each moved with its page half; drawing `state`; `@kuraa/editor`
+  published, and shared with pages from elsewhere, at step 7 (one bundles it meanwhile: its tokens are compared by id).
 
 Step 3b, as built, reads §2 so:
 

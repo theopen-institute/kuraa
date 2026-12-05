@@ -11,6 +11,7 @@ import { ApiError, type HostApi } from './api.js';
 import type { EditorStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
 import { syncTrouble } from './syncTrouble.js';
+import type { ViewNavigation } from '@kuraa/sidebar/contract';
 
 /** What the app gives navigation: its state, as it is now, and what it does. */
 export interface NavigationApp {
@@ -129,10 +130,14 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
   };
 }
 
-/** What a navigation view is given. */
+/** What a navigation view is given: its feature's context, and navigation's. */
 export function navigationContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents): NavigationContext {
+  return { ...base, ...viewNavigation(app, events) };
+}
+
+/** What navigation gives a view (`sidebar.views`, 0417 §1), beside its own component's context. */
+export function viewNavigation(app: NavigationApp, events: NavigationEvents): ViewNavigation {
   return {
-    ...base,
     workspaceName: () => app.workspaceName(),
     workspaceId: () => app.workspace().id,
     files: () => app.files(),

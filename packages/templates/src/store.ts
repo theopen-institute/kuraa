@@ -1,9 +1,9 @@
-// What Templates' client half knows of the workspace (0211): which folders are
+// What Templates' page part knows of the workspace (0211): which folders are
 // templates folders, for their marks and for the menus, and whether there are
 // templates to offer. Asked as it comes into use, and again whenever its host
 // half says something changed. Where the dialog makes its document: `into`.
 import { ref, shallowRef } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import { TEMPLATES } from './routes.js';
 
 export const folders = shallowRef<readonly string[]>([]);
@@ -15,7 +15,7 @@ export const into = ref('');
 export const mode = ref<'new' | 'default'>('new');
 
 let asked = 0;
-export async function load(ctx: FeatureClientContext): Promise<void> {
+export async function load(ctx: PageContext): Promise<void> {
   const n = ++asked;
   try {
     const r = await ctx.route(TEMPLATES);
@@ -25,7 +25,7 @@ export async function load(ctx: FeatureClientContext): Promise<void> {
     defaults.value = r.defaults;
     if (!same) {
       folders.value = r.folders;
-      ctx.marksChanged();
+      ctx.files.marksChanged();
     }
   } catch {
     // Said where it matters: the dialog asks for itself.

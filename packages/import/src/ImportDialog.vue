@@ -3,7 +3,7 @@
 // document, where to split it; then sent, a part at a time, and made into a
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import type { RouteReply } from '@kuraa/feature-kit';
 import { fromDrop, fromPickedFile, fromPickedFolder, type Choice, type Chosen, type Sources } from './choose.js';
 import { SOURCES } from './contract.js';
@@ -13,7 +13,7 @@ import { S } from './strings.js';
 import type { CaptureView } from '@kuraa/devices/contract';
 import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 
 // The kinds other components bring (0194), as they are now: read as the dialog opens.
@@ -79,7 +79,7 @@ async function run() {
   error.value = null;
   stopped = false;
   session = crypto.randomUUID();
-  ctx.holdOpen(true);
+  props.surface.hold(true);
   try {
     stage.value = 'sending';
     sent.value = { done: 0, total: c.files.length };
@@ -101,7 +101,7 @@ async function run() {
     stage.value = 'choose';
     void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
   } finally {
-    ctx.holdOpen(false);
+    props.surface.hold(false);
   }
 }
 
@@ -110,8 +110,8 @@ function cancel() {
     stopped = true;
     void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
     stage.value = 'choose';
-    ctx.holdOpen(false);
-  } else ctx.close();
+    props.surface.hold(false);
+  } else props.surface.close();
 }
 // ── From a device (0181, step 5): notebooks in the Kuraa folder on a tablet paired here, each brought in as a document.
 const captures = shallowRef<CaptureView[] | null>(null);
@@ -143,13 +143,13 @@ async function bringIn(c: CaptureView) {
   }
 }
 function openBrought() {
-  if (brought.value) ctx.openFile(brought.value);
-  ctx.close();
+  if (brought.value) ctx.files.open(brought.value);
+  props.surface.close();
 }
 
 function openIt() {
-  if (result.value?.first) ctx.openFile(result.value.first);
-  ctx.close();
+  if (result.value?.first) ctx.files.open(result.value.first);
+  props.surface.close();
 }
 onBeforeUnmount(() => {
   if (busy.value) {
@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
       </template>
       <div class="import-actions">
         <button type="button" class="primary" data-testid="import-open" :disabled="!result.first" @click="openIt">{{ S.open }}</button>
-        <button type="button" @click="ctx.close()">{{ S.close }}</button>
+        <button type="button" @click="surface.close()">{{ S.close }}</button>
       </div>
     </template>
     <template v-else>

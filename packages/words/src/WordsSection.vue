@@ -3,17 +3,17 @@
 // header, target-words, for everyone) with how far along it is, and your total
 // today; the Words panel a click away, for the days before and a day's target.
 import { computed, ref, watch } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import type { InspectorHere } from '@kuraa/inspector/contract';
 import { targetOf } from './count.js';
 import { useLiveWords } from './live.js';
 import { day, days, load, yours } from './session.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; here: InspectorHere }>();
+const props = defineProps<{ ctx: PageContext; here: InspectorHere }>();
 const here = props.here;
-const ctx = { ...props.ctx, path: here.path, view: here.view, header: here.header, onDocument: here.onDocument };
-const { words, target, hasHeader, recount } = useLiveWords(ctx);
+const ctx = props.ctx;
+const { words, target, hasHeader, recount } = useLiveWords(ctx, here);
 void load(ctx);
 
 const today = computed(() => {
@@ -39,7 +39,7 @@ function saveTarget() {
       <span>{{ S.documentTarget }}</span>
       <input v-model="field" type="text" inputmode="numeric" :placeholder="S.none" :disabled="!hasHeader" data-testid="words-section-target" @change="saveTarget" @keydown.enter="saveTarget" />
     </label>
-    <p class="inspector-quiet">{{ S.todayLine(today.net) }} · <button type="button" class="inspector-link" data-testid="words-section-more" @click="ctx.openPanel('words')">{{ S.more }}</button></p>
+    <p class="inspector-quiet">{{ S.todayLine(today.net) }} · <button type="button" class="inspector-link" data-testid="words-section-more" @click="ctx.window.open('words')">{{ S.more }}</button></p>
   </div>
 </template>
 

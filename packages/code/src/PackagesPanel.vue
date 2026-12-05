@@ -5,19 +5,20 @@
 // the workspace; everyone sees the result. While one is under way, the dialog
 // stays open.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { CodeSession, FeaturePanelContext, PackageInfo, PackageResult } from '@kuraa/feature-kit/client';
+import type { CodeSession, PackageInfo, PackageResult, PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
+const code = ctx.service('kuraa.code');
 
 // The open document's session, followed as it changes, or as another document is opened.
-const session = shallowRef<CodeSession | null>(ctx.host.code.session());
+const session = shallowRef<CodeSession | null>(code.session());
 const tick = ref(0);
 let offChange = session.value?.onChange(() => tick.value++);
-const offSession = ctx.host.code.onSession(() => {
+const offSession = code.onSession(() => {
   offChange?.();
-  session.value = ctx.host.code.session();
+  session.value = code.session();
   offChange = session.value?.onChange(() => tick.value++);
   tick.value++;
 });
@@ -32,7 +33,7 @@ const list = shallowRef<PackageInfo[] | null>(null);
 const refs = ref('');
 const busy = ref(false);
 const result = shallowRef<{ ok: boolean; message: string; log?: string } | null>(null);
-watch(busy, (b) => ctx.holdOpen(b));
+watch(busy, (b) => props.surface.hold(b));
 
 const label = computed(() => status.value?.engines.find((e) => e.id === engine.value)?.label ?? engine.value ?? '');
 const news = computed(() => status.value?.packageNews ?? null);
@@ -77,7 +78,7 @@ function remove(name: string) {
   if (session.value && engine.value) void act(session.value.removePackages(engine.value, [name]));
 }
 function close() {
-  if (!busy.value) ctx.close();
+  if (!busy.value) props.surface.close();
 }
 
 const field = useTemplateRef<HTMLInputElement>('field');

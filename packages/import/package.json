@@ -16,7 +16,9 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "shell.menus": "1.0",
+      "shell.surfaces": "1.0"
     },
     "uses": {
       "devices.devices": "1.0",

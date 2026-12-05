@@ -4,15 +4,17 @@
 // against a day's target (yours, in this browser), everyone's today, and your
 // last seven days, from the workspace's history.
 import { computed, ref, watch } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import { targetOf } from './count.js';
 import { useLiveWords } from './live.js';
 import { DAYS, day, days, dayTarget, isYou, load, setDayTarget, yours } from './session.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
-const { words, target, hasHeader, recount } = useLiveWords(ctx);
+// The open document, beside which it is drawn.
+const doc = props.surface.document!;
+const { words, target, hasHeader, recount } = useLiveWords(ctx, { path: doc.path, view: doc.view, header: doc.header, onDocument: doc.onChange });
 void load(ctx);
 
 const todayIs = computed(() => {
@@ -45,7 +47,7 @@ watch(dayTarget, (t) => (dayField.value = t ? String(t) : ''), { immediate: true
 function saveDocTarget() {
   const t = targetOf(docField.value);
   if (t === target.value) return;
-  ctx.header()?.set({ 'target-words': t });
+  doc.header()?.set({ 'target-words': t });
   recount();
 }
 function saveDayTarget() {

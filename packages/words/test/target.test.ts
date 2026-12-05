@@ -1,14 +1,14 @@
 // A day's target is yours, kept with your settings (ctx.you, 0205 part 4): it follows you, and what another computer
 // of yours sets reaches the panel.
 import { describe, expect, it } from 'vitest';
-import type { FeatureClientContext, FeatureSettings } from '@kuraa/feature-kit/client';
+import type { FeatureSettings, PageContext } from '@kuraa/feature-kit/client';
 import { dayTarget, follow, setDayTarget } from '../src/session.js';
 
 /** A context with only what the target needs: its settings for you, and its routes answering nothing. */
 function fakeContext(initial: FeatureSettings = {}) {
   let kept = initial;
   const listeners = new Set<(s: FeatureSettings) => void>();
-  const you: FeatureClientContext['you'] = {
+  const you: PageContext['you'] = {
     get: () => kept,
     set: (s) => {
       kept = s ?? {};
@@ -19,7 +19,7 @@ function fakeContext(initial: FeatureSettings = {}) {
       return () => listeners.delete(fn);
     },
   };
-  const ctx = { you, route: async () => ({ days: [] }), person: () => ({ name: 'Ada', email: '', color: '#000' }) } as unknown as FeatureClientContext;
+  const ctx = { you, route: async () => ({ days: [] }), person: () => ({ name: 'Ada', email: '', color: '#000' }) } as unknown as PageContext;
   return { ctx, set: (s: FeatureSettings) => you.set(s), kept: () => kept, listeners };
 }
 

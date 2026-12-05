@@ -326,6 +326,13 @@ html.keyboard .format-bar { padding-bottom: 0; }
 .format-bar-top { min-height: 42px; box-sizing: border-box; border-top: 0; border-bottom: 1px solid var(--border); background: var(--bg); padding: 0 var(--sp-48) 0 var(--sp-48); }
 .pane-history ~ .centre-stack .format-bar-top { padding-left: var(--sp-76); }
 .centre-stack:has(> .document-crumbs) .format-bar-top { margin-top: 38px; border-top: 1px solid var(--border); }
+/* Where the formatting bar is not over the text (a phone's, or turned off), the ⋯ menu, Back and Forward and the way
+   back to a set float over the document's top: the first bar over it (who may write, an outside link, conflicts) starts
+   below them, not around them, as they are no part of it. On a touch screen they are a finger's size (0318). */
+.centre-stack:not(:has(> .format-bar-place .format-bar-top)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--sp-40); }
+@media (pointer: coarse) {
+  .centre-stack:not(:has(> .format-bar-place .format-bar-top)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: 56px; }
+}
 .format-bar-top .format-bar-items { justify-content: safe center; flex-wrap: wrap; overflow: visible; row-gap: var(--sp-2); padding: var(--sp-6) 0; }
 .format-bar-top .format-bar-button { min-width: 30px; height: 30px; padding: 0 var(--sp-6); font-size: var(--fs-15); color: var(--muted); }
 .format-bar-top .format-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }

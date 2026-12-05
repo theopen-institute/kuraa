@@ -80,15 +80,7 @@ async function run(what: 'take-over' | 'unlink') {
 
 <style>
 .link-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-8); font-size: var(--fs-13); box-shadow: inset 3px 0 0 var(--accent); }
-/* Clear of what floats over the top of a document (as the conflicts bar is): its ⋯ menu at the right, the pane's
-   Back and Forward at the left where it has them; below the way back to its set, where it has one. */
-.link-bar { padding-right: var(--sp-56); }
-.pane-history ~ .centre-stack .link-bar { padding-left: calc(var(--sp-58) + var(--sp-18)); }
-/* On a touch screen Back and Forward are a finger's size (44px each, 0318): clear of them, the lines that wrap too. */
-@media (pointer: coarse) {
-  .pane-history ~ .centre-stack .link-bar { padding-left: 108px; }
-}
-.document-crumbs ~ div .link-bar { margin-top: var(--sp-40); }
+/* Below what floats over the top of a document (its ⋯ menu, the pane's Back and Forward), not around it: style.css. */
 .link-bar.warn { box-shadow: inset 3px 0 0 var(--warn); }
 .link-bar-mark { font-size: var(--fs-12); }
 .link-bar-item, .link-bar-name { min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

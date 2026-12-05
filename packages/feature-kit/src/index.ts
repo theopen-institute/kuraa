@@ -90,7 +90,8 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * `FeatureClientContext.elsewhere` (`Elsewhere`), and a link's `pinned` state (`OutsideLinkView.state`).
  * 4.20: a document's icon in the file list (0413), `NavigationFile.icon`; the band over a document's title (0414),
  * `ClientFeature.overTitle` (`OverTitle`, `OverTitleContext`); a file a person part keeps beside the person's keys
- * (0414), `PersonContext.kept`.
+ * (0414), `PersonContext.kept`. 4.21: a person's own files beside an import sent back to the document it is from
+ * (0415, step 3), `FeatureSession.sendBack` (`SendBack`).
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

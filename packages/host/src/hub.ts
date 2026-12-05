@@ -49,7 +49,7 @@ import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
-import { importDocument, importStanding, isSourceOf, readImport, updateImport, type ImportedHere, type ImportStanding } from './imports.js';
+import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, type ImportedHere, type ImportStanding } from './imports.js';
 import { body, checked, opaque, personOf } from './input.js';
 import type { PresenceUser } from '@kuraa/session/server';
 import { z } from 'zod';
@@ -275,6 +275,12 @@ const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of
 
 /** The id the app gives a join, to ask how it is going by. */
 const JOIN_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** Comments sent back from imports (0415, step 3): so long after a commit (a burst of them once), after a workspace
+ * opens, and after the document they go to was open. */
+const SEND_BACK_MS = 2_000;
+const SEND_BACK_FIRST_MS = 10_000;
+const SEND_BACK_LATER_MS = 30_000;
 
 /** Joining by a link (input.ts): the link, said in `missing` if it is not there, and the id the page follows the join by, if it made a good one. */
 const joinIn = (missing: string) => body({
@@ -1033,6 +1039,9 @@ export class Hub {
       // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
       if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
       this.hosts.set(e.id, h);
+      // Your comments on its imports sent back to where they are from (0415, step 3): after each commit, and as it opens.
+      h.host.onRefsChanged(() => this.sendBackSoon(e.id));
+      this.sendBackSoon(e.id, SEND_BACK_FIRST_MS);
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.wakeAt) h.host.peers?.node.sayWake(this.wakeAt);
       this.errors.delete(e.id);
@@ -2146,6 +2155,58 @@ export class Hub {
     return standing ? { ...standing, workspace: { id: source.id, name: source.name } } : null;
   }
 
+  /** What was last sent back of your own files beside each workspace's imports (0415, step 3), by workspace. */
+  private readonly sentBack = new Map<string, Map<string, string | null>>();
+  private readonly sendTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Sending back from a workspace: one run at a time, and one more after it where it was asked for meanwhile. */
+  private readonly sending = new Map<string, { again: boolean }>();
+
+  /** Your comments on a workspace's imports sent back in a moment (0415, step 3): once for a burst of commits. */
+  private sendBackSoon(id: string, ms = SEND_BACK_MS): void {
+    if (this.closing) return;
+    clearTimeout(this.sendTimers.get(id));
+    const t = setTimeout(() => {
+      this.sendTimers.delete(id);
+      void this.sendBackFrom(id);
+    }, ms);
+    t.unref?.();
+    this.sendTimers.set(id, t);
+  }
+
+  /**
+   * This device's person's comments on the imports in workspace `toId`, sent back to the documents they are from, in
+   * the workspaces this device holds (0415, step 3). Where one of those is open there now, asked again in a while.
+   */
+  async sendBackFrom(toId: string): Promise<void> {
+    const running = this.sending.get(toId);
+    if (running) {
+      running.again = true;
+      return;
+    }
+    const run = { again: false };
+    this.sending.set(toId, run);
+    let later = false;
+    try {
+      const h = this.hosts.get(toId);
+      const e = this.entries.find((x) => x.id === toId);
+      if (!h || !e || e.removedAt) return;
+      const sent = this.sentBack.get(toId) ?? new Map<string, string | null>();
+      this.sentBack.set(toId, sent);
+      for (const path of await importsIn(h.host)) {
+        try {
+          const source = await this.sourceOfImport(toId, path);
+          if (source && !(await sendComments(source.host, h.host, path, { names: { to: e.name }, sent }))) later = true;
+        } catch (err) {
+          this.log(`[${toId}] your comments on ${path} could not be sent back: ${(err as Error).message}`);
+        }
+      }
+    } finally {
+      this.sending.delete(toId);
+      if (run.again) this.sendBackSoon(toId);
+      else if (later) this.sendBackSoon(toId, SEND_BACK_LATER_MS);
+    }
+  }
+
   /** An import in `toId` taken again from its source, as it is committed there now (0415, step 2). */
   async updateImportOf(toId: string, path: string, by: PresenceUser | null): Promise<{ commit: string; changed: boolean }> {
     const source = await this.sourceOfImport(toId, path);
@@ -2429,6 +2490,8 @@ export class Hub {
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);
     clearInterval(this.yoursTimer);
+    for (const t of this.sendTimers.values()) clearTimeout(t);
+    this.sendTimers.clear();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     for (const s of this.tunnels) s.destroy();

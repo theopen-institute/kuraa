@@ -444,6 +444,48 @@ export class HostFeatures {
     return out;
   }
 
+  /**
+   * This host's person's own file beside an import in another workspace (`mine`, by its `name`: null where it is
+   * gone), sent back to the document here it was imported from (0415, step 3): their own file of the same name beside
+   * `doc`, as the feature in use whose companion `suffix` is makes it (`sendBack`), written as that feature writes its
+   * own files (checked against who may change it, kept in the document's space), and committed, its message saying
+   * where from. 'open': the document is open here, its companions its room's to write, so not now (asked again
+   * later); 'none': nothing here sends it back, or no document to be beside; else whether it changed.
+   */
+  async sendBack(doc: string, suffix: string, name: string, o: { mine: string | null; from: string; workspace: string }): Promise<'sent' | 'same' | 'open' | 'none'> {
+    const me = await this.whoAmI();
+    const found = this.sessionsInOrder().find(([id, s]) => s.sendBack && (this.loaded.get(id)?.companions ?? []).includes(suffix));
+    if (!me || !found || ownerOf(name) !== me) return 'none';
+    const [id, session] = found;
+    const path = `${companionFolder(doc, suffix)}/${name}`;
+    const go = async (): Promise<'sent' | 'same' | 'open' | 'none'> => {
+      if (!(await lstat(this.port.resolvePath(doc)).then((s) => s.isFile(), () => false))) return 'none';
+      if (this.port.roomOpen(doc)) return 'open';
+      if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+      const abs = this.port.resolvePath(path);
+      const before = await readPlain(abs);
+      let text: string | null | undefined;
+      try {
+        text = session.sendBack!({ person: me, mine: o.mine, there: before, from: o.from, document: doc.slice(doc.lastIndexOf('/') + 1) });
+      } catch (e) {
+        this.port.log(`${id}: sending back to ${doc}: ${(e as Error).message}`);
+        return 'none';
+      }
+      if (text === undefined || text === before) return 'same';
+      await this.port.requireWritable();
+      const said = this.describe([{ path, before, after: text }])[0] ?? `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`;
+      const message = `${said}, from ${o.workspace}`;
+      if (text === null) await this.removeOwn(path);
+      else await this.port.writeAtomic(abs, text);
+      const space = this.port.spaceOf(doc);
+      if (text !== null && before === null && space && this.port.spaceOf(path) !== space) await this.port.commitIntoSpace(space, [path], message);
+      else await this.port.commitPaths([path], message);
+      return 'sent';
+    };
+    // In its turn, as a feature's own write is (0189): a room opened meanwhile would seed from the file as it was.
+    return this.port.serial(go);
+  }
+
   /** Header fields the features in use give a document as it is made (0182), the first to give a field having it. */
   newDocumentFields(path: string, text: string): Record<string, Json> {
     const out: Record<string, Json> = {};

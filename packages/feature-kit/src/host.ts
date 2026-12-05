@@ -695,6 +695,15 @@ export interface FeatureSession {
    */
   newDocument?(path: string, text: string): { [field: string]: Json } | null;
   /**
+   * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy),
+   * as it goes back to the document there: the text for their own file beside it there (null: none), or undefined to
+   * leave that as it is. `mine`, their file beside the import (null: gone); `there`, their file beside the document
+   * there now (null: none); `from`, the key of the workspace the import is in, for what was sent from it before (to
+   * take away what is no longer in `mine`); `document`, the document's name there, as a file beside it names it.
+   * Asked of the feature whose companion it is, in the workspace the document is in; quick, and never throwing. @since 4.21
+   */
+  sendBack?(o: SendBack): string | null | undefined;
+  /**
    * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097,
    * New document, ＋), by its path, the file not made yet. Asked of the features in use in turn as its room opens;
    * the first to give text has it, null for none. The host begins the draft with that text, the fields features
@@ -733,6 +742,16 @@ export interface OutsideLinks {
    * banner. @since 4.0
    */
   takeOver?(path: string, by: Person | null): Promise<boolean>;
+}
+
+/** A person's own file beside an import, to go back to the document it was imported from (0415, step 3). @since 4.21 */
+export interface SendBack {
+  /** Whose file it is (their identity ID). */
+  person: string;
+  mine: string | null;
+  there: string | null;
+  from: string;
+  document: string;
 }
 
 /** A link, and how it stands, as the banner above its document shows it (0191). @since 2.13 */

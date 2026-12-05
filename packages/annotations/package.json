@@ -14,7 +14,7 @@
       "formats": ["annotations"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.21"
     },
     "provides": {
       "annotations.kinds": "1.0"

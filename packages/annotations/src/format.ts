@@ -97,6 +97,35 @@ export function writePage(items: Item[], person: string): string | null {
   return `{\n  "@context": "${CONTEXT}",\n  "id": "@${person}${EXTENSION}",\n  "type": "AnnotationPage",\n  "items": [\n${lines.join(',\n')}\n  ]\n}\n`;
 }
 
+/** What an annotation sent back from an import carries (0415, step 3): the key of the workspace it was sent from. */
+export const SENT_FROM = 'kuraa:sentFrom';
+
+/**
+ * A person's annotations on a document imported from another workspace, as they go back to the document there (0415,
+ * step 3): their comments, replies and highlights (codings stay: their codes are the workspace's codebook's), each with
+ * its id, named as the document there, and marked as sent from `from`; those sent from it before and gone from `mine`
+ * taken away; the rest of their file there as it was. Undefined: nothing to change, or a file that is no page as it
+ * stands (0136), left as it is.
+ */
+export function sentBack(o: { person: string; mine: string | null; there: string | null; from: string; document: string }): string | null | undefined {
+  if (!isPage(o.mine) || !isPage(o.there)) return undefined;
+  const items = new Map(readPage(o.there).map((i) => [String(i.id), i]));
+  const going = readPage(o.mine).filter((i) => ['comment', 'reply', 'highlight'].includes(kindOf(i)));
+  const ids = new Set(going.map((i) => String(i.id)));
+  for (const [id, i] of [...items]) if (i[SENT_FROM] === o.from && !ids.has(id)) items.delete(id);
+  for (const i of going) {
+    const about = aboutOf(i);
+    // A reply names the annotation it is on; anything else, the document it is beside (the whole of it by its name
+    // alone, a passage of it by an object that names it).
+    const named = `../${o.document}`;
+    const target = about?.kind === 'annotation' ? i.target! : isObject(i.target) ? { ...i.target, source: named } : typeof i.target === 'string' ? named : i.target!;
+    items.set(String(i.id), ownedBy({ ...i, target, [SENT_FROM]: o.from }, o.person));
+  }
+  // None left: no file.
+  const text = items.size ? writePage([...items.values()], o.person) : null;
+  return text === (o.there?.trim() ? o.there : null) ? undefined : text;
+}
+
 /** Whose page a file's text says it is (its id), if it says. */
 function pageOwner(text: string): string | null {
   try {

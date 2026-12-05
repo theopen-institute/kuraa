@@ -56,7 +56,7 @@ async function run(what: 'take-over' | 'unlink' | 'update') {
 <template>
   <div class="banner link-bar" :class="warn ? 'warn' : 'info'" role="status" data-testid="outside-link" :data-state="link.state">
     <span class="link-bar-mark" aria-hidden="true">⛓</span>
-    <strong data-testid="outside-link-to" :title="S.outsideLink.about(link.about, link.source, link.both, pinned)">{{ S.outsideLink.to(link.label, link.source) }}</strong>
+    <strong data-testid="outside-link-to" :title="S.outsideLink.about(link.about, link.source, link.both, pinned, link.standing?.workspace.name ?? null)">{{ S.outsideLink.to(link.label, link.source) }}</strong>
     <button
       v-if="link.shownAt"
       type="button"

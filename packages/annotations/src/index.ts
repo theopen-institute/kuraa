@@ -10,7 +10,7 @@
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
 import { OWN_NAME, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
-import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, writePage, type Item } from './format.js';
+import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
 import { HOST_KINDS } from './kinds.js';
 
 export * from './format.js';
@@ -95,6 +95,8 @@ export const annotationsFeature = defineFeature({
       return next;
     };
     return {
+      // A person's annotations on an import, sent back to the document it is from (0415, step 3).
+      sendBack: (o) => sentBack(o),
       routes: [
         {
           // Your annotations on a file shown as it is (0202: a PDF), which has no room: one added or changed (`put`, by

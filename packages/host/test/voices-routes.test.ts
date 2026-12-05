@@ -50,7 +50,8 @@ describe('the reader’s voices on a host', () => {
   let running: RunningHost;
   let voices: ReturnType<typeof testVoices>;
   const api = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
-  const post = (path: string, body: object) => api(path, { method: 'POST', body: JSON.stringify({ body }) });
+  // Read aloud's routes are typed (0417 §8): a body as it is.
+  const post = (path: string, body: object) => api(path, { method: 'POST', body: JSON.stringify(body) });
   const start = async (managePerson: boolean) => {
     voices = testVoices();
     running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-voices', voices: [voices.source] })] } });
@@ -82,9 +83,9 @@ describe('the reader’s voices on a host', () => {
     // Not yet: refused, in words.
     const early = await post('/api/features/read-aloud/say', { source: 'test-voices', voice: 'clear', text: 'Hello world.' });
     expect(early.status).toBe(422);
-    expect(((await early.json()) as { error: string }).error).toMatch(/not on this computer yet/);
+    expect(((await early.json()) as { error: { message: string } }).error.message).toMatch(/not on this computer yet/);
 
-    expect((await post('/api/features/read-aloud/fetch', { source: 'test-voices' })).status).toBe(202);
+    expect((await post('/api/features/read-aloud/fetch', { source: 'test-voices' })).status).toBe(200);
     await expect.poll(async () => ((await (await api('/api/features/read-aloud/voices')).json()) as { voices: unknown[] }).voices).toEqual([{ id: 'clear', name: 'Clear', language: 'en-GB', quality: 'enhanced', source: 'test-voices' }]);
 
     const res = await post('/api/features/read-aloud/say', { source: 'test-voices', voice: 'clear', text: 'Hello world.' });

@@ -153,7 +153,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   const auth = { authorization: `Bearer ${host.token}` };
   for (const l of ((await (await fetch(`${host.url}/api/features/devices/pdf-links`, { headers: auth })).json()) as { links: { id: string }[] }).links) {
-    await fetch(`${host.url}/api/features/devices/pdf-links/unlink`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ body: { id: l.id } }) }).catch(() => undefined);
+    await fetch(`${host.url}/api/features/devices/pdf-links/unlink`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ id: l.id }) }).catch(() => undefined);
   }
   await fetch(`${host.url}/api/credentials?name=references%2Frefs`, { method: 'DELETE', headers: auth }).catch(() => undefined);
   await fetch(`${host.url}/api/credentials?name=devices%2Ftablet`, { method: 'DELETE', headers: auth }).catch(() => undefined);

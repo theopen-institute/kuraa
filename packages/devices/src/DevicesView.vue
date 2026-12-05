@@ -11,6 +11,7 @@ import { openIn, type NavigationContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import type { DeviceLibraryEntry, DeviceOverview, DeviceService, PdfLinkService } from './contract.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';
+import { PAIRED } from './routes.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
 
@@ -67,8 +68,8 @@ async function loadLibrary(device: string) {
     if (l.own && !listedOnce.has(device)) expanded.value = new Set(expanded.value).add(`${device}:${l.own}`);
     listedOnce.add(device);
     // Not changeable from here: said where to switch it on, where the device could be (its switch is off).
-    const off = !l.changes && (await props.ctx.request('GET', 'paired').then(
-      (r) => (r as unknown as { devices: { id: string; writes: boolean | null }[] }).devices.some((d) => d.id === device && d.writes === false),
+    const off = !l.changes && (await props.ctx.route(PAIRED).then(
+      (r) => r.devices.some((d) => d.id === device && d.writes === false),
       () => false,
     ));
     const next = new Set(changesOff.value);

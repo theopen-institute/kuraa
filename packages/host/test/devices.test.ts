@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { defineRunComponent, type Device, type DeviceContext, type PdfOrigin, type Renderer, type SentItem } from '@kuraa/run-kit';
 import { placeInk } from '@kuraa/device-remarkable';
+import { ASKED_BY } from '@kuraa/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { devicesFeature, sentStamp } from '@kuraa/devices';
 import { personFile } from '../src/peers/person.js';
@@ -150,7 +151,7 @@ describe('devices on a host', () => {
   let dir: string;
   let running: RunningHost;
   // What is done with the devices is the Devices feature's routes now (0196, step 10): those paths go there, a body as
-  // a feature's route takes one (its own, and who asks). Pairing stays the core's.
+  // a typed route takes one (0417 §8: as it is, who asks in its header). Pairing stays the core's.
   const moved = (path: string) => {
     // The person's devices as listed are the Devices' part for the person's (0298).
     if (path === '/api/devices') return '/api/features/devices/paired';
@@ -158,10 +159,11 @@ describe('devices on a host', () => {
     return m ? `/api/features/devices/${m[1]}${m[2]}` : null;
   };
   const api = (path: string, init: RequestInit = {}) =>
-    fetch(running.url + (moved(path) ?? path), { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+    fetch(running.url + (moved(path) ?? path), { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', ...(init.headers as Record<string, string> | undefined) } });
   const post = (path: string, b: object) => {
     const { by, ...rest } = b as { by?: unknown };
-    return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
+    if (!moved(path)) return api(path, { method: 'POST', body: JSON.stringify(b) });
+    return api(path, { method: 'POST', body: JSON.stringify(rest), headers: by ? { [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) } : {} });
   };
   const start = async (o: { managePerson?: boolean; seatDevices?: { folder: string }; seatBackups?: { credentials: string } } = { managePerson: true }) => {
     running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: o.managePerson, ...(o.seatDevices ? { seatDevices: o.seatDevices } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
@@ -269,7 +271,7 @@ describe('devices on a host', () => {
     // Nothing rendered yet.
     const early = await post('/api/devices/send', { device: 'tablet', path: 'paper.md' });
     expect(early.status).toBe(422);
-    expect(((await early.json()) as { error: string }).error).toMatch(/Render it as a PDF first/);
+    expect(((await early.json()) as { error: { message: string } }).error.message).toMatch(/Render it as a PDF first/);
 
     expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
     for (let i = 0; i < 100; i++) {
@@ -421,7 +423,7 @@ describe('devices on a host', () => {
     expect(nb.pages[0]!.map((b) => b.kind)).toEqual(['text', 'drawing']);
     const gone = await api('/api/devices/document?device=tablet&id=nothing');
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in your tablet’s library/);
+    expect(((await gone.json()) as { error: { message: string } }).error.message).toMatch(/no longer in your tablet’s library/);
     expect((await api('/api/devices/library?device=nothing')).status).toBe(404);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
@@ -449,7 +451,7 @@ describe('devices on a host', () => {
     // One no longer there: said in words.
     const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-2', folder: '', by });
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in the Kuraa folder/);
+    expect(((await gone.json()) as { error: { message: string } }).error.message).toMatch(/no longer in the Kuraa folder/);
   }, 30_000);
 
   it('links a notebook (0191): a document kept in step from the tablet, one way, its drawings with it, until unlinked', async () => {
@@ -540,7 +542,7 @@ describe('devices on a host', () => {
     expect(readFileSync(join(dir, path), 'utf8')).toBe(before);
     const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: '', by });
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: string }).error).toBe('That is no longer on your Tablet.');
+    expect(((await gone.json()) as { error: { message: string } }).error.message).toBe('That is no longer on your Tablet.');
   }, 60_000);
 
   it('names what is sent by when', () => {

@@ -6,7 +6,8 @@
 //   desktop app's WebKit it sees only the lesser voices (the spike), so it is used only where nothing better is.
 // - The host's (step 2: Kokoro, on this computer), through the reader's host half: rendered there, played here as
 //   the system's are; listed first.
-import type { SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
+import type { FeatureClientContext, SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
+import { SAY, VOICES } from './routes.js';
 
 export interface Voice {
   /** `system:<id>` or `browser:<name>`: one id space for both. */
@@ -335,13 +336,12 @@ export interface HostVoiceSource {
   download: { bytes: number; state: 'absent' | 'downloading' | 'ready' | 'removing'; progress?: string; error?: string } | null;
 }
 
-/** How the page asks the reader's host half: its feature's requests. */
-export type HostRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<unknown>;
+/** How the page asks the reader's host half: its feature's routes (./routes.ts), as `ctx.route`. */
+export type HostRequest = FeatureClientContext['route'];
 
 /** What the host's voices are, as it says: its sources as they stand, and the voices ready. */
 export async function hostVoices(request: HostRequest): Promise<{ sources: HostVoiceSource[]; voices: (SystemVoice & { source: string; languages?: string[] })[] }> {
-  const r = (await request('GET', 'voices')) as { sources?: HostVoiceSource[]; voices?: (SystemVoice & { source: string; languages?: string[] })[] } | null;
-  return { sources: r?.sources ?? [], voices: r?.voices ?? [] };
+  return request(VOICES);
 }
 
 /** The host's voices, as the shell's are: each `<source>:<voice>`, said whole by the host and played here. */
@@ -365,7 +365,7 @@ export function hostSpeech(request: HostRequest): RenderedSpeech {
     },
     speak: async (voice, text, around) => {
       const i = voice.indexOf(':');
-      return (await request('POST', 'say', { source: voice.slice(0, i), voice: voice.slice(i + 1), text, ...(around ?? {}) })) as SpokenPassage;
+      return request(SAY, { body: { source: voice.slice(0, i), voice: voice.slice(i + 1), text, ...(around ?? {}) } });
     },
   };
 }

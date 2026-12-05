@@ -17,6 +17,39 @@ them, merged (13e3f5b4). Step 2b (every feature's routes typed, and their pages'
 (feature 4's frame gone: `FeatureRoute`, `request`, `fetch`; the template's route typed) merged with this, and
 finishes step 2.
 
+Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
+
+- **`definePage(id, fn)`**: the feature's id first, as the manifest's `brings` names it (a page module may bring
+  several, as a list), then the function. It is a page module's default export, as `defineClientFeature` was. A
+  manifest whose page half is one requires `kuraa.page` 5.0, which `check` works out from `definePage`
+  (`@since kuraa.page 5.0`); the host takes `kuraa.page` or feature 4's `kuraa.feature` for a page half until the last
+  is moved. Its minors will be marked `@since page 5.1`.
+- **The function returns `{ contributes, styles, close }`, or nothing** (a part that only listens, as the menu bar's
+  where the device has no menu bar).
+- **Both frames, one runtime**: the core takes a page part as a page half whose `activate` calls the function and
+  whose `contributes` are what it returned, while it runs. So it is started where `activate` was, tracked as
+  `activate`'s context is (every subscription undone after its `close`), and what it contributes reaches
+  `contributionsFor` and the shell's surfaces as any page half's does. Its context is made from the feature's own:
+  when the last page half is moved, the two become one.
+- **The base** is `person`, `people`, `status`, `you`, `settings` (`get`, `save`, `onChanged`: told when the host's
+  answer has them other than they were), `route`, `notify`, `platform`, `service`, `budget`, `onBudget`, `moment`,
+  `explain`, `keyLabel`, `onMessage`, `onCredentialsChange`, `contributions` and `onContributions`. `service` gives the
+  core's by their points (`service('kuraa.documents')`, only where the manifest names it), so `host` is not in it.
+  `onBudget` and `onCommandListChange` are now tracked in feature 4's context too.
+- **`ctx.files`**: `list`, `onChange`, `typeOf`, `order`, `folderText`, `elsewhere`, `open`, `openMatch`, `move`,
+  `delete`, `create`, `place`, `changed` and `marksChanged`. `move`, `delete`, `create` and `place` reject without
+  `workspace.move`, `workspace.delete`, `workspace.create` and `workspace.edit` (§9's table), read from the manifest as
+  the host says it now, and are tagged `@may` for `check`.
+- **`ctx.window`** is the window's primitives with `showFolder`, `showPage` (`in`, not 0185's `keep`), `shownPage`,
+  `openSettings`, the page alone, `commandList` and `onCommandListChange`.
+- **`styles`** is put in a `<style data-feature>` in the page's head as the part starts, and taken away as it stops.
+- **Moved**: the menu bar (only a function, closing what it set) and Notion import (only a contribution to
+  `import.sources`).
+- **Left for later**: `ctx.files.marks(path)` (with `kuraa.file-marks`, step 4c), `dragFile` and `dropTarget`, the
+  `editor.embed` and `shown.view` services (`mountEditor`, `mountTextEditor`), and a part's `services` for other
+  features. A part's contributions exist only while it runs, so one in the navigation region would not be drawn before
+  the host has said how features stand, as the sidebar is: the sidebar moves once the assumed features start parts.
+
 Step 6, as built, reads §9 so:
 
 - **The kits say what each member needs**, by a tag on it (`@may workspace.create`); `write` says

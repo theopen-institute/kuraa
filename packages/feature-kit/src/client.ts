@@ -31,6 +31,7 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa/editor-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
+export { definePage, isPage, type Page, type PageContext, type PageFiles, type PageFunction, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion } from './surfaces.js';
 
 /**
@@ -142,6 +143,7 @@ export interface ClientFeature {
    * to start what it keeps while it is (what it knows of the workspace, for its
    * menus, say). Returns how to stop: when it goes out of use, or another
    * workspace is opened.
+   * @deprecated for `definePage` (0417 §3), whose function is what this was.
    */
   activate?(ctx: FeatureClientContext): (() => void) | void;
   /**
@@ -1882,7 +1884,10 @@ async function entriesOf(dir: FileSystemDirectoryEntry): Promise<FileSystemEntry
 
 const fileOf = (e: FileSystemFileEntry) => new Promise<File>((resolve, reject) => e.file(resolve, reject));
 
-/** A feature's page half, its type checked: it stamps nothing (0403), the manifest says its version. */
+/**
+ * A feature's page half, its type checked: it stamps nothing (0403), the manifest says its version.
+ * @deprecated for `definePage` (0417 §3, kuraa.page 5.0); the core reads both until the last page half is moved.
+ */
 export function defineClientFeature(feature: ClientFeature): ClientFeature {
   return feature;
 }

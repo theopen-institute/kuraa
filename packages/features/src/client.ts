@@ -1,5 +1,6 @@
 // The client halves of the features that ship with Kuraa (./index has their host
-// halves), by id, for the shells to pass the client (mountApp's `features`).
+// halves), by id, for the shells to pass the client (mountApp's `features`): feature 5.0's page parts (definePage) among
+// them, which the client tells apart (0417 §3).
 import type { ClientFeature } from '@kuraa/feature-kit/client';
 import { annotationsClient } from '@kuraa/annotations/client';
 import { commentsClient } from '@kuraa/comments/client';
@@ -9,13 +10,13 @@ import { filesClient } from '@kuraa/files/client';
 import { compileClient } from '@kuraa/compile/client';
 import { compositionClient } from '@kuraa/composition/client';
 import { importClient } from '@kuraa/import/client';
-import { notionImportClient } from '@kuraa/import-notion/client';
+import { notionImportPage } from '@kuraa/import-notion/client';
 import { obsidianImportClient } from '@kuraa/import-obsidian/client';
 import { sidebarClient } from '@kuraa/sidebar/client';
 import { outlineClient } from '@kuraa/outline/client';
 import { findClient } from '@kuraa/find/client';
 import { historyClient } from '@kuraa/history/client';
-import { menuBarClient } from '@kuraa/menu-bar/client';
+import { menuBarPage } from '@kuraa/menu-bar/client';
 import { popupMenusClient } from '@kuraa/popup-menus/client';
 import { hapticsClient } from '@kuraa/haptics/client';
 import { notificationsClient } from '@kuraa/notifications/client';
@@ -44,7 +45,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   compile: compileClient,
   composition: compositionClient,
   import: importClient,
-  'import-notion': notionImportClient,
+  'import-notion': notionImportPage,
   'import-obsidian': obsidianImportClient,
   preview: previewClient,
   search: searchClient,
@@ -53,7 +54,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   find: findClient,
   history: historyClient,
   publish: publishClient,
-  'menu-bar': menuBarClient,
+  'menu-bar': menuBarPage,
   'popup-menus': popupMenusClient,
   haptics: hapticsClient,
   notifications: notificationsClient,

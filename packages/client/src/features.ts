@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, POINTS, browserStorage, contributionsTo, serves, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, POINTS, browserStorage, contributionsTo, serves, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type Contribution, type FeatureServiceName, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, isPage, type Page, type PageContext, type PagePart } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
@@ -14,6 +14,7 @@ import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa/feature-kit';
 import type { EditorView } from 'prosemirror-view';
+import { shallowRef, watch } from 'vue';
 
 /**
  * The window's primitives as the shell makes them (featureWindow.ts), for every page half: a feature's context adds
@@ -560,6 +561,8 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
       onMessage: track(ctx.onMessage),
       onCredentialsChange: track(ctx.onCredentialsChange),
       onPageAlone: track(ctx.onPageAlone),
+      ...(ctx.onCommandListChange ? { onCommandListChange: track(ctx.onCommandListChange) } : {}),
+      ...(ctx.onBudget ? { onBudget: track(ctx.onBudget) } : {}),
       // Its settings for you (0205, part 4): there in every context the core makes; passed over where a context has none.
       ...(ctx.you ? { you: { ...ctx.you, onChanged: track(ctx.you.onChanged) } } : {}),
       ...(ctx.onFilesChange ? { onFilesChange: track(ctx.onFilesChange) } : {}),
@@ -587,6 +590,157 @@ function trackedWindow(window: FeatureWindow, stops: Set<() => void>): FeatureWi
     return shown;
   };
   return { ...window, popover: tracked(window.popover), dialog: tracked(window.dialog) };
+}
+
+/**
+ * Feature 5.0's page parts (0417 §3, `definePage`) as the core reads page halves while it reads both frames: each a
+ * client half whose `activate` calls the part's function with its context (made from the feature's tracked context, so
+ * every subscription is undone as it stops), and whose `contributes` are what the part gave, while it runs, read by
+ * whatever is drawn from contributions (`contributionsFor`, the shell's surfaces) as they come and go. Feature 4's page
+ * halves are given back as they are. One made for each part (its state this core's), so its context lasts.
+ */
+export function pageFeatures(): (module: ClientFeature | Page) => ClientFeature {
+  const made = new WeakMap<Page, ClientFeature>();
+  return (module) => {
+    if (!isPage(module)) return module;
+    let feature = made.get(module);
+    if (!feature) made.set(module, (feature = pageFeature(module)));
+    return feature;
+  };
+}
+
+/** A page part as a client half: started as `activate` is, its contributions those it gave while it runs. */
+function pageFeature(page: Page): ClientFeature {
+  const running = shallowRef<Contribution[]>([]);
+  return {
+    id: page.id,
+    get contributes() {
+      return running.value;
+    },
+    activate(ctx) {
+      const made = pageContext(page.id, ctx);
+      let part: PagePart;
+      try {
+        part = page.page(made.ctx) ?? {};
+      } catch (e) {
+        made.undo();
+        throw e;
+      }
+      const styles = part.styles ? addStyles(page.id, part.styles) : null;
+      running.value = [...(part.contributes ?? [])];
+      // Its contributions withdrawn first (what is drawn of them taken down), then its own close, then its styles and
+      // what it subscribed to through its context.
+      return () => {
+        running.value = [];
+        try {
+          part.close?.();
+        } finally {
+          styles?.remove();
+          made.undo();
+        }
+      };
+    },
+  };
+}
+
+/** A feature's styles on the page (0417 §3), as it comes into use: taken away (`remove`) as it goes. */
+function addStyles(feature: string, css: string): HTMLStyleElement | null {
+  if (typeof document === 'undefined') return null;
+  const style = document.createElement('style');
+  style.dataset.feature = feature;
+  style.textContent = css;
+  document.head.append(style);
+  return style;
+}
+
+/**
+ * A page part's context (0417 §3), made from its feature's context (tracked, as `activate`'s is): the base, `files` and
+ * `window`. What writes to the workspace is refused, saying the entry it needs, where its manifest's `may` lacks it
+ * (0417 §9), as the host refuses its host part. What it subscribes to of its own (its settings changing) is undone by
+ * `undo`.
+ */
+export function pageContext(feature: string, ctx: FeatureClientContext): { ctx: PageContext; undo(): void } {
+  const stops = new Set<() => void>();
+  const may = (entry: string, doing: string) => {
+    if (!ctx.status().points?.may.includes(entry)) throw new Error(`The feature ${feature} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
+  };
+  const gated = <A extends unknown[], R>(entry: string, doing: string, run: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+    may(entry, doing);
+    return run(...args);
+  };
+  const settings = () => ctx.status().settings ?? {};
+  const page: PageContext = {
+    person: () => ctx.person(),
+    people: () => ctx.people(),
+    status: () => ctx.status(),
+    you: ctx.you,
+    settings: {
+      get: settings,
+      save: (s) => ctx.saveSettings(s),
+      // How the feature stands is the host's answer, which the page follows: told when its settings are other than they were.
+      onChanged: (fn) => {
+        const stop = watch(() => JSON.stringify(settings()), () => fn(settings()));
+        stops.add(stop);
+        return () => {
+          stops.delete(stop);
+          stop();
+        };
+      },
+    },
+    route: ctx.route,
+    notify: (text, kind, options) => ctx.notify(text, kind, options),
+    platform: ctx.platform,
+    // The core's by its point (`kuraa.documents`: `host` goes, 0417 §3), else another feature's, its own or the device's.
+    service: ((name: string) => {
+      const core = name.startsWith('kuraa.') ? name.slice('kuraa.'.length) : null;
+      if (core && core in ctx.host) return ctx.host[core as CoreService];
+      return ctx.service(name as FeatureServiceName);
+    }) as PageContext['service'],
+    budget: () => ctx.budget(),
+    onBudget: (fn) => ctx.onBudget(fn),
+    moment: (m) => ctx.moment(m),
+    explain: (error) => ctx.explain(error),
+    keyLabel: (keys) => ctx.keyLabel(keys),
+    onMessage: (fn) => ctx.onMessage(fn),
+    onCredentialsChange: (fn) => ctx.onCredentialsChange(fn),
+    contributions: (point) => ctx.contributions(point),
+    onContributions: (fn) => ctx.onContributions(fn),
+    files: {
+      list: () => ctx.files(),
+      onChange: (fn) => ctx.onFilesChange?.(fn) ?? (() => undefined),
+      typeOf: (path) => ctx.typeOf(path),
+      order: (folder) => ctx.order(folder),
+      folderText: (folder, names) => ctx.folderText(folder, names),
+      elsewhere: () => ctx.elsewhere?.() ?? null,
+      open: (path, at, o) => ctx.openFile(path, at, o),
+      openMatch: (path, target) => ctx.openMatch(path, target),
+      move: gated('workspace.move', 'moves a file', (from: string, to: string) => ctx.moveFile(from, to)),
+      delete: gated('workspace.delete', 'deletes a file', (path: string) => ctx.deleteFile(path)),
+      create: gated('workspace.create', 'makes a document', (folder?: string) => ctx.newFile(folder)),
+      place: gated('workspace.edit', 'arranges a folder', (path: string, folder: string, names: string[]) => ctx.place(path, folder, names)),
+      changed: () => ctx.filesChanged(),
+      marksChanged: () => ctx.marksChanged(),
+    },
+    window: {
+      ...ctx.window,
+      showFolder: (folder, view, o) => ctx.showFolder(folder, view, o),
+      showPage: (id, arg, o) => ctx.showPage(id, arg, o),
+      shownPage: () => ctx.shownPage(),
+      openSettings: (place) => ctx.openSettings(place),
+      setPageAlone: (on) => ctx.setPageAlone(on),
+      pageAlone: () => ctx.pageAlone(),
+      onPageAlone: (fn) => ctx.onPageAlone(fn),
+      commandList: () => ctx.commandList(),
+      onCommandListChange: (fn) => ctx.onCommandListChange(fn),
+    },
+  };
+  return {
+    ctx: page,
+    undo: () => {
+      for (const stop of [...stops]) stop();
+      stops.clear();
+    },
+  };
 }
 
 /**

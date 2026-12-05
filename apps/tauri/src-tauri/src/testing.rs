@@ -157,7 +157,7 @@ mod control {
             Some("close") => {
                 // The window's close button, as the person would press it.
                 let w = app.get_webview_window("main").ok_or("no window")?;
-                let _ = w.close();
+                w.close().map_err(|e| format!("the window would not close: {e}"))?;
                 Ok(Value::Null)
             }
             Some("quit") => {

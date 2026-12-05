@@ -241,12 +241,34 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
   const ask = <T>(r: object): Promise<T> => connection.ask<T>(r);
 
   const evaluate = <T>(js: string, window = 'main') => ask<T>({ op: 'eval', js, window });
-  /** Quit or close the window, unless it has gone already, and wait for it to go (killed after a minute). */
+  /** Still running a while after it was asked to go: said whether it hears a second connection to its control, and
+   * whether its main thread answers (a window's property is read there), to tell a request lost from a thread stuck. */
+  const probe = async (op: string) => {
+    const late = `${label}: still running 15 s after ${op}`;
+    try {
+      const c = await connectControl(control, { whyGone: lastWords, label, timeout: 2_000 });
+      try {
+        step(`${late}; its main thread answers (the window visible: ${await withTimeout(c.ask<boolean>({ op: 'visible' }), 5_000)})`);
+      } catch (e) {
+        step(`${late}; its main thread does not answer (${(e as Error).message})`);
+      } finally {
+        c.destroy();
+      }
+    } catch (e) {
+      step(`${late}; its control does not answer (${(e as Error).message})`);
+    }
+  };
+  /** Quit or close the window, unless it has gone already, and wait for it to go: killed a minute after the ask, which
+   * is waited for no longer than ten seconds. */
   const stop = async (op: string) => {
-    if (child.exitCode === null && child.signalCode === null) await ask({ op }).catch(() => undefined);
     const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
+    const late = setTimeout(() => void probe(op), 15_000);
+    if (child.exitCode === null && child.signalCode === null) {
+      await withTimeout(ask({ op }), 10_000).catch((e: Error) => step(`${label}: ${op}: ${e.message}`));
+    }
     await gone;
     clearTimeout(timer);
+    clearTimeout(late);
     connection.destroy();
   };
   return {

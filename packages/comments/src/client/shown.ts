@@ -425,11 +425,17 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     }
     return r;
   };
+  /** What was drawn last: drawn again only if it changed. Any file changed in the workspace reads the annotations
+   * again, and rows replaced under a click lose it. */
+  let drawn: string | null = null;
   const draw = () => {
     const all = e.list();
     const replies = (id: string) => all.filter((a) => a.kind === 'reply' && (aboutOf(a.item) as { id?: string } | null)?.id === id).length;
     const comments = all.filter((a) => a.kind === 'comment').sort(byPlace);
     const highlights = all.filter((a) => a.kind === 'highlight').sort(byPlace);
+    const now = JSON.stringify([...comments, ...highlights].map((a) => [a.item, a.at, a.who, a.when, a.color, replies(String(a.item.id))]));
+    if (now === drawn) return;
+    drawn = now;
     body.replaceChildren();
     if (!comments.length && !highlights.length) {
       const none = document.createElement('p');

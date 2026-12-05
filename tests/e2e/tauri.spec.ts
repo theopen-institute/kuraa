@@ -63,8 +63,8 @@ const PRELUDE = `
 const inPage = (body: string) => `(async () => { ${PRELUDE} ${body} })()`;
 
 /** Click an element (by test id) once it is there. */
-async function click(app: Launched, testid: string): Promise<void> {
-  await app.waitFor(inPage(`const e = $t(${JSON.stringify(testid)}); if (!shown(e)) return false; e.click(); return true;`));
+async function click(app: Launched, testid: string, timeout?: number): Promise<void> {
+  await app.waitFor(inPage(`const e = $t(${JSON.stringify(testid)}); if (!shown(e)) return false; e.click(); return true;`), { timeout });
 }
 
 /** Click a button by its text once it is there. */
@@ -84,7 +84,8 @@ async function pressEscape(app: Launched): Promise<void> {
 }
 
 async function openNotes(app: Launched): Promise<void> {
-  await click(app, 'file:notes.md');
+  // Mostly the page's first load: on a busy Windows runner, over 15 s (joining a host, the page blank until then).
+  await click(app, 'file:notes.md', 30_000);
   await app.waitFor(inPage(`return shown($t('editor')) && ($t('status')?.textContent ?? '').includes('Connected');`), { timeout: 20_000 });
 }
 

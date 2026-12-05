@@ -26,7 +26,7 @@ import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import pandocComponent from '@kuraa/render-pandoc';
 import backupComponent from '@kuraa/sync-git';
-import { appPlatform, DeviceBudget, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
+import { appPlatform, DeviceBudget, DeviceMemory, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
 import { bench } from './bench.js';
 import { followMoved } from './folders.js';
 
@@ -97,6 +97,9 @@ if (ipc) {
 /** What the device saves (0389): the app tells the device's facts, from before the hub starts. */
 const budget = new DeviceBudget();
 
+/** What the device says of its memory (0401): the app tells it when the system warns that memory is short. */
+const memory = new DeviceMemory();
+
 /**
  * What the app offers its host of the platform (0391), as it said starting the worklet (KURAA_PLATFORM): each call a
  * line to the app (`{ call, service, method, args }`), answered on a line of its own (`{ answer, ok }`). None outside an
@@ -104,7 +107,10 @@ const budget = new DeviceBudget();
  */
 const fromApp = appPlatform(ipc ? env.KURAA_PLATFORM : undefined, (call) => tell({ ...call }));
 
-/** What the app says, a JSON object a line: `{ device }`, the device's facts; `{ answer }`, its answer to a call. */
+/**
+ * What the app says, a JSON object a line: `{ device }`, the device's facts; `{ memory }`, memory short (0401);
+ * `{ answer }`, its answer to a call.
+ */
 function heard(text: string): void {
   let o: unknown;
   try {
@@ -113,6 +119,7 @@ function heard(text: string): void {
     return;
   }
   if (o && typeof o === 'object' && 'device' in o) budget.setFacts((o as { device: unknown }).device);
+  else if (o && typeof o === 'object' && 'memory' in o) memory.short((o as { memory: unknown }).memory);
   else fromApp.answered(o);
 }
 
@@ -179,6 +186,7 @@ async function main(): Promise<void> {
     defaultRoot: root,
     settings,
     budget,
+    memory,
     // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
     platform: fromApp.platform,
     host: '127.0.0.1',

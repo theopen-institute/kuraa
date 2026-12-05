@@ -43,6 +43,8 @@ export const searchFeature = defineFeature({
       ctx.on('save', ({ path, text }) => index.saved(path, text)),
       ctx.on('merge', ({ paths }) => index.changed(paths)),
       ctx.on('disk', ({ paths, all }) => index.changed(paths, all)),
+      // Memory short (0401): the index let go of, kept on the disk, read back at the next search.
+      ctx.onMemoryLow(() => void index.letGo().catch((e: unknown) => ctx.log(`could not let go of the index: ${(e as Error).message}`))),
       // Saved searches changed from elsewhere (a merge, the disk): pages told, to read them again.
       ctx.on('merge', ({ paths }) => {
         if (paths.includes(SEARCHES_FILE)) ctx.tell({ searches: true });

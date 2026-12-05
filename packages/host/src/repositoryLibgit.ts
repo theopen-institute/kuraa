@@ -122,6 +122,12 @@ export function hasGitProgram(repo: Repository): boolean {
   return program === undefined || program !== null;
 }
 
+/**
+ * The bounds on building a pack (0401, boundPacks): 64 MiB for the delta search's window, and no deltas looked for
+ * among files over 16 MiB (photographs, recordings, PDFs, which seldom have any).
+ */
+const PACK_BOUNDS = { 'pack.windowMemory': '64m', 'pack.deltaCacheSize': '16m', 'core.bigFileThreshold': '16m' } as const;
+
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
   /** Whether git's commit.gpgsign was looked at, where no program signs (writeCommit). */
@@ -225,6 +231,29 @@ export class LibgitRepository implements Repository {
     for (const r of this.merging.values()) r.close();
     this.merging.clear();
     this.opened = null;
+  }
+
+  /** Whether the bounds on building a pack are in the repository's settings (boundPacks), as asked once. */
+  private packsBounded = false;
+
+  /**
+   * What building a pack may hold in memory, bounded (0401), in the repository's own settings where nothing says
+   * otherwise (the computer's, the person's or the repository's): libgit2 looks for deltas with no limit on memory
+   * (`pack.windowMemory`, none by default) and among files of up to 512 MiB (read from `pack.deltaCacheSize`), so a
+   * folder of photographs was compared image by image in memory; the git program beside it reads the same, and
+   * `core.bigFileThreshold`. Once, before the first pack is built; a repository whose settings cannot be written is
+   * left as it is.
+   */
+  private async boundPacks(): Promise<void> {
+    if (this.packsBounded) return;
+    this.packsBounded = true;
+    for (const [key, value] of Object.entries(PACK_BOUNDS)) {
+      try {
+        if ((await this.setting(key)) === null) await this.changeSettings(key, (config) => config.setString(key, value));
+      } catch {
+        // Left as it is: packs are built as they were.
+      }
+    }
   }
 
   // —— Settings ——
@@ -1325,6 +1354,7 @@ export class LibgitRepository implements Repository {
   // —— Other computers: the git program's ——
 
   async writePack(want: string[], have: string[], file: string): Promise<number> {
+    await this.boundPacks();
     const repo = await this.repo();
     const walk = repo.revwalk();
     for (const w of want) walk.push(w);
@@ -1361,6 +1391,7 @@ export class LibgitRepository implements Repository {
 
   async tidy(): Promise<void> {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256).
+    await this.boundPacks();
     if (this.program) return this.program.tidy();
     const limit = async (key: string, otherwise: number) => {
       const n = Number.parseInt((await this.setting(key)) ?? '', 10);
@@ -1388,6 +1419,11 @@ export class LibgitRepository implements Repository {
     });
     // Opened again where packs were taken away: libgit2 keeps the packs it found open.
     if (done?.packsRemoved) this.reopen();
+  }
+
+  async letGo(): Promise<void> {
+    // What libgit2 keeps of it (up to 256 MB of commits and trees) goes with the repository it was opened as.
+    this.reopen();
   }
 
   /** The repository opened again, here and in each repository for merging made from this one. */

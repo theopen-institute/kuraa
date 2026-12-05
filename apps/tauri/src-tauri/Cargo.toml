@@ -63,6 +63,8 @@ objc2-app-kit = { version = "0.3", features = ["NSSpellChecker", "NSHapticFeedba
 # The system's voices (src/speech.rs, decision 0254): AVSpeechSynthesizer rendered to PCM with its marks.
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
 block2 = "0.6"
+# Memory short (src/memory.rs, decision 0401): the system's memory-pressure source (already built for objc2's crates).
+dispatch2 = "0.3"
 # The system's notifications (src/notifications.rs, decision 0391).
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "bitflags", "UNUserNotificationCenter", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger"] }
 # The system's search (src/spotlight.rs, decision 0391, step 3).

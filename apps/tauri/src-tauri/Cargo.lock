@@ -2369,6 +2369,7 @@ dependencies = [
  "block2",
  "brotli",
  "brotli-decompressor",
+ "dispatch2",
  "getrandom 0.3.4",
  "keyring",
  "libloading",

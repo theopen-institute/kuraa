@@ -143,6 +143,11 @@ export interface Repository {
   forMerging(tmpDir: string): Promise<Repository>;
   /** Anything it keeps running (a reader of objects), stopped. */
   close(): void;
+  /**
+   * Memory short (0401): what it keeps of the repository in memory (libgit2's cache of commits and trees) let go of,
+   * opened again as it is next asked. Absent where it keeps nothing.
+   */
+  letGo?(): Promise<void>;
 
   // —— Settings ——
 

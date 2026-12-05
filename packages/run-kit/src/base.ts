@@ -38,7 +38,7 @@ export const RUN_KINDS = {
   syncs: { major: 1, minor: 0 },
   references: { major: 1, minor: 0 },
   devices: { major: 1, minor: 1 },
-  voices: { major: 1, minor: 0 },
+  voices: { major: 1, minor: 1 },
   formats: { major: 1, minor: 0 },
 } as const;
 

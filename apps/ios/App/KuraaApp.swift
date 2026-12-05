@@ -68,6 +68,8 @@ struct KuraaApp: App {
       .onContinueUserActivity(CSSearchableItemActionType) { SystemSearch.opened($0) }
       .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
         appLog.warning("memory warning: \(Memory.said, privacy: .public)")
+        // Told to the host (0401), which lets go of what it can make again: iOS ends an app that keeps too much.
+        host.memoryShort()
       }
     }
     .onChange(of: phase) { _, now in
@@ -192,6 +194,16 @@ final class KuraaHost: ObservableObject {
       appLog.error("host could not start: \(String(describing: error), privacy: .public)")
       failed = "\(error)"
     }
+  }
+
+  /**
+   * Memory short (0401): the system's warning to the host, a JSON line on Bare's channel, `{ "memory": "critical" }`
+   * (iOS says it once, as it is about to end apps that keep too much).
+   */
+  func memoryShort() {
+    guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["memory": "critical"]) else { return }
+    line.append(10)
+    Task { try? await ipc.write(line) }
   }
 
   /** The device's facts to the host (0389, step 3): a JSON line on Bare's channel, `{ "device": facts }`. */

@@ -11,7 +11,7 @@
       "voices": ["kokoro", "kokoro-languages"]
     },
     "requires": {
-      "kuraa.run.voices": "1.0"
+      "kuraa.run.voices": "1.1"
     }
   },
   "exports": {

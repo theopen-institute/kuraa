@@ -15,35 +15,35 @@ import UserNotifications
 import WebKit
 
 enum PlatformServices {
-  /** What the app gives, each at the version its side speaks (the contract's PLATFORM_SERVICES). */
-  static let report: [String: Int] = [
+  /** What the app gives, each at the version it offers, `major.minor` (each service a point of its own, 0403). */
+  static let report: [String: String] = [
     // The system's spell checker (UITextChecker), for the menus the page draws itself (a table's).
-    "spelling": 1,
+    "spelling": "1.0",
     // The share sheet (UIActivityViewController): words, an address, files.
-    "share": 1,
+    "share": "1.0",
     // An address in its own app (UIApplication.open), a file in another app (Open In…).
-    "open": 1,
+    "open": "1.0",
     // A tap felt (UIFeedbackGenerator's): an impact, a selection, a notice (0369, step 4).
-    "haptics": 1,
+    "haptics": "1.0",
     // The device's power and network (0389): Low Power Mode, the battery, the network's path.
-    "device": 1,
+    "device": "1.0",
     // The system's notifications (0391): shown while Kuraa is not in front, a click opening what it is about.
-    "notify": 1,
+    "notify": "1.1",
     // Links to Kuraa other apps open (0391, step 2): kept until the page takes them.
-    "links": 1,
+    "links": "1.0",
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
-    "searchIndex": 1,
+    "searchIndex": "1.0",
     // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side.
-    "keyStore": 1,
+    "keyStore": "1.0",
     // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportWithWake` below.
     // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
     // KuraaPlugin's shareFile, not here.
   ]
 
   /** The report, with waking by push in a build given a wake relay. */
-  static var reportWithWake: [String: Int] {
+  static var reportWithWake: [String: String] {
     var all = report
-    if Wake.relay != nil { all["wake"] = 1 }
+    if Wake.relay != nil { all["wake"] = "1.0" }
     return all
   }
 

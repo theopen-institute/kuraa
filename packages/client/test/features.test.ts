@@ -190,6 +190,11 @@ describe('features in the client', () => {
     expect(relations.get('speller')!.lacks).toEqual(["the system's spell checker"]);
     expect(relations.get('newer')!.lacks).toEqual(["the system's teleport"]);
     expect(relations.get('reader')!.lacks).toEqual([]);
+    // A device offering a service at an older minor than the manifest names (0403): not started, the version said.
+    const older = makePlatform({ popupMenus: '1.0' }, async () => null);
+    const menus = [named('menus', true, { requires: { 'platform.popupMenus': '1.1' } })];
+    expect(activeFeatures({ menus: defineClientFeature({ id: 'menus' }) }, menus, [], new FeatureContexts({ ...app, platform: () => older }, new FeatureMessages(), () => menus))).toEqual([]);
+    expect(featureRelations(menus, { menus: defineClientFeature({ id: 'menus' }) }, [], older).get('menus')!.lacks).toEqual(["the system's menus 1.1"]);
     // In a browser that offers nothing: the reader is used, and has no system voices.
     const inBrowser = activeFeatures({ reader }, [status('reader', true)], [], new FeatureContexts(app, new FeatureMessages(), () => all));
     expect(inBrowser[0]!.ctx.platform('speech')).toBeNull();

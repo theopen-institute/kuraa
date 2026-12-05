@@ -3,7 +3,7 @@
 // clicked; what cannot be drawn said, its code shown. What is drawn is sent to the host, which keeps it, and Preview
 // shows the drawings in place of the blocks.
 import { expect, test } from '@playwright/test';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,6 +101,12 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     expect(drawn.some((svg) => svg.includes('Start'))).toBe(true);
     expect(drawn.some((svg) => svg.includes('HELLO THERE AGAIN'))).toBe(true);
     await expect(body.locator('pre')).toContainText('fail');
+
+    // A drawn block deleted: clicked, its header shown, Delete there.
+    await mermaid.locator('.code-drawing').click();
+    await mermaid.getByTestId('code-delete').click();
+    await expect(editor.locator('.code-drawing svg').filter({ hasText: 'Start' })).toHaveCount(0);
+    await expect.poll(() => readFileSync(join(w.path, 'diagrams.md'), 'utf8'), { timeout: 10_000 }).not.toContain('mermaid');
 
     // Settings › Components › Host lists them under Blocks: Kuraa's own and the component's.
     await openComponents(page, 'blocks', 'host');

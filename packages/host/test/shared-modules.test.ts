@@ -63,7 +63,7 @@ describe('the table of what is shared', () => {
 
   it('carries every package component-test asks a contract’s version of', () => {
     const text = readFileSync(join(ROOT, 'packages/component-test/src/index.ts'), 'utf8');
-    const block = /const CONTRACT_PACKAGES[^=]*=\s*\{([^}]*)\}/.exec(text)?.[1] ?? '';
+    const block = /const KIT_OF[\s\S]*?\)\);/.exec(text)?.[0] ?? '';
     const named = [...block.matchAll(/'(@kuraa\/[^']+)'/g)].map((m) => m[1]!);
     expect(named.length).toBeGreaterThan(0);
     for (const n of named) expect(kits().has(n), n).toBe(true);

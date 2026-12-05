@@ -83,6 +83,23 @@ test('Copy in a code block’s header puts all of its code on the clipboard', as
   await expect(copy).toHaveText('Copy');
 });
 
+test('Delete in a code block’s header takes the block out; Backspace takes out an empty one', async ({ page }) => {
+  const path = `runs/delete-${Date.now().toString(36)}.Rmd`;
+  await openNew(page, path, '# Delete\n\n```{r setup}\nx <- 1\n```\n\nAfter\n\n```{r}\n```\n');
+  const editor = page.getByTestId('editor');
+  await expect(editor.locator('.code-node')).toHaveCount(2);
+  await editor.locator('.code-node').first().getByTestId('code-delete').click();
+  await expect(editor.locator('.code-node')).toHaveCount(1);
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).not.toContain('x <- 1');
+
+  // The empty one left: Backspace in it leaves a paragraph to type in.
+  await editor.locator('.code-node .cm-content').click();
+  await page.keyboard.press('Backspace');
+  await expect(editor.locator('.code-node')).toHaveCount(0);
+  await page.keyboard.type('Typed');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe('# Delete\n\nAfter\n\nTyped\n');
+});
+
 test('arrow keys leave a code block that ends or starts the document', async ({ page }) => {
   const path = `runs/arrows-${Date.now().toString(36)}.md`;
   await openNew(page, path, '```r\nx <- 1\n```\n');

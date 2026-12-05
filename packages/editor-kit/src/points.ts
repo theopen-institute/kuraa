@@ -1,6 +1,8 @@
 // The points editor-kit describes (0403), each at its version, `major.minor`: the one place a version of them is
 // written. FORMAT_API_VERSION and _MINOR and BLOCK_API_VERSION and _MINOR are read from here; what each minor added
-// is said beside its constant. Plain data, nothing imported.
+// is said beside its constant; each member added within a major is marked `@since`, bare (`@since 3.2`) for
+// kuraa.format, `@since kuraa.block 1.1` for a block renderer's (kuraa-component check reads them, 0403 step 6). Plain
+// data, nothing imported.
 
 /** A point's version, as people and manifests write it: '3.2'. */
 export type PointVersion = `${number}.${number}`;

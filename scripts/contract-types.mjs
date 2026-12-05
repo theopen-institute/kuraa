@@ -26,7 +26,7 @@ const KITS = {
   'component-test': ['index'],
 };
 /** What a kit may import in its declarations: what is published, and what its users have. */
-const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/];
+const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/, /^typescript$/];
 /** What is not published: its declarations taken in, from its package's source. */
 const UNPUBLISHED = { '@kuraa/kernel': 'kernel/src/index.d.ts' };
 

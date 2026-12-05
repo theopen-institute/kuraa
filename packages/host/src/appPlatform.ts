@@ -38,8 +38,8 @@ export function hostReport(said: unknown): PlatformReport {
     }
   }
   if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
-  const versions = Object.fromEntries(Object.entries(o).filter(([, v]) => Number.isInteger(v))) as PlatformReport;
-  return reportFor('host', versions);
+  // Each version as the catalog reads it (`major.minor`, or a whole number its `.0`); anything else left out.
+  return reportFor('host', o as PlatformReport);
 }
 
 /** The platform the app offers its host, each call sent by `send`, its answer given back by `answered`. */

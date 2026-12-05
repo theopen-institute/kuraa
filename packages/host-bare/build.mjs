@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { arch, argv, execPath, platform, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { binDir, bindingPlugin } from '../voice-kokoro/build/onnxruntime.mjs';
+import { BARE_BUILTINS } from '../../scripts/shared-table.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../..');
@@ -58,8 +59,10 @@ const REPLACED = {
 };
 // What the replacements are made of, by the name REPLACED's use.
 const REPLACING = { c: join(HERE, 'src/child-process.ts'), r: join(HERE, 'src/readdir.ts') };
-// Node's modules a dependency may ask for by its own require (createRequire, below), where Bare's map has them.
-const BUILTINS = ['assert', 'buffer', 'child_process', 'crypto', 'dgram', 'dns', 'events', 'fs', 'fs/promises', 'http', 'https', 'module', 'net', 'os', 'path', 'process', 'querystring', 'stream', 'stream/promises', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'worker_threads', 'zlib']
+// Node's modules a dependency may ask for by its own require (createRequire, below), and a component's host half by
+// name (the table of what is shared, its `bare`: what kuraa-component check holds a host half for Bare to), where Bare's
+// map has them.
+const BUILTINS = BARE_BUILTINS
   .filter((n) => n in JSON.parse(readFileSync(join(HERE, 'node_modules/bare-node-runtime/imports.json'), 'utf8')));
 const fills = {
   name: 'bare-fills',

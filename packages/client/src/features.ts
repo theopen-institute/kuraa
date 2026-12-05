@@ -46,7 +46,7 @@ export function featureNotServed(points: FeaturePoints | undefined): string | nu
 }
 
 /** What the device must offer for a feature to be any use (0369): the platform's points its manifest requires (0403). */
-const platformNeeds = (points: FeaturePoints | undefined): string[] => Object.keys(points?.requires ?? {}).filter((p) => p.startsWith('platform.'));
+const platformNeeds = (points: FeaturePoints | undefined): { [point: string]: string } => Object.fromEntries(Object.entries(points?.requires ?? {}).filter(([p]) => p.startsWith('platform.')));
 
 /** The features this person has hidden, in this browser (Settings › Components, You). */
 export function loadHiddenFeatures(): string[] {
@@ -313,7 +313,9 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
       .filter((x) => x.from === s.id)
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
-    const lacks = client ? platformLacks(platformNeeds(s.points), platform).map(platformServiceLabel) : [];
+    // Each as people read it; one the device has at an older version, with the version needed (0403).
+    const needed = platformNeeds(s.points);
+    const lacks = client ? platformLacks(needed, platform).map((name) => (platformServiceOf(`platform.${name}`) && platform.has(name as PlatformServiceName) ? `${platformServiceLabel(name)} ${needed[`platform.${name}`]}` : platformServiceLabel(name))) : [];
     out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? featureNotServed(s.points) : null, lacks });
   }
   return out;
@@ -325,8 +327,13 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
   const named = (point: string) => namesPoint(status().points, point);
   const platform = (name: string): object | null => {
     if (!named(`platform.${name}`)) throw new Error(`The feature ${feature.id} uses the device's ${name} without its manifest saying so ("uses": { "platform.${name}": "1.0" }).`);
+    // Only where the device offers it at a version serving the one its manifest names (0403): a member since then the
+    // app might not have.
     const service = platformServiceOf(`platform.${name}`);
-    return service ? (app.platform?.() ?? NO_PLATFORM).get(service) : null;
+    const points = status().points;
+    const asked = points?.requires[`platform.${name}`] ?? points?.uses[`platform.${name}`] ?? points?.provides[`platform.${name}`] ?? '1.0';
+    const device = app.platform?.() ?? NO_PLATFORM;
+    return service && device.serves(service, asked) ? device.get(service) : null;
   };
   return {
     status,

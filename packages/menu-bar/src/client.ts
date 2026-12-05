@@ -1,6 +1,6 @@
 // The System menu bar's client half (0369, step 4): what can be done now (`commandList`) put in the app's menu bar,
 // again whenever it changes; an item chosen, its command done, as from Go to file's list (0192). Started only where
-// the device has a menu bar (`needs`).
+// the device has a menu bar (its manifest requires it).
 import { defineClientFeature } from '@kuraa/feature-kit/client';
 import { menusOf } from './menus.js';
 

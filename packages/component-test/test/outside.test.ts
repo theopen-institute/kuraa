@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 const ROOT = join(import.meta.dirname, '../../..');
 const PACKED = ['editor-kit', 'feature-kit', 'run-kit', 'text-type', 'component-test'];
 /** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and esbuild. */
-const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'esbuild'];
+const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'esbuild', 'typescript'];
 
 let work: string;
 
@@ -88,7 +88,7 @@ describe('a component made outside the repository, with the published kit (0196)
       problems: [],
       features: [['example.hello', true]],
       hello: { hello: 'from the host' },
-      clients: [{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js' }],
+      clients: [{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.feature': '4.3' } }],
     });
   });
 });

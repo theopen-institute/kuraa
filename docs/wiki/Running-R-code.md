@@ -92,7 +92,14 @@ it on until someone turns it off are its manifest's (`label`, `description`, `on
 in the page has no host module, and is known by its manifest alone (0417). Where it is switched on is its `scope`:
 `workspace` (the default), `person` (for you, in every workspace and with none open: a host part for the person
 alone) or `device` (for the device it is on, in Settings › This device: no host part), each refused, saying why,
-where its host module has more (0417 §10). A component from elsewhere has ids with its
+where its host module has more (0417 §10). A feature's host part may ask the person for a key of theirs as a run
+component does (`credentials`: each a name, what is entered, and a `check`): it is entered in Settings › Components ›
+You, under the feature, kept with the person's other keys and never in a workspace, and its parts have it from
+`ctx.credential(name)`, its page never. Its parts reach the network through `ctx.fetch`, only with `"network"` in the
+manifest's `may` and only to the hosts it declares: its manifest's `hosts` and its credentials' (`*.example.org` for
+any below one). The platform's own `fetch`, or a socket opened with Node's modules, the host cannot see in its own
+process: `kuraa-component check` says where a component's code uses one without `"network"` (0417, the credentials
+step). A component from elsewhere has ids with its
 publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a feature in a package](../../packages/host/test/fixtures/acme-cloud/).
 
 ```json

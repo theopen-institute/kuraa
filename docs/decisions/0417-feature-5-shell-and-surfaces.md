@@ -24,7 +24,9 @@ Step 4d (a page part's services, `editor.embed`, `shown.view`, `onMoment`, heade
 drawn before the host answers; haptics, links, devices, library, inspector, onetext and the sidebar moved) merged with
 this, after twelve other page halves (61cabc0e). Step 4's remaining merges move the rest, and its last takes away
 feature 4's page frame. Step 5a (§10: `scope`, Settings › This device, the four device features, the theme editor a
-person's feature on `definePage`) merged with this; step 5b, the slots' chooser (§7), is left.
+person's feature on `definePage`) merged (a0de1794); step 5b, the slots' chooser (§7), is left. The credentials step
+(`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`, `network` and `hosts`; Header art's key moved)
+merged with this.
 
 Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
 `shell.surfaces` 1.0 (merged before any release, so no minor), so:
@@ -76,6 +78,46 @@ Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
   `editor.embed` and `shown.view` services (`mountEditor`, `mountTextEditor`), and a part's `services` for other
   features. A part's contributions exist only while it runs, so one in the navigation region would not be drawn before
   the host has said how features stand, as the sidebar is: the sidebar moves once the assumed features start parts.
+
+The credentials step, as built, reads §4's `credentials` and `credential(name)`, and §9's `network`, so:
+
+- **One declaration, two kits**: `CredentialDeclaration`, `CredentialAccount` and `CredentialContext` moved to
+  feature-kit (`credentials.ts`), and run-kit re-exports them (a peer of feature-kit now). A feature declares
+  `credentials: [{ name, label, …, check }]` on `defineHost`, each by a name of its own. The declaration gains `hosts`,
+  and the check's context `fetch`.
+- **Kept as a run component's**: a feature's credential is one more asker (`features`) in the core's one family,
+  kept in a folder for the feature beside the person's key (`features.cover/unsplash`, in the system's key store where
+  there is one), entered and removed through `/api/credentials`, sealed for the person's other computers where it
+  `travels` (0206), and listed and forgotten at sign-out (0402) as the rest. Never in a seat, nor on a server.
+- **`ctx.credential(name)`** in both parts' base context: the secret and whose account it is, or null; it throws for a
+  name the feature does not declare. **`onCredentialsChange`** beside it, told when one of its own is entered,
+  removed, or comes or goes through the person's store, until the part closes. The page has no secret: Header art's
+  learns whether a key is set from its own route.
+- **Settings**: a feature's row in Components › You shows each of its credentials, whose account it is or *Not added
+  yet*, and *Your access key ›*, which opens the subpanel a run component's opens: the same check, the same sharing.
+  `openSettings({ section: 'components', kind: 'features', id })` opens it where the feature has no settings panel.
+  No kind of component was added for it.
+- **`network` in `may`, `hosts` in the manifest**: `ctx.fetch` is the platform's `fetch`, checked before anything is
+  sent: `network` in `may`, https (http only to `localhost`), and a host the manifest's `hosts` or a credential's
+  names (`*.example.org` for any below it, never the name itself). An answer whose final address is another host (a
+  redirect) is refused too, its body not read. A refusal is `NotAllowed` (403 over a route), saying the entry or host
+  it needs. What checks a feature's credential has the same `fetch`.
+- **What is not checked**: the platform's own `fetch`, Node's `http`, `https`, `net` and `tls`, and anything else a
+  part imports run in the host's process, where the host cannot see them. `kuraa-component check` says where a
+  component's code uses the global `fetch` (`globalThis.fetch`, `WebSocket`, `EventSource`, `XMLHttpRequest`) or
+  imports one of Node's modules that open connections without `network` in its `may`; `scripts/may-lists.ts` writes
+  the same into Kuraa's manifests. Nor is a redirect stopped: the platform follows it, so the request to the other
+  host is made and only its answer refused. Nor what a declared name resolves to.
+- **Run components say `network`, unchecked**: Zotero, reMarkable, the cloud voices, Kokoro, office and Pandoc's
+  renderer use the platform's `fetch`, so their manifests say `network` now; it is said, not enforced, and their
+  `hosts` are left unsaid until their own record (0418 §9). What checks a run component's credential is given the
+  platform's `fetch`.
+- **Header art moved**: its Unsplash key is a declared credential (`unsplash`, `api.unsplash.com`, `travels`), and
+  `images.unsplash.com` is its manifest's host; both parts ask Unsplash through `ctx.fetch`. The routes that kept and
+  forgot the key are gone, and the picker sends the person to Settings, asking again as their credentials change. A key
+  kept in the old file is let go of, with a line in the log, and entered again (merit over compatibility).
+- **No other feature reaches the network itself**: the Library, the Devices and read aloud's cloud voices reach it
+  through run components, whose network is theirs until 0418 §9; links, publishing and import reach none.
 
 Step 6, as built, reads §9 so:
 

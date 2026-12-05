@@ -508,6 +508,8 @@ html.keyboard .format-bar { padding-bottom: 0; }
 .code-node.drawn:not(.editing):not(.draw-failed) > .code-node-header,
 .code-node.drawn:not(.editing):not(.draw-failed) > .cm-editor { display: none !important; }
 .code-drawing { contain: paint; overflow-x: auto; padding: var(--sp-8); cursor: pointer; text-align: center; }
+/* A drawn block outlined under the pointer, to say it is a block to click into (to change it, or delete it). */
+.code-node.drawn:not(.editing):not(.draw-failed):hover { border-color: var(--border); }
 .code-node.editing .code-drawing { border-top: 1px solid var(--border); }
 .code-drawing > svg { max-width: 100%; height: auto; }
 .code-drawing > .out-error { text-align: left; margin: 0; cursor: text; }
@@ -754,6 +756,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
 .chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
 .chunk-button:hover { color: var(--text); background: var(--selected); }
+.chunk-button.delete:hover { color: var(--warn); background: var(--warn-soft); }
 .out-error { color: var(--tok-deleted); }
 
 /* Notes. References are superscript labels; inline notes are small chips with their text;

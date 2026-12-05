@@ -49,9 +49,6 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 export const compileFeature = defineFeature({
   id: 'compile',
-  label: 'Compile',
-  description: 'Any folder compiled into one book (Word, PDF, HTML or EPUB), its documents in the file tree’s order; any of them left out.',
-  onByDefault: true,
   names: [COMPILE_FILE],
   describe: ({ path, before, after }) => {
     const folder = compileFolder(path);

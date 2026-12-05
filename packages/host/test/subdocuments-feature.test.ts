@@ -3,6 +3,7 @@
 // folderText); a folder given a text; the new document a split makes, after the
 // one split, its commit saying so; the document after another, to merge.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,7 +45,7 @@ describe('Documents in documents', () => {
     writeFileSync(join(dir, 'novel/.kuraa-order'), 'one\ntwo\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, features: [compileFeature, subdocumentsFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [compileFeature, subdocumentsFeature] });
     // Off by default (0371): turned on for the workspace, as a person does in Settings › Components.
     expect((await get('subdocuments/texts')).status).not.toBe(200);
     expect((await api('/api/features/subdocuments', { method: 'PATCH', body: JSON.stringify({ on: true, by: ANA }) })).status).toBe(200);

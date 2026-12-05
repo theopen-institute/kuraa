@@ -37,9 +37,6 @@ function takes(item: Item): string | null | undefined {
 
 export const commentsFeature = defineFeature({
   id: 'comments',
-  label: 'Comments',
-  description: 'Comments and replies on passages and on documents, inline or in the margin: each person’s kept beside the document in a file of their own, never in it.',
-  onByDefault: true,
   contributes: [contribute(HOST_KINDS, { takes }), contributeOpened(PROPERTIES, properties)],
   open(ctx) {
     // Others' comments and replies for you, told while Kuraa is not in front (0391).

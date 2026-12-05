@@ -109,9 +109,6 @@ export function resolvedLinks(of: RenderOf, lookup: Pick<IdLookup, 'ids' | 'titl
 
 export const linksFeature = defineFeature({
   id: 'links',
-  label: S.label,
-  description: S.description,
-  onByDefault: true,
   // The workspace's index (0196, step 14): what links to a document, read once for every component.
   // The workspace's bookmarks (0210), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],

@@ -110,9 +110,6 @@ function extensionFor(items: SetItem[]): string {
 
 export const setsFeature = defineFeature({
   id: 'sets',
-  label: 'Document sets',
-  description: 'A folder’s documents seen as one: a list of them with properties from their headers (a checkbox, a date, a choice…), filtered and sorted.',
-  onByDefault: true,
   names: [SET_FILE],
   describe: ({ path, before, after }) => {
     const folder = setFolder(path);

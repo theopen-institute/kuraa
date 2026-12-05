@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "compile",
     "label": "Compile",
+    "description": "Any folder compiled into one book (Word, PDF, HTML or EPUB), its documents in the file tree’s order; any of them left out.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

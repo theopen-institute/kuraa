@@ -7,6 +7,7 @@
 // nothing on disk until something is typed; the name following the template
 // renamed, forgotten when it is deleted.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,7 +62,7 @@ describe('Templates', () => {
     writeFileSync(join(dir, 'novel/one.md'), '---\ntitle: One\nstatus: Draft\n---\n\nIt began at sea.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, features: [linksFeature, templatesFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [linksFeature, templatesFeature] });
   });
 
   const clients: HeadlessClient[] = [];

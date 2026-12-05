@@ -5,9 +5,10 @@
   "type": "module",
   "kuraa": {
     "id": "onetext",
-    "host": "./src/index.ts",
+    "label": "One text",
+    "description": "A folder’s documents, all through it, as one text to write in: each document where the file tree has it, edited in place.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["onetext"]
     },

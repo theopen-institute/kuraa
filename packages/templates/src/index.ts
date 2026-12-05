@@ -108,9 +108,6 @@ export async function templatesIn(ctx: FeatureContext, folders: readonly string[
 
 export const templatesFeature = defineFeature({
   id: 'templates',
-  label: S.label,
-  description: S.description,
-  onByDefault: true,
   names: [TEMPLATES_FILE],
   open(ctx) {
     // Its client halves know which folders are templates folders: told again when files change.

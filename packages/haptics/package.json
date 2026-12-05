@@ -7,9 +7,9 @@
   "kuraa": {
     "id": "haptics",
     "label": "Haptics",
-    "host": "./src/index.ts",
+    "description": "A tap felt when a menu opens, something is dropped in place, or something is refused, where the device can.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["haptics"]
     },
@@ -19,7 +19,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

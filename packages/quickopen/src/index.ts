@@ -4,9 +4,6 @@ import { defineFeature } from '@kuraa/feature-kit/host';
 
 export const quickOpenFeature = defineFeature({
   id: 'quickopen',
-  label: 'Quick open',
-  description: 'Open a file by a few letters of its title or name (⌘P).',
-  onByDefault: true,
 });
 
 // Its manifest's host module (0333): the feature, as a component from elsewhere gives one.

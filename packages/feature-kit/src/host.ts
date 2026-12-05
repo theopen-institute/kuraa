@@ -20,16 +20,19 @@ export type MemoryLevel = 'low' | 'critical';
 export interface HostFeature {
   /** Its id (FEATURE_ID): 'annotations'. */
   id: string;
-  /** What people call it: 'Annotations'. */
-  label: string;
-  /** A sentence on what it does (Settings). */
+  /**
+   * What people call it: 'Annotations'. Its component's manifest says it (`label`, 0417 §4), and the host takes the
+   * manifest's; said here only by a host half given the host without a manifest (a test's), until `defineHost`.
+   */
+  label?: string;
+  /** A sentence on what it does (Settings): its manifest's `description` (0417 §4), as `label`. */
   description?: string;
   /** The open-source projects it rests on, for Settings › Acknowledgments (0267). @since 4.0 */
   acknowledges?: Acknowledgment[];
   /**
    * On in a workspace whose .kuraa/features.json says nothing of it (0087):
    * what the app is not the same without (its navigation, Preview, Search).
-   * A workspace turns it off with `"on": false`.
+   * A workspace turns it off with `"on": false`. Its manifest's `onByDefault` (0417 §4), as `label`.
    */
   onByDefault?: boolean;
   /**

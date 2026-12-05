@@ -38,9 +38,6 @@ async function notesFor(ctx: FeatureContext, document: unknown): Promise<{ path:
 
 export const inspectorFeature = defineFeature({
   id: 'inspector',
-  label: 'Inspector',
-  description: 'A column beside the document of its synopsis, details, fields, words, notes, bookmarks and history, open until closed.',
-  onByDefault: true,
   open(ctx: FeatureContext) {
     return {
       routes: [

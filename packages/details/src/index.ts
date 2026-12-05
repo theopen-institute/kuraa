@@ -14,9 +14,6 @@ export { detailsOfText, type Details } from './details.js';
 
 export const detailsFeature = defineFeature({
   id: 'details',
-  label: 'Document details',
-  description: 'A synopsis, a label, a status and keywords for each document, kept in its header; labels coloured in the file tree.',
-  onByDefault: true,
   open(ctx: FeatureContext) {
     /** What is known of each document's details, by path: only those with any. */
     let known: Map<string, Details> | null = null;

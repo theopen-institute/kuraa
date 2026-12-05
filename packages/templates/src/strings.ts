@@ -2,8 +2,6 @@
 const q = (s: string) => `‘${s}’`;
 
 export const S = {
-  label: 'Templates',
-  description: 'Documents to start new ones from: a templates folder\'s documents, copied with the title you give. Make any folder a templates folder from its menu, or save a document as a template.',
   helpGroup: 'Templates',
   /** A folder's menu, and the top level's (＋). */
   newFromTemplate: 'New from template…',

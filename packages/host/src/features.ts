@@ -32,7 +32,7 @@ import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
-import { manifestSchema, serves } from './manifest-schema.js';
+import { manifestSchema, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { CORE_FORMAT, FORMAT_FILE, FORMAT_NAME } from './workspaceFormat.js';
@@ -174,7 +174,8 @@ export const FeatureShape = z.looseObject({
   // The version it was written for is its manifest's (0403), checked as its package is loaded: nothing in it says one.
   id: z.string(idIs).regex(FEATURE_ID, idIs),
   names: z.array(z.string(namesAre).regex(/^(?!@)(?!\.\.?$)[^/]+$/, namesAre), namesAre).optional(),
-  label: z.string({ error: ' needs a label.' }).min(1, { error: ' needs a label.' }),
+  // Its name for people is its manifest's (0417 §4), given here by knownFeatures; one given the host without a manifest may say its own.
+  label: z.string({ error: ' needs a label.' }).min(1, { error: ' needs a label.' }).optional(),
   companions: z.array(z.string(suffixIs).regex(COMPANION_SUFFIX, suffixIs), suffixIs).optional(),
   room: z.looseObject({
     companion: z.unknown().optional(),
@@ -195,6 +196,37 @@ export const FeatureShape = z.looseObject({
   const problem = extendingProblem(f as unknown as HostFeature);
   if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
 });
+
+/** A feature as the host has it: named for people (by its manifest, 0417 §4). */
+export type KnownFeature = HostFeature & { label: string };
+
+/**
+ * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
+ * (`label`, `description`, `onByDefault`, the manifest's where it says them), and each feature a manifest brings with a
+ * page half alone, known by its manifest. A host half given without a manifest (a test's) says its own.
+ */
+export function knownFeatures(features: readonly HostFeature[] = [], manifests: readonly unknown[] = []): KnownFeature[] {
+  const named = new Map<string, Manifest>();
+  for (const m of manifests) {
+    const parsed = manifestSchema.safeParse(m);
+    if (parsed.success) for (const id of parsed.data.brings?.features ?? []) named.set(id, parsed.data);
+  }
+  const said = (m: Manifest | undefined) => ({
+    ...(m?.label !== undefined ? { label: m.label } : {}),
+    ...(m?.description !== undefined ? { description: m.description } : {}),
+    ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
+  });
+  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.label ?? f.id, ...said(named.get(f.id)) }]));
+  // In the manifests' order (the order components are listed), each a host half or, with none, its manifest's alone;
+  // then any host half given without a manifest.
+  const out: KnownFeature[] = [];
+  for (const [id, m] of named) {
+    const half = halves.get(id);
+    if (half) out.push(half);
+    else if (m.host === undefined) out.push({ id, label: m.label ?? id, ...said(m) });
+  }
+  return [...out, ...[...halves.values()].filter((f) => !named.has(f.id))];
+}
 
 /** Check features handed to the host against the contract: refused, saying why, as run components are. */
 export function checkFeatures(list: unknown[]): HostFeature[] {
@@ -314,7 +346,7 @@ function shownWith(feature: string, v: OutsideLinkView): ShownOutsideLink {
 
 export class HostFeatures {
   /** Every feature loaded, by id, on or off. */
-  readonly loaded = new Map<string, HostFeature>();
+  readonly loaded = new Map<string, KnownFeature>();
   /** What .kuraa/features.json says, by id. */
   private entries: Record<string, Entry> = {};
   /** The companion suffixes .kuraa/companions.json records. */
@@ -339,7 +371,7 @@ export class HostFeatures {
     features: HostFeature[] = [],
     manifests: readonly unknown[] = [],
   ) {
-    for (const f of checkFeatures(features)) this.loaded.set(f.id, f);
+    for (const f of checkFeatures(knownFeatures(features, manifests)) as KnownFeature[]) this.loaded.set(f.id, f);
     for (const m of manifests) {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);

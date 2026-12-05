@@ -82,9 +82,6 @@ export const keyOfName = (path: string) => /^(.+)\.pdf$/i.exec(path.slice(path.l
 
 export const libraryFeature = defineFeature({
   id: 'library',
-  label: 'Library',
-  description: 'Your reference libraries (Zotero), browsed in the sidebar, to cite from; and quoting a PDF with its citation.',
-  onByDefault: true,
   // The person's libraries (0196, step 10: the core's service), and the bibliographies citing changes.
   // The person's libraries as their settings have them (0298): theirs, not a workspace's.
   person: libraryPart,

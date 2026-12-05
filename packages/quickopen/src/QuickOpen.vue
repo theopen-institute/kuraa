@@ -160,7 +160,7 @@ function onKey(e: KeyboardEvent) {
 .quick-open-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; }
 .quick-open-list li.chosen { background: var(--selected); }
 .quick-open-list :is(.file-icon, .doc-icon) { align-self: center; }
-.quick-open-list .doc-icon-text { width: 14px; flex: 0 0 auto; font-size: 12px; line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.quick-open-list .doc-icon-text { width: 14px; flex: 0 0 auto; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 .quick-open-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-open-where { font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-open-list mark { background: none; color: inherit; font-weight: 700; }

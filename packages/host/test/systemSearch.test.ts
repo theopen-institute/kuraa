@@ -154,8 +154,9 @@ describe('the system search', () => {
 
   it('is the host side only: a page is never given it', () => {
     const report = { searchIndex: 1, notify: 1, links: 1 };
-    expect(reportFor('page', report)).toEqual({ notify: 1, links: 1 });
-    expect(reportFor('host', report)).toEqual({ searchIndex: 1, notify: 1 });
+    // Each at the version it is given at, major.minor (0403; a bare 1 from an app before it is 1.0).
+    expect(reportFor('page', report)).toEqual({ notify: '1.0', links: '1.0' });
+    expect(reportFor('host', report)).toEqual({ searchIndex: '1.0', notify: '1.0' });
     // From calls to the app: each method one call, with only what the contract names.
     const said: unknown[] = [];
     const p = makePlatform({ searchIndex: 1 }, async (service, method, args) => void said.push([service, method, args]));

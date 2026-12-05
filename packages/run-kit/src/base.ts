@@ -96,50 +96,17 @@ export const RUN_ID = /^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/;
 //
 // What a component asks the person for to reach something of theirs outside Kuraa: a reference library's key, a
 // device's pairing, a voice service's key, an online copy's token for its site. Declared by the component, one way for
-// every kind: the core keeps it on this computer beside the person's key, never in a workspace; shares it among their
-// computers where they say so (0206), sealed; and shows one row for it in Settings, the same for every kind. The
-// component checks what was entered, and is given what was kept wherever it reaches the person's things.
+// every kind, and for a feature's host part (whose kit has the declaration): the core keeps it on this computer beside
+// the person's key, never in a workspace; shares it among their computers where they say so (0206), sealed; and shows
+// one row for it in Settings, the same for every kind. The component checks what was entered, and is given what was
+// kept wherever it reaches the person's things.
 
-/** Whose account a credential reaches, as people know it; and whatever more the component keeps with it. */
-export interface CredentialAccount {
-  name: string;
-}
-
-/** What the host gives a component checking a credential. */
-export interface CredentialContext {
-  /** A folder of its own on this computer for what it keeps with the credential (made before it is given), removed with it. */
-  cacheDir: string;
-  log(message: string): void;
-}
-
-/** What a component asks the person for (0298). @since 3.0 */
-export interface CredentialDeclaration<A extends CredentialAccount = CredentialAccount> {
-  /** What is entered ('API key', 'One-time code', 'Token'), an example of one, and how to get one (with which permissions). */
-  label: string;
-  placeholder?: string;
-  help?: string;
-  /** What having it lets Kuraa do there, said before it is entered ('read and change everything in your reMarkable cloud'). */
-  reach?: string;
-  /** A name entered with it, where the service takes one (a git host's user name); absent: none is asked. */
-  user?: { label: string; placeholder?: string };
-  /**
-   * Whether it may go to the person's other computers (0206), sealed in their settings' store when they say so:
-   * `true`, as a key, the same anywhere, may; `'if-allowed'`, only where they allow it first (a pairing the device's
-   * account may count as one device, and refuse on another). Absent: no, it stays on the computer it was given to.
-   */
-  travels?: boolean | 'if-allowed';
-  /**
-   * One for each site, not one for the component (an online copy's token, by the site its address is on): kept and
-   * shown by site, entered where an address of that site is.
-   */
-  perSite?: boolean;
-  /**
-   * Check what was entered: what to keep (what was entered, or what it was exchanged for, as a one-time code is for a
-   * pairing), and whose account it is. Throws, in words for people, if it is not one.
-   */
-  check(entered: { secret: string; user?: string; site?: string }, ctx: CredentialContext): Promise<{ credential: string; account: A }>;
-}
-
+/**
+ * The declaration is feature-kit's (0417's credentials step), one shape for a run component's kinds and a feature's
+ * host part: `CredentialDeclaration`, `CredentialAccount`, `CredentialContext`. Re-exported here, so that a run
+ * component needs only this kit. @since 3.0
+ */
+export type { CredentialAccount, CredentialContext, CredentialDeclaration } from '@kuraa/feature-kit';
 
 // ---------------------------------------------------------------------------
 // Components

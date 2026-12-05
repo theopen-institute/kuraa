@@ -1,12 +1,14 @@
 // Unsplash covers kept on this computer (0414): linked in the header, as Unsplash asks, and fetched once, then served
 // from the component's folder in the computer's cache (`cacheDir`), never the workspace, offline too. Each by a hash
 // of its address; only images.unsplash.com is fetched, only images are kept, none larger than 20 MB. One fetch at a
-// time for each address, however many ask.
+// time for each address, however many ask; fetched through the part's `fetch` (0417 §9), which reaches only the hosts
+// the feature declares.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage } from '@kuraa/kernel';
 import { isUnsplashImage } from './cover.js';
+import type { Fetch } from './unsplash.js';
 
 /** How long a picture's server is waited for. */
 const WAIT_MS = 30_000;
@@ -19,7 +21,7 @@ export interface Cached {
 export class CoverCache {
   private readonly fetching = new Map<string, Promise<Cached>>();
 
-  constructor(private readonly dir: () => string, private readonly f: typeof fetch = fetch) {}
+  constructor(private readonly dir: () => string, private readonly f: Fetch) {}
 
   private fileOf(url: string): string {
     return join(this.dir(), 'unsplash', createHash('sha256').update(url).digest('hex'));
@@ -44,8 +46,9 @@ export class CoverCache {
     let res: Response;
     try {
       res = await this.f(url, { signal: AbortSignal.timeout(WAIT_MS) });
-    } catch {
-      throw new Error('The picture could not be fetched from Unsplash. Are you online?');
+    } catch (e) {
+      if ((e as Error).name === 'NotAllowed') throw e;
+      throw new Error('The picture could not be fetched from Unsplash. Are you online?', { cause: e });
     }
     if (!res.ok) throw new Error(`Unsplash answered ${res.status} for the picture.`);
     const length = Number(res.headers.get('content-length') ?? 0);

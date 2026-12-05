@@ -106,7 +106,7 @@ const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 // ── Subpanels: a sync's settings for the workspace, a feature's for the workspace or for you.
-type Sub = { kind: 'sync' | 'references' | 'devices' | 'voices' | 'workspace' | 'you'; id: string };
+type Sub = { kind: 'sync' | 'references' | 'devices' | 'voices' | 'workspace' | 'you' | 'feature-key'; id: string };
 const sub = ref<Sub | null>(null);
 const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
 const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
@@ -137,8 +137,11 @@ onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, loadCreden
 type CredentialKind = 'references' | 'devices' | 'voices';
 const credentialsOf = (kind: CredentialKind) => (credentials.value?.credentials ?? []).filter((c) => c.kind === kind);
 const isCredentialKind = (k: string): k is CredentialKind => k === 'references' || k === 'devices' || k === 'voices';
+/** A feature's credentials (0417's credentials step: Header art's Unsplash key), each opened from its feature's row in You. */
+const featureKeys = (feature: string) => (credentials.value?.credentials ?? []).filter((c) => c.kind === 'features' && c.component === feature);
 const subCredential = computed(() => {
   const s = sub.value;
+  if (s?.kind === 'feature-key') return credentials.value?.credentials.find((c) => c.kind === 'features' && c.name === s.id) ?? null;
   return s && isCredentialKind(s.kind) ? credentialsOf(s.kind).find((c) => c.component === s.id) ?? null : null;
 });
 const subTitle = computed(() => subSync.value?.label ?? subCredential.value?.componentLabel ?? subPanel.value?.label ?? '');
@@ -300,7 +303,7 @@ const available = computed<ComponentsAvailable | null>(() => {
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
   // Beneath the host: what it has on (every format; the environment in use; every tool and sync, each there when needed).
   const below = c.formats.length + c.engines.filter((e) => e.on).length
-    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (credentials.value?.credentials.filter((x) => x.kind !== 'syncs').length ?? 0);
+    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (credentials.value?.credentials.filter((x) => x.kind !== 'syncs' && x.kind !== 'features').length ?? 0);
   if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.length, level: 'workspace' };
   return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
 });
@@ -351,7 +354,9 @@ function subAt(kind: Kind, id: string): Sub | null {
     case 'voices': return credentialsOf(kind).some((x) => x.component === id) ? { kind, id } : null;
     case 'features': {
       const settings = settingsOf(props.featureParts.find((p) => p.feature.id === id));
-      return settings.workspace && !settings.workspace.inline ? { kind: 'workspace', id } : settings.you ? { kind: 'you', id } : null;
+      // A feature with no settings of its own but a credential: the credential's (Header art's picker sends you there).
+      const key = featureKeys(id)[0];
+      return settings.workspace && !settings.workspace.inline ? { kind: 'workspace', id } : settings.you ? { kind: 'you', id } : key ? { kind: 'feature-key', id: key.name } : null;
     }
     default: return null;
   }
@@ -365,6 +370,8 @@ watch([syncs, credentials, () => props.featureParts], () => {
   const s = waiting && subAt(waiting.kind, waiting.id);
   if (!s) return;
   waiting = null;
+  // A credential is yours: back from it is the You tab.
+  if (s.kind === 'feature-key') chosenTier.value = lastTier = 'you';
   sub.value = s;
 }, { immediate: true });
 watch(sub, () => (waiting = null));
@@ -564,6 +571,13 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                         <span v-if="tier === 'you' && settingsOf(x.part).you" class="component-links">
                           <button type="button" class="link" :data-testid="`open-feature-you-${x.id}`" @click="sub = { kind: 'you', id: x.id }">{{ settingsOf(x.part).you!.label }} ›</button>
                         </span>
+                        <!-- Its credentials (0417's credentials step), yours whether or not a workspace has it on: each in a subpanel, as a run component's. -->
+                        <template v-if="tier === 'you'">
+                          <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-links" :data-testid="`feature-key-${c.name}`">
+                            <span class="component-about">{{ c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
+                            <button type="button" class="link" :data-testid="`open-feature-key-${c.name}`" @click="sub = { kind: 'feature-key', id: c.name }">{{ S.components.featureKey(c.credential.label) }} ›</button>
+                          </span>
+                        </template>
                       </td>
                       <td v-if="tier === 'workspace'" class="component-cell">
                         <label v-if="x.status && workspaceName" class="component-check">

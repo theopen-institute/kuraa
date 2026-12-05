@@ -19,7 +19,9 @@
       "kuraa.page": "5.0",
       "editor.overTitle": "1.0",
       "shell.surfaces": "1.0"
-    }
+    },
+    "hosts": ["images.unsplash.com"],
+    "may": ["network"]
   },
   "exports": {
     ".": "./src/index.ts",

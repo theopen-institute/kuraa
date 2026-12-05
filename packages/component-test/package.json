@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./fakes": "./src/fakes.ts",
     "./schemas/*": "./schemas/*"
   },
   "files": [
@@ -21,6 +22,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./fakes": {
+        "types": "./dist/fakes.d.ts",
+        "import": "./dist/fakes.js"
       },
       "./schemas/*": "./schemas/*"
     }
@@ -40,19 +45,25 @@
     "@kuraa/text-type": "^1.0.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-transform": "^1.12.5"
+    "prosemirror-transform": "^1.12.5",
+    "prosemirror-view": "^1.42.9"
   },
   "devDependencies": {
+    "@kuraa/component-fakes": "workspace:*",
+    "@kuraa/editor": "workspace:*",
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/host": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
+    "@kuraa/sidebar": "workspace:*",
     "@kuraa/text-type": "workspace:*",
     "@types/semver": "7.8.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.5",
+    "prosemirror-view": "^1.42.9",
     "semver": "7.8.6",
-    "vue": "^3.5.45"
+    "vue": "^3.5.45",
+    "zod": "4.6.7"
   }
 }

@@ -7,6 +7,7 @@ import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType
 import type { Budget } from './budget.js';
 import type { Notice } from './notices.js';
 import { RouteError, checked, isBytes, queryObject, queryString, type BytesReply, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply } from './routes.js';
+import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
 import { extensionPoint, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -26,6 +27,15 @@ export interface HostFeature {
   id: string;
   /** The open-source projects it rests on, for Settings › Acknowledgments (0267). */
   acknowledges?: Acknowledgment[];
+  /**
+   * What it asks the person for to reach a service of theirs (0417's credentials step: Header art's Unsplash key), each
+   * by a name of its own (CREDENTIAL_NAME), declared as a run component declares one (0298): entered in Settings ›
+   * Components › You, checked by its `check`, kept by the core on this computer beside the person's keys (in the
+   * system's key store where there is one), never in a workspace; on their other computers where they say so and it
+   * `travels` (0206). Its parts have it from `credential(name)`, its page never. A credential's `hosts` are hosts its
+   * parts may reach (`fetch`), beside its manifest's.
+   */
+  credentials?: FeatureCredential[];
   /**
    * Document types for its files (its companions, its codebook), usually
    * with a `merge` of their own. Registered on every host that loads the
@@ -346,10 +356,22 @@ export interface NewFile {
   bytes?: Uint8Array;
 }
 
+/** A credential a feature declares (`HostFeature.credentials`): the run components' declaration, with its name. */
+export interface FeatureCredential<A extends CredentialAccount = CredentialAccount> extends CredentialDeclaration<A> {
+  /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
+  name: string;
+}
+
+/** A credential as a part is given it (`credential(name)`): what was kept (the key, the token), and whose account it is. */
+export interface GivenCredential {
+  secret: string;
+  account: CredentialAccount;
+}
+
 /**
  * What every part of a feature is given (0417 §4), whether for a workspace or for its person: who it is, its log, its
- * cache and what it keeps, what the device may spend, the person's notices, its page halves, and the services its
- * manifest names.
+ * cache and what it keeps, what the device may spend, the person's notices, its page halves, the services its
+ * manifest names, its credentials and the network.
  */
 export interface BaseContext {
   /** Its feature's id. */
@@ -420,6 +442,23 @@ export interface BaseContext {
    * `close` gives is still done.
    */
   serial(): Serial;
+  /**
+   * One of its credentials (`HostFeature.credentials`) by its name, as the person entered it in Settings (or as it came
+   * from their other computers): its secret and whose account it is; null where none is kept, or where this host keeps
+   * none of its person's (a server, a seat). Throws for a name it does not declare.
+   */
+  credential(name: string): Promise<GivenCredential | null>;
+  /** Told when one of its credentials is entered, changed or removed, until the part closes. Returns how to stop. */
+  onCredentialsChange(fn: () => void): () => void;
+  /**
+   * The network (0417 §9): the platform's `fetch`, to a host its manifest's `hosts` or one of its credentials' `hosts`
+   * names, over https (or http to this computer, `localhost`). Rejects, saying why, without `network` in its manifest's
+   * `may`, for a host neither names, and for an answer redirected to one. The only way to the network the host can
+   * see: a part that uses the platform's own `fetch`, or another module, is not checked (`kuraa-component check` says
+   * so of the global `fetch`).
+   * @may network
+   */
+  fetch(input: string | URL, init?: RequestInit): Promise<Response>;
 }
 
 /** A round on a clock (BaseContext.every). */

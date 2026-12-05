@@ -115,7 +115,6 @@
       "colours.warn-soft": "Warnings’ background",
       "covered": "{n, plural, one {One static font was} other {# static fonts were}} left out: the variable fonts cover their weights.",
       "dark": "Dark",
-      "description": "Make a theme of your own, or change one, in Settings › You › Theme: its colours, light and dark, its fonts, and a document’s text size, line spacing and width, the app shown in it as you go. Saved for you alone, or as a file to give to others.",
       "dropFonts": "or drop font files or a folder here",
       "faceKinds.mono": "Monospaced",
       "faceKinds.sans": "Sans serif",

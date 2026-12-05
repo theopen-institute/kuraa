@@ -10,9 +10,14 @@
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
+    "runtimes": [
+      "node",
+      "bare"
+    ],
     "brings": {
-      "features": ["quickopen"]
+      "features": [
+        "quickopen"
+      ]
     },
     "requires": {
       "kuraa.host": "5.0",
@@ -31,5 +36,8 @@
     "@kuraa/feature-ui": "workspace:*",
     "fuzzysort": "^4.0.2",
     "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@kuraa/component-fakes": "workspace:*"
   }
 }

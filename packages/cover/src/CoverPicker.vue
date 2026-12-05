@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // Header art chosen (0414), in a dialog: a picture uploaded (through the core's dialog for images, 0108: its details
 // removed, kept in images/ beside the document), one already in the workspace, or a photo found on Unsplash with the
-// person's own key (asked for here the first time; kept on this computer, never in a workspace). A photo chosen is
-// told to Unsplash, as its guidelines require, and kept as a link, its photographer credited.
-import { computed, onMounted, ref } from 'vue';
+// person's own key (a credential, 0417: entered in Settings › Components › You, where this sends them the first time;
+// kept on this computer, never in a workspace, never given to the page). A photo chosen is told to Unsplash, as its
+// guidelines require, and kept as a link, its photographer credited.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { RouteError } from '@kuraa/feature-kit';
 import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import type { OverTitleDocument } from '@kuraa/editor/contract';
 import type { ImageToAdd } from '@kuraa/editor-kit';
 import { relativeTarget } from '@kuraa/kernel';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, IMAGE, UNSPLASH_PAGE } from './cover.js';
-import { FORGET_KEY, KEEP_KEY, KEY, SEARCH, USED } from './routes.js';
+import { KEY, SEARCH, USED } from './routes.js';
 import type { Photo } from './unsplash.js';
 import { S } from './strings.js';
 
@@ -81,18 +82,15 @@ function chooseImage(path: string) {
   if (doc) setCover({ [COVER]: relativeTarget(doc, path) });
 }
 
-// Unsplash: the person's key, then photos for words.
+// Unsplash: the person's key (whether one is entered: never the key itself), then photos for words.
 const hasKey = ref<boolean | null>(null);
 const notHere = ref(false);
-const keyText = ref('');
 const query = ref('');
 const photos = ref<Photo[]>([]);
 const page = ref(1);
 const pages = ref(0);
 const searched = ref(false);
-async function showUnsplash() {
-  tab.value = 'unsplash';
-  if (hasKey.value !== null || notHere.value) return;
+async function askKey() {
   try {
     hasKey.value = (await props.ctx.route(KEY)).has;
   } catch (e) {
@@ -101,24 +99,22 @@ async function showUnsplash() {
     else problem.value = (e as Error).message;
   }
 }
-async function saveKey() {
+async function showUnsplash() {
+  tab.value = 'unsplash';
+  if (hasKey.value !== null || notHere.value) return;
+  await askKey();
+}
+/** The key is entered (and removed) where the person's keys are: Settings › Components › You, under Header art. */
+function enterKey() {
+  props.ctx.window.openSettings({ section: 'components', kind: 'features', id: 'cover' });
+}
+// Entered or removed there meanwhile: asked again.
+const stopCredentials = props.ctx.onCredentialsChange(() => {
+  if (hasKey.value === null) return;
   problem.value = null;
-  busy.value = S.picker.keyChecking;
-  try {
-    hasKey.value = (await props.ctx.route(KEEP_KEY, { body: { key: keyText.value } })).has;
-    keyText.value = '';
-  } catch (e) {
-    problem.value = (e as Error).message;
-  } finally {
-    busy.value = null;
-  }
-}
-async function forgetKey() {
-  await props.ctx.route(FORGET_KEY).catch(() => null);
-  hasKey.value = false;
-  photos.value = [];
-  searched.value = false;
-}
+  void askKey();
+});
+onBeforeUnmount(stopCredentials);
 async function search(more = false) {
   const q = query.value.trim();
   if (!q) return;
@@ -182,15 +178,11 @@ onMounted(() => fileInput.value?.focus());
 
     <div v-else class="cover-picker-body">
       <p v-if="notHere" class="muted">{{ S.picker.notHere }}</p>
-      <form v-else-if="hasKey === false" class="cover-picker-key" @submit.prevent="saveKey">
+      <div v-else-if="hasKey === false" class="cover-picker-key">
         <p>{{ S.picker.keyNeeded }}</p>
         <p class="muted">{{ S.picker.keyHow }} <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noopener noreferrer">{{ S.picker.keyLink }}</a></p>
-        <label class="cover-picker-field">
-          <span>{{ S.picker.keyLabel }}</span>
-          <input v-model="keyText" autocomplete="off" spellcheck="false" data-testid="unsplash-key">
-        </label>
-        <div><button type="submit" class="primary" :disabled="!keyText.trim() || !!busy">{{ S.picker.keySave }}</button></div>
-      </form>
+        <div><button type="button" class="primary" data-testid="unsplash-enter-key" @click="enterKey">{{ S.picker.keyEnter }}</button></div>
+      </div>
       <template v-else-if="hasKey">
         <form class="cover-picker-row" @submit.prevent="search()">
           <input v-model="query" type="search" class="cover-picker-search" :placeholder="S.picker.searchUnsplash" :aria-label="S.picker.searchUnsplash" data-testid="unsplash-search">
@@ -208,7 +200,7 @@ onMounted(() => fileInput.value?.focus());
         <div class="cover-picker-row cover-picker-foot">
           <button v-if="photos.length && page < pages" type="button" :disabled="!!busy" @click="search(true)">{{ S.picker.more }}</button>
           <a class="muted" :href="UNSPLASH_PAGE" target="_blank" rel="noopener noreferrer">{{ S.credit.unsplash }}</a>
-          <button type="button" class="cover-picker-forget" @click="forgetKey">{{ S.picker.keyForget }}</button>
+          <button type="button" class="link cover-picker-forget" @click="enterKey">{{ S.picker.keyYours }}</button>
         </div>
       </template>
     </div>
@@ -231,8 +223,7 @@ onMounted(() => fileInput.value?.focus());
 .cover-picker-body { display: grid; gap: var(--sp-10, 10px); align-content: start; min-height: 0; overflow: auto; }
 .cover-picker-body p { margin: 0; }
 .cover-picker-file input { display: block; margin-top: var(--sp-6, 6px); }
-.cover-picker-search, .cover-picker-field input { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6, 6px); padding: var(--sp-6, 6px) var(--sp-8, 8px); min-width: 0; }
-.cover-picker-field { display: grid; gap: var(--sp-3, 3px); font-size: var(--fs-12, 12px); color: var(--muted); }
+.cover-picker-search { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6, 6px); padding: var(--sp-6, 6px) var(--sp-8, 8px); min-width: 0; }
 .cover-picker-key { display: grid; gap: var(--sp-10, 10px); }
 .cover-picker-row { display: flex; gap: var(--sp-8, 8px); align-items: center; }
 .cover-picker-row .cover-picker-search { flex: 1; }

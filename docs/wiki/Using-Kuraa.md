@@ -103,9 +103,14 @@ device**, which also holds their settings for it (which notifications this devic
 every device). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
 open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
 switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
+Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
+access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
+on your computer with your other keys and pairings, never in a workspace, and on all your computers if you choose; a
+feature reaches only the sites its component names (0417, the credentials step).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only
-through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)).
+through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)). How to write one is
+[Making components](Making-components.md).
 
 ## Arranging folders and compiling a book
 

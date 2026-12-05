@@ -12,7 +12,8 @@
     },
     "requires": {
       "kuraa.run.voices": "1.0"
-    }
+    },
+    "may": ["network"]
   },
   "exports": {
     ".": "./src/index.ts"

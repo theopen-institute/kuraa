@@ -1,7 +1,12 @@
-// The component tested as its author would test it: built, checked, and on a real Kuraa host.
+// The component tested as its author would test it: built, checked, and on a real Kuraa host; its page part on its own,
+// with a fake of the page's context (0417 §12).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { checkComponent, startTestHost, type TestHost } from '@kuraa/component-test';
+import { contributionsOf, fakeFooterDocument, fakePageContext } from '@kuraa/component-test/fakes';
+import { SHELL_MENUS } from '@kuraa/feature-kit/client';
+import manifest from '../package.json' with { type: 'json' };
+import hello from '../src/client.js';
 // @ts-expect-error: the build script is plain JavaScript.
 import { buildComponent } from '../build.mjs';
 
@@ -31,5 +36,22 @@ describe('the Hello component', () => {
     const module = await fetch(host.url + clients[0]!.url);
     expect(module.status).toBe(200);
     expect(await module.text()).toContain('from "@kuraa/feature-kit/client"');
+  });
+});
+
+describe('its page part', () => {
+  it('says hello from its command, and has a line in a document’s ⋯ menu', () => {
+    const ctx = fakePageContext({ id: 'example.hello', may: manifest.kuraa.may });
+    const [menus] = contributionsOf(ctx.start(hello), SHELL_MENUS);
+    expect(menus!.group).toBe('Hello');
+    menus!.commands!.find((c) => c.id === 'say-hello')!.run!();
+    expect(ctx.notified).toEqual([{ text: 'Hello from a component.', kind: 'info', document: false }]);
+    expect(menus!.documentMenu!(fakeFooterDocument({ path: 'a.md' }))).toEqual([{ note: 'Hello from a component', testid: 'example-hello' }]);
+  });
+
+  it('says nothing where its manifest does not say it may', () => {
+    const ctx = fakePageContext({ id: 'example.hello', may: [] });
+    const [menus] = contributionsOf(ctx.start(hello), SHELL_MENUS);
+    expect(() => menus!.commands![0]!.run!()).toThrow('"may": ["notify"]');
   });
 });

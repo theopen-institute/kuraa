@@ -44,6 +44,18 @@ describe('the versions its sources use', () => {
     expect(checkSources(dir, { requires: { 'kuraa.page': '5.0' }, may: ['workspace.create', 'workspace.edit'] })).toEqual([]);
   });
 
+  it('says that its part’s fetch needs "network", and so does the platform’s own, which the host cannot check (0417 §9)', () => {
+    const through = join(import.meta.dirname, 'fixtures/acme-network');
+    const m = { requires: { 'kuraa.host': '5.0' } };
+    // The part's fetch: its kit's member, refused by the host without it. A type of the platform's fetch asks nothing.
+    expect(checkSources(through, m)).toEqual([expect.stringMatching(/uses fetch \(.*src\/host\.ts:11\), which needs "network" in its manifest's "may": the host refuses it otherwise/)]);
+    expect(checkSources(through, { ...m, may: ['network'] })).toEqual([]);
+    // The platform's own: said, though only the part's is checked.
+    const past = join(import.meta.dirname, 'fixtures/acme-network-past');
+    expect(checkSources(past, m)).toEqual([expect.stringMatching(/uses the platform's fetch \(.*src\/host\.ts:8\), which reaches the network: say "network" in its manifest's "may"; a feature's part reaches it through its context's fetch/)]);
+    expect(checkSources(past, { ...m, may: ['network'] })).toEqual([]);
+  });
+
   it('asks nothing of an older major’s members, nor of a newer minor than it uses', () => {
     const used = { since: { 'kuraa.format': { version: '3.1' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
     expect(versionProblems({ requires: { 'kuraa.format': '3.3' } }, used)).toEqual([]);

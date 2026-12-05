@@ -15,7 +15,8 @@
     "requires": {
       "kuraa.format": "3.0",
       "kuraa.run.formats": "1.0"
-    }
+    },
+    "may": ["network"]
   },
   "exports": {
     ".": "./src/index.ts",

@@ -1,5 +1,6 @@
 // Unsplash's API (0414), asked with the person's own access key: photos searched, and a photo chosen told to Unsplash
-// (its `download_location`), as its guidelines require. What a photo is shown with comes back as Unsplash gives it:
+// (its `download_location`), as its guidelines require. Asked through the `fetch` given (the part's, 0417 §9, which
+// reaches only the hosts the feature declares), never the platform's own. What a photo is shown with comes back as Unsplash gives it:
 // its addresses (hotlinked, as Unsplash asks), its photographer and their page.
 import { UNSPLASH_IMAGES, withReferral } from './cover.js';
 
@@ -36,13 +37,16 @@ export class UnsplashError extends Error {
   }
 }
 
-type Fetch = typeof fetch;
+/** The network as a part has it (`ctx.fetch`). */
+export type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 async function ask(key: string, url: string, f: Fetch): Promise<unknown> {
   let res: Response;
   try {
     res = await f(url, { headers: { authorization: `Client-ID ${key}`, 'accept-version': 'v1' }, signal: AbortSignal.timeout(WAIT_MS) });
-  } catch {
+  } catch (e) {
+    // Refused by the part's network (0417 §9): said as it is, not as being offline.
+    if ((e as Error).name === 'NotAllowed') throw e;
     throw new UnsplashError('Unsplash could not be reached. Are you online?');
   }
   if (res.status === 401) throw new UnsplashError('Unsplash does not accept this access key.', true);
@@ -89,7 +93,7 @@ function photoOf(r: RawPhoto): Photo | null {
 }
 
 /** Photos for these words, a page at a time (from 1), wide ones first: those found, and how many pages there are. */
-export async function search(key: string, query: string, page: number, f: Fetch = fetch): Promise<{ photos: Photo[]; pages: number }> {
+export async function search(key: string, query: string, page: number, f: Fetch): Promise<{ photos: Photo[]; pages: number }> {
   const url = new URL(`${API}/search/photos`);
   url.searchParams.set('query', query);
   url.searchParams.set('page', String(Math.max(1, Math.floor(page))));
@@ -105,7 +109,7 @@ export async function search(key: string, query: string, page: number, f: Fetch 
 export const RANDOM_SUBJECTS = ['landscape', 'mountains', 'ocean', 'forest', 'sky', 'desert', 'lake', 'flowers', 'texture', 'abstract', 'architecture', 'paper'];
 
 /** A photo by chance (0419), of one of the subjects above, wide; `chance` says which subject. */
-export async function random(key: string, f: Fetch = fetch, chance: () => number = Math.random): Promise<Photo> {
+export async function random(key: string, f: Fetch, chance: () => number = Math.random): Promise<Photo> {
   const url = new URL(`${API}/photos/random`);
   url.searchParams.set('query', RANDOM_SUBJECTS[Math.floor(chance() * RANDOM_SUBJECTS.length)] ?? 'landscape');
   url.searchParams.set('orientation', 'landscape');
@@ -116,7 +120,7 @@ export async function random(key: string, f: Fetch = fetch, chance: () => number
 }
 
 /** Tell Unsplash a photo was chosen (its guidelines: a download), by the address it gave for that; only one of Unsplash's own. */
-export async function used(key: string, downloadLocation: string, f: Fetch = fetch): Promise<void> {
+export async function used(key: string, downloadLocation: string, f: Fetch): Promise<void> {
   let u: URL;
   try {
     u = new URL(downloadLocation);
@@ -128,7 +132,7 @@ export async function used(key: string, downloadLocation: string, f: Fetch = fet
 }
 
 /** Check a key works, by one search for one photo: rejects, saying why, where it does not. */
-export async function check(key: string, f: Fetch = fetch): Promise<void> {
+export async function check(key: string, f: Fetch): Promise<void> {
   const url = `${API}/search/photos?query=paper&per_page=1`;
   await ask(key, url, f);
 }

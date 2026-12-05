@@ -61,10 +61,13 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);
   await expect(page.locator(`[data-testid^="file:${path}.marks/"]`)).toHaveCount(0);
 
-  // An item of its own in the file's menu.
+  // An item of its own in the file's menu, which asks its typed route (0417 §8): refused while the document is open,
+  // in the one error shape, said as the host said it.
   await page.getByTestId(`file:${path}`).click({ button: 'right' });
-  await expect(page.getByTestId('context:example-clear-marks')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.getByTestId('context:example-clear-marks').click();
+  await page.getByTestId('ask').getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByTestId('notice')).toContainText(`${path} is open: what is kept beside it is changed in its room`);
+  expect(marksIn(path)).toHaveLength(1);
 
   // Its panel, from the document's menu: the mark, and removing it.
   await page.getByTestId('document-menu-button').click();

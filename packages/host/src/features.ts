@@ -23,11 +23,11 @@ import { dirname, join, posix } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
-  type WorkspaceContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
+  type WorkspaceContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
 import { SPEND, versionParts, type Budget, type FeaturePoints, type Notice, type PointVersion } from '@kuraa/feature-kit';
-import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel } from '@kuraa/feature-kit/host';
+import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -35,6 +35,7 @@ import { HttpError, NotAllowed } from './errors.js';
 import { manifestSchema, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
+import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { CORE_FORMAT, FORMAT_FILE } from './workspaceFormat.js';
 
@@ -69,6 +70,8 @@ export interface FeaturePort {
   onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something while Kuraa is not in front (0391); none said where absent. */
   notice?(n: Notice): void;
+  /** A feature's person part's routes, where it runs here (0298): a workspace part's that could be the same are refused. */
+  personRoutes?(id: string): readonly PartRoute[] | undefined;
   serial<T>(fn: () => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
   /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
@@ -1045,7 +1048,14 @@ export class HostFeatures {
     const services = Object.entries(part.services ?? {});
     const stray = services.filter(([name, s]) => !SERVICE_NAME.test(name) || !name.startsWith(`${f.id}.`) || !s || typeof s !== 'object');
     if (stray.length) this.port.log(`${f.id}: the services it provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
-    return stray.length ? { ...part, services: Object.fromEntries(services.filter((e) => !stray.includes(e))) } : part;
+    // A route its person part has too (0417 §8): refused, not left for the person's to shadow.
+    const twice = overlapping(this.port.personRoutes?.(f.id), part.routes);
+    if (twice.length) this.port.log(`${f.id}: its workspace part's routes ${twice.map(routeName).join(', ')} are its person part's too, and are left out`);
+    return {
+      ...part,
+      ...(stray.length ? { services: Object.fromEntries(services.filter((e) => !stray.includes(e))) } : {}),
+      ...(twice.length ? { routes: part.routes!.filter((r) => !twice.includes(r)) } : {}),
+    };
   }
 
   /** A feature that could not open: on, saying so, but told nothing (0189), where what it listened to before failing went on being told. */
@@ -1323,14 +1333,19 @@ export class HostFeatures {
     await this.open.get(id)?.bus.after(event as HookEvent, structuredClone(payload)).catch((e: unknown) => this.port.log(`${id}: after ${event}: ${(e as Error).message}`));
   }
 
-  /** A request to a feature's routes: /api/features/<id>/<rest>. */
-  async route(id: string, method: FeatureRequest['method'], rest: string, query: URLSearchParams, body: Json | undefined, person: Person | null): Promise<FeatureResponse> {
+  /** The route a request to a feature's part is for (/api/features/<id>/<rest>), once its part is made; refused where none is. */
+  async findRoute(id: string, method: FeatureRequest['method'], rest: string): Promise<FoundRoute> {
     if (!this.loaded.has(id)) throw new HttpError(404, `No feature "${id}" here`);
     if (!this.isOn(id)) throw new HttpError(409, `${this.loaded.get(id)!.label} is off for this workspace`);
     await this.open.get(id)?.ready;
-    const route = this.open.get(id)?.session.routes?.find((r) => r.method === method && r.path === rest);
-    if (!route) throw new HttpError(404, `${this.loaded.get(id)!.label} has no ${method} ${rest}`);
-    return route.handle({ method, path: rest, query, body, person });
+    const found = findRoute(this.open.get(id)?.session.routes, method, rest);
+    if (!found) throw new HttpError(404, `${this.loaded.get(id)!.label} has no ${method} ${rest}`);
+    return found;
+  }
+
+  /** A feature's workspace part's routes, while it is open. */
+  routesOf(id: string): readonly PartRoute[] | undefined {
+    return this.open.get(id)?.session.routes;
   }
 
   async close(): Promise<void> {
@@ -1339,3 +1354,6 @@ export class HostFeatures {
     await Promise.all([...this.closing.values()]);
   }
 }
+
+/** A route as a log names it. */
+const routeName = (r: PartRoute) => ('def' in r && r.def ? `${r.def.method} ${r.def.path}` : `${r.method} ${r.path}`);

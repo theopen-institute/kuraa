@@ -9,7 +9,33 @@ merged (26473067). Step 3a (the window's primitives, `ctx.window`, feature 4.22;
 and dialogs moved onto them) merged (97e96395). Step 1c (`defineHost`, data and parts on one base context, `kept`,
 services made per part, `migrate`, `kuraa.commit-line`, `kuraa.host` 5.0 in the table; every host part and test moved)
 merged (c0d59532). Step 1d (`every` and `serial` on the base context, kept by the host; the library's and the
-devices' loops and eight private queues moved onto them) finishes step 1.
+devices' loops and eight private queues moved onto them) merged (eca73fb8), and finishes step 1. Step 2a (typed
+routes: the contract, the host's serving, `ctx.route`, feature 4.23; the example moved) built on worktree-typed-routes.
+Step 2's other merges move the features' routes, a few features each, and its last takes away feature 4's frame.
+
+Step 2a, as built, reads §8 so:
+
+- **One definition, both halves**: `defineRoute({ method, path, query?, body?, reply? })` in `@kuraa/feature-kit`,
+  in a module of the feature's own (`routes.ts`) that its host part and its page import. The host part serves it with
+  `route(def, handler)`; the page asks it with `ctx.route(def, { params, query, body, signal })`, typed from it.
+- **Standard Schema's interface is copied into the kit**, as its spec asks of libraries that accept schemas: the kit
+  depends on no validator. Kuraa's own features use zod 4, a dependency of each that defines routes.
+- **A query is text**: the page's values are written into the URL, and the host gives the schema each name's value
+  (or values, where given more than once): `z.coerce` where a number is meant.
+- **Who asked is a header** (`x-kuraa-by`), as a body of bytes has no room for it: sent with every request, GET too.
+  A body of JSON says so (`application/json`) and one of bytes says `application/octet-stream`, as 0136 asks.
+- **The reply is checked as it is sent**: one not as its route says is the feature's failure (500, `failed`), never
+  the page's to puzzle over. A route without a reply answers `null`. Bytes are sent as feature 4's files were
+  (`sendFeatureFile`: sandboxed, never sniffed), and the page has the response, to read as it comes.
+- **Codes**: `bad-request`, `forbidden`, `not-found`, `conflict`, `too-large`, `unprocessable`, `failed`,
+  `unavailable`, each with its status. The host's own refusals (a feature off, no such route) keep their shape,
+  `{ error }`, and the page reads either as a `RouteError` (`failureOf`).
+- **A person route and a workspace route that could be the same path** (`:params` overlap) are refused as the
+  workspace part is made, logged and left out; where the person part starts after, it is said, and the person's is
+  served, as before.
+- **Both frames until the last feature is moved**: `PartRoute` is a typed route or feature 4's, the dispatcher
+  serves each as it was written, and `request` and `fetch` are deprecated, not gone. This is the step's exception
+  to "no compatibility layer", as §"How it would be built" allows.
 
 Step 1d, as built, reads §4's `every({ ms, due })`, `nudge()` and `serial()` so:
 

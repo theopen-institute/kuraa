@@ -492,6 +492,8 @@ export class Host {
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private leavePersonParts: (() => Promise<void>) | undefined;
+  /** A feature's person part's routes here, once person parts have been joined. */
+  private personRoutes: ((id: string) => readonly import('@kuraa/feature-kit/host').PartRoute[] | undefined) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -767,7 +769,8 @@ export class Host {
     if (personFolderOf(this) !== null) {
       // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
       // a seat that keeps its person's devices, theirs (0385).
-      const { joinPersonParts } = await import('./person-parts.js');
+      const { joinPersonParts, personRoutesOf } = await import('./person-parts.js');
+      this.personRoutes = (id) => personRoutesOf(this, id);
       this.leavePersonParts = await joinPersonParts(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
@@ -1794,6 +1797,7 @@ export class Host {
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),
       notice: (n) => this.notice(n),
+      personRoutes: (id) => this.personRoutes?.(id),
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),

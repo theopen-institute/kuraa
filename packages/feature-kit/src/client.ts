@@ -17,6 +17,7 @@ import { type Anchor, type Contributed, type Contribution, type ExtensionPoint, 
 
 import type { Budget } from './budget.js';
 import type { FeatureWindow } from './window.js';
+import type { InputOptional, RouteDef, RouteInput, RouteReply } from './routes.js';
 export * from './index.js';
 export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
@@ -560,11 +561,22 @@ export interface FeatureClientContext {
    * `person()` says). Asked of the host each time: keep what it says a while.
    */
   people(): Promise<{ [id: string]: string }>;
-  /** Its own routes on the host (/api/features/<id>/<path>); stopped by `signal`. Rejects with the host's message. */
+  /**
+   * One of its own routes on the host, typed from its definition (0417 §8: `defineRoute`, the object its host part
+   * serves): its params, query and body as the definition says, and a signal to stop it; its reply as the definition
+   * says (for bytes, the response, to read as it comes). Rejects with a RouteError (`code`, `message`, `status`).
+   * @since 4.23
+   */
+  route<D extends RouteDef>(def: D, ...input: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>>;
+  /**
+   * Its own routes on the host (/api/features/<id>/<path>); stopped by `signal`. Rejects with the host's message.
+   * @deprecated for `route`, until step 2 of 0417 has moved every route.
+   */
   request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json, o?: { signal?: AbortSignal }): Promise<Json>;
   /**
    * A GET of its own routes as it comes (0298): for a file, its type, its length and its body to read as it arrives
    * (`Response`); stopped by `signal`. Rejects with the host's message where the route fails.
+   * @deprecated for `route` with a reply of BYTES, until step 2 of 0417 has moved every route.
    */
   fetch(path: string, o?: { signal?: AbortSignal }): Promise<Response>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */

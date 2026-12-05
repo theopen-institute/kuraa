@@ -2,7 +2,7 @@
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa/session/model';
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
-import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef } from '@kuraa/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { LanguagePack } from '@kuraa/feature-kit/language';
 import type { OfferedLanguage } from './language.js';
@@ -51,8 +51,8 @@ export class HostApi {
       let body: unknown;
       try {
         body = await res.json();
-        const b = body as { error?: string; message?: string };
-        msg = b.error ?? b.message ?? msg;
+        const b = body as { error?: string | { message?: string }; message?: string };
+        msg = (typeof b.error === 'object' ? b.error?.message : b.error) ?? b.message ?? msg;
       } catch { /* not JSON */ }
       throw new ApiError(res.status, msg, body);
     }
@@ -292,6 +292,39 @@ export class HostApi {
     const url = `/api/features/${encodeURIComponent(id)}/${path.replace(/^\/+/, '')}`;
     const signal = o.signal ? { signal: o.signal } : {};
     return this.json<Json>(url, method === 'GET' ? signal : { method, body: JSON.stringify({ body, by }), ...signal });
+  }
+  /**
+   * One of a feature's typed routes (0417 §8), as its definition says: its path's params filled in, its query in the
+   * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, or the response itself for bytes. Fails
+   * with a RouteError, in the one shape whatever the host said.
+   */
+  async featureRoute(id: string, def: RouteDef, input: { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal }, by: { name: string; email: string; color: string }): Promise<unknown> {
+    const url = `${this.baseUrl.replace(/\/$/, '')}/api/features/${encodeURIComponent(id)}/${pathWith(def.path, input.params)}${queryString(input.query)}`;
+    const headers: Record<string, string> = { authorization: `Bearer ${this.token}`, [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) };
+    let body: BodyInit | undefined;
+    if (def.body && isBytes(def.body)) {
+      headers['content-type'] = 'application/octet-stream';
+      body = input.body as Uint8Array<ArrayBuffer> | Blob;
+    } else if (def.body) {
+      headers['content-type'] = 'application/json';
+      body = JSON.stringify(input.body ?? null);
+    }
+    let res: Response;
+    try {
+      const asked = fetch(url, { method: def.method, headers, ...(body !== undefined ? { body } : {}), ...(input.signal ? { signal: input.signal } : {}) });
+      // A change (0174): it may wait for the person's present key, as the API's own changes do.
+      res = await (def.method !== 'GET' ? inFlightWhile(asked) : asked);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+      throw new RouteError('unavailable', `Cannot reach the host at ${this.baseUrl}: ${(e as Error).message}`, 0);
+    }
+    if (!res.ok) {
+      const said = await res.json().catch(() => null);
+      throw failureOf(res.status, said, res.statusText || `The host answered ${res.status}`);
+    }
+    if (isBytes(def.reply)) return res;
+    if (!def.reply) return undefined;
+    return res.json();
   }
   /** A feature's route, as it comes (a file: FeatureClientContext.fetch, 0298). */
   featureFetch(id: string, path: string, o: { signal?: AbortSignal } = {}) {

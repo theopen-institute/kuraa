@@ -12,6 +12,7 @@ import type { FeatureSettings } from '@kuraa/feature-kit';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
+import type { RouteDef } from '@kuraa/feature-kit';
 
 const HIDDEN_KEY = 'kuraa:features-hidden';
 
@@ -352,6 +353,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     },
     request: (method, path, body, o) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person(), o)),
     fetch: (path, o) => forThisWorkspace(app.api, (api) => api.featureFetch(feature.id, path, o)),
+    route: ((def: RouteDef, input: Parameters<HostApi['featureRoute']>[2] = {}) => forThisWorkspace(app.api, (api) => api.featureRoute(feature.id, def, input, app.person()))) as FeatureClientContext['route'],
     saveSettings: async (settings) => {
       await app.api().setFeature(feature.id, { settings }, app.person());
       app.changed();

@@ -9,11 +9,11 @@ export const NOTICE_KINDS = ['comments', 'done', 'sync', 'update'] as const;
 /**
  * A notice's kind: a comment or reply on a document of yours, or replying to yours (`comments`); a render or run you
  * asked for, done or failed, after long enough to leave (`done`); sync trouble that lasts (`sync`); an update ready to
- * install (`update`). @since 4.14
+ * install (`update`).
  */
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
-/** What a notice says. @since 4.14 */
+/** What a notice says. */
 export interface Notice {
   kind: NoticeKind;
   /** What happened, in a line: "Ana replied to your comment". */
@@ -26,7 +26,7 @@ export interface Notice {
   tag?: string;
 }
 
-/** The component whose settings say which kinds are shown, and whose client half shows them in a page. */
+/** The component whose settings say which kinds are shown, and whose page part shows them in a page. */
 export const NOTIFICATIONS_FEATURE = 'notifications';
 
 /** Whether the person's settings of the component (`features.notifications`) leave a kind on: each is, unless turned off. */

@@ -4,17 +4,16 @@
 // (`"requires": { "shell.menus": "1.0" }`), as one contributing a surface names `shell.surfaces`.
 //
 // A contribution is drawn or asked with what is its point's own (§3): a menu with the document it is the menu of, a
-// tab with what it shows, a search with its field. It does not take its feature's context: a page part's closes over
-// `definePage`'s; a feature 4 page half's is made from its own with `contributeOpened(point, (ctx) => …)`, once, until
-// it is moved. Feature 4's members (`commands`, `settings`, `folderViews`, `search`, …) are read as contributions to
-// these points until the last page half is moved.
-import type { DocumentType } from '@kuraa/kernel';
+// tab with what it shows, a search with its field. It does not take its feature's context: it closes over
+// `definePage`'s.
+import type { DocumentType, FileIcon } from '@kuraa/kernel';
 import type { EditorReferences, HelpItem } from '@kuraa/editor-kit';
 import type { EditorView } from 'prosemirror-view';
 import { extensionPoint } from './extensions.js';
 import type { Json } from './index.js';
 import type { PopupMenu } from './platform.js';
-import type { ComponentKind, DocumentHeader, FeatureClientContext, FeatureMenuEntry, NavigationContext, SearchField, ThemeEditorPanel } from './client.js';
+import type { ComponentKind, DocumentHeader, FeatureMenuEntry, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './client.js';
+import type { FileMark } from './marks.js';
 
 // ── shell.menus: commands, help, the document's menu, a file's menu.
 
@@ -25,7 +24,7 @@ import type { ComponentKind, DocumentHeader, FeatureClientContext, FeatureMenuEn
  * @since shell.menus 1.0
  */
 export interface ShellCommand {
-  /** Its id within the feature ('comment'): not `panel:…` nor `view:…`, which are the shell's. */
+  /** Its id within the feature ('comment'): not `view:…`, which is the shell's. */
   id: string;
   /** What it is called in menus: 'Comment'. */
   label: string;
@@ -118,11 +117,105 @@ export const SHELL_SETTINGS = extensionPoint<SettingsPanel>('shell.settings', 1)
 // ── shell.tabs: what opens in a tab of the main area, by what it shows.
 
 /**
- * Navigation's own, as a tab is given it beside its feature's context: the workspace's files as navigation has them,
- * opening, making, renaming, moving and showing them (what a navigation view is given, without the feature's).
+ * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
+ * moving and showing them (what a navigation view is given too, `sidebar.views`).
  * @since shell.tabs 1.0
  */
-export type TabNavigation = Omit<NavigationContext, Exclude<keyof FeatureClientContext, 'files' | 'order' | 'place' | 'showFolder' | 'newFile'>>;
+export interface TabNavigation {
+  /** The open workspace's name. */
+  workspaceName(): string;
+  /**
+   * The open workspace's id ('' on a host of one folder alone; none while none is open): steady while its name settles
+   * or is changed, and the same on every device of its people, so what a view keeps for a workspace in its settings for
+   * you is kept by this (0379).
+   */
+  workspaceId(): string | undefined;
+  files(): NavigationFile[];
+  /** Folders with permissions of their own (0069), by path ending in `/`: who reads, who may change, in words. */
+  folders(): { path: string; readers?: string; writers?: string }[];
+  /** The open file. */
+  selected(): string | null;
+  /** Be told when the files, the folders or the open file change. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /**
+   * Be told of a place to show: a file or folder just made or moved there
+   * (its folder should be open), or a folder renamed (`from` its old path).
+   * Returns how to stop.
+   */
+  onReveal(fn: (path: string, from?: string) => void): () => void;
+  /** Open a file: in place of what the pane worked in shows, unless `in` says otherwise (0192). */
+  open(path: string, o?: { in?: OpenIn }): void;
+  /** Open a file at its first conflict. */
+  openConflicts(path: string): void;
+  /** The pointer rests on a file (null: it left): it is got ready ahead, to open sooner. */
+  prefetch(path: string | null, now?: boolean): void;
+  /** Nothing open: a blank page, a new document with no file until something is written in it (0097: the space below the files clicked). */
+  blank(): void;
+  /** A new document, in a folder (none: the top level), opened with the cursor in its text: its path once made, or null if it was not. */
+  newFile(folder?: string): Promise<string | null>;
+  /** A new folder, its name asked for, in a folder (none: the top level). */
+  newFolder(parent?: string): void;
+  /**
+   * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
+   * their own (0209, 0297): the images among them asked about as images pasted into a document are (their size, what is
+   * removed from them, what they add to the workspace) and added, any other file added as it is, large ones or many
+   * asked about first (0301); the first opened. `paths`, a dropped folder's files' paths in it, the folder's name
+   * first (`Notes/2026/a.md`), one for each file, '' (or none) for a file dropped on its own. Their paths
+   * once added (none: cancelled, or none could be).
+   */
+  addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
+  /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
+  rename(path: string): void;
+  /**
+   * Name a file as typed in its row (0310: a double-click): a document's title, its filename following it where it
+   * followed it before; any other file's name, its folder kept. Its path then (the same if only its title changed, or
+   * nothing did); null where it cannot be (no title, a name taken), the core having said why.
+   */
+  renameInPlace(path: string, name: string): Promise<string | null>;
+  /** Delete a file, once the person says so. */
+  remove(path: string): void;
+  /** Move a file or folder into a folder ('' for the top). */
+  move(path: string, folder: string): void;
+  /**
+   * A folder's order (0093), as people arranged it: the names of its files and
+   * folders ('' for the top level); null where it has none (shown by name).
+   * What it does not name follows what it does.
+   */
+  order(folder: string): string[] | null;
+  /**
+   * Put a file or folder in a folder ('' for the top) at a place: moved there
+   * if it is elsewhere, and the folder's order made `names` (the names of all
+   * in it, as they are to be shown, its own among them). Whether it was done
+   * (what went wrong is said).
+   */
+  place(path: string, folder: string, names: string[]): Promise<boolean>;
+  /** A folder's order forgotten: shown by name again. */
+  sortByName(folder: string): void;
+  /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
+  marks(path: string): FileMark[];
+  /** The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. */
+  fileMenu(path: string, at: { x: number; y: number }): void;
+  /**
+   * Show a folder ('' the top level) in the main area, in a folder view
+   * (0096: `feature:view`, as `'corkboard:outline'`; none: the one last
+   * shown, else the first there is). Whether it was: false where no
+   * component gives a folder view.
+   */
+  showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
+  /**
+   * Show several files and folders chosen (0150: a folder's ending in `/`) in
+   * the main area, together, in a folder view that offers selections
+   * (`FolderTab.selection`; `view` as `feature:view`, else the one last shown
+   * for a selection, else the first). Whether it was: false where none does.
+   */
+  showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
+  /** The files and folders shown together in the main area, if they are (0150), for navigation to mark them. */
+  shownFiles(): string[] | null;
+  /** The folder shown in the main area, if one is (0096), for navigation to mark it. */
+  shownFolder(): string | null;
+  /** A file's icon, as its type defines it (0023). */
+  icon(file: NavigationFile): FileIcon | undefined;
+}
 
 /** What a folder's tab is given (0096): the folder it shows, or the files chosen, and the other views. @since shell.tabs 1.0 */
 export interface FolderTabFrame {

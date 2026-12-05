@@ -4,17 +4,18 @@
 // keeps their keys (each a command, `view:<id>`, checked against the one keyboard map) and gives them to the navigation
 // in use (its `views()`). Types and a token: no framework and no state.
 import { extensionPoint } from '@kuraa/feature-kit';
-import type { FeatureClientContext, FeatureMenuEntry, NavigationContext } from '@kuraa/feature-kit/client';
+import type { FeatureMenuEntry, TabNavigation } from '@kuraa/feature-kit/client';
 import type { FileIcon } from '@kuraa/kernel';
 
 /**
  * What navigation gives a view, beside its own component's context: the workspace's files as navigation shows them,
- * the open file, what is done to files there, and the folder views to show them in. It keeps five members the base
- * context has too, as navigation says them its own way: `files` (with a new document's row before it has a file),
- * `place` and `newFile` (shown at once, the new document opened with the cursor in it), `order` and `showFolder`.
+ * the open file, what is done to files there, and the folder views to show them in, as a tab has them (`shell.tabs`).
+ * It says five things the page's context says too its own way: `files` (with a new document's row before it has a
+ * file), `place` and `newFile` (shown at once, the new document opened with the cursor in it), `order` and
+ * `showFolder`.
  * @since sidebar.views 1.0
  */
-export type ViewNavigation = Omit<NavigationContext, Exclude<keyof FeatureClientContext, 'files' | 'order' | 'place' | 'newFile' | 'showFolder'>>;
+export type ViewNavigation = TabNavigation;
 
 /** A way of seeing the workspace's files (0087): it shows them; what is done to them is the core's. @since sidebar.views 1.0 */
 export interface SidebarView {

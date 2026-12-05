@@ -1,5 +1,5 @@
-// The Devices feature's contract (0146): what other components may rely on. Its client half offers the person's PDF
-// links (0251, the core's until 0298) as a service in the page (`ClientFeature.services`): a feature that says it uses
+// The Devices feature's contract (0146): what other components may rely on. Its page part offers the person's PDF
+// links (0251, the core's until 0298) as a service in the page (`PagePart.services`): a feature that says it uses
 // it (`uses: [PDF_LINKS_SERVICE]`) has it, while the Devices feature is in use, from `ctx.service(PDF_LINKS_SERVICE)`.
 import type { SentComment } from '@kuraa/feature-kit/client';
 

@@ -1,7 +1,7 @@
 // A feature's page part (0417 §3, `kuraa.page` 5.0): a function of the base context, called as the feature comes into
 // use in the open workspace, which returns its contributions to the points it plugs into (the shell's, a surface's, the
-// core's), the styles it puts on the page while it is on, and how to stop. It replaces feature 4's page half
-// (`defineClientFeature`), whose 25 members become contributions, and whose `activate` is the function itself.
+// core's), the styles it puts on the page while it is on, and how to stop. It replaced feature 4's page half, whose 25
+// members became contributions, and whose `activate` is the function itself.
 //
 // ```ts
 // export default definePage('acme.words', (ctx) => {
@@ -261,14 +261,14 @@ export interface Page {
 /**
  * A feature's page part (0417 §3): its feature's id, as its manifest's `brings` names it, and a function of the base
  * context, called as the feature comes into use, which returns its contributions, its services, its styles and how to
- * stop; with `{ navigation: true }` where it draws navigation or what navigation shows. A page module's default export,
- * as feature 4's `defineClientFeature` was.
+ * stop; with `{ navigation: true }` where it draws navigation or what navigation shows. A page module's default export
+ * (or a list of them).
  * @since kuraa.page 5.0
  */
 export function definePage(id: string, page: PageFunction, options: PageOptions = {}): Page {
   return Object.freeze({ id, page, ...(options.navigation ? { navigation: true } : {}) });
 }
 
-/** Whether a page module's export is a page part (`definePage`), not feature 4's page half. */
+/** Whether a page module's export is a page part (`definePage`). */
 export const isPage = (x: unknown): x is Page =>
   !!x && typeof x === 'object' && typeof (x as Page).id === 'string' && typeof (x as Page).page === 'function';

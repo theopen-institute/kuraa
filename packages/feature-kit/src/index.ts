@@ -2,13 +2,13 @@
 // that touches documents, the host and the interface at once (annotations, say),
 // kept out of the core and reaching it only through the hooks this contract names.
 //
-// A feature has two halves, as a format has a core and an editor module:
+// A feature has two parts (0417), as a format has a core and an editor module:
 //
-//   @kuraa/feature-kit/host     its host half: its file types, its companion files,
-//                                what it keeps in each document's room, what it does
-//                                when files change, its API routes (HostFeature)
-//   @kuraa/feature-kit/client   its client half: what it adds to the editor and the
-//                                interface, framework-free (ClientFeature)
+//   @kuraa/feature-kit/host     its host part: its data and its parts, for a workspace
+//                                and for its person (defineHost, `kuraa.host` 5.0)
+//   @kuraa/feature-kit/client   its page part: a function of the page's context that
+//                                contributes to the shell's points, the editor's and
+//                                others' (definePage, `kuraa.page` 5.0)
 //
 // This entry is what both halves share: plain data, no Node, no DOM.
 //
@@ -31,9 +31,8 @@ export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
 export * from './routes.js';
-/** The points this kit describes, each at its version (0403): `kuraa.feature`, `kuraa.theme`, the platform's services. */
+/** The points this kit describes, each at its version (0403): `kuraa.host`, `kuraa.page`, the shell's, the platform's services. */
 export { POINTS, serves, versionParts, type PointVersion } from './points.js';
-import { POINTS, versionParts } from './points.js';
 
 /**
  * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's
@@ -44,63 +43,6 @@ export type {
   Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, LayoutHint, MergeResult, MergeSide,
   NodeViewHint, ParsedDocument, Reference, ShownText, SourceMap,
 } from '@kuraa/kernel';
-
-/**
- * The feature contract's version, major and minor (0196). The major is bumped by any change a feature written for
- * the one before could break on; the host and the page refuse a feature written for another major. The minor is
- * bumped by what is added, each addition marked `@since 4.n`: a feature written for 4.n (its manifest's `requires`
- * `kuraa.feature`, 0403) is refused by a core whose minor is older, and may rely on everything up to it, so nothing is optional
- * only because an older core lacks it. 4 since 0298: the core's `pdfLinks` is the Devices feature's (a service its
- * client half offers, `devices.pdf-links`), as features' client halves offer each other services (`services`,
- * `ctx.service`), and a feature has a part for the person (`person`). 3 since 0245: a document type for a feature's
- * own files (`createTextType`) is no longer given here, but by @kuraa/text-type. Members marked `@since 2.n` or
- * `3.n` were added before 4 and are all there.
- */
-export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
-/**
- * The feature contract's minor version (FEATURE_API_VERSION is its major). 4.0 (0298): `CoreHost.pdfLinks`,
- * `references` and `devices` out, into the features' own contracts; what was 3.1 to 3.3 is in it (`devices.pages`
- * and `edit`, 0252; `systemSpeech()`, 0254; a dropped folder's files at their paths, `NavigationContext.addFiles`'s
- * `paths`, 0301); a feature's `acknowledges`. 4.1: a file named in its row (`NavigationContext.renameInPlace`, 0310).
- * 4.2: find's and the link bubble's (0313, 0316): `FeatureEditor.over` and `atCursor`, `FeatureEditorContext.openLink` and
- * `format`, and an `editor` command's keys pressed elsewhere done in the open document's editor (released in 0.22.1).
- * 4.3: device data (0319), `HostFeature.deviceData` and `WorkspaceContext.deviceData`, a shelf of each device's own data
- * shared with the others; a code chunk's run controls and output drawn by a component (0320, 0322):
- * `CodeService.drawChunks` and `CODE_RUN_KEYS`; History's (0317): `DocumentVersion.subject`,
- * `DocumentService.saveVersion` and `onHistory`, `FeaturePanel.versions`, `FeaturePanelContext.showVersion` and
- * `shownVersion`, and a `document` command given the open document; pages published (0328): `CoreHost.publications`
- * (`PublicationService`, `Publications`, `PublishedPage`); a link's banner in its feature's words (0329):
- * `OutsideLinkView.label` and `about`, in place of `what`; a chunk run on another device (0368): `CodeChunkRun.runsOn`
- * and `askedHere`. 4.4: what the device offers (0369): `FeatureClientContext.platform`, `ClientFeature.needs`, and
- * `platform.<name>` in `uses` (the platform contract, @kuraa/feature-kit/platform, its own version); `systemSpeech()` is
- * `platform('speech')`, deprecated. 4.5: why a file is not synced (0373), `NavigationFile.notSynced`. 4.6:
- * `FeatureClientContext.onCommandListChange` (0369, step 4: the System menu bar kept in step with what can be done).
- * 4.7: the line under a document's title (0375), `ClientFeature.underTitle` (`UnderTitle`, `UnderTitleContext`).
- * 4.8: what keeps a workspace from syncing (0377), `ConnectionInfo.trouble`, and `LayoutContext.syncTrouble`.
- * 4.9: where ＋ makes a new document (0378), `LayoutContext.newDocumentIn`. 4.10: the page's menus drawn by a component (0369, step 4: the
- * System pop-up menus), `ClientFeature.popupMenus`. 4.11: moments a person may feel (0369, step 4: haptics),
- * `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`). 4.12: the open workspace's id to a navigation
- * view (0379), `NavigationContext.workspaceId`. 4.13: what the device may spend now (0389), `FeatureClientContext.budget`
- * and `onBudget` (`Budget`), and the host's halves' (`WorkspaceContext`, `PersonContext`), with `roundDue` for a round on
- * a clock. 4.14: what the system's notifications tell the person (0391), `WorkspaceContext.notice` (`Notice`, `NoticeKind`).
- * 4.15: memory short on the device (0401), `WorkspaceContext.onMemoryLow` and `PersonContext.onMemoryLow` (`MemoryLevel`).
- * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
- * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
- * `FeatureStatus.points` (`FeaturePoints`). 4.18: a theme an editor made, forgotten when it is back where it started
- * (0409), `ThemeEditorContext.forget`. 4.19: documents of other workspaces imported for a link (0415),
- * `FeatureClientContext.elsewhere` (`Elsewhere`), and a link's `pinned` state (`OutsideLinkView.state`).
- * 4.20: a document's icon in the file list (0413), `NavigationFile.icon`; the band over a document's title (0414),
- * `ClientFeature.overTitle` (`OverTitle`, `OverTitleContext`); a file a person part keeps beside the person's keys
- * (0414), `PersonContext.kept`. 4.21: a person's own files beside an import sent back to the document it is from
- * (0415, step 3), `WorkspacePart.sendBack` (`SendBack`). 4.22: the window's primitives (0417 §3, feature 5.0's step 3),
- * `FeatureClientContext.window` (`FeatureWindow`: `menu`, `choose`, `popover`, `dialog`, `ask`, `confirm`,
- * `chooseImages`), `ui` and `LayoutContext.menu` deprecated for it. 4.23: typed routes (0417 §8, step 2),
- * `FeatureClientContext.route` (`defineRoute`, `RouteError`), `request` and `fetch` deprecated for it. 4.24:
- * surfaces opened and closed by their id (0417 §2, step 3b), `FeatureWindow.open` and `close`, the shell's point
- * `shell.surfaces` beside it (its own version); `openPanel`, `closePanel`, `ClientFeature.layout` and
- * `FeatureEditor.over` deprecated for them.
- */
-export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;
@@ -203,7 +145,7 @@ export interface FeatureStatus {
   contributes?: string[];
   /**
    * Its component's manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own;
-   * and what it may do. Empty where the host has no manifest for it. @since 4.17
+   * and what it may do. Empty where the host has no manifest for it.
    */
   points?: FeaturePoints;
   /**

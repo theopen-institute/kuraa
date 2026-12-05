@@ -1,10 +1,10 @@
 // The points feature-kit describes (0403), each at its version, `major.minor`: the one place a version of them is
-// written. The constants the contracts have said their versions by (FEATURE_API_VERSION and _MINOR, THEME_API_…,
-// STYLE_API_…, LANGUAGE_API_…, the platform's services' numbers) are read from here; what each minor added is said
-// beside its constant. A point's version goes up here, and nowhere else.
+// written. The constants the contracts have said their versions by (THEME_API_…, STYLE_API_…, LANGUAGE_API_…, the
+// platform's services' numbers) are read from here; what each minor added is said beside its constant. A point's
+// version goes up here, and nowhere else.
 //
-// Each member added within a major is marked `@since`, which kuraa-component check reads (0403, step 6): bare
-// (`@since 4.13`) for kuraa.feature, else with its point (`@since platform.notify 1.1`, `@since kuraa.theme 1.7`).
+// Each member added within a major is marked `@since` with its point, which kuraa-component check reads (0403, step 6):
+// `@since page 5.1`, `@since platform.notify 1.1`, `@since kuraa.theme 1.7`. A point's .0 members carry none.
 //
 // Plain data: no Node, no DOM, nothing imported, so that every module of the kit may read it.
 
@@ -13,8 +13,6 @@ export type PointVersion = `${number}.${number}`;
 
 /** feature-kit's points, by id. */
 export const POINTS = Object.freeze({
-  // The feature contract's page half (feature 5.0's step 4 replaces it by the page's points).
-  'kuraa.feature': '4.24',
   // A feature's host part (0417 §4): its data and its parts, for a workspace and for its person (defineHost). Its
   // members are marked `@since host 5.1` from its first minor on.
   'kuraa.host': '5.0',

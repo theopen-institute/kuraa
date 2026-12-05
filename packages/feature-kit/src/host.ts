@@ -370,7 +370,7 @@ export interface BaseContext {
    */
   kept(name: string): Kept;
   /**
-   * What the device may spend now (0389), as the client half has it (`FeatureClientContext.budget`): from what the
+   * What the device may spend now (0389), as its page part has it (`PageContext.budget`): from what the
    * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
    * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
    * (`roundDue`), none offline.
@@ -393,9 +393,9 @@ export interface BaseContext {
    */
   notice(notice: Notice): void;
   /**
-   * Tell its page halves: a workspace part's, every page of its workspace (and with a path, `WorkspaceContext.tell`,
+   * Tell its page parts: a workspace part's, every page of its workspace (and with a path, `WorkspaceContext.tell`,
    * those with it open); a person part's, every page of the person's, on every host that manages them here
-   * (FeatureClientContext.onMessage, with no path).
+   * (`PageContext.onMessage`, with no path).
    */
   tell(message: Json): void;
   /**
@@ -909,7 +909,7 @@ export interface WorkspaceIndexService {
   linksTo(path: string): Promise<IndexedDocument[]>;
 }
 
-/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). */
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the page's contract has it). */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
 /** A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. */

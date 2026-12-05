@@ -176,7 +176,7 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await itemPage.getByTestId('item-send:tablet').click();
   await expect(page.getByTestId('notice').getByText(/is off: switch it on in Settings/)).toBeVisible();
   expect(DOCS.size).toBe(0);
-  await call('/api/features/library/sources/library', { body: { source: 'refs', library: 'lib/1', marks: true } });
+  await call('/api/features/library/sources/library', { source: 'refs', library: 'lib/1', marks: true });
 
   // Sent: the PDF as it is, into the tablet's folder for the library; the link under its file.
   await itemPage.getByTestId('item-send:tablet').click();

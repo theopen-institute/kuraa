@@ -4,8 +4,10 @@
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
-import { fromDrop, fromPickedFile, fromPickedFolder, toBase64, type Choice, type Chosen, type Sources } from './choose.js';
+import type { RouteReply } from '@kuraa/feature-kit';
+import { fromDrop, fromPickedFile, fromPickedFolder, type Choice, type Chosen, type Sources } from './choose.js';
 import { SOURCES } from './contract.js';
+import { CANCEL, RUN, UPLOAD } from './routes.js';
 import { into } from './store.js';
 import { S } from './strings.js';
 import type { CaptureView } from '@kuraa/devices/contract';
@@ -25,7 +27,7 @@ const kinds = [S.kinds, ...sources.map((s) => `${s.value.hint[0]!.toUpperCase()}
 const MAX = 1024 * 1024 * 1024;
 const PART = 8 * 1024 * 1024;
 
-type Result = { folder: string; first: string | null; documents: number; folders: number; images: number; others: number; comments?: number; left: string[] };
+type Result = RouteReply<typeof RUN>;
 const chosen = shallowRef<Chosen | null>(null);
 const split = ref<'chapters' | 'sections' | 'none'>('chapters');
 const stage = ref<'choose' | 'sending' | 'importing' | 'done'>('choose');
@@ -85,19 +87,19 @@ async function run() {
       const bytes = await f.bytes();
       for (let start = 0; start === 0 || start < bytes.length; start += PART) {
         if (stopped) return;
-        await ctx.request('POST', 'upload', { session, path: f.path, data: toBase64(bytes.subarray(start, start + PART)), start });
+        await ctx.route(UPLOAD, { query: { session, path: f.path, start }, body: bytes.subarray(start, start + PART) });
         if (bytes.length === 0) break;
       }
       sent.value = { ...sent.value, done: sent.value.done + 1 };
     }
     stage.value = 'importing';
-    const r = (await ctx.request('POST', 'run', { session, kind: c.kind, ...(c.source ? { source: c.source } : {}), into: into.value ?? '', name: c.name, split: split.value, snapshots: c.snapshots })) as unknown as Result;
+    const r = await ctx.route(RUN, { body: { session, kind: c.kind, ...(c.source ? { source: c.source } : {}), into: into.value ?? '', name: c.name, split: split.value, snapshots: c.snapshots } });
     result.value = r;
     stage.value = 'done';
   } catch (e) {
     if (!stopped) error.value = ctx.explain(e).text;
     stage.value = 'choose';
-    void ctx.request('POST', 'cancel', { session }).catch(() => undefined);
+    void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
   } finally {
     ctx.holdOpen(false);
   }
@@ -106,7 +108,7 @@ async function run() {
 function cancel() {
   if (busy.value) {
     stopped = true;
-    void ctx.request('POST', 'cancel', { session }).catch(() => undefined);
+    void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
     stage.value = 'choose';
     ctx.holdOpen(false);
   } else ctx.close();
@@ -152,7 +154,7 @@ function openIt() {
 onBeforeUnmount(() => {
   if (busy.value) {
     stopped = true;
-    void ctx.request('POST', 'cancel', { session }).catch(() => undefined);
+    void ctx.route(CANCEL, { body: { session } }).catch(() => undefined);
   }
 });
 </script>

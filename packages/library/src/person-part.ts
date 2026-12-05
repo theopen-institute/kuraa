@@ -7,24 +7,19 @@
 //                             and each switched on's copy on this computer
 //   POST   sources/library   { source, library, on?, edits?, marks? }: a library switched
 //   POST   sources/update    { source? }: the libraries switched on brought up to date now
-import type { FeatureResponse, FeatureRoute, Json, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
+import { route, routeError, RouteError, type PersonContext, type PersonPart, type RouteCall } from '@kuraa/feature-kit/host';
+import type { RouteDef } from '@kuraa/feature-kit';
 import { REFERENCES_SERVICE, type ReferencesService } from '@kuraa/run-kit';
+import { SWITCH_LIBRARY, UPDATE_SOURCES, YOUR_SOURCES } from './routes.js';
 
-const fail = (status: number, error: string): FeatureResponse => ({ status, body: { error } });
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
-const flag = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
-
-/** A route whose failure, in words, is said as one (422). */
-const route = (method: FeatureRoute['method'], path: string, handle: FeatureRoute['handle']): FeatureRoute => ({
-  method, path,
-  handle: async (req) => {
-    try {
-      return await handle(req);
-    } catch (e) {
-      return fail(422, (e as Error).message);
-    }
-  },
-});
+/** A handler whose failure, in words, is said as one (422). */
+const inWords = <D extends RouteDef, R>(handle: (call: RouteCall<D>) => Promise<R>) => async (call: RouteCall<D>): Promise<R> => {
+  try {
+    return await handle(call);
+  } catch (e) {
+    throw e instanceof RouteError ? e : routeError('unprocessable', (e as Error).message);
+  }
+};
 
 /** The part, as the person's Kuraa starts it. */
 export function libraryPart(ctx: PersonContext): PersonPart {
@@ -32,7 +27,7 @@ export function libraryPart(ctx: PersonContext): PersonPart {
   if (!refs) return {};
   return {
     routes: [
-      route('GET', 'sources', async () => {
+      route(YOUR_SOURCES, inWords(async () => {
         // The libraries switched on, opened (a copy never made is not waited for: it is shown as it comes).
         const opened = await refs.opened();
         const sources = await Promise.all(refs.sources().map(async (s) => {
@@ -47,31 +42,27 @@ export function libraryPart(ctx: PersonContext): PersonPart {
           });
           return { id: s.id, label: s.label, account: { name: account.name, libraries } };
         }));
-        return { body: { sources } as unknown as Json };
-      }),
+        return { sources };
+      })),
 
-      route('POST', 'sources/library', async ({ body }) => {
-        const b = (body ?? {}) as Record<string, unknown>;
-        const [source, library] = [str(b.source), str(b.library)];
-        if (!source || !library) return fail(400, 'Missing source or library');
+      route(SWITCH_LIBRARY, inWords(async ({ body: { source, library, on, edits, marks } }) => {
         try {
-          await refs.setLibrary(source, library, { on: flag(b.on), edits: flag(b.edits), marks: flag(b.marks) });
+          await refs.setLibrary(source, library, { on, edits, marks });
         } catch (e) {
           // No such source or library: the request's fault.
-          return fail(400, (e as Error).message);
+          throw routeError('bad-request', (e as Error).message);
         }
-        return { body: { ok: true } };
-      }),
+      })),
 
-      route('POST', 'sources/update', async ({ body }) => {
-        const source = str((body as Record<string, unknown> | undefined)?.source);
+      route(UPDATE_SOURCES, inWords(async ({ body: { source } }) => {
         const libs = (await refs.opened()).filter((l) => !source || l.source.id === source);
-        if (!libs.length) return fail(409, await refs.whyNone());
+        if (!libs.length) throw routeError('conflict', await refs.whyNone());
         await Promise.all(libs.map((l) => refs.refresh(l, { now: true })));
         const problems = libs.map((l) => refs.problem(l)).filter((p): p is string => !!p);
-        if (problems.length) return fail(502, [...new Set(problems)].join(' '));
-        return { body: { libraries: libs.map((l) => ({ source: l.source.id, library: l.info.id, updated: l.library.updated(), size: l.library.size() })) } };
-      }),
+        // The library not reached, or refusing: said as its words.
+        if (problems.length) throw routeError('unavailable', [...new Set(problems)].join(' '));
+        return { libraries: libs.map((l) => ({ source: l.source.id, library: l.info.id, updated: l.library.updated(), size: l.library.size() })) };
+      })),
     ],
   };
 }

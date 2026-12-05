@@ -16,7 +16,7 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.22"
+      "kuraa.feature": "4.23"
     },
     "uses": {
       "kuraa.outside-links": "1.0",
@@ -45,6 +45,7 @@
     "@kuraa/format-pdf": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
-    "vue": "^3.5.45"
+    "vue": "^3.5.45",
+    "zod": "4.6.7"
   }
 }

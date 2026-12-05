@@ -3,8 +3,8 @@
 // Library (its row, its page, a PDF's Quote) goes into the document last written in. One set for the page, whichever
 // context made the citing: the Library gives every editor theirs (ClientFeature.citing).
 import type { EditorReferences, Quotation } from '@kuraa/editor-kit';
-import type { FeatureClientContext, Json } from '@kuraa/feature-kit/client';
-import type { ReferenceMatch } from '@kuraa/editor-kit';
+import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import { CITE, SEARCH } from './routes.js';
 
 /** The editors open that can cite an item at their cursor (0177, step 2), each with when it last had focus. */
 interface Inserter {
@@ -77,12 +77,12 @@ export function citing(ctx: FeatureClientContext): EditorReferences {
       };
     },
     async search(text, file) {
-      const q = `search?q=${encodeURIComponent(text)}&limit=8${file ? `&file=${encodeURIComponent(file)}` : ''}`;
-      const r = (await ctx.request('GET', q).catch(() => ({ items: [] }))) as unknown as { items: ReferenceMatch[]; label?: string; reason?: string };
+      const r = await ctx.route(SEARCH, { query: { q: text, limit: 8, ...(file ? { file } : {}) } }).catch(() => ({ items: [], label: undefined, reason: undefined }));
       return { label: r.label ?? '', items: r.items, ...(r.reason ? { reason: r.reason } : {}) };
     },
     async cite(id, file) {
-      return (await ctx.request('POST', 'cite', { item: id, file: file ?? '' } as Json)) as unknown as { key: string; file: string };
+      const { key, file: into } = await ctx.route(CITE, { body: { item: id, file: file ?? '' } });
+      return { key, file: into };
     },
   };
 }

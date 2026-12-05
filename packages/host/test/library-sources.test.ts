@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { bibliographyEntries, keyOfName, libraryFeature, readSources, writeSources, SOURCES } from '@kuraa/library';
 import { startHost, type RunningHost } from '../src/index.js';
 import { standardManifests } from '@kuraa/features';
+import { ASKED_BY } from '@kuraa/feature-kit';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org' };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -42,7 +43,8 @@ describe('the Library’s routes', () => {
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) =>
     fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
-  const route = (name: string, body?: object) => api(`/api/features/library/${name}`, body ? { method: 'POST', body: JSON.stringify({ body, by: ANA }) } : {});
+  const route = (name: string, body?: object) =>
+    fetch(`${running.url}/api/features/library/${name}`, { ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', [ASKED_BY]: encodeURIComponent(JSON.stringify(ANA)) } });
   const source = async (path: string) => (await (await route('source', { path })).json()) as { link: unknown; by: string | null };
 
   beforeEach(async () => {

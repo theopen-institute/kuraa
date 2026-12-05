@@ -1,9 +1,10 @@
 // The inspector (0210): which sections it shows and in what order, and its host half making notes files.
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa/kernel';
-import type { WorkspaceContext, FeatureRequest, FeatureRoute } from '@kuraa/feature-kit/host';
+import { callRoute, type WorkspaceContext } from '@kuraa/feature-kit/host';
 import { notesOf, PROJECT_NOTES, type InspectorSection } from '../src/contract.js';
 import { inspectorFeature } from '../src/index.js';
+import { MAKE_NOTES, NOTES } from '../src/routes.js';
 import { isOpen, shownSections, type Placed } from '../src/sections.js';
 
 const section = (id: string, o: Partial<InspectorSection> = {}): Placed => ({
@@ -68,32 +69,35 @@ describe('the inspector’s host half', () => {
       },
     } as unknown as WorkspaceContext;
     const routes = inspectorFeature.workspace!(ctx)!.routes!;
-    const ask = (method: 'GET' | 'POST', query: string, body?: unknown) =>
-      (routes.find((r) => r.method === method && r.path === 'notes') as FeatureRoute).handle({ method, path: 'notes', query: new URLSearchParams(query), body, person: { name: 'Ana', email: 'ana@example.org' } } as FeatureRequest);
-    return { w, made, ask };
+    const person = { name: 'Ana', email: 'ana@example.org', color: '#d33' };
+    const ask = (document?: string) => callRoute(routes, NOTES, { query: document === undefined ? {} : { document }, person });
+    const make = (document?: string) => callRoute(routes, MAKE_NOTES, { body: document === undefined ? {} : { document }, person });
+    /** The status a route failed with. */
+    const failed = (p: Promise<unknown>) => p.then(() => 0, (e: { status: number }) => e.status);
+    return { w, made, ask, make, failed };
   };
 
   it('makes a document’s notes, empty, once, credited to whoever asked; then says they are there', async () => {
-    const { w, made, ask } = await start({ 'a.md': 'Text.' });
-    expect((await ask('GET', 'document=a.md')).body).toEqual({ path: 'a.md.files/notes.md', there: false });
-    expect((await ask('POST', '', { document: 'a.md' })).body).toEqual({ path: 'a.md.files/notes.md', made: true });
+    const { w, made, ask, make } = await start({ 'a.md': 'Text.' });
+    expect(await ask('a.md')).toEqual({ path: 'a.md.files/notes.md', there: false });
+    expect(await make('a.md')).toEqual({ path: 'a.md.files/notes.md', made: true });
     expect(w.get('a.md.files/notes.md')).toBe('');
-    expect((await ask('POST', '', { document: 'a.md' })).body).toEqual({ path: 'a.md.files/notes.md', made: false });
-    expect(made).toEqual([{ path: 'a.md.files/notes.md', message: 'Notes for a.md', by: { name: 'Ana', email: 'ana@example.org' } }]);
-    expect((await ask('GET', 'document=a.md')).body).toEqual({ path: 'a.md.files/notes.md', there: true });
+    expect(await make('a.md')).toEqual({ path: 'a.md.files/notes.md', made: false });
+    expect(made).toEqual([{ path: 'a.md.files/notes.md', message: 'Notes for a.md', by: { name: 'Ana', email: 'ana@example.org', color: '#d33' } }]);
+    expect(await ask('a.md')).toEqual({ path: 'a.md.files/notes.md', there: true });
   });
 
   it('makes the workspace’s notes where no document is named', async () => {
-    const { w, ask } = await start({});
-    expect((await ask('POST', '', {})).body).toEqual({ path: PROJECT_NOTES, made: true });
+    const { w, make } = await start({});
+    expect(await make()).toEqual({ path: PROJECT_NOTES, made: true });
     expect(w.has(PROJECT_NOTES)).toBe(true);
   });
 
   it('refuses a document that is not there, not a document, one of another’s files, or outside the workspace', async () => {
-    const { ask } = await start({ 'a.md': '', 'pic.png': '', 'a.md.files/x.md': '' });
-    expect((await ask('POST', '', { document: 'b.md' })).status).toBe(404);
-    expect((await ask('POST', '', { document: 'pic.png' })).status).toBe(400);
-    expect((await ask('POST', '', { document: 'a.md.files/x.md' })).status).toBe(404);
-    expect((await ask('POST', '', { document: '../a.md' })).status).toBe(400);
+    const { make, failed } = await start({ 'a.md': '', 'pic.png': '', 'a.md.files/x.md': '' });
+    expect(await failed(make('b.md'))).toBe(404);
+    expect(await failed(make('pic.png'))).toBe(400);
+    expect(await failed(make('a.md.files/x.md'))).toBe(404);
+    expect(await failed(make('../a.md'))).toBe(400);
   });
 });

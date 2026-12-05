@@ -6,12 +6,13 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import type { EmbeddedEditor, FeatureClientContext } from '@kuraa/feature-kit/client';
 import { notesOf, PROJECT_NOTES } from './contract.js';
+import { MAKE_NOTES, NOTES } from './routes.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeatureClientContext; document: string | null }>();
 const ctx = props.ctx;
 const path = props.document ? notesOf(props.document) : PROJECT_NOTES;
-const query = props.document ? `notes?document=${encodeURIComponent(props.document)}` : 'notes';
+const which = props.document ? { document: props.document } : {};
 
 /** asking: not yet known; none: no notes yet; there: the editor drawn; cannot: no editor can be drawn here; draft: the document is not a file yet (0097). */
 const state = ref<'asking' | 'none' | 'making' | 'there' | 'cannot' | 'draft'>('asking');
@@ -53,7 +54,7 @@ async function ask() {
     return;
   }
   try {
-    const r = (await ctx.request('GET', query)) as { there?: boolean };
+    const r = await ctx.route(NOTES, { query: which });
     if (gone) return;
     if (r.there) await draw(false);
     else state.value = 'none';
@@ -65,7 +66,7 @@ async function ask() {
 async function make() {
   state.value = 'making';
   try {
-    await ctx.request('POST', 'notes', props.document ? { document: props.document } : {});
+    await ctx.route(MAKE_NOTES, { body: which });
     ctx.filesChanged();
     await draw(true);
   } catch (e) {

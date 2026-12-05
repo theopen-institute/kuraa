@@ -2,9 +2,11 @@
 // each change in what is in use, each checked as its feature comes into use. A surface refused (its id not its
 // feature's, or taken; its place not one there is; its command one of its feature's own) is said in the console and
 // in Settings › Components, as keys refused are. Pure, but for the narrow forms' media queries.
-import { SHELL_MENUS, SHELL_SURFACES, pointKey, surfaceIdOf, type FeaturePoints, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa/feature-kit/client';
-import { namesPoint, providesPoint } from './features.js';
-import { shellOf } from './shellPoints.js';
+import { SHELL_MENUS, SHELL_SURFACES, pointKey, surfaceIdOf, type DocumentHeader, type DocumentVersion, type FeatureState, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa/feature-kit/client';
+import type { FileIcon } from '@kuraa/kernel';
+import type { EditorView } from 'prosemirror-view';
+import { providesPoint } from './features.js';
+import { ownTo, refusal } from './pointsInUse.js';
 import { COMPACT_QUERY, ONE_PANE_QUERY } from './navColumn.js';
 import type { ActiveFeature } from './features.js';
 
@@ -35,28 +37,24 @@ export const isPlace = (p: unknown): p is SurfacePlace => {
 export const placeName = (p: SurfacePlace): string => (p.region ? `the ${p.region} region` : `the ${p.layer} layer`);
 
 /**
- * The surfaces of the features in use, in their order, and what is refused. A feature's are read only where its
- * manifest names `shell.surfaces` (0403), but where the host has not said its manifest yet (`assumed`: navigation drawn
- * as the page starts, before the host has said how features stand).
+ * The surfaces of the features in use, in their order, and what is refused. A feature's are read as every point's are
+ * (pointsInUse.ts): only where its manifest names `shell.surfaces` (0403), where the host has said its manifest (before,
+ * as navigation is drawn as the page starts, they are taken), and of its major.
  */
-export function readSurfaces(inUse: readonly ActiveFeature[], assumed = false): { surfaces: PlacedSurface[]; refused: Refusal[] } {
+export function readSurfaces(inUse: readonly ActiveFeature[]): { surfaces: PlacedSurface[]; refused: Refusal[] } {
   const surfaces: PlacedSurface[] = [];
   const refused: Refusal[] = [];
   const taken = new Map<string, string>();
   for (const active of inUse) {
     const id = active.feature.id;
-    const own = (active.feature.contributes ?? []).filter((c) => c.point.id === SHELL_SURFACES.id);
+    const own = active.feature.contributes.filter((c) => c.point.id === SHELL_SURFACES.id);
     if (!own.length) continue;
-    const points: FeaturePoints | undefined = active.status.points;
-    if (!(assumed && !points) && !namesPoint(points, SHELL_SURFACES.id)) {
-      refused.push({ feature: id, text: `its surfaces are not used: its manifest does not name ${SHELL_SURFACES.id} ("uses": { "${SHELL_SURFACES.id}": "1.0" })` });
+    const why = refusal(active, SHELL_SURFACES);
+    if (why) {
+      refused.push({ feature: id, text: why });
       continue;
     }
     for (const c of own) {
-      if (c.point.version !== SHELL_SURFACES.version) {
-        refused.push({ feature: id, text: `a surface written for ${pointKey(c.point)}, which this shell does not offer (it offers ${pointKey(SHELL_SURFACES)}): not used` });
-        continue;
-      }
       const s = c.contribution as Surface | undefined;
       const problem = surfaceProblem(id, s, active, taken);
       if (problem) {
@@ -83,7 +81,7 @@ function surfaceProblem(feature: string, s: Surface | undefined, active: ActiveF
   const unprovided = (s.offers ?? []).filter((p) => active.status.points && !providesPoint(active.status.points, p));
   if (unprovided.length) return `its surface "${s.id}" offers ${unprovided.map(pointKey).join(', ')}, which its manifest does not provide: not used`;
   const command = s.opens ? surfaceCommand(s) : null;
-  if (command !== null && shellOf(active, SHELL_MENUS).some((m) => (m?.commands ?? []).some((c) => c.id === command))) return `its surface "${s.id}" opens by the command "${command}", which is one of its own commands already: not used`;
+  if (command !== null && ownTo(active, SHELL_MENUS).some((m) => (m.commands ?? []).some((c) => c.id === command))) return `its surface "${s.id}" opens by the command "${command}", which is one of its own commands already: not used`;
   return null;
 }
 
@@ -120,4 +118,56 @@ export function frameRole(s: Surface): string {
   if (s.place.region === 'navigation') return 'navigation';
   if (s.place.region) return 'complementary';
   return s.place.layer === 'dialog' ? 'dialog' : 'region';
+}
+
+/**
+ * Where a surface is drawn by the panel machinery (FeaturePanel.vue, 0417 step 4d): `side` beside the document (the
+ * region `beside`), `inspector` the right-hand column (`side`), `over` over the document's top left, `dialog` over the
+ * whole page, modal, and `foot` a strip at the page's foot.
+ */
+export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot' | 'inspector';
+
+/**
+ * A surface placed as a panel (`surface:<id>` among its feature's): what the panel machinery draws, made once for the
+ * surface. Its frame (SurfaceFrame) is made from what the panel is given (PanelFrame).
+ */
+export interface SurfacePanel {
+  /** `surface:<id>`. */
+  id: string;
+  label: string;
+  /** About the open document (closed while none is open), or the workspace. */
+  about: 'document' | 'workspace';
+  /** Open beside a file shown as it is too (a PDF). */
+  shown?: boolean;
+  /** Open while a version of the document is shown in its place. */
+  versions?: boolean;
+  place: PanelPlace;
+  /** A workspace's with one is offered as a button where navigation is. */
+  icon?: FileIcon;
+  mount(element: HTMLElement, panel: PanelFrame): () => void;
+}
+
+/** What the panel machinery gives a panel of where it is drawn: the open document, being asked again, held open, closed. */
+export interface PanelFrame {
+  /** The open document's path, if one is open (it changes: onDocument says when). */
+  path(): string | null;
+  /** The open document's live view, while it is open and ready. */
+  view(): EditorView | null;
+  /** The open document's state for the feature, while it is open. */
+  state(): FeatureState | null;
+  /** Be told when the open document changes: another is opened, it is edited, its state changes. Returns how to stop. */
+  onDocument(fn: () => void): () => void;
+  /** When the open document was last written, and how many edits made here have not reached the host yet (0089). */
+  document(): { path: string; writtenAt: string | null; unsynced: number } | null;
+  /** Be told each time it is asked for: once as it opens, and again while open. Returns how to stop. */
+  onAsk(fn: () => void): () => void;
+  /** The open document's header (0094), where its format has one and it is open and ready. */
+  header(): DocumentHeader | null;
+  close(): void;
+  /** A dialog's (0092): while held, Escape and a click outside do not close it. */
+  holdOpen(hold: boolean): void;
+  /** Show a version of the open document in its place (0317); null, the document again. */
+  showVersion(version: DocumentVersion | null): void;
+  /** The version of the open document shown in its place (its id), if one is. */
+  shownVersion(): string | null;
 }

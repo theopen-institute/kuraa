@@ -43,7 +43,7 @@ const KIT_OF: { [point: string]: string } = Object.fromEntries([
  * run kind's, the platform's services, the block renderer's) have majors of their own; their kit's major goes up with
  * any of theirs (scripts/kit-versions.mjs, 0403 step 7), so a peer range names a kit that has them, not their major.
  */
-const KIT_MAJOR = new Set(['kuraa.feature', 'kuraa.format']);
+const KIT_MAJOR = new Set(['kuraa.host', 'kuraa.page', 'kuraa.format']);
 
 /**
  * What is wrong with a built component (its folder), each in words; none where it is ready to add. Its host half is

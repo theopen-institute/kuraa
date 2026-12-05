@@ -1,4 +1,4 @@
-// The keys of what ships (0091): every command and panel of the standard features
+// The keys of what ships (0091): every command and surface of the standard features
 // (and the example, which the browser tests' build has) has its keys to itself,
 // apart from the app's own keys and those the standard editor modules list. A
 // clash is refused when the app runs (said in the console); here it fails.
@@ -8,7 +8,7 @@ import { clients as exampleClients } from '@kuraa/feature-example/client';
 import { standardEditors } from '@kuraa/formats/editor';
 import { claimKeys, takenKeys } from '@kuraa/client/commands';
 import { moduleCommands } from '@kuraa/client/module-commands';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 
 /**
  * A context that does nothing and answers anything: each answer callable, empty as text, and awaited as one more such
@@ -24,7 +24,7 @@ function answering(awaitable: boolean): unknown {
   });
   return self;
 }
-const nothing = answering(true) as FeatureClientContext;
+const nothing = answering(true) as PageContext;
 
 describe('the standard features’ keys', () => {
   it('clash with nothing: each other, the app, or the editor modules', () => {

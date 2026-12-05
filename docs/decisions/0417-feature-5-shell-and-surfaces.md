@@ -22,13 +22,14 @@ marks moved) merged (66ae8b33). Step 4b (the shell's points: `shell.menus`, `she
 `shell.providers`; their consumers read points alone, feature 4's members adapted; search's moved) merged with this.
 Step 4d (a page part's services, `editor.embed`, `shown.view`, `onMoment`, header fields in the manifest, navigation
 drawn before the host answers; haptics, links, devices, library, inspector, onetext and the sidebar moved) merged with
-this, after twelve other page halves (61cabc0e). Step 4's remaining merges move the rest, and its last takes away
-feature 4's page frame. Step 5a (§10: `scope`, Settings › This device, the four device features, the theme editor a
+this, after twelve other page halves (61cabc0e). Step 4's remaining merges moved the rest, and its last (feature 4's
+page frame gone: `defineClientFeature`, its adapters and layouts; `kuraa.feature` refused by name; feature-kit 5.0.0)
+merged with this, and finishes step 4. Step 5a (§10: `scope`, Settings › This device, the four device features, the theme editor a
 person's feature on `definePage`) merged (a0de1794); step 5b, the slots' chooser (§7), is left. Step 7's fakes
 (`@kuraa/component-test/fakes`, §12; used by the template's test, the feature example's and four of Kuraa's own)
 merged (aef5afe3). The credentials step (`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`, `network`
 and `hosts`; Header art's key moved)
-merged with this.
+merged (a140cab8).
 
 Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
 `shell.surfaces` 1.0 (merged before any release, so no minor), so:
@@ -47,6 +48,30 @@ Moving the page halves showed what a surface lacked to stand in for a panel, and
 - **The keys of what ships are checked from the points** (keys.test): each page started with a context that does
   nothing (`moduleCommands`), its commands read as the shell reads them, as a 5.0 page's commands exist only while it
   runs.
+
+Step 4's last merge, as built, takes feature 4's page frame away so:
+
+- **One frame**: `defineClientFeature`, `ClientFeature` and every member and context only it had
+  (`FeatureClientContext`, `FeaturePanelContext`, `LayoutContext`, `NavigationContext`, `FeatureEditor`, `FeatureShown`,
+  …) are gone, and with them the adapters that read its members as contributions (`feature4Shell.ts`,
+  `feature4Editor.ts`). A page module's export is a `definePage` part, a block renderer or a format, and nothing else.
+- **No layouts**: a surface in the navigation region is the one way to draw navigation, mounted with its frame alone
+  (the feature's context is in `definePage`'s closure). The narrow layout form (0180) and `LayoutContext.menu` went
+  with them; `NavigationRegion` and the views' `TabNavigation` stand on their own.
+- **One context, one record**: the core's record of a running feature is 5.0's shape, `{ id, navigation, contributes,
+  services, start(ctx) }`, made once per part by `pageFeatures()`; `PageContext` is the one context, no longer made
+  from feature 4's. A surface placed as a panel is the core's own type (`SurfacePanel`), and the buttons beside
+  navigation are the workspace's surfaces beside the document with an icon.
+- **One refusal reader**: `pointsInUse.ts` reads every point the core reads, the shell's among them (`shellPoints.ts`
+  merged into it), and `surfaces.ts` asks it too. A shell's point is named in `requires`, any other in `uses`.
+- **`kuraa.feature` leaves**: out of feature-kit's `POINTS`, `FEATURE_API_VERSION` and `FEATURE_API_MINOR` gone; a
+  manifest naming it (in `requires` or `uses`) is refused by name, saying that a page part requires `kuraa.page` and
+  names each point it contributes to; the JSON Schema says so too. Every manifest and fixture names `kuraa.page`.
+- **What 5.0 keeps is untagged**: the window's primitives, `droppedItems`, `droppedFiles`, `FeatureWindow`, `Notice`,
+  `Moment`, the menu entries and the rest lost their `@since 4.x`; feature-kit's later minors are tagged with their
+  point (`@since page 5.1`), so `check` reads no bare tag of feature-kit's and asks nothing of a component for them.
+- **feature-kit 5.0.0**: a point gone is a major. The template, run-kit, component-test and the fakes name it as
+  `^5.0.0`, and `check`'s kit majors are `kuraa.host`, `kuraa.page` and `kuraa.format`.
 
 Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
 

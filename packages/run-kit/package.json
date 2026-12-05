@@ -61,7 +61,7 @@
     "which": "7.0.0"
   },
   "peerDependencies": {
-    "@kuraa/feature-kit": "^4.1.0 || ^5.0.0"
+    "@kuraa/feature-kit": "^5.0.0"
   },
   "devDependencies": {
     "@kuraa/feature-kit": "workspace:*",

@@ -1,7 +1,7 @@
 // How features stand, asked of the host: no answer is not "no features" (0189).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { defineClientFeature, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_PROVIDERS, SHELL_SURFACES, type FeatureStatus } from '@kuraa/feature-kit/client';
 import { useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 
@@ -30,10 +30,13 @@ describe('the features in use, as the host says', () => {
     } as unknown as HostApi);
     let started = 0;
     let stopped = 0;
-    const a = defineClientFeature({ id: 'a', activate: () => { started++; return () => { stopped++; }; } });
+    const a = definePage('a', () => {
+      started++;
+      return { close: () => void stopped++ };
+    });
     const host = useFeatureHost({
       clients: () => ({ a }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.runAllTimersAsync();
     await nextTick();
@@ -64,24 +67,21 @@ describe('the features in use, as the host says', () => {
     host.dispose();
   });
 
-  it('do not start again at every change after their activate throws, until they go out of use and come back (0189)', async () => {
+  it('do not start again at every change after their page function throws, until they go out of use and come back (0189)', async () => {
     let attempts = 0;
-    const a = defineClientFeature({
-      id: 'a',
-      activate: (ctx) => {
-        attempts++;
-        // Undone with it, though it never got to say how to stop.
-        ctx.onMessage(() => undefined);
-        throw new Error('cannot start');
-      },
+    const a = definePage('a', (ctx) => {
+      attempts++;
+      // Undone with it, though it never got to say how to stop.
+      ctx.onMessage(() => undefined);
+      throw new Error('cannot start');
     });
-    const b = defineClientFeature({ id: 'b' });
+    const b = definePage('b', () => ({}));
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let list = [status('a')];
     const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
     const host = useFeatureHost({
       clients: () => ({ a, b }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     const settle = async (now: FeatureStatus[]) => {
       list = now;
@@ -101,18 +101,20 @@ describe('the features in use, as the host says', () => {
     host.dispose();
   });
 
-  it('give the core’s own menu where the layout could not draw itself, not an empty column (0189)', async () => {
-    const nav = defineClientFeature({ id: 'nav', layout: { id: 'side', label: 'Side', navigation: true, mount: () => { throw new Error('cannot draw'); } } });
+  it('give the core’s own menu where the navigation surface could not draw itself, not an empty column (0189)', async () => {
+    const nav = definePage('nav', () => ({
+      contributes: [contribute(SHELL_SURFACES, { id: 'nav.side', label: 'Side', place: { region: 'navigation' }, mount: () => { throw new Error('cannot draw'); } })],
+    }), { navigation: true });
     const api = shallowRef<HostApi>({ features: async () => [status('nav')] } as unknown as HostApi);
     const host = useFeatureHost({
       clients: () => ({ nav }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await host.load();
     await nextTick();
-    expect(host.layout.value?.feature.id).toBe('nav');
+    expect(host.navigation.value?.active.feature.id).toBe('nav');
     expect(host.fallback.value).toBe(false);
-    host.layoutCouldNotDraw('nav:side');
+    host.layoutCouldNotDraw('surface:nav.side');
     expect(host.fallback.value).toBe(true);
     host.dispose();
   });
@@ -126,13 +128,13 @@ describe("a menu of the page's drawn another way (0369, step 4)", () => {
     const api = shallowRef<HostApi>({ features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
     const drawers = { a: () => null as Promise<string | null> | null, b: (): Promise<string | null> | null => { throw new Error('no'); }, c: (): Promise<string | null> | null => Promise.resolve('1') };
     const clients = {
-      a: defineClientFeature({ id: 'a', popupMenus: { draw: () => drawers.a() } }),
-      b: defineClientFeature({ id: 'b', popupMenus: { draw: () => drawers.b() } }),
-      c: defineClientFeature({ id: 'c', popupMenus: { draw: () => drawers.c() } }),
+      a: definePage('a', () => ({ contributes: [contribute(SHELL_PROVIDERS, { popupMenus: { draw: () => drawers.a() } })] })),
+      b: definePage('b', () => ({ contributes: [contribute(SHELL_PROVIDERS, { popupMenus: { draw: () => drawers.b() } })] })),
+      c: definePage('c', () => ({ contributes: [contribute(SHELL_PROVIDERS, { popupMenus: { draw: () => drawers.c() } })] })),
     };
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.waitFor(() => expect(host.features.value.length).toBe(3));
     const menu = { at: { x: 1, y: 2 }, items: [{ id: '0', label: 'Cut' }, { id: '1', label: 'Copy' }] };
@@ -152,13 +154,13 @@ describe('moments a person may feel (0369, step 4)', () => {
     const api = shallowRef<HostApi>({ features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
     const heard: string[] = [];
     const clients = {
-      a: defineClientFeature({ id: 'a', onMoment: (m) => void heard.push(`a ${m}`) }),
-      b: defineClientFeature({ id: 'b', onMoment: () => { throw new Error('no'); } }),
-      c: defineClientFeature({ id: 'c', onMoment: (m) => void heard.push(`c ${m}`) }),
+      a: definePage('a', (ctx) => ({ close: ctx.onMoment((m) => void heard.push(`a ${m}`)) })),
+      b: definePage('b', (ctx) => ({ close: ctx.onMoment(() => { throw new Error('no'); }) })),
+      c: definePage('c', (ctx) => ({ close: ctx.onMoment((m) => void heard.push(`c ${m}`)) })),
     };
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.waitFor(() => expect(host.features.value.length).toBe(3));
     host.moment('menu');

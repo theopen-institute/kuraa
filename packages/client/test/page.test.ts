@@ -3,7 +3,7 @@
 // `close` and every subscription undone as it goes out of use; what writes refused where its manifest's `may` lacks it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, defineClientFeature, definePage, extensionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, extensionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa/feature-kit/client';
 import { useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 
@@ -42,17 +42,17 @@ describe('a page part (definePage)', () => {
         close: () => log.push('closed'),
       };
     });
-    const shelf = defineClientFeature({ id: 'shelf' });
+    const shelf = definePage('shelf', () => ({}));
     const host = useFeatureHost({
       clients: () => ({ shelf, 'acme.page': page }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.waitFor(() => expect(host.features.value.length).toBe(2));
     await nextTick();
     expect(log).toEqual(['started']);
     expect(given!.settings.get()).toEqual({ colour: 'red' });
     expect(heads).toEqual([{ css: '.acme { color: red }', feature: 'acme.page' }]);
-    // Its contribution reaches the point's feature, as a page half's does.
+    // Its contribution reaches the point's feature.
     const shelfCtx = host.features.value.find((f) => f.feature.id === 'shelf')!.ctx;
     expect(shelfCtx.contributions(SHELF).map((c) => `${c.from} ${c.value.name}`)).toEqual(['acme.page Middlemarch']);
 
@@ -95,7 +95,7 @@ describe('a page part (definePage)', () => {
     });
     const host = useFeatureHost({
       clients: () => ({ 'acme.page': page }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, documentShown: () => false, typeOf: () => undefined,
       moveFile: async (from, to) => void done.push(`move ${from} ${to}`),
       deleteFile: async (path) => void done.push(`delete ${path}`),
       newFile: async (folder) => (done.push(`new ${folder}`), `${folder}/a.md`),
@@ -124,7 +124,7 @@ describe('a page part (definePage)', () => {
     });
     const host = useFeatureHost({
       clients: () => ({ 'acme.page': page }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
-      ui: {} as never, window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
     });
     await vi.waitFor(() => expect(given).not.toBeNull());
     expect(typeof given!.service('kuraa.tools').list).toBe('function');

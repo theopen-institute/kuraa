@@ -13,7 +13,8 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.3",
+      "kuraa.page": "5.0",
+      "shell.surfaces": "1.0",
       "platform.notify": "1.0"
     },
     "uses": {
@@ -22,6 +23,6 @@
     "may": ["notify"]
   },
   "peerDependencies": {
-    "@kuraa/feature-kit": "^4.0.0"
+    "@kuraa/feature-kit": "^5.0.0"
   }
 }

@@ -11,7 +11,7 @@ why, is [decision 0196](../../docs/decisions/0196-components-from-elsewhere.md).
 2. In `package.json`, give it your own name, and an id with **your publisher's name** first: `"id": "acme.wordcount"`
    in its `kuraa` manifest, and the same id in `src/host.ts` and `src/client.ts`. Kuraa's own ids are single words;
    a component from elsewhere may not take one.
-3. Replace `workspace:*` with the versions published: `"@kuraa/feature-kit": "^4.0.0"`, and the same for
+3. Replace `workspace:*` with the versions published: `"@kuraa/feature-kit": "^5.0.0"`, and the same for
    `@kuraa/component-test` (not yet published: until it is, build and test inside Kuraa's repository).
 4. `npm install`, then `npm run build` and `npm test`.
 
@@ -43,7 +43,7 @@ part, `kuraa.page` for its page part, each shell's or editor's point it contribu
 the newest whose additions (`@since`) it
 uses, and a host older than that refuses it. `uses` names points it uses where they are there (another component's
 `files.rows`, a device's `platform.save`), `provides` its own, `may` what it may do (`workspace.edit`). Its
-`peerDependencies` name the kits of its points (`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it only
+`peerDependencies` name the kits of its points (`"@kuraa/feature-kit": "^5.0.0"`), so that npm installs it only
 against a Kuraa of that major. A theme, a style or a language pack is data and names no package.
 
 ## Building
@@ -54,7 +54,7 @@ CodeMirror's core): the host and the page give their own copies, one of each, so
 ProseMirror plugin, a document's nodes, a format's Source view) is the app's own kind. Anything else you use is built
 in, a module of Kuraa's that is not shared too.
 
-The page allows a client half no Web Workers, no frames and no WebAssembly (its Content-Security-Policy: `worker-src
+The page allows a page part no Web Workers, no frames and no WebAssembly (its Content-Security-Policy: `worker-src
 'none'`, `frame-src 'none'`, no `'wasm-unsafe-eval'`), kept for sandboxed kinds of component later (0196): do such work
 in the host half, and ask it through a typed route (`ctx.route(HELLO)`, the route defined once with `defineRoute`
 and a schema, as `src/routes.ts` does).
@@ -110,7 +110,7 @@ What a component should do, so that people can trust it and it keeps working as 
 - **Reach Kuraa only through the contracts** (`@kuraa/feature-kit`, `@kuraa/run-kit`, `@kuraa/editor-kit`,
   `@kuraa/feature-ui`): never Kuraa's own modules, nor the page's or the host's insides. What a contract lacks is
   asked for as an extension point or a service, not reached around.
-- **Say what you use.** A client half lists the host's services it uses (`uses`); it is given only those.
+- **Say what you use.** A page part lists the host's services it uses (`uses`); it is given only those.
 - **Take keys only where they are free.** The app's own, the browser's and other components' come first; one taken
   is given to no one, and said in the console.
 - **Say when you go on the network**, in your description and where it happens. A component that sends a

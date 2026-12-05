@@ -1,7 +1,7 @@
 {
   "name": "@kuraa/feature-kit",
-  "version": "4.1.0",
-  "description": "The contract a Kuraa feature is written against: its host half, its client half, extension points, browser storage, themes and languages.",
+  "version": "5.0.0",
+  "description": "The contract a Kuraa feature is written against: its host part, its page part, extension points, browser storage, themes and languages.",
   "private": true,
   "type": "module",
   "exports": {

@@ -11,7 +11,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { FileIcon } from '@kuraa/kernel';
 import { extensionPoint, type ExtensionPoint } from './extensions.js';
 import type { Json } from './index.js';
-import type { DocumentHeader, DocumentVersion, FeatureClientContext, FeatureState, LayoutContext } from './client.js';
+import type { ConnectionInfo, DocumentHeader, DocumentVersion, FeatureState, SearchField, WorkspaceMenuItem } from './client.js';
 import type { WindowClosing } from './window.js';
 
 /**
@@ -99,7 +99,7 @@ export interface SurfaceFrame {
   hold(on: boolean): void;
   /**
    * The core's navigation, in the navigation region (the workspace, its connection, the core's menus, the views,
-   * putting navigation away; what a layout was given beside its feature's context); null elsewhere.
+   * putting navigation away); null elsewhere.
    */
   readonly navigation: NavigationRegion | null;
 }
@@ -124,8 +124,85 @@ export interface SurfaceDocument {
   shownVersion(): string | null;
 }
 
-/** What the core gives a surface in the navigation region: a layout's context without its feature's own. @since shell.surfaces 1.0 */
-export type NavigationRegion = Omit<LayoutContext, keyof FeatureClientContext>;
+/**
+ * What the core gives a surface in the navigation region (`SurfaceFrame.navigation`): the workspace, its connection, the
+ * core's menus, the search, the views, and putting navigation away. Everything here is the core's: navigation only
+ * places it. @since shell.surfaces 1.0
+ */
+export interface NavigationRegion {
+  /**
+   * The open workspace's name (with none open: what to call the list of
+   * workspaces), and whether there is a menu of workspaces (workspaceMenu) to
+   * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
+   * a host of one folder alone; none while none is open): steady while its name
+   * settles as it opens, or is changed, so what navigation keeps for it (the view
+   * shown, 0176) is kept by this.
+   */
+  workspace(): { name: string; open: boolean; menu: boolean; id?: string };
+  connection(): ConnectionInfo;
+  /** Be told when the workspace, its connection, the views, the surfaces' buttons or navigationHidden() change. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /**
+   * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
+   * drawn below the workspaces and apart from them (0190: the sidebar's views other than the files).
+   */
+  workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
+  /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
+  settings(): void;
+  /**
+   * The sync's trouble (`connection().trouble`, 0377), pressed: the workspace synced again at once, and Settings opened
+   * where the trouble is seen to (its devices, or its online copy).
+   */
+  syncTrouble(): void;
+  /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
+  newMenu(at: HTMLElement): void;
+  /** Whether ＋'s menu is open (for its button's aria-expanded). */
+  newMenuOpen(): boolean;
+  /** A new document, at once (0097: ＋): opened with the cursor in its text, no file until something is written in it. */
+  newDocument(): void;
+  /** The keys for a new document (0156), as key bindings write them: 'Mod-n' in the desktop app (its File menu's), 'Mod-Alt-n' in a browser, which keeps ⌘N for a window. */
+  newDocumentKeys(): string;
+  /**
+   * Where `newDocument` makes it (0378): where the person is, the folder shown or the open file's folder, as a path
+   * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so.
+   */
+  newDocumentIn(): string;
+  /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
+  panelButtons(): { feature: string; id: string; label: string; keys?: string; icon: FileIcon }[];
+  /** One of `panelButtons` pressed: its surface opened, or asked again where it is open. */
+  askPanel(feature: string, id: string): void;
+  /**
+   * The workspace's search (0156), where a feature in use has one: what its
+   * field says while empty, what it finds (a tooltip), and the keys that put
+   * the cursor in it; whether it is drawn while nothing is typed too (`empty`,
+   * 0217). Null: no search to offer.
+   */
+  search(): { placeholder: string; hint?: string; keys?: string; empty?: boolean } | null;
+  /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
+  mountSearch(element: HTMLElement, field: SearchField): () => void;
+  /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
+  onSearchAsked(fn: () => void): () => void;
+  /**
+   * The navigation views that are on, from every feature, each to draw where navigation chooses; `keys`: those
+   * that show it, where it has any it was given (0176).
+   */
+  views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
+  /**
+   * Be told when a view is asked for by its keys (0176), by its key (`feature:view`): navigation shows it, with the
+   * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
+   */
+  onViewAsked(fn: (key: string) => void): () => void;
+  /** Move a file or folder into a folder ('' for the top), as a drop on navigation. */
+  move(path: string, folder: string): void;
+  /** Hide navigation (0168): put away, until it is shown again by its keys, or by the core's quiet button where it was. */
+  hideNavigation(): void;
+  /** Show navigation again, put away. */
+  showNavigation(): void;
+  /** Whether navigation is put away (0168). */
+  navigationHidden(): boolean;
+  /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
+  navigationKeys(): string;
+}
 
 /**
  * What a surface draws, into the element of its frame, and how to stop: told how it closed (`escape`, `away`: the
@@ -133,7 +210,7 @@ export type NavigationRegion = Omit<LayoutContext, keyof FeatureClientContext>;
  * the page and focus is back where the shell gives it. A transient surface is drawn each time it opens; one in a
  * region, while it is in place. @since shell.surfaces 1.0
  */
-export type SurfaceMount = (element: HTMLElement, surface: SurfaceFrame, ctx: FeatureClientContext) => ((how: WindowClosing) => void) | void;
+export type SurfaceMount = (element: HTMLElement, surface: SurfaceFrame) => ((how: WindowClosing) => void) | void;
 
 /** A surface (0417 §2): a contribution to `shell.surfaces`. @since shell.surfaces 1.0 */
 export interface Surface {
@@ -175,11 +252,7 @@ export interface Surface {
    * provided by its feature's manifest.
    */
   offers?: readonly ExtensionPoint[];
-  /**
-   * Drawn into its frame's element, given the frame and its feature's own context (`ctx`, while page halves are
-   * `defineClientFeature`'s, whose contributions are made before any context; feature 5.0's step 4 gives it from
-   * `definePage`'s closure instead).
-   */
+  /** Drawn into its frame's element, given the frame: its feature's context is in `definePage`'s closure. */
   mount: SurfaceMount;
 }
 

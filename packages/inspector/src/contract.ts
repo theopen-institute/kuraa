@@ -4,7 +4,7 @@
 // and details, its words, its bookmarks); and where notes are kept. Types,
 // a token and pure functions: no framework and no state.
 import { extensionPoint } from '@kuraa/feature-kit';
-import type { DocumentHeader, FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { DocumentHeader, SurfaceDocument } from '@kuraa/feature-kit/client';
 import { filesFolderOf } from '@kuraa/kernel';
 
 /**
@@ -18,7 +18,7 @@ export interface InspectorHere {
   /** The open document's header (its front matter), where its format has one and it is ready. */
   header(): DocumentHeader | null;
   /** The open document's live view, while it is ready. */
-  view: FeaturePanelContext['view'];
+  view: SurfaceDocument['view'];
   /** Be told when the open document is edited, or its state changes. Returns how to stop. */
   onDocument(fn: () => void): () => void;
 }

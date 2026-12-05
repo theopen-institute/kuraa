@@ -11,7 +11,7 @@ export { App };
 export type { AppProps };
 export { HostApi, ApiError, type WorkspaceInfo, type TreeFile, type RoomInfo, type CommitInfo } from './api.js';
 export type { EditorContext, FormatEditor } from '@kuraa/editor-kit';
-export type { ClientFeature } from '@kuraa/feature-kit/client';
+export type { Page } from '@kuraa/feature-kit/client';
 export type { MenuBarMenu } from '@kuraa/feature-kit/platform';
 export { webPlatform, webSave, webShare, webOpen } from './webPlatform.js';
 export { webShell, type Shell, type ShellBridge, type ShellConfig, type PlatformBridge, type PersonShell, type PersonInfo, type FolderPurpose, type HeldUpdate, type ReleaseNotes, type UpdateReady } from './shell.js';

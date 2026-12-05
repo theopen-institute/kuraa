@@ -1,7 +1,7 @@
-// The Library's contract (0146): what other components may rely on. Its client half offers the person's reference
-// libraries (0177, `CoreHost.references` until 0298) as a service in the page (`ClientFeature.services`): a feature
-// that says it uses it (`uses: [REFERENCE_SERVICE]`) has it, while the Library is in use, from
-// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`ClientFeature.citing`).
+// The Library's contract (0146): what other components may rely on. Its page part offers the person's reference
+// libraries (0177, `CoreHost.references` until 0298) as a service in the page (`PagePart.services`): a feature that
+// says it uses it (`uses: [REFERENCE_SERVICE]`) has it, while the Library is in use, from
+// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`shell.providers`' `citing`).
 import type { Quotation } from '@kuraa/editor-kit';
 
 /** The person's reference libraries, by name, as a feature asks for them (`ctx.service<ReferenceService>(REFERENCE_SERVICE)`). */

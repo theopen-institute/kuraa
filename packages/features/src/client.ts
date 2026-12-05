@@ -1,7 +1,6 @@
-// The client halves of the features that ship with Kuraa (./index has their host
-// halves), by id, for the shells to pass the client (mountApp's `features`): feature 5.0's page parts (definePage) among
-// them, which the client tells apart (0417 §3).
-import type { ClientFeature } from '@kuraa/feature-kit/client';
+// The page parts (definePage, 0417 §3) of the features that ship with Kuraa (./index has their host parts), by id, for
+// the shells to pass the client (mountApp's `features`).
+import type { Page } from '@kuraa/feature-kit/client';
 import { annotationsPage } from '@kuraa/annotations/client';
 import { commentsPage } from '@kuraa/comments/client';
 import { codingPage } from '@kuraa/coding/client';
@@ -39,7 +38,7 @@ import { themeEditorClient } from '@kuraa/theme-editor/client';
 import { readAloudClient } from '@kuraa/read-aloud/client';
 import { coverPage } from '@kuraa/cover/client';
 
-export const standardFeatureClients: Record<string, ClientFeature> = {
+export const standardFeatureClients: Record<string, Page> = {
   sidebar: sidebarClient,
   files: filesClient,
   compile: compilePage,

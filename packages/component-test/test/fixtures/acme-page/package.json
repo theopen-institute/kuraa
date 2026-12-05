@@ -10,12 +10,10 @@
     "brings": {
       "features": ["acme.page"]
     },
-    "requires": {
-      "kuraa.feature": "4.0"
-    },
+    "requires": {},
     "may": ["workspace.move"]
   },
   "peerDependencies": {
-    "@kuraa/feature-kit": "^4.0.0"
+    "@kuraa/feature-kit": "^5.0.0"
   }
 }

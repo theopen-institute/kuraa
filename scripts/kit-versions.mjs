@@ -28,7 +28,7 @@ export const KITS = [
   { name: '@kuraa/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
 ];
 
-/** A table of points as its source writes it (`'kuraa.feature': '4.18',` in `export const POINTS = Object.freeze({ … })`). */
+/** A table of points as its source writes it (`'kuraa.page': '5.1',` in `export const POINTS = Object.freeze({ … })`). */
 export function parsePoints(source) {
   const block = /export const POINTS = Object\.freeze\(\{([\s\S]*?)\}\s*as const/.exec(source)?.[1];
   if (!block) return null;

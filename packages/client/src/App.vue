@@ -3,7 +3,7 @@
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type DocumentVersion, type FeaturePanel as FeaturePanelSpec, type OpenIn } from '@kuraa/feature-kit/client';
+import { type DocumentVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -71,7 +71,8 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
-import { providersFor } from './shellPoints.js';
+import { providersFor } from './pointsInUse.js';
+import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
 import { chooseImages } from './chooseImages.js';
@@ -255,7 +256,6 @@ const fh = useFeatureHost({
   ready,
   person,
   notify,
-  ui: { askText, askConfirm, notify },
   window: windowPrimitives,
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
   commandList: () => commandList(),
@@ -361,7 +361,6 @@ const { pageAlone } = usePageAlone({
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
   drawn: () => !!layoutMount.value,
-  narrow: () => navNarrow.value,
   focusPage: () => editor.value?.view?.focus(),
 });
 // The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
@@ -404,11 +403,6 @@ const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
   workspaceMenu: (at, more) => openWorkspaceMenu(at, more),
-  // A menu of the layout's own (0232: the sidebar's views, under the name of the one shown).
-  menu: (at, items) => {
-    const box = at.getBoundingClientRect();
-    coreMenu.value = { x: box.left, y: box.bottom + 4, items: items.map((m): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}) })) };
-  },
   // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
   settings: () => openSettings('you'),
   syncTrouble: () => showTrouble(),
@@ -477,7 +471,7 @@ const navApp: NavigationApp = {
   shownFiles: () => shownFolderView.value?.paths ?? null,
 };
 // Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
-const { viewItems, navNarrow, navForm, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
+const { viewItems, navForm, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
 // A phone's width (0294): navigation's narrow form (0417 §2), a drawer (or one the window's whole width), or none at all,
 // the core's menu at the upper left standing in. The drawer goes once what the active pane shows is something else (a
 // file opened from it, a folder's view, a new document); a folder opened or closed in its tree is not that.
@@ -1019,7 +1013,7 @@ const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
  * The file a panel is about: the open document; a file shown as it is, for a panel that says `shown` (0214); the
  * document while a version of it is shown in its place, for one that says `versions` (0317: History).
  */
-function panelPath(panel: FeaturePanelSpec): string | null {
+function panelPath(panel: SurfacePanel): string | null {
   if (!path.value) return null;
   if (type.value) return !viewing.value || panel.versions ? path.value : null;
   return panel.shown && shownAt(path.value) ? path.value : null;
@@ -1290,7 +1284,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount && (navNarrow === null || navDrawer), 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null && !navDrawer, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
+      :class="['panes', { 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
@@ -1310,7 +1304,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <button
-        v-if="layoutMount && !navAway && navHidden && (navNarrow === null || navDrawer)"
+        v-if="layoutMount && !navAway && navHidden"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"

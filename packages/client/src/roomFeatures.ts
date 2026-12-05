@@ -4,7 +4,7 @@
 // the document closes, one that fails never keeping the others from it.
 import type { DocumentType } from '@kuraa/kernel';
 import { sourceMapOf } from '@kuraa/kernel';
-import type { FeatureEditor, FeatureState } from '@kuraa/feature-kit/client';
+import type { FeatureState } from '@kuraa/feature-kit/client';
 import { EDITOR_PLUGINS, type EditorParts } from '@kuraa/editor/contract';
 import type { FormatCommands } from '@kuraa/editor-kit';
 import type { RoomConnection } from '@kuraa/session/client';
@@ -37,10 +37,9 @@ export interface RoomFeaturesContext {
 
 /**
  * What a contribution does in this document, by its feature's id, with the feature's state in the room (null where the
- * room keeps none for it). A feature 4 page half's is its FeatureEditor, whose `over` (deprecated for the over-editor
- * layer) the editor still reads.
+ * room keeps none for it).
  */
-export type RoomFeatureEditor = { id: string; editor: EditorParts & Pick<FeatureEditor, 'over'>; state: FeatureState | null };
+export type RoomFeatureEditor = { id: string; editor: EditorParts; state: FeatureState | null };
 
 export function openRoomFeatures(ctx: RoomFeaturesContext) {
   const { conn, type, path, api } = ctx;

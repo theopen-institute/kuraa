@@ -1,0 +1,140 @@
+# 0415 · Documents imported from another workspace
+
+> Extends [0182](0182-links-between-documents.md) (links between documents) to documents of other workspaces, and
+> [0191](0191-outside-data-viewed-copied-or-linked.md)'s banner over a linked document to them. Builds on
+> [0393](0393-move-to-another-workspace.md) (the hub's other workspaces).
+
+**Status: accepted; step 1 built.**
+
+The owner:
+
+> "I would like to have the ability to create links BETWEEN workspaces. This should work differently than internal
+> links, due to the fact that only some members may have access to that external workspace. When a link to an
+> external [workspace] is made, the external document should be added to the active workspace, stored in a imports
+> folder in .kuraa. Use a naming scheme that will prevent clashes. The import should be fixed to a particular commit.
+> Don't update it with changes from the external workspace automatically. Someone who has proper access to both
+> workspaces may update the linked file, but this is a manual process. Annotations made in the linked document are
+> sent back to the original in the external workspace."
+
+Asked whether copying the document shares it with people who cannot read the other workspace:
+
+> "The reality is that only people who can already read the external repo have the ability to share something, and
+> if they share something it becomes part of the new repo permanently. This is by design and consistent with real
+> life. If I email a document to everyone, they have it, and I can't take that back. It should be possible to share
+> with a specific audience, just like any other document, but by default it's available to everyone."
+
+## What is decided
+
+### A link to another workspace's document is a link to a copy of it here
+
+Linking to a document of another workspace **imports** it: a copy of the document as it was at one commit of that
+workspace is added to this one, and the link is to the copy. Everyone in this workspace can then follow the link and
+read the document, whether or not they can read the other workspace. Whoever imports it is sharing it, as sending it
+by email would: what was imported stays, even if the other workspace later restricts or deletes the document there.
+
+- **Who may import:** anyone who holds both workspaces on the device they are using, can read the document there
+  (they hold it), and may add files here.
+- **Pinned.** The copy is the document as the other workspace last committed it (an open room there is committed
+  first, so what was typed a moment ago is in it). Nothing changes it after that on its own. Updating it to a later
+  commit is a person's act (step 2).
+- **Read only here.** It is the other workspace's text: here it is shown, with its own comments (step 3), not
+  edited. A banner above it says where it is from and as of when.
+- **Its audience.** An import is a file like any other: it is read by everyone in the workspace, until an admin
+  gives it a narrower audience with **Permissions…** (0069), as for any document.
+- **The word.** *Imported*, not *linked*: a link in 0191's sense is kept in step by Kuraa; an import is not.
+
+### Where it is kept, and how it is named
+
+```
+.kuraa/imports/<workspace key>/<document id>.<extension>
+.kuraa/imports/<workspace key>/<document id>.<extension>.files/…   its own files (0109), as they were
+```
+
+- **The workspace key** is the other workspace's own ID (0066, `kuraa.workspace`, the same on all its devices); for a
+  workspace that has none (never shared), `root-` and the first 16 characters of its first commit. Two workspaces
+  never share a key, so two documents with the same id in two workspaces never share a path here.
+- **The document id** is its `kuraa-document-id` (0182). A document there that has none is given one there first, in a
+  commit of its own, as a link inside a workspace gives one, where the person may change it there; where they may not,
+  it is not imported, and they are told why.
+- **The extension** is the document's own (`.md`, `.Rmd`, `.qmd`), so it opens as the type it is.
+- One import per document: linking to it again, from any document here, links to the import there is.
+
+### What its header says
+
+The copy keeps the document's header, its id among it, and adds:
+
+```yaml
+kuraa-imported-from: 3f9c…          # the workspace key
+kuraa-imported-workspace: Fieldwork # its name then, for people
+kuraa-imported-path: notes/p01.md   # where it was in it
+kuraa-imported-commit: 8e41…        # the commit it was taken at
+kuraa-imported-at: 2026-12-05T14:03:00Z  # that commit's time
+kuraa-imported-by: Ana Lima
+kuraa-imported-by-id: EAbc…
+```
+
+### The link
+
+A link to an import is written as any link to a document is: `[words](doc:k7f3q2)` or `[doc:k7f3q2](doc:k7f3q2)`.
+It names the document by the id it carries, which the import keeps, so the link is the same Markdown everywhere,
+compiles, previews and shows in *Linked from* as any other. Where a document of this workspace carries the same id
+(it was moved or copied here once), a link goes to that one, not to the import.
+
+### Making one
+
+**Link to document…** (0182) offers, where the device holds other workspaces, a chooser above its field: *This
+workspace*, then each other workspace by name. Another chosen, its documents are listed and found by title as this
+one's are; the one chosen is imported (or the import there is used), and the link made to it. `[[` lists the imports
+there are, as it lists the workspace's documents.
+
+### The banner
+
+Above an import, the banner of 0191 (0236): *Imported from Fieldwork*, the document's place there on hovering, *Read
+only here*, who imported it where it was someone else, and *As of 5 Dec 2026*. It offers no **Unlink** (there is
+nothing kept in step to stop).
+
+## Steps
+
+1. **Import and link, on one device** (*built*): `POST /hub/api/import`, the copy and its header, the chooser's other
+   workspaces, the banner, read only. Contracts: feature 4.19 (`FeatureClientContext.elsewhere`, the banner's `pinned`
+   state).
+2. **Update by hand**: where this device holds the other workspace and it has a later commit of the document, the
+   banner says so to someone who may change the import, with **Update**: the copy taken again, at that commit, in
+   one commit here. Comments on it found again in the new text, as after any edit (0082).
+3. **Comments sent back**: a comment made on an import is also written into the other workspace, beside the
+   document there, by the commenter's own Kuraa (in a shared workspace a person's own file is theirs alone to write,
+   0082), where they may comment there. Each keeps its id and names the commit it was made against, so it is found
+   again there in the text as it is now, and never twice. Comments of people who cannot reach the other workspace
+   stay here, and the comment box says so. Codings stay here: their codes are this workspace's codebook's.
+4. **From a workspace not on this device**: imported through another device of yours, or a server, that holds it.
+5. **Other kinds**: files with no header (a PDF, an image), whose source is kept beside them; and a list of the
+   workspace's imports in Workspace settings.
+
+## Not done, and why
+
+- **Showing it only to those who can read the other workspace.** The owner's choice: whoever imports it shares it;
+  an admin can narrow who reads it here.
+- **Keeping it in step on its own.** The owner's choice: an import is pinned, and updated by hand.
+- **Links between workspaces that point there** (`doc:<workspace>/<id>`): they would lead nowhere for everyone who
+  cannot read the other workspace, and would not compile.
+
+## As built (step 1)
+
+- `packages/host/src/imports.ts`: `importDocument(from, path, to, o)` (the workspace key, the copy at the commit, its
+  own files, the header, `createFiles` as it is, byte for byte); `workspaceKey`. `Host.commitOpenRoom(path)` commits a
+  document's open room first. The hub's `POST /hub/api/import { from, path, to, by }` (`Hub.importAcross`): the
+  import's path and id, and whether it was there already.
+- `@kuraa/kernel` `imported.ts`: the header's field names and `importOf` (an import's fields, read).
+- `@kuraa/links`: the chooser's other workspaces (`ctx.elsewhere`); its host half's `outsideLinks` gives each import's
+  banner (`state: 'pinned'`), from the headers it reads for ids; an id carried by a document here and by an import goes
+  to the document here. `[[` and the chooser show an import as *Imported*, not by its path in `.kuraa/imports`.
+- The page: `HubApi.importAcross`; `elsewhere` from App.vue (the hub's other workspaces, open) to the features'
+  context; the banner's *As of …* and no **Unlink** for a pinned link.
+
+Tried in the app (`pnpm dev`, two workspaces): a document of the other chosen in Link to document…, imported and
+committed, the link showing its title, opened read only under its banner, offered again by `[[`. Not tried: Permissions…
+on an import in a shared workspace.
+
+Tested: `packages/host/test/imports.test.ts` (a document with its own files imported at its commit, its header, its
+id kept; imported again, the same; a document without an id given one there; a link and a folder refused),
+`packages/links/test/imports.test.ts` (an import's banner, the lookup preferring the workspace's own document).

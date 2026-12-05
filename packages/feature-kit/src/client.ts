@@ -395,6 +395,19 @@ export interface NavigationView {
   newItems?(ctx: NavigationContext): FeatureMenuEntry[];
 }
 
+/** Other workspaces this device holds, as a link may import a document of theirs (0415). @since 4.19 */
+export interface Elsewhere {
+  /** Each other workspace open here, by the hub's id, with its name. */
+  workspaces: { id: string; name: string }[];
+  /** A workspace's files, as its file tree has them: documents with their titles. */
+  documents(workspace: string): Promise<NavigationFile[]>;
+  /**
+   * A document of a workspace imported into the open one (0415): a copy as it was at its last commit there, read only
+   * here, which a link names by its id (`doc:<id>`). One imported before is used again (`already`).
+   */
+  import(workspace: string, path: string): Promise<{ path: string; id: string; already: boolean }>;
+}
+
 /** What the client gives a navigation view. */
 export interface NavigationContext extends FeatureClientContext {
   /** The open workspace's name. */
@@ -611,6 +624,12 @@ export interface FeatureClientContext {
   files(): NavigationFile[];
   /** Be told when the files may have changed (0157). Returns how to stop. */
   onFilesChange?(fn: () => void): () => void;
+  /**
+   * The other workspaces this device holds, open (0415): their documents, and one of them imported into the open
+   * workspace for a link to it. Null where there are none (a host of one folder, another's page). Asked anew each time:
+   * workspaces come and go. @since 4.19
+   */
+  elsewhere?(): Elsewhere | null;
   /**
    * Be told when the person's credentials change (0298: a key, a pairing, a token added or removed in Settings), or
    * what is kept with them (a library switched on, a device's pages written). Returns how to stop.

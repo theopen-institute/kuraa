@@ -830,8 +830,10 @@ export const S = {
   outsideLink: {
     /** What it is linked to, as its feature says (0329); from a feature written before it, the source's name alone. */
     to: (label: string | undefined, source: string) => label || `Linked to ${source}`,
-    about: (about: string | undefined, source: string, both: boolean) => {
+    about: (about: string | undefined, source: string, both: boolean, pinned = false) => {
       const which = about || `Linked to ${source}`;
+      // Imported from another workspace (0415): a copy as it was then, read only here.
+      if (pinned) return `${which}. Read only here.`;
       const way = both
         ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
         : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;
@@ -847,6 +849,10 @@ export const S = {
     },
     inStepTitle: (at: string) => `Last in step: ${dateTime(at)}`,
     waiting: 'Not in step yet',
+    /** A copy as its source was at a time (0415: imported from another workspace). */
+    asOf: (at: string) => `As of ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}`,
+    asOfTitle: (at: string) => `Taken as it was at ${dateTime(at)}`,
+    importedBy: (name: string) => `Imported by ${name}`,
     takeOver: 'Keep in step here',
     unlink: 'Unlink…',
     unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,

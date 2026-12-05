@@ -14,7 +14,8 @@
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
-import { WORKSPACE_INDEX_SERVICE, defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
+import { WORKSPACE_INDEX_SERVICE, defineFeature, type FeatureContext, type FeatureResponse, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
+import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa/kernel';
 import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';
@@ -44,15 +45,38 @@ async function carriedBy(ctx: FeatureContext, path: string, text?: string): Prom
   return id === null ? null : { id, title: type.title?.read(t!) ?? null };
 }
 
-/** A document as a link may go to it: what its header carries (its id, its title) and its headings, read from its text as it is now. */
-async function readDoc(ctx: FeatureContext, path: string, text?: string): Promise<{ carried: Carried | null; headings: Heading[] | null }> {
+/** A document as a link may go to it: what its header carries (its id, its title), its headings, read from its text as it is now, and where it was imported from (0415). */
+async function readDoc(ctx: FeatureContext, path: string, text?: string): Promise<{ carried: Carried | null; headings: Heading[] | null; imported?: Imported | null }> {
   const type = ctx.typeOf(path);
   if (!type?.header || ctx.belongsTo(path) !== null) return { carried: null, headings: null };
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
-  const id = t === null ? null : idInHeader(type.header.read(t));
+  const fields = t === null ? null : type.header.read(t);
+  const id = idInHeader(fields);
   if (t === null || id === null) return { carried: null, headings: null };
-  return { carried: { id, title: type.title?.read(t) ?? null }, headings: headingsOf(type.parse(t).doc, t) };
+  const imported = isImportPath(path) ? importOf(fields) : null;
+  return { carried: { id, title: type.title?.read(t) ?? null }, headings: headingsOf(type.parse(t).doc, t), imported };
 }
+
+/** The banner over a document imported from another workspace (0415): where from, read only, as of when, who imported it. */
+export function importView(path: string, i: Imported, me: string | null): OutsideLinkView {
+  const workspace = i.workspace ?? S.anotherWorkspace;
+  return {
+    path,
+    field: IMPORTED_FROM,
+    source: workspace,
+    label: S.importedFrom(workspace),
+    about: S.importedAbout(workspace, i.path),
+    name: null,
+    both: false,
+    by: i.by ? { name: i.by.name, you: !!me && i.by.id === me } : null,
+    keptHere: false,
+    state: 'pinned',
+    ...(i.at ? { at: i.at } : {}),
+  };
+}
+
+/** Which of several documents carrying one id a link goes to: the workspace's own before an import (0415), else the first by path. */
+export const firstOwn = (paths: string[]): string => paths.find((p) => !isImportPath(p)) ?? paths[0]!;
 
 /** The ids `doc:` links name in a text, and the headings after them (and anything else written as one: only links are resolved by what is found). */
 const DOC_IDS = /\bdoc:([A-Za-z0-9][A-Za-z0-9_-]{0,63})(?:#([^\s#<>()[\]"'`\\]{1,200}))?/g;
@@ -93,12 +117,14 @@ export const linksFeature = defineFeature({
   files: () => [PROJECT_BOOKMARKS],
   open(ctx) {
     const ids = new DocumentIds();
+    /** Documents imported from other workspaces (0415), by path: where each is from, for its banner. */
+    const imports = new Map<string, Imported>();
     /** Linked documents' headings, and what they were renamed from, as this device saw them (the aliases kept on it). */
     let book = new HeadingBook();
     const loaded = ctx.store.get('aliases').then((saved) => void (book = new HeadingBook(saved)), () => undefined);
     /** Where each id is, each such document's title, headings and what they were renamed from. */
     const lookup = (): IdLookup => {
-      const l = ids.lookup();
+      const l = ids.lookup(firstOwn);
       const headings: NonNullable<IdLookup['headings']> = {};
       const aliases: NonNullable<IdLookup['aliases']> = {};
       for (const p of new Set(Object.values(l.ids))) {
@@ -110,8 +136,10 @@ export const linksFeature = defineFeature({
       return { ...l, headings, aliases };
     };
     /** A document as read now: its id and title, and its headings (any reworded kept as aliases, on this device). */
-    const note = (path: string, r: { carried: Carried | null; headings: Heading[] | null }) => {
+    const note = (path: string, r: { carried: Carried | null; headings: Heading[] | null; imported?: Imported | null }) => {
       ids.set(path, r.carried);
+      if (r.imported) imports.set(path, r.imported);
+      else imports.delete(path);
       if (book.note(path, r.carried ? r.headings : null)) void ctx.store.set('aliases', book.saved()).catch(() => undefined);
     };
     let sent = '';
@@ -132,6 +160,7 @@ export const linksFeature = defineFeature({
     const readAll = () => then(async () => {
       await loaded;
       ids.clear();
+      imports.clear();
       book.clear();
       for (const path of await ctx.list()) note(path, await readDoc(ctx, path));
     });
@@ -209,11 +238,19 @@ export const linksFeature = defineFeature({
       ctx.on('merge', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
       ctx.on('rename', ({ from, to, folder }) => then(async () => {
         ids.move(from, to, folder);
+        for (const [p, i] of [...imports]) {
+          if (p !== from && !(folder && p.startsWith(`${from}/`))) continue;
+          imports.delete(p);
+          // Moved out of the imports folder: a document of the workspace's own from then.
+          const now = p === from ? to : `${to}${p.slice(from.length)}`;
+          if (isImportPath(now)) imports.set(now, i);
+        }
         book.move(from, to, folder);
         void ctx.store.set('aliases', book.saved()).catch(() => undefined);
       })),
       ctx.on('delete', ({ path, folder }) => then(async () => {
         ids.remove(path, folder);
+        for (const p of [...imports.keys()]) if (p === path || (folder && p.startsWith(`${path}/`))) imports.delete(p);
         book.remove(path, folder);
         void ctx.store.set('aliases', book.saved()).catch(() => undefined);
       })),
@@ -221,6 +258,16 @@ export const linksFeature = defineFeature({
     ];
 
     return {
+      // Documents imported from other workspaces (0415): each one's banner. Nothing kept in step, nothing to unlink.
+      outsideLinks: {
+        statuses: async () => {
+          await ready;
+          await queue;
+          return [...imports].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, i]) => importView(path, i, ctx.me()));
+        },
+        sync: async () => undefined,
+        unlink: async () => false,
+      },
       // A document made here is given its id as it is made (0182), in its first version: no change of anyone else's
       // later. One that comes with an id of its own keeps it, unless a document here has it already (a copy).
       newDocument(path, text) {

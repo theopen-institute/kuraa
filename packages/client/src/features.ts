@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, POINTS, browserStorage, contributionsTo, serves, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, POINTS, browserStorage, contributionsTo, serves, versionParts, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
@@ -85,6 +85,8 @@ export interface FeatureApp {
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files(): NavigationFile[];
   onFilesChange(fn: () => void): () => void;
+  /** The device's other workspaces, open (0415): null where there are none. */
+  elsewhere?(): Elsewhere | null;
   openMatch(path: string, target: MatchTarget): void;
   /** The host's own calls, offered to components (0089). */
   host: CoreHost;
@@ -372,6 +374,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     onBudget: (fn) => app.onBudget(fn),
     files: () => app.files(),
     onFilesChange: (fn) => app.onFilesChange(fn),
+    elsewhere: () => app.elsewhere?.() ?? null,
     onCredentialsChange: (fn) => {
       window.addEventListener(CREDENTIALS_CHANGED, fn);
       return () => window.removeEventListener(CREDENTIALS_CHANGED, fn);

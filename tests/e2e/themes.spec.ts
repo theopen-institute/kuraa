@@ -93,7 +93,7 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
   }
 });
 
-test('a theme made in the theme editor (0212): the app shown in it as it goes, kept only once readable, changed, saved as a file', async ({ page }) => {
+test('a theme made in the theme editor (0212, 0405): the app shown in it as it goes, saved as it changes once readable, undone, reverted, saved as a file', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -108,6 +108,9 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     await expect(editor).toBeVisible();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Theme editor');
     await expect(page.getByTestId('settings-theme')).toBeHidden();
+    // Nothing kept until something is changed.
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Your changes are saved as you make them, as one of your themes in this browser.');
+    await expect(editor.getByTestId('theme-editor-undo')).toBeDisabled();
     await editor.getByTestId('theme-editor-name').fill('Plum');
 
     // A colour typed: the app shown in it at once; half a colour is not taken.
@@ -117,6 +120,7 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     await expect(accent).toHaveAttribute('aria-invalid', 'true');
     await accent.fill('#7a1f5c');
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
 
     // Dark, edited while the system is light: the app shown in dark meanwhile.
     await editor.getByTestId('theme-editor-scheme-dark').click();
@@ -124,10 +128,10 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     expect(await token(page, '--accent')).toBe('#7cc4ad');
     const muted = editor.getByTestId('theme-editor-hex-muted');
     await muted.fill('#333333');
-    // Too hard to read: said, pair by pair, and not kept until it is not.
+    // Too hard to read: said, pair by pair, and not saved until it is not; what was saved before, kept.
     await expect(editor.getByTestId('theme-editor-unreadable')).toContainText('Quieter text on Background');
-    await expect(editor.getByTestId('theme-editor-save')).toBeDisabled();
-    await expect(editor.getByTestId('theme-editor-problem')).toContainText('its dark "muted" (#333333) is too close to "bg"');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet: its dark "muted" (#333333) is too close to "bg"');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('The version saved last is kept.');
     await editor.getByTestId('theme-editor-reset-muted').click();
     await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
     await expect(muted).toHaveValue('');
@@ -139,8 +143,9 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     await expect(editor.getByTestId('theme-editor-size-doc-text')).toContainText('20 px');
 
 
-    // Saved: one of yours, chosen, shown in the system's scheme; light alone, as dark gives nothing.
-    await editor.getByTestId('theme-editor-save').click();
+    // Saved as it changed: one of yours, chosen, shown in the system's scheme; light alone, as dark gives nothing.
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await editor.getByTestId('theme-editor-done').click();
     await expect(editor).toBeHidden();
     const choice = theme.getByTestId('theme-choice');
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
@@ -148,7 +153,7 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     expect(await token(page, '--bg')).toBe('#fbfaf8');
     expect(await token(page, '--doc-text')).toBe('calc(20rem / 16)');
 
-    // Edit…: its own values to start from; left without saving, the page back in the theme chosen.
+    // Edit…: its own values to start from; reverted, the theme as it was opened.
     await theme.getByTestId('theme-edit').click();
     await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Plum');
     await expect(accent).toHaveValue('#7a1f5c');
@@ -171,9 +176,23 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     await expect.poll(probe).toEqual({ text: '15px', corner: '0px', padding: '10px' });
     await expect(editor.getByTestId('theme-editor-size-radius')).toContainText('square');
     await expect(editor.getByTestId('theme-editor-size-ui-text')).toContainText('125%');
-    await editor.getByTestId('theme-editor-cancel').click();
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await editor.getByTestId('theme-editor-revert').click();
+    await expect(accent).toHaveValue('#7a1f5c');
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
-    // Left without saving: every size as the theme chosen has it.
+    await expect.poll(probe).toEqual({ text: '12px', corner: '6px', padding: '8px' });
+    await expect(editor.getByTestId('theme-editor-revert')).toBeDisabled();
+    // Revert undone with ⌘Z (the focus on a button in the editor): the changes back; and redone.
+    await editor.getByTestId('theme-editor-undo').focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(accent).toHaveValue('#225588');
+    await expect.poll(probe).toEqual({ text: '15px', corner: '0px', padding: '10px' });
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(accent).toHaveValue('#7a1f5c');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await editor.getByTestId('theme-editor-done').click();
+    // Left: the theme as saved, every size as it has them.
+    await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
     await expect.poll(probe).toEqual({ text: '12px', corner: '6px', padding: '8px' });
 
     // Saved as a file: what Add a theme from a file… takes.
@@ -185,20 +204,28 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'))) as unknown;
     expect(saved).toEqual({ label: 'Plum', light: { accent: '#7a1f5c' }, sizes: { 'doc-text': 20 } });
 
-    // Changed and saved: the same theme of yours, not a second.
+    // Changed and Settings closed at once, before it could settle: saved still, the same theme of yours, not a second.
     await accent.fill('#225588');
-    await editor.getByTestId('theme-editor-save').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-window')).toHaveCount(0);
+    await expect.poll(() => token(page, '--accent')).toBe('#225588');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(1);
-    await expect.poll(() => token(page, '--accent')).toBe('#225588');
 
-    // A host's theme is not yours to change: Edit a copy… keeps a copy of your own.
+    // A host's theme is not yours to change: Edit a copy… keeps a copy of your own, once something is changed.
     await choice.selectOption({ label: 'Sepia' });
     await theme.getByTestId('theme-edit-copy').click();
     await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Sepia (copy)');
     await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
-    await editor.getByTestId('theme-editor-save').click();
+    await editor.getByTestId('theme-editor-hex-accent').fill('#8a4b12');
+    await editor.getByTestId('theme-editor-done').click();
     await expect(choice.locator('option:checked')).toHaveText('Sepia (copy) (yours)');
+    // Opened and left unchanged: nothing more kept.
+    await theme.getByTestId('theme-edit').click();
+    await editor.getByTestId('theme-editor-done').click();
+    await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);
   } finally {
     await hub.close();
   }
@@ -315,8 +342,9 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await title.selectOption('inter');
     await expect(editor.getByTestId('theme-editor-font-title')).toHaveValue("'Kuraa Face Inter', system-ui, -apple-system, 'Segoe UI', sans-serif");
 
-    // Saved: the theme's, kept.
-    await editor.getByTestId('theme-editor-save').click();
+    // Saved as it changed: the theme's, kept.
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await editor.getByTestId('theme-editor-done').click();
     await expect(editor).toBeHidden();
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Source Serif, /);
     expect(unquoted(await token(page, '--font'))).toMatch(/^Kuraa Face Atkinson Next, system-ui/);
@@ -387,8 +415,9 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await expect(editor.getByTestId('theme-editor-problem')).toContainText('may be a document\'s (serif, title, mono) but not the app\'s own (font)');
     await editor.getByTestId('theme-editor-font-font').fill('');
 
-    // Kept, with its font, in this browser: there again as the page opens.
-    await editor.getByTestId('theme-editor-save').click();
+    // Kept as it changed, with its font, in this browser: there again as the page opens.
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await editor.getByTestId('theme-editor-done').click();
     await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
@@ -405,7 +434,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     expect(file.suggestedFilename()).toBe('blackletter.zip');
     const zipPath = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-zip-')), 'blackletter.zip');
     await file.saveAs(zipPath);
-    await editor.getByTestId('theme-editor-cancel').click();
+    await editor.getByTestId('theme-editor-done').click();
 
     // Removed, its font with it; added again from the .zip.
     await theme.getByTestId('theme-remove').click();
@@ -441,7 +470,8 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await chooseFiles(editor.getByTestId('theme-editor-add-font-serif'), TTF);
     await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBeGreaterThan(0);
-    await editor.getByTestId('theme-editor-save').click();
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await editor.getByTestId('theme-editor-done').click();
     await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
 
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, /);
@@ -501,7 +531,9 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     await page.getByTestId('theme-new').click();
     await page.getByTestId('theme-editor-range-doc-leading').fill('2');
     await expect.poll(() => token(page, '--doc-leading')).toBe('2');
-    await page.getByTestId('theme-editor-cancel').click();
+    // Reverted: the style's again.
+    await page.getByTestId('theme-editor-revert').click();
+    await page.getByTestId('theme-editor-done').click();
     await expect.poll(() => token(page, '--doc-leading')).toBe('1.35');
 
     // Kept in this browser: there at once as the page opens.

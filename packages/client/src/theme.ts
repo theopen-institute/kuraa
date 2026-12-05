@@ -69,9 +69,10 @@ function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
 /**
  * A theme kept as one of this person's own, with the fonts it brings (in its `fontFiles`' order): replacing the one of
  * theirs it was made from, if given and still there, else added; checked first. Chosen, as what was just made or added
- * is what they want to see.
+ * is what they want to see. `fontsKept`: the fonts are those `replacing` has kept already, not written again (the theme
+ * editor saves as it changes, 0405, mostly what is not its fonts).
  */
-export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = []): Promise<NamedTheme | Refused> {
+export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = [], fontsKept = false): Promise<NamedTheme | Refused> {
   const problem = themeProblem(theme) ?? fontsProblem(theme, fonts);
   if (problem) return { problem };
   const own = ownThemes();
@@ -82,7 +83,7 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
     id = `own-${n}`;
   }
   try {
-    if (!(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
+    if (!(fontsKept && id === replacing) && !(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
   } catch (e) {
     return { problem: `the fonts it brings could not be kept: ${(e as Error).message}` };
   }

@@ -7,9 +7,13 @@
     "id": "devices",
     "label": "Devices",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.13"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["devices"]
+    },
+    "requires": {
+      "kuraa.feature": "4.13"
     }
   },
   "exports": {

@@ -1,0 +1,18 @@
+{
+  "name": "@kuraa/fixture-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "fixture-tools",
+    "host": "./index.mjs",
+    "brings": {
+      "tools": ["fakepdf"],
+      "environments": ["toolbox"],
+      "engines": ["typeset"]
+    },
+    "requires": {
+      "kuraa.run.code": "1.0"
+    }
+  }
+}

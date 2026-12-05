@@ -6,9 +6,12 @@
   "kuraa": {
     "id": "references-zotero",
     "host": "./src/index.ts",
-    "contracts": {
-      "run": "4.0",
-      "run.references": "1.0"
+    "runtimes": ["node"],
+    "brings": {
+      "references": ["zotero"]
+    },
+    "requires": {
+      "kuraa.run.references": "1.0"
     }
   },
   "exports": {

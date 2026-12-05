@@ -1,5 +1,11 @@
 {
   "name": "@acme/kuraa-fraktur",
   "version": "1.0.0",
-  "kuraa": { "id": "acme.fraktur", "theme": "./theme.json", "contracts": { "theme": "1.2" } }
+  "kuraa": {
+    "id": "acme.fraktur",
+    "theme": "./theme.json",
+    "requires": {
+      "kuraa.theme": "1.2"
+    }
+  }
 }

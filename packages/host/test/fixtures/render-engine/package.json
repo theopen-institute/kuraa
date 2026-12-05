@@ -1,0 +1,16 @@
+{
+  "name": "@kuraa/fixture-render-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "fixture-render-engine",
+    "host": "./index.mjs",
+    "brings": {
+      "engines": ["paper"]
+    },
+    "requires": {
+      "kuraa.run.code": "1.0"
+    }
+  }
+}

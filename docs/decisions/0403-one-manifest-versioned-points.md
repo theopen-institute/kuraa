@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: decided by the owner (2026-12-05). Step 1 built.** The first of the majors the
+**Status: decided by the owner (2026-12-05). Steps 1 and 2 built.** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -194,6 +194,29 @@ repository change with publishing, its own step.
 2. **The manifest.** The schema above (zod, and its JSON Schema), the loader reading `brings` rather than duck
    typing, Settings showing it. Kuraa's 52 manifests rewritten by a script; a manifest of the old shape refused, as
    is a module without one; the fixtures given theirs.
+
+   *Built:* the schema in `packages/host/src/manifest-schema.ts` (zod; its JSON Schema published as before), its
+   checks before any code runs: each kind `brings` names needs its half (`host`, or `page` for `blocks`) and its point
+   required (`kuraa.feature` for features, `kuraa.format` or `kuraa.feature` for formats, a feature's own file types
+   coming with it, `kuraa.run.code` for engines, …; a theme `kuraa.theme`, language packs `kuraa.language`); a module
+   named needs `brings`; `requires` of the core's and the device's points checked by the one rule against the kits'
+   `POINTS`, others left to step 3; `provides` its publisher's (or `platform.…`), never `kuraa.…`; `may` from a known
+   list, `workspace.edit` alone until feature 5.0. The loader (`component-packages.ts`) takes a host half only where it
+   gives everything `brings` says and nothing more, and only under a runtime its `runtimes` names (the host-half
+   loader says which, `setHostHalfLoader(…, 'bare')`; unsaid, Node alone). Settings › Components shows the manifest as
+   written, loaded or not: what it brings, requires, uses, provides and may do, and where it runs. The 52 manifests
+   rewritten by a one-off script that loaded each with the old loader to learn its `brings` (`runtimes` with `bare`
+   for what the phone's host runs: the features, the formats, Markdown rendered, backup); the four platform features
+   say their device services (`requires` `platform.haptics`, `platform.menuBar`, `platform.popupMenus`; `uses`
+   `platform.notify`). A manifest of the old shape (`client`, `contracts`) refused, saying what each is now; a module
+   without a manifest refused; the tests' module fixtures made packages (`fixtures/echo-engine/` and the rest).
+   `checkComponent` reads the points: the kit of each (from the kits' tables) among its `peerDependencies`.
+
+   Where it departs from the table above: `brings` has `formats` for document and shown types alike (one registry, as
+   the host keeps them), `formatServices` for a run component's format services, and no `themes` or `languages` (a
+   theme or language pack is said by its own field, the component's id its id). `style` stays a field of its own until
+   the theme's next major folds it into a theme's `css`; it requires no point.
+
 3. **Declarations out of code.** `uses`, `needs`, `requires`, `provides` and services' names read from the manifest;
    the host gives services, contributions and platform services only as the manifest names them, checking versions
    by the rule above. Removed from the definitions.

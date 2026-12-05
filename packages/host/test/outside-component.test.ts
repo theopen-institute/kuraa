@@ -96,7 +96,7 @@ describe('a component built outside the repository (0196)', () => {
       name: '@kuraa/feature-example',
       version: '1.0.0',
       type: 'module',
-      kuraa: { id: 'marks', host: './dist/host.js', client: './dist/client.js', contracts: { feature: '4.0' } },
+      kuraa: { id: 'marks', host: './dist/host.js', page: './dist/client.js', brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.feature': '4.0' } },
     }));
     // Nothing installed beside it: what it imports by name, the contracts and ProseMirror, are the host's own (step 6).
     const dir = join(work, 'workspace');

@@ -2,5 +2,11 @@
   "name": "@acme/kuraa-squatter",
   "version": "1.0.0",
   "type": "module",
-  "kuraa": { "id": "search", "host": "./host.mjs" }
+  "kuraa": {
+    "id": "search",
+    "host": "./host.mjs",
+    "brings": {
+      "features": ["search"]
+    }
+  }
 }

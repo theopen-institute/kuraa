@@ -1,0 +1,16 @@
+{
+  "name": "@kuraa/fixture-environments",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "fixture-environments",
+    "host": "./index.mjs",
+    "brings": {
+      "environments": ["fake", "bare", "down"]
+    },
+    "requires": {
+      "kuraa.run.code": "1.0"
+    }
+  }
+}

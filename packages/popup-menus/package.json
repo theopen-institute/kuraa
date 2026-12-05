@@ -8,10 +8,14 @@
     "id": "popup-menus",
     "label": "System pop-up menus",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.10",
-      "platform": "1.4"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["popup-menus"]
+    },
+    "requires": {
+      "kuraa.feature": "4.10",
+      "platform.popupMenus": "1.0"
     }
   },
   "exports": {

@@ -21,15 +21,23 @@ A component's manifest says what it is before anything of it runs:
   "id": "acme.wordcount",
   "label": "Word count",
   "host": "./dist/host.js",
-  "client": "./dist/client.js",
-  "contracts": { "feature": "4.0" }
+  "page": "./dist/client.js",
+  "runtimes": ["node", "bare"],
+  "brings": { "features": ["acme.wordcount"] },
+  "requires": { "kuraa.feature": "4.0" }
 }
 ```
 
-`contracts` names each contract it is written for, `major.minor`: the minor is the newest whose additions (`@since`) it
-uses, and a host older than that refuses it. Its `peerDependencies` name the same packages at the same major
-(`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it only against a Kuraa of that major. A theme, a style or a
-language pack is data and names no package.
+`host` and `page` are its two halves. `runtimes` says where its host half runs: `node` (computers and servers), and
+`bare` (phones) where it uses nothing of Node's that Bare lacks; unsaid, Node alone. `brings` names what its code
+brings, by kind (`features`, `formats`, `engines`, `environments`, `tools`, `renderers`, `syncs`, `references`,
+`devices`, `voices`, `formatServices`, `blocks`) and id: a host loads it only where its host half gives all of that and
+nothing more. `requires` names each point it is nothing without, `major.minor` (`kuraa.feature` for a feature,
+`kuraa.format` for a format, `kuraa.run.code` for an engine, …): the minor is the newest whose additions (`@since`) it
+uses, and a host older than that refuses it. `uses` names points it uses where they are there (another component's
+`files.rows`, a device's `platform.save`), `provides` its own, `may` what it may do (`workspace.edit`). Its
+`peerDependencies` name the kits of its points (`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it only
+against a Kuraa of that major. A theme, a style or a language pack is data and names no package.
 
 ## Building
 
@@ -47,7 +55,7 @@ in the host half, and ask it with `request`.
 
 `@kuraa/component-test` gives:
 
-- `checkComponent(dir)`: what is wrong with the built package, before anyone adds it: its manifest, its contracts
+- `checkComponent(dir)`: what is wrong with the built package, before anyone adds it: its manifest, its points
   against its `peerDependencies`, its files, and whether a host can load it.
 - `startTestHost({ components: [dir], files })`: a real Kuraa host on a workspace of its own, with your component
   and nothing else of Kuraa's but its formats. Ask its API as the app does (`host.json('/api/features')`, your

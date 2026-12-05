@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineFeature, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
 import { startHost, type RunningHost } from '../src/index.js';
+import { manifestOf } from './manifest-of.js';
 
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
 
@@ -92,7 +93,7 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     writeFileSync(join(dir, 'refs.json'), '[]\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [provider, user, unsaid], run: { engines: [], components: [] } });
+    running = await startHost({ dir, features: [provider, user, unsaid], manifests: [manifestOf('greeter', { provides: { 'greeter.hello': '1.0' } }), manifestOf('caller', { uses: { 'greeter.hello': '1.0', 'acme.nobody': '1.0', 'core.thing': '1.0' }, may: ['workspace.edit'] }), manifestOf('unsaid')], run: { engines: [], components: [] } });
     running.host.coreServices.set('core.thing', () => ({ core: true }));
   });
   afterEach(async () => {
@@ -104,7 +105,7 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect(await (await feature('greet?name=Ada')).json()).toBe('Hello, Ada');
     expect(ctxOf.caller!.service('core.thing')).toEqual({ core: true });
     expect(ctxOf.caller!.service('acme.nobody')).toBeNull();
-    expect(() => ctxOf.unsaid!.service('greeter.hello')).toThrow(/uses the service greeter\.hello without saying so/);
+    expect(() => ctxOf.unsaid!.service('greeter.hello')).toThrow(/uses the service greeter\.hello without its manifest saying so/);
     // Off, the feature providing it provides nothing.
     await api('/api/features/greeter', { method: 'PATCH', body: JSON.stringify({ on: false, by: ADA }) });
     expect(await (await feature('greet?name=Ada')).json()).toBeNull();
@@ -119,7 +120,7 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect(git('log', '-1', '--format=%s')).toBe('Add to new/more.json');
     // Not .git, and not without saying so.
     expect((await feature('cite', { path: '.git/config', line: 'x' })).status).toBe(403);
-    await expect(ctxOf.unsaid!.edit('refs.json', () => 'x', { message: 'x' })).rejects.toThrow(/uses: \['workspace\.edit'\]/);
+    await expect(ctxOf.unsaid!.edit('refs.json', () => 'x', { message: 'x' })).rejects.toThrow(/"may": \["workspace\.edit"\]/);
   });
 
   it('answer with a file that, opened alone, runs nothing, its type as it says or bytes', async () => {
@@ -152,7 +153,7 @@ describe('the core’s services, as a feature opens', () => {
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const host = await startHost({ dir, managePerson: true, features: [early], run: { engines: [], components: [] } });
+      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.references': '1.0', 'kuraa.devices': '1.0', 'kuraa.linked-documents': '1.0' } })], run: { engines: [], components: [] } });
       await host.close();
       expect(seen).toEqual({ references: true, devices: true, 'linked-documents': true });
     } finally {
@@ -200,9 +201,9 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     try {
       for (const d of dirs) execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: d });
       // Two of the person's own, and one that is not theirs (a host open to others: no part, no route).
-      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.devices': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.devices': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.devices': '1.0' } })], run: { engines: [], components: [] } }));
       const which = async (h: RunningHost) => {
         const r = await fetch(`${h.url}/api/features/theirs/which`, { headers: { authorization: `Bearer ${h.token}` } });
         return r.ok ? ((await r.json()) as { part: string }).part : r.status;
@@ -246,9 +247,9 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const host = await startHost({ dir, managePerson: true, features: [sly], run: { engines: [], components: [] } });
+      const host = await startHost({ dir, managePerson: true, features: [sly], manifests: [manifestOf('sly')], run: { engines: [], components: [] } });
       await host.close();
-      expect(refused).toMatch(/uses the service references without saying so/);
+      expect(refused).toMatch(/uses the service references without its manifest saying so/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

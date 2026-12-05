@@ -32,8 +32,8 @@
 //                                   for a protocol change at once, is the same now
 //
 // Flags only, because they choose what code runs with your rights (0046, 0047):
-//   --component <path or package>...   more components, of any kind: a package with a manifest (0196),
-//                                      or a run component's module; @kuraa/run-components always loads
+//   --component <path or package>...   more components, of any kind: a package with a manifest (0196, 0403);
+//                                      @kuraa/run-components always loads
 //   --without-components               none from elsewhere: neither those named nor the Components folder's (0196)
 //   --component-dev <folder>...        a component you are making: loaded again, every workspace opened again with it,
 //                                      as its build changes (with its build's --watch); one that fails is listed
@@ -50,7 +50,7 @@
 
 import { parseArgs } from 'node:util';
 import { standardRunComponents } from '@kuraa/run-components';
-import { standardFeatures } from '@kuraa/features';
+import { standardFeatures, standardManifests } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import { dirname, join, resolve } from 'node:path';
 import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, type Settings } from './index.js';
@@ -216,6 +216,7 @@ const hub = await startHub({
   // What only flags set: more components, the sandbox, the Podman program, engines named.
   hosts: {
     features: standardFeatures,
+    manifests: standardManifests,
     languages: standardLanguages,
     run: {
       ...(values.engine ? { engines: values.engine } : {}),

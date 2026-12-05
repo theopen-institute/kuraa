@@ -1080,9 +1080,9 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     folderMount: folderMountOf(tab),
     pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
-    // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either); where one pane
-    // is seen at a time, always (0343): how another tab is opened (＋), and the other pane reached.
-    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > (oneAtATime.value ? 0 : 1),
+    // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either), at every width
+    // (0406); where one pane is seen at a time, while there is another pane too, the way to it (0343).
+    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1 || (oneAtATime.value && groupIds.value.length > 1),
   };
 }));
 /** Each pane's body a place to drop a tab or a file (paneDrops.ts), once. */

@@ -11,6 +11,7 @@
 // Nothing here names the page (no DOM type): the same catalog is to be given to the device's own host later (the
 // desktop app's hub, the phone's host, never a server's), over the app's own channel to it (0369, *Decided* 1).
 import type { Json } from './index.js';
+import { POINTS, versionParts } from './points.js';
 
 /** The platform contract's major version: a component names it in its manifest's `contracts` as `"platform": "1.0"`. */
 export const PLATFORM_API_VERSION = 1;
@@ -406,21 +407,21 @@ export interface PlatformServiceInfo {
 }
 
 export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformServiceInfo } = Object.freeze({
-  spelling: { version: 1, sides: ['page'], anyPage: true, label: "the system's spell checker" },
-  speech: { version: 1, sides: ['page'], anyPage: true, label: "the system's voices" },
-  save: { version: 1, sides: ['page'], anyPage: true, label: 'saving files' },
-  share: { version: 1, sides: ['page'], anyPage: true, label: "the system's sharing" },
-  open: { version: 1, sides: ['page'], anyPage: true, label: 'opening in other apps' },
-  menuBar: { version: 1, sides: ['page'], anyPage: true, label: "the app's menu bar" },
-  pick: { version: 1, sides: ['page'], anyPage: true, label: 'choosing files' },
-  popupMenus: { version: 1, sides: ['page'], anyPage: true, label: "the system's menus" },
-  haptics: { version: 1, sides: ['page'], anyPage: true, label: 'touch feedback' },
-  device: { version: 1, sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
-  notify: { version: 1, sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
-  links: { version: 1, sides: ['page'], anyPage: false, label: 'links from other apps' },
-  searchIndex: { version: 1, sides: ['host'], anyPage: false, label: "the system's search" },
-  keyStore: { version: 1, sides: ['host'], anyPage: false, label: "the system's key store" },
-  wake: { version: 1, sides: ['host'], anyPage: false, label: 'waking by push' },
+  spelling: { version: versionParts(POINTS['platform.spelling']).major, sides: ['page'], anyPage: true, label: "the system's spell checker" },
+  speech: { version: versionParts(POINTS['platform.speech']).major, sides: ['page'], anyPage: true, label: "the system's voices" },
+  save: { version: versionParts(POINTS['platform.save']).major, sides: ['page'], anyPage: true, label: 'saving files' },
+  share: { version: versionParts(POINTS['platform.share']).major, sides: ['page'], anyPage: true, label: "the system's sharing" },
+  open: { version: versionParts(POINTS['platform.open']).major, sides: ['page'], anyPage: true, label: 'opening in other apps' },
+  menuBar: { version: versionParts(POINTS['platform.menuBar']).major, sides: ['page'], anyPage: true, label: "the app's menu bar" },
+  pick: { version: versionParts(POINTS['platform.pick']).major, sides: ['page'], anyPage: true, label: 'choosing files' },
+  popupMenus: { version: versionParts(POINTS['platform.popupMenus']).major, sides: ['page'], anyPage: true, label: "the system's menus" },
+  haptics: { version: versionParts(POINTS['platform.haptics']).major, sides: ['page'], anyPage: true, label: 'touch feedback' },
+  device: { version: versionParts(POINTS['platform.device']).major, sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
+  notify: { version: versionParts(POINTS['platform.notify']).major, sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
+  links: { version: versionParts(POINTS['platform.links']).major, sides: ['page'], anyPage: false, label: 'links from other apps' },
+  searchIndex: { version: versionParts(POINTS['platform.searchIndex']).major, sides: ['host'], anyPage: false, label: "the system's search" },
+  keyStore: { version: versionParts(POINTS['platform.keyStore']).major, sides: ['host'], anyPage: false, label: "the system's key store" },
+  wake: { version: versionParts(POINTS['platform.wake']).major, sides: ['host'], anyPage: false, label: 'waking by push' },
 });
 
 /** Of an app's report, the services one side may be given (`PLATFORM_SERVICES`' `sides`): the page's, or the host's. */

@@ -1,20 +1,22 @@
 // Components the host's owner names (--component; decision 0196): every kind, from a package or a folder laid
-// out as one, whose package.json says what it is in a `kuraa` field (its manifest), read before anything of it runs:
+// out as one, whose package.json says what it is in a `kuraa` field (its manifest, 0403), read before anything of it
+// runs:
 //
-//   "kuraa": { "id": "acme.cloud", "host": "./dist/host.js", "client": "./dist/client.js",
-//              "contracts": { "feature": "2.0" } }
+//   "kuraa": { "id": "acme.cloud", "host": "./dist/host.js", "page": "./dist/page.js", "runtimes": ["node", "bare"],
+//              "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.feature": "4.15" } }
 //
 // A component with no code says so: only a `theme` (a JSON file of the page's colours and fonts, step 4) or
 // `languages` (language packs, JSON files of messages: 0269), read as data and checked, never run. It is safe to add;
 // one with a `host` or `client` has the host's rights.
 //
 // Its `host` module's default export is a run component (defineRunComponent), a feature's host half
-// (defineFeature), or a list of them. A component from elsewhere (a package not published as @kuraa/…) has ids
-// with its publisher's word (acme.cloud, acme.backup), the manifest's: Kuraa's own ids, with no dot, are not
-// for it to take. Its `client` half is the page's to load (0196, step 7: served at
-// /components/<id>/<version>/, the page told by /api/component-clients).
+// (defineFeature), a format (defineFormat), or a list of them: each what its manifest's `brings` says, and together
+// all it says, or it is not loaded. A component from elsewhere (a package not published as @kuraa/…) has ids with its
+// publisher's word (acme.cloud, acme.backup), the manifest's: Kuraa's own ids, with no dot, are not for it to take.
+// Its `page` half is the page's to load (0196, step 7: served at /components/<id>/<version>/, the page told by
+// /api/component-clients).
 //
-// A module named without a manifest is taken as before: a run component, its ids as it gives them.
+// A module named without a manifest is no component (0403): one way of being one, not two.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -27,34 +29,15 @@ import type { RunComponent } from '@kuraa/run-kit';
 import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { standardTypes } from '@kuraa/formats';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
-import { loadHostHalf } from './host-halves.js';
-import { manifestProblem } from './manifest-schema.js';
+import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
+import { broughtBy, manifestProblem, manifestSchema, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
 
-/** What a component's package.json says of it (its `kuraa` field). */
-export interface ComponentManifest {
-  /** Its id (FEATURE_ID): 'acme.cloud' from elsewhere, a word for one of Kuraa's own. */
-  id: string;
-  /** Its module for the host, relative to the package. */
-  host?: string;
-  /** Its module for the page, relative to the package. */
-  client?: string;
-  /** Its theme (0196, step 4): a JSON file of the page's colours and fonts, relative to the package. Data, never run. */
-  theme?: string;
-  /**
-   * Its style (0212, step 4): a CSS file, relative to the package. Full access, as code is: it can change anything on
-   * the page. Shown only to those who choose it.
-   */
-  style?: string;
-  /**
-   * Its language packs (0269): JSON files of messages, relative to the package, each a language (`./fr.json`). Data,
-   * never run: shown to those who choose the language, in Settings › You.
-   */
-  languages?: string[];
-  /** The contracts it was written for, as `major.minor`: { feature: '2.0', run: '1.0' }. */
-  contracts?: { [contract: string]: string };
-  /** What people call it (0196, §7), up to 60 characters: Settings shows it, loaded or not. Absent, its package's name. */
-  label?: string;
-}
+/**
+ * What a component's package.json says of it (its `kuraa` field, 0403): its modules (`host`, `page`) and its data
+ * (`theme`; `style`, full access, shown only to those who choose it; `languages`), where its host half runs, what it
+ * brings, the points it requires, uses and provides, and what it may do. manifest-schema.ts says each.
+ */
+export type ComponentManifest = Manifest;
 
 /**
  * A component as Settings shows it (0196, step 8), read from its package without running it: what it says it is,
@@ -75,18 +58,23 @@ export interface ComponentInfo {
   from: 'flag' | 'folder';
   /** Its folder. */
   path: string;
-  /** What it brings, by kind. */
-  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'run' | 'client')[];
+  /** What it brings, by kind, as its manifest says (loaded or not). */
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'run' | 'block' | 'client')[];
+  /** Its manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own. */
+  requires: { [point: string]: string };
+  uses: { [point: string]: string };
+  provides: { [point: string]: string };
+  /** What it may do to the workspace and the world, apart from points. */
+  may: string[];
+  /** Where its host half runs; null where it has none. */
+  runtimes: Runtime[] | null;
   /** Why it is not in use (it could not be loaded, or is not what it says), or null where it is. */
   problem: string | null;
   /** Taken out of the Components folder: in use until the app starts again. */
   removed?: boolean;
 }
 
-/**
- * What components bring the host: run components (a module without a manifest still by its path, for
- * loadRunComponents), and features' host halves, in the order they were named.
- */
+/** What components bring the host: run components and features' host halves, in the order they were named. */
 export interface LoadedComponents {
   run: (RunComponent | string)[];
   features: HostFeature[];
@@ -102,6 +90,8 @@ export interface LoadedComponents {
   formats: FormatType[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
   components: ComponentInfo[];
+  /** The manifests of those loaded (0403), for the host to give each feature what its manifest names. */
+  manifests: Manifest[];
 }
 
 /** A style as the host has it: its CSS, read as the host started. */
@@ -226,6 +216,12 @@ function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
   // A feature's file types are registered with the formats', in one registry, whether it is on or off (features.ts).
   return [['feature', item.id], ...listOf(item.types).flatMap((t): [string, string][] => (isObject(t) && typeof t.id === 'string' ? [['format', t.id]] : []))];
 }
+
+/** A claim's kind (claimsOf) as a manifest's `brings` names it. */
+const BRINGS_OF: { [claim: string]: BringsKind } = {
+  feature: 'features', format: 'formats', engine: 'engines', environment: 'environments', tool: 'tools', sync: 'syncs', renderer: 'renderers',
+  'reference source': 'references', device: 'devices', 'voice source': 'voices', 'format service': 'formatServices',
+};
 
 function claim(ids: LoadedIds, kind: string, id: string, by: string): void {
   let of = ids.get(kind);
@@ -365,6 +361,15 @@ const webAddress = (v: unknown): string | null => {
 function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown> } | null, from: ComponentInfo['from']): ComponentInfo {
   const pkg = found?.pkg ?? {};
   const m = isObject(pkg.kuraa) ? pkg.kuraa : {};
+  // What it says of itself, as far as it says it in the manifest's shape.
+  const said = manifestSchema.safeParse(m);
+  const v: Partial<Manifest> = said.success ? said.data : {};
+  const brings = new Set<ComponentInfo['brings'][number]>();
+  for (const [kind] of broughtBy(v)) brings.add(kind === 'features' ? 'feature' : kind === 'formats' ? 'format' : kind === 'blocks' ? 'block' : 'run');
+  if (v.page) brings.add('client');
+  if (v.theme) brings.add('theme');
+  if (v.style) brings.add('style');
+  if (v.languages) brings.add('language');
   return {
     id: typeof m.id === 'string' ? m.id : null,
     label: text(m.label, 60) ?? text(pkg.name, 100) ?? basename(spec),
@@ -375,12 +380,17 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
     funding: webAddress(Array.isArray(pkg.funding) ? pkg.funding[0] : pkg.funding),
     from,
     path: found?.dir ?? spec,
-    brings: [],
+    brings: [...brings],
+    requires: { ...v.requires },
+    uses: { ...v.uses },
+    provides: { ...v.provides },
+    may: [...(v.may ?? [])],
+    runtimes: v.host ? (v.runtimes ?? ['node']) : null,
     problem: null,
   };
 }
 
-const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], components: [] });
+const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], components: [], manifests: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
 async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
@@ -388,72 +398,82 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
   const name = typeof found.pkg.name === 'string' ? found.pkg.name : null;
   const problem = manifestProblem(manifest, name);
   if (problem) throw new Error(`The component ${entry}: ${problem}.`);
-  const m = manifest as ComponentManifest;
-  const brings = new Set<ComponentInfo['brings'][number]>();
+  const m = manifestSchema.parse(manifest);
+  // Where its host half runs: this runtime among them, or it is not loaded (Node alone where it does not say).
+  if (m.host && !(m.runtimes ?? ['node']).includes(hostHalfRuntime())) {
+    throw new Error(`The component ${entry}: its host half runs under ${(m.runtimes ?? ['node']).join(' and ')} ("runtimes"), and this host runs under ${hostHalfRuntime()}.`);
+  }
   if (m.theme) {
     claimNew(ids, mine, entry, 'theme', m.id, `Two components are the theme "${m.id}" (the second is ${entry}).`);
     into.themes.push({ id: m.id, ...(await themeFile(entry, found.dir, m.theme)) });
-    brings.add('theme');
   }
   if (m.style) {
     claimNew(ids, mine, entry, 'style', m.id, `Two components are the style "${m.id}" (the second is ${entry}).`);
     const description = info.description && info.description.length <= 200 ? info.description : undefined;
     into.styles.push({ id: m.id, label: info.label, ...(description ? { description } : {}), css: await styleFile(entry, found.dir, m.style) });
-    brings.add('style');
   }
   for (const path of m.languages ?? []) {
     const pack = await languageFile(entry, found.dir, path);
     claimNew(ids, mine, entry, 'language', `${m.id} ${pack.locale}`, `The component ${entry} brings two language packs for ${pack.locale}: one component, one pack for each language.`);
     into.languages.push({ id: m.id, pack });
-    brings.add('language');
   }
-  if (m.client) {
-    const file = inPackage(entry, found.dir, 'client', m.client);
-    if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "client" is not a file in its package (${m.client}).`);
+  if (m.page) {
+    const file = inPackage(entry, found.dir, 'page', m.page);
+    if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "page" is not a file in its package (${m.page}).`);
     claimNew(ids, mine, entry, 'client', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
     const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
     // Fresh, at an address of its own, so the page does not keep the one before.
     into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file) });
-    brings.add('client');
   }
   // Itself by its id: Settings and Remove know a component by it.
   claimNew(ids, mine, entry, 'component', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
   if (m.host) {
     const items = await hostModule(entry, found.dir, m.host, fresh);
     const publisher = publisherOf(m.id);
+    // What its manifest says its host half brings, each [kind, id] once it is given.
+    const said = new Set(broughtBy(m).filter(([kind]) => kind !== 'blocks').map(([kind, id]) => `${kind} ${id}`));
+    const given = new Set<string>();
     for (const item of items) {
       if (!isObject(item)) throw new Error(`The component ${entry} gives something that is not a component.`);
-      // From elsewhere: each id its publisher's, as its manifest's is (Kuraa's own are not for it to take).
+      // From elsewhere: each id its publisher's, as its manifest's is (the formats its renderers describe among them).
       if (publisher !== null) {
         const theirs = idsOf(item).filter((id) => publisherOf(id) !== publisher);
         if (theirs.length) throw new Error(`The component ${entry} (${m.id}) brings ids that are not its publisher's: ${theirs.map((i) => `"${i}"`).join(', ')} (each is ${publisher}.…).`);
       }
-      for (const [kind, id] of claimsOf(item)) claimNew(ids, mine, entry, kind, id);
-      brings.add(take(item, `The component ${entry}`, into));
+      const claims = claimsOf(item);
+      const unsaid = claims.filter(([kind, id]) => !said.has(`${BRINGS_OF[kind]} ${id}`));
+      if (unsaid.length) throw new Error(`The component ${entry} brings what its manifest does not say ("brings"): ${unsaid.map(([kind, id]) => `the ${kind} "${id}"`).join(', ')}.`);
+      for (const [kind, id] of claims) {
+        claimNew(ids, mine, entry, kind, id);
+        given.add(`${BRINGS_OF[kind]} ${id}`);
+      }
+      take(item, `The component ${entry}`, into);
     }
+    const missing = [...said].filter((k) => !given.has(k));
+    if (missing.length) throw new Error(`The component ${entry}: its manifest says it brings what its host half does not give: ${missing.map((k) => `"${k.replace(' ', '" › "')}"`).join(', ')}.`);
   }
-  info.brings = [...brings];
+  into.manifests.push(m);
 }
 
 /** What a component gives, where it goes; throws, saying so, for what is not a component. */
-function take(item: unknown, from: string, out: LoadedComponents): ComponentInfo['brings'][number] {
+function take(item: unknown, from: string, out: LoadedComponents): void {
   if (isObject(item) && isRun(item)) {
     out.run.push(item as unknown as RunComponent);
-    return 'run';
+    return;
   }
   if (isFormat(item)) {
     out.formats.push(checkedFormat(item, from));
-    return 'format';
+    return;
   }
   if (isObject(item) && typeof item.id === 'string') {
     out.features.push(item as unknown as HostFeature);
-    return 'feature';
+    return;
   }
   throw new Error(`${from} gives something that is not a component: a run component (defineRunComponent), a feature (defineFeature) or a format (defineFormat).`);
 }
 
 /**
- * The components named, loaded: each a package with a manifest, or a module of a run component as before; those
+ * The components named, loaded: each a package with a manifest (a module without one is no component, 0403); those
  * given as modules already loaded pass as they are. A package that cannot be loaded, or is not what it says, brings
  * nothing at all: named on the command line, it stops the host from starting, saying which and why; `tolerant` (the
  * Components folder, 0196 step 8), it is listed with why, and the rest go on. One bringing an id that is loaded already
@@ -469,12 +489,15 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       continue;
     }
     const found = await locate(entry);
+    const info = infoOf(entry, found, o.from ?? 'flag');
     if (!found || found.pkg.kuraa === undefined) {
-      // Without a manifest: a run component's module, as before (its checks are loadRunComponents's).
-      out.run.push(entry);
+      // Without a manifest: no component (0403), whatever its module would give.
+      const why = `The component ${entry} is not a package with a manifest ("kuraa" in its package.json): a component is named by its folder or its package's name, and says what it is there.`;
+      if (!o.tolerant) throw new Error(why);
+      info.problem = why;
+      out.components.push(info);
       continue;
     }
-    const info = infoOf(entry, found, o.from ?? 'flag');
     const one = empty();
     const mine: LoadedIds = new Map();
     try {
@@ -486,7 +509,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       continue;
     }
     for (const [kind, of] of mine) for (const [id, by] of of) claim(ids, kind, id, by);
-    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats'] as const) (out[k] as unknown[]).push(...one[k]);
+    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
     out.components.push(info);
   }
   return out;
@@ -526,6 +549,8 @@ function checkedFormat(f: Format, from: string): FormatType {
 /** Options a host is given components by. */
 export interface ComponentOptions {
   features?: HostFeature[];
+  /** The manifests of the components that bring them (0403). */
+  manifests?: readonly unknown[];
   themes?: HostTheme[];
   styles?: HostStyle[];
   /** Language packs (0269): Kuraa's own English (given by the program starting the host), then those components bring. */
@@ -542,6 +567,7 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
   return {
     ...o,
     features: [...(o.features ?? []), ...loaded.features],
+    manifests: [...(o.manifests ?? []), ...loaded.manifests],
     themes: [...(o.themes ?? []), ...loaded.themes],
     styles: [...(o.styles ?? []), ...loaded.styles],
     languages: [...(o.languages ?? []), ...loaded.languages],
@@ -567,7 +593,7 @@ export async function withComponents<T extends ComponentOptions>(o: T, from: { f
   const named = await loadComponents(given, { loaded: loadedIds(o) });
   const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named, named.run)) });
   const both = empty();
-  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'components'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
+  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
   return withLoaded(o, both, [...named.run, ...folder.run]);
 }
 

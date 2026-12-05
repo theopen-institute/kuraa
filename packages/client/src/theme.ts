@@ -69,9 +69,10 @@ function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
 /**
  * A theme kept as one of this person's own, with the fonts it brings (in its `fontFiles`' order): replacing the one of
  * theirs it was made from, if given and still there, else added; checked first. Chosen, as what was just made or added
- * is what they want to see.
+ * is what they want to see. `fontsKept`: the fonts are those `replacing` has kept already, not written again (the theme
+ * editor saves as it changes, 0405, mostly what is not its fonts).
  */
-export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = []): Promise<NamedTheme | Refused> {
+export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = [], fontsKept = false): Promise<NamedTheme | Refused> {
   const problem = themeProblem(theme) ?? fontsProblem(theme, fonts);
   if (problem) return { problem };
   const own = ownThemes();
@@ -82,7 +83,7 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
     id = `own-${n}`;
   }
   try {
-    if (!(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
+    if (!(fontsKept && id === replacing) && !(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
   } catch (e) {
     return { problem: `the fonts it brings could not be kept: ${(e as Error).message}` };
   }
@@ -92,6 +93,19 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
   chooseTheme({ from: 'own', id, theme });
   return saved;
 }
+
+const changeListeners = new Set<() => void>();
+/**
+ * Told each time a theme is chosen, or one of one's own removed: the theme chooser, drawn again as the theme editor is
+ * left while its last save is under way (0405), or a theme it made forgotten (0409), shows what is so now.
+ */
+export function onThemesChanged(fn: () => void): () => void {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+const told = () => {
+  for (const fn of changeListeners) fn();
+};
 
 /** The largest theme file taken: a .zip with its fonts, or its JSON. */
 const MOST_FILE = FONT_FILE_LIMITS.total + 1_000_000;
@@ -140,6 +154,7 @@ export function removeOwnTheme(id: string): void {
   void forgetOwnFonts(id).catch(() => undefined);
   const chosen = chosenTheme();
   if (chosen?.from === 'own' && chosen.id === id) chooseTheme(null);
+  told();
 }
 
 /** The theme chosen in this browser, or null for the app's own. */
@@ -154,6 +169,7 @@ export function chooseTheme(choice: ThemeChoice | null): void {
   if (choice) browserStorage().local.set(CHOSEN_KEY, JSON.stringify(choice));
   else browserStorage().local.remove(CHOSEN_KEY);
   applyTheme(choice);
+  told();
 }
 
 // ── Fonts a theme brings (0212, step 3): loaded from their bytes, under the app's own name for each
@@ -198,7 +214,7 @@ async function loadInto(slot: FontSlot, files: { file: FontFile; n: number }[], 
       total += bytes.byteLength;
       // Checked here too, wherever they came from: a font, and no larger than a theme's may be.
       if (!isFontFile(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) || bytes.byteLength > FONT_FILE_LIMITS.bytes || total > FONT_FILE_LIMITS.total) throw new Error('not a font within the limits');
-      const face = new FontFace(fontFileFamily(file.family), bytes, { weight: file.weight ?? 'normal', style: file.style ?? 'normal' });
+      const face = new FontFace(fontFileFamily(file.family), bytes, { weight: file.weight ?? 'normal', style: file.style ?? 'normal', ...(file.unicodeRange ? { unicodeRange: file.unicodeRange } : {}) });
       await face.load();
       if (asked !== slot.asked) return;
       document.fonts.add(face);

@@ -1,5 +1,11 @@
 {
   "name": "@acme/kuraa-sepia",
   "version": "1.0.0",
-  "kuraa": { "id": "acme.sepia", "theme": "./theme.json", "contracts": { "theme": "1.0" } }
+  "kuraa": {
+    "id": "acme.sepia",
+    "theme": "./theme.json",
+    "requires": {
+      "kuraa.theme": "1.0"
+    }
+  }
 }

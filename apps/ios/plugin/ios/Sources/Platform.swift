@@ -54,6 +54,8 @@ enum PlatformServices {
 
   /** What the app's own host asks of the platform (0391), answered on the main thread: the host's side alone. */
   static func hostCall(_ service: String, _ method: String, _ args: [Any], reply: @escaping (Any?, String?) -> Void) {
+    // CoreSpotlight answers on a queue of its own.
+    let onMain: (Any?, String?) -> Void = { v, e in DispatchQueue.main.async { reply(v, e) } }
     switch (service, method) {
     case ("notify", "show"):
       DispatchQueue.main.async {
@@ -70,13 +72,13 @@ enum PlatformServices {
     case ("device", "facts"):
       DispatchQueue.main.async { reply(DeviceWatch.shared.facts, nil) }
     case ("searchIndex", "put"):
-      SystemSearch.put(args.first as? [[String: Any]] ?? []) { reply(nil, $0) }
+      SystemSearch.put(args.first as? [[String: Any]] ?? []) { onMain(nil, $0) }
     case ("searchIndex", "remove"):
-      SystemSearch.remove(args.first as? String ?? "", args.dropFirst().first as? [String] ?? []) { reply(nil, $0) }
+      SystemSearch.remove(args.first as? String ?? "", args.dropFirst().first as? [String] ?? []) { onMain(nil, $0) }
     case ("searchIndex", "forget"):
-      SystemSearch.forget(args.first as? String ?? "") { reply(nil, $0) }
+      SystemSearch.forget(args.first as? String ?? "") { onMain(nil, $0) }
     case ("searchIndex", "clear"):
-      SystemSearch.clear { reply(nil, $0) }
+      SystemSearch.clear { onMain(nil, $0) }
     case ("wake", "registration"):
       DispatchQueue.main.async { Wake.shared.registration { reply($0 ?? NSNull(), nil) } }
     case ("keyStore", let method):

@@ -1,5 +1,5 @@
 // The theme editor's model (0212): a theme as it is being made (a draft), and the theme it makes. Plain data, no DOM.
-import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa/feature-kit/theme';
+import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa/feature-kit/theme';
 
 /** The page's colours as people think of them, each in one group. A test keeps every colour in exactly one. */
 export const GROUPS: { id: 'page' | 'text' | 'accent' | 'warnings' | 'code'; colours: ThemeColour[] }[] = [
@@ -96,9 +96,146 @@ export function fontFileOf(name: string, taken: readonly string[]): FontFile {
   return { family, file, weight, ...(/italic|oblique/i.test(stylePart) ? { style: 'italic' as const } : {}) };
 }
 
-/** A list of fonts with a family first in it, quoted where it has a space, unless it names it already. */
-export function withFamilyFirst(list: string, family: string): string {
-  const names = list.split(',').map((f) => f.trim().replace(/^(['"])(.*)\1$/, '$2').toLowerCase());
-  if (names.includes(family.toLowerCase())) return list;
-  return `${family.includes(' ') ? `'${family}'` : family}, ${list}`;
+// ── Fonts as their files say they are (0407): read by the editor (read.ts) from the font itself, its name table, its
+// weight and its characters, not guessed from its file's name, which says too little where it is named as a font
+// service names its pieces (`ia-writer-mono-latin-400-italic.woff2`). The name is the fallback where a file says
+// nothing readable.
+
+/** What a font file says of itself. */
+export interface FontFacts {
+  /** Its family, by its typographic family name (or its family name, weights and styles taken off); null if none is readable. */
+  family: string | null;
+  /** Its weight, or the range of a variable font's weights, as a theme has them: `400`, `100 900`. */
+  weight: string;
+  style: 'normal' | 'italic';
+  /** A variable font, by its weight axis: its weights, not one. */
+  variable: boolean;
+  /** Monospaced: every glyph as wide as the others. */
+  fixed: boolean;
+  /** The characters it has, as code points. */
+  codePoints: readonly number[];
+}
+
+/** Words a family name may end in that are its weight or style, the typographic name not given. */
+const STYLE_WORDS = /\s+(?:thin|hairline|(?:extra|ultra)[ -]?light|light|book|regular|normal|medium|(?:semi|demi)[ -]?bold|(?:extra|ultra)[ -]?bold|bold|black|heavy|italic|oblique)$/i;
+
+/** A family name as a theme takes it (letters, digits, spaces and dashes, up to 60), or null where nothing is left. */
+function familyName(raw: string): string | null {
+  const name = raw.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/_/g, ' ').replace(/[^A-Za-z0-9 -]/g, '').replace(/^[^A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
+  return name || null;
+}
+
+/**
+ * A font's family from its name table: its typographic family (name 16) where it has one; else its family (name 1),
+ * any weight or style its maker put at its end taken off (`Source Sans Pro Light` is Source Sans Pro).
+ */
+export function familyOf(family: string | null | undefined, typographic: string | null | undefined): string | null {
+  const preferred = typographic && familyName(typographic);
+  if (preferred) return preferred;
+  let name = family ? familyName(family) : null;
+  while (name && STYLE_WORDS.test(name) && name.replace(STYLE_WORDS, '').trim()) name = name.replace(STYLE_WORDS, '').trim();
+  return name;
+}
+
+const hundreds = (n: number) => String(Math.min(900, Math.max(100, Math.round(n / 100) * 100)));
+
+/** A font's weight as a theme has it: its weight axis's range, if it has one, else its weight class, to the hundred. */
+export function weightOf(weightClass: number | undefined, axis?: { min: number; max: number }): string {
+  if (axis && axis.max > axis.min) {
+    const [least, most] = [hundreds(axis.min), hundreds(axis.max)];
+    return least === most ? least : `${least} ${most}`;
+  }
+  return hundreds(weightClass && weightClass > 0 ? weightClass : 400);
+}
+
+/** Code points as CSS's `unicode-range` has them (`U+20-7E, U+A0`), or null where they would take more than a theme allows. */
+export function unicodeRangeOf(codePoints: readonly number[]): string | null {
+  const sorted = [...new Set(codePoints)].filter((c) => c >= 0 && c <= 0x10ffff).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const ranges: [number, number][] = [];
+  for (const c of sorted) {
+    const last = ranges.at(-1);
+    if (last && c === last[1] + 1) last[1] = c;
+    else ranges.push([c, c]);
+  }
+  if (ranges.length > UNICODE_RANGES) return null;
+  const hex = (n: number) => n.toString(16).toUpperCase();
+  return ranges.map(([a, b]) => (a === b ? `U+${hex(a)}` : `U+${hex(a)}-${hex(b)}`)).join(', ');
+}
+
+/** A font file to bring, from what it says of itself where it says it, else from its name as fontFileOf reads it. */
+export function fontFileFrom(name: string, facts: FontFacts | null, taken: readonly string[]): FontFile {
+  const guessed = fontFileOf(name, taken);
+  if (!facts?.family) return guessed;
+  return { family: facts.family, file: guessed.file, weight: facts.weight, ...(facts.style === 'italic' ? { style: 'italic' as const } : {}) };
+}
+
+/** A file to add: its name, its path in a folder chosen or dropped ('' for one on its own), and what it says of itself. */
+export interface FontCandidate {
+  name: string;
+  path: string;
+  facts: FontFacts | null;
+}
+
+/** Whether a file is named as a font a theme takes, and not hidden (`._Literata.ttf`, the Mac's shadow of one). */
+export const isFontName = (name: string): boolean => /\.(?:woff2|ttf|otf)$/i.test(name) && !name.startsWith('.');
+
+/**
+ * Of the fonts chosen, those to add, and those a variable font chosen with them covers (left out): a static font of a
+ * family and style a variable font has, and any in a `static` folder beside variable fonts, as font families come
+ * (Google Fonts' folders: the variable fonts, and `static/` with each weight again, by optical size too).
+ */
+export function fontsToAdd<T extends FontCandidate>(chosen: readonly T[]): { add: T[]; covered: T[] } {
+  const variable = chosen.filter((c) => c.facts?.variable);
+  const covers = (c: T) => !c.facts?.variable && variable.length > 0 && (
+    c.path.split('/').slice(0, -1).some((p) => p.toLowerCase() === 'static')
+    || variable.some((v) => !!c.facts?.family && v.facts!.family === c.facts.family && v.facts!.style === c.facts.style));
+  return { add: chosen.filter((c) => !covers(c)), covered: chosen.filter(covers) };
+}
+
+/** One family a theme brings: its files (with their places in fontFiles), each as a style once. */
+export interface BroughtFamily {
+  family: string;
+  files: { file: FontFile; n: number }[];
+  /** Its styles, each once, lightest first and upright before italic. */
+  styles: { weight: string; italic: boolean }[];
+}
+
+/** The fonts a theme brings, by family, in the order they were added. */
+export function familiesOf(files: readonly FontFile[]): BroughtFamily[] {
+  const out: BroughtFamily[] = [];
+  files.forEach((file, n) => {
+    let family = out.find((f) => f.family.toLowerCase() === file.family.toLowerCase());
+    if (!family) out.push((family = { family: file.family, files: [], styles: [] }));
+    family.files.push({ file, n });
+    const weight = file.weight ?? '400';
+    const italic = file.style === 'italic';
+    if (!family.styles.some((s) => s.weight === weight && s.italic === italic)) family.styles.push({ weight, italic });
+  });
+  for (const f of out) f.styles.sort((a, b) => parseInt(a.weight) - parseInt(b.weight) || a.weight.length - b.weight.length || Number(a.italic) - Number(b.italic));
+  return out;
+}
+
+/** A list of fonts without a family in it; '' where nothing else is left in it. */
+export function withoutFamily(list: string, family: string): string {
+  return list.split(',').filter((raw) => fontNames(raw)[0]?.toLowerCase() !== family.toLowerCase()).map((s) => s.trim()).filter(Boolean).join(', ');
+}
+
+/** A list of fonts with a family first, in place of the brought families it began with. */
+export function withBroughtFirst(list: string, family: string, brought: readonly string[]): string {
+  const isBrought = (raw: string) => brought.some((b) => b.toLowerCase() === fontNames(raw)[0]?.toLowerCase());
+  const parts = list.split(',').map((s) => s.trim()).filter(Boolean);
+  while (parts.length && isBrought(parts[0]!)) parts.shift();
+  return [family.includes(' ') ? `'${family}'` : family, ...parts].join(', ');
+}
+
+/**
+ * Files of one face (a family, weight and style) that would each be loaded in place of the others: a face split into
+ * files by script. Each is to say its characters (`unicodeRange`), so each is used for its own.
+ */
+export function splitFaces(files: readonly FontFile[]): number[] {
+  const key = (f: FontFile) => `${f.family.toLowerCase()}|${f.weight ?? '400'}|${f.style ?? 'normal'}`;
+  const counts = new Map<string, number>();
+  for (const f of files) counts.set(key(f), (counts.get(key(f)) ?? 0) + 1);
+  return files.flatMap((f, n) => ((counts.get(key(f)) ?? 0) > 1 ? [n] : []));
 }

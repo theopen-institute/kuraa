@@ -23,7 +23,7 @@ import { request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
-import { standardFeatures } from '@kuraa/features';
+import { standardFeatures, standardManifests } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import { standardRunComponents } from '@kuraa/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa/host';
@@ -226,6 +226,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // is a person's, and keeps theirs: 0382, seats.ts.)
     hosts: {
       features: standardFeatures,
+      manifests: standardManifests,
       languages: standardLanguages,
       run: {
         engines: o.runCode?.engines ?? [],

@@ -15,6 +15,8 @@ import { searchFeature, type PropertyList, type SearchResult } from '@kuraa/sear
 import { annotationsFeature, writePage, type Item } from '@kuraa/annotations';
 import { commentsFeature } from '@kuraa/comments';
 import { codingFeature, writeCodebook } from '@kuraa/coding';
+import { standardManifests } from '@kuraa/features';
+import { manifestOf } from './manifest-of.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
@@ -28,7 +30,7 @@ describe('search', () => {
   const api = (path: string) => fetch(running.url + path, { headers: { authorization: `Bearer ${running.token}` } });
   const search = async (q: string, caseSensitive = false) => (await (await api(`/api/features/search/search?q=${encodeURIComponent(q)}${caseSensitive ? '&case=1' : ''}`)).json()) as SearchResult;
   const paths = (r: SearchResult) => r.files.map((f) => f.path);
-  const start = () => startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature] });
+  const start = () => startHost({ manifests: standardManifests, dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature] });
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-search-'));
@@ -215,7 +217,7 @@ describe('search', () => {
 
   it('narrows by what other components add (0218): codes and comments, from coding and comments while they are on', async () => {
     await running.close();
-    running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, annotationsFeature, codingFeature, commentsFeature] });
+    running = await startHost({ manifests: standardManifests, dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, annotationsFeature, codingFeature, commentsFeature] });
     const turn = (id: string, on: boolean) => fetch(`${running.url}/api/features/${id}`, { method: 'PATCH', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ on, by: ADA }) });
     // The annotations base, and the types on it (0299).
     for (const id of ['annotations', 'coding', 'comments']) expect((await turn(id, true)).status).toBe(200);
@@ -285,7 +287,7 @@ describe('search', () => {
       })],
     });
     await running.close();
-    running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, bad, slow] });
+    running = await startHost({ manifests: [...standardManifests, manifestOf('bad-props', { uses: { 'search.properties': '1.0' } }), manifestOf('slow-props', { uses: { 'search.properties': '1.0' } })], dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, bad, slow] });
     expect(paths(await search('tide mood:calm'))).toEqual(['notes.md']);
     // words still the built-in's.
     expect(paths(await search('tide words:1'))).toEqual([]);

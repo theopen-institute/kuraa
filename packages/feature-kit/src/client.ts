@@ -1732,9 +1732,17 @@ export interface ThemeEditorContext {
   preview(theme: Theme | null, scheme?: 'light' | 'dark', fonts?: ArrayBuffer[]): void;
   /**
    * Keep it as one of the person's own, with the fonts it brings (replacing `start.own`, if given), and choose it; else
-   * what is wrong with it, in words.
+   * what is wrong with it, in words. Called as often as it changes (Kuraa's editor saves as it goes, 0405), the
+   * fonts written again only when they are other bytes; and as the editor is left, from its dispose, still kept.
    */
   save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{ id: string } | { problem: string }>;
+  /**
+   * The theme of the person's own that `save` made while this editor was open (`start.own` null: a new theme, or a
+   * copy) forgotten, with its fonts, and the theme chosen as the editor opened chosen again: for an editor back where
+   * it started (Kuraa's, by Revert or Undo, 0409), as if nothing had been changed. Nothing where `save` made none; a
+   * `save` after it makes one anew. @since 4.18
+   */
+  forget(): Promise<void>;
   /** Leave the editor: the page shown in the theme chosen, the chooser again. */
   done(): void;
 }
@@ -1745,6 +1753,64 @@ export interface ThemeEditorContext {
  * dropped on a pane opens there, or in a new pane beside it), as the sidebar's header does (to the top level).
  */
 export const FILE_DRAG = 'kuraa-path';
+
+// ── What was dropped from the computer (0209, 0297, 0301; in the kit since 0407, for any component taking files):
+// files on their own, and folders walked to their files, each with its path in the folder dropped (the folder's name
+// first). Hidden files and folders (a name starting with a dot: .DS_Store, .git) are left out, as the computer's own
+// file manager leaves them unshown. A dropped item says whether it is a folder only while the drop is going on
+// (`webkitGetAsEntry`), so the items are taken at once (`droppedItems`) and walked after (`droppedFiles`).
+
+/** A dropped file, and its path in the folder dropped ('' for one dropped on its own). @since 4.16 */
+export interface DroppedFile {
+  file: File;
+  path: string;
+}
+
+/** An item dropped, as it was while the drop went on: its file, and its entry (a folder's, to walk). @since 4.16 */
+export interface DroppedItem {
+  file: File | null;
+  entry: FileSystemEntry | null;
+}
+
+/** The items dropped, taken while the drop is going on (in the drop's own handler, before any await). @since 4.16 */
+export function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[] {
+  return [...items].filter((i) => i.kind === 'file').map((i) => ({ file: i.getAsFile(), entry: typeof i.webkitGetAsEntry === 'function' ? i.webkitGetAsEntry() : null }));
+}
+
+/** Files found in dropped folders past which the walk stops: the app adds far fewer at once, and says so. */
+const MOST_DROPPED = 10_000;
+
+/** The files dropped: those on their own as they came, and each folder's, walked (at most 10,000 of them). @since 4.16 */
+export async function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]> {
+  const out: DroppedFile[] = [];
+  const walk = async (dir: FileSystemDirectoryEntry, path: string): Promise<void> => {
+    for (const e of await entriesOf(dir)) {
+      if (out.length > MOST_DROPPED) return;
+      if (e.name.startsWith('.')) continue;
+      const at = `${path}/${e.name}`;
+      if (e.isDirectory) await walk(e as FileSystemDirectoryEntry, at);
+      else if (e.isFile) out.push({ file: await fileOf(e as FileSystemFileEntry), path: at });
+    }
+  };
+  for (const { file, entry } of items) {
+    if (entry?.isDirectory) await walk(entry as FileSystemDirectoryEntry, entry.name);
+    else if (file) out.push({ file, path: '' });
+  }
+  return out;
+}
+
+/** A folder's entries, all of them (a browser gives them a hundred or so at a time), by name. */
+async function entriesOf(dir: FileSystemDirectoryEntry): Promise<FileSystemEntry[]> {
+  const reader = dir.createReader();
+  const all: FileSystemEntry[] = [];
+  for (;;) {
+    const some = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!some.length) return all.sort((a, b) => a.name.localeCompare(b.name));
+    all.push(...some);
+  }
+}
+
+const fileOf = (e: FileSystemFileEntry) => new Promise<File>((resolve, reject) => e.file(resolve, reject));
 
 export function defineClientFeature(feature: Omit<ClientFeature, 'apiVersion' | 'apiMinor'>): ClientFeature {
   return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };

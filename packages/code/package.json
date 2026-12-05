@@ -7,13 +7,22 @@
     "id": "code",
     "label": "Running code",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["code"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
+    },
+    "uses": {
+      "kuraa.runs": "1.0",
+      "kuraa.code": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

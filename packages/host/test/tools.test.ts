@@ -1,5 +1,5 @@
 // Tools (decision 0045) through run components the host does not know: a tool,
-// an environment and a renderer from outside the packages (fixtures/tools.mjs),
+// an environment and a renderer from outside the packages (fixtures/tools),
 // which run nothing in a container. TinyTeX for real is in tinytex-podman.test.ts.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import { PassThrough } from 'node:stream';
 import { DEFAULT_POLICY, type Environment, type Tool } from '@kuraa/run-kit';
 import { ToolStore, type ToolInfo } from '../src/tools.js';
 
-const TOOLS = join(import.meta.dirname, 'fixtures/tools.mjs');
+const TOOLS = join(import.meta.dirname, 'fixtures/tools');
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
 const calls = () => ((globalThis as { __toolbox?: { argv: string[]; env: Record<string, string>; mounts: { host: string; inside: string; access: string }[]; policy: { network: boolean; workspace: string } }[] }).__toolbox ??= []);

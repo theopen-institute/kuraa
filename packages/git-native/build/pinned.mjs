@@ -5,17 +5,10 @@
 //
 //   node packages/git-native/build/pinned.mjs   → `pinned=true` or `pinned=false` (for $GITHUB_OUTPUT), and why on stderr
 import { arch, platform, stderr, stdout } from 'node:process';
-import { builtFrom, readSources } from './pins.mjs';
+import { builtFrom, readSources, unpinned } from './pins.mjs';
 
-const { release } = readSources();
+const sources = readSources();
 const p = `${platform}-${arch}`;
-const now = builtFrom();
-const why = !release?.platforms
-  ? `none pinned (${release?.tag ?? 'no release named'})`
-  : release.commit !== now.commit || release.patch !== now.patch
-    ? `${release.tag} was built from another es-git commit or es-git.patch than this checkout's`
-    : !release.platforms[p]
-      ? `${release.tag} has none for ${p}`
-      : null;
-stderr.write(`pinned: ${why ? `no: ${why}` : `${release.tag} for ${p}`}\n`);
+const why = unpinned(sources, builtFrom().patch, [p]);
+stderr.write(`pinned: ${why ? `no: ${why}` : `${sources.release.tag} for ${p}`}\n`);
 stdout.write(`pinned=${why ? 'false' : 'true'}\n`);

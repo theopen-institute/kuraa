@@ -7,13 +7,21 @@
     "id": "search",
     "label": "Search",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["search"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
+    },
+    "provides": {
+      "search.properties": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts",
     "./contract": "./src/contract.ts"
   },

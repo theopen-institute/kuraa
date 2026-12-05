@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineFeature, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import { startHost, type RunningHost } from '../src/index.js';
+import { manifestOf } from './manifest-of.js';
 
 const HARBOUR = '---\ntitle: The Harbour\nkuraa-document-id: k7f3q2\ntags: [sea, town]\n---\n\n# Arrival\n\nWe came [by the quay](quay.md#east).\n\n## The tide\n\nSee <doc:m4n5p6> and [the web](https://example.org).\n';
 const QUAY = '---\ntitle: The Quay\n---\n\nBack to [the harbour](doc:k7f3q2).\n';
@@ -35,7 +36,7 @@ describe('the workspace’s index (0196, step 14)', () => {
       svc = ctx.service<WorkspaceIndexService>('workspace-index');
       return {};
     } });
-    running = await startHost({ dir, features: [reader], run: { engines: [], components: [] } });
+    running = await startHost({ dir, features: [reader], manifests: [manifestOf('reader', { uses: { 'kuraa.workspace-index': '1.0' } })], run: { engines: [], components: [] } });
     index = svc!;
   });
   afterEach(async () => {

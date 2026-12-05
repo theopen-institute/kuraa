@@ -8,13 +8,21 @@
     "id": "history",
     "label": "History",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["history"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
+    },
+    "uses": {
+      "kuraa.documents": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

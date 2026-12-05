@@ -7,13 +7,21 @@
     "id": "files",
     "label": "File tree",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.12"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["files"]
+    },
+    "requires": {
+      "kuraa.feature": "4.16"
+    },
+    "provides": {
+      "files.rows": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts",
     "./contract": "./src/contract.ts"
   },

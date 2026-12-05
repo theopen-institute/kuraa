@@ -10,6 +10,31 @@ import type { VoiceSource } from './voices.js';
 
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa/kernel';
 
+/** A point's version, as people and manifests write it: '1.1'. */
+export type PointVersion = `${number}.${number}`;
+
+/**
+ * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
+ * RUN_KINDS is read from here; what each minor added is said where it was added (`@since run.<kind> 1.n`). The run
+ * contract's own version (RUN_API_VERSION) is no point: it goes in a later step of 0403. The services' kinds (syncs,
+ * references, devices, voices) keep these ids until they move to their consumers' points.
+ */
+export const POINTS = Object.freeze({
+  'kuraa.run.code': '1.0',
+  'kuraa.run.syncs': '1.0',
+  'kuraa.run.references': '1.0',
+  'kuraa.run.devices': '1.1',
+  'kuraa.run.voices': '1.1',
+  'kuraa.run.formats': '1.0',
+} as const satisfies { readonly [id: string]: PointVersion });
+
+/** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
+export function versionParts(version: PointVersion): { major: number; minor: number } {
+  const at = /^(\d+)\.(\d+)$/.exec(version);
+  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
+  return { major: Number(at[1]), minor: Number(at[2]) };
+}
+
 /**
  * The run contract's major version: of its base (0326: the component's shape, ids, credentials declared,
  * acknowledgments, the helpers), bumped whenever the base changes incompatibly; a component written for another is
@@ -34,12 +59,12 @@ export const RUN_API_MINOR = 0;
  * policies and packages, and runs (`RunRecord`, the `runs` service).
  */
 export const RUN_KINDS = {
-  code: { major: 1, minor: 0 },
-  syncs: { major: 1, minor: 0 },
-  references: { major: 1, minor: 0 },
-  devices: { major: 1, minor: 1 },
-  voices: { major: 1, minor: 1 },
-  formats: { major: 1, minor: 0 },
+  code: versionParts(POINTS['kuraa.run.code']),
+  syncs: versionParts(POINTS['kuraa.run.syncs']),
+  references: versionParts(POINTS['kuraa.run.references']),
+  devices: versionParts(POINTS['kuraa.run.devices']),
+  voices: versionParts(POINTS['kuraa.run.voices']),
+  formats: versionParts(POINTS['kuraa.run.formats']),
 } as const;
 
 /** A kind of run component (RUN_KINDS). */

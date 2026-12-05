@@ -7,13 +7,22 @@
     "id": "import-notion",
     "label": "Notion import",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["import-notion"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3",
+      "import.plans": "1.0"
+    },
+    "uses": {
+      "import.sources": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

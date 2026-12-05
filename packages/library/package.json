@@ -7,13 +7,29 @@
     "id": "library",
     "label": "Library",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.13"
-    }
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["library"]
+    },
+    "requires": {
+      "kuraa.feature": "4.13"
+    },
+    "uses": {
+      "devices.devices": "1.0",
+      "devices.pdf-links": "1.0",
+      "platform.save": "1.0",
+      "kuraa.references": "1.0",
+      "kuraa.linked-documents": "1.0"
+    },
+    "provides": {
+      "library.references": "1.0"
+    },
+    "may": ["workspace.edit"]
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts",
     "./contract": "./src/contract.ts"
   },

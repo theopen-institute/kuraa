@@ -30,6 +30,9 @@
 export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
+/** The points this kit describes, each at its version (0403): `kuraa.feature`, `kuraa.theme`, the platform's services. */
+export { POINTS, versionParts, type PointVersion } from './points.js';
+import { POINTS, versionParts } from './points.js';
 
 /**
  * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's
@@ -52,7 +55,7 @@ export type {
  * own files (`createTextType`) is no longer given here, but by @kuraa/text-type. Members marked `@since 2.n` or
  * `3.n` were added before 4 and are all there.
  */
-export const FEATURE_API_VERSION = 4;
+export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
 /**
  * The feature contract's minor version (FEATURE_API_VERSION is its major). 4.0 (0298): `CoreHost.pdfLinks`,
  * `references` and `devices` out, into the features' own contracts; what was 3.1 to 3.3 is in it (`devices.pages`
@@ -80,8 +83,12 @@ export const FEATURE_API_VERSION = 4;
  * and `onBudget` (`Budget`), and the host's halves' (`FeatureContext`, `PersonContext`), with `roundDue` for a round on
  * a clock. 4.14: what the system's notifications tell the person (0391), `FeatureContext.notice` (`Notice`, `NoticeKind`).
  * 4.15: memory short on the device (0401), `FeatureContext.onMemoryLow` and `PersonContext.onMemoryLow` (`MemoryLevel`).
+ * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
+ * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
+ * `FeatureStatus.points` (`FeaturePoints`). 4.18: a theme an editor made, forgotten when it is back where it started
+ * (0409), `ThemeEditorContext.forget`.
  */
-export const FEATURE_API_MINOR = 15;
+export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;
@@ -172,6 +179,19 @@ export interface FeatureStatus {
   provides?: string[];
   /** The extension points its host half contributes to, as `id@version` (0146). */
   contributes?: string[];
+  /**
+   * Its component's manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own;
+   * and what it may do. Empty where the host has no manifest for it. @since 4.17
+   */
+  points?: FeaturePoints;
+}
+
+/** A feature's points, as its component's manifest names them (0403). */
+export interface FeaturePoints {
+  requires: { [point: string]: string };
+  uses: { [point: string]: string };
+  provides: { [point: string]: string };
+  may: string[];
 }
 
 /**

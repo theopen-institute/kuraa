@@ -6,14 +6,14 @@
 // Components' theme editors (0212) are offered here: New theme…, and Edit… for one of the person's own (Edit a copy…
 // for a host's), each opening the editor in the chooser's place (SettingsYou).
 // And light or dark, or as the system has it (0302), whatever the theme: each theme has both.
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { NamedTheme } from '@kuraa/feature-kit/theme';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
-import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, ownThemes, removeOwnTheme, type EditStart, type SchemeChoice } from './theme.js';
+import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, onThemesChanged, ownThemes, removeOwnTheme, type EditStart, type SchemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
@@ -42,6 +42,12 @@ function setScheme(c: SchemeChoice): void {
   scheme.value = c;
   chooseScheme(c);
 }
+
+// A theme kept or forgotten after the chooser was drawn (the editor's last save as it was left, 0405; a theme it made, forgotten, 0409): shown as it is now.
+onUnmounted(onThemesChanged(() => {
+  own.value = ownThemes();
+  chosen.value = chosenTheme();
+}));
 
 onMounted(async () => {
   try {

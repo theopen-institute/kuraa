@@ -3,17 +3,18 @@
 // with its licences beside it (es-git.LICENSES.txt), where @kuraa/git-native looks in a shipped host. Each file is
 // fetched once per computer, into the user's cache folder (kuraa/git-native/<tag>/), and checked again each time.
 //
-// No builds pinned yet: nothing carried, and the host asks the git program (as before this). Pinned builds made from
-// another es-git than this checkout's (its commit or es-git.patch changed since): refused, as the module would not be
-// the one the host is written against. KURAA_GIT_NATIVE_LOCAL=1 carries this computer's own build in place of a pinned
-// one (build-es-git.mjs), to try a build here: never for a release.
+// libgit2 is the host's only git (0346), and the app brings no git program (0288): a host is never built without it.
+// None pinned, pinned builds made from another es-git than this checkout's (its commit or es-git.patch changed since:
+// the module would not be the one the host is written against), or none for a platform asked for: refused, saying
+// why (0408). KURAA_GIT_NATIVE_LOCAL=1 carries this computer's own build in place of a pinned one (build-es-git.mjs),
+// to try a build here: never for a release.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { arch, env, platform } from 'node:process';
 import { brotliDecompressSync } from 'node:zlib';
 import { Buffer } from 'node:buffer';
-import { builtFrom, published, readSources, releaseUrl, sha256 } from './pins.mjs';
+import { builtFrom, PIN_HOW, published, readSources, releaseUrl, sha256, unpinned } from './pins.mjs';
 
 const PKG = join(import.meta.dirname, '..');
 
@@ -46,8 +47,8 @@ export async function fetched(tag, name, want) {
 
 /**
  * libgit2 for each of `platforms` (Node's names: darwin-arm64, win32-x64…) put in `<host>/native/<platform>/`. Says
- * what it did through `say`; gives the platforms carried. A platform the release has no build for is carried without
- * it (the host asks the git program there).
+ * what it did through `say`; gives the platforms carried, every one asked for. Throws where the pin does not give
+ * each of them a build of this checkout's es-git.
  */
 export async function carryGitNative(host, platforms, say = () => {}) {
   const { release } = readSources();
@@ -63,20 +64,12 @@ export async function carryGitNative(host, platforms, say = () => {}) {
     say(`libgit2: this computer's own build for ${p} (KURAA_GIT_NATIVE_LOCAL=1: not for a release)`);
     return [p];
   }
-  if (!release?.platforms) {
-    say(`libgit2: none pinned yet (${release?.tag ?? 'no release named'}): none carried, the host asks the git program`);
-    return carried;
-  }
-  const now = builtFrom();
-  if (release.commit !== now.commit || release.patch !== now.patch) {
-    throw new Error(`sources.json pins libgit2 built from es-git ${release.commit.slice(0, 7)} with another es-git.patch than this checkout's (or another commit): publish a new release of it (the "Dependency: libgit2" workflow, with a new release.tag in packages/git-native/build/sources.json), then pin it (release.mjs --pin)`);
+  const why = unpinned(readSources(), builtFrom().patch, platforms);
+  if (why) {
+    throw new Error(`No libgit2 to carry: ${why}. It is the host's only git (0346), so no host is built without it: ${PIN_HOW}. To try a build here: node packages/git-native/build/build-es-git.mjs, and KURAA_GIT_NATIVE_LOCAL=1`);
   }
   for (const p of platforms) {
     const files = release.platforms[p];
-    if (!files) {
-      say(`libgit2: ${release.tag} has none for ${p}: the host asks the git program there`);
-      continue;
-    }
     const dir = join(host, 'native', p);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'es-git.node'), await fetched(release.tag, published(p, 'es-git.node'), files['es-git.node']));

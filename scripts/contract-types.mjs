@@ -14,21 +14,19 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rollup } from 'rollup';
 import { dts } from 'rollup-plugin-dts';
+import { kits } from './shared-table.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+// The kits and their modules, from the table of what is shared (packages/feature-kit/shared-modules.json, 0403): the
+// contracts, the type of lines (text-type, 0245) and the look (feature-ui, its Vue components' declarations written
+// by vue-tsc). And the test kit (step 11), not shared: its own API alone (the host it carries is built in).
+const TABLE = kits();
 const KITS = {
-  'feature-kit': ['index', 'host', 'client', 'storage', 'theme', 'language', 'platform'],
-  'run-kit': ['index', 'code', 'syncs', 'references', 'devices', 'voices', 'formats', 'node'],
-  'editor-kit': ['index'],
-  // The type of lines (0245): published as the contracts are, though no contract.
-  'text-type': ['index'],
-  // The look (step 11): Vue components among them, their declarations written by vue-tsc.
-  'feature-ui': ['index', 'FileIcon.vue', 'FieldInput.vue'],
-  // The test kit (step 11): its own API alone (the host it carries is built in, its types none of the API's).
+  ...Object.fromEntries([...TABLE].map(([pkg, entries]) => [pkg.replace(/^@kuraa\//, ''), entries])),
   'component-test': ['index'],
 };
 /** What a kit may import in its declarations: what is published, and what its users have. */
-const PUBLISHED = [/^prosemirror-/, /^@kuraa\/(feature-kit|run-kit|editor-kit|feature-ui|text-type)(\/|$)/, /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/];
+const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/];
 /** What is not published: its declarations taken in, from its package's source. */
 const UNPUBLISHED = { '@kuraa/kernel': 'kernel/src/index.d.ts' };
 

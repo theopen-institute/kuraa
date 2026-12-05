@@ -7,13 +7,25 @@
     "id": "comments",
     "label": "Comments",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.14"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["comments"]
+    },
+    "requires": {
+      "kuraa.feature": "4.14",
+      "annotations.kinds": "1.0"
+    },
+    "uses": {
+      "search.properties": "1.0",
+      "devices.devices": "1.0",
+      "kuraa.renders": "1.0",
+      "platform.save": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

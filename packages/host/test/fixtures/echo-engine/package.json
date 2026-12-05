@@ -1,0 +1,16 @@
+{
+  "name": "@kuraa/fixture-echo-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "fixture-echo-engine",
+    "host": "./index.mjs",
+    "brings": {
+      "engines": ["echo"]
+    },
+    "requires": {
+      "kuraa.run.code": "1.0"
+    }
+  }
+}

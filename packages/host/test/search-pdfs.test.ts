@@ -9,6 +9,7 @@ import { pdfFile } from '@kuraa/format-pdf';
 import { searchFeature, type SearchResult } from '@kuraa/search';
 import { startHost, type RunningHost } from '../src/index.js';
 import { pagesPdf } from '../../../tests/e2e/pdfs.js';
+import { standardManifests } from '@kuraa/features';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const PDF = pagesPdf([['A survey of the shore', 'Kelp grows in the shallows'], ['Notes', 'The lugworm casts on the sand at low tide']]);
@@ -29,7 +30,7 @@ describe('search in PDFs (0213)', () => {
     throw new Error('still reading');
   };
   const paths = (r: SearchResult) => r.files.map((f) => f.path).sort();
-  const start = () => startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature] });
+  const start = () => startHost({ manifests: standardManifests, dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature] });
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-search-pdf-'));

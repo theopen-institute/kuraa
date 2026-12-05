@@ -6,13 +6,22 @@
   "kuraa": {
     "id": "subdocuments",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["subdocuments"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
+    },
+    "uses": {
+      "files.rows": "1.0",
+      "onetext.seams": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts",
     "./contract": "./src/contract.ts"
   },

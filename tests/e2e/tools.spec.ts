@@ -1,7 +1,7 @@
 // Tools (decision 0045): the Components dialog lists the tools the host knows,
 // what each downloads, and offers to download and remove them where installs
 // are allowed; the preview offers a tool a PDF needs, and renders again once it
-// is there. Downloads here are of a fake tool (packages/host/test/fixtures/tools.mjs):
+// is there. Downloads here are of a fake tool (packages/host/test/fixtures/tools):
 // nothing is fetched.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -10,11 +10,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { E2E } from './env.js';
 import { openSettings } from './settings.js';
 
-const TOOLS = fileURLToPath(new URL('../../packages/host/test/fixtures/tools.mjs', import.meta.url));
+const TOOLS = fileURLToPath(new URL('../../packages/host/test/fixtures/tools', import.meta.url));
 
 async function fakeHost(): Promise<RunningHost> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-tools-'));
@@ -34,7 +34,7 @@ async function fakeHost(): Promise<RunningHost> {
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
     // Preview is a component (0089): a host has it where it is given the standard features, as every real one is.
-    features: standardFeatures,
+    features: standardFeatures, manifests: standardManifests,
   });
 }
 

@@ -94,10 +94,10 @@ const fills = {
 };
 
 // What a component's host half is given by name under Bare (src/host-halves.ts, 0364): the host's own copy of each
-// shared module (packages/host/src/shared-modules.json), resolved as the host resolves it (from the host, else through
+// shared module given to host halves (packages/feature-kit/shared-modules.json, 0403), resolved as the host resolves it (from the host, else through
 // the feature contract, as host-shared.ts does), so that it is the one module the host itself uses; and Node's modules,
 // by both names, as Bare has them (filled as for the host). Each got when first asked for.
-const SHARED = JSON.parse(readFileSync(join(ROOT, 'packages/host/src/shared-modules.json'), 'utf8')).modules;
+const SHARED = JSON.parse(readFileSync(join(ROOT, 'packages/feature-kit/shared-modules.json'), 'utf8')).modules.filter((m) => m.host).map((m) => m.name);
 const halves = {
   name: 'host-halves-table',
   setup(b) {

@@ -1,0 +1,58 @@
+// The points feature-kit describes (0403), each at its version, `major.minor`: the one place a version of them is
+// written. The constants the contracts have said their versions by (FEATURE_API_VERSION and _MINOR, THEME_API_…,
+// STYLE_API_…, LANGUAGE_API_…, the platform's services' numbers) are read from here; what each minor added is said
+// beside its constant. A point's version goes up here, and nowhere else.
+//
+// Plain data: no Node, no DOM, nothing imported, so that every module of the kit may read it.
+
+/** A point's version, as people and manifests write it: '4.15'. */
+export type PointVersion = `${number}.${number}`;
+
+/** feature-kit's points, by id. */
+export const POINTS = Object.freeze({
+  // The feature contract: a feature's host half and its page half (feature 5.0 splits it by place).
+  'kuraa.feature': '4.18',
+  // A theme's file: the page's colours and fonts (0302).
+  'kuraa.theme': '1.7',
+  // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
+  'kuraa.style': '1.0',
+  // A language pack's file of messages (0269).
+  'kuraa.language': '1.0',
+  // The core's services (0403, step 3), each a point of its own. The host's, which a host half asks for
+  // (`ctx.service`): the person's reference libraries, devices and voices, documents linked, the workspace's index, runs.
+  'kuraa.references': '1.0',
+  'kuraa.devices': '1.0',
+  'kuraa.voices': '1.0',
+  'kuraa.linked-documents': '1.0',
+  'kuraa.workspace-index': '1.0',
+  'kuraa.runs': '1.0',
+  // The page's, which a page half asks for (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
+  'kuraa.documents': '1.0',
+  'kuraa.renders': '1.0',
+  'kuraa.tools': '1.0',
+  'kuraa.code': '1.0',
+  'kuraa.publications': '1.0',
+  // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
+  'platform.spelling': '1.0',
+  'platform.speech': '1.0',
+  'platform.save': '1.0',
+  'platform.share': '1.0',
+  'platform.open': '1.0',
+  'platform.menuBar': '1.0',
+  'platform.pick': '1.0',
+  'platform.popupMenus': '1.0',
+  'platform.haptics': '1.0',
+  'platform.device': '1.0',
+  'platform.notify': '1.0',
+  'platform.links': '1.0',
+  'platform.searchIndex': '1.0',
+  'platform.keyStore': '1.0',
+  'platform.wake': '1.0',
+} as const satisfies { readonly [id: string]: PointVersion });
+
+/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
+export function versionParts(version: PointVersion): { major: number; minor: number } {
+  const at = /^(\d+)\.(\d+)$/.exec(version);
+  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
+  return { major: Number(at[1]), minor: Number(at[2]) };
+}

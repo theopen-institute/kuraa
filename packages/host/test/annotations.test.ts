@@ -14,6 +14,7 @@ import { codingFeature, readCodebook, writeCodebook } from '@kuraa/coding';
 import type { Json } from '@kuraa/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
+import { standardManifests } from '@kuraa/features';
 
 const NOTES = `---
 title: Field notes
@@ -80,7 +81,7 @@ describe('comments', () => {
   const said: string[] = [];
   const start = async () => {
     said.length = 0;
-    running = await startHost({ dir, timings: FAST, features: [annotationsFeature, commentsFeature, codingFeature], log: (m: string) => said.push(m) });
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, features: [annotationsFeature, commentsFeature, codingFeature], log: (m: string) => said.push(m) });
   };
   const waitFor = (cond: () => boolean | Promise<boolean>, ms: number, what: string) =>
     until(cond, ms, what).catch((e: Error) => {

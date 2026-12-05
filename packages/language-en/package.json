@@ -12,7 +12,9 @@
     "id": "language-en",
     "label": "English",
     "languages": ["./en.json"],
-    "contracts": { "language": "1.0" }
+    "requires": {
+      "kuraa.language": "1.0"
+    }
   },
   "devDependencies": {
     "@kuraa/feature-kit": "workspace:*"

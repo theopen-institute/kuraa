@@ -8,14 +8,19 @@
     "id": "menu-bar",
     "label": "System menu bar",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.6",
-      "platform": "1.2"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["menu-bar"]
+    },
+    "requires": {
+      "kuraa.feature": "4.6",
+      "platform.menuBar": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

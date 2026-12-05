@@ -8,14 +8,19 @@
     "id": "haptics",
     "label": "Haptics",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.11",
-      "platform": "1.5"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["haptics"]
+    },
+    "requires": {
+      "kuraa.feature": "4.11",
+      "platform.haptics": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

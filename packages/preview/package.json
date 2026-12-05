@@ -7,13 +7,24 @@
     "id": "preview",
     "label": "Preview",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.3"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["preview"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3"
+    },
+    "uses": {
+      "kuraa.renders": "1.0",
+      "kuraa.tools": "1.0",
+      "devices.devices": "1.0",
+      "platform.save": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 // How a component's host half is loaded (0196's step 6; 0364): one function, with the runtime's own way behind it.
 //
-// Under Node, Node's: the module imported by its address, the shared modules (shared-modules.json) given to it by the
+// Under Node, Node's: the module imported by its address, the shared modules (feature-kit's shared-modules.json) given to it by the
 // resolve hook (host-shared.ts), at an address of its own when loaded fresh (an author's quick loop, 0196 step 11).
 // A runtime without that hook sets its own (Bare's: host-bare's host-halves.ts, a module loader given the host's
 // copies by name). Either way a host half is given, by name, the host's copies of the shared modules; under Bare it is
@@ -19,11 +19,19 @@ const nodes: HostHalfLoader = async (file, fresh) => {
 };
 
 let loader: HostHalfLoader = nodes;
+let runtime: 'node' | 'bare' = 'node';
 
-/** The runtime's way of loading host halves, where it is not Node's (host-bare, under Bare). */
-export function setHostHalfLoader(given: HostHalfLoader): void {
+/**
+ * The runtime's way of loading host halves, where it is not Node's (host-bare, under Bare), and which runtime it is: a
+ * component's manifest says where its host half runs (`runtimes`, 0403), and one not saying this runtime is not loaded.
+ */
+export function setHostHalfLoader(given: HostHalfLoader, under: 'node' | 'bare'): void {
   loader = given;
+  runtime = under;
 }
+
+/** The runtime host halves are loaded under: Node's, unless one set its own. */
+export const hostHalfRuntime = (): 'node' | 'bare' => runtime;
 
 /** A component's host half, by its file (fresh: loaded again, as a module of its own). */
 export function loadHostHalf(file: string, fresh?: number): Promise<{ default?: unknown }> {

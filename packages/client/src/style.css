@@ -841,7 +841,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .over-title-icon > button, .over-title-icon > span { display: inline-flex; padding: var(--sp-4); border: 0; background: none; border-radius: var(--r-8); line-height: 1; }
 .over-title-icon > button:hover { background: var(--selected); }
 .over-title-icon .doc-icon-text { font-size: 56px; line-height: 1.05; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', var(--font); }
-.over-title-icon .doc-icon-named { width: 56px; height: 56px; margin: 0; color: var(--text); }
+.over-title-icon .doc-icon-named { width: 56px; height: 56px; margin: 0; color: var(--text); --doc-icon-stroke: 1.25; }
+/* With an icon, the row keeps the page's top margin but a little: the icon clear of what is over the page. */
+.doc-title-block > .over-title:has(.over-title-icon) { margin-top: calc(-1 * var(--sp-12)); }
 /* The band over the page (0414): features' parts (header art), the editor's whole width; none, no room. With one,
    the icon overlaps its foot, on the page's colour. */
 .over-title-band:not(:has(.feature-mount > *)) { display: none; }

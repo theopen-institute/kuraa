@@ -878,7 +878,7 @@ watch(() => api.value.baseUrl, () => {
 
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
-const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
+const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
   files,
   path,
   drafts,
@@ -1176,6 +1176,7 @@ const paneApp: PaneGroupApp = {
   textFocused: () => (textFocus.value = null),
   setStatus: (pane, s) => (pane.status = s),
   setLiveTitle,
+  setLiveIcon,
   setLiveConflicts,
   treeSoon: () => treeSoon(),
   followGone: (from, to) => void followGone(from, to),

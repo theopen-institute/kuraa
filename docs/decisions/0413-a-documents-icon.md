@@ -23,14 +23,16 @@ set is not in the page until then.
 **In the sidebar, in place of the type's icon.** The file list carries each document's icon with
 its title (`NavigationFile.icon`, feature contract 4.19), read by the host from the header as the
 title is (file-list.ts), and the file tree draws it where the type's icon was (`DocIcon` in
-feature-ui). A folder with text of its own (0147) shows its text's icon in place of the pages.
+feature-ui). A folder with text of its own (0147) shows its text's icon in place of the pages. The
+open document's icon is in the list as it is chosen, ahead of the host's, as its title is as it is
+typed (`listedFiles.ts`, the editor's `icon` event).
 
 **In the page, above the title.** A row above the title (`EditorContext.overTitle`, format contract
 3.3; the core's, as the line under the title is) holds the icon, larger, and, while the pointer is
 over the title's area (or the row has the focus), **Add icon** where there is none. Clicking the icon
-or Add icon opens the picker: **Emoji** (emoji-picker-element, its data in the app, so it works
-offline; searched in the language of the app), **Icons** (Lucide's, searched by name and tags), and
-**Remove**. Where the person may not change the document, the icon is shown and nothing is offered.
+or Add icon opens the picker: **Emoji** (emoji-picker-element, its English data in the app, so it
+works offline), **Icons** (Lucide's, searched by the words of their names, the first 240 drawn), and
+**Remove**, where it has one. Where the person may not change the document, the icon is shown and nothing is offered.
 
 **It is not part of the document's text.** As with 0375's line: not in its rendering or a book made
 of it. A document's header keeps it, so Source shows it.
@@ -39,12 +41,14 @@ of it. A document's header keeps it, so Source shows it.
 
 - `documentIcon(value)` (`@kuraa/kernel`): a header's `icon` as an emoji or a name, or null.
 - Host: `FileFacts.icon`, read with the title through the type's `header.read`.
-- Client: `OverTitle.vue` draws the row; `IconPicker.vue` the picker; Lucide's nodes and the emoji
-  data in `@kuraa/feature-ui`, loaded on demand.
+- Client: `OverTitle.vue` draws the row; `IconPicker.vue` the picker, the emoji data its own
+  (`emoji-picker-element-data`); Lucide's nodes in `@kuraa/feature-ui` (`icons`), loaded on demand.
 - Pandoc's editor puts `overTitle` above the `<h1>` (header.ts `titleBlock`).
 
 ## Not done
 
 - An uploaded picture as an icon (Notion's *Custom*): asked about and left out for now.
 - The icon elsewhere a document is named: tabs, Quick Open, the links picker, breadcrumbs.
+- Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone
+  is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 - Icons for folders without text, and for files that are not documents.

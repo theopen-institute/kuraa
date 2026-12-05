@@ -1365,6 +1365,8 @@ export const S = {
       prosemirror: 'The document editor: the text, its structure and its marks.',
       codemirror: 'Editing code and plain text, highlighted by its Lezer parsers.',
       dragAndDrop: 'Dragging files, cards and outline items into place.',
+      lucide: 'The icons a document can have, beside its title and in the sidebar.',
+      emojiPicker: 'Choosing an emoji for a document’s icon.',
       pdfjs: 'Showing PDFs.',
       pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
       plex: 'The fonts a document is written in: IBM Plex Mono, Serif and Sans, by Mike Abbink at IBM with Bold Monday.',

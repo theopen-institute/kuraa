@@ -38,6 +38,7 @@
     "@kuraa/publish": "workspace:*",
     "@kuraa/quickopen": "workspace:*",
     "@kuraa/read-aloud": "workspace:*",
+    "@kuraa/cover": "workspace:*",
     "@kuraa/search": "workspace:*",
     "@kuraa/sets": "workspace:*",
     "@kuraa/sidebar": "workspace:*",

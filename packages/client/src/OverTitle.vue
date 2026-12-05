@@ -7,7 +7,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import type { OverTitle, OverTitleContext } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec, WorkspaceFiles } from '@kuraa/editor-kit';
+import type { HeaderSpec, ImageToAdd, WorkspaceFiles } from '@kuraa/editor-kit';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa/kernel';
 import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
 import type { ActiveFeature } from './features.js';
@@ -24,6 +24,8 @@ const props = defineProps<{
   /** Goes up whenever the document is edited, or its editor drawn anew. */
   tick: number;
   files: WorkspaceFiles | null;
+  /** The dialog images are added through (0108), for a part's `ui`. */
+  chooseImages?: (images: ImageToAdd[]) => Promise<ImageToAdd[] | null>;
   /** The row above the title, which the format's editor puts there. */
   row: HTMLElement;
 }>();
@@ -77,6 +79,7 @@ const parts = computed(() => props.features.flatMap((active) => (active.feature.
   const key = `${active.feature.id}:${part.id}`;
   const ctx: OverTitleContext = {
     ...active.ctx,
+    ui: { ...active.ctx.ui, ...(props.chooseImages ? { chooseImages: props.chooseImages } : {}) },
     path: () => props.path,
     view: () => props.view(),
     header,

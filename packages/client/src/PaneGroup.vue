@@ -114,6 +114,7 @@ export interface PaneGroupApp {
   textFocused: () => void;
   setStatus: (pane: Pane, s: EditorStatus | null) => void;
   setLiveTitle: (p: string, t: string | null) => void;
+  setLiveIcon: (p: string, icon: string | null) => void;
   setLiveConflicts: (p: string, n: number) => void;
   treeSoon: () => void;
   followGone: (from: string, to: string | null) => void;
@@ -282,6 +283,7 @@ defineProps<{
             @text-focused="app.textFocused()"
             @status="(s) => app.setStatus(v.pane, s)"
             @title="(t) => app.setLiveTitle(v.path!, t)"
+            @icon="(i) => app.setLiveIcon(v.path!, i)"
             @conflicts="(n) => app.setLiveConflicts(v.path!, n)"
             @files-changed="app.treeSoon()"
             @gone="(to) => app.followGone(v.path!, to)"

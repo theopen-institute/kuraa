@@ -840,7 +840,10 @@ export interface OverTitle {
   mount(element: HTMLElement, ctx: OverTitleContext): () => void;
 }
 
-/** What a part of the band over the title (0414) is given: what the line under it is, and more. @since 4.19 */
+/**
+ * What a part of the band over the title (0414) is given: what the line under it is, and more. Its `ui` has
+ * `chooseImages`, the dialog images are added through (0108), where the client has it. @since 4.19
+ */
 export interface OverTitleContext extends UnderTitleContext {
   /** The workspace's files as the document reaches them (an image's address, an image kept beside it); null where there is no host to ask. */
   documentFiles(): WorkspaceFiles | null;

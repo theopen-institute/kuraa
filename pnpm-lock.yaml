@@ -641,6 +641,21 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/cover:
+    dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/details:
     dependencies:
       '@kuraa/feature-kit':
@@ -837,6 +852,9 @@ importers:
       '@kuraa/corkboard':
         specifier: workspace:*
         version: link:../corkboard
+      '@kuraa/cover':
+        specifier: workspace:*
+        version: link:../cover
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details
@@ -1320,6 +1338,9 @@ importers:
       '@kuraa/corkboard':
         specifier: workspace:*
         version: link:../corkboard
+      '@kuraa/cover':
+        specifier: workspace:*
+        version: link:../cover
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details

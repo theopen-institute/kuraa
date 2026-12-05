@@ -28,7 +28,7 @@ const node = computed(() => {
 
 <template>
   <span v-if="shown && 'text' in shown" class="doc-icon doc-icon-text" aria-hidden="true">{{ shown.text }}</span>
-  <svg v-else-if="node" class="file-icon doc-icon doc-icon-named" viewBox="0 0 24 24" style="stroke-width: 1.65" aria-hidden="true" focusable="false">
+  <svg v-else-if="node" class="file-icon doc-icon doc-icon-named" viewBox="0 0 24 24" style="stroke-width: var(--doc-icon-stroke, 1.65)" aria-hidden="true" focusable="false">
     <component :is="tag" v-for="([tag, attrs], i) in node" :key="i" v-bind="attrs" />
   </svg>
   <FileIcon v-else :icon="fallback" />

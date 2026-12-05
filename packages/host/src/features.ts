@@ -22,12 +22,12 @@ import { isUtf8 } from 'node:buffer';
 import { dirname, join, posix } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
-  type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks, type OutsideLinkView,
-  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
+  type WorkspaceContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
+  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
 import { SPEND, versionParts, type Budget, type FeaturePoints, type Notice, type PointVersion } from '@kuraa/feature-kit';
-import { COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel } from '@kuraa/feature-kit/host';
+import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -35,7 +35,7 @@ import { HttpError, NotAllowed } from './errors.js';
 import { manifestSchema, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
-import { CORE_FORMAT, FORMAT_FILE, FORMAT_NAME } from './workspaceFormat.js';
+import { CORE_FORMAT, FORMAT_FILE } from './workspaceFormat.js';
 
 /**
  * The core's own files in .kuraa/ (0189): what is on, its suffixes, what the workspace's files must be read by, its
@@ -108,7 +108,7 @@ export interface FeaturePort {
   /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
   setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
   /**
-   * A workspace file changed as its person may change it (0196, step 10: FeatureContext.edit): through its room where
+   * A workspace file changed as its person may change it (0196, step 10: WorkspaceContext.edit): through its room where
    * it is open, made where it is not there (in the space of who reads its folder), committed and credited; whether it
    * changed. Refused (NotAllowed) where they may not.
    */
@@ -159,7 +159,7 @@ const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typ
  * `the feature "marks"` (or `a feature`, without a good id). What depends on other features (an id or a suffix
  * taken) is checked by checkFeatures; what requires what, by its manifest (0403).
  */
-const notFeature = { error: ' is not a Kuraa feature: it should be made with defineFeature().' };
+const notFeature = { error: ' is not a Kuraa feature: it should be made with defineHost().' };
 const idIs = { error: " needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud)." };
 const namesAre = { error: ': the names of files it writes are plain file names (no folders, not @ files).' };
 const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}" is not a companion suffix (a dot, then letters, digits, dots and dashes).` };
@@ -167,15 +167,22 @@ const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
 /** The core's points and the device's, which no feature provides (0403): checked as a component loads, and on the page. */
 const isCorePoint = (point: string) => point.startsWith('kuraa.') || point.startsWith('platform.');
-const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
-const servicesAre = { error: ': the services it provides are objects, each by a name under its own id (library.cite).' };
+const formatAt = { error: ': the format of what it keeps (format) is a whole number from 1.' };
+/** What a host half of the feature contract 4 said that kuraa.host 5.0 says elsewhere (0417 §4), and where. */
+const MOVED: { [was: string]: string } = {
+  open: 'is its part for a workspace now ("workspace")',
+  label: 'is its manifest\'s now ("label")',
+  description: 'is its manifest\'s now ("description")',
+  onByDefault: 'is its manifest\'s now ("onByDefault")',
+  describe: 'is a contribution now (contribute(COMMIT_LINE, { line }))',
+  services: 'are its workspace part\'s now (what "workspace" returns)',
+  workspaceFormat: 'is gone: what it keeps has a "format", and "migrate"',
+};
 const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
 export const FeatureShape = z.looseObject({
   // The version it was written for is its manifest's (0403), checked as its package is loaded: nothing in it says one.
   id: z.string(idIs).regex(FEATURE_ID, idIs),
   names: z.array(z.string(namesAre).regex(/^(?!@)(?!\.\.?$)[^/]+$/, namesAre), namesAre).optional(),
-  // Its name for people is its manifest's (0417 §4), given here by knownFeatures; one given the host without a manifest may say its own.
-  label: z.string({ error: ' needs a label.' }).min(1, { error: ' needs a label.' }).optional(),
   companions: z.array(z.string(suffixIs).regex(COMPANION_SUFFIX, suffixIs), suffixIs).optional(),
   room: z.looseObject({
     companion: z.unknown().optional(),
@@ -183,27 +190,29 @@ export const FeatureShape = z.looseObject({
     seed: fn(roomNeeds),
     write: fn(roomNeeds),
   }, { error: roomNeeds }).optional(),
-  workspaceFormat: z.array(z.string(formatIs).regex(FORMAT_NAME, formatIs), formatIs).optional(),
+  workspace: fn(': its part for a workspace (workspace) is a function of its context.').optional(),
   person: fn(': its part for the person (person) is a function of their context.').optional(),
-  services: z.record(z.string(servicesAre).regex(SERVICE_NAME, servicesAre), z.custom<object>((v) => !!v && typeof v === 'object', servicesAre), servicesAre).optional(),
+  format: z.number(formatAt).int(formatAt).positive(formatAt).optional(),
+  migrate: fn(': what it does with what it kept at an older format (migrate) is a function.').optional(),
   deviceData: z.object({ maxBytes: z.number(deviceDataIs).int(deviceDataIs).positive(deviceDataIs) }, deviceDataIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
-  // A service it provides is named under its own id (0196 §5), as its extension points are.
-  if (Object.keys(f.services ?? {}).some((n) => !n.startsWith(`${f.id}.`))) ctx.addIssue({ code: 'custom', message: servicesAre.error });
-  if (f.workspaceFormat?.some((n) => !n.startsWith(`${f.id}:`))) ctx.addIssue({ code: 'custom', message: formatIs.error });
+  // What kuraa.host 5.0 says elsewhere (0417 §4), refused by name, so that one written for 4 says what it is now.
+  for (const [was, now] of Object.entries(MOVED)) if (was in f) ctx.addIssue({ code: 'custom', message: `: its "${was}" ${now}.` });
+  if (f.migrate && f.format === undefined) ctx.addIssue({ code: 'custom', message: ': it migrates what it kept (migrate) but says no format (format).' });
   if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
   // Contributions to points (0146); its own points its manifest says (0403).
   const problem = extendingProblem(f as unknown as HostFeature);
   if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
 });
 
-/** A feature as the host has it: named for people (by its manifest, 0417 §4). */
-export type KnownFeature = HostFeature & { label: string };
+/** A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says. */
+export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean };
 
 /**
  * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
  * (`label`, `description`, `onByDefault`, the manifest's where it says them), and each feature a manifest brings with a
- * page half alone, known by its manifest. A host half given without a manifest (a test's) says its own.
+ * page half alone, known by its manifest. A host half given without a manifest (a test's) is named by its id, off by
+ * default.
  */
 export function knownFeatures(features: readonly HostFeature[] = [], manifests: readonly unknown[] = []): KnownFeature[] {
   const named = new Map<string, Manifest>();
@@ -216,7 +225,7 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     ...(m?.description !== undefined ? { description: m.description } : {}),
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
   });
-  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.label ?? f.id, ...said(named.get(f.id)) }]));
+  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id)) }]));
   // In the manifests' order (the order components are listed), each a host half or, with none, its manifest's alone;
   // then any host half given without a manifest.
   const out: KnownFeature[] = [];
@@ -260,6 +269,9 @@ export function checkFeatures(list: unknown[]): HostFeature[] {
  */
 export type Mine = Map<string, Set<string>>;
 
+/** What a workspace part is told: what happened (FeatureEvents), and its settings (`onSettings`). */
+type HostEvents = FeatureEvents & { settings: { settings: FeatureSettings } };
+
 /** One entry of .kuraa/features.json. */
 type Entry = { on?: boolean } & FeatureSettings;
 
@@ -297,36 +309,49 @@ async function present(abs: string): Promise<boolean> {
   }
 }
 
-/** What a feature keeps on this device (0125): JSON files in .git/kuraa/features/<id>/, never synced or committed. */
-export function featureStore(id: string, gitDir: () => Promise<string>): FeatureStore {
-  const fileOf = async (name: string) => {
-    if (!STORE_NAME.test(name)) throw new Error(`${name} is not a name to keep something under (${STORE_NAME})`);
-    return join(await gitDir(), 'kuraa', 'features', id, `${name}.json`);
-  };
+/**
+ * A file a feature's workspace part keeps on this device (0125, 0417 §4: `kept`): .git/kuraa/features/<id>/<name>.json,
+ * never synced or committed. `write` and `setJson` through a file beside it, renamed into place.
+ */
+export function keptInWorkspace(id: string, gitDir: () => Promise<string>, name: string): Kept {
+  if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${id} (${KEPT_NAME})`);
+  const file = async () => join(await gitDir(), 'kuraa', 'features', id, `${name}.json`);
+  return keptAs({
+    read: async () => readFile(await file(), 'utf8').catch(() => null),
+    write: async (text) => {
+      const at = await file();
+      await mkdir(dirname(at), { recursive: true });
+      await writeAtomic(at, text);
+    },
+    remove: async () => rm(await file(), { force: true }),
+  });
+}
+
+/** A kept file read and written as text, given JSON too (Kept). */
+export function keptAs(text: Pick<Kept, 'read' | 'write' | 'remove'>): Kept {
   return {
-    async get(name) {
-      const text = await readFile(await fileOf(name), 'utf8').catch(() => null);
-      if (text === null) return null;
+    ...text,
+    json: async () => {
+      const t = await text.read();
+      if (t === null) return null;
       try {
-        return JSON.parse(text) as Json;
+        return JSON.parse(t) as Json;
       } catch {
         return null;
       }
     },
-    async set(name, value) {
-      const file = await fileOf(name);
-      if (value === null) return void (await rm(file, { force: true }));
-      await mkdir(dirname(file), { recursive: true });
-      await writeAtomic(file, JSON.stringify(value));
-    },
+    setJson: (value) => text.write(JSON.stringify(value)),
   };
 }
 
-/** A feature open for the workspace: its session, the bus it listens on, its context, and contributions made from it (contributeOpened). */
+/** The format a feature's workspace part last kept what it keeps at (HostFeature.format), beside it, in no name a part may take. */
+const keptFormatFile = async (gitDir: () => Promise<string>, id: string) => join(await gitDir(), 'kuraa', 'features', id, '_format.json');
+
+/** A feature open for the workspace: its part, the bus it listens on, its context, and contributions made from it (contributeOpened). */
 interface OpenFeature {
-  session: FeatureSession;
+  session: WorkspacePart;
   bus: HookBus;
-  ctx: FeatureContext | null;
+  ctx: WorkspaceContext | null;
   made: Map<(ctx: never) => unknown, unknown>;
   /** How to stop what it listens to beyond its bus (its device data's), as it closes. */
   stops: (() => void)[];
@@ -371,7 +396,9 @@ export class HostFeatures {
     features: HostFeature[] = [],
     manifests: readonly unknown[] = [],
   ) {
-    for (const f of checkFeatures(knownFeatures(features, manifests)) as KnownFeature[]) this.loaded.set(f.id, f);
+    // Each host part checked as it is given, then named by its manifest (a page half alone is its manifest's, checked).
+    checkFeatures(features);
+    for (const f of knownFeatures(features, manifests)) this.loaded.set(f.id, f);
     for (const m of manifests) {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
@@ -805,14 +832,14 @@ export class HostFeatures {
   // ---------------------------------------------------------------------------
   // What a Kuraa must know to change the workspace (0208)
 
-  /** Whether this host knows a name `.kuraa/format.json` requires: the core's, or one a feature it has declares, on or off. */
+  /** Whether this host knows a name `.kuraa/format.json` requires: the core's (a feature's kept files have `format`, 0417 §4). */
   knowsFormat(name: string): boolean {
-    return name in CORE_FORMAT || [...this.loaded.values()].some((f) => f.workspaceFormat?.includes(name));
+    return name in CORE_FORMAT;
   }
 
-  /** The names this host may write into the workspace: the core's, and those of the features on. */
+  /** The names this host may write into the workspace: the core's. */
   formatWritten(): string[] {
-    return [...Object.keys(CORE_FORMAT), ...[...this.loaded.values()].filter((f) => this.isOn(f.id)).flatMap((f) => f.workspaceFormat ?? [])];
+    return Object.keys(CORE_FORMAT);
   }
 
   /** Whether features matter to this workspace at all: any loaded, or companions recorded. */
@@ -940,18 +967,22 @@ export class HostFeatures {
     return [...new Set(paths.map((p) => [...this.loaded.values()].find((f) => documentOf(p, f.companions ?? []) !== null)?.label ?? p))];
   }
 
-  /** Lines for an automatic commit that changed companions: what their features say of each. */
+  /** Lines for an automatic commit that changed companions: what their features say of each (COMMIT_LINE). */
   describe(changes: { path: string; before: string | null; after: string | null }[]): string[] {
     const lines: string[] = [];
+    const said = this.toCore(COMMIT_LINE);
     for (const ch of changes) {
       // Its companions, or the files it writes by their name (0093: a manuscript's).
       const name = ch.path.slice(ch.path.lastIndexOf('/') + 1);
       const f = [...this.loaded.values()].find((x) => documentOf(ch.path, x.companions ?? []) !== null || (x.names ?? []).some((n) => nameMatches(n, name)));
-      if (!f?.describe) continue;
+      const by = f && said.find(({ from }) => from === f.id);
+      if (!by) continue;
       try {
-        const line = f.describe(ch);
+        const line = by.value.line(ch);
         if (line) lines.push(line);
-      } catch { /* says nothing */ }
+      } catch (e) {
+        this.port.log(`${by.from}: a line for a commit: ${(e as Error).message}`);
+      }
     }
     return lines;
   }
@@ -959,26 +990,55 @@ export class HostFeatures {
   // ---------------------------------------------------------------------------
   // Opening features for the workspace
 
-  private openFeature(f: HostFeature): void {
-    const entry: OpenFeature = { session: {} as FeatureSession, bus: new HookBus(), ctx: null, made: new Map(), stops: [] };
+  private openFeature(f: KnownFeature): void {
+    const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), stops: [] };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
     const ctx = this.contextFor(f, () => entry.bus, entry.stops);
     entry.ctx = ctx;
     this.open.set(f.id, entry);
+    if (f.format === undefined) return this.makePart(f, entry, ctx);
+    // What it keeps, at its format first (0417 §4): the part is made once that has finished, never meanwhile.
+    void this.migrated(f, ctx).then(() => {
+      if (this.open.get(f.id) === entry) this.makePart(f, entry, ctx);
+    }, (e: unknown) => this.failedToOpen(f.id, entry, e));
+  }
+
+  /** What a feature with a format keeps, migrated from the format it was kept at to its own, and that one noted. */
+  private async migrated(f: HostFeature, ctx: WorkspaceContext): Promise<void> {
+    const file = await keptFormatFile(() => this.port.gitDir(), f.id);
+    const noted = Number((JSON.parse((await readFile(file, 'utf8').catch(() => null)) ?? '{}') as { format?: unknown }).format ?? 0);
+    const from = Number.isInteger(noted) && noted >= 0 ? noted : 0;
+    // Kept by a newer version than this one: left as it is, for that one.
+    if (from >= f.format!) return;
+    await f.migrate?.(from, ctx);
+    await mkdir(dirname(file), { recursive: true });
+    await writeAtomic(file, JSON.stringify({ format: f.format }));
+  }
+
+  private makePart(f: KnownFeature, entry: OpenFeature, ctx: WorkspaceContext): void {
     try {
-      const made = f.open?.(ctx) as unknown;
+      const made = f.workspace?.(ctx) as unknown;
       if (isThenable(made)) {
-        // Written `async` (0189): its session taken once it comes, said so, where before it had no routes and was never closed.
-        this.port.log(`${f.id}: open() answered later (a promise); a feature's open() gives its session at once, and starts what takes longer from there. Taken once it comes`);
+        // Written `async` (0189): its part taken once it comes, said so, where before it had no routes and was never closed.
+        this.port.log(`${f.id}: workspace() answered later (a promise); a feature's workspace() gives its part at once, and starts what takes longer from there. Taken once it comes`);
         made.then((session) => {
-          if (this.open.get(f.id) === entry) entry.session = (session as FeatureSession | undefined) ?? {};
+          if (this.open.get(f.id) === entry) entry.session = this.partOf(f, session);
           // Closed before it came: closed now.
-          else void Promise.resolve((session as FeatureSession | undefined)?.close?.()).catch(() => undefined);
+          else void Promise.resolve((session as WorkspacePart | undefined)?.close?.()).catch(() => undefined);
         }, (e: unknown) => this.failedToOpen(f.id, entry, e));
-      } else entry.session = (made as FeatureSession | undefined) ?? {};
+      } else entry.session = this.partOf(f, made);
     } catch (e) {
       this.failedToOpen(f.id, entry, e);
     }
+  }
+
+  /** A part as made: its services only those named under its feature's id (0196 §5), as its points are; any other logged and left out. */
+  private partOf(f: HostFeature, made: unknown): WorkspacePart {
+    const part = (made as WorkspacePart | undefined) ?? {};
+    const services = Object.entries(part.services ?? {});
+    const stray = services.filter(([name, s]) => !SERVICE_NAME.test(name) || !name.startsWith(`${f.id}.`) || !s || typeof s !== 'object');
+    if (stray.length) this.port.log(`${f.id}: the services it provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
+    return stray.length ? { ...part, services: Object.fromEntries(services.filter((e) => !stray.includes(e))) } : part;
   }
 
   /** A feature that could not open: on, saying so, but told nothing (0189), where what it listened to before failing went on being told. */
@@ -1020,7 +1080,7 @@ export class HostFeatures {
     return closed;
   }
 
-  private contextFor(f: HostFeature, busOf: () => HookBus, stops: (() => void)[] = []): FeatureContext {
+  private contextFor(f: KnownFeature, busOf: () => HookBus, stops: (() => void)[] = []): WorkspaceContext {
     // Its own: this host's person's own files beside documents, and the files it declares.
     // Its own: called with a path as featurePath gives it, checked as the host will write it.
     const own = (path: string) => {
@@ -1038,6 +1098,15 @@ export class HostFeatures {
     return {
       id: f.id,
       settings: () => this.settings(f.id),
+      onSettings: (fn) => busOf().on('settings' as HookEvent, {
+        after: async (payload: unknown) => {
+          try {
+            await fn((payload as { settings: FeatureSettings }).settings);
+          } catch (e) {
+            this.port.log(`${f.id}: told of its settings: ${(e as Error).message}`);
+          }
+        },
+      }),
       // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
       read: async (path, o) => {
         // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
@@ -1130,7 +1199,7 @@ export class HostFeatures {
       belongsTo: (path) => this.documentOf(path) ?? documentOfFiles(path),
       history: this.port.history,
       edited: () => this.port.edited(),
-      store: featureStore(f.id, () => this.port.gitDir()),
+      kept: (name) => keptInWorkspace(f.id, () => this.port.gitDir(), name),
       deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
       convert: (name, bytes, o) => this.port.convert(name, bytes, o),
       // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
@@ -1190,7 +1259,7 @@ export class HostFeatures {
       },
       folderText: (folder, names) => this.folderText(folder, names),
       // Services (0196 §5, step 10): only those its manifest names (0403), each a point: the core's (`kuraa.runs`), else
-      // a feature's on that provides it at a version serving the one named (`library.references`).
+      // a feature's on whose workspace part provides it, its manifest at a version serving the one named (`library.references`).
       service: <T extends object>(name: string): T | null => {
         const point = name.includes('.') ? name : `kuraa.${name}`;
         const p = this.pointsOf(f.id);
@@ -1199,8 +1268,8 @@ export class HostFeatures {
         const core = this.port.coreService(name);
         if (core !== undefined) return core as T | null;
         for (const x of this.providersOf(point, asked)) {
-          const s = this.loaded.get(x)!.services?.[name];
-          if (s && this.isOn(x)) return s as T;
+          const s = this.isOn(x) ? this.open.get(x)?.session.services?.[name] : undefined;
+          if (s) return s as T;
         }
         return null;
       },
@@ -1230,11 +1299,11 @@ export class HostFeatures {
 
   /** Tell every feature on that something happened. Never throws: a feature cannot refuse or hold up what happened. */
   async emit<E extends FeatureEvent>(event: E, payload: FeatureEvents[E]): Promise<void> {
-    for (const id of [...this.open.keys()]) await this.emitTo(id, event, payload);
+    for (const id of [...this.open.keys()]) await this.emitTo(id, event, payload as HostEvents[E]);
   }
 
-  /** Tell one feature. */
-  private async emitTo<E extends FeatureEvent>(id: string, event: E, payload: FeatureEvents[E]): Promise<void> {
+  /** Tell one feature: of what happened, or of its settings (`onSettings`). */
+  private async emitTo<E extends keyof HostEvents>(id: string, event: E, payload: HostEvents[E]): Promise<void> {
     // Each feature its own copy (0189): one that changes what it is told (sorts `paths`, say) changes it for no other.
     await this.open.get(id)?.bus.after(event as HookEvent, structuredClone(payload)).catch((e: unknown) => this.port.log(`${id}: after ${event}: ${(e as Error).message}`));
   }

@@ -9,7 +9,7 @@
 // read one at a time, in the background, never waited for by a search, which finds what has been read so far and
 // says how many are still being read. A file found to have no text at all is not read again until it changes.
 import { createHash } from 'node:crypto';
-import type { FeatureContext, FileChange, HistoryCommit, Json } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext, FileChange, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 import type { AsPlainObject } from 'minisearch';
 import { proseWords } from '@kuraa/kernel';
 import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa/sets/contract';
@@ -36,14 +36,16 @@ interface Entry {
   shown?: boolean;
 }
 
-/** What is kept between starts, under this name: its format changes whenever what is indexed, or how, changes. */
-const KEPT = 'index';
-const KEPT_FORMAT = 2;
+/**
+ * What is kept between starts, under this name, at this format (the feature's `format`, 0417 §4): it goes up whenever
+ * what is indexed, or how, changes, and what was kept at an older one is let go (`migrate`), to be made again.
+ */
+export const KEPT = 'index';
+export const KEPT_FORMAT = 2;
 /** Kept this long after the index last changed, and as the workspace closes. */
 const KEEP_AFTER_MS = 30_000;
 
 interface Kept {
-  format: number;
   nextId: number;
   /** Each file: its path, id, text's hash and language, and its facts (0203). */
   files: [string, number, string, string | null, Facts, shown?: boolean][];
@@ -176,7 +178,7 @@ export class WorkspaceIndex {
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
 
-  constructor(private readonly ctx: FeatureContext) {}
+  constructor(private readonly ctx: WorkspaceContext) {}
 
   /** A room opened a document here. */
   opened(path: string): void {
@@ -575,10 +577,10 @@ export class WorkspaceIndex {
     if (this.unkept && !this.closed) this.keepSoon();
   }
 
-  /** The index as it was last kept, if it was kept in this format: every file is still read, and checked against it. */
+  /** The index as it was last kept (at this format: the host migrated it first): every file is still read, and checked against it. */
   private async restore(): Promise<void> {
-    const kept = (await this.ctx.store.get(KEPT).catch(() => null)) as unknown as Kept | null;
-    if (!kept || kept.format !== KEPT_FORMAT) return;
+    const kept = (await this.ctx.kept(KEPT).json().catch(() => null)) as unknown as Kept | null;
+    if (!kept) return;
     try {
       const words = new WordIndex(kept.index);
       for (const [, , , lang] of kept.files) await loadStemmer(lang);
@@ -605,8 +607,8 @@ export class WorkspaceIndex {
   private async keep(): Promise<void> {
     if (!this.unkept) return;
     this.unkept = false;
-    const kept: Kept = { format: KEPT_FORMAT, nextId: this.nextId, files: [...this.entries].map(([path, e]) => (e.shown ? [path, e.id, e.hash, e.lang, e.facts, true] : [path, e.id, e.hash, e.lang, e.facts])), index: this.words.save() };
-    await this.ctx.store.set(KEPT, kept as unknown as Json);
+    const kept: Kept = { nextId: this.nextId, files: [...this.entries].map(([path, e]) => (e.shown ? [path, e.id, e.hash, e.lang, e.facts, true] : [path, e.id, e.hash, e.lang, e.facts])), index: this.words.save() };
+    await this.ctx.kept(KEPT).setJson(kept as unknown as Json);
   }
 
   /** A file indexed with this text (if it is not already): `shown`, the text a shown file's format reads (0213). */

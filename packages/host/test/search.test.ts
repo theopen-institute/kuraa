@@ -251,11 +251,12 @@ describe('search', () => {
       { key: 'comments', op: '>', value: '0', not: false, from: 'comments' },
     ]);
     expect(r.files[0]!.values).toEqual([{ key: 'code', value: 'Harbour, Place' }, { key: 'comments', value: '2' }]);
-    // What it can be narrowed by: theirs too, with what each is and its values in use.
+    // What it can be narrowed by: theirs too, with what each is and its values in use, in the order components are
+    // listed (their manifests', 0417 §4: Comments before Coding).
     const list = (await (await api('/api/features/search/properties')).json()) as PropertyList;
     expect(list.added).toEqual([
-      { key: 'code', from: 'coding', about: 'a code on it, or under one', kind: 'tags', count: 1, values: [{ value: 'Harbour', count: 1 }, { value: 'Place', count: 1 }] },
       { key: 'comments', from: 'comments', about: 'how many comments are on it', kind: 'number', count: 2, values: [] },
+      { key: 'code', from: 'coding', about: 'a code on it, or under one', kind: 'tags', count: 1, values: [{ value: 'Harbour', count: 1 }, { value: 'Place', count: 1 }] },
     ]);
     // Off: no such property, so the words as typed.
     for (const id of ['coding', 'comments', 'annotations']) expect((await turn(id, false)).status).toBe(200);
@@ -266,28 +267,24 @@ describe('search', () => {
   });
 
   it('passes over another component’s properties that are not keys, or are taken, and does not wait for one that is slow (0218)', async () => {
-    const { contribute, defineFeature } = await import('@kuraa/feature-kit/host');
+    const { contribute, defineHost } = await import('@kuraa/feature-kit/host');
     const { PROPERTIES } = await import('@kuraa/search/contract');
-    const bad = defineFeature({
+    const bad = defineHost({
       id: 'bad-props',
-      label: 'Bad properties',
-      onByDefault: true,
       contributes: [contribute(PROPERTIES, {
         properties: [{ key: 'words', kind: 'number', about: 'a built-in' }, { key: 'Big Key', kind: 'text', about: 'no key' }, { key: 'mood', kind: 'text', about: 'how it feels' }],
         values: (paths) => Object.fromEntries(paths.map((p) => [p, { mood: p === 'notes.md' ? 'calm' : 'tense', words: 1 }])),
       })],
     });
-    const slow = defineFeature({
+    const slow = defineHost({
       id: 'slow-props',
-      label: 'Slow properties',
-      onByDefault: true,
       contributes: [contribute(PROPERTIES, {
         properties: [{ key: 'mood', kind: 'text', about: 'taken' }, { key: 'pace', kind: 'text', about: 'never comes' }],
         values: () => new Promise<never>(() => undefined),
       })],
     });
     await running.close();
-    running = await startHost({ manifests: [...standardManifests, manifestOf('bad-props', { uses: { 'search.properties': '1.0' } }), manifestOf('slow-props', { uses: { 'search.properties': '1.0' } })], dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, bad, slow] });
+    running = await startHost({ manifests: [...standardManifests, manifestOf('bad-props', { uses: { 'search.properties': '1.0' }, onByDefault: true }), manifestOf('slow-props', { uses: { 'search.properties': '1.0' }, onByDefault: true })], dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, bad, slow] });
     expect(paths(await search('tide mood:calm'))).toEqual(['notes.md']);
     // words still the built-in's.
     expect(paths(await search('tide words:1'))).toEqual([]);

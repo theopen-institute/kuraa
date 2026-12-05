@@ -6,7 +6,40 @@ its manifest; the 11 name-only host halves gone) merged (0896bd93). Step 1b (the
 as its own points, `COMPILE_FOLDER` … `FOLDER_TEXT` in feature-kit, contributed from a session's `contributes` or the
 feature's, each named in the contributor's manifest; the session's hook members and `HostFeature.folderText` gone)
 merged (26473067). Step 3a (the window's primitives, `ctx.window`, feature 4.22; eight home-made menus, popovers
-and dialogs moved onto them) built on worktree-window-primitives.
+and dialogs moved onto them) merged (97e96395). Step 1c (`defineHost`, data and parts on one base context, `kept`,
+services made per part, `migrate`, `kuraa.commit-line`, `kuraa.host` 5.0 in the table; every host part and test moved)
+built on worktree-host-define. Step 1 is finished by 1d: `every`, `nudge` and `serial`, and the loops and private
+queues moved onto them.
+
+Step 1c, as built, reads §4 so:
+
+- **`id` stays in the data**, as the manifest's `brings` names it. `open` is `workspace`; the session is a
+  `WorkspacePart` (routes, services, contributions, `close`), the person's a `PersonPart` (routes, `close`).
+  `FeatureContext` is `WorkspaceContext`.
+- **The base context** (`BaseContext`) is `id`, `log`, `cacheDir`, `kept`, `budget`, `onBudget`, `onMemoryLow`,
+  `notice`, `tell` and `service`. The workspace's adds `settings` and `onSettings` (the `settings` event's place),
+  `contributions` and `onContributions`, and the workspace's own; the person's adds `shownType`. A person part's
+  notice opens Kuraa, as it is of no workspace.
+- **`kept(name)`** is one file by a name (lowercase words, up to two folders), read and written whole, as text or as
+  JSON: for a workspace part in the workspace's `.git/kuraa/features/<id>/` (where `store` kept its JSON, so what was
+  kept stays), for a person part beside the person's keys. `store` is gone. Bytes wait for a part that keeps some.
+- **Services are objects in the part** (`WorkspacePart.services`), made with it, its context in their closure, not
+  `(ctx) => impl`. One named under another's id is logged and left out.
+- **`describe` is a point**, `kuraa.commit-line` 1.0, as `kuraa.send-back` is: asked of the feature whose file a
+  commit changed, contributed from its definition. Annotations, Compile and Sets contribute to it.
+- **`migrate(from, ctx)` comes with `format`**, a whole number: the host notes the format a workspace part kept at (on
+  the device, beside what it keeps), calls `migrate` where it is older, and makes the part once that has finished.
+  Search's index uses it (format 2), in place of its own check.
+- **`workspaceFormat` is gone**, and `.kuraa/format.json` names the core's alone.
+- **`kuraa.host` 5.0**: a manifest whose host module brings features requires it, and one whose page module brings
+  features requires `kuraa.feature`; a feature's own file types come with `kuraa.host`. Its members carry no
+  `@since`; its minors will be marked `@since host 5.1`.
+- **What feature 4 said elsewhere is refused by name**, saying where it went: `open`, `label`, `description`,
+  `onByDefault`, `describe`, `services`, `workspaceFormat`.
+- **Left to later steps**: a person part's `settings`, and a feature's settings schema, with scope and Settings
+  (step 5); `credential(name)` and declared `credentials`, a step of their own, as they open Settings' credentials,
+  their sharing and their routes to features (Header art's key stays a kept file meanwhile); contributions and services
+  from a person part, which none needs yet.
 
 Step 3a, as built, reads §3's `ctx.window` rows so:
 

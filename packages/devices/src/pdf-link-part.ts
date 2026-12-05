@@ -10,7 +10,7 @@
 //   POST   pdf-links/keep     { id }: kept in step now (a stopped one tried again)
 //   POST   pdf-links/unlink   { id }: the link ended; what was written stays in the library
 import { createHash } from 'node:crypto';
-import type { FeatureResponse, FeatureRoute, Json, PersonContext, PersonSession } from '@kuraa/feature-kit/host';
+import type { FeatureResponse, FeatureRoute, Json, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type DevicesService, type ReferencesService } from '@kuraa/run-kit';
 import { PdfLinks, type PdfLinkWorld } from './pdf-links.js';
 
@@ -76,7 +76,7 @@ function targetOf(body: Json | undefined, withDocument: boolean): { device: stri
 const isAnswer = (v: object): v is FeatureResponse => 'status' in v;
 
 /** The part, as the person's Kuraa starts it. */
-export function pdfLinksPart(ctx: PersonContext): PersonSession {
+export function pdfLinksPart(ctx: PersonContext): PersonPart {
   const devices = ctx.service<DevicesService>(DEVICES_SERVICE);
   const refs = ctx.service<ReferencesService>(REFERENCES_SERVICE);
   if (!devices || !refs) return {};

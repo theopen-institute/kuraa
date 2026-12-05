@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COMPILE_FOLDER, contribute, defineFeature, NEW_DOCUMENT, type FeatureContext, type HostFeature } from '@kuraa/feature-kit/host';
+import { COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, type WorkspaceContext, type HostFeature } from '@kuraa/feature-kit/host';
 import { manifestOf } from './manifest-of.js';
 import { HostFeatures, type FeaturePort } from '../src/features.js';
 
@@ -16,7 +16,10 @@ afterEach(() => {
   HostFeatures.closeMs = 10_000;
 });
 
-function setUp(features: HostFeature[], manifests: readonly unknown[] = []) {
+function setUp(features: HostFeature[], given: readonly unknown[] = []) {
+  // Each on by default, as a manifest says (0417 §4): the test's, or one made for it.
+  const named = new Set(given.flatMap((m) => (m as { brings: { features: string[] } }).brings.features));
+  const manifests = [...given, ...features.filter((f) => !named.has(f.id)).map((f) => manifestOf(f.id, { onByDefault: true }))];
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-host-features-'));
   dirs.push(dir);
   mkdirSync(join(dir, '.kuraa'));
@@ -59,9 +62,9 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 describe('the host’s features', () => {
   it('ask the features in use in the order they are listed, however they were turned off and on', async () => {
     // The core's own points (0417 §5), each contributed by a session, its manifest naming them.
-    const giving = (id: string) => defineFeature({ id, label: id, onByDefault: true, open: () => ({ contributes: [contribute(NEW_DOCUMENT, { fields: () => ({ 'document-id': id }) }), contribute(COMPILE_FOLDER, { compile: async () => id })] }) });
+    const giving = (id: string) => defineHost({ id, workspace: () => ({ contributes: [contribute(NEW_DOCUMENT, { fields: () => ({ 'document-id': id }) }), contribute(COMPILE_FOLDER, { compile: async () => id })] }) });
     const uses = { 'kuraa.new-document': '1.0', 'kuraa.compile-folder': '1.0' };
-    const { host, say } = setUp([giving('first'), giving('second')], [manifestOf('first', { uses }), manifestOf('second', { uses })]);
+    const { host, say } = setUp([giving('first'), giving('second')], [manifestOf('first', { uses, onByDefault: true }), manifestOf('second', { uses, onByDefault: true })]);
     await say({});
     // Off and on again: opened after the other, and still asked first.
     await say({ first: { on: false } });
@@ -70,26 +73,26 @@ describe('the host’s features', () => {
     expect(await host.compileFolder('', null, 'html')).toBe('first');
   });
 
-  it('take the session an open() written async gives, once it comes, and close it', async () => {
+  it('take the part a workspace() written async gives, once it comes, and close it', async () => {
     let closed = 0;
-    const later = defineFeature({
-      id: 'later', label: 'Later', onByDefault: true,
-      open: (async () => ({ routes: [{ method: 'GET', path: 'ping', handle: () => ({ body: 'pong' }) }], close: () => void closed++ })) as unknown as HostFeature['open'],
+    const later = defineHost({
+      id: 'later',
+      workspace: (async () => ({ routes: [{ method: 'GET', path: 'ping', handle: () => ({ body: 'pong' }) }], close: () => void closed++ })) as unknown as HostFeature['workspace'],
     });
     const { host, logs, say } = setUp([later]);
     await say({});
     await tick();
     expect(await host.route('later', 'GET', 'ping', new URLSearchParams(), undefined, null)).toEqual({ body: 'pong' });
-    expect(logs.join('\n')).toMatch(/open\(\) answered later/);
+    expect(logs.join('\n')).toMatch(/workspace\(\) answered later/);
     await host.close();
     expect(closed).toBe(1);
   });
 
   it('tell a feature that could not open nothing it listened to before it failed', async () => {
     const heard: string[] = [];
-    const broken = defineFeature({
-      id: 'broken', label: 'Broken', onByDefault: true,
-      open: (ctx) => {
+    const broken = defineHost({
+      id: 'broken',
+      workspace: (ctx) => {
         ctx.on('commit', () => void heard.push('commit'));
         throw new Error('cannot');
       },
@@ -102,9 +105,9 @@ describe('the host’s features', () => {
   });
 
   it('let no name of a feature’s reach the core’s files or what another keeps beside a document', async () => {
-    let ctx: FeatureContext | null = null;
-    const greedy = defineFeature({ id: 'greedy', label: 'Greedy', onByDefault: true, names: ['*.json', '*'], open: (c) => ((ctx = c), {}) });
-    const other = defineFeature({ id: 'other', label: 'Other', companions: ['.other'] });
+    let ctx: WorkspaceContext | null = null;
+    const greedy = defineHost({ id: 'greedy', names: ['*.json', '*'], workspace: (c) => ((ctx = c), {}) });
+    const other = defineHost({ id: 'other', companions: ['.other'] });
     const { dir, host, say } = setUp([greedy, other]);
     await say({});
     writeFileSync(join(dir, 'notes.md'), '# Notes\n');
@@ -125,9 +128,9 @@ describe('the host’s features', () => {
 
   it('give each feature its own copy of what it is told', async () => {
     const seen: string[][] = [];
-    const mine = (id: string, change: boolean) => defineFeature({
-      id, label: id, onByDefault: true,
-      open: (ctx) => {
+    const mine = (id: string, change: boolean) => defineHost({
+      id,
+      workspace: (ctx) => {
         ctx.on('commit', ({ paths }) => {
           seen.push([...paths]);
           if (change) paths.splice(0, paths.length, 'changed.md');
@@ -148,15 +151,15 @@ describe('the host’s features', () => {
     let live = 0;
     let most = 0;
     let opened = 0;
-    const slow = defineFeature({
-      id: 'slow', label: 'Slow', onByDefault: true,
-      open: () => {
+    const slow = defineHost({
+      id: 'slow',
+      workspace: () => {
         opened++;
         most = Math.max(most, ++live);
         return { close: () => new Promise<void>((r) => setTimeout(() => { live--; r(); }, 30)) };
       },
     });
-    const stuck = defineFeature({ id: 'stuck', label: 'Stuck', onByDefault: true, open: () => ({ close: () => new Promise<void>(() => undefined) }) });
+    const stuck = defineHost({ id: 'stuck', workspace: () => ({ close: () => new Promise<void>(() => undefined) }) });
     const { host, logs, say } = setUp([slow, stuck]);
     await say({});
     // Off and on at once: opened again only once it has closed.

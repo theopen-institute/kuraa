@@ -61,7 +61,7 @@ export interface DeviceDataDeps {
   log: (m: string) => void;
 }
 
-/** One shelf: a component's data on each device (the feature contract's: FeatureContext.deviceData). */
+/** One shelf: a component's data on each device (the feature contract's: WorkspaceContext.deviceData). */
 export type Shelf = DeviceDataShelf;
 
 interface ShelfState {
@@ -357,7 +357,7 @@ async function readObjects(git: Repository, oids: string[]): Promise<Map<string,
 }
 
 /**
- * Each component's shelf (FeatureContext.deviceData) for as long as the host runs, whether its workspace is synced
+ * Each component's shelf (WorkspaceContext.deviceData) for as long as the host runs, whether its workspace is synced
  * or not: each joined to the device data while syncing runs (attach, detach: Peers), and told it is ready then. Until
  * then nothing is published, and there are no other devices' and no messages.
  */

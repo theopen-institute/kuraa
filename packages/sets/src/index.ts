@@ -10,7 +10,7 @@
 //   its routes   GET sets, set?folder=(&items=no); POST set, item; DELETE set?folder=
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
 //   it reads     the workspace's history, for a set showing a column from it (./history.ts, 0166)
-import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
+import { COMMIT_LINE, contribute, defineHost, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
 import { pathForTitle } from '@kuraa/kernel';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
@@ -47,12 +47,12 @@ function folderParam(v: unknown): string {
 }
 
 /** The folders that are sets, by their files. */
-export async function setFolders(ctx: FeatureContext): Promise<string[]> {
+export async function setFolders(ctx: WorkspaceContext): Promise<string[]> {
   return (await ctx.list()).map(setFolder).filter((f): f is string => f !== null).sort();
 }
 
 /** A set's documents: those directly in its folder whose type has header fields, not a file kept beside another. */
-export async function itemsOf(ctx: FeatureContext, folder: string): Promise<SetItem[]> {
+export async function itemsOf(ctx: WorkspaceContext, folder: string): Promise<SetItem[]> {
   const prefix = folder ? `${folder}/` : '';
   const items: SetItem[] = [];
   for (const p of await ctx.list()) {
@@ -108,18 +108,18 @@ function extensionFor(items: SetItem[]): string {
   return best ?? '.md';
 }
 
-export const setsFeature = defineFeature({
+export const setsFeature = defineHost({
   id: 'sets',
   names: [SET_FILE],
-  describe: ({ path, before, after }) => {
+  contributes: [contribute(COMMIT_LINE, { line: ({ path, before, after }) => {
     const folder = setFolder(path);
     if (folder === null) return null;
     const where = folder || 'the top level';
     if (before === null) return `Make ${where} a document set`;
     if (after === null) return `${where} no longer a document set`;
     return `Document set ${where}`;
-  },
-  open(ctx) {
+  } })],
+  workspace(ctx) {
     // Told again: a document saved (its fields, its text), files moved, brought in or committed.
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));

@@ -81,7 +81,7 @@ async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial
     });
     d.out = new SharedOutputs({
       shelf: d.data.shelf(OUTPUTS_SHELF, { maxBytes: MAX_OUTPUTS_BYTES }),
-      store: memoryStore(),
+      kept: memoryKept(),
       cached: async () => d.cache,
       pending: () => [],
       forget: async (ids) => {
@@ -102,13 +102,16 @@ async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial
   }
 }
 
-/** What a feature keeps on its device (FeatureContext.store), in memory. */
-function memoryStore(): SharedOutputsDeps['store'] {
-  const kept = new Map<string, Json>();
-  return {
-    get: async (name) => kept.get(name) ?? null,
-    set: async (name, value) => void (value === null ? kept.delete(name) : kept.set(name, value)),
-  };
+/** What a feature keeps on its device (WorkspaceContext.kept), in memory. */
+function memoryKept(): SharedOutputsDeps['kept'] {
+  const kept = new Map<string, string>();
+  return (name) => ({
+    read: async () => kept.get(name) ?? null,
+    write: async (text) => void kept.set(name, text),
+    json: async () => (kept.has(name) ? (JSON.parse(kept.get(name)!) as Json) : null),
+    setJson: async (value) => void kept.set(name, JSON.stringify(value)),
+    remove: async () => void kept.delete(name),
+  });
 }
 
 /** `to` takes the outputs it fetched from `remote` (key `from`), as peers does, once its outputs have read them. */

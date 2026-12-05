@@ -83,7 +83,7 @@ export class FileEdits {
   }
 
   /**
-   * A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit). Where it is
+   * A workspace file changed as this host's person may change it (0196, step 10: WorkspaceContext.edit). Where it is
    * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
    * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
    */

@@ -11,17 +11,17 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa/session/testing';
-import { contribute, contributeOpened, defineFeature, extensionPoint, type FeatureContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
+import { contribute, contributeOpened, defineHost, extensionPoint, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa/feature-example';
 import { MARK_NOTES } from '@kuraa/feature-example/contract';
 import { searchFeature } from '@kuraa/search';
 import { startHost, type RunningHost } from '../src/index.js';
-import { checkFeatures, featureStore } from '../src/features.js';
+import { checkFeatures, keptInWorkspace } from '../src/features.js';
 import { manifestOf } from './manifest-of.js';
 import { createPerson } from '../src/peers/person.js';
 
 /** The example's manifest (0403): its point, the other's contribution to it; and Search's, its point. */
-const MARKS = [manifestOf('marks', { provides: { 'marks.notes': '1.0' } }), manifestOf('mark-lengths', { uses: { 'marks.notes': '1.0' } })];
+const MARKS = [manifestOf('marks', { label: 'Marks (example)', uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' } }), manifestOf('mark-lengths', { label: 'Mark lengths (example)', uses: { 'marks.notes': '1.0' } })];
 const SEARCH = manifestOf('search', { provides: { 'search.properties': '1.0' }, onByDefault: true });
 
 const NOTES = `---
@@ -82,14 +82,14 @@ function where(doc: PMNode, phrase: string): number {
 
 /** A spy feature: what it is told, in order. */
 function spyFeature(seen: { event: string; payload: unknown }[]): HostFeature {
-  return defineFeature({
+  return defineHost({
     id: 'spy',
-    label: 'Spy',
     files: () => ['spy.json', '.kuraa/spy.json'],
-    open(ctx) {
-      for (const e of ['open', 'save', 'commit', 'merge', 'rename', 'delete', 'settings'] as (keyof FeatureEvents)[]) {
+    workspace(ctx) {
+      for (const e of ['open', 'save', 'commit', 'merge', 'rename', 'delete'] as (keyof FeatureEvents)[]) {
         ctx.on(e, (payload) => void seen.push({ event: e, payload }));
       }
+      ctx.onSettings((settings) => void seen.push({ event: 'settings', payload: { settings } }));
       return {
         routes: [
           { method: 'GET', path: 'hello', handle: ({ query }) => ({ body: { hello: query.get('who') } }) },
@@ -161,7 +161,7 @@ describe('features', () => {
   it('refuses a feature that does not keep to the contract', () => {
     // Its name is its manifest's (0417 §4): a host half of an id alone is a feature.
     expect(checkFeatures([{ id: 'x' }]).map((f) => f.id)).toEqual(['x']);
-    expect(() => checkFeatures(['marks'])).toThrow(/defineFeature/);
+    expect(() => checkFeatures(['marks'])).toThrow(/defineHost/);
     expect(() => checkFeatures([marksFeature, marksFeature])).toThrow(/Two features/);
     expect(() => checkFeatures([{ ...marksFeature, id: 'Bad Id' }])).toThrow(/id/);
     expect(() => checkFeatures([{ ...marksFeature, companions: ['marks'] }])).toThrow(/suffix/);
@@ -176,7 +176,7 @@ describe('features', () => {
   });
 
   it('gives a feature what the features on contribute to its own points, and only while they are on (0146)', async () => {
-    const broken = defineFeature({ id: 'broken', label: 'Broken', contributes: [contribute(MARK_NOTES, { note: () => { throw new Error('no note'); } })] });
+    const broken = defineHost({ id: 'broken', contributes: [contribute(MARK_NOTES, { note: () => { throw new Error('no note'); } })] });
     await running.close();
     running = await startHost({ dir, timings: FAST, features: [marksFeature, markLengthsFeature, broken], manifests: [...MARKS, manifestOf('broken', { uses: { 'marks.notes': '1.0' } })] });
     await turn('marks', true);
@@ -192,7 +192,7 @@ describe('features', () => {
     // How each stands says what it offers and what it brings.
     type S = { features: { id: string; contributes?: string[]; requires?: string[]; points?: object }[] };
     const st = ((await json('/api/features')).body as S).features;
-    expect(st.find((f) => f.id === 'marks')).toMatchObject({ contributes: [], requires: [], points: { provides: { 'marks.notes': '1.0' } } });
+    expect(st.find((f) => f.id === 'marks')).toMatchObject({ contributes: ['kuraa.commit-line@1'], requires: [], points: { provides: { 'marks.notes': '1.0' } } });
     expect(st.find((f) => f.id === 'mark-lengths')).toMatchObject({ contributes: ['marks.notes@1'], points: { uses: { 'marks.notes': '1.0' } } });
     // Off again: its contribution is no longer asked for.
     await turn('mark-lengths', false);
@@ -201,14 +201,13 @@ describe('features', () => {
 
   it('takes ids from elsewhere, with a publisher: turned on, asked by its routes, its points under its id (0196)', async () => {
     const SHAPES = extensionPoint<{ shape: string }>('acme.cloud.shapes', 1);
-    const cloud = defineFeature({
+    const cloud = defineHost({
       id: 'acme.cloud',
-      label: 'Cloud',
-      open: (ctx) => ({
+      workspace: (ctx) => ({
         routes: [{ method: 'GET', path: 'shapes', handle: () => ({ body: { shapes: ctx.contributions(SHAPES).map((c) => `${c.from}:${c.value.shape}`) } }) }],
       }),
     });
-    const stars = defineFeature({ id: 'other-co.stars', label: 'Stars', contributes: [contribute(SHAPES, { shape: 'star' })] });
+    const stars = defineHost({ id: 'other-co.stars', contributes: [contribute(SHAPES, { shape: 'star' })] });
     await running.close();
     running = await startHost({ dir, timings: FAST, features: [marksFeature, cloud, stars], manifests: [...MARKS, manifestOf('acme.cloud', { provides: { 'acme.cloud.shapes': '1.0' } }), manifestOf('other-co.stars', { uses: { 'acme.cloud.shapes': '1.0' } })] });
     expect((await turn('acme.cloud', true)).status).toBe(200);
@@ -221,18 +220,16 @@ describe('features', () => {
 
   it('makes a contribution from its component\'s own context, once while it is open, anew once it opens again (0218)', async () => {
     const LISTS = extensionPoint<{ files(): Promise<number> }>('lister.counts', 1);
-    const lister = defineFeature({
+    const lister = defineHost({
       id: 'lister',
-      label: 'Lister',
-      open: (ctx) => ({
+      workspace: (ctx) => ({
         routes: [{ method: 'GET', path: 'counts', handle: async () => ({ body: { counts: await Promise.all(ctx.contributions(LISTS).map(async (c) => `${c.from}:${await c.value.files()}`)) } }) }],
       }),
     });
     const contexts: unknown[] = [];
-    const counter = defineFeature({
+    const counter = defineHost({
       id: 'counter',
-      label: 'Counter',
-      contributes: [contributeOpened(LISTS, (ctx: FeatureContext) => {
+      contributes: [contributeOpened(LISTS, (ctx: WorkspaceContext) => {
         contexts.push(ctx);
         return { files: async () => (await ctx.list()).length };
       })],
@@ -257,20 +254,18 @@ describe('features', () => {
   it('keeps a feature off while a feature it requires is off, and tells those that listen when the features on change (0146)', async () => {
     const POINT = extensionPoint<{ hello: string }>('listener.hellos', 1);
     const heard: string[][] = [];
-    const listener = defineFeature({
+    const listener = defineHost({
       id: 'listener',
-      label: 'Listener',
-      open(ctx) {
+      workspace(ctx) {
         ctx.onContributions!(() => heard.push(ctx.contributions!(POINT).map((c) => c.value.hello)));
         return {};
       },
     });
     const opened: string[] = [];
-    const needy = defineFeature({
+    const needy = defineHost({
       id: 'needy',
-      label: 'Needy',
       contributes: [contribute(POINT, { hello: 'from needy' })],
-      open() {
+      workspace() {
         opened.push('needy');
         return { routes: [{ method: 'GET', path: 'ping', handle: () => ({ body: 'pong' }) }] };
       },
@@ -322,7 +317,7 @@ describe('features', () => {
 
   it('is on by default where it says so, until the workspace turns it off, which is written as off (0087)', async () => {
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [{ ...marksFeature, onByDefault: true }, spyFeature(seen)], manifests: MARKS });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen)], manifests: [manifestOf('marks', { label: 'Marks (example)', uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, onByDefault: true }), MARKS[1]!] });
     type S = { features: { id: string; on: boolean; workspace: boolean }[] };
     expect(((await json('/api/features')).body as S).features.find((f) => f.id === 'marks')).toMatchObject({ on: true, workspace: true });
     expect(file('.kuraa/features.json')).toBeNull();
@@ -606,20 +601,23 @@ describe('features', () => {
   });
 });
 
-describe('what a feature keeps on this device (0125)', () => {
-  it('keeps JSON by name, its own apart from others’, forgets on null, and refuses a name that is not one', async () => {
+describe('what a feature keeps on this device (0125, 0417 §4: kept)', () => {
+  it('keeps a file by name, as JSON or text, its own apart from others’, removed, and refuses a name that is not one', async () => {
     const git = mkdtempSync(join(tmpdir(), 'kuraa-store-'));
     try {
-      const mine = featureStore('words', async () => git);
-      const theirs = featureStore('other', async () => git);
-      expect(await mine.get('commits')).toBeNull();
-      await mine.set('commits', { version: 1, n: [1, 2] });
-      expect(await mine.get('commits')).toEqual({ version: 1, n: [1, 2] });
-      expect(await theirs.get('commits')).toBeNull();
+      const mine = (name: string) => keptInWorkspace('words', async () => git, name);
+      const theirs = (name: string) => keptInWorkspace('other', async () => git, name);
+      expect(await mine('commits').json()).toBeNull();
+      await mine('commits').setJson({ version: 1, n: [1, 2] });
+      expect(await mine('commits').json()).toEqual({ version: 1, n: [1, 2] });
+      expect(await theirs('commits').json()).toBeNull();
       expect(existsSync(join(git, 'kuraa/features/words/commits.json'))).toBe(true);
-      await mine.set('commits', null);
-      expect(await mine.get('commits')).toBeNull();
-      for (const bad of ['../x', 'A', '', 'a/b', '.hidden']) await expect(mine.set(bad, 1)).rejects.toThrow(/not a name/);
+      await mine('days/today').write('not JSON');
+      expect(await mine('days/today').read()).toBe('not JSON');
+      expect(await mine('days/today').json()).toBeNull();
+      await mine('commits').remove();
+      expect(await mine('commits').json()).toBeNull();
+      for (const bad of ['../x', 'A', '', 'a//b', '.hidden', '_format']) expect(() => mine(bad)).toThrow(/not a name/);
     } finally {
       rmSync(git, { recursive: true, force: true });
     }
@@ -630,14 +628,15 @@ describe('what a feature keeps on this device (0125)', () => {
 describe('the feature contract, checked', () => {
   const room = marksFeature.room!;
   const wrong: [string, unknown, string][] = [
-    ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
-    ['a label that is empty', { id: 'x', label: '' }, 'the feature "x" needs a label.'],
+    ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineHost().'],
     ['an id with capitals', { ...marksFeature, id: 'Marks' }, `the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['no id', { ...marksFeature, id: undefined }, `a feature needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['a name with a folder', { ...marksFeature, names: ['a/b'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
     ['an @ name', { ...marksFeature, names: ['@x'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
     ['the name ..', { ...marksFeature, names: ['..'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
-    ['no label', { ...marksFeature, label: '' }, 'the feature "marks" needs a label.'],
+    ['a label of its own', { ...marksFeature, label: 'Marks' }, 'the feature "marks": its "label" is its manifest\'s now ("label").'],
+    ['open, as before 5.0', { ...marksFeature, open: () => ({}) }, 'the feature "marks": its "open" is its part for a workspace now ("workspace").'],
+    ['a format that is not a whole number', { ...marksFeature, format: 1.5 }, 'the feature "marks": the format of what it keeps (format) is a whole number from 1.'],
     ['a suffix with no dot', { ...marksFeature, companions: ['marks'] }, 'the feature "marks": "marks" is not a companion suffix (a dot, then letters, digits, dots and dashes).'],
     ['a room in no companion', { ...marksFeature, room: { ...room, companion: '.other' } }, 'the feature "marks": its room is kept in ".other", which is not one of its companions.'],
     ['a room with no extension', { ...marksFeature, room: { ...room, extension: 'json' } }, 'the feature "marks": its room\'s files need an extension (".json").'],

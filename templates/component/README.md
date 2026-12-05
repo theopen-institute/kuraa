@@ -1,7 +1,7 @@
 # A Kuraa component
 
 The start of a component of your own: a feature that says hello, with a command and a line in a document's ⋯ menu
-(its page half, `src/client.ts`), and a route on the host (its host half, `src/host.ts`). How components work, and
+(its page half, `src/client.ts`), and a route on the host (its host part, `src/host.ts`). How components work, and
 why, is [decision 0196](../../docs/decisions/0196-components-from-elsewhere.md).
 
 ## Making it yours
@@ -26,18 +26,20 @@ A component's manifest says what it is before anything of it runs:
   "page": "./dist/client.js",
   "runtimes": ["node", "bare"],
   "brings": { "features": ["acme.wordcount"] },
-  "requires": { "kuraa.feature": "4.3" }
+  "requires": { "kuraa.host": "5.0", "kuraa.feature": "4.3" }
 }
 ```
 
 `label`, `description` and `onByDefault` say what people see of a feature in Settings: its name, a sentence on what
 it does, and whether a workspace has it on until someone turns it off. `host` and `page` are its two halves; a feature
-whose work is all in the page has no `host`, and is known by its manifest alone. `runtimes` says where its host half runs: `node` (computers and servers), and
+whose work is all in the page has no `host`, and is known by its manifest alone. `runtimes` says where its host part
+runs: `node` (computers and servers), and
 `bare` (phones) where it uses nothing of Node's that Bare lacks; unsaid, Node alone. `brings` names what its code
 brings, by kind (`features`, `formats`, `engines`, `environments`, `tools`, `renderers`, `syncs`, `references`,
 `devices`, `voices`, `formatServices`, `blocks`) and id: a host loads it only where its host half gives all of that and
-nothing more. `requires` names each point it is nothing without, `major.minor` (`kuraa.feature` for a feature,
-`kuraa.format` for a format, `kuraa.run.code` for an engine, …): the minor is the newest whose additions (`@since`) it
+nothing more. `requires` names each point it is nothing without, `major.minor` (`kuraa.host` for a feature's host
+part, `kuraa.feature` for its page half, `kuraa.format` for a format, `kuraa.run.code` for an engine, …): the minor is
+the newest whose additions (`@since`) it
 uses, and a host older than that refuses it. `uses` names points it uses where they are there (another component's
 `files.rows`, a device's `platform.save`), `provides` its own, `may` what it may do (`workspace.edit`). Its
 `peerDependencies` name the kits of its points (`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it only
@@ -87,8 +89,8 @@ What a component should do, so that people can trust it and it keeps working as 
 - **Say when you go on the network**, in your description and where it happens. A component that sends a
   document anywhere says so before it does.
 - **Keep what you make in your own files** (your companions, the names you declare), never in someone's document.
-- **Answer at once.** A host half's `open()` returns its session, not a promise; a page half's `activate` returns
-  how to undo it.
+- **Answer at once.** A host part's `workspace()` returns its part for the workspace, not a promise; a page half's
+  `activate` returns how to undo it.
 - **Be quiet when off.** Turned off, a feature is closed: nothing of it runs, nothing it listened to is told.
 - **Version honestly.** A change a component built for your last version could break on is a new major version of
   your package, as Kuraa's contracts are versioned.

@@ -52,7 +52,7 @@ describe('the Components folder', () => {
     const v = await view(h);
     expect(v.componentsFolder).toBe(folder);
     const cloud = v.components.find((c) => c.id === 'acme.cloud')!;
-    expect(cloud).toMatchObject({ label: '@acme/kuraa-cloud', version: '1.0.0', brings: ['feature'], problem: null, from: 'folder' });
+    expect(cloud).toMatchObject({ label: 'Cloud', version: '1.0.0', brings: ['feature'], problem: null, from: 'folder' });
     const wrong = v.components.find((c) => c.id === 'acme.wrong')!;
     expect(wrong.problem).toMatch(/brings ids that are not its publisher's: "search"/);
     // The one loaded is every workspace's; the one that failed brought nothing.
@@ -90,8 +90,8 @@ describe('the Components folder', () => {
     running.splice(running.indexOf(h), 1);
     const copy = join(folder, 'acme-copy');
     mkdirSync(copy);
-    writeFileSync(join(copy, 'package.json'), JSON.stringify({ name: '@acme/copy', version: '1.0.0', type: 'module', kuraa: { id: 'acme.copy', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.feature': '4.0' } } }));
-    writeFileSync(join(copy, 'host.mjs'), "export default { id: 'acme.cloud', label: 'Copy', open: () => ({}) };\n");
+    writeFileSync(join(copy, 'package.json'), JSON.stringify({ name: '@acme/copy', version: '1.0.0', type: 'module', kuraa: { id: 'acme.copy', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.host': '5.0' } } }));
+    writeFileSync(join(copy, 'host.mjs'), "export default { id: 'acme.cloud', workspace: () => ({}) };\n");
     const again = await startHub({
       defaultRoot: join(folder, '..', '..', 'workspaces'), registry: join(folder, '..', 'workspaces.json'),
       settings: new SettingsStore(join(folder, '..', 'settings.json'), {}, join(folder, '..')), componentsDir: folder, hosts: { timings: FAST, features: [] },
@@ -115,8 +115,8 @@ describe('the Components folder', () => {
     // Another, bringing its feature's id: refused, saying which, nothing kept.
     const base = mkdtempSync(join(tmpdir(), 'kuraa-components-clash-'));
     temps.push(base);
-    writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/other', version: '1.0.0', type: 'module', kuraa: { id: 'acme.other', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.feature': '4.0' } } }));
-    writeFileSync(join(base, 'host.mjs'), "export default { id: 'acme.cloud', label: 'Other', open: () => ({}) };\n");
+    writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/other', version: '1.0.0', type: 'module', kuraa: { id: 'acme.other', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.host': '5.0' } } }));
+    writeFileSync(join(base, 'host.mjs'), "export default { id: 'acme.cloud', workspace: () => ({}) };\n");
     const other = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: base }) });
     expect(other.status).toBe(400);
     expect(((await other.json()) as { error: string }).error).toMatch(/brings the feature "acme\.cloud", which .* brings already/);

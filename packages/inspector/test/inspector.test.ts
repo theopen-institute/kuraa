@@ -1,7 +1,7 @@
 // The inspector (0210): which sections it shows and in what order, and its host half making notes files.
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa/kernel';
-import type { FeatureContext, FeatureRequest } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext, FeatureRequest } from '@kuraa/feature-kit/host';
 import { notesOf, PROJECT_NOTES, type InspectorSection } from '../src/contract.js';
 import { inspectorFeature } from '../src/index.js';
 import { isOpen, shownSections, type Placed } from '../src/sections.js';
@@ -66,8 +66,8 @@ describe('the inspector’s host half', () => {
         }
         return { created: fs.map((f) => f.path), skipped: [] };
       },
-    } as unknown as FeatureContext;
-    const routes = inspectorFeature.open!(ctx)!.routes!;
+    } as unknown as WorkspaceContext;
+    const routes = inspectorFeature.workspace!(ctx)!.routes!;
     const ask = (method: 'GET' | 'POST', query: string, body?: unknown) =>
       routes.find((r) => r.method === method && r.path === 'notes')!.handle({ method, path: 'notes', query: new URLSearchParams(query), body, person: { name: 'Ana', email: 'ana@example.org' } } as FeatureRequest);
     return { w, made, ask };

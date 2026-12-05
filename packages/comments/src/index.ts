@@ -3,7 +3,7 @@
 // person's kept in their own file beside the document, never in it. Its host half is here: the workspace's newest
 // comments, what a search can be narrowed by of a document's comments, and which annotations the base keeps for it on a
 // file shown as it is (0202). Its client half is ./client.
-import { contribute, contributeOpened, defineFeature, ownerOf, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, contributeOpened, defineHost, ownerOf, type WorkspaceContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
 import { watchComments } from './notices.js';
 import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, textOf, type Item } from '@kuraa/annotations/contract';
@@ -12,7 +12,7 @@ import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPa
  * What a search can be narrowed by of a document's comments (Search's point, 0218): `comments`, how many comments are on
  * it (threads, not replies). Everyone's this device holds, read when asked; a file with none has none.
  */
-function properties(ctx: FeatureContext): PropertySource {
+function properties(ctx: WorkspaceContext): PropertySource {
   return {
     properties: [{ key: 'comments', kind: 'number', about: 'how many comments are on it' }],
     async values(paths) {
@@ -35,10 +35,10 @@ function takes(item: Item): string | null | undefined {
   return null;
 }
 
-export const commentsFeature = defineFeature({
+export const commentsFeature = defineHost({
   id: 'comments',
   contributes: [contribute(HOST_KINDS, { takes }), contributeOpened(PROPERTIES, properties)],
-  open(ctx) {
+  workspace(ctx) {
     // Others' comments and replies for you, told while Kuraa is not in front (0391).
     const stopWatching = watchComments(ctx);
     return {

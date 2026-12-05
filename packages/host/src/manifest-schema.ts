@@ -13,14 +13,14 @@ import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
 export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
 
 /**
- * What a component may bring, by kind: each kind the point it is brought under, and the half that brings it (`either`:
- * a feature, whose host half is only for work in the background, 0417 §4: one with a page half alone is known by its
- * manifest).
+ * What a component may bring, by kind: each kind the points it is brought under, and the half that brings it (`either`:
+ * a feature, whose host part is only for work in the background, 0417 §4: one with a page half alone is known by its
+ * manifest; its host part under `kuraa.host`, its page half under `kuraa.feature`).
  */
 export const BRINGS = {
-  features: { points: ['kuraa.feature'], half: 'either', label: 'features' },
-  // A format's types (defineFormat), or a feature's own file types (its `types`), which come with the feature contract.
-  formats: { points: ['kuraa.format', 'kuraa.feature'], half: 'host', label: 'formats' },
+  features: { points: ['kuraa.host', 'kuraa.feature'], half: 'either', label: 'features' },
+  // A format's types (defineFormat), or a feature's own file types (its `types`), which come with its host part's contract.
+  formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
   engines: { points: ['kuraa.run.code'], half: 'host', label: 'engines' },
   environments: { points: ['kuraa.run.code'], half: 'host', label: 'environments' },
   tools: { points: ['kuraa.run.code'], half: 'host', label: 'tools' },
@@ -159,6 +159,12 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   for (const kind of new Set(brought.map(([k]) => k))) {
     const b = BRINGS[kind];
     if (!b.points.some((p) => asked.has(p))) return `it brings ${b.label} but does not require "${b.points[0]}" ("requires": { "${b.points[0]}": "${OFFERED[b.points[0]]}" })`;
+  }
+  // A feature's host part is written for kuraa.host, its page half for kuraa.feature (0417 §4), each required where it is.
+  if (v.brings?.features?.length) {
+    for (const [half, point] of [['host', 'kuraa.host'], ['page', 'kuraa.feature']] as const) {
+      if (v[half] !== undefined && !asked.has(point)) return `its ${half} half brings features but it does not require "${point}" ("requires": { "${point}": "${OFFERED[point]}" })`;
+    }
   }
   if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${OFFERED['kuraa.theme']}" })`;
   if (v.languages !== undefined && !asked.has('kuraa.language')) return `it brings language packs but does not require "kuraa.language" ("requires": { "kuraa.language": "${OFFERED['kuraa.language']}" })`;

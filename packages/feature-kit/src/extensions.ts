@@ -59,7 +59,7 @@ export function contribute<T>(point: ExtensionPoint<T>, contribution: T): Contri
 }
 
 /**
- * A host half's contribution made from its own context (`FeatureContext`), for what it gives that reads the workspace
+ * A host half's contribution made from its own context (`WorkspaceContext`), for what it gives that reads the workspace
  * as the component does (its files, its companions, its settings): `contributeOpened(PROPERTIES, (ctx) => ({ … }))`.
  * Made once for each workspace the component is open for, when first asked for, and given up when it closes; not
  * asked for while it is not open. A page's halves have one context each and need none of this: on the page, such a

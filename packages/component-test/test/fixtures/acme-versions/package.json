@@ -12,6 +12,7 @@
       "features": ["acme.versions"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.3",
       "platform.notify": "1.0"
     },

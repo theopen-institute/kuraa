@@ -15,7 +15,7 @@ import type { FormatType } from '@kuraa/kernel';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const ECHO = fixture('echo-engine');
-const FEATURE = { 'kuraa.feature': '4.0' };
+const FEATURE = { 'kuraa.host': '5.0' };
 
 describe('components named by package', () => {
   it('take every kind a package brings, by its manifest, in the order named', async () => {
@@ -37,23 +37,23 @@ describe('components named by package', () => {
       return dir;
     };
     try {
-      const copy = pkg('copy', 'acme.copy', "{ id: 'acme.cloud', label: 'Copy', open: () => ({}) }", { features: ['acme.cloud'] });
+      const copy = pkg('copy', 'acme.copy', "{ id: 'acme.cloud', workspace: () => ({}) }", { features: ['acme.cloud'] });
       // One after another in one loading, the later refused; tolerant, it is listed with why, and brings nothing.
       await expect(loadComponents([fixture('acme-cloud'), copy])).rejects.toThrow(/brings the feature "acme\.cloud", which the component .*acme-cloud brings already/);
       const both = await loadComponents([fixture('acme-cloud'), copy], { tolerant: true });
-      expect(both.features.map((f) => f.label)).toEqual(['Cloud']);
+      expect(both.features.map((f) => f.id)).toEqual(['acme.cloud']);
       expect(both.components.map((c) => [c.id, c.problem !== null])).toEqual([['acme.cloud', false], ['acme.copy', true]]);
       // Against what the host has loaded already: a feature's file type, an engine, a component of the same id.
-      const loaded = loadedIds({ features: [{ id: 'acme.notes', label: 'Notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
+      const loaded = loadedIds({ features: [{ id: 'acme.notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
       const typed = pkg('typed', 'acme.typed', "{ type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }", { formats: ['acme.note'] });
       await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
       await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
-      const md = pkg('md', 'md', "{ id: 'md', label: 'Md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], open: () => ({}) }", { features: ['md'], formats: ['pandoc-markdown'] }, '@kuraa');
+      const md = pkg('md', 'md', "{ id: 'md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], workspace: () => ({}) }", { features: ['md'], formats: ['pandoc-markdown'] }, '@kuraa');
       await expect(loadComponents([md], { loaded: loadedIds({}) })).rejects.toThrow(/brings the format "pandoc-markdown"/);
       // The host's own, where it names no formats: those of Kuraa.
       expect(loadedIds({}).get('format')?.has('pandoc-markdown')).toBe(true);
       // Within one package too.
-      const twice = pkg('twice', 'acme.twice', "[{ id: 'acme.a', label: 'A', open: () => ({}) }, { id: 'acme.a', label: 'B', open: () => ({}) }]", { features: ['acme.a'] });
+      const twice = pkg('twice', 'acme.twice', "[{ id: 'acme.a', workspace: () => ({}) }, { id: 'acme.a', workspace: () => ({}) }]", { features: ['acme.a'] });
       await expect(loadComponents([twice])).rejects.toThrow(/brings the feature "acme\.a", which it brings twice/);
     } finally {
       rmSync(base, { recursive: true, force: true });
@@ -203,11 +203,19 @@ describe('components named by package', () => {
     const devices = { id: 'acme.pad', host: './host.js', brings: { devices: ['acme.pad'] } };
     expect(manifestProblem({ ...devices, requires: { 'kuraa.run.devices': '1.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...devices, requires: { 'kuraa.run.devices': '2.0' } }, null)).toMatch(/it requires kuraa\.run\.devices 2\.0; this Kuraa offers kuraa\.run\.devices 1\.\d+$/);
-    // Built against the feature contract 3.x, before 0298's 4.0: refused.
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.feature': '3.3' } }, null)).toMatch(new RegExp(`this Kuraa offers kuraa\\.feature 4\\.${FEATURE_API_MINOR}$`));
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.feature': '4.99' } }, null)).toMatch(new RegExp(`it requires kuraa\\.feature 4\\.99; this Kuraa offers kuraa\\.feature 4\\.${FEATURE_API_MINOR}: it needs a newer Kuraa`));
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.feature': '5.0' } }, null)).toMatch(/offers kuraa\.feature 4\.\d+$/);
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.feature': '4' } }, null)).toMatch(/major\.minor/);
+    // A page half built against the feature contract 3.x, before 0298's 4.0: refused.
+    const page = { id: 'acme.cloud', page: './page.js', brings: { features: ['acme.cloud'] } };
+    expect(manifestProblem({ ...page, requires: { 'kuraa.feature': '3.3' } }, null)).toMatch(new RegExp(`this Kuraa offers kuraa\\.feature 4\\.${FEATURE_API_MINOR}$`));
+    expect(manifestProblem({ ...page, requires: { 'kuraa.feature': '4.99' } }, null)).toMatch(new RegExp(`it requires kuraa\\.feature 4\\.99; this Kuraa offers kuraa\\.feature 4\\.${FEATURE_API_MINOR}: it needs a newer Kuraa`));
+    expect(manifestProblem({ ...page, requires: { 'kuraa.feature': '5.0' } }, null)).toMatch(/offers kuraa\.feature 4\.\d+$/);
+    expect(manifestProblem({ ...page, requires: { 'kuraa.feature': '4' } }, null)).toMatch(/major\.minor/);
+    // A host part built against the feature contract 4, before kuraa.host 5.0 (0417 §4): refused, saying what to require.
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.feature': '4.21' } }, null)).toMatch(/its host half brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "5\.0" \}\)/);
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 5\.\d+$/);
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '5.99' } }, null)).toMatch(/it needs a newer Kuraa/);
+    // Both halves: each its contract.
+    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page half brings features but it does not require "kuraa\.feature"/);
+    expect(manifestProblem({ ...ok, page: './page.js', requires: { ...FEATURE, 'kuraa.feature': '4.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...ok, requires: { ...FEATURE, 'kuraa.sandbox': '1.0' } }, null)).toMatch(/it requires "kuraa\.sandbox", which this Kuraa does not offer/);
     // A device's service at this Kuraa's version; a component's point, the host's to serve as it loads (0403, step 3).
     expect(manifestProblem({ ...ok, requires: { ...FEATURE, 'platform.save': POINTS['platform.save'] }, uses: { 'files.rows': '1.0' } }, null)).toBeNull();
@@ -216,14 +224,14 @@ describe('components named by package', () => {
   it('say in the manifest what the code brings, and refuse what it does not say, or says but does not give (0403)', async () => {
     // What it brings, by kind: the point each is brought under required, the half that brings it named.
     expect(manifestProblem({ id: 'acme.cloud', host: './h.js', requires: FEATURE }, null)).toMatch(/names a module \("host" or "page"\) but not what it brings/);
-    expect(manifestProblem({ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] } }, null)).toMatch(/brings features but does not require "kuraa\.feature"/);
+    expect(manifestProblem({ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] } }, null)).toMatch(/brings features but does not require "kuraa\.host"/);
     // A feature with a page half alone (0417 §4), known by its manifest; with neither half, nothing brings it.
-    expect(manifestProblem({ id: 'acme.cloud', page: './p.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.cloud', page: './p.js', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.feature': '4.0' } }, null)).toBeNull();
     expect(manifestProblem({ id: 'acme.cloud', theme: './t.json', brings: { features: ['acme.cloud'] }, requires: { ...FEATURE, 'kuraa.theme': POINTS['kuraa.theme'] } }, null)).toMatch(/brings features \("acme\.cloud"\) but names no "host" or "page" module/);
     // What people see of a feature, said only with one.
     expect(manifestProblem({ id: 'acme.cloud', theme: './t.json', onByDefault: true, requires: { 'kuraa.theme': POINTS['kuraa.theme'] } }, null)).toMatch(/says what a feature does/);
     expect(manifestProblem({ id: 'acme.cloud', host: './h.js', brings: { gadgets: ['acme.x'] }, requires: FEATURE }, null)).toMatch(/"brings" names what it brings, by kind/);
-    // A feature's own file types come with the feature contract.
+    // A feature's own file types come with its host part's contract.
     expect(manifestProblem({ id: 'acme.notes', host: './h.js', brings: { features: ['acme.notes'], formats: ['acme.note'] }, requires: FEATURE }, null)).toBeNull();
     // Its own points its publisher's; the core's never a component's.
     expect(manifestProblem({ ...{ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, provides: { 'files.rows': '1.0' } }, null)).toMatch(/provides points that are not its publisher's: "files\.rows"/);
@@ -242,7 +250,7 @@ describe('components named by package', () => {
       writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/said', type: 'module', kuraa: { id: 'acme.said', host: './host.mjs', brings, requires: { ...FEATURE, 'kuraa.run.code': '1.0' } } }));
       return base;
     };
-    writeFileSync(join(base, 'host.mjs'), "export default [{ id: 'acme.said', label: 'Said', open: () => ({}) }, { name: 'acme-run', engines: [{ id: 'acme.run', label: 'Run', handles: [], open() {} }] }];\n");
+    writeFileSync(join(base, 'host.mjs'), "export default [{ id: 'acme.said', workspace: () => ({}) }, { name: 'acme-run', engines: [{ id: 'acme.run', label: 'Run', handles: [], open() {} }] }];\n");
     try {
       expect((await loadComponents([pkg({ features: ['acme.said'], engines: ['acme.run'] })])).features.map((f) => f.id)).toEqual(['acme.said']);
       await expect(loadComponents([pkg({ features: ['acme.said'] })])).rejects.toThrow(/brings what its manifest does not say \("brings"\): the engine "acme\.run"/);
@@ -258,7 +266,7 @@ describe('components named by package', () => {
       writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/where', type: 'module', kuraa: { id: 'acme.where', host: './host.mjs', ...(runtimes ? { runtimes } : {}), brings: { features: ['acme.where'] }, requires: FEATURE } }));
       return base;
     };
-    writeFileSync(join(base, 'host.mjs'), "export default { id: 'acme.where', label: 'Where', open: () => ({}) };\n");
+    writeFileSync(join(base, 'host.mjs'), "export default { id: 'acme.where', workspace: () => ({}) };\n");
     try {
       expect((await loadComponents([pkg()])).components[0]!.runtimes).toEqual(['node']);
       expect((await loadComponents([pkg(['bare'])], { tolerant: true })).components[0]!.problem).toMatch(/its host half runs under bare \("runtimes"\), and this host runs under node/);

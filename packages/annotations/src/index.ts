@@ -9,7 +9,7 @@
 // (./kinds): their files, routes and search properties are theirs; the files of annotations, and the room, the base's.
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
-import { contribute, defineFeature, OWN_NAME, SEND_BACK, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { COMMIT_LINE, contribute, defineHost, OWN_NAME, SEND_BACK, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
 import { HOST_KINDS } from './kinds.js';
 
@@ -30,7 +30,7 @@ const pageType = {
 /** The document as an annotation's file names it: beside it, one folder up. */
 const sourceOf = (path: string) => `../${path.slice(path.lastIndexOf('/') + 1)}`;
 
-export const annotationsFeature = defineFeature({
+export const annotationsFeature = defineHost({
   id: 'annotations',
   types: [pageType],
   companions: [SUFFIX],
@@ -83,8 +83,8 @@ export const annotationsFeature = defineFeature({
       return writePage([...items.values()], person);
     },
   },
-  describe: ({ before, after }) => describePages(before, after),
-  open(ctx) {
+  contributes: [contribute(COMMIT_LINE, { line: ({ before, after }) => describePages(before, after) })],
+  workspace(ctx) {
     // Changes, one at a time: each reads what the last wrote.
     let queue: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {

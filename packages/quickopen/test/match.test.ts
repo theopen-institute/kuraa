@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile } from '@kuraa/feature-kit/client';
 import { find, MAX_LISTED, parts } from '../src/match.js';
-import { quickOpenFeature } from '../src/index.js';
+import manifest from '../package.json' with { type: 'json' };
 import { quickOpenClient } from '../src/client.js';
 
 const files: NavigationFile[] = [
@@ -15,7 +15,7 @@ const paths = (q: string) => find(files, q).map((f) => f.path);
 
 describe('quick open (0157)', () => {
   it('is on by default, opened by ⌘P as a dialog', () => {
-    expect(quickOpenFeature.onByDefault).toBe(true);
+    expect(manifest.kuraa.onByDefault).toBe(true);
     expect(quickOpenClient.panels?.[0]).toMatchObject({ keys: 'Mod-p', place: 'dialog', about: 'workspace' });
   });
 

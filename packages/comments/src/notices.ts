@@ -2,7 +2,7 @@
 // merge), someone else's comment on a document of yours, or their reply to a comment of yours. A document is yours
 // where you have worked on it on this device (its edits saved here, remembered) or have comments on it yourself; a
 // comment is yours where it is in your own file (0136), never by the name written in it.
-import type { FeatureContext, Notice } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext, Notice } from '@kuraa/feature-kit/host';
 import { aboutOf, annotationsDocOf, creatorOf, EXTENSION, kindOf, readPage, SUFFIX, textOf, type Item } from '@kuraa/annotations/contract';
 import { ownerOf } from '@kuraa/feature-kit/host';
 
@@ -38,14 +38,14 @@ export function added(before: readonly Item[], after: readonly Item[]): Item[] {
 }
 
 /** Watch what comes in, and tell of others' comments and replies for you. Returns how to stop. */
-export function watchComments(ctx: FeatureContext): () => void {
+export function watchComments(ctx: WorkspaceContext): () => void {
   let mine: string[] | null = null;
-  const remembered = async () => (mine ??= ((await ctx.store.get(MINE).catch(() => null)) as string[] | null) ?? []);
+  const remembered = async () => (mine ??= ((await ctx.kept(MINE).json().catch(() => null)) as string[] | null) ?? []);
   const stopSave = ctx.on('save', async ({ path }) => {
     const list = await remembered();
     if (list[list.length - 1] === path) return;
     mine = [...list.filter((p) => p !== path), path].slice(-MINE_MOST);
-    await ctx.store.set(MINE, mine);
+    await ctx.kept(MINE).setJson(mine);
   });
   const stopMerge = ctx.on('merge', async ({ from, paths }) => {
     const me = ctx.me();

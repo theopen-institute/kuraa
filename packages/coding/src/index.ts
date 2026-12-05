@@ -6,7 +6,7 @@
 // coded with a code, and what a search can be narrowed by of a document's codes. Its client half is ./client.
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
-import { contributeOpened, defineFeature, type FeatureContext, type FeatureResponse, type FeatureSettings, type Json } from '@kuraa/feature-kit/host';
+import { contributeOpened, defineHost, type WorkspaceContext, type FeatureResponse, type FeatureSettings, type Json } from '@kuraa/feature-kit/host';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
 import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa/annotations/contract';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
@@ -38,7 +38,7 @@ const codebookType = {
 };
 
 /** Everyone's codings this device holds: in each person's file beside each document. */
-async function everyonesCodings(ctx: FeatureContext): Promise<{ path: string; person: string; item: Item; docText: string | null }[]> {
+async function everyonesCodings(ctx: WorkspaceContext): Promise<{ path: string; person: string; item: Item; docText: string | null }[]> {
   const out: { path: string; person: string; item: Item; docText: string | null }[] = [];
   const texts = new Map<string, string | null>();
   for (const p of await ctx.list()) {
@@ -57,7 +57,7 @@ async function everyonesCodings(ctx: FeatureContext): Promise<{ path: string; pe
  * Where a workspace's codebook is now: where codebookPath says, except that one still at the top (not yet moved: this
  * device may not change .kuraa, say, or it came from a device on 0.6.0) is used until it is.
  */
-async function codebookAt(ctx: FeatureContext): Promise<string> {
+async function codebookAt(ctx: WorkspaceContext): Promise<string> {
   const path = codebookPath(ctx.settings());
   if (chosenCodebook(ctx.settings()) || (await ctx.read(path)) !== null) return path;
   return (await ctx.read(TOP_CODEBOOK)) !== null ? TOP_CODEBOOK : path;
@@ -68,7 +68,7 @@ async function codebookAt(ctx: FeatureContext): Promise<string> {
  * codes it is under (`code:Place` finds a passage coded Harbour, under Place, as Retrieve does), by their names.
  * Everyone's this device holds, read when asked; a file with none has none.
  */
-function properties(ctx: FeatureContext): PropertySource {
+function properties(ctx: WorkspaceContext): PropertySource {
   return {
     properties: [{ key: 'code', kind: 'tags', about: 'a code on it, or under one' }],
     async values(paths) {
@@ -98,13 +98,13 @@ function properties(ctx: FeatureContext): PropertySource {
   };
 }
 
-export const codingFeature = defineFeature({
+export const codingFeature = defineHost({
   id: 'coding',
   types: [codebookType],
   // Where the workspace names none, the one at the top too: to move it into .kuraa.
   files: (settings) => (chosenCodebook(settings) ? [codebookPath(settings)] : [CODEBOOK, TOP_CODEBOOK]),
   contributes: [contributeOpened(PROPERTIES, properties)],
-  open(ctx) {
+  workspace(ctx) {
     // The codebook's changes, one at a time: each reads what the last wrote.
     let queue: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -145,7 +145,7 @@ export const codingFeature = defineFeature({
     ctx.on('merge', ({ paths }) => {
       if (paths.includes(TOP_CODEBOOK)) void moveIn();
     });
-    ctx.on('settings', () => void moveIn());
+    ctx.onSettings(() => void moveIn());
     return {
       routes: [
         {

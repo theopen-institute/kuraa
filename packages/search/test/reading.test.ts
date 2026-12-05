@@ -3,7 +3,7 @@
 // waits between building the index and asking for the workspace's sets while the PDF's text is put in, held where its
 // language is told.
 import { describe, expect, it, vi } from 'vitest';
-import type { FeatureContext } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa/feature-kit/host';
 
 /** Each gate: open() lets what waits on it go; `reached` once something waits. */
 function gate() {
@@ -47,7 +47,7 @@ describe('a PDF going into the index (0213)', () => {
       typeOf: () => undefined,
       log: () => undefined,
       store: { get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: unknown) => void store.set(k, v) },
-    } as unknown as FeatureContext;
+    } as unknown as WorkspaceContext;
     const index = new WorkspaceIndex(ctx);
 
     // The first search builds the index, and sets the PDF to be read in the background (held as it is read).

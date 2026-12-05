@@ -7,7 +7,7 @@
 //                             and each switched on's copy on this computer
 //   POST   sources/library   { source, library, on?, edits?, marks? }: a library switched
 //   POST   sources/update    { source? }: the libraries switched on brought up to date now
-import type { FeatureResponse, FeatureRoute, Json, PersonContext, PersonSession } from '@kuraa/feature-kit/host';
+import type { FeatureResponse, FeatureRoute, Json, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
 import { REFERENCES_SERVICE, type ReferencesService } from '@kuraa/run-kit';
 
 const fail = (status: number, error: string): FeatureResponse => ({ status, body: { error } });
@@ -27,7 +27,7 @@ const route = (method: FeatureRoute['method'], path: string, handle: FeatureRout
 });
 
 /** The part, as the person's Kuraa starts it. */
-export function libraryPart(ctx: PersonContext): PersonSession {
+export function libraryPart(ctx: PersonContext): PersonPart {
   const refs = ctx.service<ReferencesService>(REFERENCES_SERVICE);
   if (!refs) return {};
   return {

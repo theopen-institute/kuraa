@@ -9,7 +9,7 @@
 // PLANS plans the folder from what their page half said to send.
 //
 //   its routes   POST upload, run, cancel
-import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { PLANS } from './contract.js';
 import { writePlan, type PlannedFolder } from './plan.js';
 import { planScrivener, projectFile, readProject } from './scrivener.js';
@@ -61,9 +61,9 @@ function namesIn(all: string[], folder: string): string[] {
   return [...new Set(all.filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length).split('/')[0]!))];
 }
 
-export const importFeature = defineFeature({
+export const importFeature = defineHost({
   id: 'import',
-  open(ctx: FeatureContext) {
+  workspace(ctx: WorkspaceContext) {
     const staged = new Map<string, Staged>();
     const sweep = () => {
       const now = Date.now();

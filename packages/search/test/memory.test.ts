@@ -1,7 +1,7 @@
 // Memory short (0401): the index let go of, kept on the disk, and read back at the next search: the same answers, with
 // what changed meanwhile, and only the files changed read again.
 import { describe, expect, it } from 'vitest';
-import type { FeatureContext } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa/feature-kit/host';
 import { WorkspaceIndex } from '../src/workspace.js';
 
 function workspace(files: Record<string, string>) {
@@ -19,7 +19,7 @@ function workspace(files: Record<string, string>) {
     typeOf: () => undefined,
     log: () => undefined,
     store: { get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: unknown) => void store.set(k, v) },
-  } as unknown as FeatureContext;
+  } as unknown as WorkspaceContext;
   return { ctx, store, reads };
 }
 

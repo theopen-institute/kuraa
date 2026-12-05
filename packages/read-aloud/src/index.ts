@@ -12,7 +12,7 @@
 //
 // It keeps nothing in the workspace: the speed and the voice chosen are each person's, in their browser; what a voice
 // said, it keeps on this computer, in its own folder of the computer's cache (kept-passages.ts, 0298).
-import { defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { VOICES_SERVICE, type VoicesService } from '@kuraa/run-kit';
 import { sayKept } from './kept-passages.js';
 
@@ -24,9 +24,9 @@ const AROUND = 1000;
 const fail = (status: number, error: string): FeatureResponse => ({ status, body: { error } });
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
 
-export const readAloudFeature = defineFeature({
+export const readAloudFeature = defineHost({
   id: 'read-aloud',
-  open(ctx) {
+  workspace(ctx) {
     const voices = () => ctx.service<VoicesService>(VOICES_SERVICE);
     const route = (method: FeatureRoute['method'], path: string, handle: (v: VoicesService, body: Record<string, unknown>) => Promise<FeatureResponse>): FeatureRoute => ({
       method,

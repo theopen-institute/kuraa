@@ -16,7 +16,7 @@
 //   POST cited/update { entries? }: those (else every one that does) made as the item is now, their keys kept
 //   GET  notes       ?item= (or ?source=&library=): its notes
 //   GET  note        ?id=: one read: as Markdown, as safe HTML, what it cites, what a document cannot hold the same
-import { WORKSPACE_BIBLIOGRAPHY, type FeatureContext, type FeatureResponse, type FeatureRoute, type Json, type Person } from '@kuraa/feature-kit/host';
+import { WORKSPACE_BIBLIOGRAPHY, type WorkspaceContext, type FeatureResponse, type FeatureRoute, type Json, type Person } from '@kuraa/feature-kit/host';
 import { REFERENCES_SERVICE, type CslItem, type OpenedLibrary, type ReferenceItem, type ReferencesService } from '@kuraa/run-kit';
 import { citedEntry, citedFrom, entriesText, readEntries, summary, withItem } from './cite.js';
 
@@ -89,7 +89,7 @@ export function bibliographyPath(file: string): string {
 export type LibraryAccess = ReturnType<typeof libraryAccess>;
 
 /** The person's libraries and what the workspace cites from them, for one workspace. */
-export function libraryAccess(ctx: FeatureContext) {
+export function libraryAccess(ctx: WorkspaceContext) {
   /** The person's libraries service; null on a host that is not theirs. */
   const service = () => ctx.service<ReferencesService>(REFERENCES_SERVICE);
   /** Their libraries switched on, opened: none on a host that is not theirs. */
@@ -148,7 +148,7 @@ export const route = (method: FeatureRoute['method'], path: string, handle: Feat
 export const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** The routes for searching, citing, browsing and reading notes. */
-export function referenceRoutes(ctx: FeatureContext, a: LibraryAccess): FeatureRoute[] {
+export function referenceRoutes(ctx: WorkspaceContext, a: LibraryAccess): FeatureRoute[] {
   const { service, opened, personal, whyNone, findItem, citedIn } = a;
   /** A library switched on, by its source and id. */
   const onLibrary = async (source: string | null, library: string | null) => {
@@ -381,7 +381,7 @@ export function referenceRoutes(ctx: FeatureContext, a: LibraryAccess): FeatureR
  * A bibliography changed by citing: its entries read (none where there is no file), `add` given them, and the new
  * entries written where it returns any; committed with `message(key)` once the key is known.
  */
-async function editCiting(ctx: FeatureContext, path: string, by: Person | null, message: (key: string) => string, add: (entries: CslItem[]) => CslItem[] | null, key: () => string): Promise<void> {
+async function editCiting(ctx: WorkspaceContext, path: string, by: Person | null, message: (key: string) => string, add: (entries: CslItem[]) => CslItem[] | null, key: () => string): Promise<void> {
   let next: CslItem[] | null = null;
   // The change is worked out first, so that the message can name the key it gives.
   const work = (text: string | null) => {

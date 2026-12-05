@@ -10,9 +10,9 @@
 //                GET searches                                  the workspace's saved searches (0220)
 //                POST searches { save: { name, query } } | { remove: name }   one saved, or taken away
 //   it writes    .kuraa-searches.yml, the workspace's saved searches (0220)
-import { defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { badQuery, searchExact } from './search.js';
-import { WorkspaceIndex } from './workspace.js';
+import { KEPT, KEPT_FORMAT, WorkspaceIndex } from './workspace.js';
 import { savedSearch, withoutSaved, withSaved, type SavedSearch } from './saved.js';
 import { readSaved, SEARCHES_FILE, writeSaved } from './savedFile.js';
 
@@ -25,13 +25,16 @@ export { SEARCHES_FILE } from './savedFile.js';
 /** The index is built this long after a workspace opens: not in the way of its opening. */
 const BUILD_AFTER_MS = 2000;
 
-export const searchFeature = defineFeature({
+export const searchFeature = defineHost({
   id: 'search',
   acknowledges: [{ name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/', about: 'Searching a workspace.', group: 'documents' }],
   // Properties other components add (0218).
   // The workspace's saved searches (0220).
   files: () => [SEARCHES_FILE],
-  open(ctx) {
+  // The index it keeps on this device (0203): kept at an older format, let go, to be made again.
+  format: KEPT_FORMAT,
+  migrate: (_from, ctx) => ctx.kept(KEPT).remove(),
+  workspace(ctx) {
     const index = new WorkspaceIndex(ctx);
     const stops = [
       ctx.on('open', ({ path }) => index.opened(path)),

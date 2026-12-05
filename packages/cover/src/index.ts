@@ -4,7 +4,7 @@
 //   their other keys (`kept`), never in a workspace; photos searched with it; a photo chosen told to Unsplash.
 // - the workspace's part: an Unsplash cover's picture, fetched once and kept in this computer's cache (cache.ts),
 //   served from there to every page that shows it, offline too.
-import { defineFeature, type FeatureResponse, type Json, type PersonContext } from '@kuraa/feature-kit/host';
+import { defineHost, type FeatureResponse, type Json, type PersonContext } from '@kuraa/feature-kit/host';
 import { CoverCache } from './cache.js';
 import { check, random, search, used, UnsplashError } from './unsplash.js';
 
@@ -33,7 +33,7 @@ function refused(e: unknown): FeatureResponse {
 
 const NO_KEY: FeatureResponse = { status: 409, body: { message: 'Searching Unsplash needs your access key.', needsKey: true } };
 
-export const coverFeature = defineFeature({
+export const coverFeature = defineHost({
   id: 'cover',
   person(ctx) {
     return {
@@ -119,7 +119,7 @@ export const coverFeature = defineFeature({
       ],
     };
   },
-  open(ctx) {
+  workspace(ctx) {
     const cache = new CoverCache(() => ctx.cacheDir());
     return {
       routes: [{

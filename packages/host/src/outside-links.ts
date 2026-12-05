@@ -9,8 +9,8 @@
 // its source by that person's Kuraa alone: both ways where the source takes changes (a
 // Zotero note), from there only where it cannot (a notebook, read only here).
 //
-// Each kind of link is kept by the feature it is of (0196, step 10: its session's
-// `outsideLinks`): the Library's notes, the Devices feature's notebooks. Who linked a document is the kernel's (linked.ts), the
+// Each kind of link is kept by the feature it is of (0196, step 10: its contribution to
+// `OUTSIDE_LINKS`): the Library's notes, the Devices feature's notebooks. Who linked a document is the kernel's (linked.ts), the
 // documents linked found by the core's `linked-documents` service
 // (linked-documents.ts). This is the one list of every link, for the banner
 // above a linked document: the core's kinds and every feature's in use.

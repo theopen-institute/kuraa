@@ -35,8 +35,13 @@ const running = await startHost({
   run: { engines: ['r'], components: standardRunComponents, allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
   // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on for the workspace.
   features: [...standardFeatures, marksFeature, markLengthsFeature],
-  // Their manifests (0403), the example's as its author would write it: its point, and the other's contribution to it.
-  manifests: [...standardManifests, { id: 'marks', host: './host.js', brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.feature': '4.0' }, provides: { 'marks.notes': '1.0' } }],
+  // Their manifests (0403), the example's as its author would write them: their names, its point, and the other's
+  // contribution to it.
+  manifests: [
+    ...standardManifests,
+    { id: 'marks', label: 'Marks (example)', description: 'Mark passages in a document, kept beside it in a file of their own.', host: './host.js', brings: { features: ['marks'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' } },
+    { id: 'mark-lengths', label: 'Mark lengths (example)', description: 'Adds how long each mark is to the marks example.', host: './host.js', brings: { features: ['mark-lengths'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'marks.notes': '1.0' } },
+  ],
   // Kuraa's own English (0269), as the programs that start a host give it.
   languages: standardLanguages,
   staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),

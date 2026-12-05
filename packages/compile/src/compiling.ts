@@ -4,7 +4,7 @@
 // files this device holds, their types (which are documents a book is made of,
 // their titles, their words: 0123), the folders' orders, and each document as
 // it is now (its open room's text, else its file).
-import { orderedFolder, parseOrder, type CompiledFolder, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
+import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa/feature-kit/host';
 import { proseWords } from '@kuraa/kernel';
 import { bookItems, joinBook, type BookPart, type CompileEntry } from './book.js';
 import { isCoverImage, isTemplate } from './settings.js';
@@ -88,10 +88,10 @@ export function optionsOf(folder: string, request: Json): Options {
 }
 
 /** A folder's own text (0147), as the core says, where it says (a core from before it says none). */
-const folderTexts = (ctx: FeatureContext) => (folder: string, names: readonly string[]) => ctx.folderText(folder, names);
+const folderTexts = (ctx: WorkspaceContext) => (folder: string, names: readonly string[]) => ctx.folderText(folder, names);
 
 /** A file's text as it is now: its open room's, else its file's. */
-const textOf = async (ctx: FeatureContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
+const textOf = async (ctx: WorkspaceContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
 /**
  * A folder ('' the top level) as its book sees it: its files, all through it, but those kept beside documents, each
@@ -99,7 +99,7 @@ const textOf = async (ctx: FeatureContext, path: string): Promise<string | null>
  * them, each read once (0136: every titled document of the workspace was read to compile one folder, and the
  * folder's own a second time for their words or their text). `paths` is every file of the workspace.
  */
-async function workspace(ctx: FeatureContext, folder: string): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]>; texts: Map<string, string | null> }> {
+async function workspace(ctx: WorkspaceContext, folder: string): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]>; texts: Map<string, string | null> }> {
   const paths = await ctx.list();
   const entries: CompileEntry[] = [];
   const orders = new Map<string, string[]>();
@@ -127,7 +127,7 @@ async function workspace(ctx: FeatureContext, folder: string): Promise<{ paths: 
 }
 
 /** What a folder's book could have ('' the top level): all its folders and documents, nothing left out, in the file tree's order, each with its words. */
-export async function bookContents(ctx: FeatureContext, folder: string): Promise<BookContent[]> {
+export async function bookContents(ctx: WorkspaceContext, folder: string): Promise<BookContent[]> {
   const { entries, orders, texts } = await workspace(ctx, folder);
   const titles = new Map(entries.map((e) => [e.path, e.title ?? null]));
   const out: BookContent[] = [];
@@ -146,7 +146,7 @@ export async function bookContents(ctx: FeatureContext, folder: string): Promise
  * to is found, and its Word template or cover beside it. A string says why
  * there is nothing.
  */
-export async function compileFolder(ctx: FeatureContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
+export async function compileFolder(ctx: WorkspaceContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
   const o = optionsOf(folder, request);
   const { paths, entries, orders, texts } = await workspace(ctx, folder);
   const items = bookItems(folder, entries, orders, o.exclude, o.noHeading, folderTexts(ctx));

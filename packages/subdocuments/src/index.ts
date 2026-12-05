@@ -12,7 +12,7 @@
 //                GET text?path=             a document as it is now (its room's, else its file's)
 //                POST split {path,title,text}  the new document a split makes, after the one split
 //                POST text {folder}         a folder given a text of its own, titled by its name
-import { contribute, defineFeature, FOLDER_TEXT, orderFileOf, parseOrder, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, type WorkspaceContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { arranged, byShownName, draftNames } from '@kuraa/files/contract';
 import { pathForTitle } from '@kuraa/kernel';
 import { folderTextName, placeAfter } from './contract.js';
@@ -27,10 +27,10 @@ const bad = (p: string) => !p || p.startsWith('/') || p.split('/').some((s) => s
 const hidden = (name: string) => name.startsWith('.kuraa') || name === '.gitkeep';
 
 /** A document as it is now: its open room's text, else its file's. */
-const textNow = async (ctx: FeatureContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
+const textNow = async (ctx: WorkspaceContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
 /** Whether a file is a document with a title (a Markdown or R Markdown document, say). */
-const isDocument = (ctx: FeatureContext, path: string) => !!ctx.typeOf(path)?.title;
+const isDocument = (ctx: WorkspaceContext, path: string) => !!ctx.typeOf(path)?.title;
 
 /** The folders with text of their own, among the workspace's files. */
 export function foldersWithText(paths: readonly string[]): string[] {
@@ -48,7 +48,7 @@ export function foldersWithText(paths: readonly string[]): string[] {
  * (its order, then folders by name and documents by title): not its own text,
  * not what is kept beside a document, nor the app's own files.
  */
-export async function shownNames(ctx: FeatureContext, folder: string, paths: readonly string[]): Promise<string[]> {
+export async function shownNames(ctx: WorkspaceContext, folder: string, paths: readonly string[]): Promise<string[]> {
   const prefix = folder ? `${folder}/` : '';
   const folders = new Set<string>();
   const files: { path: string; title: string | null }[] = [];
@@ -76,12 +76,12 @@ const str = (body: Json | undefined, key: string): string | null => {
   return typeof v === 'string' ? v : null;
 };
 
-export const subdocumentsFeature = defineFeature({
+export const subdocumentsFeature = defineHost({
   id: 'subdocuments',
   // Off by default (0371): turned on, a folder's index.md is shown as the folder.
   // A folder's own text (0147): its index.md, for every view through the core.
   contributes: [contribute(FOLDER_TEXT, { of: (_folder, names) => folderTextName(names) })],
-  open(ctx) {
+  workspace(ctx) {
     // Its client halves know which folders have text: told again when files change.
     const changed = () => ctx.tell({ changed: true });
     const stops = (['rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));

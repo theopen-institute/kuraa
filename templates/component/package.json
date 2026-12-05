@@ -16,6 +16,7 @@
       "features": ["example.hello"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.3"
     }
   },

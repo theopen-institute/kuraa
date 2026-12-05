@@ -11,7 +11,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import type { FeatureEditorContext, FeatureShown, FeatureShownContext, MarginItem } from '@kuraa/feature-kit/client';
-import type { FeatureContext, Json } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext, Json } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, readPage, type About, type Item } from './format.js';
 
 /** An annotation as shown: whose, where it is in the document now (if it is about a passage that is found). */
@@ -131,13 +131,13 @@ export const KINDS = extensionPoint<ClientKind>('annotations.kinds', 1);
 export const HOST_KINDS = extensionPoint<HostKind>('annotations.kinds', 1);
 
 /** The document a file of the base's is beside (one person's annotations), or null: for a type reading them on the host. */
-export function annotationsDocOf(ctx: Pick<FeatureContext, 'belongsTo'>, path: string): string | null {
+export function annotationsDocOf(ctx: Pick<WorkspaceContext, 'belongsTo'>, path: string): string | null {
   const dir = path.slice(0, path.lastIndexOf('/'));
   return dir.endsWith(SUFFIX) && path.endsWith(EXTENSION) ? ctx.belongsTo(path) : null;
 }
 
 /** Everyone's annotations on the documents asked for, this device holds: each person's file's items, by document. */
-export async function annotationsOf(ctx: Pick<FeatureContext, 'belongsTo' | 'list' | 'read'>, paths: Iterable<string>): Promise<Map<string, Item[][]>> {
+export async function annotationsOf(ctx: Pick<WorkspaceContext, 'belongsTo' | 'list' | 'read'>, paths: Iterable<string>): Promise<Map<string, Item[][]>> {
   const wanted = new Set(paths);
   const out = new Map<string, Item[][]>();
   for (const p of await ctx.list()) {

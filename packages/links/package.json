@@ -15,6 +15,7 @@
       "features": ["links"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.22"
     },
     "uses": {

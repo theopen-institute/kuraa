@@ -19,7 +19,7 @@
 //                                              of yours), for the page to ask for them again
 //                { type: 'feature', feature, message }
 //                                              what a component tells its client halves about no document in
-//                                              particular (FeatureContext.tell, 0305; PersonContext.tell, 0298: a
+//                                              particular (WorkspaceContext.tell, 0305; PersonContext.tell, 0298: a
 //                                              device synced): every page, a document open or not
 // A burst of changes is said once (a tenth of a second's). A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.

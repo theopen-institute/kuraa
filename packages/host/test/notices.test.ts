@@ -49,9 +49,10 @@ describe('notices (0391)', () => {
     expect(await a.n.say(null, { kind: 'update', title: 'x' })).toBe('unshown');
   });
 
-  it('says none where the component is off, hidden, or the kind turned off, nor one that is not a notice', async () => {
+  it('says none where the component is off for this device, or the kind turned off, nor one that is not a notice', async () => {
     expect(await notices({ shows: true, on: false }).n.say('w1', { kind: 'done', title: 'x' })).toBe('off');
-    expect(await notices({ shows: true, you: { featuresHidden: ['notifications'] } }).n.say('w1', { kind: 'done', title: 'x' })).toBe('off');
+    // A device's feature (0417 §10): hiding it as a workspace's feature is hidden is not how it is turned off.
+    expect(await notices({ shows: true, you: { featuresHidden: ['notifications'] } }).n.say('w1', { kind: 'done', title: 'x' })).toBe('shown');
     const kindOff = notices({ shows: true, you: { features: { notifications: { comments: false } } } });
     expect(await kindOff.n.say('w1', { kind: 'comments', title: 'x' })).toBe('off');
     expect(await kindOff.n.say('w1', { kind: 'done', title: 'x' })).toBe('shown');

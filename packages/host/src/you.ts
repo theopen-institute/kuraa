@@ -18,6 +18,11 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /**
+   * The features for you (0417 §10: a person's, `"scope": "person"`) you switched on or off, by id: one not named is as
+   * its manifest's `onByDefault` says. One setting, the later change winning whole.
+   */
+  personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
   /**
@@ -108,6 +113,9 @@ const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
   return out;
 };
 
+/** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
+const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
+
 /** Each setting's check: its value as kept, or undefined where it is not one. */
 const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) => YouSettings[K] } = {
   name: (v) => text(v, 200),
@@ -115,6 +123,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
   editorsOff: strings,
   featuresHidden: strings,
+  personFeatures: switched,
   workspaceKeys,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
 };

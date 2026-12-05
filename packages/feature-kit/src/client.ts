@@ -571,7 +571,7 @@ export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'env
  * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
  */
 export type SettingsPlace =
-  | { section: 'you' | 'document' | 'workspace' | 'host' }
+  | { section: 'you' | 'device' | 'document' | 'workspace' | 'host' }
   | { section: 'components'; kind?: ComponentKind; id?: string };
 
 /** The system's voices and what they say (0254), now the platform contract's (0369). @since 3.2 */

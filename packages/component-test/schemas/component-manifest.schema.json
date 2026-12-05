@@ -19,8 +19,17 @@
       "maxLength": 300
     },
     "onByDefault": {
-      "description": "Whether the feature it brings is on in a workspace whose .kuraa/features.json says nothing of it (0087): what the app is not the same without.",
+      "description": "Whether the feature it brings is on where nothing says otherwise (0087): a workspace whose .kuraa/features.json says nothing of it, or, by its \"scope\", you or this device. What the app is not the same without.",
       "type": "boolean"
+    },
+    "scope": {
+      "description": "Where the feature it brings is switched on (0417 §10): \"workspace\" (the default: by everyone in a workspace, in its .kuraa/features.json), \"person\" (for you, in every workspace and with none open, in Settings › Components › You), \"device\" (for this device, in Settings › This device). A device’s feature has no host part; a person’s, only a part for the person.",
+      "type": "string",
+      "enum": [
+        "workspace",
+        "person",
+        "device"
+      ]
     },
     "host": {
       "description": "Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.",

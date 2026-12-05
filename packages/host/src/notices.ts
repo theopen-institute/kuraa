@@ -1,6 +1,6 @@
 // Notices (0391, step 1): what features and the core say the person should hear of while Kuraa is not in front, shown
-// as the system's notifications where the System notifications component is on and the person has not turned the
-// kind off (their settings: `featuresHidden`, `features.notifications`). Shown through the device's own app (the
+// as the system's notifications where the System notifications component is on for this device (a device's feature,
+// 0417 §10: Settings › This device) and the person has not turned the kind off (their settings: `features.notifications`). Shown through the device's own app (the
 // host's platform `notify`) where there is one; where there is none (a server, a browser's host), the workspace's
 // pages are told, and the component's client half shows it through the page's own. Said and forgotten.
 import { randomBytes } from './crypto.js';
@@ -13,7 +13,7 @@ export interface NoticesOptions {
   platform: Platform;
   /** The person's settings, where the hub keeps them; null: none (each kind on). */
   you(): Promise<YouSettings | null>;
-  /** Whether the component is on for a workspace (its host has it, and the workspace has not turned it off); for none, any. */
+  /** Whether the component is on here (this device has it on: a device's feature, 0417 §10), the notice of a workspace or of none. */
   on(workspace: string | null): boolean;
   /** Tell a workspace's pages to show it (no notify of the host's own): false where none of them is open. */
   tellPages(workspace: string, notification: SystemNotification): boolean;
@@ -31,7 +31,7 @@ export class Notices {
     const notice = noticeOf(given);
     if (!notice || !this.o.on(workspace)) return 'off';
     const you = await this.o.you().catch(() => null);
-    if (you?.featuresHidden?.includes(NOTIFICATIONS_FEATURE) || !noticeKindOn(you?.features?.[NOTIFICATIONS_FEATURE], notice.kind)) return 'off';
+    if (!noticeKindOn(you?.features?.[NOTIFICATIONS_FEATURE], notice.kind)) return 'off';
     const n: SystemNotification = {
       title: notice.title,
       ...(notice.body ? { body: notice.body } : {}),

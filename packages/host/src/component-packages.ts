@@ -30,7 +30,7 @@ import { isFormat, type Format } from '@kuraa/editor-kit';
 import { standardTypes } from '@kuraa/formats';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
-import { broughtBy, manifestProblem, manifestSchema, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
+import { broughtBy, manifestProblem, manifestSchema, scopeProblem, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
 
 /**
  * What a component's package.json says of it (its `kuraa` field, 0403): its modules (`host`, `page`) and its data
@@ -451,6 +451,9 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
         claimNew(ids, mine, entry, kind, id);
         given.add(`${BRINGS_OF[kind]} ${id}`);
       }
+      // A feature's host part as its scope allows (0417 §10): a device's none, a person's its part for them alone.
+      const scoped = !isRun(item) && !isFormat(item) && typeof item.id === 'string' ? scopeProblem(item as Partial<HostFeature>, m.scope ?? 'workspace') : null;
+      if (scoped) throw new Error(`The component ${entry}: the feature "${String(item.id)}"${scoped}`);
       take(item, `The component ${entry}`, into);
     }
     const missing = [...said].filter((k) => !given.has(k));

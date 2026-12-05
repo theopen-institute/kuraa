@@ -1,6 +1,7 @@
 // Features in the client (docs/decisions/0082-annotations.md): the client halves
 // the shell passes (mountApp's `features`), used only where the host has the
-// feature loaded and on for the workspace, and this person has not hidden it.
+// feature loaded and on for the workspace, and this person has not hidden it; a
+// person's or a device's feature where it is on for you or this device (0417 §10).
 // What each is given (FeatureClientContext) is made here, from what the app
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
@@ -245,6 +246,22 @@ export class FeatureContexts {
   }
 }
 
+/** Which features for you and for this device are switched on or off (0417 §10, featureScopes.ts), by id. */
+export interface FeatureChoices {
+  person: Readonly<Record<string, boolean>>;
+  device: Readonly<Record<string, boolean>>;
+}
+export const NO_CHOICES: FeatureChoices = { person: {}, device: {} };
+
+/**
+ * Whether a feature is on by its scope's choice (0417 §10): a workspace's always (the host has said); a person's or a
+ * device's as switched for you or for this device, else as its manifest's `onByDefault` says.
+ */
+export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefault'>, choices: FeatureChoices): boolean {
+  const scope = status.scope ?? 'workspace';
+  return scope === 'workspace' || (choices[scope][status.id] ?? status.onByDefault === true);
+}
+
 /** Client halves passed over for their version, said once each in the console (0189). */
 const saidOtherVersion = new Set<string>();
 
@@ -253,11 +270,17 @@ const saidOtherVersion = new Set<string>();
  * loaded and on for the workspace, and not hidden by this person, nor any
  * feature it requires (0146: the host has already counted those that are
  * off), and with all this device offers that its manifest requires (0369,
- * 0403: `platform.menuBar`). In the order the host lists them.
+ * 0403: `platform.menuBar`). In the order the host lists them. A person's or a
+ * device's feature (0417 §10) is on as switched for you or for this device
+ * (`choices`), not hidden.
  */
-export function activeFeatures(clients: Record<string, ClientFeature>, status: FeatureStatus[], hidden: string[], contexts: FeatureContexts): ActiveFeature[] {
+export function activeFeatures(clients: Record<string, ClientFeature>, status: FeatureStatus[], hidden: string[], contexts: FeatureContexts, choices: FeatureChoices = NO_CHOICES): ActiveFeature[] {
   const by = new Map(status.map((s) => [s.id, s]));
-  const inUse = (id: string) => inUseWith(id, (x) => !!by.get(x)?.on && !hidden.includes(x), (x) => by.get(x)?.requires);
+  const usable = (x: string) => {
+    const s = by.get(x);
+    return !!s?.on && ((s.scope ?? 'workspace') === 'workspace' ? !hidden.includes(x) : chosenOn(s, choices));
+  };
+  const inUse = (id: string) => inUseWith(id, usable, (x) => by.get(x)?.requires);
   const out: ActiveFeature[] = [];
   for (const s of status) {
     const feature = clients[s.id];

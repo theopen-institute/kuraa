@@ -97,6 +97,12 @@ workspaces, **New file**, **Files…** and **Settings…**:
 [0089](../decisions/0089-preview-search-and-outline-are-components.md),
 [0092](../decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
 by the core, which refuses keys something else has ([0091](../decisions/0091-the-feature-runtime-commands-and-places.md)).
+Not every feature is a workspace's to switch. A few are about **the device**: the menu bar, pop-up menus, taps
+felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
+device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
+every device). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
+open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
+switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only
 through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)).

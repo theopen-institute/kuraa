@@ -5,7 +5,8 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type PointVersion } from '@kuraa/feature-kit';
+import { FEATURE_ID, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa/feature-kit';
+import type { HostFeature } from '@kuraa/feature-kit/host';
 import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
 import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
 
@@ -54,7 +55,10 @@ const part = (name: string, what: string) => z.string({ error: `its "${name}" is
 const LANGUAGES = 'its "languages" are the paths of files in its package: ["./fr.json"]';
 const LABEL = 'its "label" is its name for people, up to 60 characters';
 const DESCRIPTION = 'its "description" is a sentence on what it does, for Settings, up to 300 characters';
-const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is on in a workspace that says nothing of it';
+const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is on where nothing says otherwise (a workspace, you or this device, by its "scope")';
+/** Where a feature is switched on (0417 §10): a workspace (the default), a person, a device. */
+export const SCOPES = ['workspace', 'person', 'device'] as const satisfies readonly FeatureScope[];
+const SCOPE = `its "scope" is where the feature it brings is switched on: ${SCOPES.map((x) => `"${x}"`).join(', ')}`;
 const ID = `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
 const RUNTIMES_SAID = `its "runtimes" are where its host half runs: some of ${RUNTIMES.map((r) => `"${r}"`).join(', ')}`;
 const ids = (kind: string) => {
@@ -90,7 +94,11 @@ export const manifestSchema = z
       onByDefault: z
         .boolean({ error: ON_BY_DEFAULT })
         .optional()
-        .describe('Whether the feature it brings is on in a workspace whose .kuraa/features.json says nothing of it (0087): what the app is not the same without.'),
+        .describe('Whether the feature it brings is on where nothing says otherwise (0087): a workspace whose .kuraa/features.json says nothing of it, or, by its "scope", you or this device. What the app is not the same without.'),
+      scope: z
+        .enum(SCOPES, { error: SCOPE })
+        .optional()
+        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components › You), "device" (for this device, in Settings › This device). A device’s feature has no host part; a person’s, only a part for the person.'),
       host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
@@ -174,7 +182,7 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
     }
   }
   // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
-  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined)) return 'it says what a feature does ("description", "onByDefault") but brings none ("brings": { "features": [...] })';
+  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope") but brings none ("brings": { "features": [...] })';
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));
   for (const kind of new Set(brought.map(([k]) => k))) {
@@ -204,6 +212,19 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   }
   return null;
 }
+
+/**
+ * What a feature's host part may not be for its scope (0417 §10), after the feature's name, or null: a device's feature
+ * has none (what it does is on the page of the device it is on); a person's has a part for the person alone, nothing of
+ * a workspace (its part, its room, its companions).
+ */
+export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): string | null {
+  if (scope === 'workspace') return null;
+  const workspace = (['workspace', 'room', 'companions'] as const).filter((k) => f[k] !== undefined);
+  if (scope === 'device') return ': a device\'s feature ("scope": "device") has no host part: what it does is on the page of the device it is on.';
+  return workspace.length ? `: a person's feature ("scope": "person") has no ${workspace.map((k) => `"${k}"`).join(', ')}: it is on for them in every workspace, and with none open, so its host part is its part for the person ("person") alone.` : null;
+}
+
 
 /**
  * The manifest as JSON Schema, for authors' editors: the schema's fields, and the points this host offers of its own

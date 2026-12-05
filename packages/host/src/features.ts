@@ -26,13 +26,13 @@ import {
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
-import { SPEND, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
+import { SPEND, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
-import { manifestSchema, serves, type Manifest } from './manifest-schema.js';
+import { manifestSchema, scopeProblem, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
@@ -213,8 +213,11 @@ export const FeatureShape = z.looseObject({
   if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
 });
 
-/** A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says. */
-export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean };
+/**
+ * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
+ * where its manifest's `scope` says (0417 §10), for a workspace where none says.
+ */
+export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope };
 
 /**
  * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
@@ -232,6 +235,7 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     ...(m?.label !== undefined ? { label: m.label } : {}),
     ...(m?.description !== undefined ? { description: m.description } : {}),
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
+    scope: m?.scope ?? 'workspace',
   });
   const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id)) }]));
   // In the manifests' order (the order components are listed), each a host half or, with none, its manifest's alone;
@@ -413,6 +417,11 @@ export class HostFeatures {
     // Each host part checked as it is given, then named by its manifest (a page half alone is its manifest's, checked).
     checkFeatures(features);
     for (const f of knownFeatures(features, manifests)) this.loaded.set(f.id, f);
+    // Each host half as its scope allows (0417 §10): refused, saying why, as checkFeatures refuses one.
+    for (const f of features) {
+      const problem = scopeProblem(f, this.loaded.get(f.id)!.scope);
+      if (problem) throw new Error(`the feature "${f.id}"${problem}`);
+    }
     for (const m of manifests) {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
@@ -613,8 +622,13 @@ export class HostFeatures {
     return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.requiredFeatures(x));
   }
 
-  /** The workspace has it on: its entry says so, or says nothing of a feature on by default (0087). */
+  /**
+   * The workspace has it on: its entry says so, or says nothing of a feature on by default (0087). A person's or a
+   * device's feature is not the workspace's to say (0417 §10): its entry, if any, is not read, and the page says whether
+   * it is on for you or for this device.
+   */
   private onForWorkspace(id: string): boolean {
+    if (this.scopeOf(id) !== 'workspace') return true;
     const said = this.entries[id]?.on;
     return typeof said === 'boolean' ? said : this.loaded.get(id)?.onByDefault === true;
   }
@@ -627,8 +641,14 @@ export class HostFeatures {
     return Object.keys(this.entries).filter((id) => this.entries[id]?.on === true && !this.loaded.has(id)).sort();
   }
 
-  /** Its settings for the workspace: its entry in .kuraa/features.json, without `on`. */
+  /** Where a feature is switched on (0417 §10): its manifest's `scope`, a workspace where none says. */
+  scopeOf(id: string): FeatureScope {
+    return this.loaded.get(id)?.scope ?? 'workspace';
+  }
+
+  /** Its settings for the workspace: its entry in .kuraa/features.json, without `on`; none for a person's or a device's. */
   settings(id: string): FeatureSettings {
+    if (this.scopeOf(id) !== 'workspace') return {};
     const { on: _on, ...rest } = this.entries[id] ?? {};
     return rest as FeatureSettings;
   }
@@ -724,6 +744,8 @@ export class HostFeatures {
   async setWorkspace(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: Person | null): Promise<FeatureStatus> {
     const f = this.loaded.get(id);
     if (!f) throw new HttpError(404, `No feature "${id}" here`);
+    // A person's or a device's (0417 §10): not switched for a workspace, nor given its settings.
+    if (f.scope !== 'workspace') throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components › You' : 'for each device, in Settings › This device'}, not for a workspace`);
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} turns features on and off for this workspace`);
     await this.port.serial(async () => {
       await this.port.requireWritable();
@@ -768,13 +790,19 @@ export class HostFeatures {
   async status(): Promise<FeatureStatus[]> {
     await this.whoAmI();
     const mayChange = await this.port.canWrite(FEATURES_FILE).catch(() => false);
-    return [...this.loaded.values()].map((f) => ({
+    return [...this.loaded.values()].map((f) => this.statusOf(f, mayChange));
+  }
+
+  private statusOf(f: KnownFeature, mayChange: boolean): FeatureStatus {
+    return {
       id: f.id,
       label: f.label,
       description: f.description ?? '',
       on: this.isOn(f.id),
       host: this.onForHost(f.id),
       workspace: this.onForWorkspace(f.id),
+      ...(f.scope !== 'workspace' ? { scope: f.scope } : {}),
+      ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),
       settings: this.settings(f.id),
       mayChange,
       companions: f.companions ?? [],
@@ -783,7 +811,19 @@ export class HostFeatures {
       contributes: (f.contributes ?? []).map((c) => pointKey(c.point)),
       points: this.pointsOf(f.id),
       ...(this.headers.has(f.id) ? { header: this.headers.get(f.id)! } : {}),
-    }));
+    };
+  }
+
+  /**
+   * How each person's and device's feature stands with no workspace open (0417 §10: GET /hub/api/features), for the
+   * page to run those on for you or for this device there too: what the features and manifests given say, nothing
+   * read of a workspace. A feature they require that is a workspace's is not on without one.
+   */
+  static scoped(features: HostFeature[], manifests: readonly unknown[], log: (message: string) => void): FeatureStatus[] {
+    const known = new HostFeatures({ log } as Pick<FeaturePort, 'log'> as FeaturePort, features, manifests);
+    known.closed = true;
+    known.entries = Object.fromEntries([...known.loaded.values()].filter((f) => f.scope === 'workspace').map((f) => [f.id, { on: false }]));
+    return [...known.loaded.values()].filter((f) => f.scope !== 'workspace').map((f) => known.statusOf(f, false));
   }
 
   /** A feature's points, as its component's manifest names them (0403): none where the host has no manifest for it. */

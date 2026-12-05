@@ -6,33 +6,19 @@
 // any other, edited live, kept and moved with its document (0109).
 //
 //   its routes   GET notes?document=   whether the document's notes (or, with none, the workspace's) are there
-//                POST notes            { document? }: the file made, empty, where there is none
-import { defineHost, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+//                POST notes            { document? }: the file made, empty, where there is none   (./routes.ts)
+import { defineHost, route, routeError, type WorkspaceContext } from '@kuraa/feature-kit/host';
 import { notesOf, PROJECT_NOTES } from './contract.js';
+import { MAKE_NOTES, NOTES } from './routes.js';
 
 export { notesOf, PROJECT_NOTES } from './contract.js';
 
-class Refused extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
-
-const answer = async (fn: () => Promise<Json>): Promise<FeatureResponse> => {
-  try {
-    return { body: await fn() };
-  } catch (e) {
-    if (e instanceof Refused) return { status: e.status, body: { message: e.message } };
-    throw e;
-  }
-};
-
 /** The notes a request names: a document's (`document`, one the workspace has, with a header), or the workspace's. */
-async function notesFor(ctx: WorkspaceContext, document: unknown): Promise<{ path: string; of: string | null }> {
-  if (document === undefined || document === null || document === '') return { path: PROJECT_NOTES, of: null };
-  if (typeof document !== 'string' || document.split('/').some((s) => s === '..' || s === '.' || s === '')) throw new Refused(400, 'document: a document of the workspace');
-  if (!(await ctx.list()).includes(document) || ctx.belongsTo(document) !== null) throw new Refused(404, `There is no document ${document}`);
-  if (!ctx.typeOf(document)) throw new Refused(400, `${document} is not a document`);
+async function notesFor(ctx: WorkspaceContext, document: string | undefined): Promise<{ path: string; of: string | null }> {
+  if (!document) return { path: PROJECT_NOTES, of: null };
+  if (document.split('/').some((s) => s === '..' || s === '.' || s === '')) throw routeError('bad-request', 'document: a document of the workspace');
+  if (!(await ctx.list()).includes(document) || ctx.belongsTo(document) !== null) throw routeError('not-found', `There is no document ${document}`);
+  if (!ctx.typeOf(document)) throw routeError('bad-request', `${document} is not a document`);
   return { path: notesOf(document), of: document };
 }
 
@@ -41,26 +27,17 @@ export const inspectorFeature = defineHost({
   workspace(ctx: WorkspaceContext) {
     return {
       routes: [
-        {
-          method: 'GET',
-          path: 'notes',
-          handle: (req: FeatureRequest) => answer(async () => {
-            const { path } = await notesFor(ctx, req.query.get('document'));
-            return { path, there: (await ctx.read(path)) !== null };
-          }),
-        },
-        {
-          method: 'POST',
-          path: 'notes',
-          handle: (req: FeatureRequest) => answer(async () => {
-            const body = (req.body ?? {}) as Record<string, unknown>;
-            const { path, of } = await notesFor(ctx, body.document);
-            if ((await ctx.read(path)) !== null) return { path, made: false };
-            const made = await ctx.create([{ path, text: '' }], { message: of ? `Notes for ${of}` : 'Notes for the workspace', by: req.person });
-            if (!made.created.length) throw new Refused(403, made.skipped[0]?.why ?? `${path} could not be made`);
-            return { path, made: true };
-          }),
-        },
+        route(NOTES, async ({ query }) => {
+          const { path } = await notesFor(ctx, query.document);
+          return { path, there: (await ctx.read(path)) !== null };
+        }),
+        route(MAKE_NOTES, async ({ body, person }) => {
+          const { path, of } = await notesFor(ctx, body.document);
+          if ((await ctx.read(path)) !== null) return { path, made: false };
+          const made = await ctx.create([{ path, text: '' }], { message: of ? `Notes for ${of}` : 'Notes for the workspace', by: person });
+          if (!made.created.length) throw routeError('forbidden', made.skipped[0]?.why ?? `${path} could not be made`);
+          return { path, made: true };
+        }),
       ],
     };
   },

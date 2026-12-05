@@ -4,6 +4,7 @@
 // host's convert (pandoc.wasm), added by its create (new files only).
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { standardManifests } from '@kuraa/features';
+import { ASKED_BY } from '@kuraa/feature-kit';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,12 +23,16 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 describe.skipIf(!pandocWasm())('Import', () => {
   let dir: string;
   let running: RunningHost;
+  const headers = (type: string) => ({ authorization: `Bearer ${running.token}`, 'content-type': type, [ASKED_BY]: encodeURIComponent(JSON.stringify(ADA)) });
   const post = async (route: string, body: object) => {
-    const r = await fetch(`${running.url}/api/features/import/${route}`, { method: 'POST', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body, by: ADA }) });
+    const r = await fetch(`${running.url}/api/features/import/${route}`, { method: 'POST', headers: headers('application/json'), body: JSON.stringify(body) });
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
+  /** A file's bytes sent as they are, its session and place in the query. */
+  const upload = (session: string, path: string, bytes: Uint8Array) =>
+    fetch(`${running.url}/api/features/import/upload?${new URLSearchParams({ session, path, start: '0' })}`, { method: 'POST', headers: headers('application/octet-stream'), body: bytes as Uint8Array<ArrayBuffer> });
   const send = async (session: string, files: Record<string, Uint8Array>) => {
-    for (const [path, bytes] of Object.entries(files)) expect((await post('upload', { session, path, data: Buffer.from(bytes).toString('base64'), start: 0 })).status).toBe(200);
+    for (const [path, bytes] of Object.entries(files)) expect((await upload(session, path, bytes)).status).toBe(200);
   };
   const read = (p: string) => readFileSync(join(dir, p), 'utf8');
   /** This host's person (whose an import's comments are): a key of its own, never that of whoever runs the tests. */
@@ -135,9 +140,9 @@ describe.skipIf(!pandocWasm())('Import', () => {
   it('refuses what it cannot do, in words', async () => {
     expect((await post('run', { session: 'session-none-1', kind: 'word' })).status).toBe(404);
     await send('session-bad-1', { 'notes.txt': new Uint8Array([65]) });
-    expect((await post('run', { session: 'session-bad-1', kind: 'word', into: '' })).body.message).toMatch(/not a kind of file that can be imported/);
+    expect((await post('run', { session: 'session-bad-1', kind: 'word', into: '' })).body.error).toMatchObject({ code: 'bad-request', message: expect.stringMatching(/not a kind of file that can be imported/) });
     await send('session-bad-2', { 'x.docx': new Uint8Array([1, 2, 3]) });
     expect((await post('run', { session: 'session-bad-2', kind: 'word', into: 'nowhere' })).status).toBe(404);
-    expect((await post('upload', { session: 'session-bad-3', path: '../up.txt', data: '' })).status).toBe(400);
+    expect((await upload('session-bad-3', '../up.txt', new Uint8Array(0))).status).toBe(400);
   });
 });

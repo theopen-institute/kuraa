@@ -23,7 +23,7 @@
 // runs on, until Quit; `Kuraa --background` (at login) starts with the window hidden.
 use crate::host::Host;
 use crate::shell::{self, Shared, Shell};
-use crate::{bridge, code, device, links, menu, notifications, spelling, spotlight, strings, testing, tray, updates};
+use crate::{bridge, code, device, links, memory, menu, notifications, spelling, spotlight, strings, testing, tray, updates};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -342,6 +342,8 @@ pub fn run() {
             spelling::check_as_you_type();
             // The device's power and network, told to the page as they change (0389).
             device::watch(app.handle());
+            // Memory short on a Mac (0401): told to the host, which lets go of what it can make again.
+            memory::watch(app.handle());
             // The system's notifications (0391): told of a click, one that starts the app too.
             notifications::listen(app.handle());
             // Links to Kuraa from other apps (0391), one that started it too.

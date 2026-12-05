@@ -126,6 +126,18 @@ let queue: Promise<unknown> = Promise.resolve();
 /** Let go of after this long unused: the model holds some 450 MB, and the host runs all day. */
 const IDLE_MS = 10 * 60_000;
 let idle: ReturnType<typeof setTimeout> | null = null;
+/** Passages being said, or waiting their turn. */
+let busy = 0;
+
+/** Memory short (0401): the model let go of now, if nothing is being said; loaded again for the next passage. */
+export function letGo(): void {
+  if (busy || !loaded) return;
+  if (idle) clearTimeout(idle);
+  idle = null;
+  const l = loaded;
+  loaded = null;
+  void l.release();
+}
 
 /** Say `text` with a voice ('af_heart'), from what is in `dir` (and, for another language, `languagesDir`). */
 export function speak(dir: string, voice: string, text: string, signal?: AbortSignal, languagesDir: string | null = null): Promise<SaidPassage> {
@@ -135,11 +147,13 @@ export function speak(dir: string, voice: string, text: string, signal?: AbortSi
   } else loaded.languages(languagesDir);
   const l = loaded;
   if (idle) clearTimeout(idle);
+  busy++;
   const turn = queue.then(() => {
     signal?.throwIfAborted();
     return said(l, voice, text);
   });
   queue = turn.catch(() => undefined).finally(() => {
+    busy--;
     if (idle) clearTimeout(idle);
     idle = setTimeout(() => {
       if (loaded !== l) return;

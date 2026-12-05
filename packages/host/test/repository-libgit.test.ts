@@ -243,6 +243,22 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(await n.writeSnapshot(files, snap)).toBe(await p.writeSnapshot(files, snap));
   });
 
+  it('bounds what building a pack holds in memory where nothing says otherwise, and the pack is whole (0401)', async () => {
+    const dir = history();
+    // A person's own setting is kept.
+    git(dir, 'config', 'pack.windowMemory', '1g');
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    const file = join(dir, 'out.pack');
+    await n.writePack([git(dir, 'rev-parse', 'HEAD')], [], file);
+    expect(git(dir, 'config', '--local', 'pack.windowMemory')).toBe('1g');
+    expect(git(dir, 'config', '--local', 'pack.deltaCacheSize')).toBe('16m');
+    expect(git(dir, 'config', '--local', 'core.bigFileThreshold')).toBe('16m');
+    // git takes the pack built so, every object of it.
+    git(dir, 'index-pack', file);
+    expect(git(dir, 'verify-pack', '-v', file.replace(/\.pack$/, '.idx')).length).toBeGreaterThan(0);
+  });
+
   it('commits as the repository\'s author where none is given, at the time it is told', async () => {
     const dir = history();
     const env = { GIT_AUTHOR_NAME: 'Cy', GIT_AUTHOR_EMAIL: 'cy@example.org', GIT_COMMITTER_NAME: 'Cy', GIT_COMMITTER_EMAIL: 'cy@example.org', GIT_AUTHOR_DATE: '@1700000100 +0200', GIT_COMMITTER_DATE: '@1700000100 +0200' };

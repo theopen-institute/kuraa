@@ -73,6 +73,11 @@ export interface VoiceSource {
    * `around`: the text before and after it (a sentence or so each), for a voice that keeps its tone across passages.
    */
   say(voice: string, text: string, o?: { signal?: AbortSignal; credential?: string | null; around?: { before: string; after: string } }): Promise<SaidPassage>;
+  /**
+   * Memory short on the device (0401): what it holds that it can load again (a model) let go of now, if it is not
+   * speaking. @since run.voices 1.1
+   */
+  letGo?(): void;
 }
 
 /**

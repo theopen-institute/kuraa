@@ -186,6 +186,19 @@ export class RoomLife {
     this.drop(oldest);
   }
 
+  /**
+   * Memory short (0401): every room nobody is in closed now, not kept warm. Its edits saved first, or kept (as `drop`
+   * does): never one with someone in it.
+   */
+  dropIdle(): void {
+    if (this.port.closed()) return;
+    for (const rec of [...this.port.rooms().values()]) {
+      if (!rec.timers.drop || this.port.relay().clients(rec.room) > 0) continue;
+      clearTimeout(rec.timers.drop);
+      this.drop(rec);
+    }
+  }
+
   private drop(rec: RoomRecord): void {
     rec.timers.drop = undefined;
     if (this.port.relay().clients(rec.room) > 0) return;

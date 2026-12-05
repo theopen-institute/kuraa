@@ -64,6 +64,8 @@ class KuraaPlugin: Plugin {
     })
     observers.append(centre.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
       appLog.warning("memory warning: \(Memory.said, privacy: .public)")
+      // Told to the host (0401), which lets go of what it can make again: iOS ends an app that keeps too much.
+      MainActor.assumeIsolated { KuraaHost.shared.memoryShort() }
     })
   }
 

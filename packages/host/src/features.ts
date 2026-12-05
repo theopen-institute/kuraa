@@ -27,6 +27,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
 import { SPEND, type Budget, type Notice } from '@kuraa/feature-kit';
+import type { MemoryLevel } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -62,6 +63,8 @@ export interface FeaturePort {
   budget?(): Budget;
   /** Told when it changes, until the host closes. */
   onBudget?(fn: (b: Budget) => void): () => void;
+  /** Told when memory is short on the device (0401), until the host closes. */
+  onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something while Kuraa is not in front (0391); none said where absent. */
   notice?(n: Notice): void;
   serial<T>(fn: () => Promise<T>): Promise<T>;
@@ -1050,6 +1053,7 @@ export class HostFeatures {
       cacheDir: () => featureCacheDir(f.id),
       budget: () => this.port.budget?.() ?? SPEND,
       onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
+      onMemoryLow: (fn) => this.port.onMemoryLow?.(fn) ?? (() => undefined),
       notice: (n) => this.port.notice?.(n),
       // Its own points' contributions, from the features on (0146), each guarded.
       // One made from its component's own context (contributeOpened): once for as long as that is open here.

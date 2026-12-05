@@ -41,6 +41,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
     budget: () => host.budget.budget(),
     onBudget: (fn) => host.onBudget(fn),
+    onMemoryLow: (fn) => host.onMemoryLow(fn),
     tell: (message) => {
       for (const h of hosts()) h.changes?.feature(f.id, message);
     },

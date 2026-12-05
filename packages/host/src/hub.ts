@@ -70,6 +70,7 @@ import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withCom
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { DeviceBudget, paced, type Paced } from './budget.js';
+import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { SystemSearch } from './systemSearch.js';
 import { SyncWatch, troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
@@ -100,6 +101,12 @@ export interface HubOptions {
    * its person's choices in, and gives it to every workspace's host. Default: one of its own, told nothing.
    */
   budget?: DeviceBudget;
+  /**
+   * What the device says of its memory (0401): the app that runs the hub tells it when memory is short (`short`), or,
+   * where no app says (Windows, Linux, a server), the hub looks itself (watchAvailable). Given to every workspace's
+   * host. Default: one of its own.
+   */
+  memory?: DeviceMemory;
   /**
    * What the device's own app offers its host of the platform (0391: the platform for the host, `appPlatform`): the
    * system's notifications, shown while no page is in front. Default: nothing (a server, a run without an app).
@@ -388,6 +395,9 @@ export class Hub {
     // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
     this.budget = o.budget ?? new DeviceBudget();
+    this.memory = o.memory ?? new DeviceMemory();
+    // Memory looked at by the host itself where no app says it is short (0401).
+    if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = o.server ? null : this.platform.get('keyStore');
@@ -425,6 +435,9 @@ export class Hub {
 
   /** What the device saves (0389): the app's facts and this device's choices, given to every workspace's host. */
   readonly budget: DeviceBudget;
+  /** What the device says of its memory (0401), given to every workspace's host; and the hub's own look, stopped. */
+  readonly memory: DeviceMemory;
+  private stopMemoryWatch: (() => void) | null = null;
 
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
@@ -854,7 +867,7 @@ export class Hub {
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
-    const base = { ...this.o.hosts, budget: this.budget, ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
+    const base = { ...this.o.hosts, budget: this.budget, memory: this.memory, ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -2127,6 +2140,7 @@ export class Hub {
     this.syncClock?.stop();
     this.searchClock?.stop();
     clearTimeout(this.wakeTimer);
+    this.stopMemoryWatch?.();
     this.renderPage?.close();
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);

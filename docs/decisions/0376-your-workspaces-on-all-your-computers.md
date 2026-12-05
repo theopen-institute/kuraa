@@ -84,6 +84,11 @@ syncs here from then on.*), then copies it and opens it. Nothing is copied witho
   this computer's choice; whether it comes back is yours, each time you open the menu.
 - One no computer of yours holds (taken off each) is not offered: there is no one to copy it from.
 - The same on every kind of device, the phone as much as the desktop: no special cases.
+- **Listed in Settings › You too** (the owner, 2026-12-05: *"add the list to Settings › You too"*), as
+  *Your workspaces*: each with the devices that hold it and a **Copy here…** that closes Settings and asks
+  and copies as the menu's item does (`YourWorkspacesSetting.vue`). Where none is offered, it says every one
+  is here already; where the menu offers none (`canAdd`, or no settings of yours here), it is not shown. The
+  welcome offers them as well ([0387](0387-welcome-offers-your-workspaces.md)).
 
 ### Copied from your own computers
 

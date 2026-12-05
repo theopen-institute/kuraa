@@ -163,6 +163,13 @@ export class WorkspaceIndex {
   private readonly rooms = new Set<string>();
   private built = false;
   private restored = false;
+  /**
+   * Let go of while memory was short (letGo): what is kept on the disk is all there was, read back at the next search;
+   * files that changed meanwhile marked stale, and read then.
+   */
+  private away = false;
+  /** Searches and listings under way, which read the index beside the queue: none is let go of while one is. */
+  private using = 0;
   /** Changed since it was last kept. */
   private unkept = false;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
@@ -179,6 +186,10 @@ export class WorkspaceIndex {
   /** A file's text, as written now. */
   saved(path: string, text: string): void {
     if (!this.built) return;
+    if (this.away) {
+      this.stale.add(path);
+      return;
+    }
     void this.serial(() => this.put(path, text)).catch((e: unknown) => this.ctx.log(`could not index ${path}: ${(e as Error).message}`));
   }
 
@@ -208,6 +219,35 @@ export class WorkspaceIndex {
     return this.entries.get(path)?.shown === true;
   }
 
+  /**
+   * Memory short (0401): the index kept on the disk (if it changed), then let go of here, with the history asked for;
+   * read back at the next search, which reads again only the files changed meanwhile. Not while a search reads it, nor
+   * before it is built.
+   */
+  letGo(): Promise<void> {
+    return this.serial(async () => {
+      this.log = null;
+      this.commitChanges.clear();
+      // Not while files shown as they are are read into it in the background (readShown): they go in as they come.
+      if (!this.built || this.away || this.closed || this.using || this.readingShown) return;
+      clearTimeout(this.keepTimer);
+      try {
+        await this.keep();
+      } catch (e) {
+        this.unkept = true;
+        throw e;
+      }
+      if (this.using) return;
+      this.words = new WordIndex();
+      this.entries.clear();
+      this.paths.clear();
+      this.langs.clear();
+      this.keys.clear();
+      this.restored = false;
+      this.away = true;
+    });
+  }
+
   /** Stop, keeping the index as it is. */
   async close(): Promise<void> {
     this.closed = true;
@@ -217,6 +257,15 @@ export class WorkspaceIndex {
 
   /** What the workspace can be narrowed by (0217): its header fields and sets' properties, with the values in use; its folders and types. */
   async properties(): Promise<PropertyList> {
+    this.using++;
+    try {
+      return await this.listProperties();
+    } finally {
+      this.using--;
+    }
+  }
+
+  private async listProperties(): Promise<PropertyList> {
     await this.build();
     const sets = await this.sets();
     const list = propertyList([...this.entries].map(([path, e]) => ({ path, ...e.facts })), sets);
@@ -300,6 +349,15 @@ export class WorkspaceIndex {
    * them, each with its title and values but no lines, its text read only where a phrase must be found in it.
    */
   async search(q: string, from = 0, o: { list?: boolean } = {}): Promise<SearchResult> {
+    this.using++;
+    try {
+      return await this.find(q, from, o);
+    } finally {
+      this.using--;
+    }
+  }
+
+  private async find(q: string, from: number, o: { list?: boolean }): Promise<SearchResult> {
     await this.build();
     const sets = await this.sets();
     const setKeys = new Set([...sets.values()].flatMap((ps) => ps.map((p) => p.key.toLowerCase())));
@@ -442,7 +500,11 @@ export class WorkspaceIndex {
     if (!this.restored) {
       this.restored = true;
       await this.restore();
+      // Back after memory was short, and what was kept could not be read: every file read again.
+      if (this.away && !this.entries.size) this.built = false;
     }
+    // Back after memory was short: what was kept is the index as it was, so only what changed since is read.
+    this.away = false;
     const paths = await searchable(this.ctx);
     const now = new Set(paths);
     for (const p of [...this.entries.keys()]) if (!now.has(p)) this.drop(p);

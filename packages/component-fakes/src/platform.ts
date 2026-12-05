@@ -1,0 +1,59 @@
+// The device's services, faked (0417 §12, 0369): each of the platform contract's services, every call to it recorded,
+// answering as a device that does nothing would (nothing chosen, nothing found, a key store kept in memory); any one
+// given by the test in its place, and any one left out, to try "this device lacks it".
+import { POINTS, serves, type PointVersion } from '@kuraa/feature-kit';
+import type { Platform, PlatformServiceName, PlatformServices } from '@kuraa/feature-kit/client';
+
+/** A fake platform, and what the test reads of it. */
+export interface FakePlatform extends Platform {
+  /** Every call made to a service of it the test did not give, in order: the service, the member, what it was given. */
+  readonly calls: { service: PlatformServiceName; member: string; args: unknown[] }[];
+}
+
+/**
+ * The device's services (0369), each recorded: `services` given in place of the fake's own, `lacks` those the device
+ * does not offer (null from `get`, as on a device without them). `ctx.platform(name)` of a fake page context gives
+ * them, where the page context is told this platform.
+ */
+export function fakePlatform(o: { services?: Partial<PlatformServices>; lacks?: readonly PlatformServiceName[] } = {}): FakePlatform {
+  const calls: FakePlatform['calls'] = [];
+  /** A member of a service: recorded, then answering as `answer` does. */
+  const rec = <A extends unknown[], R>(service: PlatformServiceName, member: string, answer: (...a: A) => R) => (...args: A): R => (calls.push({ service, member, args }), answer(...args));
+  const keys = new Map<string, string>();
+  const none = () => () => undefined;
+  const own: PlatformServices = {
+    spelling: { suggest: rec('spelling', 'suggest', async () => null), learn: rec('spelling', 'learn', () => undefined) },
+    speech: { voices: rec('speech', 'voices', async () => []), speak: rec('speech', 'speak', async () => ({ sampleRate: 24000, audio: '', marks: [] })) },
+    save: { save: rec('save', 'save', async () => undefined) },
+    share: { can: rec('share', 'can', () => true), share: rec('share', 'share', async () => true) },
+    open: { link: rec('open', 'link', () => undefined), file: rec('open', 'file', async () => undefined) },
+    menuBar: { set: rec('menuBar', 'set', async () => undefined), onChoose: rec('menuBar', 'onChoose', none) },
+    pick: { files: rec('pick', 'files', async () => []), folderFiles: rec('pick', 'folderFiles', async () => []), folder: rec('pick', 'folder', async () => null) },
+    popupMenus: { show: rec('popupMenus', 'show', async () => null) },
+    haptics: { impact: rec('haptics', 'impact', () => undefined), selection: rec('haptics', 'selection', () => undefined), notice: rec('haptics', 'notice', () => undefined) },
+    device: { facts: rec('device', 'facts', () => ({})), onChange: rec('device', 'onChange', none) },
+    notify: { show: rec('notify', 'show', async () => true), allow: rec('notify', 'allow', async () => true), onOpen: rec('notify', 'onOpen', none), clear: rec('notify', 'clear', async () => undefined) },
+    links: { onLink: rec('links', 'onLink', none) },
+    searchIndex: { put: rec('searchIndex', 'put', async () => undefined), remove: rec('searchIndex', 'remove', async () => undefined), forget: rec('searchIndex', 'forget', async () => undefined), clear: rec('searchIndex', 'clear', async () => undefined) },
+    keyStore: {
+      get: rec('keyStore', 'get', async (name: string) => keys.get(name) ?? null),
+      set: rec('keyStore', 'set', async (name: string, secret: string) => void keys.set(name, secret)),
+      remove: rec('keyStore', 'remove', async (name: string) => void keys.delete(name)),
+    },
+    wake: { registration: rec('wake', 'registration', async () => null) },
+  };
+  const lacks = new Set(o.lacks ?? []);
+  const has = (name: PlatformServiceName) => !lacks.has(name);
+  const version = (name: PlatformServiceName): PointVersion | null => (has(name) ? POINTS[`platform.${name}`] : null);
+  return {
+    calls,
+    get: <K extends PlatformServiceName>(name: K) => (has(name) ? (o.services?.[name] ?? own[name]) : null),
+    has,
+    version,
+    serves: (name, asked) => {
+      const v = version(name);
+      return v !== null && serves(v, asked);
+    },
+    offered: () => (Object.keys(own) as PlatformServiceName[]).filter(has),
+  };
+}

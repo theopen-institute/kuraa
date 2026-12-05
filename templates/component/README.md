@@ -72,6 +72,31 @@ and a schema, as `src/routes.ts` does).
   and nothing else of Kuraa's but its formats. Ask its API as the app does (`host.json('/api/features')`, your
   routes at `/api/features/<id>/…`), turn your feature on (`host.turnOn(id)`), write files into its workspace.
 
+And `@kuraa/component-test/fakes`, each context your code is given, in memory, to test a part by calling it, with no
+host and no page (nothing of Node's in them: they run in a test with a page too):
+
+- `fakePageContext(o)`: a page part's. Start your part with it (`ctx.start(page)`) and read what it contributes to a
+  point with `contributionsOf(part, SHELL_MENUS)`. Its files are a list in memory, its settings too; what it says
+  (`ctx.notified`), opens (`opened`), asks of its routes (`asked`) and of the window (`menus`, `transients`,
+  `questions`, `surfaces`) is recorded. Its routes are answered by the handlers you give
+  (`routes: [route(HELLO, () => …)]`, or your host part's own `routes`), what is sent and what comes back checked by
+  the route's schemas as the host checks them. The window's questions are answered as you say (`answers`), else
+  cancelled. Leave an entry out of `may` and the member needing it refuses, as in the app. `test/hello.test.ts` tests
+  the template's command and its ⋯ menu line so.
+- `fakeHostContext(o)` and `fakePersonContext(o)`: a host part's, for a workspace or its person. Its files are in
+  memory; its commits, notices and what it tells its page are captured; you emit what happens (`host.emit('rename',
+  …)`), set the budget, and move its clock (`host.advance(ms)`, `host.tick()`) for its `every` rounds. Ask its routes
+  with `callRoute(part.routes, HELLO)` from `@kuraa/feature-kit/host`.
+- One for each point's own context: `fakeSurfaceFrame` (and `fakeSurfaceDocument`, the document beside it),
+  `fakeNavigation` (a view of `sidebar.views`), `fakeFooterDocument` (the ⋯ menu's document, `editor.footer`), and
+  `fakeEditorDocument` (an open document for `editor.plugins`, with a view over a few paragraphs: `open` your
+  contribution in it; `fakeRoomState` is its room's).
+- `fakePlatform(o)`: the device's services, each call recorded; give one of your own, or leave one out (`lacks`) to
+  try a device without it.
+
+What a fake does not check is the host's own: which files are your feature's to write, who may change one, a document
+open in a room. `startTestHost` does.
+
 ## Adding it to Kuraa
 
 In the desktop app, Settings › Components › From elsewhere › **Add from a folder…**, choosing this folder (built).

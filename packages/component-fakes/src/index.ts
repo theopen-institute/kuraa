@@ -1,0 +1,21 @@
+// Fakes for a component's own tests (0417 §12): each context a component's code is given, in memory, without a host or
+// a page, so that a part is tested by calling it. Importable where a test runs in a page-like environment too: nothing
+// here reaches Node's own modules (`@kuraa/component-fakes`, which `@kuraa/component-test/fakes` gives authors; component-test's main entry starts a
+// real host, and a package of Kuraa's own whose tests fake its contexts is a dependency of that host, so it takes the
+// fakes from here).
+//
+//   fakeHostContext       a host part's context for a workspace: files in memory, commits, notices and what it tells
+//                         its pages captured, events emitted by the test, the budget settable, the clock the test's
+//   fakePersonContext     a host part's context for its person: the base, faked the same way
+//   fakePageContext       a page part's context: files and their marks in memory, notify, the window and the routes
+//                         asked recorded, settings in memory, routes answered by the handlers given, `may` refused
+//   fakeSurfaceFrame      a surface's frame (with fakeSurfaceDocument, the open document beside it)
+//   fakeNavigation        what navigation gives a view of `sidebar.views`
+//   fakeFooterDocument    the open document, as the foot of its ⋯ menu is made for it (`editor.footer`)
+//   fakeEditorDocument    an open document as `editor.plugins` gives it, with a view (and fakeRoomState, its room's)
+//   fakePlatform          the device's services, each recorded, each removable
+export { EVERY_MAY, FAKE_ME, FAKE_PERSON } from './base.js';
+export { fakeHostContext, fakePersonContext, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions } from './host.js';
+export { contributionsOf, fakePageContext, type FakePageContext, type FakePageOptions, type FakeTransient } from './page.js';
+export { fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';
+export { fakePlatform, type FakePlatform } from './platform.js';

@@ -1,0 +1,303 @@
+// A page part's context, faked (0417 §12): the workspace's files in memory, what the part says, opens and asks
+// recorded, its settings in memory, its routes answered by the handlers the test gives (checked by their definitions,
+// as the host checks them), any `may` refused on request, and services given or absent. Started with `start(page)`,
+// its contributions read with `contributionsOf`.
+import { isBytes, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef } from '@kuraa/feature-kit';
+import { callRoute, type PartRoute } from '@kuraa/feature-kit/host';
+import type { DialogOptions, Elsewhere, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa/feature-kit/client';
+import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal } from './base.js';
+
+type DocumentType = NonNullable<ReturnType<PageContext['files']['typeOf']>>;
+
+/** What a fake page context is told. */
+export interface FakePageOptions {
+  /** Its feature's id: `test` where unsaid. */
+  id?: string;
+  person?: Person;
+  people?: { [id: string]: string };
+  /** How the host says the feature stands, beside what the fake says (on, its settings, its `may`). */
+  status?: Partial<FeatureStatus>;
+  settings?: FeatureSettings;
+  you?: FeatureSettings;
+  /** What its manifest's `may` says: every entry where unsaid. A member needing one not here refuses, as the page's does. */
+  may?: readonly string[];
+  /** Its host part's routes (`route(def, handler)`, or the part's own `routes`): what `ctx.route` asks. */
+  routes?: readonly PartRoute[];
+  /** The workspace's files, as the file tree has them. */
+  files?: NavigationFile[];
+  order?: { [folder: string]: string[] };
+  marks?: { [path: string]: FileMark[] };
+  typeOf?(path: string): DocumentType | undefined;
+  folderText?(folder: string, names: readonly string[]): string | null;
+  elsewhere?: Elsewhere;
+  /** Services its manifest names, by name (null: none here now): the core's, the editor's, other features'. Others throw. */
+  services?: { [name: string]: object | null };
+  /** The device's services (`fakePlatform`): none where unsaid. */
+  platform?: Platform;
+  budget?: Budget;
+  /** What the components in use contribute to its own points, by the point's id. */
+  contributions?: { [point: string]: Contributed<unknown>[] };
+  commands?: PaletteCommand[];
+  /** How the person answers what the window asks: cancelled (null, false) where unsaid. */
+  answers?: {
+    ask?(message: string, value?: string): string | null;
+    confirm?(message: string): boolean;
+    choose?<T>(items: WindowChoice<T>[]): T | null;
+    chooseImages?(images: ImageToAdd[]): ImageToAdd[] | null;
+    /** The item chosen from a menu, run as the menu closes; none where unsaid. */
+    menu?(items: WindowMenuItem[]): WindowMenuItem | null;
+  };
+}
+
+/** A popover or a dialog the part opened. */
+export interface FakeTransient {
+  kind: 'popover' | 'dialog';
+  options: PopoverOptions | DialogOptions;
+  transient: WindowTransient;
+}
+
+/** A fake page context, and what the test reads of it and does to it. */
+export interface FakePageContext extends PageContext {
+  /** What it said (`notify`). */
+  readonly notified: { text: string; kind: 'info' | 'warn'; document: boolean }[];
+  /** The files it opened, where, and at what. */
+  readonly opened: { path: string; at?: { from: number; to: number }; in?: OpenIn; match?: Json }[];
+  /** The routes it asked, with what. */
+  readonly asked: { def: RouteDef; input: unknown }[];
+  /** The menus it opened, and what was in each. */
+  readonly menus: { at: WindowAnchor; items: WindowMenuItem[] }[];
+  readonly transients: FakeTransient[];
+  /** What it asked the person (`ask`, `confirm`, `choose`, `chooseImages`). */
+  readonly questions: { kind: 'ask' | 'confirm' | 'choose' | 'chooseImages'; message?: string; items?: unknown[] }[];
+  /** The surfaces it opened and closed. */
+  readonly surfaces: { did: 'open' | 'close'; id: string; arg?: Json }[];
+  /** What it showed in the main area or in Settings. */
+  readonly shown: ({ folder: string; view?: string } | { page: string; arg: Json } | { settings: SettingsPlace })[];
+  readonly moments: Moment[];
+  /** Its `files.changed()` and `files.marksChanged()`, in order. */
+  readonly changes: ('files' | 'marks')[];
+  /** Its host part told it something. */
+  tell(message: Json, path?: string | null): void;
+  /** Its settings for the workspace changed (here or by anyone in it). */
+  setSettings(settings: FeatureSettings): void;
+  setBudget(budget: Budget): void;
+  /** The workspace's files changed. */
+  setFiles(files: NavigationFile[]): void;
+  credentialsChanged(): void;
+  contributionsChanged(): void;
+  /** Its page part started with this context, as the page starts it. */
+  start(page: Page): PagePart;
+  /** The part stopped as the page stops it: its `close`, then every subscription made through the context undone. */
+  stop(): void;
+  /** How many subscriptions made through the context are not undone. */
+  listening(): number;
+}
+
+/** What a part contributes to one point, as the point's reader has it. */
+export function contributionsOf<T>(part: PagePart | { contributes?: readonly Contribution[] } | void, point: ExtensionPoint<T>): T[] {
+  return (part?.contributes ?? []).filter((c) => c.point.id === point.id && c.point.version === point.version).map((c) => c.contribution as T);
+}
+
+/** An element for a popover or a dialog: the page's, where the test has one; else a bare stand-in. */
+const element = (): HTMLElement => (globalThis.document?.createElement('div') ?? { dataset: {} }) as HTMLElement;
+
+/**
+ * A page part's context (0417 §3, §12), in memory: files and their marks, `notify`, the window's menus, popovers,
+ * dialogs, questions and surfaces recorded, settings in memory, routes answered by the handlers given, `may` refused
+ * where the options leave it out, services given or absent.
+ */
+export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
+  const id = o.id ?? 'test';
+  const may = o.may ?? EVERY_MAY;
+  const person = o.person ?? FAKE_PERSON;
+  const b = budgetOf(o.budget ?? SPEND);
+  let settings = o.settings ?? {};
+  let you = o.you ?? {};
+  let files = [...(o.files ?? [])];
+  const order = { ...o.order };
+  let alone = false;
+  let part: PagePart | void;
+  let shownPage: { page: string; arg: Json } | null = null;
+  const subs = new Set<() => void>();
+  const sub = (stop: () => void) => {
+    const once = () => void (subs.delete(once) && stop());
+    subs.add(once);
+    return once;
+  };
+  const told = { settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>() };
+  const check = (entry: string, doing: string) => {
+    if (!may.includes(entry)) throw refusal(id, entry, doing);
+  };
+  const gated = <A extends unknown[], R>(entry: string, doing: string, run: (...a: A) => R) => async (...a: A): Promise<Awaited<R>> => {
+    check(entry, doing);
+    const r = await run(...a);
+    told.files.tell();
+    return r;
+  };
+  const under = (path: string, from: string) => path === from || path.startsWith(`${from.replace(/\/$/, '')}/`);
+  const rec = {
+    notified: [] as FakePageContext['notified'][number][],
+    opened: [] as FakePageContext['opened'][number][],
+    asked: [] as { def: RouteDef; input: unknown }[],
+    menus: [] as { at: WindowAnchor; items: WindowMenuItem[] }[],
+    transients: [] as FakeTransient[],
+    questions: [] as FakePageContext['questions'][number][],
+    surfaces: [] as FakePageContext['surfaces'][number][],
+    shown: [] as FakePageContext['shown'][number][],
+    moments: [] as Moment[],
+    changes: [] as ('files' | 'marks')[],
+  };
+  const transient = (kind: FakeTransient['kind'], mount: WindowMount, options: PopoverOptions | DialogOptions): WindowTransient => {
+    let open = true;
+    const mounted: { stop?: ((how: WindowClosing) => void) | void } = {};
+    let closed!: (how: WindowClosing) => void;
+    const t: WindowTransient = {
+      element: element(),
+      close: (how = 'done') => {
+        if (!open) return;
+        open = false;
+        mounted.stop?.(how);
+        closed(how);
+      },
+      move: () => undefined,
+      open: () => open,
+      closed: new Promise((r) => (closed = r)),
+    };
+    for (const x of rec.transients) if (x.transient.open()) x.transient.close('replaced');
+    rec.transients.push({ kind, options, transient: t });
+    mounted.stop = mount(t.element, t);
+    return t;
+  };
+  const ctx: PageContext = {
+    person: () => person,
+    people: async () => o.people ?? {},
+    status: () => ({ id, label: id, description: '', on: true, host: true, workspace: true, mayChange: true, companions: [], me: FAKE_ME, ...o.status, settings, points: { requires: {}, uses: {}, provides: {}, ...o.status?.points, may: [...may] } }),
+    you: {
+      get: () => you,
+      set: (s) => told.you.tell((you = s ?? {})),
+      onChanged: (fn) => sub(told.you.add(fn)),
+    },
+    settings: {
+      get: () => settings,
+      save: async (s) => told.settings.tell((settings = s)),
+      onChanged: (fn) => sub(told.settings.add(fn)),
+    },
+    // Asked as the host would ask its part's route: what is sent checked by the definition, then the reply.
+    route: (async (def: RouteDef, input: { body?: unknown } = {}) => {
+      rec.asked.push({ def, input });
+      const body = input.body instanceof Blob ? new Uint8Array(await input.body.arrayBuffer()) : input.body;
+      const reply = await callRoute(o.routes, def, { ...input, body, person } as never);
+      if (!isBytes(def.reply)) return reply;
+      const bytes = reply as { data: Uint8Array | AsyncIterable<Uint8Array>; type: string };
+      const chunks: Uint8Array[] = [];
+      if (bytes.data instanceof Uint8Array) chunks.push(bytes.data);
+      else for await (const c of bytes.data) chunks.push(c);
+      return new Response(new Blob(chunks as BlobPart[], { type: bytes.type }));
+    }) as PageContext['route'],
+    notify: (text, kind = 'info', options) => {
+      check('notify', 'tells you something');
+      rec.notified.push({ text, kind, document: options?.document ?? false });
+    },
+    platform: (name) => o.platform?.get(name) ?? null,
+    service: ((name: string) => {
+      if (!o.services || !(name in o.services)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so`);
+      return o.services[name] ?? null;
+    }) as PageContext['service'],
+    budget: b.budget,
+    onBudget: (fn) => sub(b.onBudget(fn)),
+    moment: (m) => {
+      rec.moments.push(m);
+      told.moment.tell(m);
+    },
+    onMoment: (fn) => sub(told.moment.add(fn)),
+    explain: (e) => ({ text: e instanceof Error ? e.message : String(e), details: null }),
+    keyLabel: (keys) => keys,
+    onMessage: (fn) => sub(told.message.add(fn)),
+    onCredentialsChange: (fn) => sub(told.credentials.add(fn)),
+    contributions: <T>(point: ExtensionPoint<T>) => (o.contributions?.[point.id] ?? []) as Contributed<T>[],
+    onContributions: (fn) => sub(told.contributions.add(fn)),
+    files: {
+      list: () => files,
+      onChange: (fn) => sub(told.files.add(fn)),
+      typeOf: (path) => o.typeOf?.(path),
+      order: (folder) => order[folder] ?? null,
+      folderText: (folder, names) => o.folderText?.(folder, names) ?? null,
+      elsewhere: () => o.elsewhere ?? null,
+      open: (path, at, w) => void rec.opened.push({ path, ...(at ? { at } : {}), ...(w?.in ? { in: w.in } : {}) }),
+      openMatch: (path, target) => void rec.opened.push({ path, match: target as unknown as Json }),
+      move: gated('workspace.move', 'moves a file', (from: string, to: string) => {
+        files = files.map((f) => (under(f.path, from) ? { ...f, path: to + f.path.slice(from.length) } : f));
+      }),
+      delete: gated('workspace.delete', 'deletes a file', (path: string) => {
+        files = files.filter((f) => !under(f.path, path));
+      }),
+      create: gated('workspace.create', 'makes a document', (folder = '') => {
+        const at = (n: number) => `${folder ? `${folder}/` : ''}Untitled${n ? ` ${n + 1}` : ''}.md`;
+        let n = 0;
+        while (files.some((f) => f.path === at(n))) n++;
+        files = [...files, { path: at(n), type: 'pandoc-markdown', title: null }];
+        rec.opened.push({ path: at(n) });
+        return at(n);
+      }),
+      place: gated('workspace.edit', 'arranges a folder', (path: string, folder: string, names: string[]) => {
+        const name = path.replace(/\/$/, '').split('/').pop()!;
+        const to = folder ? `${folder}/${name}` : name;
+        if (to !== path.replace(/\/$/, '')) files = files.map((f) => (under(f.path, path) ? { ...f, path: to + f.path.slice(path.replace(/\/$/, '').length) } : f));
+        order[folder] = names;
+        return true;
+      }),
+      changed: () => {
+        rec.changes.push('files');
+        told.files.tell();
+      },
+      marksChanged: () => void rec.changes.push('marks'),
+      marks: (path) => o.marks?.[path] ?? [],
+    },
+    window: {
+      menu: async (at, items) => {
+        rec.menus.push({ at, items });
+        o.answers?.menu?.(items)?.run();
+      },
+      choose: async <T>(items: WindowChoice<T>[]) => {
+        rec.questions.push({ kind: 'choose', items });
+        return o.answers?.choose?.(items) ?? null;
+      },
+      popover: (_at, mount, options) => transient('popover', mount, options),
+      dialog: (mount, options) => transient('dialog', mount, options),
+      ask: async (message, value) => (rec.questions.push({ kind: 'ask', message }), o.answers?.ask?.(message, value) ?? null),
+      confirm: async (message) => (rec.questions.push({ kind: 'confirm', message }), o.answers?.confirm?.(message) ?? false),
+      chooseImages: async (images) => (rec.questions.push({ kind: 'chooseImages', items: images }), o.answers?.chooseImages?.(images) ?? null),
+      open: (surfaceId, arg) => void rec.surfaces.push({ did: 'open', id: surfaceId, ...(arg === undefined ? {} : { arg }) }),
+      close: (surfaceId) => void rec.surfaces.push({ did: 'close', id: surfaceId }),
+      showFolder: (folder, view) => (rec.shown.push({ folder, ...(view ? { view } : {}) }), true),
+      showPage: (page, arg) => (rec.shown.push((shownPage = { page, arg })), true),
+      shownPage: () => shownPage,
+      openSettings: (place) => void rec.shown.push({ settings: place }),
+      setPageAlone: (on) => void (alone !== on && told.alone.tell((alone = on))),
+      pageAlone: () => alone,
+      onPageAlone: (fn) => sub(told.alone.add(fn)),
+      commandList: () => o.commands ?? [],
+      onCommandListChange: (fn) => sub(told.commands.add(fn)),
+    },
+  };
+  return Object.assign(ctx, rec, {
+    tell: (message: Json, path: string | null = null) => told.message.tell(message, path),
+    setSettings: (s: FeatureSettings) => told.settings.tell((settings = s)),
+    setBudget: b.setBudget,
+    setFiles: (f: NavigationFile[]) => {
+      files = [...f];
+      told.files.tell();
+    },
+    credentialsChanged: () => told.credentials.tell(),
+    contributionsChanged: () => told.contributions.tell(),
+    start(page: Page) {
+      return (part = page.page(ctx) ?? {});
+    },
+    stop() {
+      part?.close?.();
+      part = undefined;
+      for (const stop of [...subs]) stop();
+    },
+    listening: () => subs.size,
+  });
+}

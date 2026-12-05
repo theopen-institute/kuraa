@@ -1,0 +1,223 @@
+// The fakes a component's own tests use (0417 §12): each context as its part would have it, what it does recorded, and
+// what the host and the page refuse refused the same way.
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { BYTES, defineRoute, RouteError } from '@kuraa/feature-kit';
+import { route } from '@kuraa/feature-kit/host';
+import { definePage, SHELL_MENUS, type PageContext } from '@kuraa/feature-kit/client';
+import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
+import { TextSelection } from 'prosemirror-state';
+import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, FAKE_ME } from '../src/fakes.js';
+
+describe('a host part’s fake context', () => {
+  it('keeps the workspace’s files, and captures each commit, notice and message', async () => {
+    const host = fakeHostContext({ id: 'acme.notes', files: { 'a.md': 'One.' } });
+    await host.write('notes.json', '{}', { by: { name: 'Ana', email: 'ana@example.org', color: '#d33' } });
+    expect(await host.edit('a.md', (t) => `${t} Two.`, { message: 'More' })).toBe(true);
+    await host.move('notes.json', 'kept/notes.json');
+    host.notice({ kind: 'done', title: 'Done' });
+    host.tell({ hello: true }, 'a.md');
+    expect(await host.list()).toEqual(['a.md', 'kept/notes.json']);
+    expect(host.files.get('a.md')).toBe('One. Two.');
+    expect(host.commits.map((c) => [c.paths, c.message, c.by?.name ?? null])).toEqual([
+      [['notes.json'], 'Add notes.json', 'Ana'],
+      [['a.md'], 'More', null],
+      [['notes.json', 'kept/notes.json'], 'Move notes.json to kept/notes.json', null],
+    ]);
+    expect(host.notices).toEqual([{ kind: 'done', title: 'Done' }]);
+    expect(host.told).toEqual([{ message: { hello: true }, path: 'a.md' }]);
+  });
+
+  it('refuses what its manifest’s may leaves out, saying the entry, as the host does', async () => {
+    const host = fakeHostContext({ id: 'acme.notes', may: ['workspace.edit'] });
+    await host.write('x.json', '1');
+    await expect(host.write('x.json', null)).rejects.toThrow('"may": ["workspace.delete"]');
+    expect(() => host.notice({ kind: 'done', title: 'Done' })).toThrow('"may": ["notify"]');
+  });
+
+  it('tells its handlers what the test emits, and its settings as they change', async () => {
+    const host = fakeHostContext();
+    const seen: string[] = [];
+    host.on('rename', ({ from, to }) => void seen.push(`${from} → ${to}`));
+    host.onSettings(async (s) => void seen.push(JSON.stringify(s)));
+    await host.emit('rename', { from: 'a.md', to: 'b.md', folder: false });
+    await host.setSettings({ on: 1 });
+    expect(seen).toEqual(['a.md → b.md', '{"on":1}']);
+  });
+
+  it('runs its rounds on the test’s clock: paced by the budget, a nudge soon, none once closed', async () => {
+    const host = fakeHostContext();
+    let rounds = 0;
+    const round = host.every({ ms: 60_000, due: () => void rounds++ });
+    await host.advance(59_000);
+    expect(rounds).toBe(0);
+    await host.advance(1_000);
+    expect(rounds).toBe(1);
+    round.nudge();
+    round.nudge();
+    await host.advance(2_000);
+    expect(rounds).toBe(2);
+    // Offline, the clock's rounds wait; news still starts one.
+    host.setBudget({ battery: 'spend', data: 'spend', online: false });
+    await host.advance(120_000);
+    expect(rounds).toBe(2);
+    round.nudge();
+    await host.advance(2_000);
+    expect(rounds).toBe(3);
+    const queue = host.serial();
+    await host.close();
+    await expect(queue(() => 1)).rejects.toThrow(/closed/);
+    host.setBudget({ battery: 'spend', data: 'spend', online: true });
+    await host.tick();
+    expect(rounds).toBe(3);
+  });
+
+  it('keeps what a part keeps, by name, and what a person part keeps apart', async () => {
+    const host = fakeHostContext({ kept: { index: '{"n":1}' } });
+    expect(await host.kept('index').json()).toEqual({ n: 1 });
+    expect(() => host.kept('Not A Name')).toThrow();
+    const person = fakePersonContext({ id: 'acme.keys' });
+    await person.kept('key').write('secret');
+    expect(person.keptFiles.get('key')).toBe('secret');
+    expect(host.me()).toBe(FAKE_ME);
+  });
+});
+
+const SAY = defineRoute({ method: 'POST', path: 'say', body: z.object({ words: z.string().min(1) }), reply: z.object({ said: z.string() }) });
+const FILE = defineRoute({ method: 'GET', path: 'file', reply: BYTES });
+
+describe('a page part’s fake context', () => {
+  it('asks its routes as the host would answer them: what is sent and what comes back checked', async () => {
+    const ctx = fakePageContext({ routes: [route(SAY, ({ body }) => ({ said: body.words })), route(FILE, () => ({ data: new TextEncoder().encode('%PDF'), type: 'application/pdf' }))] });
+    expect(await ctx.route(SAY, { body: { words: 'hello' } })).toEqual({ said: 'hello' });
+    await expect(ctx.route(SAY, { body: { words: '' } })).rejects.toBeInstanceOf(RouteError);
+    expect(await (await ctx.route(FILE)).text()).toBe('%PDF');
+    expect(ctx.asked.map((a) => a.def.path)).toEqual(['say', 'say', 'file']);
+  });
+
+  it('records what it says and what the window opens, and answers its questions as told', async () => {
+    const ctx = fakePageContext({ answers: { confirm: () => true, choose: (items) => items[1]!.value } });
+    ctx.notify('Saved.', 'info', { document: true });
+    await ctx.window.menu({ x: 1, y: 2 }, [{ label: 'One', run: () => undefined }]);
+    expect(await ctx.window.confirm('Sure?')).toBe(true);
+    expect(await ctx.window.choose([{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }])).toBe('b');
+    expect(await ctx.window.ask('Name?')).toBeNull();
+    const told: string[] = [];
+    const popover = ctx.window.popover({ x: 0, y: 0 }, () => (how) => void told.push(how), { label: 'Card' });
+    ctx.window.dialog(() => undefined, { label: 'Dialog' });
+    expect(popover.open()).toBe(false);
+    expect(told).toEqual(['replaced']);
+    ctx.window.open('acme.list', { at: 3 });
+    expect(ctx.notified).toEqual([{ text: 'Saved.', kind: 'info', document: true }]);
+    expect(ctx.menus[0]!.items.map((i) => i.label)).toEqual(['One']);
+    expect(ctx.questions.map((q) => q.kind)).toEqual(['confirm', 'choose', 'ask']);
+    expect(ctx.surfaces).toEqual([{ did: 'open', id: 'acme.list', arg: { at: 3 } }]);
+  });
+
+  it('refuses what its manifest’s may leaves out: notify throws, a file’s change rejects', async () => {
+    const ctx = fakePageContext({ may: [] });
+    expect(() => ctx.notify('Hi')).toThrow('"may": ["notify"]');
+    await expect(ctx.files.create('')).rejects.toThrow('"may": ["workspace.create"]');
+  });
+
+  it('changes its files in memory, and tells who listens', async () => {
+    const ctx = fakePageContext({ files: [{ path: 'a.md', type: 'pandoc-markdown', title: 'A' }] });
+    let told = 0;
+    ctx.files.onChange(() => void told++);
+    const made = await ctx.files.create('notes');
+    await ctx.files.move('a.md', 'b.md');
+    expect(ctx.files.list().map((f) => f.path)).toEqual(['b.md', 'notes/Untitled.md']);
+    expect(ctx.opened).toEqual([{ path: made }]);
+    expect(told).toBe(2);
+  });
+
+  it('starts a part, and undoes what it subscribed to as it stops', () => {
+    const ctx = fakePageContext({ settings: { size: 1 } });
+    const sizes: number[] = [];
+    const page = definePage('test', (c: PageContext) => {
+      c.settings.onChanged((s) => void sizes.push(s.size as number));
+      return { contributes: [], close: () => void sizes.push(0) };
+    });
+    ctx.start(page);
+    ctx.setSettings({ size: 2 });
+    expect(ctx.listening()).toBe(1);
+    ctx.stop();
+    ctx.setSettings({ size: 3 });
+    expect(sizes).toEqual([2, 0]);
+    expect(ctx.listening()).toBe(0);
+    expect(contributionsOf(ctx.start(definePage('test', () => ({ contributes: [] }))), SHELL_MENUS)).toEqual([]);
+  });
+
+  it('gives the services given, none where given none, and throws for one its manifest does not name', () => {
+    const ctx = fakePageContext({ services: { 'acme.cloud.shapes': { shapes: 3 }, 'other.gone': null }, platform: fakePlatform({ lacks: ['haptics'] }) });
+    expect(ctx.service('acme.cloud.shapes')).toEqual({ shapes: 3 });
+    expect(ctx.service('other.gone')).toBeNull();
+    expect(() => ctx.service('acme.unnamed')).toThrow(/manifest/);
+    expect(ctx.platform('haptics')).toBeNull();
+    expect(ctx.platform('share')?.can({ text: 'x' })).toBe(true);
+  });
+});
+
+describe('the points’ fake contexts', () => {
+  it('a surface’s frame: shown again by the test, closed and held recorded, the document beside it changed', () => {
+    const document = fakeSurfaceDocument({ path: 'a.md', header: { title: 'A' } });
+    const frame = fakeSurfaceFrame({ id: 'acme.list', document });
+    const shown: unknown[] = [];
+    frame.onShown((arg) => void shown.push(arg));
+    frame.show({ at: 1 });
+    frame.hold(true);
+    frame.close();
+    let changed = 0;
+    frame.document!.onChange(() => void changed++);
+    document.change({ path: 'b.md' });
+    expect([shown, frame.arg(), frame.held, frame.closes]).toEqual([[{ at: 1 }], { at: 1 }, true, 1]);
+    expect([frame.document!.path(), frame.document!.header()!.get('title'), changed]).toEqual(['b.md', 'A', 1]);
+  });
+
+  it('a view’s navigation: what the view does recorded, and done to the files', async () => {
+    const navigation = fakeNavigation({ files: [{ path: 'a.md', type: 'pandoc-markdown', title: 'A' }] });
+    navigation.open('a.md');
+    await navigation.newFile('drafts');
+    navigation.move('a.md', 'drafts');
+    expect(navigation.calls.map((c) => c.member)).toEqual(['open', 'newFile', 'move']);
+    expect(navigation.files().map((f) => f.path)).toEqual(['drafts/a.md', 'drafts/Untitled.md']);
+    expect(navigation.selected()).toBe('a.md');
+  });
+
+  it('an open document for an editor plugin: its plugins in its view, its room’s state, what it is asked recorded', () => {
+    const state = fakeRoomState();
+    const document = fakeEditorDocument({ text: 'Kelp grows.\n\nFast.', state });
+    const parts = document.open({
+      open: (d) => ({
+        commands: {
+          keep: (view) => {
+            d.state!.update({ set: { k: { from: d.state!.anchorAt(view.state.selection.from), quote: view.state.doc.textBetween(view.state.selection.from, view.state.selection.to) } } });
+            d.redraw();
+            return true;
+          },
+        },
+      }),
+    });
+    const { view } = document;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 5)));
+    expect(parts.commands!.keep!(view)).toBe(true);
+    expect(state.entries()).toEqual({ k: { from: { pos: 1, assoc: 1 }, quote: 'Kelp' } });
+    expect(document.redraws).toBe(1);
+    // Its text and its document, place for place.
+    const map = document.sourceMap(view.state.doc);
+    expect([map.toText(1), map.toText(14), map.toDoc(13)]).toEqual([0, 13, 14]);
+    expect(document.type.serialize(view.state.doc)).toBe('Kelp grows.\n\nFast.');
+    expect(contributionsOf({ contributes: [] }, EDITOR_PLUGINS)).toEqual([]);
+  });
+
+  it('the device’s services: each call recorded, one given in place of the fake’s, one lacking', async () => {
+    const platform = fakePlatform({ services: { open: { link: () => undefined } }, lacks: ['speech'] });
+    platform.get('haptics')!.impact('light');
+    await platform.get('keyStore')!.set('k', 's');
+    expect(await platform.get('keyStore')!.get('k')).toBe('s');
+    platform.get('open')!.link('https://example.org');
+    expect(platform.calls.map((c) => `${c.service}.${c.member}`)).toEqual(['haptics.impact', 'keyStore.set', 'keyStore.get']);
+    expect([platform.has('speech'), platform.get('speech'), platform.version('speech'), platform.offered().includes('speech')]).toEqual([false, null, null, false]);
+    expect(platform.serves('haptics', '1.0')).toBe(true);
+  });
+});

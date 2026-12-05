@@ -1,0 +1,24 @@
+{
+  "name": "@kuraa/component-fakes",
+  "version": "0.1.0",
+  "description": "Fakes of each context a Kuraa component is given, for its own tests (0417 §12); published inside @kuraa/component-test as its /fakes entry.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@kuraa/feature-kit": "^4.0.0",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  },
+  "devDependencies": {
+    "@kuraa/editor": "workspace:*",
+    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/sidebar": "workspace:*",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  }
+}

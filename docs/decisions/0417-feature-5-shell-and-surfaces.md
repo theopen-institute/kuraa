@@ -24,8 +24,10 @@ Step 4d (a page part's services, `editor.embed`, `shown.view`, `onMoment`, heade
 drawn before the host answers; haptics, links, devices, library, inspector, onetext and the sidebar moved) merged with
 this, after twelve other page halves (61cabc0e). Step 4's remaining merges move the rest, and its last takes away
 feature 4's page frame. Step 5a (§10: `scope`, Settings › This device, the four device features, the theme editor a
-person's feature on `definePage`) merged (a0de1794); step 5b, the slots' chooser (§7), is left. The credentials step
-(`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`, `network` and `hosts`; Header art's key moved)
+person's feature on `definePage`) merged (a0de1794); step 5b, the slots' chooser (§7), is left. Step 7's fakes
+(`@kuraa/component-test/fakes`, §12; used by the template's test, the feature example's and four of Kuraa's own)
+merged (aef5afe3). The credentials step (`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`, `network`
+and `hosts`; Header art's key moved)
 merged with this.
 
 Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
@@ -444,6 +446,47 @@ Step 5a, as built, reads §10 so:
 - **Popup menus, haptics, notifications and the menu bar** are device features; none has a host half (haptics' went
   in step 1a). **The theme editor** is a person's feature on `definePage`, its editor a `shell.providers`
   contribution (`themeEditor`), read from the features in use as any provider is; `themeEditorOf` is gone.
+
+Step 7's fakes, as built, read §12 so:
+
+- **An entry of its own, `@kuraa/component-test/fakes`** (the package `@kuraa/component-fakes`), reaching nothing of Node's: a test with a page (a DOM)
+  imports it as one without does. It is built alone (`dist/fakes.js`), every package it imports the author's. Its
+  declarations wait for `@kuraa/editor` and `@kuraa/sidebar` to be published, whose contracts type the points' fakes.
+- **A fake is the context and its record together**: `fakePageContext()` is a `PageContext`, no cast, with what it
+  recorded beside its members (`notified`, `opened`, `asked`, `menus`, `transients`, `questions`, `surfaces`, `shown`,
+  `moments`) and what the test does to it (`tell`, `setSettings`, `setFiles`, `start(page)`, `stop()`, `listening()`).
+  `contributionsOf(part, point)` reads a part's contributions as the point's reader has them.
+- **Routes are answered as the host answers them**: the handlers given are a part's routes (`route(def, handler)`, or
+  the host part's own), asked through `callRoute`, so what is sent and what comes back are checked by the
+  definition's schemas; a reply of bytes is a `Response`.
+- **`may` is the manifest's list**, every entry where unsaid: a member needing one left out refuses in the host's and
+  the page's words, `notify` by throwing, a change to the files by rejecting.
+- **The clock is the test's**: `every`'s rounds run as `advance(ms)` reaches them, or at once by `tick()`, paced by the
+  budget as `roundDue` paces them; a nudge runs `soonMs` later whatever the budget; `close(part)` stops them, closes
+  the part and then its queues, as the host does.
+- **"Events emitted" are the test's to emit** (`host.emit(event, payload)`, each handler awaited). What the part sends
+  of its own, its messages to its pages, is captured (`told`), as its commits and notices are.
+- **`credential(name)` has no fake**: the base context has none yet (1c left it to the credentials step), nor a person
+  part's `settings` (step 5's).
+- **The workspace's fake is near two pages, not one**, as `WorkspaceContext` adds some thirty members to the base:
+  reading and writing the workspace (eleven), its history and what is edited, companions (four), the device's shelf,
+  events and a folder's text. Each is a line in memory, but there are many: the sign §12 names. They could be objects
+  of their own, as the page's `files` and `window` are. The page's fake is as long (nineteen members of the base,
+  fifteen in `files`, twenty in `window`), but each object reads as a page of its own.
+- **A view's navigation (`sidebar.views`) is twenty-eight members**, feature 4's `NavigationContext` kept whole, of
+  which a view uses a few (the example: `files`, `open`, `onChange`). Its fake records them alike (`calls`). The
+  navigation region's frame (`NavigationRegion`, a layout's context) has none: the test gives one, or null.
+- **The editor's view is the editor's own where the test has a page**, else a stand-in that holds the state and applies
+  what is dispatched (Kuraa's unit tests run in Node): plugins' views are made only with a page. `fakeRoomState`'s
+  anchors are positions, not moved by typing.
+- **Not checked by a fake**: what the host checks beyond `may` (a feature's own files, who may change one, a room
+  open), and the manifest's `uses` beyond the services given. `startTestHost` checks the host's.
+- **Used by** the template's test (its command notifies, its ⋯ line, refused without `notify`), the feature example's
+  first tests of its own (its routes, its file menu through its host part, Mark in an open document, its ＋ item), and
+  four of Kuraa's own: words (a day's target), quick open (its surface, and ⇧⌘P opening it), coding (a codebook for
+  each workspace) and the inspector's host part. Kuraa's own take them from `@kuraa/component-fakes`, a package of
+  their own that component-test's `/fakes` re-exports (and builds in when published): component-test reaches the host,
+  which reaches every feature, so a feature's tests naming component-test would make a cycle of workspace packages.
 
 This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its

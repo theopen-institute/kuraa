@@ -10,7 +10,7 @@ export type PointVersion = `${number}.${number}`;
 /** editor-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A format: a document type's editor module, or a shown type's view.
-  'kuraa.format': '3.2',
+  'kuraa.format': '3.3',
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   'kuraa.block': '1.1',
 } as const satisfies { readonly [id: string]: PointVersion });

@@ -727,6 +727,8 @@ if (!firstShown()) revealFolderOf(selected.value);
 .tree [role='treeitem']:focus-visible > .tree-row, .tree [role='treeitem']:focus-visible > .tree-dir-row { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tree-file > .tree-row:hover, .tree-dir-row:hover { background: color-mix(in srgb, var(--selected) 60%, transparent); }
 .tree-icon { width: 12px; color: var(--muted); flex: none; }
+/* A document's own icon (0413): an emoji, as wide as an icon, in its own colours. */
+.tree-icon.doc-icon-text { width: 14px; margin-left: -1px; align-self: center; font-size: 12px; line-height: 1; text-align: center; font-family: var(--emoji-font, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif); }
 .tree-file.selected .file-icon { color: var(--text); }
 .tree-folder { color: var(--muted); }
 .tree-file.selected > .tree-row { background: var(--selected); font-weight: 600; }

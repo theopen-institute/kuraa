@@ -91,6 +91,14 @@
       "page": true
     },
     {
+      "name": "@kuraa/feature-ui/DocIcon.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa/feature-ui/icons",
+      "page": true
+    },
+    {
       "name": "@kuraa/format-pdf/PdfView.vue",
       "page": true,
       "published": false,

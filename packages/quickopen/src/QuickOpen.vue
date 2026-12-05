@@ -5,7 +5,7 @@
 // is the core's (a panel placed as one): Escape or a click outside closes it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeaturePanelContext, type NavigationFile, type OpenIn, type PaletteCommand } from '@kuraa/feature-kit/client';
-import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
+import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
 import { asked } from './ask.js';
 import { find, findCommands, parts } from './match.js';
 import { S } from './strings.js';
@@ -126,7 +126,7 @@ function onKey(e: KeyboardEvent) {
         @mousemove="chosen = i"
         @click="open(f.path, openIn($event))"
       >
-        <FileIcon :icon="iconOf(f.path)" />
+        <DocIcon :icon="f.icon" :fallback="iconOf(f.path)" />
         <span class="quick-open-shown"><template v-for="(p, k) in parts(f.shown, f.shownAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
         <span class="quick-open-where muted"><template v-for="(p, k) in parts(f.where, f.whereAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
       </li>
@@ -159,7 +159,8 @@ function onKey(e: KeyboardEvent) {
 .quick-open-list { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-8); overflow: auto; }
 .quick-open-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; }
 .quick-open-list li.chosen { background: var(--selected); }
-.quick-open-list .file-icon { align-self: center; }
+.quick-open-list :is(.file-icon, .doc-icon) { align-self: center; }
+.quick-open-list .doc-icon-text { width: 14px; flex: 0 0 auto; font-size: 12px; line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 .quick-open-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-open-where { font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-open-list mark { background: none; color: inherit; font-weight: 700; }

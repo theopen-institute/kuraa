@@ -12,7 +12,7 @@
       "formats": ["pandoc-markdown"]
     },
     "requires": {
-      "kuraa.format": "3.2"
+      "kuraa.format": "3.3"
     }
   },
   "exports": {

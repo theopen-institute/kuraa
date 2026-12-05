@@ -97,6 +97,12 @@ export interface EditorContext {
    * @since 3.1 (the format contract)
    */
   underTitle?: HTMLElement;
+  /**
+   * The core's row above the title (0413: the document's icon, and what components offer there, Add cover): put right
+   * above the title, in whatever draws it (moved there again when that is drawn anew), and left as it is, its events
+   * not the editor's. Absent where there is none. @since 3.3 (the format contract)
+   */
+  overTitle?: HTMLElement;
 }
 
 /**
@@ -557,7 +563,8 @@ export const FORMAT_API_VERSION = versionParts(POINTS['kuraa.format']).major;
  * checker. Before it, 2.1: a shown type's `glyphs` (0251); 2.2: a view's places' `speech()` and `onPoint` (0254); 2.3:
  * what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316); 2.4: the formatting
  * bar's buttons (0315: `bar`). 3.1: the core's line under the title, `EditorContext.underTitle` (0375). 3.2: the bar's
- * buttons' keys and a list to choose from (0396: `FormatBarItem.keys`, `choices`), for the bar over the text.
+ * buttons' keys and a list to choose from (0396: `FormatBarItem.keys`, `choices`), for the bar over the text. 3.3: the core's row above the title,
+ * `EditorContext.overTitle` (0413).
  */
 export const FORMAT_API_MINOR = versionParts(POINTS['kuraa.format']).minor;
 

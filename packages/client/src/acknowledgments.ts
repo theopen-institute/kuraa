@@ -39,6 +39,8 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: (Acknowledged | Co
       { id: 'vue', name: 'Vue', licence: 'MIT', url: 'https://vuejs.org' },
       { id: 'reka', name: 'Reka UI', licence: 'MIT', url: 'https://reka-ui.com' },
       { id: 'dragAndDrop', name: 'Pragmatic drag and drop', licence: 'Apache-2.0', url: 'https://atlassian.design/components/pragmatic-drag-and-drop/' },
+      { id: 'lucide', name: 'Lucide', licence: 'ISC', url: 'https://lucide.dev' },
+      { id: 'emojiPicker', name: 'emoji-picker-element', licence: 'Apache-2.0', url: 'https://github.com/nolanlawson/emoji-picker-element' },
     ],
   },
   {

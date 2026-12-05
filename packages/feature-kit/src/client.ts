@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, PackageResult, SentComment, SourceMap } from '@kuraa/kernel';
-import type { EditorReferences, EditorUi, FilePlaces, FileSelection, FormatCommands, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, FilePlaces, FileSelection, FormatCommands, HelpItem, WorkspaceFiles } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -53,6 +53,13 @@ export interface ClientFeature {
    * the order components are listed, hidden while none draws anything. @since 4.7
    */
   underTitle?: UnderTitle[];
+  /**
+   * What it draws over the open document's title (0414: its header art), where the document's format draws a title:
+   * in a band across the top of the page, the whole width of the editor, its parts one above another in the order
+   * components are listed, hidden while none draws anything; and what it offers in the row just above the title
+   * (`OverTitleContext.offer`: Add cover), beside the core's Add icon (0413). @since 4.20
+   */
+  overTitle?: OverTitle[];
   /**
    * The page's menus drawn another way (0369, step 4: the System pop-up menus, by the system's own): the first feature
    * in use that has this draws each menu the core opens at a point (a right-click's, a file's), and says which item
@@ -358,6 +365,8 @@ export interface NavigationFile {
   type: string | null;
   /** A document's title (null: it has none yet); absent for other files. */
   title?: string | null;
+  /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. @since 4.20 */
+  icon?: string;
   /** Conflicts a merge kept in it, to choose between: absent if none. */
   conflicts?: number;
   /** Why the app does not open it, if it does not. */
@@ -835,6 +844,34 @@ export interface UnderTitleContext extends FeatureClientContext {
   readOnly(): boolean;
   /** Be told when it is edited, or whether it may be changed changes. Returns how to stop. */
   onDocument(fn: () => void): () => void;
+}
+
+/**
+ * A part of the band over the open document's title (0414), drawn for each document opened (and drawn again when the
+ * feature goes in or out of use). Drawing nothing takes no room. It is not part of the document: not in its source,
+ * its rendering or a book of it. @since 4.20
+ */
+export interface OverTitle {
+  id: string;
+  /** Whether it is drawn for this document; absent, for every one. Asked as the document is opened. */
+  shows?(path: string): boolean;
+  /** Draw it into `element`; returns how to take it down. */
+  mount(element: HTMLElement, ctx: OverTitleContext): () => void;
+}
+
+/**
+ * What a part of the band over the title (0414) is given: what the line under it is, and more. Its `ui` has
+ * `chooseImages`, the dialog images are added through (0108), where the client has it. @since 4.20
+ */
+export interface OverTitleContext extends UnderTitleContext {
+  /** The workspace's files as the document reaches them (an image's address, an image kept beside it); null where there is no host to ask. */
+  documentFiles(): WorkspaceFiles | null;
+  /**
+   * What the part offers in the row above the title, as a button beside Add icon (Add cover, while there is none), or
+   * null for nothing; each call in place of the one before. Shown, as Add icon is, while the pointer is over the
+   * title's area or the row has the focus; never where the document may not be changed. `run` is given the button.
+   */
+  offer(button: { label: string; run(from: HTMLElement): void } | null): void;
 }
 
 /** A view of a folder in the main area (0096). */

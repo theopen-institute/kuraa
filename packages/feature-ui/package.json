@@ -1,21 +1,42 @@
 {
   "name": "@kuraa/feature-ui",
   "version": "0.1.0",
-  "description": "What Kuraa's components draw with: file icons and form fields, in Vue, as the app draws them.",
+  "description": "What Kuraa's components draw with: file icons, documents' icons and form fields, in Vue, as the app draws them.",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./FileIcon.vue": "./src/FileIcon.vue",
-    "./FieldInput.vue": "./src/FieldInput.vue"
+    "./FieldInput.vue": "./src/FieldInput.vue",
+    "./DocIcon.vue": "./src/DocIcon.vue",
+    "./icons": "./src/icons.ts"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "publishConfig": {
     "access": "public",
     "exports": {
-      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-      "./FileIcon.vue": { "types": "./dist/FileIcon.vue.d.ts", "import": "./dist/FileIcon.js" },
-      "./FieldInput.vue": { "types": "./dist/FieldInput.vue.d.ts", "import": "./dist/FieldInput.js" },
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./FileIcon.vue": {
+        "types": "./dist/FileIcon.vue.d.ts",
+        "import": "./dist/FileIcon.js"
+      },
+      "./FieldInput.vue": {
+        "types": "./dist/FieldInput.vue.d.ts",
+        "import": "./dist/FieldInput.js"
+      },
+      "./DocIcon.vue": {
+        "types": "./dist/DocIcon.vue.d.ts",
+        "import": "./dist/DocIcon.js"
+      },
+      "./icons": {
+        "types": "./dist/icons.d.ts",
+        "import": "./dist/icons.js"
+      },
       "./style.css": "./dist/style.css"
     }
   },
@@ -30,5 +51,8 @@
     "@vitejs/plugin-vue": "^6.0.11",
     "vite": "^8.3.8",
     "vue": "^3.5.45"
+  },
+  "dependencies": {
+    "lucide": "^1.87.0"
   }
 }

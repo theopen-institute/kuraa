@@ -406,6 +406,12 @@ importers:
       '@tanstack/vue-query':
         specifier: ^5.108.4
         version: 5.108.4(vue@3.5.45(typescript@6.0.3))
+      emoji-picker-element:
+        specifier: ^1.30.0
+        version: 1.30.0
+      emoji-picker-element-data:
+        specifier: ^1.9.0
+        version: 1.9.0
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -641,6 +647,21 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/cover:
+    dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/details:
     dependencies:
       '@kuraa/feature-kit':
@@ -796,6 +817,10 @@ importers:
         version: 1.42.9
 
   packages/feature-ui:
+    dependencies:
+      lucide:
+        specifier: ^1.87.0
+        version: 1.87.0
     devDependencies:
       '@kuraa/kernel':
         specifier: workspace:*
@@ -833,6 +858,9 @@ importers:
       '@kuraa/corkboard':
         specifier: workspace:*
         version: link:../corkboard
+      '@kuraa/cover':
+        specifier: workspace:*
+        version: link:../cover
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details
@@ -1316,6 +1344,9 @@ importers:
       '@kuraa/corkboard':
         specifier: workspace:*
         version: link:../corkboard
+      '@kuraa/cover':
+        specifier: workspace:*
+        version: link:../cover
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details
@@ -4558,6 +4589,12 @@ packages:
   elkjs@0.12.2:
     resolution: {integrity: sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew==}
 
+  emoji-picker-element-data@1.9.0:
+    resolution: {integrity: sha512-Ak1z+4cCnaQWzsO/LyYcT5Xvylu/gpS2qoIZM1sTrdpFHKlLABJyEEkBXUNnWgB/YO8XZigQUJYWCjb61Kdxgg==}
+
+  emoji-picker-element@1.30.0:
+    resolution: {integrity: sha512-np3TpZdaUds3k+mb+uPssnqifDjOSo9ZMzFl/xqLif4qPEZXCgtzuz2AmgP1KBmptOAmxUURJnzK/l14qHuF4A==}
+
   entities@4.5.0:
     resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
     engines: {node: '>=0.12'}
@@ -5067,6 +5104,9 @@ packages:
 
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
+
+  lucide@1.87.0:
+    resolution: {integrity: sha512-oHQ4FKk2WvLJIJBPEFCEFl1mDRbCU5PYIEoeoMjCfueq3oIyaDvF0F1uHCvn3AjIGrmydl2XQ5+KJBHyf6x40Q==}
 
   lunr@2.3.9:
     resolution: {integrity: sha512-zTU3DaZaF3Rt9rhN3uBMGQD3dD2/vFQqnvZCDv4dl5iOzq2IZQqTxu90r4E5J+nP70J3ilqVCrbho2eWaeW8Ow==}
@@ -8962,6 +9002,10 @@ snapshots:
 
   elkjs@0.12.2: {}
 
+  emoji-picker-element-data@1.9.0: {}
+
+  emoji-picker-element@1.30.0: {}
+
   entities@4.5.0: {}
 
   entities@7.0.1: {}
@@ -9522,6 +9566,8 @@ snapshots:
   lodash-es@4.18.1: {}
 
   longest-streak@3.1.0: {}
+
+  lucide@1.87.0: {}
 
   lunr@2.3.9: {}
 

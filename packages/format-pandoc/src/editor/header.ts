@@ -173,7 +173,7 @@ function toText(view: EditorView, type: NodeType): void {
  * (or the header is not a list of fields). It is not part of ProseMirror's
  * document: typing in it goes to the header through writeTitle.
  */
-function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial: string | null, placeholder: string, under?: HTMLElement) {
+function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial: string | null, placeholder: string, under?: HTMLElement, over?: HTMLElement) {
   const dom = document.createElement('div');
   dom.className = 'doc-title-block';
   dom.contentEditable = 'false';
@@ -188,6 +188,8 @@ function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial
   h1.setAttribute('role', 'textbox');
   h1.setAttribute('aria-label', TITLE_NAME);
   if (placeholder !== TITLE_NAME) h1.setAttribute('aria-placeholder', placeholder);
+  // The core's row above the title (0413: the document's icon), moved here from where the title was drawn before.
+  if (over) dom.append(over);
   dom.append(h1);
   // The core's line under the title (0375), moved here from where the title was drawn before.
   if (under) dom.append(under);
@@ -246,7 +248,7 @@ function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial
 }
 
 /** The header block, drawn as its title heading. */
-function headerView(type: NodeType, editable: boolean, path: string | undefined, under?: HTMLElement): NodeViewConstructor {
+function headerView(type: NodeType, editable: boolean, path: string | undefined, under?: HTMLElement, over?: HTMLElement): NodeViewConstructor {
   return (node, view) => {
     let yaml = node.textContent;
     const fields = () => {
@@ -257,7 +259,7 @@ function headerView(type: NodeType, editable: boolean, path: string | undefined,
         return false;
       }
     };
-    const { dom, h1 } = titleBlock(view, type, editable && fields(), titleOfHeader(yaml), placeholderFor(path), under);
+    const { dom, h1 } = titleBlock(view, type, editable && fields(), titleOfHeader(yaml), placeholderFor(path), under, over);
     return {
       dom,
       update(next) {
@@ -283,13 +285,13 @@ const titleKey = new PluginKey('doc-title');
  * paragraph up (Ctrl+↑, ⌥↑) from the first block, going to the start of the text,
  * not into the title.
  */
-function titlePlugin(type: NodeType, path: string | undefined, under?: HTMLElement): Plugin {
+function titlePlugin(type: NodeType, path: string | undefined, under?: HTMLElement, over?: HTMLElement): Plugin {
   return new Plugin({
     key: titleKey,
     props: {
       decorations(state) {
         if (state.doc.firstChild?.type === type) return null;
-        const widget = Decoration.widget(0, (view) => titleBlock(view, type, true, null, placeholderFor(path), under).dom, { side: -1, key: 'doc-title', stopEvent: () => true, ignoreSelection: true });
+        const widget = Decoration.widget(0, (view) => titleBlock(view, type, true, null, placeholderFor(path), under, over).dom, { side: -1, key: 'doc-title', stopEvent: () => true, ignoreSelection: true });
         return DecorationSet.create(state.doc, [widget]);
       },
       handleKeyDown(view, e) {
@@ -368,7 +370,7 @@ export function headerBehaviour(schema: Schema, ctx: EditorContext): { plugins: 
   const type = schema.nodes[HEADER_NODE];
   if (!type) return { plugins: [], nodeViews: {} };
   return {
-    plugins: ctx.readOnly ? [] : [headerGuard(type, ctx), titlePlugin(type, ctx.path, ctx.underTitle)],
-    nodeViews: { [HEADER_NODE]: headerView(type, !ctx.readOnly, ctx.path, ctx.underTitle) },
+    plugins: ctx.readOnly ? [] : [headerGuard(type, ctx), titlePlugin(type, ctx.path, ctx.underTitle, ctx.overTitle)],
+    nodeViews: { [HEADER_NODE]: headerView(type, !ctx.readOnly, ctx.path, ctx.underTitle, ctx.overTitle) },
   };
 }

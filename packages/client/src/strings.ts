@@ -447,6 +447,18 @@ export const S = {
     placeholder: 'Start writing…',
   },
 
+  /** Over a document's title (0413): its icon, and the picker. */
+  overTitle: {
+    addIcon: 'Add icon',
+    changeIcon: 'Change the icon',
+    pickerTitle: 'Icon',
+    emoji: 'Emoji',
+    icons: 'Icons',
+    searchIcons: 'Find an icon',
+    loading: 'Loading the icons…',
+    noIcons: 'No icon has that name.',
+    moreIcons: (n: number) => `${count(n, 'more icon', 'more icons')}: type to find one.`,
+  },
   editor: {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
@@ -1366,6 +1378,8 @@ export const S = {
       prosemirror: 'The document editor: the text, its structure and its marks.',
       codemirror: 'Editing code and plain text, highlighted by its Lezer parsers.',
       dragAndDrop: 'Dragging files, cards and outline items into place.',
+      lucide: 'The icons a document can have, beside its title and in the sidebar.',
+      emojiPicker: 'Choosing an emoji for a document’s icon.',
       pdfjs: 'Showing PDFs.',
       pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
       plex: 'The fonts a document is written in: IBM Plex Mono, Serif and Sans, by Mike Abbink at IBM with Bold Monday.',

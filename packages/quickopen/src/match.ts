@@ -11,6 +11,7 @@ interface Candidate {
   path: string;
   title: string | null;
   name: string;
+  icon?: string;
 }
 
 export interface Listed {
@@ -22,17 +23,19 @@ export interface Listed {
   /** Where it is: its path. */
   where: string;
   whereAt: number[];
+  /** A document's own icon (0413), if it has one. */
+  icon?: string;
 }
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 /** The files the query matches, best first; without a query, all of them by what they are shown as. At most MAX_LISTED. */
 export function find(files: readonly NavigationFile[], query: string): Listed[] {
-  const all: Candidate[] = files.map((f) => ({ path: f.path, title: f.title?.trim() || null, name: nameOf(f.path) }));
+  const all: Candidate[] = files.map((f) => ({ path: f.path, title: f.title?.trim() || null, name: nameOf(f.path), icon: f.icon }));
   const q = query.trim();
   if (!q) {
     return all
-      .map((c) => ({ path: c.path, shown: c.title ?? c.name, shownAt: [], where: c.path, whereAt: [] }))
+      .map((c) => ({ path: c.path, shown: c.title ?? c.name, shownAt: [], where: c.path, whereAt: [], icon: c.icon }))
       .sort((a, b) => a.shown.localeCompare(b.shown) || a.path.localeCompare(b.path))
       .slice(0, MAX_LISTED);
   }
@@ -46,6 +49,7 @@ export function find(files: readonly NavigationFile[], query: string): Listed[] 
       shownAt: [...((c.title ? title : name)?.indexes ?? [])],
       where: c.path,
       whereAt: [...(path?.indexes ?? [])],
+      icon: c.icon,
     };
   });
 }

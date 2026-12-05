@@ -1,6 +1,6 @@
 # 0418 · How Kuraa is built: the core's fundamentals, its hooks, the shell and its surfaces
 
-**Status: proposed (2026-12-05), for the owner to decide.** The model that component work builds to from here.
+**Status: decided (2026-12-05).** The owner, of its six questions and 0417's: *"Yes to all twelve."* Built by 0417 and the records after it. The model that component work builds to from here.
 [0417](0417-feature-5-shell-and-surfaces.md), feature 5.0, is its first build. It builds on:
 
 - [0087](0087-navigation-is-made-of-components.md): navigation made of components;
@@ -278,7 +278,7 @@ This is the owner's answer of 5 December (services as consumer features' points)
 5. **The run components' kinds** as points of whoever uses them (§9), replacing the separate run 5.0 and service-kit
    majors.
 
-## For the owner to decide
+## Decided: the owner's questions
 
 1. **The test for a fundamental** (§1): something two devices or two components must agree on for a workspace to work.
    *Recommended.*

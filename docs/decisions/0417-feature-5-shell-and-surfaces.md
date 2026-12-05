@@ -1,6 +1,6 @@
 # 0417 · Feature 5.0: the feature contract on the shell and its surfaces
 
-**Status: proposed (2026-12-05), for the owner to decide.** This is the first build of
+**Status: decided (2026-12-05), not yet built.** The owner, of its six questions and 0418's: *"Yes to all twelve."* Each step's merge says so here. This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its
 surfaces. 0418 says what is built and why. This record says the contract's members and the steps.
 
@@ -452,7 +452,7 @@ Steps 1–2 and step 3 touch different halves, and may be built at once in two w
   says which components depend on which surface.
 - **The release after step 7 is a whole-app update.**
 
-## For the owner to decide
+## Decided: the owner's questions
 
 0418 decides the model. These are this contract's own choices:
 

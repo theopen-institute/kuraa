@@ -48,7 +48,8 @@ aarch64-apple-ios`, `--target aarch64-apple-ios-sim`).
 - **A Swift shell, not the Tauri app built for iOS.** The shortest way to try the host on iOS: bare-kit is a Swift
   package, and the shell is a hundred lines. Whether the app stays its own shell or becomes the Tauri crate's mobile
   entry is left until the rest of step 8 (going to the background, invite links, data protection) shows what each costs;
-  the host and the page are the same either way.
+  the host and the page are the same either way. *Settled by [0399](0399-the-ios-app-on-tauri.md): the Tauri crate's
+  mobile entry.*
 - **The page speaks to the hub, not the app to the host.** 0221 has the app send the host `host.rs`'s messages
   (`start`, `add`, `join`…). The page already does all that through the hub's API, as the desktop app's page does; the
   channel carries only where the page is. Messages are added for what only the app can do (going to the background,

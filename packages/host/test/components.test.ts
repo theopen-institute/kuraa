@@ -77,7 +77,7 @@ describe('run components', () => {
   it('says to everyone what the host allows code (0201)', async () => {
     await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], allowNetwork: true, allowInstalls: true });
     const p = (await (await api('/api/components')).json()) as { allows: unknown };
-    expect(p.allows).toEqual({ runCode: true, environment: { label: expect.any(String), sandboxed: true }, network: true, write: false, installs: true });
+    expect(p.allows).toEqual({ runCode: true, environment: { label: expect.any(String), sandboxed: true }, network: true, write: false, installs: true, longestRun: expect.any(Number) });
   });
 
   it('runs in the only environment loaded; with several, the operator chooses', async () => {
@@ -133,7 +133,7 @@ describe('run components', () => {
     await running!.close();
     await expect(startHost({ dir, port: 0, run: { engines: ['r'] } })).rejects.toThrow('Unknown engine "r". Known: none.');
     running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents } });
-    expect(await echo()).toEqual({ status: 400, text: 'Nothing on this host runs echo chunks.' });
+    expect(await echo()).toEqual({ status: 403, text: 'Nothing on this host runs echo chunks.' });
   });
 
   it('refuses components for another version of the API, unknown ids, and environments that do not say if they are sandboxed', async () => {
@@ -220,7 +220,7 @@ describe('formats', () => {
     expect(p.formats[0]).not.toHaveProperty('on');
     expect(p.environments).toEqual([]); // no run components loaded
     // Nothing runs here, and nothing is allowed it.
-    expect(p.allows).toEqual({ runCode: false, environment: null, network: false, write: false, installs: false });
+    expect(p.allows).toEqual({ runCode: false, environment: null, network: false, write: false, installs: false, longestRun: expect.any(Number) });
     // Nothing about the host changes from the app.
     for (const method of ['PUT', 'POST', 'PATCH']) {
       expect((await api('/api/components', { method, body: JSON.stringify({ formats: { rmarkdown: true } }) })).status).toBe(404);

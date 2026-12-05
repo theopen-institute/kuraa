@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // News in passing (an outside edit merged, a conflict, a version saved): a note in the corner, on reka-ui's toast
 // (0351), which says it to a screen reader, pauses while the pointer or focus is on it or the window is away, is
-// swiped away on a touch screen, and is reached with F8. Information fades; warnings, and notes with something to do,
+// swiped away on a touch screen, and is reached with F6 (not reka-ui's F8, which is Next conflict's: 0156). Information fades; warnings, and notes with something to do,
 // stay until dismissed.
 import { ToastAction, ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastViewport } from 'reka-ui';
 import { computed, shallowRef } from 'vue';
@@ -33,7 +33,7 @@ function closed(open: boolean) {
   emit('dismiss', notice);
 }
 
-/** reka-ui hears Escape anywhere in the window; a note is dismissed by it only from its corner (F8), so the Escape that
+/** reka-ui hears Escape anywhere in the window; a note is dismissed by it only from its corner (F6), so the Escape that
  * closes a menu or leaves composition mode doesn't take a warning away with it. */
 function escaped(event: KeyboardEvent) {
   if (!(event.target instanceof Element && event.target.closest('.notice-viewport'))) event.preventDefault();
@@ -62,6 +62,6 @@ function escaped(event: KeyboardEvent) {
         </ToastAction>
       </span>
     </ToastRoot>
-    <ToastViewport class="notice-viewport" :label="S.common.notifications" />
+    <ToastViewport class="notice-viewport" :hotkey="['F6']" :label="S.common.notifications" />
   </ToastProvider>
 </template>

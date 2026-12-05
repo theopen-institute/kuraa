@@ -21,7 +21,9 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
 import { pdfjsLib } from './pdfjs.js';
-import { EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
+// The viewer's module touches the page as it loads: loaded as a PDF is shown, so a module importing this one loads
+// without a page (a test under Node), and the viewer comes in its own chunk.
+import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
@@ -578,6 +580,8 @@ onMounted(async () => {
     }
     pages.value = pdf.numPages;
     if (!box.value || !inner.value) return;
+    const { EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } = await import('pdfjs-dist/web/pdf_viewer.mjs');
+    if (gone || !box.value || !inner.value) return;
     const eventBus = new EventBus();
     bus = eventBus;
     links = new PDFLinkService({ eventBus, externalLinkTarget: LinkTarget.BLANK, externalLinkRel: 'noopener noreferrer nofollow' });

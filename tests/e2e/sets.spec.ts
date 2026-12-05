@@ -409,7 +409,17 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await expect.poll(() => readIn(`${folder}/report.md`)).toContain('title: Write the report now\n');
 
   // A row dragged by its title onto a folder in the tree: out of the set, into that folder.
-  await titleCell(`${folder}/milk.md`).dragTo(page.getByTestId(`folder:${home}`));
+  // The folder in view first: earlier specs' folders may fill the tree above it, and a drop off the screen lands nowhere.
+  await page.getByTestId(`folder:${home}`).scrollIntoViewIfNeeded();
+  // Moved there in steps, the pointer kept over it a moment: WebKit on Linux, given one move, drops before a dragover
+  // has said where, and the drop lands nowhere.
+  const grip = (await titleCell(`${folder}/milk.md`).boundingBox())!;
+  const into = (await page.getByTestId(`folder:${home}`).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2, { steps: 8 });
+  await page.mouse.move(into.x + into.width / 2 + 2, into.y + into.height / 2);
+  await page.mouse.up();
   await expect.poll(() => readIn(`${home}/milk.md`)).toContain('title: Buy milk');
   expect(readIn(`${folder}/milk.md`)).toBe('');
   await expect.poll(rowsIn(page)).toBe('report.md');

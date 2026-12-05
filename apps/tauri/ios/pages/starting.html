@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- The iOS app's first page (0399), while its host starts: then the host's own page takes its place. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Kuraa</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        font: 15px -apple-system, system-ui, sans-serif;
+        background: #fbfaf8;
+        color: #6b6a66;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #171716;
+          color: #a3a29e;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <p id="said">Starting Kuraa…</p>
+  </body>
+</html>

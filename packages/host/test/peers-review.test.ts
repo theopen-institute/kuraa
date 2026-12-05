@@ -29,6 +29,8 @@ import { repositoryAt } from '../src/repositoryAt.js';
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+// With libgit2 alone (CI's job, as a phone has it), no git program serves an upload-pack (0346).
+const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -392,7 +394,7 @@ describe('a stream between devices', () => {
 
   // The audit of 2026-12: each git stream a device let in asked for ran a git upload-pack, as many at once as it asked;
   // and one taken out kept fetching on the link it had.
-  it('runs a few git upload-packs for a device at once, the rest refused; none for one out of the workspace', async () => {
+  it.skipIf(!SERVES_GIT)('runs a few git upload-packs for a device at once, the rest refused; none for one out of the workspace', async () => {
     const dir = tmp('serve');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'Base');

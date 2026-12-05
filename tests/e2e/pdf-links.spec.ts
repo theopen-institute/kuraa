@@ -174,7 +174,7 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await library.getByTestId(`library-item:${ITEM}`).getByRole('button', { name: /Spike/ }).click();
   const itemPage = page.getByTestId('item-page');
   await itemPage.getByTestId('item-send:tablet').click();
-  await expect(page.getByText(/is off: switch it on in Settings/)).toBeVisible();
+  await expect(page.getByTestId('notice').getByText(/is off: switch it on in Settings/)).toBeVisible();
   expect(DOCS.size).toBe(0);
   await call('/api/features/library/sources/library', { body: { source: 'refs', library: 'lib/1', marks: true } });
 

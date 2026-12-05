@@ -404,8 +404,9 @@ function restorePlace(v: EditorView, place: Place) {
   const active = document.activeElement;
   // Shown by a click on its tab, it has the focus, where it was (as in other editors with tabs): the tab took the focus
   // as it was clicked, so the place told as the document went says none, and a selection without the focus is not
-  // drawn. Not when the tabs are gone through by the keyboard (the tab focused so is :focus-visible): it stays there.
-  const tabClicked = !!active && active.getAttribute('role') === 'tab' && !active.matches(':focus-visible')
+  // drawn. Not when the tabs are gone through by the keyboard: it stays there. Told by the pointer's press on the tab
+  // (TabStrip's data-pointed), not :focus-visible, which Firefox does not give focus a script moves (reka-ui's arrows).
+  const tabClicked = !!active && active.getAttribute('role') === 'tab' && active.hasAttribute('data-pointed')
     && !!mount.value && active.closest('[data-group]') === mount.value.closest('[data-group]');
   const free = !dialogOpen() && (!active || active === document.body || tabClicked || !!mount.value?.contains(active));
   const focus = place.focus ?? (tabClicked ? 'text' : null);
@@ -432,6 +433,11 @@ function restorePlace(v: EditorView, place: Place) {
     } else v.focus();
   } else if (free && focus === 'text') v.focus();
   if (scroller.value) scroller.value.scrollTop = place.scroll;
+  // Again once the formatting bar over the text is back (0396): drawn as the editor is, a moment after this, it makes
+  // the text's box shorter and its top lower; set before it, a place near the end was clamped short of where it was.
+  void nextTick(() => {
+    if (scroller.value && view.value === v) scroller.value.scrollTop = place.scroll;
+  });
 }
 
 /**

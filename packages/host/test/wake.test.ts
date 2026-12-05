@@ -5,7 +5,9 @@ import { readWake, readWakes, WAKE_EVERY_MS, Wakes, type WakeHeard } from '../sr
 
 const PHONE = 'a'.repeat(64);
 const TOKEN = 'T'.repeat(32);
-const [C1, C2, C3] = ['1', '2', '3'].map((d) => d.repeat(40));
+const C1 = '1'.repeat(40);
+const C2 = '2'.repeat(40);
+const C3 = '3'.repeat(40);
 
 function wakes(status = 202) {
   const kept: Record<string, WakeHeard> = {};

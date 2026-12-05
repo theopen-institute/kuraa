@@ -52,9 +52,15 @@ const MAC_SOURCES = ['apps/tauri/scripts/package-mac.mjs'];
 /**
  * What is in src-tauri but never in an app: the Rust tests (cargo builds them only for `cargo test`) and their
  * fixtures (read only in `#[cfg(test)]` code). A test changed is not a shell changed (0271). linux/ (the container
- * scripts/test-linux.mjs tests in) is not among the sources at all.
+ * scripts/test-linux.mjs tests in) is not among the sources at all. Nor is the iOS app's own (0399): its entry, built
+ * only for a phone, and its config, read only for one; a change to them changes no computer's app.
  */
-export const NOT_THE_SHELL = ['apps/tauri/src-tauri/tests', 'apps/tauri/src-tauri/test-keys'];
+export const NOT_THE_SHELL = [
+  'apps/tauri/src-tauri/tests',
+  'apps/tauri/src-tauri/test-keys',
+  'apps/tauri/src-tauri/src/mobile.rs',
+  'apps/tauri/src-tauri/tauri.ios.conf.json',
+];
 
 /** The code, in what is staged (code-package.mjs's): the host folder, its native addons too (0280). Everything else staged is the shell's. */
 const isCode = (staged) => staged.startsWith('host/');

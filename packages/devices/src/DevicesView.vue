@@ -286,7 +286,7 @@ const pairNote = computed(() => {
 .devices-tree-item { position: relative; display: flex; align-items: center; min-width: 0; }
 .devices-tree-item > .devices-tree-row { flex: 1; }
 /* Shown on hover or focus where there is a pointer that hovers; always on a touch screen. */
-.devices-row-actions { display: none; gap: 2px; position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); background: var(--selected); border-radius: var(--r-5); }
+.devices-row-actions { display: none; gap: var(--sp-2); position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); background: var(--selected); border-radius: var(--r-5); }
 .devices-tree-item:hover .devices-row-actions, .devices-tree-item:focus-within .devices-row-actions { display: flex; }
 @media (hover: none) { .devices-row-actions { display: flex; position: static; transform: none; background: none; } }
 .devices-row-action { border: 0; background: none; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-5); color: var(--muted); font-size: var(--fs-12); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; }

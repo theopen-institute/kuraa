@@ -79,20 +79,26 @@ export const webOpen: OpenService = {
  * The page's file picker (`<input type=file>`), which every browser and app shows as its system's (a computer's
  * dialog, an iPhone's Files): made as it is asked, within the click that asks it. Cancelled: none.
  */
+/** How long a cancelled picker waits for files chosen after all (Firefox's `cancel` before `change`). */
+const CANCEL_SETTLES_MS = 300;
+
 function chooseFiles(set: (input: HTMLInputElement) => void): Promise<PickedFile[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.hidden = true;
     set(input);
-    const done = (files: PickedFile[]) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
       input.remove();
-      resolve(files);
+      resolve([...(input.files ?? [])].map((f) => ({ name: f.name, type: f.type, data: f, ...(f.webkitRelativePath ? { path: f.webkitRelativePath } : {}) })));
     };
-    input.addEventListener('change', () =>
-      done([...(input.files ?? [])].map((f) => ({ name: f.name, type: f.type, data: f, ...(f.webkitRelativePath ? { path: f.webkitRelativePath } : {}) }))),
-    );
-    input.addEventListener('cancel', () => done([]));
+    input.addEventListener('change', done);
+    // Cancelled: what it holds a moment later, none if nothing was chosen. Firefox may say `cancel` before the `change`
+    // of files chosen (as files set by a test are), which would otherwise be lost.
+    input.addEventListener('cancel', () => setTimeout(done, CANCEL_SETTLES_MS));
     document.body.append(input);
     input.click();
   });

@@ -43,12 +43,12 @@ tested; the Windows and Linux ones have not yet been run on those systems.
 
 ## Learn more
 
-The [wiki](docs/wiki/Home.md) has the details:
+The [wiki](https://github.com/theopen-institute/kuraa/wiki) has the details:
 
-- [Using Kuraa](docs/wiki/Using-Kuraa.md): everything the editor does, and every setting
-- [Working together](docs/wiki/Working-together.md): sharing, devices and permissions
-- [Servers](docs/wiki/Servers.md) and [Running a host](docs/wiki/Running-a-host.md): running Kuraa
+- [Using Kuraa](https://github.com/theopen-institute/kuraa/wiki/Using-Kuraa): everything the editor does, and every setting
+- [Working together](https://github.com/theopen-institute/kuraa/wiki/Working-together): sharing, devices and permissions
+- [Servers](https://github.com/theopen-institute/kuraa/wiki/Servers) and [Running a host](https://github.com/theopen-institute/kuraa/wiki/Running-a-host): running Kuraa
   for a team, or in a browser
-- [Developing Kuraa](docs/wiki/Development.md): building it, testing it and how the code is laid out
+- [Developing Kuraa](https://github.com/theopen-institute/kuraa/wiki/Development): building it, testing it and how the code is laid out
 
 Why Kuraa works the way it does is in its [decision records](docs/decisions/).

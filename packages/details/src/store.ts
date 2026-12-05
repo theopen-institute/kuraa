@@ -2,7 +2,7 @@
 // asked of the host half as it comes into use, and again when that says one
 // changed; for the file tree's marks and the panel's suggestions.
 import { shallowRef } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import { readProperty, type Property } from '@kuraa/sets/contract';
 import { DEFAULT_STATUSES, readKeywordColours, type Details } from './details.js';
 import { DOCUMENTS } from './routes.js';
@@ -10,13 +10,13 @@ import { DOCUMENTS } from './routes.js';
 export const known = shallowRef<Record<string, Details>>({});
 let asked = 0;
 
-export async function load(ctx: FeatureClientContext): Promise<void> {
+export async function load(ctx: PageContext): Promise<void> {
   const n = ++asked;
   try {
     const r = await ctx.route(DOCUMENTS);
     if (n !== asked) return;
     known.value = r.documents;
-    ctx.marksChanged();
+    ctx.files.marksChanged();
   } catch {
     // Off, or the host away: what was known stays.
   }
@@ -28,9 +28,9 @@ export function forget(): void {
 }
 
 /** A document's details as just set here, before the host has them. */
-export function remember(ctx: FeatureClientContext, path: string, d: Details): void {
+export function remember(ctx: PageContext, path: string, d: Details): void {
   known.value = { ...known.value, [path]: d };
-  ctx.marksChanged();
+  ctx.files.marksChanged();
 }
 
 /** Values used in the workspace, most used first: for suggestions. */
@@ -41,7 +41,7 @@ export function used(pick: (d: Details) => (string | null)[]): string[] {
 }
 
 /** The statuses offered: the workspace's, else a draft's usual stages. */
-export function statusesOf(ctx: FeatureClientContext): string[] {
+export function statusesOf(ctx: PageContext): string[] {
   try {
     const s = ctx.status().settings.statuses;
     if (Array.isArray(s)) {
@@ -53,7 +53,7 @@ export function statusesOf(ctx: FeatureClientContext): string[] {
 }
 
 /** The colours the workspace chose for keywords (0210). */
-export function keywordColours(ctx: FeatureClientContext): Record<string, string> {
+export function keywordColours(ctx: PageContext): Record<string, string> {
   try {
     return readKeywordColours(ctx.status().settings.keywordColours);
   } catch {
@@ -62,7 +62,7 @@ export function keywordColours(ctx: FeatureClientContext): Record<string, string
 }
 
 /** The workspace's own fields (0210), every document's: kept as a set's properties are (0142), in its settings. */
-export function fieldsOf(ctx: FeatureClientContext): Property[] {
+export function fieldsOf(ctx: PageContext): Property[] {
   try {
     const v = ctx.status().settings.fields;
     if (!Array.isArray(v)) return [];

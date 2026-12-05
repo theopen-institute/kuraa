@@ -6,14 +6,14 @@
 // choice, else always the same one for its name), added and taken away at once.
 // Suggestions: the labels and keywords the workspace already uses, and its statuses.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import type { InspectorHere } from '@kuraa/inspector/contract';
 import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
 import { COLOURS, detailsOf, keywordColourOf, type Details } from './details.js';
 import { keywordColours, remember, statusesOf, used } from './store.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; here: InspectorHere; part: 'synopsis' | 'details' }>();
+const props = defineProps<{ ctx: PageContext; here: InspectorHere; part: 'synopsis' | 'details' }>();
 const ctx = props.ctx;
 const here = props.here;
 
@@ -49,7 +49,7 @@ function keepTyped() {
   shown = null;
   const header = here.path() === path ? here.header() : null;
   if (header) header.set(fields);
-  else void ctx.host.documents.setHeader(path, fields).catch(() => ctx.notify(S.notKept(path), 'warn'));
+  else void ctx.service('kuraa.documents').setHeader(path, fields).catch(() => ctx.notify(S.notKept(path), 'warn'));
 }
 
 function read() {
@@ -118,7 +118,7 @@ async function colour(c: string | null) {
   if (c) all[k] = c;
   else delete all[k];
   try {
-    await ctx.saveSettings({ ...ctx.status().settings, keywordColours: Object.keys(all).length ? all : null });
+    await ctx.settings.save({ ...ctx.status().settings, keywordColours: Object.keys(all).length ? all : null });
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }

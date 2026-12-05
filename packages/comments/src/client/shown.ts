@@ -7,8 +7,8 @@
 // written to yours through the host half's `shown` route, one change at a time. Its view (FilePlaces) says what is
 // selected and draws the marks; this draws the rest: a bar by the selection (Highlight, Comment), and a card at a
 // mark with its thread (the comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
-import type { FeatureMenuItem, FeatureShown, FeatureShownContext, FileSelection, Json, PassageMark } from '@kuraa/feature-kit/client';
-import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type Item } from '@kuraa/annotations/contract';
+import type { FeatureMenuItem, FeatureShown, FileSelection, Json, PassageMark } from '@kuraa/feature-kit/client';
+import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type Item } from '@kuraa/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
 import { LINE_ICON_CSS, lineIcon } from '@kuraa/annotations/contract';
@@ -17,9 +17,9 @@ import { COMMENT_ICON } from './icons.js';
 /** What it shares with the rest of the client half (client.ts), given it, so neither imports the other. */
 export interface ShownHelpers {
   /** A new annotation of yours: a comment or reply (with its text), or a highlight (none). */
-  newItem(ctx: FeatureShownContext, me: string, motivation: 'commenting' | 'replying' | 'highlighting', value: string, target: Json): Item;
+  newItem(ctx: AnnotatedFile, me: string, motivation: 'commenting' | 'replying' | 'highlighting', value: string, target: Json): Item;
   /** Who made an annotation, in words, and a quiet note where it names another (0136). */
-  whoMade(ctx: FeatureShownContext, a: { item: Item; person: string | null }): { name: string; title: string | undefined };
+  whoMade(ctx: AnnotatedFile, a: { item: Item; person: string | null }): { name: string; title: string | undefined };
   /** When, as shown. */
   when(iso: string): string;
   /** The half's styles, once. */
@@ -64,7 +64,7 @@ export interface Held {
   item: Item;
 }
 
-export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureShown | (() => void) {
+export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): FeatureShown | (() => void) {
   h.injectStyle();
   const places = ctx.places;
   const me = () => ctx.status().me;
@@ -333,7 +333,7 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureSho
       if (layer === LAYER) openMark(id, rect);
     }),
     // Others' annotations come by git: read again when the host says files changed.
-    ...(ctx.onFilesChange ? [ctx.onFilesChange(() => void load())] : []),
+    ctx.files.onChange(() => void load()),
   ];
   register(entry);
   void load();

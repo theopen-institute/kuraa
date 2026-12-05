@@ -6,7 +6,7 @@
 // can be undone; × takes it out again. The set's own columns made from its
 // history (when made, by whom) are shown, not edited.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import type { InspectorHere } from '@kuraa/inspector/contract';
 import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
@@ -15,7 +15,7 @@ import type { DocumentSet, Property, Value } from './set.js';
 import { coerce, shown, usedValues, valueOf, type SetItem } from './values.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; here: InspectorHere; folder: string }>();
+const props = defineProps<{ ctx: PageContext; here: InspectorHere; folder: string }>();
 const ctx = props.ctx;
 const here = props.here;
 const path = here.path();
@@ -74,7 +74,7 @@ const suggestions = (p: Property) => (p.type === 'tags' || p.type === 'text' ? u
 
 <template>
   <div class="set-section" data-testid="set-section">
-    <button type="button" class="inspector-link" data-testid="set-section-show" @click="ctx.showFolder(folder, 'sets:list')">{{ S.inSet(name) }}</button>
+    <button type="button" class="inspector-link" data-testid="set-section-show" @click="ctx.window.showFolder(folder, 'sets:list')">{{ S.inSet(name) }}</button>
     <p v-if="set && !set.properties.length" class="inspector-quiet">{{ S.noColumnsHere }}</p>
     <div v-for="p in editable" :key="p.key" class="inspector-field" :data-testid="`set-section-field-${p.key}`">
       <span :title="p.key">{{ p.name }}</span>

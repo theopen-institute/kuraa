@@ -2,7 +2,7 @@
 // settings, asked of its host half as it comes into use and again whenever
 // that says one changed; and the folder the panel is to compile.
 import { ref, shallowRef } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import { FOLDERS } from './routes.js';
 import type { FolderCompile } from './settings.js';
 
@@ -13,13 +13,13 @@ export const target = ref<string | null>(null);
 
 let asked = 0;
 
-export async function load(ctx: FeatureClientContext): Promise<void> {
+export async function load(ctx: PageContext): Promise<void> {
   const n = ++asked;
   try {
     const r = await ctx.route(FOLDERS);
     if (n !== asked) return;
     known.value = r.folders;
-    ctx.marksChanged();
+    ctx.files.marksChanged();
   } catch {
     // Off, or the host away: what was known stays.
   }

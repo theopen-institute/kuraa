@@ -15,7 +15,7 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
-import { FILE_DRAG, openIn, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
+import { FILE_DRAG, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
@@ -26,16 +26,19 @@ import { ADD_ITEM, SAVE_SET, SET } from './routes.js';
 import { setKnown } from './store.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FolderViewContext }>();
+const props = defineProps<{ ctx: PageContext; tab: FolderTabFrame }>();
 const ctx = props.ctx;
-const folder = ctx.folder();
+const tab = props.tab;
+/** Navigation's own: the files as it shows them, and what is done to them there. */
+const nav = tab.navigation;
+const folder = tab.folder();
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 // What navigation says (the files, their titles, the folder's order), asked again when it says they changed.
-const files = shallowRef<NavigationFile[]>(ctx.files());
+const files = shallowRef<NavigationFile[]>(nav.files());
 const changes = ref(0);
-const stopChange = ctx.onChange(() => {
-  files.value = ctx.files();
+const stopChange = nav.onChange(() => {
+  files.value = nav.files();
   changes.value++;
   void load();
 });
@@ -103,7 +106,7 @@ function flush() {
 /** The order of the folder's files and folders, as the file tree has it. */
 const names = computed(() => {
   void changes.value;
-  let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f));
+  let dir: Folder | undefined = buildTree(files.value, (f) => nav.order(f));
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => c.name);
 });
@@ -161,13 +164,13 @@ const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width)
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
 const titleColumn = computed(() => titleAt.value + 1);
 
-const title = computed(() => (folder ? nameOf(folder) : ctx.workspaceName() || S.top));
+const title = computed(() => (folder ? nameOf(folder) : nav.workspaceName() || S.top));
 /** The folders above it, each to show here instead; not the whole workspace (0167): navigation is the way to that. */
 const above = computed(() => {
   const parts = folder ? folder.split('/') : [];
   return parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }));
 });
-const views = computed(() => ctx.folderViews());
+const views = computed(() => tab.folderViews());
 const summary = computed(() => S.summary(items.value.length, rows.value.length));
 
 // The toolbar's parts, open or not.
@@ -231,7 +234,7 @@ async function setField(i: SetItem, key: string, value: unknown) {
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(key, { value, n }));
   items.value = items.value.map((x) => (x.path === i.path ? withValue(x, key, value) : x));
   try {
-    await ctx.host.documents.setHeader(i.path, { [key]: value ?? null });
+    await ctx.service('kuraa.documents').setHeader(i.path, { [key]: value ?? null });
   } catch (e) {
     ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
   } finally {
@@ -323,7 +326,7 @@ async function addItem() {
     const { path } = await ctx.route(ADD_ITEM, { body: { folder, title: t } });
     newTitle.value = '';
     fresh.value = [...fresh.value.filter((p) => p !== path), path];
-    ctx.filesChanged();
+    ctx.files.changed();
     await load();
     // The field again where it is seen, the row just added above it (enabled again first, so it takes the focus).
     adding.value = false;
@@ -427,7 +430,7 @@ const stopDrag = monitorForElements({
     dropAt.value = null;
     if (!at || !arrangeable.value) return;
     fresh.value = [];
-    void ctx.place(source.data.path as string, folder, placeBeside(nameOf(source.data.path as string), nameOf(at.path), at.side));
+    void nav.place(source.data.path as string, folder, placeBeside(nameOf(source.data.path as string), nameOf(at.path), at.side));
   },
 });
 onBeforeUnmount(stopDrag);
@@ -445,7 +448,7 @@ function nudge(e: KeyboardEvent, i: SetItem) {
   const other = rows.value[at + (e.key === 'ArrowUp' ? -1 : 1)];
   if (!other) return;
   fresh.value = [];
-  void ctx.place(i.path, folder, placeBeside(nameOf(i.path), nameOf(other.path), e.key === 'ArrowUp' ? 'before' : 'after'));
+  void nav.place(i.path, folder, placeBeside(nameOf(i.path), nameOf(other.path), e.key === 'ArrowUp' ? 'before' : 'after'));
 }
 /**
  * A row's title, clicked: typed in, the caret where it was clicked. Until then it is the row's grip, to drag it (its
@@ -488,7 +491,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
     <header class="set-head">
       <nav class="set-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
-          <button type="button" class="set-crumb" :data-testid="`set-crumb:${c.path}`" @click="ctx.showFolder(c.path)">{{ c.name }}</button>
+          <button type="button" class="set-crumb" :data-testid="`set-crumb:${c.path}`" @click="nav.showFolder(c.path)">{{ c.name }}</button>
           <span class="set-crumb-sep" aria-hidden="true">›</span>
         </template>
         <h2 data-testid="set-title">{{ title }}</h2>
@@ -499,9 +502,9 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           v-for="v in views"
           :key="v.key"
           type="button"
-          :aria-pressed="v.key === ctx.viewKey()"
+          :aria-pressed="v.key === tab.viewKey()"
           :data-testid="`set-view:${v.key}`"
-          @click="ctx.showFolder(folder, v.key)"
+          @click="nav.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>
@@ -544,7 +547,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           :data-path="i.path"
           @keydown="nudge($event, i)"
           @dragstart="fromField"
-          @contextmenu.prevent="ctx.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
+          @contextmenu.prevent="nav.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
           <template v-for="p in columns" :key="p?.key ?? ' title'">
             <span v-if="!p" role="cell" class="set-cell set-item-title" @click="editTitle">
@@ -599,7 +602,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
             </span>
           </template>
           <span role="cell" class="set-cell">
-            <button type="button" class="set-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="ctx.open(i.path, { in: openIn($event) })">↗</button>
+            <button type="button" class="set-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="nav.open(i.path, { in: openIn($event) })">↗</button>
           </span>
           <button
             v-if="set.list.body"
@@ -608,7 +611,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
             :style="{ gridColumn: `${titleColumn} / -1` }"
             :title="S.bodyOpen"
             :data-testid="`set-body:${i.path}`"
-            @click="ctx.open(i.path, { in: openIn($event) })"
+            @click="nav.open(i.path, { in: openIn($event) })"
           ><span v-if="i.body">{{ i.body }}</span><span v-else class="set-muted">{{ S.noBody }}</span></button>
         </div>
 

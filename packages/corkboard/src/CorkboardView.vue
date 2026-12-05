@@ -12,7 +12,7 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
-import { openIn, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
+import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa/feature-kit/client';
 import { buildTree, nudgeName, shownName, type Folder } from '@kuraa/files/contract';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa/details/contract';
@@ -20,19 +20,20 @@ import type { DocumentCard, FolderCard } from './index.js';
 import { S } from './strings.js';
 import { CARDS } from './routes.js';
 
-const props = defineProps<{ ctx: FolderViewContext; mode: 'cards' | 'rows' }>();
-const ctx = props.ctx;
-const folder = ctx.folder();
+const props = defineProps<{ page: PageContext; tab: FolderTabFrame; mode: 'cards' | 'rows' }>();
+const { page, tab } = props;
+const nav = tab.navigation;
+const folder = tab.folder();
 
 /** A folder's icon, as the file tree draws it. */
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 // What navigation says (the files, the folders' orders), asked again when it says they changed.
-const files = shallowRef<NavigationFile[]>(ctx.files());
+const files = shallowRef<NavigationFile[]>(nav.files());
 const changes = ref(0);
-const stopChange = ctx.onChange(() => {
-  files.value = ctx.files();
+const stopChange = nav.onChange(() => {
+  files.value = nav.files();
   changes.value++;
   void loadCards();
 });
@@ -43,10 +44,10 @@ let asked = 0;
 async function loadCards() {
   const n = ++asked;
   try {
-    const r = await ctx.route(CARDS, { query: { folder } });
+    const r = await page.route(CARDS, { query: { folder } });
     if (n === asked) cards.value = withWriting(r);
   } catch (e) {
-    if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
+    if (n === asked) page.notify(page.explain(e).text, 'warn');
   }
 }
 /**
@@ -65,7 +66,7 @@ function withWriting(r: typeof cards.value): typeof cards.value {
   }
   return { ...r, documents };
 }
-const stopMessage = ctx.onMessage(() => void loadCards());
+const stopMessage = page.onMessage(() => void loadCards());
 void loadCards();
 onBeforeUnmount(() => {
   stopChange();
@@ -76,13 +77,13 @@ onBeforeUnmount(() => {
 /** What is in the folder, in the file tree's order. */
 const items = computed(() => {
   void changes.value;
-  let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f), (f, names) => ctx.folderText(f, names));
+  let dir: Folder | undefined = buildTree(files.value, (f) => nav.order(f), (f, names) => page.files.folderText(f, names));
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.
     if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER };
-    const isDoc = !!c.file.type && !!ctx.typeOf(c.file.path)?.prose;
-    return { kind: isDoc ? ('document' as const) : ('file' as const), path: c.file.path, name: c.name, title: shownName(c.file), card: cards.value.documents[c.file.path] ?? null, type: c.file.type, icon: ctx.icon(c.file) };
+    const isDoc = !!c.file.type && !!page.files.typeOf(c.file.path)?.prose;
+    return { kind: isDoc ? ('document' as const) : ('file' as const), path: c.file.path, name: c.name, title: shownName(c.file), card: cards.value.documents[c.file.path] ?? null, type: c.file.type, icon: nav.icon(c.file) };
   });
 });
 type Item = (typeof items.value)[number];
@@ -94,19 +95,19 @@ const summary = computed(() => {
   const words = docs.reduce((n, d) => n + ((d.card as DocumentCard | null)?.words ?? 0), 0) + subs.reduce((n, f) => n + ((f.card as FolderCard | null)?.words ?? 0), 0);
   return S.summary(count, words);
 });
-const title = computed(() => (folder ? nameOf(folder) : ctx.workspaceName() || S.top));
+const title = computed(() => (folder ? nameOf(folder) : nav.workspaceName() || S.top));
 /** The folders above it, from the workspace down, each to show here instead (the whole workspace first). */
 const above = computed(() => {
   const parts = folder ? folder.split('/') : [];
-  return parts.length ? [{ path: '', name: ctx.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
+  return parts.length ? [{ path: '', name: nav.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
 });
-const views = computed(() => ctx.folderViews());
+const views = computed(() => tab.folderViews());
 
 /** Opening: a document in the editor, a folder here; with ⌘ in a tab of its own, with ⌥ beside (0192). */
 function openItem(i: Item, e?: MouseEvent) {
   const how = e ? openIn(e) : 'here';
-  if (i.kind === 'folder') ctx.showFolder(i.path, ctx.viewKey(), { in: how });
-  else if (i.type) ctx.open(i.path, { in: how });
+  if (i.kind === 'folder') nav.showFolder(i.path, tab.viewKey(), { in: how });
+  else if (i.type) nav.open(i.path, { in: how });
 }
 
 // Editing in place: into the document's header, open or not.
@@ -147,9 +148,9 @@ async function save(i: Item, field: string, value: unknown) {
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(field, { value: next, n }));
   cards.value = withWriting(cards.value);
   try {
-    await ctx.host.documents.setHeader(i.path, { [key]: next });
+    await page.service('kuraa.documents').setHeader(i.path, { [key]: next });
   } catch (e) {
-    ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
+    page.notify(S.saveFailed(page.explain(e).text), 'warn');
   } finally {
     // Unless saved again since: the host's word from here on, written or not.
     const w = writing.get(i.path);
@@ -231,7 +232,7 @@ function arrange(from: string, at: { path: string; side: 'before' | 'after' }) {
   const by = nameOf(at.path);
   const before = at.side === 'before' ? by : rest[rest.indexOf(by) + 1] ?? null;
   const at2 = before === null ? rest.length : rest.indexOf(before);
-  void ctx.place(from, folder, [...rest.slice(0, at2), name, ...rest.slice(at2)]);
+  void nav.place(from, folder, [...rest.slice(0, at2), name, ...rest.slice(at2)]);
 }
 
 /**
@@ -250,7 +251,7 @@ function nudge(e: KeyboardEvent, i: Item) {
   // that is drawn, before or after the host has answered.)
   nudged = i.path;
   clearTimeout(nudgedFor);
-  void ctx.place(i.path, folder, names).then(async () => {
+  void nav.place(i.path, folder, names).then(async () => {
     await nextTick();
     refocus();
     nudgedFor = setTimeout(() => (nudged = null), 1000);
@@ -278,7 +279,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
     <header class="cork-head">
       <nav class="cork-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
-          <button type="button" class="cork-crumb" :data-testid="`cork-crumb:${c.path}`" @click="ctx.showFolder(c.path, ctx.viewKey())">{{ c.name }}</button>
+          <button type="button" class="cork-crumb" :data-testid="`cork-crumb:${c.path}`" @click="nav.showFolder(c.path, tab.viewKey())">{{ c.name }}</button>
           <span class="cork-crumb-sep" aria-hidden="true">›</span>
         </template>
         <h2 data-testid="cork-title">{{ title }}</h2>
@@ -289,9 +290,9 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
           v-for="v in views"
           :key="v.key"
           type="button"
-          :aria-pressed="v.key === ctx.viewKey()"
+          :aria-pressed="v.key === tab.viewKey()"
           :data-testid="`cork-view:${v.key}`"
-          @click="ctx.showFolder(folder, v.key)"
+          @click="nav.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>

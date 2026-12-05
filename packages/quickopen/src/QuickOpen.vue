@@ -4,20 +4,20 @@
 // opened by ⇧⌘P), the commands there are now, by name, with their keys (0192): Enter or a click does one. The dialog
 // is the shell's frame (a surface in the dialog layer, 0417 §2): Escape or a click outside closes it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type FeatureClientContext, type Json, type NavigationFile, type OpenIn, type PaletteCommand, type SurfaceFrame } from '@kuraa/feature-kit/client';
+import { openIn, type Json, type NavigationFile, type OpenIn, type PageContext, type PaletteCommand, type SurfaceFrame } from '@kuraa/feature-kit/client';
 import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
 import { find, findCommands, parts } from './match.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; surface: SurfaceFrame }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 
 const query = ref('');
-const files = shallowRef<NavigationFile[]>(props.ctx.files());
+const files = shallowRef<NavigationFile[]>(props.ctx.files.list());
 const chosen = ref(0);
 const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
-const stopFiles = props.ctx.onFilesChange?.(() => (files.value = props.ctx.files()));
+const stopFiles = props.ctx.files.onChange(() => (files.value = props.ctx.files.list()));
 /**
  * The cursor at the end of what is typed: a frame later, after the core's dialog has focused the field as it opens
  * (choosing all of what is in it).
@@ -27,7 +27,7 @@ const toEnd = () => requestAnimationFrame(() => field.value?.setSelectionRange(q
 function takeAsked(arg: Json | undefined) {
   if (!arg || typeof arg !== 'object' || Array.isArray(arg) || arg.commands !== true) return false;
   query.value = '> ';
-  commands.value = props.ctx.commandList();
+  commands.value = props.ctx.window.commandList();
   return true;
 }
 // Opened again while open: the field ready; what is in it chosen to type over, but for the commands (`>` kept, the
@@ -44,7 +44,7 @@ onMounted(() => {
   if (query.value.startsWith('>')) toEnd();
 });
 onBeforeUnmount(() => {
-  stopFiles?.();
+  stopFiles();
   stopAsk();
 });
 
@@ -52,18 +52,18 @@ onBeforeUnmount(() => {
 const commanding = computed(() => query.value.startsWith('>'));
 const commands = shallowRef<PaletteCommand[]>([]);
 watch(commanding, (on) => {
-  if (on) commands.value = props.ctx.commandList();
+  if (on) commands.value = props.ctx.window.commandList();
 }, { immediate: true });
 const listed = computed(() => (commanding.value ? [] : find(files.value, query.value)));
 const listedCommands = computed(() => (commanding.value ? findCommands(commands.value, query.value.slice(1)) : []));
 const count = computed(() => (commanding.value ? listedCommands.value.length : listed.value.length));
 watch([listed, listedCommands], () => (chosen.value = 0));
-const iconOf = (path: string) => props.ctx.typeOf(path)?.icon?.(path);
+const iconOf = (path: string) => props.ctx.files.typeOf(path)?.icon?.(path);
 
 /** A file opened (0192): in place of what is shown; with ⌘ (a click or Enter) in a tab of its own, with ⌥ beside. */
 function open(path: string, how: OpenIn = 'here') {
   props.surface.close();
-  props.ctx.openFile(path, undefined, { in: how });
+  props.ctx.files.open(path, undefined, { in: how });
 }
 
 /** A command done: the dialog closed first, so what it opens or asks for is not under it. */

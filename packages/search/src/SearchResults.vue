@@ -12,7 +12,7 @@
 // after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, first,
 // each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name.
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
-import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
+import { openIn, type PageContext, type SearchField } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import type { PropertyList } from './properties.js';
 import { narrowBy, suggest, type Suggestion } from './suggest.js';
@@ -20,12 +20,12 @@ import { sameName, sameQuery, type SavedSearch } from './saved.js';
 import { S } from './strings.js';
 import { PROPERTIES, SAVE_SEARCH, SEARCH, SEARCHES } from './routes.js';
 
-const props = defineProps<{ ctx: FeatureSearchContext }>();
+const props = defineProps<{ ctx: PageContext; field: SearchField }>();
 
 /** Lines shown for a file by words, until more are asked for. */
 const FIRST_LINES = 3;
 
-const query = ref(props.ctx.field.query());
+const query = ref(props.field.query());
 const caseSensitive = ref(false);
 const result = shallowRef<SearchResult | null>(null);
 const searched = ref('');
@@ -49,13 +49,13 @@ async function loadProperties() {
     propertiesAt = 0;
   }
 }
-const canSet = typeof props.ctx.field.set === 'function';
+const canSet = typeof props.field.set === 'function';
 /** While nothing is typed: what a search can be narrowed by. */
 const narrowing = computed<Suggestion[]>(() => (canSet && !query.value.trim() && properties.value ? narrowBy(properties.value) : []));
 /** As something is typed: keys and values for the part where the cursor is. Not for exact text, which has no conditions. */
 const suggestions = computed<Suggestion[]>(() => (canSet && query.value.trim() && !caseSensitive.value && properties.value ? suggest(query.value, caretAt.value, properties.value) : []));
 function take(sg: Suggestion) {
-  props.ctx.field.set?.(sg.query, sg.caret);
+  props.field.set?.(sg.query, sg.caret);
 }
 /** The workspace's saved searches (0220), as last asked; read again when the host says they changed. */
 const saved = shallowRef<SavedSearch[]>([]);
@@ -106,11 +106,11 @@ async function removeSaved(s: SavedSearch) {
 }
 /** A saved search chosen: its query in the field, searched for there, to be changed or narrowed further. */
 function runSaved(s: SavedSearch) {
-  props.ctx.field.set?.(s.query);
+  props.field.set?.(s.query);
 }
 /** A saved search as a list, in the main area (⌘: a tab of its own). */
 function showList(s: SavedSearch, e?: MouseEvent) {
-  props.ctx.showPage('saved', { query: s.query, title: s.name }, { in: e ? openIn(e) : 'here' });
+  props.ctx.window.showPage('saved', { query: s.query, title: s.name }, { in: e ? openIn(e) : 'here' });
 }
 
 /** Files whose every line is shown. */
@@ -144,9 +144,9 @@ async function search() {
 
 // As people type, after a pause (the first letter too: these are drawn as it is typed); at once when the case choice
 // changes.
-const stopQuery = props.ctx.field.onQuery(() => {
-  query.value = props.ctx.field.query();
-  caretAt.value = props.ctx.field.caret?.() ?? query.value.length;
+const stopQuery = props.field.onQuery(() => {
+  query.value = props.field.query();
+  caretAt.value = props.field.caret?.() ?? query.value.length;
   void loadProperties();
 });
 void loadProperties();
@@ -165,7 +165,7 @@ watch(query, (q) => {
 watch(caseSensitive, () => void search());
 later();
 // ↓ in the field: the first result.
-const stopDown = props.ctx.field.onDown(() => root.value?.querySelector<HTMLButtonElement>('.search-suggest button, .search-results button')?.focus());
+const stopDown = props.field.onDown(() => root.value?.querySelector<HTMLButtonElement>('.search-suggest button, .search-results button')?.focus());
 onBeforeUnmount(() => {
   stopQuery();
   stopDown();
@@ -213,8 +213,8 @@ function parts(l: SearchLine): { text: string; found: boolean }[] {
   if (at < l.text.length) out.push({ text: l.text.slice(at), found: false });
   return out;
 }
-const openLine = (path: string, l: SearchLine) => props.ctx.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
-const openFile = (path: string, e?: MouseEvent) => props.ctx.openFile(path, undefined, { in: e ? openIn(e) : 'here' });
+const openLine = (path: string, l: SearchLine) => props.ctx.files.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
+const openFile = (path: string, e?: MouseEvent) => props.ctx.files.open(path, undefined, { in: e ? openIn(e) : 'here' });
 
 /** ↓ and ↑ from the field and between results. */
 function move(e: KeyboardEvent, by: 1 | -1) {
@@ -223,7 +223,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
   e.preventDefault();
   const i = items.indexOf(document.activeElement as HTMLButtonElement);
   if (i < 0) items[by === 1 ? 0 : items.length - 1]!.focus();
-  else if (i + by < 0) props.ctx.field.focus();
+  else if (i + by < 0) props.field.focus();
   else items[Math.min(i + by, items.length - 1)]!.focus();
 }
 </script>

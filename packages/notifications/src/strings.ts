@@ -1,5 +1,8 @@
 // System notifications' words (0391).
-import type { NoticeKind } from '@kuraa/feature-kit';
+import type { NOTICE_KINDS } from '@kuraa/feature-kit';
+
+/** A notice's kind, as the kinds' list says them (`NoticeKind`, feature 4's, is the same). */
+type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export const S = {
   label: 'System notifications',

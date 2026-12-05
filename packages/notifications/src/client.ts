@@ -1,9 +1,9 @@
-// System notifications' client half (0391): your switches, one for each kind (Settings › You), and asking you once,
+// System notifications' page part (0391; 0417 §3): your switches, one for each kind (Settings › You), and asking you once,
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so
 // its panel has a button for it). Where the host has no app of its own (a server, a browser's), it tells the pages of
 // the workspace, and this shows it through the page's own notifications, only while the page is not in front.
 import { NOTICE_KINDS, noticeKindOn, type FeatureSettings } from '@kuraa/feature-kit';
-import { defineClientFeature, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_SETTINGS, type PageContext } from '@kuraa/feature-kit/client';
 import type { SystemNotification } from '@kuraa/feature-kit/platform';
 import { S } from './strings.js';
 
@@ -14,7 +14,7 @@ export function toldOf(message: unknown): SystemNotification | null {
 }
 
 /** Your switches: each kind on unless turned off, and asking the system where it can. */
-function mountSettings(el: HTMLElement, ctx: FeatureClientContext): () => void {
+function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
   el.classList.add('notifications-settings');
   const boxes = NOTICE_KINDS.map((kind) => {
     const [label, about] = S.kinds[kind];
@@ -55,24 +55,23 @@ function mountSettings(el: HTMLElement, ctx: FeatureClientContext): () => void {
   return ctx.you.onChanged(show);
 }
 
-export const notificationsClient = defineClientFeature({
-  id: 'notifications',
-  settings: { you: { label: S.label, inline: true, mount: mountSettings } },
-  activate(ctx) {
-    // Asked once, while Kuraa is in front: on a phone, the only time the system asks; in a browser, where it may ask
-    // without a click (else the panel's button asks).
-    const notify = ctx.platform('notify');
-    if (notify && ctx.you.get().asked !== true) {
-      void notify.allow().then(() => ctx.you.set({ ...ctx.you.get(), asked: true }), () => undefined);
-    }
-    return ctx.onMessage((message) => {
-      const n = toldOf(message);
-      if (n) void ctx.platform('notify')?.show(n);
-    });
-  },
+export const notificationsClient = definePage('notifications', (ctx) => {
+  // Asked once, while Kuraa is in front: on a phone, the only time the system asks; in a browser, where it may ask
+  // without a click (else the panel's button asks).
+  const notify = ctx.platform('notify');
+  if (notify && ctx.you.get().asked !== true) {
+    void notify.allow().then(() => ctx.you.set({ ...ctx.you.get(), asked: true }), () => undefined);
+  }
+  ctx.onMessage((message) => {
+    const n = toldOf(message);
+    if (n) void ctx.platform('notify')?.show(n);
+  });
+  return {
+    contributes: [contribute(SHELL_SETTINGS, { place: 'you', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) })],
+  };
 });
 
 export const clients = { notifications: notificationsClient };
 
-// Its manifest's client module (0333): the feature's client half.
+// Its manifest's page module (0333): the feature's page part.
 export default notificationsClient;

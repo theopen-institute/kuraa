@@ -14,7 +14,8 @@
       "features": ["notifications"]
     },
     "requires": {
-      "kuraa.feature": "4.14"
+      "kuraa.page": "5.0",
+      "shell.settings": "1.0"
     },
     "uses": {
       "platform.notify": "1.0"

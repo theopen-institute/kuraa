@@ -16,11 +16,15 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "shell.menus": "1.0",
+      "shell.tabs": "1.0"
     },
     "uses": {
       "kuraa.commit-line": "1.0",
       "kuraa.documents": "1.0",
+      "kuraa.file-marks": "1.0",
+      "editor.underTitle": "1.0",
       "inspector.sections": "1.0"
     },
     "may": ["workspace.edit", "workspace.create", "workspace.delete", "notify"]
@@ -37,6 +41,7 @@
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.2.1",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "3.0.0",
+    "@kuraa/editor": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/files": "workspace:*",

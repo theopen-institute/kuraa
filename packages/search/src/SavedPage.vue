@@ -4,14 +4,14 @@
 // on with the file's value for it, as the results show them. A heading sorts by its column (again: the other way). A
 // row opens its file (⌘: in a tab). Searched again as the workspace's files change, and on Refresh.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type FeaturePageContext } from '@kuraa/feature-kit/client';
+import { openIn, type PageContext, type PageTabFrame } from '@kuraa/feature-kit/client';
 import type { SearchResult } from './search.js';
 import { S } from './strings.js';
 import { SEARCH } from './routes.js';
 
-const props = defineProps<{ ctx: FeaturePageContext }>();
+const props = defineProps<{ ctx: PageContext; tab: PageTabFrame }>();
 
-const arg = props.ctx.arg() as { query?: unknown; title?: unknown } | null;
+const arg = props.tab.arg() as { query?: unknown; title?: unknown } | null;
 const query = typeof arg?.query === 'string' ? arg.query : '';
 const name = typeof arg?.title === 'string' && arg.title ? arg.title : query;
 
@@ -37,7 +37,7 @@ async function load() {
 void load();
 // The files changed: searched again, after a moment (several changes at once, one search).
 let timer: ReturnType<typeof setTimeout> | undefined;
-const stopChange = props.ctx.onChange(() => {
+const stopChange = props.tab.navigation.onChange(() => {
   clearTimeout(timer);
   timer = setTimeout(() => void load(), 500);
 });
@@ -114,7 +114,7 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
       </thead>
       <tbody>
         <tr v-for="r in sorted" :key="r.path" :data-testid="`saved-row:${r.path}`">
-          <td><button type="button" class="saved-open" :title="r.path" data-testid="saved-open" @click="ctx.open(r.path, { in: openIn($event) })">{{ r.title }}</button></td>
+          <td><button type="button" class="saved-open" :title="r.path" data-testid="saved-open" @click="tab.navigation.open(r.path, { in: openIn($event) })">{{ r.title }}</button></td>
           <td class="saved-muted">{{ r.folder || S.topLevel }}</td>
           <td v-for="k in keys" :key="k" :data-testid="`saved-value:${k}`">{{ r.values.get(k) ?? '' }}</td>
         </tr>

@@ -9,8 +9,8 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { contribute, defineClientFeature, type FeatureClientContext, type FeatureEditor, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
-import { KINDS, KIT_CSS, authorIn, button, codeOf, creator, el, namesOf, topAction, useStyle, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type Shown, type Store } from '@kuraa/annotations/contract';
+import { contribute, defineClientFeature, type FeatureClientContext, type FeatureEditor, type FeaturePanelContext, type Json, type MarginItem, type PageContext } from '@kuraa/feature-kit/client';
+import { KINDS, KIT_CSS, authorIn, button, codeOf, creator, el, namesOf, topAction, useStyle, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa/annotations/contract';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
@@ -53,13 +53,15 @@ const codebooks = new WeakMap<object, Codes>();
 
 /** This component's own context, for the workspace open: the codebook's routes, its panels. */
 let ownCtx: FeatureClientContext | null = null;
+/** What the codebook is read and changed through: a page's context (its own, or the base's for a document). */
+type CodebookContext = Pick<PageContext, 'route' | 'onMessage' | 'notify'>;
 /** Its own context; the one given where it has none yet (a page with no workspace activated, as in a test). */
-const own = (fallback: FeatureClientContext): FeatureClientContext => ownCtx ?? fallback;
+const own = (fallback: CodebookContext): CodebookContext => ownCtx ?? fallback;
 /** Each open editor's, by its view: for the commands. */
 const byView = new WeakMap<EditorView, Doc>();
 
 /** The codebook for a feature context (its workspace), loaded once and kept up to date. */
-export function codesOf(given: FeatureClientContext): Codes {
+export function codesOf(given: CodebookContext): Codes {
   const ctx = own(given);
   let c = codebooks.get(ctx.route);
   if (c) return c;
@@ -172,7 +174,7 @@ function suggestions(book: Codebook): Suggestion[] {
 const inCode = (...at: ResolvedPos[]) => at.some(($p) => !!$p.parent.type.spec.code || $p.marks().some((m) => !!m.type.spec.code));
 
 /** Make a code, by its name: its id, or null (said why) where it could not be made. */
-async function newCode(given: FeatureClientContext, codes: Codes, label: string): Promise<string | null> {
+async function newCode(given: CodebookContext, codes: Codes, label: string): Promise<string | null> {
   const ctx = own(given);
   try {
     const r = await ctx.route(CHANGE_CODEBOOK, { body: { op: 'add', label } });
@@ -309,9 +311,9 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
       ...(g.code ? [{ label: `Everything coded “${label}”`, testid: 'code-retrieve', run: () => {
         retrieveWanted = { code: g.code!.id, below: true };
         for (const fn of [...retrieveListeners]) fn();
-        own(ctx).openPanel('retrieve');
+        ownCtx?.openPanel('retrieve');
       } }] : []),
-      { label: 'The codebook…', testid: 'code-codebook', run: () => own(ctx).openPanel('codes') },
+      { label: 'The codebook…', testid: 'code-codebook', run: () => ownCtx?.openPanel('codes') },
     ],
   });
 }
@@ -473,7 +475,7 @@ function pin(style: string) {
 // Coding: the Codes panel and the Retrieve panel
 
 /** A new coding of this person's: a passage (or the document as a whole, its target its name alone) classified with a code. */
-function newCoding(ctx: FeatureClientContext, me: string, code: string, target: Json): Item {
+function newCoding(ctx: PeopleContext, me: string, code: string, target: Json): Item {
   const now = new Date().toISOString();
   return {
     id: `urn:uuid:${crypto.randomUUID()}`,

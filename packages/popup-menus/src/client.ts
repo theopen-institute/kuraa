@@ -1,15 +1,15 @@
-// The System pop-up menus' client half (0369, step 4): each menu the core opens at a point handed to the system's own
-// (`popupMenus`), the item chosen told back. Started only where the device offers it (its manifest requires it).
-import { defineClientFeature } from '@kuraa/feature-kit/client';
+// The System pop-up menus' page part (0369, step 4; 0417 §3): each menu the core opens at a point handed to the system's
+// own (`shell.providers`' `popupMenus`), the item chosen told back. Started only where the device offers it (its
+// manifest requires it).
+import { contribute, definePage, SHELL_PROVIDERS } from '@kuraa/feature-kit/client';
 
-export const popupMenusClient = defineClientFeature({
-  id: 'popup-menus',
-  popupMenus: {
-    draw: (menu, ctx) => ctx.platform('popupMenus')?.show(menu) ?? null,
-  },
-});
+export const popupMenusClient = definePage('popup-menus', (ctx) => ({
+  contributes: [contribute(SHELL_PROVIDERS, {
+    popupMenus: { draw: (menu) => ctx.platform('popupMenus')?.show(menu) ?? null },
+  })],
+}));
 
 export const clients = { 'popup-menus': popupMenusClient };
 
-// Its manifest's client module (0333): the feature's client half.
+// Its manifest's page module (0333): the feature's page part.
 export default popupMenusClient;

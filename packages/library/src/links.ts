@@ -254,12 +254,43 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   // Keeping them in step
 
   /**
+   * What a round of keeping links in step asks of the workspace again for each linked document, asked once for the
+   * round (0411): its files, and what its bibliographies cite. Each asked again once the round changes it (an item put
+   * in the bibliography, a note's images added). Outside a round (`asNow`), each asked as it is now.
+   */
+  interface Round {
+    files(): Promise<string[]>;
+    cited(): Promise<Cited[]>;
+    changed(): void;
+  }
+  const asNow: Round = { files: () => ctx.list(), cited: () => citedIn(), changed: () => {} };
+  const newRound = (): Round => {
+    let files: Promise<string[]> | null = null;
+    let cited: Promise<Cited[]> | null = null;
+    const round: Round = {
+      files: () => (files ??= ctx.list().catch((e: Error) => {
+        files = null;
+        throw e;
+      })),
+      cited: () => (cited ??= round.files().then((f) => citedIn(f)).catch((e: Error) => {
+        cited = null;
+        throw e;
+      })),
+      changed: () => {
+        files = null;
+        cited = null;
+      },
+    };
+    return round;
+  };
+
+  /**
    * What a note cites, by the keys the workspace has: items not yet cited put in the workspace's own bibliography
    * first (as citing does: 0195, read with every document, named in no header). Returns the keys, by the items' addresses.
    */
-  const citeAll = async (libs: OpenedLibrary[], uris: string[], by: { name: string; email: string } | undefined): Promise<Map<string, string>> => {
+  const citeAll = async (libs: OpenedLibrary[], uris: string[], by: { name: string; email: string } | undefined, round: Round): Promise<Map<string, string>> => {
     const keys = new Map<string, string>();
-    for (const c of await citedIn()) if (!keys.has(c.id)) keys.set(c.id, c.key);
+    for (const c of await round.cited()) if (!keys.has(c.id)) keys.set(c.id, c.key);
     const missing = uris.filter((u) => !keys.has(u));
     const items: NonNullable<Awaited<ReturnType<typeof findItem>>>[] = [];
     for (const uri of missing) {
@@ -278,6 +309,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     };
     try {
       await ctx.edit(WORKSPACE_BIBLIOGRAPHY, (text) => entriesText(add(readEntries(text, WORKSPACE_BIBLIOGRAPHY))), { message: 'Cite what a linked note cites', by: credited(by) });
+      round.changed();
     } catch (e) {
       // Not theirs to change: the note's citations stay as the note has them.
       ctx.log(`what a linked note cites was not put in ${WORKSPACE_BIBLIOGRAPHY}: ${(e as Error).message}`);
@@ -289,10 +321,10 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
    * A note's images in the document's own folder (`<doc>.files/`, as the app keeps a document's images): each fetched
    * from the library where it is not there yet, and committed. Returns where the document shows each from, by its key.
    */
-  const bringImages = async (l: OpenedLibrary, uri: string, doc: string, images: string[], by?: { name: string; email: string }): Promise<(key: string) => string> => {
+  const bringImages = async (l: OpenedLibrary, uri: string, doc: string, images: string[], by: { name: string; email: string } | undefined, round: Round): Promise<(key: string) => string> => {
     const folder = `${doc}.files/`;
     const have = new Map<string, string>();
-    for (const p of await ctx.list()) {
+    for (const p of await round.files()) {
       if (!p.startsWith(folder)) continue;
       const key = /^([A-Z0-9]{8})\.[a-z]+$/.exec(p.slice(folder.length))?.[1];
       if (key) have.set(key, p);
@@ -317,6 +349,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       try {
         // Each checked to be the picture it says it is (0116): one that is not is left out, and shown from its library.
         const r = await ctx.create(made, { message: `Images of a note from ${l.source.label}`, by: credited(by) });
+        round.changed();
         for (const s of r.skipped) have.delete(keyOf(s.path));
       } catch (e) {
         ctx.log(`the images of a note were not added: ${(e as Error).message}`);
@@ -327,12 +360,12 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   };
 
   /** The note, read with the workspace's keys for what it cites (citing what is not yet cited), from whichever library has it. */
-  const readNote = async (libs: OpenedLibrary[], uri: string, doc: string | null, by?: { name: string; email: string }) => {
+  const readNote = async (libs: OpenedLibrary[], uri: string, doc: string | null, by?: { name: string; email: string }, round = asNow) => {
     for (const l of libs) {
       const first = await l.library.note?.(uri, () => null);
       if (!first) continue;
-      const keys = await citeAll(libs, first.cites, by);
-      const src = doc && first.images?.length ? await bringImages(l, uri, doc, first.images, by) : undefined;
+      const keys = await citeAll(libs, first.cites, by, round);
+      const src = doc && first.images?.length ? await bringImages(l, uri, doc, first.images, by, round) : undefined;
       const read = (await l.library.note!(uri, (u) => keys.get(u) ?? null, src ? { imageSrc: src } : {}))!;
       const parent = read.note.parent;
       if (!parent) items.delete(uri);
@@ -346,9 +379,9 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   };
 
   /** The writing a source is given: the document's citations by address, each with its item's data. */
-  const writingFor = async (libs: OpenedLibrary[], markdown: string) => {
+  const writingFor = async (libs: OpenedLibrary[], markdown: string, round = asNow) => {
     const byKey = new Map<string, string>();
-    for (const c of await citedIn()) if (!byKey.has(c.key)) byKey.set(c.key, c.id);
+    for (const c of await round.cited()) if (!byKey.has(c.key)) byKey.set(c.key, c.id);
     const data = new Map<string, CslItem>();
     for (const [key, uri] of byKey) {
       if (!markdown.includes(`@${key}`) && !markdown.includes(`@{${key}}`)) continue;
@@ -362,14 +395,14 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
    * One link kept in step: the note's change merged in, the document's sent back. `state` is what this computer keeps
    * of the link (none: kept elsewhere), changed here as the round goes.
    */
-  const syncOne = async (libs: OpenedLibrary[], path: string, uri: string, linker: Linker | null, me: string | null, state: LinkState | undefined): Promise<void> => {
+  const syncOne = async (libs: OpenedLibrary[], path: string, uri: string, linker: Linker | null, me: string | null, state: LinkState | undefined, round: Round): Promise<void> => {
     // Another person's link: theirs to keep in step (0191), whatever this computer kept of it.
     if (linker && whose(me, linker) === 'other') return void said({ path, note: uri, state: 'elsewhere', why: othersLink(linker, 'the note') });
     if (!state) return void said({ path, note: uri, state: 'elsewhere', why: elsewhereWhy(me, linker) });
     state.path = path;
     const md = textOf(path);
     if (!md) return void said({ path, note: uri, state: 'problem', why: [unreadable(path)] });
-    const found = await readNote(libs, uri, path, state.by);
+    const found = await readNote(libs, uri, path, state.by, round);
     if (!found) return void said({ path, note: uri, state: 'gone', why: [`The note is not in your libraries switched on (deleted or trashed in ${l0label()}, or its library switched off): nothing is kept in step.`] });
     const { l, read } = found;
     const place = l.info.name;
@@ -408,7 +441,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     if (md.conflicts(now)) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed on both sides in the same place: resolve it in the document, and it is sent.'] });
     if (!l.info.write) return void said({ place, path, note: uri, state: 'not-sent', why: [`Your ${l.source.label} key may not change ${l.info.name}.`] });
     if (!l.library.updateNote) return void said({ place, path, note: uri, state: 'not-sent', why: [`${l.source.label} cannot be written to here.`] });
-    const r = await l.library.updateNote(uri, now, state.version, await writingFor(libs, now));
+    const r = await l.library.updateNote(uri, now, state.version, await writingFor(libs, now, round));
     if ('cannot' in r) return void said({ place, path, note: uri, state: 'not-sent', why: r.cannot.map((c) => `It holds ${c}, which a note cannot.`) });
     if ('changed' in r) return void said({ place, path, note: uri, state: 'waiting', why: ['The note changed meanwhile: merged at the next round.'] });
     state.version = r.version;
@@ -431,6 +464,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       await Promise.all(libs.map((l) => refs.refresh(l, { now: true })));
       const me = ctx.me();
       const keptPath = keptDocs(docs, await readStore());
+      // The workspace's files and citations asked once for the round, not again for each document.
+      const round = newRound();
       for (const d of docs) {
         // A copy of a linked document (by Finder, by git) names the note too: only one is kept in step with it, else
         // each would send its text into the note in turn, every round.
@@ -440,7 +475,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
         const was = (await readStore())[d.note];
         const state = was ? { ...was } : undefined;
         try {
-          await syncOne(libs, d.path, d.note, d.by, me, state);
+          await syncOne(libs, d.path, d.note, d.by, me, state, round);
         } catch (e) {
           said({ path: d.path, note: d.note, state: 'problem', why: [(e as Error).message] });
           ctx.log(`could not keep ${d.path} in step with its note: ${(e as Error).message}`);
@@ -721,7 +756,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       // Its images beside it, once its path is known; the note read again showing them from there.
       let markdown = read.markdown;
       if (read.images?.length) {
-        const src = await bringImages(l, id, path, read.images, who);
+        const src = await bringImages(l, id, path, read.images, who, asNow);
         markdown = (await l.library.note!(id, (u) => keys.get(u) ?? null, { imageSrc: src }))!.markdown;
       }
       const { body: text, titled } = docOfNote(markdown);
@@ -950,7 +985,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       const title = first.note.title || 'Note';
       const path = pathForTitle(title, '.md', folder, await ctx.list());
       const who = kept(person);
-      const imageSrc = first.images?.length ? await bringImages(l, id, path, first.images, who) : undefined;
+      const imageSrc = first.images?.length ? await bringImages(l, id, path, first.images, who, asNow) : undefined;
       const read = (await l.library.note!(id, (uri) => keys.get(uri) ?? null, imageSrc ? { imageSrc } : {}))!;
       // The note's first line is the document's title, in its header, as a document's is: not twice.
       const text = read.markdown.replace(new RegExp(`^#{1,6} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n+`), '');

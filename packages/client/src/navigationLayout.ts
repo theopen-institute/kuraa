@@ -53,6 +53,8 @@ export function useNavigationLayout(ctx: NavigationLayoutContext) {
               close: () => navApp.hideNavigation(),
               narrow: () => isNarrow(surface),
               editor: null,
+              document: null,
+              hold: () => undefined,
               navigation: navigationRegion(navApp, navEvents),
             };
             const stop = surface.mount(el, frame, active.ctx);

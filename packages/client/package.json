@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./style.css": "./src/style.css",
     "./commands": "./src/commands.ts",
+    "./module-commands": "./src/moduleCommands.ts",
     "./release-notes": "./src/releaseNotes.ts",
     "./language-start": "./src/languageStart.ts"
   },

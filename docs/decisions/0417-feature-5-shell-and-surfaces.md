@@ -22,6 +22,24 @@ marks moved) merged (66ae8b33). Step 4b (the shell's points: `shell.menus`, `she
 `shell.providers`; their consumers read points alone, feature 4's members adapted; search's moved) merged with this.
 Step 4's remaining merges move every page half onto `definePage`, and its last takes away feature 4's page frame.
 
+Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
+`shell.surfaces` 1.0 (merged before any release, so no minor), so:
+
+- **A `foot` region**, beside §2's three: a low strip at the page's foot, for a count or a status (0120: words'
+  count, read aloud's player), each beside the others, shown while the page is alone too.
+- **A surface may be about the open document** (`about: 'document'`, and `shown`, `versions` as panels said): closed
+  while none is open, its command offered only then. Its frame has the document (`frame.document`: `path`, `view`,
+  `state`, `header`, `sync`, `onChange`, `showVersion`, `shownVersion`), null in navigation and over an editor.
+- **A dialog may be held open** (`frame.hold(on)`) while something it started is under way: an import, a package
+  installed, a template saved.
+- **A surface in the navigation region may say it is not navigation** (`navigation: false`): a bar of its own, the
+  core's menu staying at the upper left, as a layout could.
+- **An icon** (`icon`): a workspace's surface beside the document offered as a button where navigation is, as panels
+  were.
+- **The keys of what ships are checked from the points** (keys.test): each page started with a context that does
+  nothing (`moduleCommands`), its commands read as the shell reads them, as a 5.0 page's commands exist only while it
+  runs.
+
 Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
 
 - **`definePage(id, fn)`**: the feature's id first, as the manifest's `brings` names it (a page module may bring

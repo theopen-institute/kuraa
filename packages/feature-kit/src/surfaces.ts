@@ -8,17 +8,19 @@
 // manifest of the feature contributing it requires the point (`"requires": { "shell.surfaces": "1.0" }`). It is opened by its
 // keys (`opens`), or by any page half with `ctx.window.open(id, arg)`.
 import type { EditorView } from 'prosemirror-view';
+import type { FileIcon } from '@kuraa/kernel';
 import { extensionPoint, type ExtensionPoint } from './extensions.js';
 import type { Json } from './index.js';
-import type { FeatureClientContext, LayoutContext } from './client.js';
+import type { DocumentHeader, DocumentVersion, FeatureClientContext, FeatureState, LayoutContext } from './client.js';
 import type { WindowClosing } from './window.js';
 
 /**
  * A region of the window (0417 §2): `navigation`, the column at the left (the sidebar), one surface at a time;
- * `side`, the right-hand column (the inspector's); `beside`, next to the open document (today's side panels). A
- * surface in a region stays until it is closed. @since shell.surfaces 1.0
+ * `side`, the right-hand column (the inspector's); `beside`, next to the open document (today's side panels); `foot`,
+ * a low strip at the page's foot, for a count or a status (0120), each beside the others, shown while the page is alone
+ * too. A surface in a region stays until it is closed. @since shell.surfaces 1.0
  */
-export type SurfaceRegion = 'navigation' | 'side' | 'beside';
+export type SurfaceRegion = 'navigation' | 'side' | 'beside' | 'foot';
 
 /**
  * A place in the window's layer, for what comes and goes (0417 §2): `dialog`, over the whole page, modal (quick open);
@@ -86,10 +88,40 @@ export interface SurfaceFrame {
   /** The editor it is over, in the over-editor layer; null elsewhere. */
   readonly editor: EditorView | null;
   /**
+   * The open document, beside which it is drawn (in `beside`, `side`, `foot`, and the `over` and `dialog` layers);
+   * null in `navigation` and over an editor. Its members say "none" while no document is open.
+   */
+  readonly document: SurfaceDocument | null;
+  /**
+   * In the dialog layer: while held, Escape and a click outside do not close it (something it started is under way, as
+   * an import). Elsewhere it does nothing.
+   */
+  hold(on: boolean): void;
+  /**
    * The core's navigation, in the navigation region (the workspace, its connection, the core's menus, the views,
    * putting navigation away; what a layout was given beside its feature's context); null elsewhere.
    */
   readonly navigation: NavigationRegion | null;
+}
+
+/** The open document, as a surface beside it is given it (`SurfaceFrame.document`). @since shell.surfaces 1.0 */
+export interface SurfaceDocument {
+  /** Its path, if one is open (it changes: `onChange` says when); the document's while a version is shown in its place. */
+  path(): string | null;
+  /** Its live view, while it is open and ready; null while a version is shown in its place. */
+  view(): EditorView | null;
+  /** Its state for the surface's feature, while it is open. */
+  state(): FeatureState | null;
+  /** Its header (front matter), where its format has one and it is open and ready; changing it is an edit as any other. */
+  header(): DocumentHeader | null;
+  /** When it was last written to its file, and how many edits made here have not reached the host yet. */
+  sync(): { path: string; writtenAt: string | null; unsynced: number } | null;
+  /** Be told when it changes: another is opened, it is edited, its state changes, a version is shown. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /** Show a version of it in its place (0317), read only; null, the document again. */
+  showVersion(version: DocumentVersion | null): void;
+  /** The version shown in its place (its id), if one is. */
+  shownVersion(): string | null;
 }
 
 /** What the core gives a surface in the navigation region: a layout's context without its feature's own. @since shell.surfaces 1.0 */
@@ -117,6 +149,21 @@ export interface Surface {
   opens?: SurfaceOpens;
   /** Its form on a small screen. */
   narrow?: SurfaceNarrow;
+  /**
+   * About the open document (beside it, closed while none is open, and its command offered only then), or the
+   * workspace (the default). `shown`: open beside a file shown as it is too (a PDF); `versions`: open while a version of
+   * the document is shown in its place.
+   */
+  about?: 'document' | 'workspace';
+  shown?: boolean;
+  versions?: boolean;
+  /** Its icon, drawn as a file's is: a workspace's surface in `beside` with one is offered as a button where navigation is. */
+  icon?: FileIcon;
+  /**
+   * In the navigation region: whether it is the workspace's navigation, offering the workspaces and Settings (the
+   * default). False: a bar of its own there, and the core's menu stays at the upper left.
+   */
+  navigation?: boolean;
   /**
    * The frame's role where its place's is not what it is ('search', for find's bar). Its place's: `navigation` in the
    * navigation region, `complementary` in `side` and `beside`, `dialog` in the dialog layer, `region` over the document

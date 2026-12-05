@@ -540,7 +540,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const asPanels = new WeakMap<Surface, FeaturePanelSpec>();
   /** How each surface placed as a panel was last closed (by `feature:panel`), for its stop. */
   const closings = new Map<string, WindowClosing>();
-  const PANEL_PLACE: { readonly [place: string]: PanelPlace } = { dialog: 'dialog', over: 'over', beside: 'side', side: 'inspector' };
+  const PANEL_PLACE: { readonly [place: string]: PanelPlace } = { dialog: 'dialog', over: 'over', beside: 'side', side: 'inspector', foot: 'foot' };
   function surfacePanel(placed: PlacedSurface): FeaturePanelSpec | null {
     const { active, surface } = placed;
     const place = PANEL_PLACE[surface.place.layer ?? surface.place.region ?? ''];
@@ -552,7 +552,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
       made = {
         id: panel,
         label: surface.label,
-        about: 'workspace',
+        about: surface.about ?? 'workspace',
+        ...(surface.shown ? { shown: true } : {}),
+        ...(surface.versions ? { versions: true } : {}),
+        ...(surface.icon ? { icon: surface.icon } : {}),
         place,
         help: false,
         mount(element, panelCtx) {
@@ -573,6 +576,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
             narrow: () => isNarrow(surface),
             editor: null,
             navigation: null,
+            document: {
+              path: () => panelCtx.path(),
+              view: () => panelCtx.view(),
+              state: () => panelCtx.state(),
+              header: () => panelCtx.header(),
+              sync: () => panelCtx.document(),
+              onChange: (fn) => panelCtx.onDocument(fn),
+              showVersion: (v) => panelCtx.showVersion(v),
+              shownVersion: () => panelCtx.shownVersion(),
+            },
+            hold: (on) => panelCtx.holdOpen(on),
           };
           const stop = surface.mount(element, frame, active.ctx);
           return () => {
@@ -1177,7 +1191,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
    */
   const fallback = computed(() => {
     const n = navigation.value;
-    return !n || (!n.surface && !n.active.feature.layout?.navigation) || layoutFailed.value === n.key;
+    return !n || (n.surface ? n.surface.navigation === false : !n.active.feature.layout?.navigation) || layoutFailed.value === n.key;
   });
   /** The views of the files (`sidebar.views`, 0417 §1), for whichever navigation is in place: the shell keeps their keys. */
   const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SIDEBAR_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));

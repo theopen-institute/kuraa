@@ -16,7 +16,7 @@
 // Seats and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { everyNamed, keptOf, labelOf, named, type Named } from './credentialed.js';
+import { credentialChanged, everyNamed, keptOf, labelOf, named, type Named } from './credentialed.js';
 import { ensureSealKey, readSealKey, seal, sealedBefore, unseal } from './sealing.js';
 
 /** Your settings' store, as far as credentials go (the hub's YouKeeper). */
@@ -126,6 +126,7 @@ export async function takeShared(host: Host): Promise<void> {
         // Taken out there (or no longer allowed): forgotten here, where it came from there.
         if (local?.fromStore) {
           await n.asker.keeper.remove(n.id);
+          credentialChanged(n.name);
           host.log(`${label}: taken off this computer, as it was off your others`);
         }
         continue;
@@ -145,6 +146,7 @@ export async function takeShared(host: Host): Promise<void> {
       }
       if (local && local.credential === v.credential) continue;
       await n.asker.keeper.keep(n.id, v, { fromStore: true });
+      credentialChanged(n.name);
       host.log(`${label}: taken from your other computers`);
     } catch (e) {
       host.log(`${label}: what your other computers share of it was not taken: ${(e as Error).message}`);

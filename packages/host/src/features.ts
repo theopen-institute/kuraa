@@ -26,8 +26,8 @@ import {
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
-import { SPEND, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
-import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
+import { CREDENTIAL_NAME, HOST_PATTERN, SPEND, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
+import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -38,6 +38,7 @@ import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { CORE_FORMAT, FORMAT_FILE } from './workspaceFormat.js';
+import { checkedFetch, type NetworkRule } from './network.js';
 
 /**
  * The core's own files in .kuraa/ (0189): what is on, its suffixes, what the workspace's files must be read by, its
@@ -121,6 +122,10 @@ export interface FeaturePort {
   coreService(name: string): object | null | undefined;
   /** A component's shelf of the device's data (0319), holding at most `maxBytes` of each device's. */
   deviceShelf(id: string, maxBytes: number): DeviceDataShelf;
+  /** A feature's credential, as the person entered it, where this host keeps their credentials (0417's credentials step); null where not. */
+  credential?(feature: string, name: string): Promise<GivenCredential | null>;
+  /** Told when one of a feature's credentials changes here. Returns how to stop. */
+  onCredentialsChange?(feature: string, fn: () => void): () => void;
 }
 
 /** A shelf whose listeners a feature added are stopped as it closes, whether it stops them or not. */
@@ -187,6 +192,8 @@ const MOVED: { [was: string]: string } = {
   workspaceFormat: 'is gone: what it keeps has a "format", and "migrate"',
 };
 const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
+const credentialIs = { error: ': each of its credentials (credentials) has a name (lower-case letters, digits and dashes), a label for what is entered, and check().' };
+const credentialHostsAre = { error: ': a credential\'s hosts (hosts) are host names in lower case, `*.` before one for any below it.' };
 export const FeatureShape = z.looseObject({
   // The version it was written for is its manifest's (0403), checked as its package is loaded: nothing in it says one.
   id: z.string(idIs).regex(FEATURE_ID, idIs),
@@ -203,10 +210,19 @@ export const FeatureShape = z.looseObject({
   format: z.number(formatAt).int(formatAt).positive(formatAt).optional(),
   migrate: fn(': what it does with what it kept at an older format (migrate) is a function.').optional(),
   deviceData: z.object({ maxBytes: z.number(deviceDataIs).int(deviceDataIs).positive(deviceDataIs) }, deviceDataIs).optional(),
+  // What it asks the person for (0417's credentials step), declared as a run component declares one.
+  credentials: z.array(z.looseObject({
+    name: z.string(credentialIs).regex(CREDENTIAL_NAME, credentialIs),
+    label: z.string(credentialIs).min(1, credentialIs),
+    check: fn(credentialIs.error),
+    hosts: z.array(z.string(credentialHostsAre).regex(HOST_PATTERN, credentialHostsAre), credentialHostsAre).optional(),
+  }, credentialIs), credentialIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
   // What kuraa.host 5.0 says elsewhere (0417 §4), refused by name, so that one written for 4 says what it is now.
   for (const [was, now] of Object.entries(MOVED)) if (was in f) ctx.addIssue({ code: 'custom', message: `: its "${was}" ${now}.` });
   if (f.migrate && f.format === undefined) ctx.addIssue({ code: 'custom', message: ': it migrates what it kept (migrate) but says no format (format).' });
+  const twice = (f.credentials ?? []).map((c) => c.name).find((n, i, all) => all.indexOf(n) !== i);
+  if (twice) ctx.addIssue({ code: 'custom', message: `: it declares two credentials called "${twice}".` });
   if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
   // Contributions to points (0146); its own points its manifest says (0403).
   const problem = extendingProblem(f as unknown as HostFeature);
@@ -408,6 +424,8 @@ export class HostFeatures {
   private readonly points = new Map<string, FeaturePoints>();
   /** What each feature's manifest says of documents' header fields (0182), where it says anything. */
   private readonly headers = new Map<string, FeatureHeaderFields>();
+  /** The hosts each feature's manifest says it reaches (0417 §9: `hosts`), besides its credentials'. */
+  private readonly manifestHosts = new Map<string, string[]>();
 
   constructor(
     private readonly port: FeaturePort,
@@ -429,6 +447,7 @@ export class HostFeatures {
       for (const id of v.brings?.features ?? []) {
         this.points.set(id, { requires: { ...v.requires }, uses: { ...v.uses }, provides: { ...v.provides }, may: [...(v.may ?? [])] });
         if (v.header) this.headers.set(id, { own: [...(v.header.own ?? [])], kept: [...(v.header.kept ?? [])] });
+        if (v.hosts) this.manifestHosts.set(id, [...v.hosts]);
       }
     }
     for (const f of this.loaded.values()) {
@@ -824,6 +843,17 @@ export class HostFeatures {
     known.closed = true;
     known.entries = Object.fromEntries([...known.loaded.values()].filter((f) => f.scope === 'workspace').map((f) => [f.id, { on: false }]));
     return [...known.loaded.values()].filter((f) => f.scope !== 'workspace').map((f) => known.statusOf(f, false));
+  }
+
+  /** The hosts a feature reaches (0417 §9): its manifest's `hosts`, and its credentials'. */
+  hostsOf(id: string): string[] {
+    const own = (this.loaded.get(id)?.credentials ?? []).flatMap((c) => c.hosts ?? []);
+    return [...new Set([...(this.manifestHosts.get(id) ?? []), ...own])];
+  }
+
+  /** What a feature's `fetch` is checked against (0417 §9), read as it is called. */
+  networkRule(id: string): NetworkRule {
+    return { id, may: () => this.pointsOf(id).may.includes('network'), hosts: () => this.hostsOf(id) };
   }
 
   /** A feature's points, as its component's manifest names them (0403): none where the host has no manifest for it. */
@@ -1325,6 +1355,17 @@ export class HostFeatures {
       },
       every: (o) => sched.every(o),
       serial: () => sched.serial(),
+      // Its credentials (0417's credentials step), the person's, kept where this host keeps them; told as they change.
+      credential: async (name) => {
+        if (!(f.credentials ?? []).some((c) => c.name === name)) throw new Error(`The feature ${f.id} asks for a credential "${name}" it does not declare (credentials: [{ name: "${name}", … }]).`);
+        return (await this.port.credential?.(f.id, name)) ?? null;
+      },
+      onCredentialsChange: (fn) => {
+        const stop = this.port.onCredentialsChange?.(f.id, fn) ?? (() => undefined);
+        stops.push(stop);
+        return stop;
+      },
+      fetch: checkedFetch(this.networkRule(f.id)),
       // Its own points' contributions, from the features on (0146), each guarded.
       // One made from its component's own context (contributeOpened): once for as long as that is open here.
       // Only where its manifest provides the point, its major the token's, and from those whose manifests name it (0403).

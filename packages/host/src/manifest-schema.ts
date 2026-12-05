@@ -5,7 +5,7 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa/feature-kit';
+import { FEATURE_ID, HOST_PATTERN, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa/feature-kit';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
 import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
@@ -43,9 +43,10 @@ export type Runtime = (typeof RUNTIMES)[number];
 
 /**
  * What a component may do to the workspace and the person, apart from points (0417 §9), each checked as it does it:
- * change a file's text, its header, add files, move them, delete them, and tell the person something.
+ * change a file's text, its header, add files, move them, delete them, tell the person something, and reach the
+ * network (a feature's parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials').
  */
-export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'notify'] as const;
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'notify', 'network'] as const;
 
 /** A point's id: a word, then dot-separated words (kuraa.feature, files.rows, platform.menuBar, acme.wordcloud.shapes). */
 export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;
@@ -72,6 +73,7 @@ const points = (field: string, example: string) => {
     .optional();
 };
 
+const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
 /** A list of header fields' names, in `header`. */
 const fieldList = (name: string) => {
@@ -123,6 +125,10 @@ export const manifestSchema = z
         .array(z.enum(MAY, { error: `its "may" are what it may do: some of ${MAY.map((m) => `"${m}"`).join(', ')}` }))
         .optional()
         .describe('What it may do to the workspace and the world, apart from points.'),
+      hosts: z
+        .array(z.string({ error: HOSTS }).regex(HOST_PATTERN, { error: HOSTS }), { error: HOSTS })
+        .optional()
+        .describe('The hosts it reaches besides its credentials’ own (0417 §9), each a host name in lower case, "*.example.org" for any below it: a feature’s parts reach only these, and only with "network" in "may".'),
       header: z
         .strictObject(
           {

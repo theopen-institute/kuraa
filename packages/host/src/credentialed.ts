@@ -4,6 +4,10 @@
 // computers where they say so (shared-credentials.ts, by that name alone), and shows one row for it in Settings
 // (credential-routes.ts). What a kind keeps beside a credential, and what it opens with one, is its keeper's
 // (references.ts, devices.ts); the rest keep nothing more (`plainKeeper`).
+//
+// A feature's host part declares its credentials the same way (0417's credentials step: `HostFeature.credentials`),
+// each by a name of its own, kept in a folder for the feature (`features.cover/unsplash`) and given to its parts by
+// `credential(name)` (featureCredential); what checks one reaches the network only as the feature's parts may.
 import { dirname, join } from 'node:path';
 import type { CredentialDeclaration } from '@kuraa/run-kit';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
@@ -11,19 +15,24 @@ import type { Host } from './host.js';
 import { personFile } from './peers/person.js';
 import { personDevices } from './devices.js';
 import { personReferences } from './references.js';
+import { checkedFetch } from './network.js';
 
 /** A component asking for a credential. */
 export interface Asker {
-  /** The kind of component, as Settings › Components lists it. */
-  kind: 'references' | 'devices' | 'voices' | 'syncs';
+  /** The kind of component, as Settings › Components lists it: a feature's under its feature. */
+  kind: 'references' | 'devices' | 'voices' | 'syncs' | 'features';
   /** The folder its credentials are kept in beside the person's key: the first part of their names. */
   folder: string;
-  /** The component's id. */
+  /** The component's id; a feature's credential's, its name among the feature's. */
   id: string;
+  /** A feature's credential's: the feature's id. */
+  feature?: string;
   label: string;
   description: string;
   declared: CredentialDeclaration;
   keeper: CredentialKeeper;
+  /** The network, as what checks its credential reaches it: a feature's as its parts may (0417 §9), a run component's the platform's. */
+  fetch: (input: string | URL, init?: RequestInit) => Promise<Response>;
 }
 
 /** One credential: its asker, and what it is for (the component's id, or a site). */
@@ -63,35 +72,54 @@ export const keepsHere = (host: Host, a: Asker): boolean =>
 /** Whether this host is a seat, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
 export const inSeat = (host: Host): boolean => !host.options.managePerson && !!(host.options.seatBackups || host.options.seatDevices);
 
+/** The platform's own network, for what checks a run component's credential (until its own record, 0418 §9). */
+const platformFetch = (input: string | URL, init?: RequestInit): Promise<Response> => globalThis.fetch(input, init);
+
+/** The folder a feature's credentials are kept in, beside the person's key (`features.cover`). */
+export const featureFolder = (feature: string): string => `features.${feature}`;
+
+/** A feature's credentials, as askers: one for each it declares, by its name, in the feature's folder. */
+function featureAskers(host: Host): Asker[] {
+  const out: Asker[] = [];
+  for (const f of host.features.loaded.values()) {
+    for (const c of f.credentials ?? []) {
+      const folder = featureFolder(f.id);
+      out.push({ kind: 'features', folder, id: c.name, feature: f.id, label: f.label, description: f.description ?? '', declared: c, keeper: plainAt(folder), fetch: checkedFetch(host.features.networkRule(f.id)) });
+    }
+  }
+  return out;
+}
+
 /**
- * Every component here that asks for a credential, in the order Settings lists them. In a seat, its devices' (0385)
- * and its syncs' (0382), where it keeps each: no reference library's key or voice's.
+ * Every component here that asks for a credential, in the order Settings lists them, the features' last. In a seat,
+ * its devices' (0385) and its syncs' (0382), where it keeps each: no reference library's key, voice's or feature's.
  */
 export function askers(host: Host): Asker[] {
   const log = (m: string) => host.log(m);
   const devices = (folder: string): Asker[] => [...host.devices.values()].map((d) => ({
-    kind: 'devices' as const, folder: 'devices', id: d.id, label: d.label, description: d.description ?? '', declared: d.credential, keeper: personDevices(folder, log, () => host.shown).keeper(d),
+    kind: 'devices' as const, folder: 'devices', id: d.id, label: d.label, description: d.description ?? '', declared: d.credential, keeper: personDevices(folder, log, () => host.shown).keeper(d), fetch: platformFetch,
   }));
   if (inSeat(host)) {
     const { seatBackups: backups, seatDevices: kept } = host.options;
     return [
       ...(kept ? devices(kept.folder) : []),
       ...(backups ? [...host.syncs.values()].filter(({ sync }) => sync.credential).map(({ sync }) => ({
-        kind: 'syncs' as const, folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential!, keeper: seatKeeper(join(backups.credentials, sync.id)),
+        kind: 'syncs' as const, folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential!, keeper: seatKeeper(join(backups.credentials, sync.id)), fetch: platformFetch,
       })) : []),
     ];
   }
   const out: Asker[] = [];
   for (const s of host.referenceSources.values()) {
-    out.push({ kind: 'references', folder: 'references', id: s.id, label: s.label, description: s.description ?? '', declared: s.credential, keeper: personReferences(log).keeper(s) });
+    out.push({ kind: 'references', folder: 'references', id: s.id, label: s.label, description: s.description ?? '', declared: s.credential, keeper: personReferences(log).keeper(s), fetch: platformFetch });
   }
   out.push(...devices(personDir()));
   for (const v of host.voiceSources.values()) {
-    if (v.credential) out.push({ kind: 'voices', folder: 'voices', id: v.id, label: v.label, description: v.description, declared: v.credential, keeper: plainAt('voices') });
+    if (v.credential) out.push({ kind: 'voices', folder: 'voices', id: v.id, label: v.label, description: v.description, declared: v.credential, keeper: plainAt('voices'), fetch: platformFetch });
   }
   for (const { sync } of host.syncs.values()) {
-    if (sync.credential) out.push({ kind: 'syncs', folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential, keeper: plainAt(sync.id) });
+    if (sync.credential) out.push({ kind: 'syncs', folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential, keeper: plainAt(sync.id), fetch: platformFetch });
   }
+  out.push(...featureAskers(host));
   return out;
 }
 
@@ -158,4 +186,40 @@ export async function siteSignIn(host: Host, sync: string, url: string): Promise
   const site = siteOf(url);
   const kept = a && site ? await a.keeper.read(site) : null;
   return kept ? { username: kept.account.name, password: kept.credential } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Told as credentials change (0417's credentials step: a part's `onCredentialsChange`)
+
+const changeListeners = new Set<(name: string) => void>();
+
+/** Be told of each credential entered, changed or removed here (by its name), from Settings or the person's other computers. */
+export function onCredentialChanged(fn: (name: string) => void): () => void {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+
+/** A credential was entered, changed or removed here: whoever listens is told (a listener that throws is passed over). */
+export function credentialChanged(name: string): void {
+  for (const fn of [...changeListeners]) {
+    try {
+      fn(name);
+    } catch {
+      // A part's listener is its own trouble.
+    }
+  }
+}
+
+/**
+ * A feature's credential, as its part is given it (`credential(name)`): what is kept for it here, and whose account it
+ * is; null where nothing is, or this host keeps none of its person's (a server, a seat). Throws for one the feature does
+ * not declare.
+ */
+export async function featureCredential(host: Host, feature: string, name: string): Promise<{ secret: string; account: { name: string } } | null> {
+  const declared = host.features.loaded.get(feature)?.credentials?.some((c) => c.name === name);
+  if (!declared) throw new Error(`The feature ${feature} asks for a credential "${name}" it does not declare (credentials: [{ name: "${name}", … }]).`);
+  const a = askers(host).find((x) => x.kind === 'features' && x.folder === featureFolder(feature) && x.id === name);
+  if (!a || !keepsHere(host, a)) return null;
+  const kept = await a.keeper.read(name);
+  return kept ? { secret: kept.credential, account: { ...kept.account } } : null;
 }

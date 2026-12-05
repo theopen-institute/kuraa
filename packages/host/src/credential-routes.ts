@@ -20,7 +20,7 @@ import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { askers, everyNamed, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
+import { askers, credentialChanged, everyNamed, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 
 const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your seat on a server for what a seat keeps.';
@@ -40,7 +40,8 @@ async function viewOf(host: Host, n: Named) {
   return {
     name: n.name,
     kind: n.asker.kind,
-    component: n.asker.id,
+    // A feature's credential is shown under its feature (0417's credentials step), its name beside it.
+    component: n.asker.feature ?? n.asker.id,
     label: labelOf(n),
     componentLabel: n.asker.label,
     description: n.asker.description,
@@ -76,12 +77,13 @@ export const credentialRoutes: Route[] = [
     try {
       checked = await n.asker.declared.check(
         { secret, ...(b.user ? { user: b.user } : {}), ...(n.asker.declared.perSite ? { site: n.id } : {}) },
-        { cacheDir: await n.asker.keeper.cacheDir(n.id), log: (m) => host.log(`${labelOf(n)}: ${m}`) },
+        { cacheDir: await n.asker.keeper.cacheDir(n.id), log: (m) => host.log(`${labelOf(n)}: ${m}`), fetch: n.asker.fetch },
       );
     } catch (e) {
       throw new HttpError(422, (e as Error).message);
     }
     await n.asker.keeper.keep(n.id, checked);
+    credentialChanged(n.name);
     // On all your computers, where it was: the new one goes to them too (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not shared again: ${e.message}`));
     host.log(`${labelOf(n)}: a credential kept on this computer`);
@@ -92,6 +94,7 @@ export const credentialRoutes: Route[] = [
     const n = credentialNamed(host, q.get('name') ?? '');
     personal(host, n);
     await n.asker.keeper.remove(n.id);
+    credentialChanged(n.name);
     // Removed here: off your other computers too, where it was on them (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not taken off your other computers: ${e.message}`));
     send(res, 200, await viewOf(host, n));

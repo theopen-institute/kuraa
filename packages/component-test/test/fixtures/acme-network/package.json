@@ -1,0 +1,21 @@
+{
+  "name": "@acme/kuraa-network",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "acme.network",
+    "label": "Network",
+    "host": "./dist/host.js",
+    "brings": {
+      "features": ["acme.network"]
+    },
+    "requires": {
+      "kuraa.host": "5.0"
+    },
+    "hosts": ["api.example.org"]
+  },
+  "peerDependencies": {
+    "@kuraa/feature-kit": "^5.0.0"
+  }
+}

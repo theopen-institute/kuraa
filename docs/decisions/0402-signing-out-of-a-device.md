@@ -1,0 +1,165 @@
+# 0402 · Signing out of a device, and several people on one
+
+> Asked by the owner (2026-12-05): a way to sign out of Kuraa on a computer or a phone, so that several people can
+> use one device, if only by one signing out and another signing in. Builds on [0170](0170-signing-in-to-a-server-from-a-browser.md)
+> (a server's seats: several people on one machine, each a hub of their own), [0173](0173-each-person-their-own-storage-in-a-browser.md)
+> (a browser's storage kept by person, forgotten on signing out) and [0386](0386-welcome-signs-you-in-from-another-device.md)
+> (signing in on a device from another device's words).
+
+**Status: proposed; nothing built.** Options and a recommendation below, with questions for the owner.
+
+## What there is today
+
+- **A browser seat on a server can sign out.** Settings › You › **Sign out** ends the session and goes back to the
+  sign-in page, which forgets what the browser kept for the seat (0173). The server's `/auth/` page also has **Sign
+  out everywhere else**. On a computer marked as shared, the page signs itself out after 30 minutes untouched. The
+  server already holds several people: each seat has its own folder, identity or vouched key, signing key, settings'
+  store, workspaces and sessions (`packages/server/src/seats.ts`), and its own hub, started when they sign in and
+  stopped a while after their last request.
+- **A computer or a phone cannot sign out.** Its host is one person (0035: *every host is one person, still*). Their
+  identity, recovery key, signing key and settings' store are kept in one folder, `~/.kuraa/` on a computer
+  (`personFile()`, or `KURAA_PERSON`) and the app's own folder on a phone (`phone.ts`). The app's data folder
+  (`preferences.json`, the list of workspaces) and the workspaces folder (`~/Kuraa Workspaces`, or Documents on an
+  iPhone, which the Files app shows) are the device's, with no person in their paths. The rest is the person's:
+  their credentials (each by its path from the person's folder, in the system's key store under the service
+  `Kuraa`, 0391), the page's storage on the device's own host (scope `''`, 0173), the system's search index
+  (CoreSpotlight, 0391), and the phone's background rounds and push wake (0327, 0400).
+- **What comes close:** signing in from another device replaces the identity here (0386, Settings › You), but the
+  device is never left with no one. *Remove this device from this workspace* stops syncing one workspace, and *Leave*
+  takes you out of it everywhere. **Block…**, from another of your devices, drops a lost device's key for good. A
+  computer's own logins already keep people apart: each login has its own `~/.kuraa`, app data and workspaces.
+
+## What decides it
+
+- **One login, several people.** Separate logins on a computer already work, and they are the only thing that keeps
+  one person's files from another's there. This record is for a device shared under one login, or one with no
+  logins of its own: a family iPad, a lab Mac, a phone handed over.
+- **What signing out protects.** It can keep someone out of *Kuraa as you*: your identity, your signing key, syncing
+  in your name, your credentials, your settings, what the page kept. On a computer it cannot keep them out of your
+  files. Workspaces are plain folders, and anyone at the same login can open them in the Finder. On an iPhone it
+  can, because only Kuraa reads the app's own folder. Only Documents is shown in the Files app.
+- **Keys left on the device are keys anyone at the device has**, unless something they don't know seals them. Today
+  `person.json` is a file readable by the login (mode 600, which keeps out other logins, not other people at this
+  one).
+- **Signing in again.** Signing in from another device's words (0386) or with the recovery key works already. Someone
+  with only this device, whose recovery key is not saved elsewhere (`recoverySaved`), would have no way back in if
+  signing out removed their identity.
+- **The first run is already a signed-out device.** A new install's hub runs with no identity until the welcome has
+  a name (0386: *no identity made first*). Signed out, the device can be that again, plus whatever it keeps of each
+  person who signed out.
+
+## The options
+
+### A · People on the device, chosen from a list
+
+Signing out stops syncing and shows *Who is using Kuraa?*, with everyone who used the device. Choosing a name signs
+them in. Nothing is sealed.
+
+- Cheap, and kind to a family. It keeps people from working in each other's name by mistake.
+- It protects nothing: anyone at the device can choose your name, and anyone at the login can copy your keys.
+
+### B · Your keys sealed here, opened by a passphrase
+
+Signing out seals your identity, signing key and credentials with a key made from a passphrase you choose. They are
+sealed with AES-GCM, as `sealing.ts` seals now. The key comes from a slow, memory-hard function: scrypt, which Node
+has, or Argon2id, which Kuraa does not carry yet. Which of the two the phone's host (Bare, 0321) can run is to be
+checked. *Who is using Kuraa?* lists the people sealed here.
+Choosing one asks their passphrase. A forgotten passphrase is no loss: sign in from another device or with the
+recovery key, and the sealed copy is replaced.
+
+- Keeps others out of Kuraa as you, at the same login too, and makes switching quick.
+- One more secret to remember. A short PIN would not protect enough against someone who can copy the sealed file
+  and try every PIN, as anyone at the login can.
+- The system's own checks (Touch ID, Face ID, Windows Hello, the device's passcode) do not tell people apart at one
+  login or on one phone: whoever unlocks the device passes. They could guard a device used by one person, but that
+  is a different feature (a lock).
+- A passkey could seal in place of a passphrase, as a browser seat's present key is sealed (0174: PRF). In the app's
+  webview that needs the app tied to a domain of Kuraa's (Associated Domains on Apple's systems), which is untried.
+
+### C · Nothing of yours kept but your work
+
+Signing out removes your identity, recovery key, signing key and credentials from the device, and revokes the
+signing key, since no one will use it again. Your settings' store and your workspaces' copies may stay. Signing in
+again is the first run's *I use Kuraa on another device* (0386) or the recovery key. It finds your copies here and
+uses them again, with a new signing key, so nothing is downloaded twice.
+
+- Uses only what exists. Nothing secret is left on the device, so nothing needs to be sealed.
+- Signing back in needs another device online or the recovery key. That is fine for an occasional switch and tiresome
+  for a family switching every day.
+- Signing out must refuse, or warn plainly, where the recovery key is not saved elsewhere and no other device or seat
+  holds the identity: signing out would end it.
+
+### Workspaces' copies, whichever is chosen
+
+When you sign out you choose whether to **keep your workspaces on this device**. They are kept by default, not
+synced while you are signed out, and they come back when you sign in. You can also choose to **remove them**.
+
+- **Kept, on a computer:** they stay where they are. The dialog says plainly that others at this login can open the
+  folders.
+- **Kept, on an iPhone:** they move out of Documents into the app's own folder (a rename within the app's container),
+  so the Files app no longer shows them. Signing in moves them back.
+- **Removed:** first each workspace's work must reach another of your devices or a server. Sign-out waits for that,
+  or names the workspaces whose newest changes are only here and asks.
+- **Others see the device offline** for your workspaces, as with *Remove this device from this workspace*. Your
+  settings' store (0376) still lists the device as holding copies it kept, and drops the copies it removed.
+
+## The shape it takes (any option)
+
+- **Each person on a device a folder of their own**, as each seat has on a server: `~/.kuraa/people/<id>/` on a
+  computer, `<app>/people/<id>/` on a phone. It holds their identity, recovery and signing keys, `revoked.json`, their
+  settings' store (`you/`), their credentials and their list of workspaces. `personFile()` is read from it, and so is
+  every path made from the person's folder (credentials' names, `youDir`). The device's own things stay where they
+  are: `dht-nodes.json`, `relay.json`, `preferences.json`, the device's name (0332), the hub's address (0244).
+- **One person signed in at a time.** The app's host runs one hub, for the person signed in. Signing out closes it
+  as quitting does (every edit written and committed, 0131). The host then runs a hub with no one, as on the first
+  run, which shows *Who is using Kuraa?*, the welcome with the people kept here above *I use Kuraa on another device*
+  and *I am new to Kuraa*. Signing in starts a hub with that person's folder. Several people signed in at once, each
+  syncing in the background, is left for later: it would need keys usable while their person is away, which is
+  what signing out is for.
+- **Everything of the person's goes with them**, each to be checked off as it is built:
+  - credentials in the key store, named by person (`<id>/references/zotero`, service `Kuraa`), so two people's do not
+    collide;
+  - the page's storage, kept by the person's id as a seat's is (0173's `scope`), and forgotten on signing out;
+  - the person's entries in the system's search index (CoreSpotlight), removed on signing out, or another person at
+    the device would find their documents from the system's search;
+  - pending notifications, removed;
+  - the phone's push wake registrations (0400) and background rounds (0327), for the person signed in only;
+  - `kuraa:` links and Shortcuts, opened only in the signed-in person's workspaces. A link to anyone else's shows
+    *Who is using Kuraa?*.
+- **The workspaces folder becomes a person's setting on the device.** The first person keeps `~/Kuraa Workspaces`.
+  Others are offered `~/Kuraa Workspaces (<name>)`. On a phone, each person's workspaces are in `Documents/<name>/`.
+- **The existing person is moved in once**: `~/.kuraa/person.json` and what is beside it go to `people/<id>/`, the
+  app's list of workspaces with them. Phones are on TestFlight and computers are few (merit over compatibility): one
+  move as the host starts, no old layout kept.
+- **Not on servers or the command line.** A server's seats sign out already. A host given `KURAA_PERSON` (the command
+  line, `pnpm dev`, tests) is one person as now, and the page shows no sign-out there.
+- **Where it is:** Settings › You › **Sign out…**, and the same in the menu under your name. The dialog asks the two
+  questions above (keep the workspaces; keep you here, under B). Where sign-out would end the identity (C, no other
+  device, no recovery key saved), it says so and offers to show the recovery key first.
+
+## Recommendation
+
+**C first, then B on top.**
+
+1. **Step 1 · the device made for several people:** folders by person, the one-hub switch, *Who is using Kuraa?*,
+   and everything of the person's moved with them. On its own it changes nothing a person sees.
+2. **Step 2 · sign out as C:** keys removed and revoked, workspaces kept (hidden from Files on an iPhone) or removed
+   after their work has reached another device. Signing in is 0386's, which finds the copies kept. This is a real
+   sign-out with nothing secret left behind, using sign-in paths that are built and tested.
+3. **Step 3 · B, staying signed in to this device:** a passphrase seals your keys here, so signing back in is a name
+   and a passphrase. The sign-out dialog offers *Keep me on this device*, and C stays the default for someone who
+   chooses not to.
+
+A is not recommended on its own. It looks like a sign-out and protects nothing, and B gives the same convenience
+with a passphrase. If a family device wants no passphrase at all, B could allow an empty one, said plainly in the
+dialog.
+
+## Questions for the owner
+
+1. **C first, then B?** Or B from the start, or A for a family device?
+2. **Kept workspaces on a computer:** is it enough that the dialog says others at the login can open them, or should
+   *remove them* be the default there?
+3. **One signed in at a time** for now, with several at once (each syncing in the background) left for later?
+4. **A passphrase, or a passkey** (to be tried in the app's webview) for B's seal?
+5. **Who may add a person to a device:** anyone at it, as now with a new install, or only someone already signed
+   in there?

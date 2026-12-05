@@ -595,52 +595,8 @@ export interface WorkspaceContext extends BaseContext {
   folderText(folder: string, names: readonly string[]): string | null;
 }
 
-/** A request to one of its routes: /api/features/<id>/<path>. */
-export interface FeatureRequest {
-  method: FeatureRoute['method'];
-  /** What follows /api/features/<id>/. */
-  path: string;
-  query: URLSearchParams;
-  /** The JSON body, if any. */
-  body: Json | undefined;
-  /** Who asked, as the client says (absent if it says nothing). */
-  person: Person | null;
-}
-
-export interface FeatureResponse {
-  status?: number;
-  body?: Json;
-  /**
-   * A file in place of `body` (0196, step 10: a library's attachment, a document from a device): its bytes, or a
-   * stream of them, its media type, and the name it is saved by. Sent so that, opened alone, it runs nothing (as a
-   * rendered page is), whatever its type.
-   */
-  file?: FeatureFile;
-}
-
-/** A file a feature's route answers with (FeatureResponse.file). */
-export interface FeatureFile {
-  data: Uint8Array | AsyncIterable<Uint8Array>;
-  /** Its media type (`application/pdf`). */
-  type: string;
-  /** The name it is saved by, if it has one. */
-  name?: string;
-  /** Only saved, never shown (a type the page does not show: a spreadsheet's data), by its name. */
-  download?: boolean;
-  /** Its size in bytes, where it is known before it is sent. */
-  size?: number;
-}
-
 /** A service's name (0196 §5): lowercase words, each joined by a dot or a dash (`references`, `library.cite`). */
 export const SERVICE_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
-
-/** A route as feature 4 wrote one, read until every route is typed (0417, step 2): its path exact, its body any JSON. */
-export interface FeatureRoute {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  /** What follows /api/features/<id>/: exact. */
-  path: string;
-  handle(req: FeatureRequest): FeatureResponse | Promise<FeatureResponse>;
-}
 
 /** What a typed route's handler is given (0417 §8): its params, query and body, checked; who asked; and a signal. */
 export interface RouteCall<D extends RouteDef = RouteDef> extends RouteArgs<D> {
@@ -654,9 +610,6 @@ export interface RouteCall<D extends RouteDef = RouteDef> extends RouteArgs<D> {
 export interface HostRoute<D extends RouteDef = RouteDef> {
   readonly def: D;
   handle(call: RouteCall<D>): unknown;
-  /** Its method and path are its definition's: none of its own, so that a route as feature 4 wrote one is told apart. */
-  readonly method?: undefined;
-  readonly path?: undefined;
 }
 
 /**
@@ -667,8 +620,8 @@ export function route<D extends RouteDef>(def: D, handle: (call: RouteCall<D>) =
   return { def, handle };
 }
 
-/** A part's route: typed, or as feature 4 wrote one (until step 2 has moved them all). */
-export type PartRoute = HostRoute<any> | FeatureRoute; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** A part's route, whatever its definition. */
+export type PartRoute = HostRoute<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /**
  * A part's typed route asked as the host would ask it, without a server (0417 §12: a component's own tests): its
@@ -680,7 +633,7 @@ export async function callRoute<D extends RouteDef>(
   def: D,
   input: Partial<RouteInput<D>> & { person?: Person | null } = {},
 ): Promise<RouteReply<D> extends Response ? BytesReply : RouteReply<D>> {
-  const r = (routes ?? []).find((x): x is HostRoute<any> => isTyped(x) && x.def.method === def.method && x.def.path === def.path); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const r = (routes ?? []).find((x) => x.def.method === def.method && x.def.path === def.path);
   if (!r) throw new RouteError('not-found', `No ${def.method} ${def.path} among these routes`);
   const i = input as { params?: Record<string, string>; query?: unknown; body?: unknown; person?: Person | null; signal?: AbortSignal };
   const query = def.query ? await checked(def.query, queryObject(new URLSearchParams(queryString(i.query))), 'query') : undefined;
@@ -691,9 +644,6 @@ export async function callRoute<D extends RouteDef>(
   const reply = def.reply ? await checked(def.reply, answer, 'reply') : null;
   return JSON.parse(JSON.stringify(reply ?? null)) as never;
 }
-
-/** Whether a part's route is typed. */
-export const isTyped = (r: PartRoute): r is HostRoute<any> => 'def' in r && !!r.def; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /**
  * A folder compiled into one document to render (COMPILE_FOLDER,

@@ -23,10 +23,10 @@ import { dirname, join, posix } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
-  type WorkspaceContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
+  type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
-import { SPEND, versionParts, type Budget, type FeaturePoints, type Notice, type PointVersion } from '@kuraa/feature-kit';
+import { SPEND, versionParts, type Budget, type FeaturePoints, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
@@ -1353,7 +1353,7 @@ export class HostFeatures {
   }
 
   /** The route a request to a feature's part is for (/api/features/<id>/<rest>), once its part is made; refused where none is. */
-  async findRoute(id: string, method: FeatureRequest['method'], rest: string): Promise<FoundRoute> {
+  async findRoute(id: string, method: Method, rest: string): Promise<FoundRoute> {
     if (!this.loaded.has(id)) throw new HttpError(404, `No feature "${id}" here`);
     if (!this.isOn(id)) throw new HttpError(409, `${this.loaded.get(id)!.label} is off for this workspace`);
     await this.open.get(id)?.ready;
@@ -1375,4 +1375,4 @@ export class HostFeatures {
 }
 
 /** A route as a log names it. */
-const routeName = (r: PartRoute) => ('def' in r && r.def ? `${r.def.method} ${r.def.path}` : `${r.method} ${r.path}`);
+const routeName = (r: PartRoute) => `${r.def.method} ${r.def.path}`;

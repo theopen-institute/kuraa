@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, type WorkspaceContext, type HostFeature, type FeatureRoute } from '@kuraa/feature-kit/host';
+import { defineRoute } from '@kuraa/feature-kit';
+import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa/feature-kit/host';
+
+const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value: value as string }) } } });
 import { manifestOf } from './manifest-of.js';
 import { HostFeatures, type FeaturePort } from '../src/features.js';
 
@@ -77,13 +80,13 @@ describe('the host’s features', () => {
     let closed = 0;
     const later = defineHost({
       id: 'later',
-      workspace: (async () => ({ routes: [{ method: 'GET', path: 'ping', handle: () => ({ body: 'pong' }) }], close: () => void closed++ })) as unknown as HostFeature['workspace'],
+      workspace: (async () => ({ routes: [route(PING, () => 'pong')], close: () => void closed++ })) as unknown as HostFeature['workspace'],
     });
     const { host, logs, say } = setUp([later]);
     await say({});
     await tick();
-    const { route } = await host.findRoute('later', 'GET', 'ping');
-    expect(await (route as FeatureRoute).handle({ method: 'GET', path: 'ping', query: new URLSearchParams(), body: undefined, person: null })).toEqual({ body: 'pong' });
+    const { route: found } = await host.findRoute('later', 'GET', 'ping');
+    expect(await callRoute([found], PING)).toBe('pong');
     expect(logs.join('\n')).toMatch(/workspace\(\) answered later/);
     await host.close();
     expect(closed).toBe(1);

@@ -367,8 +367,6 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
       if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.tag ? `${x.name.trim()} (${x.tag})` : x.name.trim();
       return out;
     },
-    request: (method, path, body, o) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person(), o)),
-    fetch: (path, o) => forThisWorkspace(app.api, (api) => api.featureFetch(feature.id, path, o)),
     route: ((def: RouteDef, input: Parameters<HostApi['featureRoute']>[2] = {}) => forThisWorkspace(app.api, (api) => api.featureRoute(feature.id, def, input, app.person()))) as FeatureClientContext['route'],
     saveSettings: async (settings) => {
       await app.api().setFeature(feature.id, { settings }, app.person());

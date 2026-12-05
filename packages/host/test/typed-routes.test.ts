@@ -104,12 +104,12 @@ describe('typed routes', () => {
     await expect(callRoute(routes, REFUSE, { params: { id: 'yours' } })).rejects.toMatchObject({ code: 'forbidden', status: 403 });
   });
 
-  it('are found among feature 4’s, and a workspace part’s that could be a person part’s are told', () => {
-    const old: PartRoute = { method: 'GET', path: 'shapes/star', handle: () => ({ body: null }) };
-    expect(findRoute([old, ...routes], 'GET', 'shapes/star')!.route).toBe(old);
+  it('are found by their paths, and a workspace part’s that could be a person part’s are told', () => {
+    const star: PartRoute = route(defineRoute({ method: 'GET', path: 'shapes/star' }), () => undefined);
+    expect(findRoute([star, ...routes], 'GET', 'shapes/star')!.route).toBe(star);
     expect(findRoute(routes, 'GET', 'shapes/moon')!.params).toEqual({ name: 'moon' });
     expect(findRoute(routes, 'GET', 'shapes')).toBeUndefined();
-    expect(overlapping([old], routes)).toEqual([routes[0]]);
-    expect(overlapping([old], [routes[1]!])).toEqual([]);
+    expect(overlapping([star], routes)).toEqual([routes[0]]);
+    expect(overlapping([star], [routes[1]!])).toEqual([]);
   });
 });

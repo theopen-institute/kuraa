@@ -13,10 +13,11 @@ import {
   pathsOverlap,
   queryObject,
   type BytesReply,
+  type Method,
   type Person,
   type RouteFailure,
 } from '@kuraa/feature-kit';
-import { isTyped, type FeatureRequest, type HostRoute, type PartRoute } from '@kuraa/feature-kit/host';
+import type { HostRoute, PartRoute } from '@kuraa/feature-kit/host';
 import { HttpError, NotAllowed } from './errors.js';
 import { personOf } from './input.js';
 
@@ -27,19 +28,17 @@ export interface FoundRoute {
 }
 
 /** The route of a part's for a method and a path; undefined where it has none. */
-export function findRoute(routes: readonly PartRoute[] | undefined, method: FeatureRequest['method'], path: string): FoundRoute | undefined {
+export function findRoute(routes: readonly PartRoute[] | undefined, method: Method, path: string): FoundRoute | undefined {
   for (const r of routes ?? []) {
-    if (isTyped(r)) {
-      if (r.def.method !== method) continue;
-      const params = matchPath(r.def.path, path);
-      if (params) return { route: r, params };
-    } else if (r.method === method && r.path === path) return { route: r, params: {} };
+    if (r.def.method !== method) continue;
+    const params = matchPath(r.def.path, path);
+    if (params) return { route: r, params };
   }
   return undefined;
 }
 
 /** A route's method and path. */
-const placeOf = (r: PartRoute) => (isTyped(r) ? { method: r.def.method, path: r.def.path } : { method: r.method, path: r.path });
+const placeOf = (r: PartRoute) => ({ method: r.def.method, path: r.def.path });
 
 /** A workspace part's routes that could be a person part's (the same method, a path that could be the same). */
 export function overlapping(person: readonly PartRoute[] | undefined, workspace: readonly PartRoute[] | undefined): PartRoute[] {

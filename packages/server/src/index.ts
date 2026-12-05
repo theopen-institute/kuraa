@@ -32,6 +32,7 @@ export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
 export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
+import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -116,6 +117,10 @@ export interface WebSideOptions {
   seatBackups?: boolean;
   /** false: seats keep no devices' pairings (`--no-seat-devices`; 0385: by default each person's seat may). */
   seatDevices?: boolean;
+  /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
+  push?: PushOptions;
+  /** Tests: how pushes are sent, in place of Apple's service. */
+  pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
   seatIdleMs?: number;
   seatTimings?: Record<string, number>;
@@ -248,6 +253,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   let certs: Certificates | null = null;
   let seats: Seats | null = null;
   let site: Web | null = null;
+  let relay: PushRelay | null = null;
+  let apns: { close(): Promise<void> } | null = null;
   if (o.web) {
     const w = o.web;
     try {
@@ -266,12 +273,21 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
       }
-      site = new Web({ domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
+      // The wake relay (0400), where this server holds the app's push key.
+      if (w.push || w.pushSender) {
+        const sender = w.pushSender ? { send: w.pushSender, close: async () => undefined } : await apnsSender(w.push!, (m) => o.log?.(m));
+        apns = sender;
+        relay = new PushRelay({ file: join(data, 'push-relay.json'), send: sender.send, log: o.log });
+        o.log?.('web: the wake relay is on (/push/)');
+      }
+      site = new Web({ push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };
     } catch (e) {
       await site?.close().catch(() => undefined);
+      relay?.close();
+      await apns?.close().catch(() => undefined);
       await certs?.close().catch(() => undefined);
       await seats?.close().catch(() => undefined);
       await hub.close().catch(() => undefined);
@@ -295,6 +311,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       try {
         // The web side first: no one signed in, every seat stopped (each its edits written and committed), then the server.
         await site?.close().catch(() => undefined);
+        relay?.close();
+        await apns?.close().catch(() => undefined);
         await certs?.close().catch(() => undefined);
         await seats?.close().catch(() => undefined);
         await hub.close();

@@ -33,6 +33,10 @@
 //                      approved: in the Info.plist, App Store Connect asks no more of each build (0291, 0308)
 //   KURAA_IOS_GRANTED  what Apple has granted the app on request, beyond GRANTED below, to try before it is written
 //                      there: multicast (0324)
+//   KURAA_WAKE_RELAY   the wake relay this build's phones register with (0400): https://… of a server run with the
+//                      team's push key (kuraa-host server --push-key …). With it, the app asks for push (the
+//                      aps-environment entitlement: Push Notifications on for the app's identifier, and the App Store
+//                      profile made again); without it, none, and phones sync at the system's rounds alone
 //
 // Needs Xcode (with an iOS Simulator runtime) and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
 // --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then --xcframework).
@@ -86,6 +90,9 @@ const compliance = env.KURAA_IOS_EXPORT_COMPLIANCE_CODE;
  * the app as Kuraa first starts, 0332.)
  */
 const GRANTED = { multicast: false };
+/** The wake relay this build registers with (0400): none, and no push asked for. */
+const wakeRelay = (env.KURAA_WAKE_RELAY ?? '').trim();
+if (wakeRelay && !/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(wakeRelay)) throw new Error(`KURAA_WAKE_RELAY: ${wakeRelay} is not an https address`);
 for (const g of (env.KURAA_IOS_GRANTED ?? '').split(',').filter(Boolean)) {
   if (!(g in GRANTED)) throw new Error(`KURAA_IOS_GRANTED: ${g} is not one of ${Object.keys(GRANTED).join(', ')}`);
   GRANTED[g] = true;
@@ -181,6 +188,8 @@ const project = [
   '        # starts, on an iPhone (not the Simulator). As bare-kit-swift says.',
   '        com.apple.developer.kernel.extended-virtual-addressing: true',
   ...(GRANTED.multicast ? ['        com.apple.developer.networking.multicast: true'] : []),
+  // Background pushes from the wake relay (0400): Apple's sandbox for a build from here, its production for the App Store.
+  ...(wakeRelay ? [`        aps-environment: ${mode === 'archive' ? 'production' : 'development'}`] : []),
   '    info:',
   '      path: Info.plist',
   '      properties:',
@@ -195,11 +204,13 @@ const project = [
   '        UIFileSharingEnabled: true',
   '        LSSupportsOpeningDocumentsInPlace: true',
   '        NSLocalNetworkUsageDescription: Kuraa syncs with your other devices nearby.',
-  '        # Woken now and then in the background to sync (0327): the task KuraaApp.swift asks for, by its name.',
-  '        UIBackgroundModes: [fetch]',
+  '        # Woken now and then in the background to sync (0327), and for longer while charging (0400): the tasks',
+  '        # KuraaApp.swift asks for, by their names.',
+  `        UIBackgroundModes: [fetch, processing${wakeRelay ? ', remote-notification' : ''}]`,
+  ...(wakeRelay ? [`        KuraaWakeRelay: ${JSON.stringify(wakeRelay)}`, `        KuraaPushSandbox: ${mode !== 'archive'}`] : []),
   '        # Links to Kuraa from other apps (0391, step 2): kuraa://open, new, add, command.',
   '        CFBundleURLTypes: [{ CFBundleURLName: org.kuraa.links, CFBundleURLSchemes: [kuraa] }]',
-  '        BGTaskSchedulerPermittedIdentifiers: [org.kuraa.ios.sync]',
+  '        BGTaskSchedulerPermittedIdentifiers: [org.kuraa.ios.sync, org.kuraa.ios.sync-long]',
   // Its encryption, as declared (0291): with Apple's code, App Store Connect asks of no build; without, of each.
   ...(compliance ? ['        ITSAppUsesNonExemptEncryption: true', `        ITSEncryptionExportComplianceCode: ${JSON.stringify(compliance)}`] : []),
   '        # The page is served on loopback, over plain HTTP.',

@@ -1,0 +1,191 @@
+// The wake relay (decision 0400, step 2): a server holding the app's push key wakes a phone for the devices it syncs
+// with, by an empty background push, so that it syncs (0327's round) without waiting for iOS to choose a moment.
+//
+// - A phone registers its push token (APNs' device token, which iOS gives the app without asking anyone) and is given
+//   a wake token: a random secret naming that registration, nothing else. The same one each time it asks again, until
+//   it asks for a new one (`renew`: the old one forgotten).
+// - It tells the devices it syncs with, in its hello; any of them posts the wake token when it has work the phone
+//   lacks. The relay sends an empty background push, at most once every 20 minutes for each token, whoever asks (a
+//   wake asked for sooner is sent at the end of that time, once): Apple's budget for background pushes kept here,
+//   rather than spent and dropped.
+//
+// What it keeps: each wake token's push token and environment, nothing else; not who asks, nor for which workspace
+// (the wake token is the same whoever posts it, and the push says nothing). A push token Apple says is no longer the
+// app's (uninstalled) is forgotten with its wake token.
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { ApnsClient, ApnsError, Errors, Host, SilentNotification } from 'apns2';
+import { writePrivate } from '@kuraa/host';
+
+/** The least time between two pushes to one phone: Apple's guidance is no more than two or three background pushes an hour. */
+export const WAKE_GAP_MS = 20 * 60_000;
+/** The most registrations kept: past it, the oldest let go of. */
+const MOST = 200_000;
+
+/** The relay as whoever runs the server chooses (`--push-key`, `--push-key-id`, `--push-team`, `--push-topic`). */
+export interface PushOptions {
+  /** The app team's token key (a `.p8` file from Apple's developer site). */
+  keyFile: string;
+  keyId: string;
+  team: string;
+  /** The app's bundle identifier. */
+  topic: string;
+}
+
+/** What a push came to: sent, or the push token no longer the app's, or failed for now. */
+export type Pushed = 'sent' | 'gone' | 'failed';
+/** How a push is sent: Apple's service, or a test's. */
+export type PushSender = (device: string, sandbox: boolean) => Promise<Pushed>;
+
+interface Registration {
+  device: string;
+  sandbox: boolean;
+  made: number;
+}
+
+/** A push token as iOS gives it: hex. */
+const DEVICE = /^[0-9a-f]{64,200}$/i;
+/** A wake token as the relay makes it. */
+const TOKEN = /^[A-Za-z0-9_-]{32}$/;
+
+/** Apple's push service, for the production app and for one built from Xcode (sandbox). */
+export async function apnsSender(o: PushOptions, log: (m: string) => void): Promise<{ send: PushSender; close(): Promise<void> }> {
+  const signingKey = await readFile(o.keyFile, 'utf8');
+  const client = (host: string) => new ApnsClient({ team: o.team, keyId: o.keyId, signingKey, defaultTopic: o.topic, host });
+  const clients = { production: client(Host.production), sandbox: client(Host.development) };
+  const gone = new Set<string>([Errors.unregistered, Errors.badDeviceToken, Errors.deviceTokenNotForTopic]);
+  return {
+    send: async (device, sandbox) => {
+      try {
+        await (sandbox ? clients.sandbox : clients.production).send(new SilentNotification(device));
+        return 'sent';
+      } catch (e) {
+        if (e instanceof ApnsError && gone.has(e.reason)) return 'gone';
+        log(`push relay: a push failed: ${e instanceof ApnsError ? e.reason : (e as Error).message}`);
+        return 'failed';
+      }
+    },
+    close: async () => {
+      await Promise.all([clients.production.close(), clients.sandbox.close()]).catch(() => undefined);
+    },
+  };
+}
+
+export class PushRelay {
+  private readonly tokens = new Map<string, Registration>();
+  /** Each push token's wake token. */
+  private readonly byDevice = new Map<string, string>();
+  /** When each wake token was last pushed to, and the push waiting for the end of its gap. */
+  private readonly last = new Map<string, number>();
+  private readonly waiting = new Map<string, ReturnType<typeof setTimeout>>();
+  private loaded = false;
+
+  constructor(
+    private readonly o: {
+      /** Where the registrations are kept (readable only by whoever runs the server). */
+      file: string;
+      send: PushSender;
+      log?: (m: string) => void;
+      now?: () => number;
+    },
+  ) {}
+
+  private now(): number {
+    return this.o.now?.() ?? Date.now();
+  }
+
+  private async load(): Promise<void> {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const kept = JSON.parse(await readFile(this.o.file, 'utf8')) as { tokens?: { [token: string]: Registration } };
+      for (const [token, r] of Object.entries(kept.tokens ?? {})) {
+        if (!TOKEN.test(token) || typeof r?.device !== 'string' || !DEVICE.test(r.device)) continue;
+        this.tokens.set(token, { device: r.device, sandbox: r.sandbox === true, made: Number(r.made) || 0 });
+        this.byDevice.set(r.device, token);
+      }
+    } catch {
+      // None yet.
+    }
+  }
+
+  private save(): Promise<void> {
+    return writePrivate(this.o.file, JSON.stringify({ tokens: Object.fromEntries(this.tokens) }));
+  }
+
+  private drop(token: string): void {
+    const r = this.tokens.get(token);
+    if (!r) return;
+    this.tokens.delete(token);
+    if (this.byDevice.get(r.device) === token) this.byDevice.delete(r.device);
+    this.last.delete(token);
+    clearTimeout(this.waiting.get(token));
+    this.waiting.delete(token);
+  }
+
+  /** A phone's push token registered: its wake token, the one it had unless it asks for a new one. Null: not a push token. */
+  async register(device: unknown, sandbox: unknown, renew: unknown): Promise<string | null> {
+    if (typeof device !== 'string' || !DEVICE.test(device)) return null;
+    await this.load();
+    const key = device.toLowerCase();
+    const had = this.byDevice.get(key);
+    if (had && renew !== true && this.tokens.get(had)?.sandbox === (sandbox === true)) return had;
+    if (had) this.drop(had);
+    const token = randomBytes(24).toString('base64url');
+    this.tokens.set(token, { device: key, sandbox: sandbox === true, made: this.now() });
+    this.byDevice.set(key, token);
+    while (this.tokens.size > MOST) this.drop(this.tokens.keys().next().value as string);
+    await this.save();
+    return token;
+  }
+
+  /** A wake token forgotten (its phone's device removed, or the phone asking): whether it was one. */
+  async forget(token: unknown): Promise<boolean> {
+    if (typeof token !== 'string' || !TOKEN.test(token)) return false;
+    await this.load();
+    if (!this.tokens.has(token)) return false;
+    this.drop(token);
+    await this.save();
+    return true;
+  }
+
+  /**
+   * A phone woken: now, if it was not pushed to in the last gap; else once, at the gap's end. `unknown` for a token
+   * that names none (forgotten: the device asking should stop).
+   */
+  async wake(token: unknown): Promise<'now' | 'later' | 'unknown'> {
+    if (typeof token !== 'string' || !TOKEN.test(token)) return 'unknown';
+    await this.load();
+    if (!this.tokens.has(token)) return 'unknown';
+    const since = this.now() - (this.last.get(token) ?? -Infinity);
+    if (since >= WAKE_GAP_MS) {
+      await this.push(token);
+      return 'now';
+    }
+    if (!this.waiting.has(token)) {
+      const timer = setTimeout(() => {
+        this.waiting.delete(token);
+        void this.push(token);
+      }, WAKE_GAP_MS - since);
+      timer.unref?.();
+      this.waiting.set(token, timer);
+    }
+    return 'later';
+  }
+
+  private async push(token: string): Promise<void> {
+    const r = this.tokens.get(token);
+    if (!r) return;
+    this.last.set(token, this.now());
+    if ((await this.o.send(r.device, r.sandbox)) === 'gone') {
+      this.drop(token);
+      await this.save().catch((e: Error) => this.o.log?.(`push relay: could not keep its registrations: ${e.message}`));
+    }
+  }
+
+  /** Pushes waiting let go of. */
+  close(): void {
+    for (const t of this.waiting.values()) clearTimeout(t);
+    this.waiting.clear();
+  }
+}

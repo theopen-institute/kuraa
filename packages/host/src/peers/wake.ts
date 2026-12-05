@@ -1,0 +1,137 @@
+// Waking a phone (decision 0400, step 3). A phone the system puts to sleep says, in its hello to the devices it is
+// paired with, where it can be woken: a wake relay (a server holding the app's push key) and a wake token. Each of
+// them keeps that in its hints, with the branches the phone last said it has; when its own branches move (its own
+// work, or work it took in) while the phone is away and has not got them, it asks the relay to wake it, at most once
+// every 20 minutes. Woken, the phone does its round (0327) and takes the work. Never written into the workspace: the
+// token is a device's own, told to the devices it syncs with, kept in `.git/kuraa/hints.json`.
+import { readHeads } from './link.js';
+
+/** Where a phone can be woken: its relay (https), and its token there. */
+export interface WakeAddress {
+  relay: string;
+  token: string;
+}
+
+/** What a device keeps of a phone it may wake: where, the branches it last said, when it was last heard. */
+export interface WakeHeard extends WakeAddress {
+  heads: Record<string, string>;
+  at: number;
+}
+
+/** The least time between two wakes of one phone asked by this device: the relay keeps Apple's budget too. */
+export const WAKE_EVERY_MS = 20 * 60_000;
+
+/** A wake address as another device says it: null for anything else. */
+export function readWake(v: unknown): WakeAddress | null {
+  const o = (v ?? {}) as { relay?: unknown; token?: unknown };
+  if (typeof o.relay !== 'string' || typeof o.token !== 'string' || o.relay.length > 300 || !/^[A-Za-z0-9_-]{32}$/.test(o.token)) return null;
+  try {
+    const u = new URL(o.relay);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    return { relay: u.origin + u.pathname.replace(/\/+$/, ''), token: o.token };
+  } catch {
+    return null;
+  }
+}
+
+/** What was kept of phones' wake addresses: each read as another device's would be, bounded. */
+export function readWakes(v: unknown): Record<string, WakeHeard> {
+  const out: Record<string, WakeHeard> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [key, h] of Object.entries(v as Record<string, unknown>).slice(0, 1000)) {
+    const w = readWake(h);
+    const x = h as { heads?: unknown; at?: unknown };
+    if (/^[0-9a-f]{64}$/.test(key) && w && typeof x.at === 'number') out[key] = { ...w, heads: readHeads(x.heads) ?? {}, at: x.at };
+  }
+  return out;
+}
+
+/** Whether a device that said `theirs` lacks any of `ours`. */
+export function lacks(theirs: Record<string, string>, ours: Record<string, string>): boolean {
+  return Object.entries(ours).some(([branch, tip]) => theirs[branch] !== tip);
+}
+
+/** The phones a device may wake, and its asking. */
+export class Wakes {
+  /** When this device last asked for each phone to be woken. */
+  private readonly asked = new Map<string, number>();
+
+  constructor(
+    private readonly o: {
+      /** The phones' wake addresses as kept (the hints' `wakes`), changed in place. */
+      kept: () => Record<string, WakeHeard>;
+      save: () => void;
+      log: (m: string) => void;
+      /** How a wake is asked of a relay: its answer's status. */
+      post?: (url: string, body: unknown) => Promise<number>;
+      now?: () => number;
+    },
+  ) {}
+
+  private now(): number {
+    return this.o.now?.() ?? Date.now();
+  }
+
+  /** A paired device's hello: where it can be woken, kept with the branches it says; none, forgotten. */
+  heard(key: string, wake: unknown, heads: Record<string, string>): void {
+    const kept = this.o.kept();
+    const w = readWake(wake);
+    if (!w) {
+      if (kept[key]) {
+        delete kept[key];
+        this.o.save();
+      }
+      return;
+    }
+    const was = kept[key];
+    kept[key] = { ...w, heads, at: this.now() };
+    if (!was || was.relay !== w.relay || was.token !== w.token || lacks(was.heads, heads) || lacks(heads, was.heads)) this.o.save();
+  }
+
+  /** A phone said where its branches are now: kept for when it is away. */
+  refs(key: string, heads: Record<string, string>): void {
+    const w = this.o.kept()[key];
+    if (!w || (!lacks(w.heads, heads) && !lacks(heads, w.heads))) return;
+    w.heads = heads;
+    this.o.save();
+  }
+
+  /**
+   * This device's branches moved: each phone away (not in `here`) that lacks them asked to be woken, at most once
+   * every WAKE_EVERY_MS. A relay that knows the token no more (404): forgotten.
+   */
+  changed(ours: Record<string, string>, here: Set<string>): void {
+    const kept = this.o.kept();
+    for (const [key, w] of Object.entries(kept)) {
+      if (here.has(key) || !lacks(w.heads, ours)) continue;
+      const last = this.asked.get(key) ?? -Infinity;
+      if (this.now() - last < WAKE_EVERY_MS) continue;
+      this.asked.set(key, this.now());
+      void this.ask(key, w);
+    }
+  }
+
+  private async ask(key: string, w: WakeHeard): Promise<void> {
+    const post = this.o.post ?? postJson;
+    try {
+      const status = await post(`${w.relay}/push/wake`, { token: w.token });
+      if (status === 404) {
+        const kept = this.o.kept();
+        if (kept[key]?.token === w.token) {
+          delete kept[key];
+          this.o.save();
+        }
+      } else if (status >= 400) this.o.log(`peers: the wake relay said ${status} for ${key.slice(0, 8)}…`);
+    } catch (e) {
+      // Offline, or the relay down: the phone syncs at its next round.
+      this.o.log(`peers: could not ask for ${key.slice(0, 8)}… to be woken: ${(e as Error).message}`);
+    }
+  }
+}
+
+/** A POST of JSON, its status: within ten seconds. */
+async function postJson(url: string, body: unknown): Promise<number> {
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
+  await res.body?.cancel().catch(() => undefined);
+  return res.status;
+}

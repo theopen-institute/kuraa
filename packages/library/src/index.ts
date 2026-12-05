@@ -5,7 +5,7 @@
 // your own key); this, its host half, says what it is and that it is on by
 // default, and keeps which reference each PDF of the workspace is (0215: Quote,
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
-import { WORKSPACE_BIBLIOGRAPHY, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, OUTSIDE_LINKS, WORKSPACE_BIBLIOGRAPHY, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { libraryAccess, NOT_HERE, referenceRoutes } from './references.js';
 import { noteLinks } from './links.js';
 import { libraryPart } from './person-part.js';
@@ -82,9 +82,6 @@ export const keyOfName = (path: string) => /^(.+)\.pdf$/i.exec(path.slice(path.l
 
 export const libraryFeature = defineFeature({
   id: 'library',
-  label: 'Library',
-  description: 'Your reference libraries (Zotero), browsed in the sidebar, to cite from; and quoting a PDF with its citation.',
-  onByDefault: true,
   // The person's libraries (0196, step 10: the core's service), and the bibliographies citing changes.
   // The person's libraries as their settings have them (0298): theirs, not a workspace's.
   person: libraryPart,
@@ -116,7 +113,7 @@ export const libraryFeature = defineFeature({
     // Documents linked to notes, kept in step while the host runs (0196, step 10: the core's until now).
     const links = noteLinks(ctx, access);
     return {
-      outsideLinks: links.outside,
+      contributes: [contribute(OUTSIDE_LINKS, links.outside)],
       close: () => links.stop(),
       routes: [
         // Searching, citing, browsing and notes, and documents linked to notes (0196, step 10: the core's until now).

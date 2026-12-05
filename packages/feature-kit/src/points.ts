@@ -35,6 +35,14 @@ export const POINTS = Object.freeze({
   'kuraa.tools': '1.0',
   'kuraa.code': '1.0',
   'kuraa.publications': '1.0',
+  // The core's own points (0417 §5): what the core asks of the features in use, contributed to as any point is.
+  'kuraa.compile-folder': '1.0',
+  'kuraa.new-document': '1.0',
+  'kuraa.send-back': '1.0',
+  'kuraa.draft-text': '1.0',
+  'kuraa.render-links': '1.0',
+  'kuraa.outside-links': '1.0',
+  'kuraa.folder-text': '1.0',
   // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
   'platform.spelling': '1.0',
   'platform.speech': '1.0',

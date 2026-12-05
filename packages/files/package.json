@@ -6,9 +6,9 @@
   "kuraa": {
     "id": "files",
     "label": "File tree",
-    "host": "./src/index.ts",
+    "description": "The workspace’s folders and files, to open, drag into folders, and right-click.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["files"]
     },
@@ -20,7 +20,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts",
     "./contract": "./src/contract.ts"

@@ -6,9 +6,6 @@ import { defineFeature } from '@kuraa/feature-kit/host';
 
 export const outlineFeature = defineFeature({
   id: 'outline',
-  label: 'Outline',
-  description: 'The document’s headings, to go to one (⌥⌘O).',
-  onByDefault: true,
 });
 
 // Its manifest's host module (0333): the feature, as a component from elsewhere gives one.

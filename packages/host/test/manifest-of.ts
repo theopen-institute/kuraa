@@ -4,7 +4,7 @@
 type Points = { [point: string]: string };
 
 /** The manifest of a component bringing these features, its points as given (each `major.minor`). */
-export function manifestOf(features: string | string[], points: { requires?: Points; uses?: Points; provides?: Points; may?: string[] } = {}) {
+export function manifestOf(features: string | string[], points: { requires?: Points; uses?: Points; provides?: Points; may?: string[]; onByDefault?: boolean } = {}) {
   const ids = typeof features === 'string' ? [features] : features;
   return {
     id: ids[0]!,
@@ -14,5 +14,7 @@ export function manifestOf(features: string | string[], points: { requires?: Poi
     ...(points.uses ? { uses: points.uses } : {}),
     ...(points.provides ? { provides: points.provides } : {}),
     ...(points.may ? { may: points.may } : {}),
+    // What people see of the feature is its manifest's (0417 §4): on by default, where the test's feature is.
+    ...(points.onByDefault !== undefined ? { onByDefault: points.onByDefault } : {}),
   };
 }

@@ -1,6 +1,11 @@
 # 0417 · Feature 5.0: the feature contract on the shell and its surfaces
 
-**Status: decided (2026-12-05), not yet built.** The owner, of its six questions and 0418's: *"Yes to all twelve."* Each step's merge says so here. This is the first build of
+**Status: decided (2026-12-05), not yet built.** The owner, of its six questions and 0418's: *"Yes to all twelve."* Each step's merge says so here.
+Step 1a (a feature's name, description and on-by-default in its manifest; a feature with a page half alone known by
+its manifest; the 11 name-only host halves gone) merged (0896bd93). Step 1b (the core's seven one-implementor hooks
+as its own points, `COMPILE_FOLDER` … `FOLDER_TEXT` in feature-kit, contributed from a session's `contributes` or the
+feature's, each named in the contributor's manifest; the session's hook members and `HostFeature.folderText` gone)
+built on worktree-host-hooks. This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its
 surfaces. 0418 says what is built and why. This record says the contract's members and the steps.
 
@@ -50,9 +55,9 @@ follows.
 
 **Most of the kind goes unused by any one feature.**
 
-- At least 13 host halves are only a name, a description and whether the feature is on by default: composition,
-  files, find, haptics, history, import-notion, import-obsidian, menu-bar, notifications, onetext, popup-menus,
-  sidebar and theme-editor.
+- 11 host halves are only a name, a description and whether the feature is on by default: composition, files, find,
+  haptics, history, menu-bar, notifications, onetext, popup-menus, sidebar and theme-editor. (The first count said
+  13, with the two importers, whose host halves contribute import plans.)
 - A page half uses two to five of about 25 places.
 - Even so, every page half is handed `FeatureClientContext`, which has 49 members. The navigation, layout, editor,
   panel, folder view, page and under-title contexts extend it with more, and some say the same thing twice:
@@ -268,7 +273,7 @@ answer:
 | Point | Today's hook | Filled by |
 |---|---|---|
 | `kuraa.compile-folder` 1.0 | `FeatureSession.compileFolder` | compile |
-| `kuraa.new-document` 1.0 | `newDocument` | links, sidebar, import-notion, import-obsidian (several: each adds its fields, in turn) |
+| `kuraa.new-document` 1.0 | `newDocument` | links (several may: each adds its fields, in turn) |
 | `kuraa.send-back` 1.0 | `sendBack` | annotations |
 | `kuraa.draft-text` 1.0 | `draftText` | templates |
 | `kuraa.render-links` 1.0 | `renderLinks` | links |
@@ -375,7 +380,7 @@ its job needs.
 | **Provider** | A contribution to one slot | popup menus, theme editor, compile, templates, search, library's citing |
 | **Background work** | A host part, with a page part only to show what it does | search's index, library, devices, links, annotations; the run components beside them |
 | **Device add-on** | `scope: device`, no host part | menu bar, popup menus, haptics, notifications |
-| **Extension** | Contributions to another component's point, and nothing else | import-notion, import-obsidian |
+| **Extension** | Contributions to another component's point, and little else | import-notion, import-obsidian (import's plans, in their host halves) |
 
 Most of Kuraa's larger features are several shapes at once. Comments are background work (keeping the comments),
 contributions to `editor.plugins` and `shown.places` (the marks), a surface beside the document (the list), and menu

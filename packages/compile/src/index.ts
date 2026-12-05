@@ -10,7 +10,7 @@
 //
 //   its routes   GET folders, files, contents; POST include, settings, heading, titles, target
 //   it writes    files named .kuraa-compile.yml (`names`), in their folders
-import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type FeatureRoute, type Json, type Person } from '@kuraa/feature-kit/host';
+import { COMPILE_FOLDER, contribute, defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type FeatureRoute, type Json, type Person } from '@kuraa/feature-kit/host';
 import { bookContents, compileFolder as compileFolderBook } from './compiling.js';
 import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, FORMATS, isBookDocument, isCoverImage, isTemplate, NUMBERINGS, readCompile, withIncluded, writeCompile, type CompileFormat, type FolderCompile, type Numbering } from './settings.js';
 
@@ -49,9 +49,6 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 export const compileFeature = defineFeature({
   id: 'compile',
-  label: 'Compile',
-  description: 'Any folder compiled into one book (Word, PDF, HTML or EPUB), its documents in the file tree’s order; any of them left out.',
-  onByDefault: true,
   names: [COMPILE_FILE],
   describe: ({ path, before, after }) => {
     const folder = compileFolder(path);
@@ -229,7 +226,7 @@ export const compileFeature = defineFeature({
     return {
       routes,
       // A folder's documents joined, for the core to render (0126).
-      compileFolder: (folder: string, request: Json, format: string) => compileFolderBook(ctx, folder, request, format),
+      contributes: [contribute(COMPILE_FOLDER, { compile: (folder: string, request: Json, format: string) => compileFolderBook(ctx, folder, request, format) })],
       close: () => stops.forEach((s) => s()),
     };
   },

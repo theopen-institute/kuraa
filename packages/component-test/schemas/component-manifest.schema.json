@@ -13,8 +13,17 @@
       "type": "string",
       "maxLength": 60
     },
+    "description": {
+      "description": "What the feature it brings does, in a sentence, for Settings (0417 §4).",
+      "type": "string",
+      "maxLength": 300
+    },
+    "onByDefault": {
+      "description": "Whether the feature it brings is on in a workspace whose .kuraa/features.json says nothing of it (0087): what the app is not the same without.",
+      "type": "boolean"
+    },
     "host": {
-      "description": "Its module for the host, relative to the package (./dist/host.js).",
+      "description": "Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.",
       "type": "string",
       "minLength": 1
     },

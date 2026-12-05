@@ -5,6 +5,9 @@
   "type": "module",
   "kuraa": {
     "id": "links",
+    "label": "Links",
+    "description": "Links between documents that never break: a link names a document by an id kept in its header, and shows its title as it is now, wherever the document is moved.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],
@@ -15,6 +18,9 @@
       "kuraa.feature": "4.22"
     },
     "uses": {
+      "kuraa.new-document": "1.0",
+      "kuraa.outside-links": "1.0",
+      "kuraa.render-links": "1.0",
       "kuraa.documents": "1.0",
       "platform.save": "1.0",
       "inspector.sections": "1.0",

@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "comments",
     "label": "Comments",
+    "description": "Comments and replies on passages and on documents, inline or in the margin: each person’s kept beside the document in a file of their own, never in it.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

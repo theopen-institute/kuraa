@@ -7,9 +7,9 @@
   "kuraa": {
     "id": "find",
     "label": "Find and replace",
-    "host": "./src/index.ts",
+    "description": "Find words in the open document, and replace them (⌘F).",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["find"]
     },
@@ -18,7 +18,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

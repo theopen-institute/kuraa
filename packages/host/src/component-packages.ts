@@ -429,6 +429,8 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
   }
   // Itself by its id: Settings and Remove know a component by it.
   claimNew(ids, mine, entry, 'component', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
+  // A feature with a page half alone (0417 §4): known by its manifest, its id claimed here, as a host half's is below.
+  if (!m.host) for (const id of m.brings?.features ?? []) claimNew(ids, mine, entry, 'feature', id);
   if (m.host) {
     const items = await hostModule(entry, found.dir, m.host, fresh);
     const publisher = publisherOf(m.id);

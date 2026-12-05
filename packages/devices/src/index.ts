@@ -31,7 +31,7 @@
 //   POST edit       { device, id, edits }: edits made here written to the document's pages (0252, steps 3 and 4): its
 //                   new version and the ids of the strokes and highlights added; refused while the person has not
 //                   allowed it
-import { companionFolder, defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
+import { companionFolder, contribute, defineFeature, OUTSIDE_LINKS, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { DEVICES_SERVICE, type DevicesService, type PageEdit, type SentComment } from '@kuraa/run-kit';
 import { SentMarks } from './marks.js';
 import { devicesPart } from './person-part.js';
@@ -110,9 +110,6 @@ function editsOf(v: unknown): PageEdit[] | null {
 
 export const devicesFeature = defineFeature({
   id: 'devices',
-  label: 'Devices',
-  description: 'Your paired devices (a reMarkable), in the sidebar: what was sent there and the marks made on it, notebooks to bring in, and its whole library to browse.',
-  onByDefault: true,
   // The person's devices (0196, step 10: the core's service), and the documents linked to their notebooks; a linked
   // notebook's document and drawings made again as it changes. Their reference libraries, for their PDFs linked to a
   // library's (0251), in the part that is theirs (0298).
@@ -180,7 +177,7 @@ export const devicesFeature = defineFeature({
     };
 
     return {
-      outsideLinks: books.outside,
+      contributes: [contribute(OUTSIDE_LINKS, books.outside)],
       close: () => {
         books.stop();
         for (const stop of listening.values()) stop();

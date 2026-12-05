@@ -9,7 +9,7 @@
 // (./kinds): their files, routes and search properties are theirs; the files of annotations, and the room, the base's.
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
-import { OWN_NAME, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, OWN_NAME, SEND_BACK, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
 import { HOST_KINDS } from './kinds.js';
 
@@ -32,8 +32,6 @@ const sourceOf = (path: string) => `../${path.slice(path.lastIndexOf('/') + 1)}`
 
 export const annotationsFeature = defineFeature({
   id: 'annotations',
-  label: 'Annotations',
-  description: 'Annotations on documents, each person’s kept beside the document in a file of their own, never in it: what Comments and Coding are built on.',
   types: [pageType],
   companions: [SUFFIX],
   room: {
@@ -96,7 +94,7 @@ export const annotationsFeature = defineFeature({
     };
     return {
       // A person's annotations on an import, sent back to the document it is from (0415, step 3).
-      sendBack: (o) => sentBack(o),
+      contributes: [contribute(SEND_BACK, { send: (o) => sentBack(o) })],
       routes: [
         {
           // Your annotations on a file shown as it is (0202: a PDF), which has no room: one added or changed (`put`, by

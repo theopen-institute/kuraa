@@ -15,7 +15,7 @@
 //                POST default {folder, template|null}   the template a folder's new documents begin with ('' the top level), or none
 //                POST save {path}                       a document copied into a templates folder (one made if none)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
-import { defineFeature, orderFileOf, parseOrder, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, DRAFT_TEXT, orderFileOf, parseOrder, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
 import { inOrder } from '@kuraa/files/contract';
 import { pathForTitle } from '@kuraa/kernel';
 import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
@@ -108,9 +108,6 @@ export async function templatesIn(ctx: FeatureContext, folders: readonly string[
 
 export const templatesFeature = defineFeature({
   id: 'templates',
-  label: S.label,
-  description: S.description,
-  onByDefault: true,
   names: [TEMPLATES_FILE],
   open(ctx) {
     // Its client halves know which folders are templates folders: told again when files change.
@@ -262,7 +259,7 @@ export const templatesFeature = defineFeature({
           }),
         },
       ],
-      draftText,
+      contributes: [contribute(DRAFT_TEXT, { text: draftText })],
       close: () => stops.forEach((s) => s()),
     };
   },

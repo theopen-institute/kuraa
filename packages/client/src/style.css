@@ -368,16 +368,18 @@ html.keyboard .format-bar { padding-bottom: 0; }
    system's fonts for Arabic or Indic scripts may need theirs to join letters rightly. */
 .prose { font: var(--doc-size)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
 /* A document's language (0274, step 3), the editor's lang: words hyphenated in it, a long word broken only well inside
-   it (six letters at least, three each side), never in headings or code; paragraphs' lines evened, a heading's lines
-   balanced, where the engine can; a space's width between Chinese or Japanese and Latin letters or digits; Japanese
-   broken between phrases. Where its language is not known (lang=""), nothing is hyphenated. */
+   it (six letters at least, three each side), never in headings or code; a space's width between Chinese or Japanese
+   and Latin letters or digits; Japanese broken between phrases. Where its language is not known (lang=""), nothing is
+   hyphenated. */
 .prose { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 6 3 3; text-autospace: normal; }
 /* A space where a line breaks hangs past its end, as set text has it, not carried to the next line's start, which
    ProseMirror's break-spaces does wherever a line fills the column exactly: often in a monospaced face (0274). */
 .prose { white-space: pre-wrap; }
-.prose p, .prose li { text-wrap: pretty; }
+/* Lines broken one at a time, each as full as it goes (0420): a line once broken stays as it is while the lines after
+   it fill. Not text-wrap: pretty or balance, which even a paragraph's lines and so moved words back up to the line
+   above while one typed (WebKit evens the whole paragraph). */
+.prose, .prose p, .prose li, .prose h1, .prose h2, .prose h3, .prose h4 { text-wrap: wrap; }
 .prose h1, .prose h2, .prose h3, .prose h4, .prose code, .prose pre { hyphens: manual; -webkit-hyphens: manual; }
-.prose h1, .prose h2, .prose h3, .prose h4 { text-wrap: balance; }
 .prose:lang(ja) { word-break: auto-phrase; }
 /* Fine detail (0274, step 5). Old-style figures in running text, which sit among lowercase letters as they do (Plex's
    onum; the theme's face's where it has them); lining in headings, tables and code, and in tables one width each, so

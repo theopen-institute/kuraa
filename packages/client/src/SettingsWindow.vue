@@ -3,6 +3,8 @@
 // applies to and where it is kept:
 //
 // - You (SettingsYou): yours alone, in this browser.
+// - This device (SettingsDevice, 0417 §10): the features switched on for this
+//   device, and their settings for it, kept on it.
 // - Document (SettingsDocument): the open document's, in its file.
 // - Workspace (SettingsWorkspace): the open workspace's, in the workspace.
 // - Host (SettingsHost): the host's, for everyone using it.
@@ -14,7 +16,7 @@
 // Each place that opens it opens it at one (`section`); the list on the left
 // goes to the others. Each section says first who it applies to. A section that
 // does not apply now (no document open, say) says why, and stays in the list,
-// so the window is always the same six. All four stay as they are while
+// so the window is always the same seven. All four stay as they are while
 // another is shown, so going between them loses nothing.
 //
 // Nothing changed here is lost by closing it (Done, Escape, a click outside, all
@@ -36,13 +38,14 @@ import HelpTip from './HelpTip.vue';
 import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable, type ComponentsTier } from './SettingsComponents.vue';
+import SettingsDevice from './SettingsDevice.vue';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa/feature-kit/client';
-import type { ActiveFeature, FeatureRelations } from './features.js';
+import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { DeviceOverrides } from './you.js';
 import type { YourWorkspace } from './hubApi.js';
 
@@ -84,6 +87,15 @@ const props = defineProps<{
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations?: Map<string, FeatureRelations>;
   hiddenFeatures?: string[];
+  /**
+   * The features for you and for this device (0417 §10), as they stand now (with a workspace open or none); which are
+   * switched on or off; whether this device's hub keeps its choices; and switching one.
+   */
+  scopedFeatures?: FeatureStatus[];
+  featureChoices?: FeatureChoices;
+  deviceKeptByHub?: boolean;
+  setPersonFeature?: (id: string, on: boolean) => void;
+  setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
 }>();
@@ -117,11 +129,15 @@ const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit(
 const available = ref<ComponentsAvailable | null>(null);
 /** The tab Components shows (0201, step 1b): components from elsewhere beneath it only in Host's. */
 const componentsTier = ref<ComponentsTier>('host');
+/** This device's features (0417 §10), and how many are on. */
+const deviceFeatures = computed(() => (props.scopedFeatures ?? []).filter((x) => x.scope === 'device'));
+const devicesOn = computed(() => deviceFeatures.value.filter((x) => chosenOn(x, props.featureChoices ?? { person: {}, device: {} })).length);
 /** What each section is called in the list, with what it is about now beneath. */
 const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   id,
   label: S.sections[id],
   about: id === 'you' ? props.settings.name
+    : id === 'device' ? (deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : '')
     : id === 'document' ? props.docName ?? S.sections.noDocumentOpen
     : id === 'workspace' ? props.workspace?.name ?? ''
     : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : S.sections.elsewhere)
@@ -136,6 +152,7 @@ const heading = computed((): { title: string; scope: string; help?: string } => 
   switch (section.value) {
     // Where your settings follow you (0205), they apply on every device of yours, but for your theme (0241).
     case 'you': return props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
+    case 'device': return { title: S.sections.device, scope: S.sections.deviceScope, help: S.sections.deviceHelp };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
     case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
@@ -233,6 +250,15 @@ function onEscape() {
             @save-settings="(s) => emit('saveSettings', s)"
             @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
+          <SettingsDevice
+            v-show="section === 'device'"
+            :features="deviceFeatures"
+            :feature-parts="featureParts ?? []"
+            :feature-relations="featureRelations ?? new Map()"
+            :choices="featureChoices ?? { person: {}, device: {} }"
+            :kept-by-hub="deviceKeptByHub ?? false"
+            :set-feature="setDeviceFeature ?? (async () => undefined)"
+          />
           <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" />
           <SettingsWorkspace
             v-show="section === 'workspace'"
@@ -266,6 +292,9 @@ function onEscape() {
             :feature-parts="featureParts ?? []"
             :feature-relations="featureRelations ?? new Map()"
             :hidden-features="hiddenFeatures ?? []"
+            :scoped-features="scopedFeatures ?? []"
+            :feature-choices="featureChoices ?? { person: {}, device: {} }"
+            :set-person-feature="setPersonFeature ?? (() => undefined)"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"
             :editors-off="editorsOff"

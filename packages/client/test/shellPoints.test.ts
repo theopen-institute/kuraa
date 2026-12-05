@@ -3,7 +3,7 @@
 // context once), and feature 4's members read as contributions to the same points.
 import { describe, expect, it, vi } from 'vitest';
 import { contribute, contributeOpened, defineClientFeature, extensionPoint, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, type ClientFeature, type FeatureClientContext, type FeaturePoints, type FeatureStatus, type ShellMenus } from '@kuraa/feature-kit/client';
-import { providersFor, settingsOf, shellOf, shellRefusals, tabsOf, themeEditorOf } from '../src/shellPoints.js';
+import { providersFor, settingsOf, shellOf, shellRefusals, tabsOf } from '../src/shellPoints.js';
 import type { ActiveFeature } from '../src/features.js';
 
 const points = (requires: { [point: string]: string } = {}): FeaturePoints => ({ requires, uses: {}, provides: {}, may: [] });
@@ -74,8 +74,8 @@ describe('the shell’s points', () => {
     search!.given.search.mount(el, { query: () => 'words', onQuery: () => () => undefined, focus: () => undefined, onDown: () => () => undefined });
     expect(ran.pop()).toBe('words');
     expect(providersFor([f], 'folderText')[0]!.given.folderText('ch', ['a.md', 'index.md'])).toBe('index.md');
-    // A theme editor is offered where its feature is loaded, in use or not.
-    expect(themeEditorOf(feature)?.label).toBe('Theme');
+    // A theme editor is a provider's, as the others are.
+    expect(providersFor([f], 'themeEditor')[0]!.given.themeEditor.label).toBe('Theme');
   });
 
   it('fill a slot from the first feature in use that provides it', () => {

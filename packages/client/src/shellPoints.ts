@@ -6,10 +6,11 @@
 // a point, or not named by its manifest, is refused, said in the console and in Settings › Components.
 //
 // The providers are slots (§7): one contribution at a time, the first feature in use that provides it, until Settings
-// chooses (step 5). Where the core asks each in turn until one answers (a link, a menu drawn, a folder's text), it
-// still does.
-import { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, pointKey, type ClientFeature, type Contribution, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders, type ThemeEditorPanel } from '@kuraa/feature-kit/client';
-import { feature4Shell, feature4Static } from './feature4Shell.js';
+// chooses (step 5b). Where the core asks each in turn until one answers (a link, a menu drawn, a folder's text), it
+// still does. A theme editor is read from the features in use as any provider is: the theme editor is a person's
+// feature (0417 §10), in use wherever it is on for you, with a workspace open or none.
+import { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, pointKey, type ClientFeature, type Contribution, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa/feature-kit/client';
+import { feature4Shell } from './feature4Shell.js';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
 
@@ -110,16 +111,3 @@ export function tabsOf(inUse: readonly ActiveFeature[]): { folders: { active: Ac
   return { folders, pages };
 }
 
-/**
- * A loaded page half's theme editor (0212), in use or not (Settings › You, with a workspace open or none): one it
- * contributes as it is (not made from a context, as it may be in use nowhere), or its feature 4 member. Its manifest
- * is not asked, as none may have been said where no workspace is open.
- */
-export function themeEditorOf(feature: ClientFeature): ThemeEditorPanel | null {
-  const given = [...ownTo(feature, SHELL_PROVIDERS).filter((c) => c.point.version === SHELL_PROVIDERS.version && !c.opened), ...feature4Static(feature)];
-  for (const c of given) {
-    const editor = (c.contribution as ShellProviders | undefined)?.themeEditor;
-    if (editor) return editor;
-  }
-  return null;
-}

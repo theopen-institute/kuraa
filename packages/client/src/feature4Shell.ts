@@ -7,10 +7,7 @@
 // one place it reads these members, and it goes when the last page half is moved.
 import { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, contribute, type ClientFeature, type Contribution, type FeatureClientContext, type ShellMenus, type ShellProviders } from '@kuraa/feature-kit/client';
 
-/**
- * What of a feature's page half needs no context to be read (a theme editor, given the themes' own): offered where its
- * feature is loaded, in use or not (Settings › You › Theme, with no workspace open).
- */
+/** What of a feature's page half needs no context to be read (a theme editor, given the themes' own). */
 export function feature4Static(feature: ClientFeature): Contribution[] {
   return feature.themeEditor ? [contribute(SHELL_PROVIDERS, { themeEditor: feature.themeEditor })] : [];
 }

@@ -1,7 +1,7 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
 import type { Acknowledgment } from '@kuraa/kernel';
-import type { SaveChoices } from '@kuraa/feature-kit';
+import type { FeatureStatus, SaveChoices } from '@kuraa/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
 import { ApiError, HostApi } from './hostApi.js';
 
@@ -108,7 +108,7 @@ export interface SettingsView {
   environments: { id: string; label: string; available: boolean; message: string }[];
   formats: { id: string; label: string }[];
   /** The features the host has loaded (0082). */
-  features: { id: string; label: string; description: string }[];
+  features: { id: string; label: string; description: string; scope?: 'person' | 'device' }[];
   /** New workspaces can be added (where they go is a setting). */
   canAdd: boolean;
   /** Components from packages (0196, step 8), loaded or not, as each says it is. */
@@ -332,6 +332,32 @@ export class HubApi extends HostApi {
   /** Change what this device saves (0389): kept at once. */
   setSaveChoices(choices: Partial<SaveChoices>) {
     return this.json<SaveChoices>('/hub/api/saving', { method: 'PUT', body: JSON.stringify(choices) });
+  }
+
+  /**
+   * How the features for you and for this device stand with no workspace open (0417 §10); null where the hub does not
+   * say (an older one).
+   */
+  async scopedFeatures(): Promise<FeatureStatus[] | null> {
+    try {
+      return (await this.json<{ features: FeatureStatus[] }>('/hub/api/features')).features;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** This device's features as switched here (0417 §10), by id; null where the hub keeps no settings or the page is not its owner's. */
+  async deviceFeatures(): Promise<Record<string, boolean> | null> {
+    try {
+      return (await this.json<{ features: Record<string, boolean> }>('/hub/api/device-features')).features;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Switch one of this device's features on or off (0417 §10): kept at once; the choices as they are then. */
+  async setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
+    return (await this.json<{ features: Record<string, boolean> }>('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id, on }) })).features;
   }
 
   /** The people kept on this device (0402); null where it keeps one person alone, or the page is not its owner's. */

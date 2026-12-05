@@ -156,7 +156,7 @@ const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
 .ink-bar button, .ink-bar select { font-size: var(--fs-12); }
 .ink-modes { display: inline-flex; gap: var(--sp-2); }
 .ink-mode { display: inline-flex; align-items: center; justify-content: center; padding: var(--sp-4) var(--sp-6); }
-.ink-bar button[aria-pressed='true'] { background: var(--accent-soft, var(--hover)); border-color: var(--accent); }
+.ink-bar button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
 .ink-colour { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--border); }
 .ink-width { display: block; flex: none; width: 16px; background: currentColor; border-radius: var(--r-2); }
 .ink-said { min-width: 0; }

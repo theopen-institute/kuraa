@@ -557,8 +557,8 @@ export interface Renderer {
   prefersEngine?(req: RenderRequest): Promise<string | null>;
   /**
    * The formats it puts a document's comments into, as their own (`RenderRequest.comments`): ['docx']. To a renderer
-   * without, the host gives none; where it renders Pandoc's Markdown to Word, the host puts them into a copy of the
-   * text as pandoc's markup for Word's comments, as it did before 1.7. @since 1.7
+   * without, the host gives none, and they are left out of what it makes: putting them in is the renderer's (0311:
+   * render-pandoc's and engine-r's each do it for Word). @since 1.7
    */
   takesComments?: RenderFormat[];
   render(ctx: RendererContext, req: RenderRequest): Promise<RenderResult>;

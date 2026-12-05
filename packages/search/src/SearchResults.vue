@@ -353,7 +353,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-suggest button:hover, .search-suggest button:focus-visible { background: var(--selected); }
 .search-suggest-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A key as it is typed (`status:`); a value as written. */
-.search-suggest-key { font-family: var(--font-mono, ui-monospace, monospace); }
+.search-suggest-key { font-family: var(--mono); }
 .search-narrow { border-bottom: 0; overflow: auto; }
 .search-matches { list-style: none; margin: 0; padding: 0; }
 .search-matches button { display: flex; gap: var(--sp-8); width: 100%; text-align: left; border: 0; border-radius: var(--r-5); padding: var(--sp-3) var(--sp-6); background: none; font-size: var(--fs-12); }

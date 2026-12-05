@@ -15,6 +15,7 @@
     "exports": {
       ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
       "./FileIcon.vue": { "types": "./dist/FileIcon.vue.d.ts", "import": "./dist/FileIcon.js" },
+      "./FieldInput.vue": { "types": "./dist/FieldInput.vue.d.ts", "import": "./dist/FieldInput.js" },
       "./style.css": "./dist/style.css"
     }
   },

@@ -50,4 +50,11 @@ describe('text added at the end (0391)', () => {
     expect((await append({ path: '../outside.md', text: 'x' })).status).toBe(400);
     expect((await append({ path: 'Inbox.md', text: '' })).status).toBe(400);
   });
+
+  it('adds only to a document: never into a PDF’s or an image’s bytes', async () => {
+    writeFileSync(join(dir, 'paper.pdf'), '%PDF-1.7\n');
+    expect((await append({ path: 'paper.pdf', text: 'Milk' })).status).toBe(415);
+    expect(readFileSync(join(dir, 'paper.pdf'), 'utf8')).toBe('%PDF-1.7\n');
+    expect((await append({ path: 'photo.png', text: 'Milk' })).status).toBe(415);
+  });
 });

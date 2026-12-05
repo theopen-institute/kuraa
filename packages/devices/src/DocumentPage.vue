@@ -471,7 +471,7 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 .device-doc-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .device-doc-title { font-weight: 600; }
 .device-doc-warn { color: var(--warn, #b45309); }
-.device-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--sunken, #e9e7e3); padding: 0 var(--sp-16) var(--sp-24); }
+.device-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--panel); padding: 0 var(--sp-16) var(--sp-24); }
 /* The header and the ink bar stick together, above the pages (PageInk is positioned, so it would
    otherwise paint over them), at whatever height the page's scale gives them. */
 .device-notebook-top { position: sticky; top: 0; z-index: 2; margin: 0 calc(-1 * var(--sp-16)) var(--sp-16); background: var(--bg); }

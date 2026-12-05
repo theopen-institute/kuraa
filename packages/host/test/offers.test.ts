@@ -8,6 +8,8 @@ import { readOffers, rendersTo, runs, sameOffers } from '../src/peers/offers.js'
 import { HintsStore } from '../src/peers/hints.js';
 import { ago, chunkHolding, offersHere, whoCould } from '../src/offers.js';
 import type { Runner } from '../src/runner.js';
+import { rmarkdown } from '@kuraa/format-rmarkdown';
+import { pandocMarkdown } from '@kuraa/format-pandoc';
 
 const KEY = 'ab'.repeat(32);
 const runsR = { work: 'run', engines: [{ id: 'r', label: 'R', handles: ['R'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'own' };
@@ -118,23 +120,28 @@ describe('code a document holds', () => {
   ].join('\n');
 
   it('is a whole chunk of the language, its header given back', () => {
-    expect(chunkHolding(doc, 'r', 'x <- 41\nx + 1', false)).toBe('r count, echo = FALSE');
-    expect(chunkHolding(doc, 'R', 'x <- 41\nx + 1\n', false)).toBe('r count, echo = FALSE');
-    expect(chunkHolding(doc.replace(/\n/g, '\r\n'), 'r', 'x <- 41\nx + 1', false)).toBe('r count, echo = FALSE');
+    expect(chunkHolding(rmarkdown, doc, 'r', 'x <- 41\nx + 1', false)).toBe('r count, echo = FALSE');
+    expect(chunkHolding(rmarkdown, doc, 'R', 'x <- 41\nx + 1\n', false)).toBe('r count, echo = FALSE');
+    expect(chunkHolding(rmarkdown, doc.replace(/\n/g, '\r\n'), 'r', 'x <- 41\nx + 1', false)).toBe('r count, echo = FALSE');
     // A longer fence closed only by one as long: what is inside a shorter one is the chunk's.
-    expect(chunkHolding(doc, 'python', 'print(1)\n```\nstill python', false)).toBe('python');
+    expect(chunkHolding(rmarkdown, doc, 'python', 'print(1)\n```\nstill python', false)).toBe('python');
   });
 
   it('is a line or selection within one, where run in part', () => {
-    expect(chunkHolding(doc, 'r', 'x + 1', true)).toBe('r count, echo = FALSE');
-    expect(chunkHolding(doc, 'r', 'x + 1', false)).toBeNull();
-    expect(chunkHolding(doc, 'r', '  ', true)).toBeNull();
+    expect(chunkHolding(rmarkdown, doc, 'r', 'x + 1', true)).toBe('r count, echo = FALSE');
+    expect(chunkHolding(rmarkdown, doc, 'r', 'x + 1', false)).toBeNull();
+    expect(chunkHolding(rmarkdown, doc, 'r', '  ', true)).toBeNull();
   });
 
   it('is never code the document lacks, of another language, or outside a chunk', () => {
-    expect(chunkHolding(doc, 'r', 'unlink("~", recursive = TRUE)', false)).toBeNull();
-    expect(chunkHolding(doc, 'python', 'x <- 41\nx + 1', false)).toBeNull();
-    expect(chunkHolding(doc, 'r', 'not a chunk', false)).toBeNull();
-    expect(chunkHolding(doc, 'r', '# Counts', true)).toBeNull();
+    expect(chunkHolding(rmarkdown, doc, 'r', 'unlink("~", recursive = TRUE)', false)).toBeNull();
+    expect(chunkHolding(rmarkdown, doc, 'python', 'x <- 41\nx + 1', false)).toBeNull();
+    expect(chunkHolding(rmarkdown, doc, 'r', 'not a chunk', false)).toBeNull();
+    expect(chunkHolding(rmarkdown, doc, 'r', '# Counts', true)).toBeNull();
+  });
+
+  it('is as the document’s type reads it: one with no runnable blocks holds none', () => {
+    expect(chunkHolding(pandocMarkdown, doc, 'r', 'x <- 41\nx + 1', false)).toBeNull();
+    expect(chunkHolding(pandocMarkdown, doc, 'r', 'not a chunk', false)).toBeNull();
   });
 });

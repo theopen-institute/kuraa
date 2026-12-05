@@ -855,7 +855,7 @@ const CODING_CSS = `
 .kuraa-codemenu-item { all: unset; cursor: pointer; padding: 4px 6px; border-radius: 4px; }
 .kuraa-codemenu-item:first-of-type { margin-top: 4px; }
 .kuraa-codemenu-item:hover, .kuraa-codemenu-item:focus-visible { background: var(--accent-soft, #eee); }
-.kuraa-codemenu-item.danger { color: var(--danger, #b42318); }
+.kuraa-codemenu-item.danger { color: var(--warn); }
 .kuraa-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: baseline; flex: none; }
 .kuraa-code { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--border, #ddd); }
 .kuraa-code-head { display: flex; align-items: center; gap: 6px; }

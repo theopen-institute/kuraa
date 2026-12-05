@@ -140,7 +140,7 @@ function chooseSpeed(e: Event) {
   cursor: pointer;
 }
 .ra-button:hover {
-  background: var(--hover, rgba(127, 127, 127, 0.15));
+  background: var(--selected);
   color: var(--text, inherit);
 }
 .ra-play {

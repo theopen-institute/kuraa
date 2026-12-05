@@ -32,5 +32,8 @@
     "@kuraa/feature-ui": "workspace:*",
     "fuzzysort": "^4.0.2",
     "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@kuraa/component-test": "workspace:*"
   }
 }

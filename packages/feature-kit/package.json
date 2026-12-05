@@ -11,10 +11,12 @@
     "./storage": "./src/storage.ts",
     "./theme": "./src/theme.ts",
     "./language": "./src/language.ts",
-    "./platform": "./src/platform.ts"
+    "./platform": "./src/platform.ts",
+    "./shared-modules.json": "./shared-modules.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "shared-modules.json"
   ],
   "publishConfig": {
     "access": "public",
@@ -46,7 +48,8 @@
       "./platform": {
         "types": "./dist/platform.d.ts",
         "import": "./dist/platform.js"
-      }
+      },
+      "./shared-modules.json": "./shared-modules.json"
     }
   },
   "scripts": {

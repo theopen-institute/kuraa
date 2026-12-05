@@ -10,6 +10,8 @@
 //
 //   { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
 
+import { POINTS, versionParts } from './points.js';
+
 /**
  * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
  * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
@@ -18,8 +20,8 @@
  * make in the rich view. 1.6 (0274, step 8): `fontFiles` TrueType or OpenType too (`.ttf`, `.otf`), as a browser loads
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  */
-export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 6;
+export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
+export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
 
 /**
  * Whether a document's Markdown marks (`**`, `*`, `[…](…)`, `#`…) are shown around what they make in the rich view
@@ -359,8 +361,8 @@ export function withFontFiles(list: string, files: FontFile[] | undefined): stri
 // in CSS can be made safe: added only by the host's owner, and shown only to those who choose it.
 
 /** The style contract's version: a manifest's `"contracts": { "style": "1.0" }`. What a style may rely on is the page's tokens alone (`var(--accent)`). */
-export const STYLE_API_VERSION = 1;
-export const STYLE_API_MINOR = 0;
+export const STYLE_API_VERSION = versionParts(POINTS['kuraa.style']).major;
+export const STYLE_API_MINOR = versionParts(POINTS['kuraa.style']).minor;
 
 /** The largest style a host takes, in bytes. */
 export const STYLE_LIMIT = 512_000;

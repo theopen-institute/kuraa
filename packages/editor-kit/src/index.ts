@@ -10,6 +10,7 @@
 // The client keeps only what is generic: the editor shell, code blocks and
 // running chunks, plain chips, the source-file layout, where clicks go.
 import type { FormatType } from '@kuraa/kernel';
+import { POINTS, versionParts } from './points.js';
 import type { Schema } from 'prosemirror-model';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView, NodeViewConstructor } from 'prosemirror-view';
@@ -550,7 +551,7 @@ export interface PassageMark {
  * installs what it needs. Members marked `@since 1.n` and `2.n` are all there in 3.0; what is added now says
  * `@since 3.n`.
  */
-export const FORMAT_API_VERSION = 3;
+export const FORMAT_API_VERSION = versionParts(POINTS['kuraa.format']).major;
 /**
  * The format contract's minor version (FORMAT_API_VERSION is its major). 3.0 (0331): what 2.4 had, but the drawing
  * checker. Before it, 2.1: a shown type's `glyphs` (0251); 2.2: a view's places' `speech()` and `onPoint` (0254); 2.3:
@@ -558,7 +559,7 @@ export const FORMAT_API_VERSION = 3;
  * bar's buttons (0315: `bar`). 3.1: the core's line under the title, `EditorContext.underTitle` (0375). 3.2: the bar's
  * buttons' keys and a list to choose from (0396: `FormatBarItem.keys`, `choices`), for the bar over the text.
  */
-export const FORMAT_API_MINOR = 2;
+export const FORMAT_API_MINOR = versionParts(POINTS['kuraa.format']).minor;
 
 /** A format, as a component gives it. */
 export interface Format {
@@ -594,4 +595,6 @@ export type {
 } from '@kuraa/kernel';
 
 // Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
+/** The points this kit describes, each at its version (0403): `kuraa.format`, `kuraa.block`. */
+export { POINTS, versionParts, type PointVersion } from './points.js';
 export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer, type BlockDrawing, type BlockRenderer, type BlockRenderOptions } from './blocks.js';

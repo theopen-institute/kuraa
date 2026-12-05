@@ -1,5 +1,5 @@
 // Node's resolve hook for what the host shares with components' host halves (docs/decisions/0196-components-from-
-// elsewhere.md, step 6): each shared module (shared-modules.json), imported by its name from anywhere, is the host's
+// elsewhere.md, step 6): each shared module (feature-kit's shared-modules.json), imported by its name from anywhere, is the host's
 // own copy, at the address it was registered with. So a component built elsewhere, which leaves the contracts and
 // ProseMirror out, is given the host's, as the page gives a client half the page's (its import map).
 //

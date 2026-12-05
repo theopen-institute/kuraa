@@ -1,21 +1,71 @@
-// What the host shares with components' host halves (0196, step 6; shared-modules.json) is every module of the
-// contracts a host half may import: one left out works from source (the host resolves it through the workspace) and
-// fails in a shipped app, whose host half has no copy of its own (its build leaves `@kuraa/*` out).
+// The table of what the host and the page share with components (packages/feature-kit/shared-modules.json, 0403 step
+// 1) against what it stands for. A module of the contracts left out of the host's side works from source (the host
+// resolves it through the workspace) and fails in a shipped app, whose host half has no copy of its own; a range
+// apart from the app's own dependency says a version the app does not give; a list made from the table and not
+// remade says what the table no longer does.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import table from '@kuraa/feature-kit/shared-modules.json' with { type: 'json' };
 import { HOST_SHARED } from '../src/host-shared.js';
 
-const ROOT = new URL('../../../', import.meta.url);
-/** The page's alone: a host half never imports them. */
-const PAGE_ONLY = ['@kuraa/feature-kit/client'];
+type Module = { name: string; host?: boolean; page?: boolean; range?: string; published?: boolean };
+const MODULES = (table as { modules: Module[] }).modules;
+const ROOT = join(import.meta.dirname, '../../..');
+type Package = { dependencies?: Record<string, string>; publishConfig?: { exports?: Record<string, unknown> } };
+const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8')) as Package;
 
-describe('the modules the host shares', () => {
-  it('are every published module of the contracts a host half may import', () => {
-    const published: string[] = [];
-    for (const kit of ['feature-kit', 'run-kit', 'editor-kit', 'text-type']) {
-      const pkg = JSON.parse(readFileSync(new URL(`packages/${kit}/package.json`, ROOT), 'utf8')) as { name: string; publishConfig?: { exports?: Record<string, unknown> } };
-      for (const sub of Object.keys(pkg.publishConfig?.exports ?? { '.': null })) published.push(sub === '.' ? pkg.name : `${pkg.name}/${sub.slice(2)}`);
+const { kits, sourceOf } = (await import(join(ROOT, 'scripts/shared-table.mjs'))) as {
+  kits: () => Map<string, string[]>;
+  sourceOf: (name: string) => string | null;
+};
+const { drift } = (await import(join(ROOT, 'scripts/shared-lists.mjs'))) as { drift: () => string[] };
+
+/** A kit's module as the table names it, from its package's subpath: '.' → the package, './host' → '@kuraa/feature-kit/host'. */
+const nameOf = (pkg: string, sub: string) => (sub === '.' ? pkg : `${pkg}/${sub.slice(2)}`);
+/** What a kit publishes that is no module: its look's styles, the table itself. */
+const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
+/** The page's alone: a host half never imports them. */
+const PAGE_ONLY = new Set(['@kuraa/feature-kit/client']);
+
+describe('the table of what is shared', () => {
+  it("names each kit's published modules, and no other", () => {
+    for (const [pkg, entries] of kits()) {
+      const exports = json(`packages/${pkg.replace('@kuraa/', '')}/package.json`).publishConfig?.exports ?? { '.': null };
+      const published = Object.keys(exports).filter((s) => !NOT_MODULES.has(s)).map((s) => nameOf(pkg, s));
+      expect(entries.map((e) => (e === 'index' ? pkg : `${pkg}/${e}`)).sort(), pkg).toEqual(published.sort());
     }
-    expect(published.filter((m) => !PAGE_ONLY.includes(m) && !HOST_SHARED.includes(m))).toEqual([]);
+  });
+
+  it('shares with the host every module of the contracts a host half may import', () => {
+    const kitsModules = [...kits()].flatMap(([pkg, entries]) => (pkg === '@kuraa/feature-ui' ? [] : entries.map((e) => (e === 'index' ? pkg : `${pkg}/${e}`))));
+    expect(kitsModules.filter((m) => !PAGE_ONLY.has(m) && !HOST_SHARED.includes(m))).toEqual([]);
+    expect(HOST_SHARED.filter((m) => PAGE_ONLY.has(m))).toEqual([]);
+  });
+
+  it('gives each module of Kuraa’s its source file', () => {
+    for (const m of MODULES) if (m.name.startsWith('@kuraa/')) expect(() => sourceOf(m.name), m.name).not.toThrow();
+  });
+
+  it('says each module from elsewhere at the range the app depends on it by', () => {
+    const deps = ['packages/client', 'packages/session', 'packages/host'].map((p) => ({ ...json(`${p}/package.json`).dependencies } as Record<string, string>));
+    for (const m of MODULES) {
+      if (m.name.startsWith('@kuraa/')) continue;
+      expect(m.range, m.name).toBeTruthy();
+      const at = deps.find((d) => d[m.name]);
+      expect(at?.[m.name], m.name).toBe(m.range);
+    }
+  });
+
+  it('is what the lists made from it say (typedoc.json, build:contracts)', () => {
+    expect(drift()).toEqual([]);
+  });
+
+  it('carries every package component-test asks a contract’s version of', () => {
+    const text = readFileSync(join(ROOT, 'packages/component-test/src/index.ts'), 'utf8');
+    const block = /const CONTRACT_PACKAGES[^=]*=\s*\{([^}]*)\}/.exec(text)?.[1] ?? '';
+    const named = [...block.matchAll(/'(@kuraa\/[^']+)'/g)].map((m) => m[1]!);
+    expect(named.length).toBeGreaterThan(0);
+    for (const n of named) expect(kits().has(n), n).toBe(true);
   });
 });

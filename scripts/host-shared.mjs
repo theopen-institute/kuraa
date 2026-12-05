@@ -2,7 +2,7 @@
 // elsewhere.md, step 6), for the desktop app's build (apps/tauri/scripts/stage.mjs) and the server's
 // (scripts/build-server.mjs):
 //
-//   shared/<module>.mjs   each module the host shares (packages/host/src/shared-modules.json), its own file, the
+//   shared/<module>.mjs   each module the host shares (packages/feature-kit/shared-modules.json, 0403), its own file, the
 //                         others left out of it, so that each is in one file only
 //   shared-hook.mjs       Node's resolve hook that gives each by its name (packages/host/src/shared-hook.mjs)
 //   <entry>.mjs           the entry: the hook registered, then the bundle, which leaves them out too (HOST_SHARED
@@ -11,8 +11,9 @@
 // And libgit2's thread (0266): kuraa-git-worker.mjs, beside the bundle, which the entry names (KURAA_GIT_WORKER); the
 // module itself in native/<platform>/ (packages/git-native/build/carry.mjs).
 import { build } from 'esbuild';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { HOST_SHARED, sourceOf } from './shared-table.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const HOST = join(ROOT, 'packages/host');
@@ -27,8 +28,8 @@ export const NODE_BANNER = [
   'const __dirname = __kuraaDir(__filename);',
 ].join('\n');
 
-/** The modules shared, by name. */
-export const HOST_SHARED = JSON.parse(readFileSync(join(HOST, 'src/shared-modules.json'), 'utf8')).modules;
+/** The modules shared with host halves, by name (the table: scripts/shared-table.mjs). */
+export { HOST_SHARED };
 
 /**
  * The shared modules left out of a host's bundle, each by its exact name: an esbuild plugin, in place of `external`,
@@ -51,12 +52,7 @@ export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '
 const RUN_KINDS = ['code', 'syncs', 'references', 'devices', 'voices', 'formats'];
 
 /** The source files that are themselves shared modules: imported from within their package, still the shared one. */
-const ENTRY_FILES = new Map([
-  [join(ROOT, 'packages/feature-kit/src/index.ts'), '@kuraa/feature-kit'],
-  [join(ROOT, 'packages/feature-kit/src/host.ts'), '@kuraa/feature-kit/host'],
-  ...['storage', 'theme', 'language', 'platform'].map((m) => [join(ROOT, `packages/feature-kit/src/${m}.ts`), `@kuraa/feature-kit/${m}`]),
-  ...RUN_KINDS.concat('node').map((m) => [join(ROOT, `packages/run-kit/src/${m}.ts`), `@kuraa/run-kit/${m}`]),
-]);
+const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa/')).map((n) => [sourceOf(n), n]));
 
 /**
  * What a shared module re-exports of another (its source's `export * from`), said again at its top: esbuild keeps a

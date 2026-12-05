@@ -1,4 +1,5 @@
-// What the page shares with components' client halves (docs/decisions/0196-components-from-elsewhere.md, step 6):
+// What the page shares with components' client halves (docs/decisions/0196-components-from-elsewhere.md, step 6; the
+// table of them, packages/feature-kit/shared-modules.json, 0403):
 // one copy of each module whose copies must be the same (ProseMirror's, whose nodes and plugin keys are compared by
 // identity; Yjs, which breaks with two; Vue, whose components and reactivity are one runtime's), the contracts, and
 // the look (feature-ui), and the PDF viewer (format-pdf's, 0334). A component built elsewhere leaves them out and imports them by name; the page says where
@@ -15,40 +16,11 @@ import { join, resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { build, normalizePath, type Plugin } from 'vite';
 
-/** The modules shared, by the name a component imports each by; `default` where it has a default export. */
-export const SHARED: { name: string; default?: true }[] = [
-  { name: 'vue' },
-  { name: 'prosemirror-model' },
-  { name: 'prosemirror-state' },
-  { name: 'prosemirror-view' },
-  { name: 'prosemirror-transform' },
-  { name: 'prosemirror-commands' },
-  { name: 'prosemirror-keymap' },
-  { name: 'prosemirror-history' },
-  { name: 'prosemirror-inputrules' },
-  { name: 'yjs' },
-  { name: 'y-prosemirror' },
-  // CodeMirror's core, for a format's Source view (FormatEditor.source, 0298), with the syntax trees its languages are
-  // made of: one copy of each for the page, or a tree's node types are not known to what highlights it.
-  { name: '@codemirror/state' },
-  { name: '@codemirror/view' },
-  { name: '@codemirror/language' },
-  { name: '@lezer/common' },
-  { name: '@lezer/lr' },
-  { name: '@lezer/highlight' },
-  { name: '@kuraa/feature-kit' },
-  { name: '@kuraa/feature-kit/client' },
-  { name: '@kuraa/feature-kit/storage' },
-  { name: '@kuraa/feature-kit/theme' },
-  { name: '@kuraa/feature-kit/language' },
-  { name: '@kuraa/feature-kit/platform' },
-  { name: '@kuraa/editor-kit' },
-  { name: '@kuraa/text-type' },
-  { name: '@kuraa/feature-ui' },
-  { name: '@kuraa/feature-ui/FileIcon.vue', default: true },
-  { name: '@kuraa/feature-ui/FieldInput.vue', default: true },
-  { name: '@kuraa/format-pdf/PdfView.vue', default: true },
-];
+/** The table of what is shared (0403): feature-kit's, every list of them made from it. */
+const TABLE = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../packages/feature-kit/shared-modules.json'), 'utf8')) as { modules: { name: string; page?: boolean }[] };
+
+/** The modules shared, by the name a component imports each by; `default` where it has a default export (a Vue component's file). */
+export const SHARED: { name: string; default?: true }[] = TABLE.modules.filter((m) => m.page).map((m) => (m.name.endsWith('.vue') ? { name: m.name, default: true } : { name: m.name }));
 const NAMES = new Set(SHARED.map((s) => s.name));
 
 /** A shared module's file in shared/: its name made a file's ('@kuraa/feature-kit/client' → kuraa__feature-kit__client.js). */
@@ -62,18 +34,18 @@ export const importMap = () => JSON.stringify({ imports: Object.fromEntries(SHAR
  * their paths as the build gives them (with `/`, on Windows too).
  */
 function entryFiles(root: string): Map<string, string> {
-  const pkg = (p: string) => normalizePath(resolve(root, '../../packages', p));
-  return new Map([
-    [pkg('feature-kit/src/index.ts'), '@kuraa/feature-kit'],
-    [pkg('feature-kit/src/client.ts'), '@kuraa/feature-kit/client'],
-    [pkg('feature-kit/src/storage.ts'), '@kuraa/feature-kit/storage'],
-    [pkg('feature-kit/src/theme.ts'), '@kuraa/feature-kit/theme'],
-    [pkg('feature-kit/src/language.ts'), '@kuraa/feature-kit/language'],
-    [pkg('feature-ui/src/index.ts'), '@kuraa/feature-ui'],
-    [pkg('feature-ui/src/FileIcon.vue'), '@kuraa/feature-ui/FileIcon.vue'],
-    [pkg('feature-ui/src/FieldInput.vue'), '@kuraa/feature-ui/FieldInput.vue'],
-    [pkg('format-pdf/src/view/PdfView.vue'), '@kuraa/format-pdf/PdfView.vue'],
-  ]);
+  const out = new Map<string, string>();
+  for (const { name } of SHARED) {
+    // Kuraa's own: its package's folder, and the file its `exports` give for the subpath.
+    const at = /^@kuraa\/([^/]+)(?:\/(.+))?$/.exec(name);
+    if (!at) continue;
+    const dir = resolve(root, '../../packages', at[1]!);
+    const exports = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { exports?: Record<string, unknown> }).exports ?? {};
+    const file = exports[at[2] ? `./${at[2]}` : '.'];
+    if (typeof file !== 'string') throw new Error(`${name} is shared, but its package exports no such module`);
+    out.set(normalizePath(resolve(dir, file)), name);
+  }
+  return out;
 }
 
 /** A shared module's entry, by its name: a module of the build's own, no file (`\0`: no other plugin takes it). */

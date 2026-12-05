@@ -1,9 +1,9 @@
 // The editors' citing (0177, 0215; the core's until 0298): what an editor's @ searches and puts in the bibliography,
 // through the Library's routes, and the editors open that can cite or quote at their cursor, so an item cited from the
 // Library (its row, its page, a PDF's Quote) goes into the document last written in. One set for the page, whichever
-// context made the citing: the Library gives every editor theirs (ClientFeature.citing).
+// context made the citing: the Library gives every editor theirs (shell.providers' citing).
 import type { EditorReferences, Quotation } from '@kuraa/editor-kit';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import { CITE, SEARCH } from './routes.js';
 
 /** The editors open that can cite an item at their cursor (0177, step 2), each with when it last had focus. */
@@ -43,7 +43,7 @@ export async function citeInOpenDocument(id: string): Promise<boolean> {
  * whether there was one whose editor writes quotations. Where none is open (the PDF shown in its place), the last one
  * written in is opened beside it, and the words quoted once it is there. Rejects, saying why, if citing failed.
  */
-export async function quoteInOpenDocument(ctx: FeatureClientContext, q: Quotation): Promise<boolean> {
+export async function quoteInOpenDocument(ctx: PageContext, q: Quotation): Promise<boolean> {
   const quote = async () => {
     const best = lastWrittenIn((x) => !!x.quote);
     return best?.quote ? best.quote(q, cursorOf(best)) : false;
@@ -51,7 +51,7 @@ export async function quoteInOpenDocument(ctx: FeatureClientContext, q: Quotatio
   if (await quote()) return true;
   const doc = lastQuotable;
   if (!doc) return false;
-  ctx.openFile(doc, undefined, { in: 'beside' });
+  ctx.files.open(doc, undefined, { in: 'beside' });
   for (let tries = 0; tries < 50; tries++) {
     await new Promise((r) => setTimeout(r, 100));
     if (await quote()) return true;
@@ -59,8 +59,8 @@ export async function quoteInOpenDocument(ctx: FeatureClientContext, q: Quotatio
   return false;
 }
 
-/** The citing an editor is given (ClientFeature.citing), through the Library's routes. */
-export function citing(ctx: FeatureClientContext): EditorReferences {
+/** The citing an editor is given (shell.providers' citing), through the Library's routes. */
+export function citing(ctx: PageContext): EditorReferences {
   return {
     onInsert(insert, lastFocused, where, quote) {
       const it: Inserter = { insert, lastFocused, at: ++registered, ...(quote ? { quote } : {}), ...(where?.path ? { path: where.path } : {}) };

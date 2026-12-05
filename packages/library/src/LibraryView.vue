@@ -9,7 +9,8 @@
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, openIn } from '@kuraa/feature-kit/client';
-import type { NavigationContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
+import type { ViewNavigation } from '@kuraa/sidebar/contract';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';
@@ -18,7 +19,8 @@ import { S } from './strings.js';
 import type { CitedEntryView, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
 
-const props = defineProps<{ ctx: NavigationContext }>();
+// Its feature's context, and what navigation gives a view.
+const props = defineProps<{ ctx: PageContext; nav: ViewNavigation }>();
 const PAGE = 50;
 const KEPT = 'kuraa:library';
 /** The collections tree's entry for notes on their own (a library's, not an item's). */
@@ -159,18 +161,18 @@ const changed = computed(() => cited.value.filter((c) => c.changed));
 
 /** An item shown whole, in the main area (0179: the Library's page `item`), its title the tab's (0178); ⌘ a tab, ⌥ beside (0192). */
 function choose(id: string, title?: string | null, e?: MouseEvent) {
-  if (props.ctx.showPage('item', title ? { id, title } : { id }, { in: e ? openIn(e) : 'here' })) selected.value = id;
+  if (props.ctx.window.showPage('item', title ? { id, title } : { id }, { in: e ? openIn(e) : 'here' })) selected.value = id;
 }
 
 /** The item whose page is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
 const follow = () => {
-  const opened = props.ctx.selected();
+  const opened = props.nav.selected();
   if (opened && /\.(md|markdown)$/i.test(opened)) lastDocument.value = opened;
-  const page = props.ctx.shownPage();
+  const page = props.ctx.window.shownPage();
   selected.value = page?.page === 'item' ? String((page.arg as { id?: string } | null)?.id ?? '') || null : null;
 };
 follow();
-const offSelected = props.ctx.onChange(follow);
+const offSelected = props.nav.onChange(follow);
 onBeforeUnmount(offSelected);
 
 async function update(entries?: { file: string; key: string }[]) {
@@ -224,7 +226,7 @@ watch(() => shown.value?.value, (v) => {
 
 // What the workspace cites changes as people cite (here, or by typing @): looked at again with the files.
 let filesTimer: ReturnType<typeof setTimeout> | null = null;
-const offFiles = props.ctx.onChange(() => {
+const offFiles = props.nav.onChange(() => {
   if (filesTimer) clearTimeout(filesTimer);
   filesTimer = setTimeout(() => {
     void loadCited();
@@ -334,7 +336,7 @@ function who(names: string[]): string {
 
         <!-- Notes on their own, in the items' place: as an item's are. -->
         <div v-if="collection === ON_THEIR_OWN" class="library-items">
-          <NoteList v-if="refs" :ctx="ctx" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => (links = l)" />
+          <NoteList v-if="refs" :ctx="ctx" :nav="nav" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => (links = l)" />
         </div>
         <ol v-else ref="list" class="library-items" data-testid="library-items">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">

@@ -6,13 +6,15 @@
 // Link (a document made from it, kept in step) and Copy. Its text is read in the
 // window Edit opens; whether it can be linked is said when Link is asked.
 import { ref } from 'vue';
-import type { NavigationContext } from '@kuraa/feature-kit/client';
-import { editing } from './store.js';
+import type { PageContext } from '@kuraa/feature-kit/client';
+import { editing, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
 
 const props = defineProps<{
-  ctx: NavigationContext;
+  ctx: PageContext;
+  /** Navigation's: the document open, where a copy or a linked document goes. */
+  nav: { selected(): string | null };
   refs: ReferenceService;
   notes: ReferenceNoteView[];
   links: ReferenceLinkView[];
@@ -28,7 +30,7 @@ const reload = async (now = false) => emit('links', await props.refs.links(now))
 
 /** The folder of the document open, where a copy or a linked document goes (none: the top). */
 function folderOpen(): string {
-  const p = props.ctx.selected();
+  const p = props.nav.selected();
   return p && p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
 }
 
@@ -37,7 +39,7 @@ async function copyNote(id: string) {
   try {
     const r = await props.refs.copyNote(id, folderOpen());
     // Just made: openFile asks the host for the files first, where the list does not have it yet.
-    props.ctx.openFile(r.path);
+    props.ctx.files.open(r.path);
     if (r.lost.length) props.ctx.notify(S.copiedLeaving(r.lost), 'info');
   } catch (e) {
     warn(e);
@@ -51,7 +53,7 @@ async function linkNote(id: string) {
   try {
     const r = await props.refs.linkNote(id, folderOpen());
     await reload();
-    props.ctx.openFile(r.path);
+    props.ctx.files.open(r.path);
   } catch (e) {
     warn(e);
   } finally {
@@ -62,7 +64,7 @@ async function linkNote(id: string) {
 /** The note itself edited in place, in the Library's window. */
 function editInPlace(id: string) {
   editing.value = id;
-  props.ctx.openPanel('note');
+  props.ctx.window.open(NOTE_WINDOW);
 }
 
 async function syncNow() {
@@ -104,7 +106,7 @@ async function unlink(path: string) {
         <!-- The note itself edited, in Zotero: in a window over the page. -->
         <button type="button" class="library-link" :title="S.editTitle" data-testid="library-note-edit" @click="editInPlace(n.id)">{{ S.editInPlace }}</button>
         <template v-if="linkOf(n.id)">
-          <button type="button" class="library-link" :title="S.openLinkedTitle(linkOf(n.id)!.path)" data-testid="library-linked-open" @click="ctx.openFile(linkOf(n.id)!.path)">{{ S.openLinked }}</button>
+          <button type="button" class="library-link" :title="S.openLinkedTitle(linkOf(n.id)!.path)" data-testid="library-linked-open" @click="ctx.files.open(linkOf(n.id)!.path)">{{ S.openLinked }}</button>
           <button type="button" class="library-link" :disabled="syncing" data-testid="library-sync" @click="syncNow">{{ syncing ? S.syncing : S.syncNow }}</button>
           <button v-if="linkOf(n.id)!.state === 'elsewhere'" type="button" class="library-link" :title="S.takeOverTitle" data-testid="library-take-over" @click="takeOver(linkOf(n.id)!.path)">{{ S.takeOver }}</button>
           <button type="button" class="library-link" data-testid="library-unlink" @click="unlink(linkOf(n.id)!.path)">{{ S.unlink }}</button>

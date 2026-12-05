@@ -4,19 +4,20 @@
 // kept, else from the library), how far it has come shown as it comes; then a
 // PDF drawn by pdf.js, an image as it is. Its tab closed while it comes, the
 // fetch is stopped.
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeaturePageContext } from '@kuraa/feature-kit/client';
-import PdfView from '@kuraa/format-pdf/PdfView.vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import type { PageContext, PageTabFrame } from '@kuraa/feature-kit/client';
+import { SHOWN_VIEW, type ShownView } from '@kuraa/editor/contract';
 import { isPdf, sizeOf } from './files.js';
 import { S } from './strings.js';
 import type { ReferenceService } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
 
-const props = defineProps<{ ctx: FeaturePageContext }>();
+// Its feature's context, and its tab (what it shows).
+const props = defineProps<{ ctx: PageContext; tab: PageTabFrame }>();
 
 /** What the item's page gave it: the item, the file's key, and what is known of it. */
 interface Arg { item?: string; key?: string; title?: string; type?: string; name?: string | null; itemTitle?: string; from?: string }
-const arg = (props.ctx.arg() ?? {}) as Arg;
+const arg = (props.tab.arg() ?? {}) as Arg;
 const file = { title: arg.title ?? arg.name ?? S.fileUnknown, type: arg.type ?? '', name: arg.name ?? null };
 
 const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
@@ -49,8 +50,24 @@ async function fetchIt() {
   }
 }
 onMounted(fetchIt);
+
+// A PDF drawn by the page's view of PDFs (`shown.view`, 0417 §3), once its bytes have come.
+const viewer = props.ctx.service<ShownView>(SHOWN_VIEW);
+const pdfBox = useTemplateRef<HTMLElement>('pdfBox');
+let unmountPdf: (() => void) | null = null;
+watch([shown, pdfBox], ([s, box]) => {
+  unmountPdf?.();
+  unmountPdf = null;
+  if (!s || !box || !viewer) return;
+  try {
+    unmountPdf = viewer.mount(box, { bytes: s.blob, name: file.title, mediaType: 'application/pdf' });
+  } catch (e) {
+    failed.value = e instanceof Error ? e.message : String(e);
+  }
+});
 onBeforeUnmount(() => {
   stop?.abort();
+  unmountPdf?.();
   if (shown.value) URL.revokeObjectURL(shown.value.url);
 });
 
@@ -60,7 +77,7 @@ const percent = () => (total.value ? Math.min(100, Math.floor((got.value / total
 <template>
   <div class="file-page" data-testid="file-page">
     <template v-if="shown">
-      <PdfView v-if="isPdf(file)" :blob="shown.blob" :title="file.title" />
+      <div v-if="isPdf(file)" ref="pdfBox" class="file-shown" />
       <div v-else class="item-image"><img :src="shown.url" :alt="file.title" data-testid="item-image"></div>
     </template>
     <div v-else class="file-coming">
@@ -83,7 +100,8 @@ const percent = () => (total.value ? Math.min(100, Math.floor((got.value / total
 
 <style>
 .file-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-.file-page > .pdf-view { flex: 1; }
+.file-page > .file-shown { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.file-shown > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .file-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
 .file-coming p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .file-coming-title { font-weight: 600; }

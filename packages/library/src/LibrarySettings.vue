@@ -5,13 +5,13 @@
 // beside your key, nothing of it in a workspace. Drawn below a source's key (`only`: that source), and as the
 // Library's own panel, every source.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import type { YourReferenceLibrary } from './contract.js';
 import { S, when } from './strings.js';
 import { settingsChanged } from './reference-service.js';
 import { SWITCH_LIBRARY, UPDATE_SOURCES, YOUR_SOURCES } from './routes.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; only?: string }>();
+const props = defineProps<{ ctx: PageContext; only?: string }>();
 
 interface Source { id: string; label: string; account: { name: string; libraries: YourReferenceLibrary[] } | null }
 

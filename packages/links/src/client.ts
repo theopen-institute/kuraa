@@ -26,6 +26,7 @@ import { chooseDocument } from './chooser.js';
 import { dropPlugin } from './drop.js';
 import { linkAtCursor } from './atCursor.js';
 import { OUTSIDE_FILTER, OUTSIDE_FILTER_NAME } from './outsideFilter.js';
+import { HEADINGS, ID, IDS } from './routes.js';
 
 /** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
 const LINK_DOCUMENT = 'link-document';
@@ -44,7 +45,7 @@ const redraw = () => {
 
 async function load(ctx: FeatureClientContext): Promise<void> {
   try {
-    lookup = (await ctx.request('GET', 'ids')) as unknown as IdLookup;
+    lookup = await ctx.route(IDS);
   } catch {
     // Said nothing: links show their ids until it does.
   }
@@ -67,7 +68,7 @@ const DOC_PREFIX = docHref('');
 /** The id to bookmark a document by: the one it carries, else one given it now; null where it may not be (by its path). */
 function bookmarkId(ctx: FeatureClientContext, file: NavigationFile): Promise<string | null> {
   return idFor(ctx, {
-    idOf: async (path) => ((await ctx.request('GET', `id?path=${encodeURIComponent(path)}`)) as { id?: string | null }).id ?? null,
+    idOf: async (path) => (await ctx.route(ID, { query: { path } })).id,
     knownId: (path) => {
       for (const [id, p] of Object.entries(lookup?.ids ?? {})) if (p === path) return id;
       return null;
@@ -251,16 +252,13 @@ export const linksClient = defineClientFeature({
   ownHeaderFields: [...fieldNames(ID_FIELD), BOOKMARKS_FIELD],
   editor: (ctx) => {
     const deps: PickerDeps = {
-      idOf: async (path) => {
-        const r = (await ctx.request('GET', `id?path=${encodeURIComponent(path)}`)) as { id?: string | null };
-        return r.id ?? null;
-      },
+      idOf: async (path) => (await ctx.route(ID, { query: { path } })).id,
       knownId: (path) => {
         for (const [id, p] of Object.entries(lookup?.ids ?? {})) if (p === path) return id;
         return null;
       },
       reload: () => load(ctx),
-      headings: async (path) => ((await ctx.request('GET', `headings?path=${encodeURIComponent(path)}`)) as { headings: { anchor: string; text: string; level: number }[] }).headings,
+      headings: async (path) => (await ctx.route(HEADINGS, { query: { path } })).headings,
     };
     return {
       plugins: () => [linksPlugin(), pickerPlugin(ctx, deps), dropPlugin(ctx, deps)],
@@ -323,9 +321,7 @@ async function toHeading(ctx: FeatureClientContext, path: string, written: strin
   let found: { anchor: string; text: string; line: number | null }[] = [];
   let aliases: { [from: string]: string } = {};
   try {
-    const r = (await ctx.request('GET', `headings?path=${encodeURIComponent(path)}`)) as { headings?: typeof found; aliases?: typeof aliases };
-    found = r.headings ?? [];
-    aliases = r.aliases ?? {};
+    ({ headings: found, aliases } = await ctx.route(HEADINGS, { query: { path } }));
   } catch {
     // Not a document with headings: none found.
   }

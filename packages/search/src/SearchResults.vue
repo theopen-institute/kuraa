@@ -18,6 +18,7 @@ import type { PropertyList } from './properties.js';
 import { narrowBy, suggest, type Suggestion } from './suggest.js';
 import { sameName, sameQuery, type SavedSearch } from './saved.js';
 import { S } from './strings.js';
+import { PROPERTIES, SAVE_SEARCH, SEARCH, SEARCHES } from './routes.js';
 
 const props = defineProps<{ ctx: FeatureSearchContext }>();
 
@@ -42,7 +43,7 @@ async function loadProperties() {
   if (propertiesAt && Date.now() - propertiesAt < PROPERTIES_FOR_MS) return;
   propertiesAt = Date.now();
   try {
-    properties.value = (await props.ctx.request('GET', 'properties')) as unknown as PropertyList;
+    properties.value = await props.ctx.route(PROPERTIES);
   } catch {
     // Without them, no suggestions: the search is as it was.
     propertiesAt = 0;
@@ -60,7 +61,7 @@ function take(sg: Suggestion) {
 const saved = shallowRef<SavedSearch[]>([]);
 async function loadSaved() {
   try {
-    saved.value = ((await props.ctx.request('GET', 'searches')) as unknown as { searches: SavedSearch[] }).searches;
+    saved.value = (await props.ctx.route(SEARCHES)).searches;
   } catch {
     // Without them, none offered: searching is as it was.
   }
@@ -89,7 +90,7 @@ async function save() {
   const name = naming.value?.trim();
   if (!name) return;
   try {
-    saved.value = ((await props.ctx.request('POST', 'searches', { save: { name, query: query.value.trim() } })) as unknown as { searches: SavedSearch[] }).searches;
+    saved.value = (await props.ctx.route(SAVE_SEARCH, { body: { save: { name, query: query.value.trim() } } })).searches;
     naming.value = null;
     error.value = null;
   } catch (e) {
@@ -98,7 +99,7 @@ async function save() {
 }
 async function removeSaved(s: SavedSearch) {
   try {
-    saved.value = ((await props.ctx.request('POST', 'searches', { remove: s.name })) as unknown as { searches: SavedSearch[] }).searches;
+    saved.value = (await props.ctx.route(SAVE_SEARCH, { body: { remove: s.name } })).searches;
   } catch (e) {
     error.value = props.ctx.explain(e);
   }
@@ -128,7 +129,7 @@ async function search() {
   }
   searching.value = true;
   try {
-    const r = (await props.ctx.request('GET', `search?q=${encodeURIComponent(q)}${caseSensitive.value ? '&case=1' : ''}`)) as unknown as SearchResult;
+    const r = await props.ctx.route(SEARCH, { query: { q, case: caseSensitive.value ? '1' : undefined } });
     if (n !== asked) return;
     result.value = r;
     searched.value = q;
@@ -186,7 +187,7 @@ async function more() {
   const n = asked;
   loadingMore.value = true;
   try {
-    const next = (await props.ctx.request('GET', `search?q=${encodeURIComponent(searched.value)}&from=${r.files.length}`)) as unknown as SearchResult;
+    const next = await props.ctx.route(SEARCH, { query: { q: searched.value, from: r.files.length } });
     if (n !== asked) return;
     const listed = new Set(r.files.map((f) => f.path));
     result.value = { ...r, files: [...r.files, ...next.files.filter((f) => !listed.has(f.path))], truncated: next.truncated };

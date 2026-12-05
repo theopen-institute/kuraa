@@ -29,6 +29,7 @@ import { defineClientFeature, contribute, type SentComment, type FeatureClientCo
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa/devices/contract';
 import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
+import { RECENT } from '../routes.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
 import { SHOWN_CSS, mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
@@ -1200,7 +1201,7 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
     rows = null;
     body.replaceChildren(el('p', { cls: 'kuraa-note', text: 'Looking…' }));
     try {
-      const got = (await pctx.request('GET', 'recent')) as unknown as NonNullable<typeof rows>;
+      const got = await pctx.route(RECENT, { query: {} });
       if (!live) return;
       rows = got;
     } catch (e) {

@@ -16,7 +16,7 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.15"
+      "kuraa.feature": "4.23"
     },
     "provides": {
       "search.properties": "1.0"
@@ -37,6 +37,7 @@
     "franc": "^6.2.0",
     "minisearch": "^7.2.0",
     "vue": "^3.5.45",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zod": "4.6.7"
   }
 }

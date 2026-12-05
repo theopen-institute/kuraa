@@ -5,6 +5,7 @@ import { shallowRef } from 'vue';
 import type { FeatureClientContext } from '@kuraa/feature-kit/client';
 import { readProperty, type Property } from '@kuraa/sets/contract';
 import { DEFAULT_STATUSES, readKeywordColours, type Details } from './details.js';
+import { DOCUMENTS } from './routes.js';
 
 export const known = shallowRef<Record<string, Details>>({});
 let asked = 0;
@@ -12,7 +13,7 @@ let asked = 0;
 export async function load(ctx: FeatureClientContext): Promise<void> {
   const n = ++asked;
   try {
-    const r = (await ctx.request('GET', 'documents')) as unknown as { documents: Record<string, Details> };
+    const r = await ctx.route(DOCUMENTS);
     if (n !== asked) return;
     known.value = r.documents;
     ctx.marksChanged();

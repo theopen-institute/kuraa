@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type FeaturePageContext } from '@kuraa/feature-kit/client';
 import type { SearchResult } from './search.js';
 import { S } from './strings.js';
+import { SEARCH } from './routes.js';
 
 const props = defineProps<{ ctx: FeaturePageContext }>();
 
@@ -23,7 +24,7 @@ async function load() {
   const n = ++asked;
   loading.value = true;
   try {
-    const r = (await props.ctx.request('GET', `search?q=${encodeURIComponent(query)}&list=1`)) as unknown as SearchResult;
+    const r = await props.ctx.route(SEARCH, { query: { q: query, list: '1' } });
     if (n !== asked) return;
     result.value = r;
     error.value = null;

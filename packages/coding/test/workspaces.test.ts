@@ -13,7 +13,7 @@ describe('the codebook kept for a page', () => {
     let open = 'a';
     const answers: Record<string, unknown> = { a: { path: '.kuraa/codebook.jsonld', book: book('A', 'code-a') }, b: { path: '.kuraa/codebook.jsonld', book: book('B', 'code-b') } };
     const ctx = {
-      request: async () => answers[open],
+      route: async () => answers[open],
       onMessage: () => () => undefined,
       status: () => ({ settings: { coding: true } }),
     } as unknown as FeatureClientContext;

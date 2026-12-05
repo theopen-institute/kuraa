@@ -11,6 +11,7 @@ import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
+import { ASKED_BY } from '@kuraa/feature-kit';
 import { searchFeature, type PropertyList, type SearchResult } from '@kuraa/search';
 import { annotationsFeature, writePage, type Item } from '@kuraa/annotations';
 import { commentsFeature } from '@kuraa/comments';
@@ -299,7 +300,7 @@ describe('search', () => {
   }, 20_000);
 
   it('keeps saved searches in the workspace’s file, one saved or taken away at a time, committed (0220)', async () => {
-    const post = (body: object) => fetch(`${running.url}/api/features/search/searches`, { method: 'POST', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body, by: ADA }) });
+    const post = (body: object) => fetch(`${running.url}/api/features/search/searches`, { method: 'POST', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', [ASKED_BY]: encodeURIComponent(JSON.stringify(ADA)) }, body: JSON.stringify(body) });
     type Saved = { searches: { name: string; query: string }[]; problem?: string };
     const saved = async () => (await (await api('/api/features/search/searches')).json()) as Saved;
     expect(await saved()).toEqual({ searches: [] });

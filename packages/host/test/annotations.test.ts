@@ -11,7 +11,7 @@ import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readPage, textOf, type Item } from '@kuraa/annotations';
 import { commentsFeature } from '@kuraa/comments';
 import { codingFeature, readCodebook, writeCodebook } from '@kuraa/coding';
-import type { Json } from '@kuraa/feature-kit';
+import { ASKED_BY, type Json } from '@kuraa/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa/features';
@@ -68,7 +68,9 @@ describe('comments', () => {
   let dir: string;
   let running: RunningHost;
   const clients: HeadlessClient[] = [];
-  const api = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const api = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', ...(init.headers as Record<string, string> | undefined) } });
+  /** Who asks a typed route (0417 §8), as a page says it. */
+  const asAlice = { [ASKED_BY]: encodeURIComponent(JSON.stringify(ALICE)) };
   const connect = async () => {
     const { room } = (await (await api('/api/rooms?path=notes.md')).json()) as { room: string };
     const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ALICE, schema });
@@ -187,7 +189,7 @@ describe('comments', () => {
 
   it('codes: a codebook changed by whoever may, codings in your own file, counted and retrieved, merged and deleted without touching anyone’s', async () => {
     const post = async (body: object) => {
-      const r = await api('/api/features/coding/codebook', { method: 'POST', body: JSON.stringify({ body, by: ALICE }) });
+      const r = await api('/api/features/coding/codebook', { method: 'POST', headers: asAlice, body: JSON.stringify(body) });
       return { status: r.status, body: (await r.json()) as { id: string; error?: string } };
     };
     const institutions = (await post({ op: 'add', label: 'Institutions' })).body.id;
@@ -319,7 +321,7 @@ describe('comments', () => {
     writeFileSync(join(dir, 'smith.pdf'), Buffer.concat([Buffer.from('%PDF-1.4\n%'), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]), Buffer.from('\n%%EOF\n')]));
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'A source');
-    const shown = (body: object, path = 'smith.pdf') => api('/api/features/annotations/shown', { method: 'POST', body: JSON.stringify({ body: { path, ...body }, by: ALICE }) });
+    const shown = (body: object, path = 'smith.pdf') => api('/api/features/annotations/shown', { method: 'POST', headers: asAlice, body: JSON.stringify({ path, ...body }) });
     const target: { [k: string]: Json } = { source: 'smith.pdf', selector: [{ type: 'FragmentSelector', conformsTo: 'http://tools.ietf.org/rfc/rfc3778', value: 'page=2' }, { type: 'TextQuoteSelector', exact: 'tidal flats', prefix: 'the ', suffix: ' in winter' }, { type: 'TextPositionSelector', start: 120, end: 131 }] };
     const now = new Date().toISOString();
     const highlight: Item = { id: 'urn:uuid:00000000-0000-4000-8000-000000000001', type: 'Annotation', motivation: 'highlighting', created: now, modified: now, creator: { id: `urn:kuraa:person:${ME}`, type: 'Person', name: 'Alice Ng' }, target };

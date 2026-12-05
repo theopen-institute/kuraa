@@ -5,6 +5,7 @@
 // another only through its /contract. Nothing here touches the page as it is loaded: the host loads it too.
 export * from './format.js';
 export * from './kinds.js';
+export { SHOWN } from './routes.js';
 export * from './kit/dom.js';
 export * from './kit/people.js';
 export * from './kit/style.js';

@@ -55,7 +55,7 @@ test('a row moved in the tree glides, with those it passed; a side panel comes i
   await page.getByTestId(`file:${folder}/b.md`).click();
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-export').click();
-  const panel = page.getByTestId('feature-panel-preview-preview');
+  const panel = page.getByTestId('feature-panel-preview-surface:preview');
   await expect(panel).toBeVisible();
   expect(await panel.evaluate((el) => getComputedStyle(el).animationName)).toBe('pane-in');
   await page.emulateMedia({ reducedMotion: 'reduce' });

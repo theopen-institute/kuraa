@@ -1,8 +1,8 @@
 // One workspace's codes are not another's (0136): a feature's context lasts as long as the page, so
-// what it keeps of a workspace is read afresh as each is opened (activate).
+// what it keeps of a workspace is read afresh as each is opened (its page part started again).
 import { describe, expect, it } from 'vitest';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
-import { codingClient, codesOf } from '../src/client.js';
+import type { PageContext } from '@kuraa/feature-kit/client';
+import { codingPage, codesOf } from '../src/client.js';
 
 const book = (label: string, id: string) => ({ scheme: `urn:kuraa:codebook:${label}`, label, codes: [{ id, label: `${label}’s code`, colour: '#aa3355' }] });
 const settled = () => new Promise((r) => setTimeout(r, 0));
@@ -16,22 +16,22 @@ describe('the codebook kept for a page', () => {
       route: async () => answers[open],
       onMessage: () => () => undefined,
       status: () => ({ settings: { coding: true } }),
-    } as unknown as FeatureClientContext;
+    } as unknown as PageContext;
 
-    let stop = codingClient.activate!(ctx);
+    let part = codingPage.page(ctx) ?? {};
     const codes = codesOf(ctx);
     await settled();
     expect(codes.book.codes.map((c) => c.id)).toEqual(['code-a']);
 
     // Another workspace: the first one's codes are gone at once, then this one's are there.
-    if (stop) stop();
+    part.close?.();
     expect(codes.book.codes).toEqual([]);
     open = 'b';
-    stop = codingClient.activate!(ctx);
+    part = codingPage.page(ctx) ?? {};
     expect(codesOf(ctx)).toBe(codes);
     expect(codes.book.codes).toEqual([]);
     await settled();
     expect(codes.book.codes.map((c) => c.id)).toEqual(['code-b']);
-    if (stop) stop();
+    part.close?.();
   });
 });

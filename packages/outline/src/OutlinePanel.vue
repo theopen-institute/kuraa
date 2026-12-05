@@ -1,21 +1,23 @@
 <script setup lang="ts">
 // The Outline (⌥⌘O, or the menu): the document's headings as they are now;
 // click one to go there. Arrows move through it, Enter goes, Escape closes.
-// Drawn over the document's top left (an `over` panel, 0089).
+// Drawn over the document's top left (a surface in the `over` layer, 0089, 0417).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import { currentHeading, outlineOf } from './outline.js';
 import { KEYS, S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
+/** The open document, as the surface's frame has it (over the document, it has one). */
+const doc = props.surface.document!;
 
 /** Goes up with every change to the document, so the outline follows it. */
 const tick = ref(0);
-const view = shallowRef<EditorView | null>(props.ctx.view());
-const stop = props.ctx.onDocument(() => {
-  view.value = props.ctx.view();
+const view = shallowRef<EditorView | null>(doc.view());
+const stop = doc.onChange(() => {
+  view.value = doc.view();
   tick.value++;
 });
 onBeforeUnmount(stop);
@@ -39,7 +41,7 @@ onMounted(() => {
 
 function close() {
   const v = view.value;
-  props.ctx.close();
+  props.surface.close();
   if (v && !v.isDestroyed) v.focus();
 }
 

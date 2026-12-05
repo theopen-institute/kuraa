@@ -9,7 +9,8 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { contribute, defineClientFeature, type FeatureClientContext, type FeatureEditor, type FeaturePanelContext, type Json, type MarginItem, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type MarginItem, type PageContext, type SurfaceFrame } from '@kuraa/feature-kit/client';
+import { EDITOR_PLUGINS, type EditorParts } from '@kuraa/editor/contract';
 import { KINDS, KIT_CSS, authorIn, button, codeOf, creator, el, namesOf, topAction, useStyle, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa/annotations/contract';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
@@ -51,8 +52,11 @@ export interface Codes {
 }
 const codebooks = new WeakMap<object, Codes>();
 
-/** This component's own context, for the workspace open: the codebook's routes, its panels. */
-let ownCtx: FeatureClientContext | null = null;
+/** This component's own context, for the workspace open: the codebook's routes, its surfaces. */
+let ownCtx: PageContext | null = null;
+/** Its surfaces: the codebook, and every passage coded with a code. */
+const CODES_SURFACE = 'coding.codes';
+const RETRIEVE_SURFACE = 'coding.retrieve';
 /** What the codebook is read and changed through: a page's context (its own, or the base's for a document). */
 type CodebookContext = Pick<PageContext, 'route' | 'onMessage' | 'notify'>;
 /** Its own context; the one given where it has none yet (a page with no workspace activated, as in a test). */
@@ -311,9 +315,9 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
       ...(g.code ? [{ label: `Everything coded “${label}”`, testid: 'code-retrieve', run: () => {
         retrieveWanted = { code: g.code!.id, below: true };
         for (const fn of [...retrieveListeners]) fn();
-        ownCtx?.openPanel('retrieve');
+        ownCtx?.window.open(RETRIEVE_SURFACE);
       } }] : []),
-      { label: 'The codebook…', testid: 'code-codebook', run: () => ownCtx?.openPanel('codes') },
+      { label: 'The codebook…', testid: 'code-codebook', run: () => ownCtx?.window.open(CODES_SURFACE) },
     ],
   });
 }
@@ -493,11 +497,11 @@ function newCoding(ctx: PeopleContext, me: string, code: string, target: Json): 
 let retrieveWanted: { code: string; below: boolean } | null = null;
 const retrieveListeners = new Set<() => void>();
 
-function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
+function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame): () => void {
   injectStyle();
   const body = el('div', { cls: 'kuraa-comments kuraa-codes', testid: 'annotations-codes' });
-  root.append(viewLink(pctx, 'Retrieve coded passages →', 'annotations-to-retrieve', 'retrieve'), body);
-  const codes = codesOf(pctx);
+  root.append(viewLink('Retrieve coded passages →', 'annotations-to-retrieve', () => ctx.window.open(RETRIEVE_SURFACE)), body);
+  const codes = codesOf(ctx);
   let counts: { [id: string]: number } = {};
   let editing: string | null = null;
   let error: string | null = null;
@@ -519,7 +523,7 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   };
   const loadCounts = async () => {
     try {
-      const got = await pctx.route(COUNTS);
+      const got = await ctx.route(COUNTS);
       if (JSON.stringify(got) === JSON.stringify(counts)) return;
       counts = got;
     } catch {
@@ -536,7 +540,7 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   const change = async (b: CodebookChange) => {
     error = null;
     try {
-      const r = await pctx.route(CHANGE_CODEBOOK, { body: b });
+      const r = await ctx.route(CHANGE_CODEBOOK, { body: b });
       codes.book = r.book;
       for (const fn of [...codes.listeners]) fn();
       return r.id;
@@ -576,7 +580,7 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
       head.append(button('Retrieve', () => {
         retrieveWanted = { code: code.id, below: true };
         for (const fn of [...retrieveListeners]) fn();
-        pctx.openPanel('retrieve');
+        ctx.window.open(RETRIEVE_SURFACE);
       }, 'codes-retrieve'), button(editing === code.id ? 'Done' : 'Edit', () => {
         editing = editing === code.id ? null : code.id;
         draw();
@@ -646,14 +650,14 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
     }
     if (others.length) {
       kept(into, `into:${code.id}`, others[0]!.code.id);
-      box.append(el('div', { cls: 'kuraa-actions' }, el('label', { text: 'Merge into ' }, into), button('Merge', () => void pctx.ui.askConfirm(`Merge “${code.label}” into the code chosen? Passages coded with it count as that code’s, everyone’s.`, 'Merge').then((ok) => {
+      box.append(el('div', { cls: 'kuraa-actions' }, el('label', { text: 'Merge into ' }, into), button('Merge', () => void ctx.window.confirm(`Merge “${code.label}” into the code chosen? Passages coded with it count as that code’s, everyone’s.`, 'Merge').then((ok) => {
         if (!ok) return;
         void change({ op: 'merge', id: code.id, into: into.value }).then((id) => {
           if (done(id)) void loadCounts();
         });
       }), 'codes-merge')));
     }
-    box.append(el('div', { cls: 'kuraa-actions' }, button('Delete…', () => void pctx.ui.askConfirm(`Delete the code “${code.label}”? Codes under it move up. It is kept in the codebook, marked deleted, so passages coded with it (everyone’s own) still say what they were.`, 'Delete', true).then((ok) => {
+    box.append(el('div', { cls: 'kuraa-actions' }, button('Delete…', () => void ctx.window.confirm(`Delete the code “${code.label}”? Codes under it move up. It is kept in the codebook, marked deleted, so passages coded with it (everyone’s own) still say what they were.`, 'Delete', true).then((ok) => {
       if (!ok) return;
       void change({ op: 'delete', id: code.id }).then((id) => {
         if (done(id)) void loadCounts();
@@ -665,7 +669,7 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   codes.listeners.add(draw);
   draw();
   void loadCounts();
-  const off = pctx.onDocument(() => countsSoon());
+  const off = surface.document?.onChange(() => countsSoon()) ?? (() => undefined);
   return () => {
     clearTimeout(countsTimer);
     off();
@@ -675,11 +679,11 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
 }
 
 /** Every passage coded with a code (and those under it, if asked), across the workspace, each opening at its passage. */
-function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void {
+function mountRetrieve(root: HTMLElement, ctx: PageContext): () => void {
   injectStyle();
   const body = el('div', { cls: 'kuraa-comments', testid: 'annotations-retrieve' });
-  root.append(viewLink(pctx, '← Codes', 'annotations-to-codes', 'codes'), body);
-  const codes = codesOf(pctx);
+  root.append(viewLink('← Codes', 'annotations-to-codes', () => ctx.window.open(CODES_SURFACE)), body);
+  const codes = codesOf(ctx);
   let wanted = retrieveWanted;
   let rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; whole?: boolean }[] = [];
   let asked = 0;
@@ -691,7 +695,7 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
       return;
     }
     try {
-      const got = await pctx.route(RETRIEVE, { query: { code: wanted.code, below: wanted.below ? '1' : '0' } });
+      const got = await ctx.route(RETRIEVE, { query: { code: wanted.code, below: wanted.below ? '1' : '0' } });
       if (n === asked) rows = got;
     } catch {
       if (n === asked) rows = [];
@@ -733,11 +737,11 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
       const row = el('button', { cls: 'kuraa-recent', testid: 'retrieve-row' });
       row.type = 'button';
       // By whose own file it is in (0136); `by`, the name written inside, only where nobody by that ID is known.
-      const who = whoMade(pctx, { item: { creator: { name: r.by } }, person: r.person || null });
+      const who = whoMade(ctx, { item: { creator: { name: r.by } }, person: r.person || null });
       row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${who.name}${code && code.id !== wanted.code ? ` · ${code.label}` : ''}`, title: who.title }));
       if (r.whole) row.append(el('span', { cls: 'kuraa-note', text: 'The document as a whole' }));
       else if (r.quote) row.append(el('blockquote', { text: r.quote }));
-      row.onclick = () => pctx.openFile(r.path, r.at ?? undefined);
+      row.onclick = () => ctx.files.open(r.path, r.at ?? undefined);
       body.append(row);
     }
   }
@@ -747,7 +751,7 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
   };
   retrieveListeners.add(follow);
   codes.listeners.add(draw);
-  const names = namesOf(pctx);
+  const names = namesOf(ctx);
   names.listeners.add(draw);
   void load();
   return () => {
@@ -770,7 +774,7 @@ const swatch = (color: string | undefined) => {
  * page, and a workspace opened after another offered the first one's codes, and coded with them. As each is opened
  * its codebook is read afresh, and what the last one asked Retrieve for is let go of.
  */
-function forWorkspace(ctx: FeatureClientContext): () => void {
+function forWorkspace(ctx: PageContext): () => void {
   const afresh = (read: boolean) => {
     retrieveWanted = null;
     const codes = codebooks.get(ctx.route);
@@ -792,7 +796,7 @@ function injectStyle() {
 }
 
 /** Its own editor half: its command, and what it offers beside a selection, done in the base's document (by its view). */
-function ownEditor(): FeatureEditor {
+function ownEditor(): EditorParts {
   return {
     commands: {
       code: (view) => {
@@ -813,29 +817,44 @@ export const codingKind: ClientKind = {
   },
 };
 
-export const codingClient = defineClientFeature({
-  id: 'coding',
-  activate: (ctx) => {
-    ownCtx = ctx;
-    const done = forWorkspace(ctx);
-    return () => {
+// Its page part (0417 §3): the workspace's codebook read as it comes into use, through its own context, kept while it
+// is in use.
+export const codingPage = definePage('coding', (ctx) => {
+  ownCtx = ctx;
+  const done = forWorkspace(ctx);
+  return {
+    contributes: [
+      // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
+      contribute(KINDS, codingKind),
+      contribute(EDITOR_PLUGINS, { open: () => ownEditor() }),
+      contribute(SHELL_MENUS, {
+        group: 'Coding',
+        commands: [
+          { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does' },
+        ],
+        // The codes' surface, under Show (0192); a code on the document as a whole, under its title.
+        documentMenu: () => [{ command: 'codes', testid: 'menu-codes' }],
+      }),
+      contribute(SHELL_SURFACES, {
+        id: CODES_SURFACE,
+        label: 'Codes',
+        place: { region: 'beside' },
+        opens: {},
+        mount: (element, surface) => mountCodes(element, ctx, surface),
+      }),
+      contribute(SHELL_SURFACES, {
+        id: RETRIEVE_SURFACE,
+        label: 'Retrieve',
+        place: { region: 'beside' },
+        opens: {},
+        mount: (element) => mountRetrieve(element, ctx),
+      }),
+    ],
+    close() {
       done();
       if (ownCtx === ctx) ownCtx = null;
-    };
-  },
-  // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
-  contributes: [contribute(KINDS, codingKind)],
-  editor: ownEditor,
-  helpGroup: 'Coding',
-  commands: [
-    { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does' },
-  ],
-  panels: [
-    { id: 'codes', label: 'Codes', about: 'workspace', mount: mountCodes },
-    { id: 'retrieve', label: 'Retrieve', about: 'workspace', mount: mountRetrieve },
-  ],
-  // The codes' panel, under Show (0192); a code on the document as a whole, under its title.
-  documentMenu: () => [{ command: 'panel:codes', testid: 'menu-codes' }],
+    },
+  };
 });
 
 const CODING_CSS = `

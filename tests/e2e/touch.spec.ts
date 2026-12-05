@@ -700,7 +700,7 @@ test('a sheet drawn down by its head closes (0345); a short draw puts it back; a
     await page.getByTestId('menu-export').tap();
   };
   await open();
-  const sheet = page.getByTestId('feature-panel-preview-preview');
+  const sheet = page.getByTestId('feature-panel-preview-surface:preview');
   await expect(sheet).toBeVisible();
   const head = (await sheet.getByTestId('panel-head').boundingBox())!;
   const x = head.x + head.width / 3;

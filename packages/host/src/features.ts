@@ -157,7 +157,7 @@ const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typ
 /**
  * One feature's own shape, as the contract says it (0162): each message what follows the feature's name, said as
  * `the feature "marks"` (or `a feature`, without a good id). What depends on other features (an id or a suffix
- * taken, what requires what) is checked by checkFeatures.
+ * taken) is checked by checkFeatures; what requires what, by its manifest (0403).
  */
 const notFeature = { error: ' is not a Kuraa feature: it should be made with defineFeature().' };
 const idIs = { error: " needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud)." };
@@ -166,11 +166,9 @@ const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}
 const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
 const minorIs = { error: ': its apiMinor is a whole number from 0.' };
-const requiresIs = { error: ": what it requires is a list of other features' ids." };
 /** The core's points and the device's, which no feature provides (0403): checked as a component loads, and on the page. */
 const isCorePoint = (point: string) => point.startsWith('kuraa.') || point.startsWith('platform.');
 const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
-const usesIs = { error: ': the services it uses are a list of names (lowercase words joined by dots or dashes: references, library.cite).' };
 const servicesAre = { error: ': the services it provides are objects, each by a name under its own id (library.cite).' };
 const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
 export const FeatureShape = z.looseObject({
@@ -191,9 +189,7 @@ export const FeatureShape = z.looseObject({
     seed: fn(roomNeeds),
     write: fn(roomNeeds),
   }, { error: roomNeeds }).optional(),
-  requires: z.array(z.string(requiresIs).regex(FEATURE_ID, requiresIs), requiresIs).optional(),
   workspaceFormat: z.array(z.string(formatIs).regex(FORMAT_NAME, formatIs), formatIs).optional(),
-  uses: z.array(z.string(usesIs).regex(SERVICE_NAME, usesIs), usesIs).optional(),
   person: fn(': its part for the person (person) is a function of their context.').optional(),
   services: z.record(z.string(servicesAre).regex(SERVICE_NAME, servicesAre), z.custom<object>((v) => !!v && typeof v === 'object', servicesAre), servicesAre).optional(),
   deviceData: z.object({ maxBytes: z.number(deviceDataIs).int(deviceDataIs).positive(deviceDataIs) }, deviceDataIs).optional(),
@@ -202,8 +198,7 @@ export const FeatureShape = z.looseObject({
   if (Object.keys(f.services ?? {}).some((n) => !n.startsWith(`${f.id}.`))) ctx.addIssue({ code: 'custom', message: servicesAre.error });
   if (f.workspaceFormat?.some((n) => !n.startsWith(`${f.id}:`))) ctx.addIssue({ code: 'custom', message: formatIs.error });
   if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
-  if (f.requires?.includes(f.id)) ctx.addIssue({ code: 'custom', message: requiresIs.error });
-  // Extension points (0146): its own under its id, contributions to points.
+  // Contributions to points (0146); its own points its manifest says (0403).
   const problem = extendingProblem(f as unknown as HostFeature);
   if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
 });
@@ -227,8 +222,6 @@ export function checkFeatures(list: unknown[]): HostFeature[] {
     }
     return entry as HostFeature;
   });
-  const loop = requiresLoop(checked);
-  if (loop) throw new Error(`Features that require each other can never be on: ${loop.join(' requires ')}.`);
   return checked;
 }
 
@@ -676,7 +669,6 @@ export class HostFeatures {
       companions: f.companions ?? [],
       me: this.me,
       requires: this.requiredFeatures(f.id),
-      provides: (f.provides ?? []).map(pointKey),
       contributes: (f.contributes ?? []).map((c) => pointKey(c.point)),
       points: this.pointsOf(f.id),
     }));
@@ -1114,7 +1106,7 @@ export class HostFeatures {
         if (own === undefined || versionParts(own as PointVersion).major !== point.version) {
           throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
         }
-        return contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)), (from, e) => {
+        return contributionsTo({ id: f.id, provides: [point] }, point, [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)), (from, e) => {
         this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
       }, (from, make) => {
         const o = this.open.get(from);

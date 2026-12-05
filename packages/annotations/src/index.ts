@@ -36,7 +36,6 @@ export const annotationsFeature = defineFeature({
   description: 'Annotations on documents, each person’s kept beside the document in a file of their own, never in it: what Comments and Coding are built on.',
   types: [pageType],
   companions: [SUFFIX],
-  provides: [HOST_KINDS],
   room: {
     companion: SUFFIX,
     extension: EXTENSION,

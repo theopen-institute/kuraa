@@ -5,13 +5,15 @@
 // functions: no Node, no DOM.
 //
 //   the component that offers a point    makes its token (extensionPoint), in its
-//                                        package's /contract entry, and lists it
-//                                        in `provides`; reads `contributions(point)`
-//   a component that builds on it         lists `contribute(point, …)` in `contributes`
+//                                        package's /contract entry, and its manifest
+//                                        says it in `provides` (0403); reads
+//                                        `contributions(point)`
+//   a component that builds on it         lists `contribute(point, …)` in `contributes`,
+//                                        and its manifest names the point in `uses`
 //
 // A contribution is used only while both components are in use. Building on is
 // soft: with the offering component off, a contribution is simply not asked for.
-// `requires` (a host half's) is for a component that is nothing without another.
+// A manifest's `requires` is for a component that is nothing without another's point.
 
 /**
  * An extension point: its id (the offering component's id, a dot, a name:

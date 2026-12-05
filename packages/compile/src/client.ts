@@ -10,7 +10,6 @@ import CompilePanel from './CompilePanel.vue';
 import { excludedBy, isBookDocument } from './settings.js';
 import { forget, known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
-import { DEVICE_SERVICE } from '@kuraa/devices/contract';
 
 /** An H, struck through: a folder whose name is no heading in Compile. */
 const NO_HEADING = { paths: ['M4.5 3.5v9', 'M11.5 3.5v9', 'M4.5 8h7', 'M2.5 13.5l11-11'] };
@@ -19,7 +18,6 @@ const BOOK = { paths: ['M8 4.5c-1.6-1.2-3.6-1.5-6-1.2v9c2.4-.3 4.4 0 6 1.2 1.6-1
 
 export const compileClient = defineClientFeature({
   id: 'compile',
-  uses: ['renders', DEVICE_SERVICE, 'platform.save'],
   activate(ctx) {
     forget();
     void load(ctx);

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { contribute, contributionsTo, defineClientFeature, extensionPoint, SPEND, type ClientFeature, type FeatureStatus } from '@kuraa/feature-kit/client';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, trackedContext, type FeatureApp } from '../src/features.js';
+import { contribute, defineClientFeature, extensionPoint, SPEND, type FeaturePoints, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa/feature-kit/client';
 import { makePlatform } from '@kuraa/feature-kit/platform';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
+/** A manifest's points (0403), as the host says them: what is not said, none. */
+const points = (p: Partial<FeaturePoints>): FeaturePoints => ({ requires: {}, uses: {}, provides: {}, may: [], ...p });
+/** How a feature stands, its manifest's points with it. */
+const named = (id: string, on: boolean, p: Partial<FeaturePoints>): FeatureStatus => ({ ...status(id, on), points: points(p) });
 const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], onCommandListChange: () => () => undefined, moment: () => undefined, budget: () => SPEND, onBudget: () => () => undefined, files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
 
 describe('features in the client', () => {
@@ -38,14 +42,14 @@ describe('features in the client', () => {
     expect(x!.status.label).toBe('assumed');
   });
 
-  it('are given only the host services they say they use (0091)', async () => {
+  it('are given only the host services their manifests name (0091, 0403)', async () => {
     const host = { tools: { list: async () => ({ tools: [] }) }, renders: {} } as unknown as CoreHost;
-    const given = servicesFor(defineClientFeature({ id: 'finder', uses: ['tools'] }), host);
+    const given = servicesFor({ id: 'finder' }, () => points({ uses: { 'kuraa.tools': '1.0' } }), host);
     expect(await given.tools.list()).toEqual({ tools: [] });
-    expect(() => given.renders).toThrow(/finder uses the host's renders without saying so/);
+    expect(() => given.renders).toThrow(/finder uses the host's renders without its manifest saying so/);
   });
 
-  it('have the services other client halves in use offer, where they say they use them (0298)', () => {
+  it('have the services other client halves in use offer, where their manifests name them (0298, 0403)', () => {
     interface Greeter {
       greet(name: string): string;
       onGreet(fn: () => void): () => void;
@@ -61,9 +65,10 @@ describe('features in the client', () => {
         },
       },
     });
-    const caller = defineClientFeature({ id: 'caller', uses: ['greeter.hello', 'acme.none'] });
+    const caller = defineClientFeature({ id: 'caller' });
+    const calling = named('caller', true, { uses: { 'greeter.hello': '1.0', 'acme.none': '1.0' } });
     const quiet = defineClientFeature({ id: 'quiet' });
-    let now = [status('greeter', true), status('caller', true), status('quiet', true)];
+    let now = [status('greeter', true), calling, status('quiet', true)];
     let inUse: ReturnType<typeof activeFeatures> = [];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => now, () => inUse);
     const use = () => (inUse = activeFeatures({ greeter, caller, quiet }, now, [], contexts));
@@ -73,9 +78,9 @@ describe('features in the client', () => {
     expect(ctx.service<Greeter>('greeter.hello')?.greet('Ada')).toBe('Hello, Ada');
     expect(ctx.service('greeter.hello')).toBe(ctx.service('greeter.hello'));
     expect(made).toEqual(['greeter']);
-    // One no feature offers: none. One it does not say it uses: refused, saying so.
+    // One no feature offers: none. One its manifest does not name: refused, saying so.
     expect(ctx.service('acme.none')).toBeNull();
-    expect(() => inUse.find((f) => f.feature.id === 'quiet')!.ctx.service('greeter.hello')).toThrow(/quiet uses the service greeter\.hello without saying so/);
+    expect(() => inUse.find((f) => f.feature.id === 'quiet')!.ctx.service('greeter.hello')).toThrow(/quiet uses the service greeter\.hello without its manifest saying so/);
     // Its `on…` undone with the rest of a tracked context's subscriptions.
     const tracked = trackedContext(ctx);
     tracked.ctx.service<Greeter>('greeter.hello')!.onGreet(() => undefined);
@@ -83,10 +88,10 @@ describe('features in the client', () => {
     tracked.undo();
     expect(listeners.size).toBe(0);
     // The provider out of use (off for the workspace): none, until it is in use again.
-    now = [status('greeter', false), status('caller', true), status('quiet', true)];
+    now = [status('greeter', false), calling, status('quiet', true)];
     use();
     expect(ctx.service('greeter.hello')).toBeNull();
-    now = [status('greeter', true), status('caller', true), status('quiet', true)];
+    now = [status('greeter', true), calling, status('quiet', true)];
     use();
     expect(ctx.service<Greeter>('greeter.hello')?.greet('Bo')).toBe('Hello, Bo');
   });
@@ -117,34 +122,35 @@ describe('features in the client', () => {
 
   it('read what the features in use contribute to their own points through their context (0146)', () => {
     const ROWS = extensionPoint<{ badge(path: string): string }>('rows.badges', 1);
-    const rows = defineClientFeature({ id: 'rows', provides: [ROWS] });
+    const rows = defineClientFeature({ id: 'rows' });
     const stars = defineClientFeature({ id: 'stars', contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
     const broken = defineClientFeature({ id: 'broken', contributes: [contribute(ROWS, { badge: () => { throw new Error('no'); } })] });
-    const all = [status('rows', true), status('stars', true), status('broken', true)];
+    const all = [named('rows', true, { provides: { 'rows.badges': '1.0' } }), named('stars', true, { uses: { 'rows.badges': '1.0' } }), named('broken', true, { uses: { 'rows.badges': '1.3' } }), status('unsaid', true)];
+    const unsaid = defineClientFeature({ id: 'unsaid', contributes: [contribute(ROWS, { badge: () => 'not asked' })] });
     const failed: string[] = [];
-    let inUse: ClientFeature[] = [];
-    const withPoints: FeatureApp = { ...app, contributions: (f, point) => contributionsTo(f, point, inUse, (from) => failed.push(from)) };
-    const list = activeFeatures({ rows, stars, broken }, all, [], new FeatureContexts(withPoints, new FeatureMessages(), () => all));
-    inUse = list.map((f) => f.feature);
+    let inUse: ActiveFeature[] = [];
+    const withPoints: FeatureApp = { ...app, contributions: (f, point) => contributionsFor(f, all.find((s) => s.id === f.id)!.points, point, inUse, (from) => failed.push(from)) };
+    const list = activeFeatures({ rows, stars, broken, unsaid }, all, [], new FeatureContexts(withPoints, new FeatureMessages(), () => all));
+    inUse = list;
     const ctx = list[0]!.ctx;
     expect(ctx.contributions!(ROWS).map((c) => [c.from, c.value.badge('a.md')])).toEqual([['stars', '★ a.md'], ['broken', undefined]]);
     expect(failed).toEqual(['broken']);
-    // Hidden by this person, a feature's contributions are not asked for.
-    inUse = activeFeatures({ rows, stars, broken }, all, ['stars'], new FeatureContexts(withPoints, new FeatureMessages(), () => all)).map((f) => f.feature);
+    // Hidden by this person, a feature's contributions are not asked for; nor one whose manifest does not name the point.
+    inUse = activeFeatures({ rows, stars, broken, unsaid }, all, ['stars'], new FeatureContexts(withPoints, new FeatureMessages(), () => all));
     expect(ctx.contributions!(ROWS).map((c) => c.from)).toEqual(['broken']);
-    // A point it does not offer is not its to read.
-    expect(() => list[1]!.ctx.contributions!(ROWS)).toThrow(/stars asks for the contributions to rows\.badges@1, which it does not offer/);
+    // A point its manifest does not provide is not its to read.
+    expect(() => list[1]!.ctx.contributions!(ROWS)).toThrow(/stars asks for the contributions to rows\.badges 1\.0, which its manifest does not provide/);
   });
 
   it('say how each stands with the others: what it needs, adds to, and what builds on it (0146)', () => {
     const ROWS = extensionPoint<object>('files.rows', 2);
     const OLD = extensionPoint<object>('files.rows', 1);
-    const files = defineClientFeature({ id: 'files', provides: [ROWS] });
+    const files = defineClientFeature({ id: 'files' });
     const nest = defineClientFeature({ id: 'nest', contributes: [contribute(ROWS, {})] });
     const old = defineClientFeature({ id: 'old', contributes: [contribute(OLD, {}), contribute(extensionPoint<object>('nowhere.x', 1), {})] });
     const all: FeatureStatus[] = [
-      { ...status('files', false), label: 'Files' },
-      { ...status('nest', true), label: 'Nesting', requires: ['files'], provides: ['nest.split@1'] },
+      { ...named('files', false, { provides: { 'files.rows': '2.0' } }), label: 'Files' },
+      { ...named('nest', true, { requires: { 'files.rows': '2.0' }, provides: { 'nest.split': '1.0' } }), label: 'Nesting', requires: ['files'] },
       { ...status('old', true), label: 'Old', contributes: ['nest.split@1'] },
     ];
     const r = featureRelations(all, { files, nest, old });
@@ -164,11 +170,11 @@ describe('features in the client', () => {
       return method === 'voices' ? [{ id: 'v', name: 'V', language: 'en', quality: 'default' }] : null;
     });
     const onMac: FeatureApp = { ...app, platform: () => mac };
-    const reader = defineClientFeature({ id: 'reader', uses: ['platform.speech'] });
-    const speller = defineClientFeature({ id: 'speller', needs: ['platform.spelling'] });
-    const newer = { ...defineClientFeature({ id: 'newer' }), needs: ['platform.teleport'] } as unknown as ClientFeature;
+    const reader = defineClientFeature({ id: 'reader' });
+    const speller = defineClientFeature({ id: 'speller' });
+    const newer = defineClientFeature({ id: 'newer' });
     const quiet = defineClientFeature({ id: 'quiet' });
-    const all = [status('reader', true), status('speller', true), status('newer', true), status('quiet', true)];
+    const all = [named('reader', true, { uses: { 'platform.speech': '1.0' } }), named('speller', true, { requires: { 'platform.spelling': '1.0' } }), named('newer', true, { requires: { 'platform.teleport': '1.0' } }), status('quiet', true)];
     const list = activeFeatures({ reader, speller, newer, quiet }, all, [], new FeatureContexts(onMac, new FeatureMessages(), () => all));
     // What it needs this device lacks (the spell checker), or this page does not know (a newer contract's): not started.
     expect(list.map((f) => f.feature.id)).toEqual(['reader', 'quiet']);
@@ -177,8 +183,8 @@ describe('features in the client', () => {
     expect(said).toEqual([['speech', 'voices']]);
     // The same by its name as a service; and none where the device has none.
     expect(r!.ctx.service('platform.speech')).toBe(r!.ctx.platform('speech'));
-    expect(() => r!.ctx.platform('spelling')).toThrow(/reader uses the device's spelling without saying so/);
-    expect(() => q!.ctx.platform('speech')).toThrow(/quiet uses the device's speech without saying so/);
+    expect(() => r!.ctx.platform('spelling')).toThrow(/reader uses the device's spelling without its manifest saying so/);
+    expect(() => q!.ctx.platform('speech')).toThrow(/quiet uses the device's speech without its manifest saying so/);
     // Settings says why, in people's words.
     const relations = featureRelations(all, { reader, speller, newer, quiet }, [], mac);
     expect(relations.get('speller')!.lacks).toEqual(["the system's spell checker"]);

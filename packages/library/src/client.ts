@@ -14,7 +14,6 @@ import FilePage from './FilePage.vue';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
 import { quoteIn } from './quote.js';
-import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from '@kuraa/devices/contract';
 import { REFERENCE_SERVICE, type ReferenceService } from './contract.js';
 import { referenceService } from './reference-service.js';
 import { citing } from './citing.js';
@@ -37,7 +36,6 @@ const view = {
 export const libraryClient = defineClientFeature({
   id: 'library',
   // The person's devices and PDF links too (0251, the Devices feature's since 0298): a PDF sent to a device, its marks written back.
-  uses: [REFERENCE_SERVICE, DEVICE_SERVICE, PDF_LINKS_SERVICE, 'platform.save'],
   services: { [REFERENCE_SERVICE]: referenceService },
   citing,
   // Your libraries (0298: the core's before): below each source's key in Settings › Components, and as its own panel.

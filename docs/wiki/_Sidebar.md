@@ -19,4 +19,5 @@ Running it
 Building it
 
 - [Developing Kuraa](Development.md)
+- [Making components](Making-components.md)
 - [Releasing](Releasing.md)

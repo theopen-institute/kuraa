@@ -1,0 +1,118 @@
+# Making components
+
+Kuraa is built of components, and anyone may write one: a feature (something you switch on), a format (a kind of
+document), a theme, a language pack, or the run components (engines, environments, tools, voices, devices). This page
+is the map for a feature's author; the [component template](../../templates/component/README.md) is where to start,
+and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
+[0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
+[0417](../decisions/0417-feature-5-shell-and-surfaces.md) and [0418](../decisions/0418-the-core-the-shell-and-surfaces.md).
+
+## A feature is a manifest and up to two parts
+
+Its `package.json` has a `kuraa` manifest, read before any of its code runs: its id (your publisher's name first,
+`acme.wordcount`), its `label`, `description` and `onByDefault`, its `scope`, what it `requires` and `uses`, what it
+`provides`, and what it `may` do. Its code is one part or two:
+
+- **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
+  `@kuraa/feature-kit/client`. It is started when the feature is on, and closed when it is turned off or the
+  workspace closes.
+- **A host part** (`"host"`), in the background, beside the workspace's files: `defineHost({ id, types, companions,
+  …, workspace(ctx) { return { routes, services, contributes, close }; }, person(ctx) { … } })` from
+  `@kuraa/feature-kit/host`. What it declares (`types`, `companions`, `names`, …) is read without running anything; its
+  `workspace` part is made for each open workspace, its `person` part for its person.
+
+A feature with nothing to do in the background has no host part; one with nothing to show has no page part.
+
+## Contributions to points
+
+Neither part draws anything of its own accord: it **contributes** to a point, `contribute(POINT, value)`, and the
+manifest's `requires` (or `uses`, where it does without) names each point at the version whose additions it uses.
+A contribution to a point the manifest does not name is refused.
+
+| Point | Its kit | What a contribution is |
+|---|---|---|
+| `shell.surfaces` | feature-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) |
+| `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
+| `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
+| `shell.tabs` | feature-kit | A folder's tab, or a page of its own |
+| `shell.providers` | feature-kit | One answer the shell asks for (search, popup menus, the theme editor…), chosen in Settings |
+| `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
+| `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer` | `@kuraa/editor/contract` | The editor's: ProseMirror plugins, keys and commands; a band over the title, fields under it, a line at its foot |
+| `shown.places` | `@kuraa/editor/contract` | Where something is shown in a file's view |
+| `sidebar.views` | `@kuraa/sidebar/contract` | A view in the sidebar (the file tree, the library) |
+
+Components offer points of their own the same way (`extensionPoint(id, major)`, exported from a `/contract` entry),
+and Settings › Components says under each what adds to it.
+
+Every drawn contribution is `mount(element, …) → unmount`: draw with Vue (the page's own copy; it is a peer) or plain
+DOM, inside the element given. A page part gives its CSS as `styles`, on the page while it is on.
+
+## The page part's context
+
+`ctx` is the same for every page part:
+
+- `ctx.files`: the workspace's files (list, open, create, move, delete, place, their marks), each write gated by
+  `may`.
+- `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
+  surfaces.
+- `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
+- `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
+  core's: `kuraa.documents`, `editor.embed`, …, each named in `uses`), `ctx.moment`, `ctx.explain`.
+
+## Routes, typed
+
+A route is defined once, shared by both parts, with a [Standard Schema](https://standardschema.dev) (zod, valibot,
+arktype) for what is sent and what comes back:
+
+```ts
+// routes.ts
+export const HELLO = defineRoute({ method: 'GET', path: 'hello', reply: z.object({ hello: z.string() }) });
+// host.ts
+workspace: () => ({ routes: [route(HELLO, () => ({ hello: 'from the host' }))] })
+// client.ts
+const { hello } = await ctx.route(HELLO);
+```
+
+The host checks what comes and what it answers. A failure comes back as one error shape (`RouteError`, with its code), whatever went
+wrong; bytes go as `BYTES`, and every call takes a `signal`.
+
+## What it may do
+
+`may` lists what a feature changes, and each such member checks it where it runs:
+
+| `may` | Gates |
+|---|---|
+| `workspace.edit` | host: `write`, `edit`; page: `files.place` |
+| `workspace.header` | host: `setHeader` |
+| `workspace.create` | host: `create`, `convert`; page: `files.create` |
+| `workspace.move` | host: `move`; page: `files.move` |
+| `workspace.delete` | host: `write(path, null)`; page: `files.delete` |
+| `notify` | host: `notice`; page: `notify`, and the platform's `notify` |
+
+`npx kuraa-component check` works out from the code which points (at which version) and which `may` entries a
+component needs, and says where its manifest falls short.
+
+## Where it is on: scope
+
+A feature's `scope` says who switches it on, and where it runs:
+
+- `"workspace"` (the default): on or off for everyone in a workspace, in Settings › Workspace.
+- `"person"`: on for you in every workspace, and with none open, in Settings › You. Its host part, if any, is a
+  `person` part alone.
+- `"device"`: on for this device, in Settings › This device (a menu bar, haptics). It has no host part.
+
+`onByDefault` is the default in each.
+
+## Testing
+
+`@kuraa/component-test` checks a built component (`checkComponent`), starts a real host with it (`startTestHost`),
+and gives fakes for each context, so that a part can be tested without the app: `fakePageContext`,
+`fakeHostContext`, `fakePersonContext`, a surface's frame, the editor's view, and `fakePlatform`.
+The template's test uses them.
+
+## The contracts' versions
+
+Each point has a `major.minor`. A minor adds (each member it adds is marked `@since` in the kit, and `check` reads
+them); a major may break, and is a new major of the kit that carries it, so that `peerDependencies` keep a component
+off a Kuraa it would not work on. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
+`features.json` are in `@kuraa/component-test/schemas`.

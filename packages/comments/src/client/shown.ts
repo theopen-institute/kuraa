@@ -8,8 +8,7 @@
 // selected and draws the marks; this draws the rest: a bar by the selection (Highlight, Comment), and a card at a
 // mark with its thread (the comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
 import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa/feature-kit/client';
-import type { ShownParts } from '@kuraa/editor/contract';
-import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type Item } from '@kuraa/annotations/contract';
+import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
 import { LINE_ICON_CSS, lineIcon } from '@kuraa/annotations/contract';
@@ -65,7 +64,7 @@ export interface Held {
   item: Item;
 }
 
-export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ShownParts | (() => void) {
+export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNullable<ClientKind['shown']>> {
   h.injectStyle();
   const places = ctx.places;
   const me = () => ctx.status().me;

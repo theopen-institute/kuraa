@@ -584,8 +584,7 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
   const tracking = (service: object) => Object.fromEntries(Object.entries(service).map(([k, v]) => [k, typeof v === 'function' && /^on[A-Z]/.test(k) ? track(v as (...a: unknown[]) => () => void) : v]));
   const services = new Map<string, { of: object; tracked: object }>();
   return {
-    ctx: {
-      ...ctx,
+    ctx: overlay(ctx, {
       // Asked of the context's own each time (one not said throws; one not in use is null), each tracked once.
       service: ((name: string) => {
         const s = (ctx.service as (n: string) => object | null)(name);
@@ -594,17 +593,17 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
         if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: tracking(s) }));
         return m.tracked;
       }) as PageContext['service'],
-      you: { ...ctx.you, onChanged: track(ctx.you.onChanged) },
-      settings: { ...ctx.settings, onChanged: track(ctx.settings.onChanged) },
+      you: overlay(ctx.you, { onChanged: track(ctx.you.onChanged) }),
+      settings: overlay(ctx.settings, { onChanged: track(ctx.settings.onChanged) }),
       onBudget: track(ctx.onBudget),
       onMoment: track(ctx.onMoment),
       onMessage: track(ctx.onMessage),
       onCredentialsChange: track(ctx.onCredentialsChange),
       onContributions: track(ctx.onContributions),
-      files: { ...ctx.files, onChange: track(ctx.files.onChange) },
+      files: overlay(ctx.files, { onChange: track(ctx.files.onChange) }),
       // Its popovers and dialogs (0417): closed with it, as what it heard is stopped.
-      window: { ...trackedWindow(ctx.window, stops), onPageAlone: track(ctx.window.onPageAlone), onCommandListChange: track(ctx.window.onCommandListChange) },
-    },
+      window: overlay(trackedWindow(ctx.window, stops), { onPageAlone: track(ctx.window.onPageAlone), onCommandListChange: track(ctx.window.onCommandListChange) }),
+    }),
     undo: () => {
       for (const stop of [...stops]) {
         try {
@@ -627,7 +626,15 @@ function trackedWindow<W extends FeatureWindow>(window: W, stops: Set<() => void
     void shown.closed.then(() => stops.delete(stop));
     return shown;
   };
-  return { ...window, popover: tracked(window.popover), dialog: tracked(window.dialog) } as W;
+  return overlay(window, { popover: tracked(window.popover), dialog: tracked(window.dialog) } as Partial<W>);
+}
+
+/**
+ * An object as it is but for some members, read through to it for the rest: what it has is never copied, so a member
+ * it gives later, or by a getter, is as it gives it.
+ */
+function overlay<T extends object>(base: T, over: Partial<T>): T {
+  return new Proxy(base, { get: (target, key) => (Object.prototype.hasOwnProperty.call(over, key) ? (over as Record<PropertyKey, unknown>)[key] : Reflect.get(target, key)) });
 }
 
 /** Each page part's record, made once for it, by this core (pageFeatures). */

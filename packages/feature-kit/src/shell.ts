@@ -118,8 +118,7 @@ export const SHELL_SETTINGS = extensionPoint<SettingsPanel>('shell.settings', 1)
 
 /**
  * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
- * moving and showing them (what a navigation view is given too, `sidebar.views`).
- * @since shell.tabs 1.0
+ * moving and showing them. A navigation view is given it too (`sidebar.views`), so it is no one point's to tag.
  */
 export interface TabNavigation {
   /** The open workspace's name. */

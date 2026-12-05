@@ -176,8 +176,9 @@ describe('features in the client', () => {
       { ...named('nest', true, { requires: { 'files.rows': '2.0' }, provides: { 'nest.split': '1.0' } }), label: 'Nesting', requires: ['files'] },
       { ...status('old', true), label: 'Old', contributes: ['nest.split@1'] },
     ];
-    // What a part contributes is what it gave as it started.
-    started(activeFeatures({ nest, old }, all, [], new FeatureContexts(app, new FeatureMessages(), () => all)));
+    // What a part contributes is what it gave as it started (nest is not in use, files being off: started here).
+    const contexts = new FeatureContexts(app, new FeatureMessages(), () => all);
+    for (const f of [nest, old]) f.start(contexts.of(f, all.find((s) => s.id === f.id)!).ctx);
     const r = featureRelations(all, { files, nest, old });
     expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [] });
     expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);

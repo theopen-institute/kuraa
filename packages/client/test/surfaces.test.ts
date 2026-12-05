@@ -37,7 +37,7 @@ describe('surfaces read from the features in use', () => {
       ['find', expect.stringContaining('placed where the shell has no place')],
       ['acme', expect.stringContaining('"other" is not named by its own id')],
       ['acme', expect.stringContaining('the command "go", which is one of its own commands already')],
-      ['quiet', expect.stringContaining('does not name shell.surfaces')],
+      ['quiet', expect.stringContaining('its manifest does not name it ("requires": { "shell.surfaces": "1.0" })')],
     ]);
   });
 

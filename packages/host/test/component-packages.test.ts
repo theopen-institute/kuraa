@@ -213,7 +213,7 @@ describe('components named by package', () => {
     expect(manifestProblem({ ...page, requires: { 'kuraa.feature': '4.24' } }, null)).toMatch(/it names "kuraa\.feature", feature 4’s page half, which Kuraa no longer offers \(0417\): a page part \(definePage\) requires "kuraa\.page" .* and names each point it contributes to \("shell\.surfaces"/);
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '5.0' }, uses: { 'kuraa.feature': '4.0' } }, null)).toMatch(/it names "kuraa\.feature"/);
     // A host part built against the feature contract 4, before kuraa.host 5.0 (0417 §4): refused, saying what to require.
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.run.code': '1.0' } }, null)).toMatch(/its host part brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "5\.0" \}\)/);
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.page': '5.0' } }, null)).toMatch(/its host part brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "5\.0" \}\)/);
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 5\.\d+$/);
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '5.99' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Both halves: each its contract.

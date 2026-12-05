@@ -6,7 +6,8 @@
 > (a browser's storage kept by person, forgotten on signing out) and [0386](0386-welcome-signs-you-in-from-another-device.md)
 > (signing in on a device from another device's words).
 
-**Status: proposed; nothing built.** Options and a recommendation below, with questions for the owner.
+**Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out; nothing
+built.** The server's seats are unchanged.
 
 ## What there is today
 
@@ -103,7 +104,7 @@ synced while you are signed out, and they come back when you sign in. You can al
 - **Others see the device offline** for your workspaces, as with *Remove this device from this workspace*. Your
   settings' store (0376) still lists the device as holding copies it kept, and drops the copies it removed.
 
-## The shape it takes (any option)
+## The shape it takes
 
 - **Each person on a device a folder of their own**, as each seat has on a server: `~/.kuraa/people/<id>/` on a
   computer, `<app>/people/<id>/` on a phone. It holds their identity, recovery and signing keys, `revoked.json`, their
@@ -133,33 +134,69 @@ synced while you are signed out, and they come back when you sign in. You can al
   move as the host starts, no old layout kept.
 - **Not on servers or the command line.** A server's seats sign out already. A host given `KURAA_PERSON` (the command
   line, `pnpm dev`, tests) is one person as now, and the page shows no sign-out there.
-- **Where it is:** Settings › You › **Sign out…**, and the same in the menu under your name. The dialog asks the two
-  questions above (keep the workspaces; keep you here, under B). Where sign-out would end the identity (C, no other
-  device, no recovery key saved), it says so and offers to show the recovery key first.
+- **Where it is, and what it asks:** see *Decided*, below.
 
-## Recommendation
+## Recommended, before the decision
 
-**C first, then B on top.**
+C first, then B on top: a sign-out that leaves nothing secret behind, and a passphrase for quick switching.
 
-1. **Step 1 · the device made for several people:** folders by person, the one-hub switch, *Who is using Kuraa?*,
-   and everything of the person's moved with them. On its own it changes nothing a person sees.
-2. **Step 2 · sign out as C:** keys removed and revoked, workspaces kept (hidden from Files on an iPhone) or removed
-   after their work has reached another device. Signing in is 0386's, which finds the copies kept. This is a real
-   sign-out with nothing secret left behind, using sign-in paths that are built and tested.
-3. **Step 3 · B, staying signed in to this device:** a passphrase seals your keys here, so signing back in is a name
-   and a passphrase. The sign-out dialog offers *Keep me on this device*, and C stays the default for someone who
-   chooses not to.
+## Decided
 
-A is not recommended on its own. It looks like a sign-out and protects nothing, and B gives the same convenience
-with a passphrase. If a family device wants no passphrase at all, B could allow an empty one, said plainly in the
-dialog.
+**The owner (2026-12-05):** *"The server seat needs to be more secure, but desktop is controlled by the user. Use
+option A, but when signing out give someone the option to delete their keys (with appropriate warnings that they'll
+need to sign back in from another device)."*
 
-## Questions for the owner
+So: **A, with C as a choice in the sign-out dialog.** A device is its person's to control, and whoever shares one
+shares it by choice. A server is someone else's machine, reached from any browser, so its seats keep what they have
+(passkeys, sessions, the shared-computer timeout, 0170, 0173, 0174). B is not built, and nothing is sealed.
 
-1. **C first, then B?** Or B from the start, or A for a family device?
-2. **Kept workspaces on a computer:** is it enough that the dialog says others at the login can open them, or should
-   *remove them* be the default there?
-3. **One signed in at a time** for now, with several at once (each syncing in the background) left for later?
-4. **A passphrase, or a passkey** (to be tried in the app's webview) for B's seal?
-5. **Who may add a person to a device:** anyone at it, as now with a new install, or only someone already signed
-   in there?
+The other questions, answered from the same reasoning (the owner may correct any):
+
+- **Workspaces are kept by default** when you sign out, on a computer as on a phone. The dialog says that others at
+  the device can open the folders on a computer. On an iPhone they still move out of what the Files app shows, which
+  costs one rename.
+- **One person signed in at a time.** Several at once is left for later.
+- **Anyone at the device may add a person**, as anyone may set up a new install now.
+
+### Signing out
+
+Settings › You › **Sign out…**, and the same under your name in the menu. The dialog:
+
+- says that Kuraa stops syncing your workspaces on this device until you sign in again, and that anyone using this
+  device can sign back in as you from *Who is using Kuraa?*;
+- has **Remove my workspaces from this device**, off by default. When it is ticked, each workspace's newest work must
+  first reach another of your devices or a server. Sign-out waits for that, or names the workspaces whose changes
+  are only here and asks;
+- has **Delete my keys from this device**, off by default (C). Ticking it shows its warning in place:
+  *Your identity and its keys are deleted from this device, and this device's key is revoked. To sign in here again
+  you will need Kuraa on another device (Settings › You › Sign in from another device), or your recovery key.* Where
+  no other device or seat of yours is known to hold your identity and the recovery key is not marked saved
+  (`recoverySaved`), the warning says instead: *This is the only device with your identity, and your recovery key is
+  not saved anywhere else. If you delete your keys, no one can sign in as you again, here or anywhere.* It offers
+  **Show my recovery key** first. Signing out without saving it asks once more and names what will be lost. It is a
+  warning and never a refusal, because the device is its person's to control.
+- deletes your credentials (a library's key, a device's pairing) with your keys. Credentials shared from your other
+  devices (0206) come back when you sign in. A credential kept on this device alone is lost, and the warning names
+  such credentials.
+
+### Signing in
+
+*Who is using Kuraa?* lists each person kept on the device by name and colour, then *I use Kuraa on another device*
+and *I am new to Kuraa* (0386).
+
+- **Choosing a name whose keys are here** signs them in at once, with no question asked (A).
+- **Choosing a name whose keys were deleted** goes to 0386's *Sign in from your other device*, with the words box and
+  a link to sign in with the recovery key. Once signed in, the workspaces kept here are used again, with a new signing
+  key for this device, and none is downloaded again.
+- **Forget this person**, beside a name whose keys were deleted, takes the name off the list and deletes their
+  folder, along with any workspaces still kept for them (after the same check that their work is elsewhere).
+
+### Steps
+
+1. **The device made for several people:** folders by person, the one-hub switch, the existing person moved in
+   once, and everything of the person's kept by person (credentials' names, the page's storage scope, Spotlight
+   entries, notifications, push wake, `kuraa:` links). On its own it changes nothing a person sees.
+2. **Signing out and in (A):** the dialog with *Remove my workspaces*, *Who is using Kuraa?*, workspaces moved out of
+   Documents on an iPhone while their person is signed out.
+3. **Delete my keys (C):** the warnings, the recovery key check, the signing key revoked, and signing in again by 0386
+   with the copies kept here used again.

@@ -211,7 +211,7 @@ defineProps<{
             :document="null"
             :asks="o.asks"
             :header-spec="null"
-            @close="app.fh.closePanel(o.active.feature.id, o.panel.id)"
+            @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
           />
         </div>
       </div>
@@ -311,7 +311,7 @@ defineProps<{
                   :document="app.openDocument"
                   :asks="o.asks"
                   :header-spec="app.editorFor(v.type.id)?.header ?? null"
-                  @close="app.fh.closePanel(o.active.feature.id, o.panel.id)"
+                  @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
                 />
               </template>
             </template>
@@ -330,7 +330,7 @@ defineProps<{
               :document="app.openDocument"
               :asks="o.asks"
               :header-spec="app.editorFor(v.type.id)?.header ?? null"
-              @close="app.fh.closePanel(o.active.feature.id, o.panel.id)"
+              @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
             />
           </div>
         </div>

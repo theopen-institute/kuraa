@@ -662,6 +662,17 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .panes.nav-drawer .nav-show svg { width: 20px; height: 20px; }
   .notice-viewport { left: 12px; right: 12px; width: auto; align-items: stretch; bottom: calc(64px + env(safe-area-inset-bottom) + var(--keyboard, 0px)); }
 }
+/* A surface's narrow form (0417 §2), the shell's frame while the window is that narrow (its class says so): in the
+   dialog layer, the whole window (`full`: quick open), a sheet at its foot (`sheet`), or drawn out from its left edge
+   (`drawer`); navigation, a drawer the window's whole width (`full`). What is inside is the surface's, told by the
+   frame's class. */
+dialog.modal-backdrop.surface-narrow-full[open] { place-items: stretch; }
+dialog.modal-backdrop.surface-narrow-full > .modal.surface-frame { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+dialog.modal-backdrop.surface-narrow-drawer[open] { place-items: stretch start; }
+dialog.modal-backdrop.surface-narrow-drawer > .modal.surface-frame { width: min(320px, 86vw); max-width: none; height: 100%; max-height: none; border-radius: 0 var(--r-10) var(--r-10) 0; }
+dialog.modal-backdrop.surface-narrow-sheet[open] { place-items: end stretch; }
+dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%; max-width: none; max-height: 70%; border-radius: var(--r-10) var(--r-10) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 700px) { .panes.nav-drawer.nav-full > .layout-area > * { width: 100vw; } }
 @media (max-width: 700px) and (prefers-reduced-motion: reduce) {
   .panes.nav-drawer > .layout-area > *, .panes.nav-drawer.nav-hidden > .layout-area > * { transition: none; }
   .nav-scrim { animation: none; }

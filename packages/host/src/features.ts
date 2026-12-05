@@ -165,8 +165,11 @@ const namesAre = { error: ': the names of files it writes are plain file names (
 const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}" is not a companion suffix (a dot, then letters, digits, dots and dashes).` };
 const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
-/** The core's points and the device's, which no feature provides (0403): checked as a component loads, and on the page. */
-const isCorePoint = (point: string) => point.startsWith('kuraa.') || point.startsWith('platform.');
+/**
+ * The core's points, its shell's (0417 §1: `shell.surfaces`) and the device's, which no feature provides (0403):
+ * checked as a component loads, and on the page.
+ */
+const isCorePoint = (point: string) => point.startsWith('kuraa.') || point.startsWith('shell.') || point.startsWith('platform.');
 const formatAt = { error: ': the format of what it keeps (format) is a whole number from 1.' };
 /** What a host half of the feature contract 4 said that kuraa.host 5.0 says elsewhere (0417 §4), and where. */
 const MOVED: { [was: string]: string } = {

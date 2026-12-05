@@ -8,7 +8,8 @@ feature's, each named in the contributor's manifest; the session's hook members 
 merged (26473067). Step 3a (the window's primitives, `ctx.window`, feature 4.22; eight home-made menus, popovers
 and dialogs moved onto them) merged (97e96395). Step 1c (`defineHost`, data and parts on one base context, `kept`,
 services made per part, `migrate`, `kuraa.commit-line`, `kuraa.host` 5.0 in the table; every host part and test moved)
-built on worktree-host-define. Step 1 is finished by 1d: `every`, `nudge` and `serial`, and the loops and private
+built on worktree-host-define. Step 3b (the shell's frame and `shell.surfaces` 1.0, feature 4.23; the sidebar,
+quick open and find's bar moved onto it) built on worktree-agent-a2cac0f8b487f4fd2. Step 1 is finished by 1d: `every`, `nudge` and `serial`, and the loops and private
 queues moved onto them.
 
 Step 1c, as built, reads §4 so:
@@ -56,7 +57,53 @@ Step 3a, as built, reads §3's `ctx.window` rows so:
 - **"Six home-made menus" were eight call sites**: two menus (devices' bar), four popovers (devices' PDF link menu,
   links' chooser and `[[` list, comments' cards), one dialog (library's reference choice), and the sidebar's views
   menu, through the deprecated `LayoutContext.menu`.
-- **Deprecated until step 4**: `FeatureClientContext.ui`, and `LayoutContext.menu`. This is the first build of
+- **Deprecated until step 4**: `FeatureClientContext.ui`, and `LayoutContext.menu`.
+
+Step 3b, as built, reads §2 so:
+
+- **`shell.surfaces` 1.0 is a point of the shell's**, in feature-kit (`SHELL_SURFACES`, feature 4.23), and a manifest
+  that contributes to it names it in `requires`: the sidebar, quick open and find are nothing without it. The host
+  takes `shell.` points as it takes `kuraa.` ones: offered by the core alone, never provided by a component, and one it
+  does not know refused. Settings' "passed over" no longer lists the core's or the shell's points as if a component
+  lacked them.
+- **A surface's id is its feature's**: the feature's id, or `<feature>.<name>`; one that is not, one given twice or
+  taken, one with no label or a place the shell has not, and one whose `offers` its manifest does not provide are
+  refused when the feature loads, said in the console and in Settings › Components.
+- **`opens` is one command of the feature's, with one binding**: `opens.command` (else the id after the feature's
+  part), `keys` a single binding as every command's are, `help`, and `toggle` (on by default: its keys close it while
+  open). The sketch's `['Mod-p', 'Shift-Mod-p']` are two things: ⇧⌘P is quick open's own command, which opens the
+  surface with `{ commands: true }`. A command that clashes with one of the feature's own is refused.
+- **Keys are checked against the one map** (the app's and every feature's), as commands' are: a surface's keys that
+  something else has are refused when the feature loads, said in Settings › Components ("⌘P does not do Go to file:
+  … has those keys"), and the command stays in the list without them.
+- **`mount(el, surface, ctx)`**: the frame is `id`, `arg()`, `onShown`, `close()` and `narrow()`, with `editor` (the
+  editor an `over-editor` surface is over) and `navigation` (what a navigation surface lays out with, what
+  `LayoutContext` gave). The feature's context comes third until step 4's page part gives it in a closure. There is
+  no `focusReturn()`: the frame gives focus back itself. `mount` returns its stop, told how it closed, as 3a's are.
+- **`ctx.window.open(surfaceId, arg?, { editor? })` and `close(surfaceId)`** (feature 4.23). `openPanel`,
+  `closePanel`, `ClientFeature.layout` and `FeatureEditor.over` are deprecated until step 4 moves their users; the
+  shell reads both today's panels and layouts and `shell.surfaces`.
+- **The layer**: a `dialog` or `over` surface is drawn by the panel machinery (`surface:<id>`), so it has the dialog's
+  focus, Escape and swipe. One at a time in its layer: opening another closes the first as `replaced`, and a dialog
+  closes 3a's transients first (one way only: a menu opened over a dialog does not close it). `over-editor` is a
+  frame of its own over the editor it was opened from (else the editor with focus, else the document's): one open
+  at a time, Escape closing it, focus given to the first field in it and back to the editor. Find's bar is told
+  `escape` or `done` (the cursor put back) from `away` (its editor gone, the Source view shown).
+- **The navigation region is a slot of surfaces and layouts together**, in feature order, chosen as layouts were
+  (`kuraa:layout`, else the first). `onShown` is told when navigation is shown again after being put away, and
+  `close()` puts it away. 0180's narrow column for a layout put away is not carried over: a surface in navigation is
+  gone while put away, with 0190's button to bring it back, as the sidebar already was.
+- **Narrow forms at 0294's widths**: `sheet` at 900 px and below, `drawer`, `full` and `hidden` at 700 px. The
+  defaults are `drawer` for navigation, `sheet` for `side` and `beside`, none for the layer. Navigation's `sheet` is
+  taken as a drawer; `full` is a drawer the window's width; `hidden` leaves the core's menu in its place. Quick open is
+  `full` (the whole window, as a phone's search is), not the sketch's `sheet`. Find's bar has no narrow form: it fits.
+- **The frame's role and label are the shell's**: `navigation`, `complementary`, `dialog` or `region` by place, or the
+  surface's own `role` (find's is `search`), labelled by its `label`. The sidebar and find's bar no longer set their
+  own.
+- **Left to step 4**: foot panels and the inspector's column (`side`) stay panels, and the feature example's layout
+  stays a layout, until the page half's move takes each with the rest of its feature.
+
+This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its
 surfaces. 0418 says what is built and why. This record says the contract's members and the steps.
 

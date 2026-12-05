@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The find bar (⌘F): find in the document, the next and previous match, how
 // many there are, case, and replacing one or all. Replacing is ordinary editing.
-// Drawn over its editor's top right (FeatureEditor.over: 0313), in the page's
-// colours and sizes (its variables).
+// Drawn over its editor's top right, in the shell's frame there (a surface in the over-editor layer: 0313, 0417 §2,
+// which closes it on Escape and gives focus back to the editor), in the page's colours and sizes (its variables).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { EditorView } from 'prosemirror-view';
 import { getSearchState } from 'prosemirror-search';
@@ -21,6 +21,7 @@ const props = defineProps<{
   editable: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
+defineExpose({ leave });
 
 const query = ref(props.initial);
 const replacement = ref('');
@@ -60,18 +61,16 @@ watch(() => props.focusKey, () => {
   void nextTick(() => input.value?.select());
 });
 
-function close() {
+/** Closed by the person (Escape, ✕): nothing looked for, and the cursor back where it was, until a match was gone to. */
+function leave() {
+  if (props.view.isDestroyed) return;
   setQuery(props.view, '', caseSensitive.value);
   if (origin) putBack(props.view, origin);
-  emit('close');
   props.view.focus();
 }
 
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    close();
-  } else if (e.key === 'Enter' && (e.target as HTMLElement).dataset.role === 'find') {
+  if (e.key === 'Enter' && (e.target as HTMLElement).dataset.role === 'find') {
     e.preventDefault();
     go(e.shiftKey ? -1 : 1);
   } else if (e.key === 'Enter' && (e.target as HTMLElement).dataset.role === 'replace') {
@@ -108,7 +107,7 @@ function all() {
 </script>
 
 <template>
-  <div class="find-bar" role="search" :aria-label="S.find" data-testid="find-bar" @keydown="onKey" @mousedown="keepFocus">
+  <div class="find-bar" data-testid="find-bar" @keydown="onKey" @mousedown="keepFocus">
     <div class="find-row">
       <input
         ref="input"
@@ -131,7 +130,7 @@ function all() {
       <button type="button" :title="`${S.previous} (${SAID.shiftEnter})`" :aria-label="S.previous" data-testid="find-previous" :disabled="!counts.total" @click="go(-1)">↑</button>
       <button type="button" :title="`${S.next} (${SAID.enter})`" :aria-label="S.next" data-testid="find-next" :disabled="!counts.total" @click="go(1)">↓</button>
       <button v-if="props.editable" type="button" :class="{ active: replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.replace }}</button>
-      <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="find-close" @click="close">✕</button>
+      <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="find-close" @click="emit('close')">✕</button>
     </div>
     <div v-if="replacing && props.editable" class="find-row">
       <input v-model="replacement" data-role="replace" data-testid="replace-input" :placeholder="S.replaceWith" :aria-label="S.replaceWith" spellcheck="false">

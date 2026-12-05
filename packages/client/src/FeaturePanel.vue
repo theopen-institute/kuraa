@@ -8,12 +8,13 @@
 // (it changed, another was opened) goes to whoever the feature asked to be
 // told; each time it is asked for, to whoever listens for that (onAsk).
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import type { DocumentVersion, FeaturePanel, FeaturePanelContext, FeatureState } from '@kuraa/feature-kit/client';
+import type { DocumentVersion, FeaturePanel, FeaturePanelContext, FeatureState, SurfaceNarrow, WindowClosing } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa/editor-kit';
 import type { ActiveFeature } from './features.js';
 import { ONE_PANE_QUERY } from './navColumn.js';
 import { sheetSwipe } from './sheetSwipe.js';
+import { narrowQuery } from './surfaces.js';
 import { S } from './strings.js';
 import { useDialog, useReturnFocus } from './vue.js';
 import FeatureMount from './FeatureMount.vue';
@@ -37,8 +38,11 @@ const props = defineProps<{
   shownVersion?: string | null;
   /** Show a version of the open document in its place, or the document again (0317). */
   showVersion?: (version: DocumentVersion | null) => void;
+  /** A surface's narrow form, where this is a surface placed as a panel (0417 §2): its frame's look on a small screen. */
+  narrow?: SurfaceNarrow | null;
 }>();
-const emit = defineEmits<{ close: [] }>();
+/** Closed, and how (a surface is told: 0417 §2): Escape, a press around a dialog, or its own ×. */
+const emit = defineEmits<{ close: [how?: WindowClosing] }>();
 
 const root = useTemplateRef<HTMLElement>('root');
 useReturnFocus(root);
@@ -54,11 +58,29 @@ onBeforeUnmount(() => stopSwipe?.());
 
 // A dialog (0092): the focus kept in it; Escape and a click outside close it, unless it is held open.
 const held = ref(false);
+// A surface's narrow form (0417 §2), while the window is as narrow as it is for: its frame's class, which its look and
+// what is inside it follow.
+const narrowNow = ref(false);
+let stopNarrow: (() => void) | null = null;
+watch(() => props.narrow, (form) => {
+  stopNarrow?.();
+  stopNarrow = null;
+  if (!form || typeof matchMedia !== 'function') {
+    narrowNow.value = false;
+    return;
+  }
+  const q = matchMedia(narrowQuery(form));
+  const changed = () => (narrowNow.value = q.matches);
+  changed();
+  q.addEventListener('change', changed);
+  stopNarrow = () => q.removeEventListener('change', changed);
+}, { immediate: true });
+onBeforeUnmount(() => stopNarrow?.());
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
-const tryClose = () => {
-  if (!held.value) emit('close');
+const tryClose = (how: WindowClosing) => {
+  if (!held.value) emit('close', how);
 };
-useDialog(dialog, tryClose);
+useDialog(dialog, () => tryClose('escape'));
 
 const listeners = new Set<() => void>();
 const askers = new Set<() => void>();
@@ -93,7 +115,7 @@ const mount = computed(() => {
       askers.add(fn);
       return () => askers.delete(fn);
     },
-    close: () => emit('close'),
+    close: () => emit('close', 'done'),
     header: () => {
       const view = props.view();
       return view && props.headerSpec?.fieldsOf ? props.headerSpec.fieldsOf(view) : null;
@@ -121,16 +143,16 @@ const mount = computed(() => {
 <template>
   <FeatureMount v-if="panel.place === 'over'" :key="`${active.feature.id}:${panel.id}`" class="feature-over" :testid="`feature-over-${active.feature.id}-${panel.id}`" :mount="mount" />
   <FeatureMount v-else-if="panel.place === 'foot'" :key="`${active.feature.id}:${panel.id}`" class="feature-foot" :testid="`feature-foot-${active.feature.id}-${panel.id}`" :mount="mount" />
-  <dialog v-else-if="panel.place === 'dialog'" ref="dialog" class="modal-backdrop" :aria-label="panel.label" @mousedown.self="tryClose">
-    <div class="modal feature-dialog" :data-testid="`feature-dialog-${active.feature.id}-${panel.id}`">
+  <dialog v-else-if="panel.place === 'dialog'" ref="dialog" :class="['modal-backdrop', narrow && narrowNow ? `surface-narrow-${narrow}` : null]" :aria-label="panel.label" @mousedown.self="tryClose('away')">
+    <div :class="['modal', 'feature-dialog', { 'surface-frame': !!narrow }]" :data-testid="`feature-dialog-${active.feature.id}-${panel.id}`">
       <FeatureMount :key="`${active.feature.id}:${panel.id}`" class="feature-dialog-body" :mount="mount" />
     </div>
   </dialog>
-  <aside v-else ref="root" :class="['pane', 'pane-right', 'feature-panel', panel.place === 'inspector' ? 'inspector-panel' : 'side-panel']" :aria-label="panel.label" :data-testid="`feature-panel-${active.feature.id}-${panel.id}`" @keydown.esc="(e: KeyboardEvent) => { if (!e.defaultPrevented) emit('close'); }">
+  <aside v-else ref="root" :class="['pane', 'pane-right', 'feature-panel', panel.place === 'inspector' ? 'inspector-panel' : 'side-panel']" :aria-label="panel.label" :data-testid="`feature-panel-${active.feature.id}-${panel.id}`" @keydown.esc="(e: KeyboardEvent) => { if (!e.defaultPrevented) emit('close', 'escape'); }">
     <div ref="head" class="pane-header" data-testid="panel-head">
       <span>{{ panel.label }}</span>
       <div class="pane-header-actions">
-        <button type="button" :title="S.features.closePanel(panel.label)" :aria-label="S.features.closePanel(panel.label)" @click="emit('close')">×</button>
+        <button type="button" :title="S.features.closePanel(panel.label)" :aria-label="S.features.closePanel(panel.label)" @click="emit('close', 'done')">×</button>
       </div>
     </div>
     <FeatureMount :key="`${active.feature.id}:${panel.id}`" class="feature-panel-body" :mount="mount" />

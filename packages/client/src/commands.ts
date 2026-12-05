@@ -2,9 +2,10 @@
 // From them the core binds keys (refusing keys something else already has),
 // fills menu items that name a command, and lists the keys on the Markdown and
 // shortcuts sheet. Pure: featureHost.ts and Editor.vue use these.
-import type { ClientFeature, FeatureClientContext, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote } from '@kuraa/feature-kit/client';
+import type { ClientFeature, FeatureClientContext, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, Surface } from '@kuraa/feature-kit/client';
 import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
 import { APP_KEYS, RESERVED_KEYS, WORKSPACE_NUMBERS } from './keys.js';
+import { surfaceCommand } from './surfaces.js';
 
 /** A command as the core holds it: whose it is, and how it is done. */
 export interface BoundCommand {
@@ -25,17 +26,20 @@ export interface BoundCommand {
   search?: true;
   /** A navigation view's (0176: `view:<id>`): its keys show the view, by its id. */
   view?: string;
+  /** A surface's (0417 §2: `opens`), by the surface's id: its keys open it, and close it again where it toggles. */
+  surface?: string;
   /** Done (a menu item, or its keys). For an `editor` command, the open document's FeatureEditor does it instead. */
   run?(): void;
 }
 
 /**
  * A feature's commands: its own, one for each of its panels (`panel:<id>`,
- * opening it), one for each of its navigation views (`view:<id>`, 0176: showing it), and its search's (`search`,
- * 0156: to its field). `group`: the sheet's heading for them. With `ctx`, its own commands are done with it; a
+ * opening it), one for each of its navigation views (`view:<id>`, 0176: showing it), its search's (`search`,
+ * 0156: to its field), and one for each of its surfaces that has keys (`surfaces`, 0417 §2: by `opens.command`).
+ * `group`: the sheet's heading for them. With `ctx`, its own commands are done with it; a
  * `document` one with the open document too (`documentPath`, 0317).
  */
-export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext, documentPath?: () => string | null): BoundCommand[] {
+export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext, documentPath?: () => string | null, surfaces: readonly Surface[] = []): BoundCommand[] {
   const id = feature.id;
   const own: BoundCommand[] = (feature.commands ?? []).filter((c) => !c.id.startsWith('panel:') && !c.id.startsWith('view:')).map((c) => ({
     feature: id, id: c.id, label: c.label, keys: c.keys, about: c.about ?? 'workspace', group, help: c.help ?? c.label, note: c.note,
@@ -53,7 +57,10 @@ export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureC
   const search: BoundCommand[] = feature.search ? [{
     feature: id, id: 'search', label: feature.search.placeholder, keys: feature.search.keys, about: 'workspace', group, help: feature.search.help ?? feature.search.placeholder, search: true,
   }] : [];
-  return [...own, ...panels, ...views, ...search];
+  const opened: BoundCommand[] = surfaces.filter((x) => x.opens).map((x) => ({
+    feature: id, id: surfaceCommand(x), label: x.label, keys: x.opens!.keys, about: 'workspace', group, help: x.opens!.help ?? x.label, surface: x.id,
+  }));
+  return [...own, ...panels, ...views, ...search, ...opened];
 }
 
 /** Keys no feature may take: the app's own, and those the editor modules (that are on) list. */

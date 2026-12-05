@@ -30,6 +30,7 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa/editor-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
+export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion } from './surfaces.js';
 
 /**
  * A feature's page half. The version of the contract it was written for is its manifest's (`requires`
@@ -155,7 +156,11 @@ export interface ClientFeature {
    * it gives every editor theirs (the Library); none: editors do not cite.
    */
   citing?: (ctx: FeatureClientContext) => EditorReferences;
-  /** Where navigation goes in the window (0087): one layout is used at a time. */
+  /**
+   * Where navigation goes in the window (0087): one layout is used at a time.
+   * @deprecated a surface in the navigation region (`contribute(SHELL_SURFACES, { place: { region: 'navigation' } })`,
+   * 0417 §2), which the shell reads beside it until feature 5.0's step 4.
+   */
   layout?: FeatureLayout;
   /** Ways of seeing the workspace's files (0087), drawn wherever the layout in use gives them room. */
   views?: NavigationView[];
@@ -599,9 +604,15 @@ export interface FeatureClientContext {
    * phone's width. @since 4.22
    */
   window: FeatureWindow;
-  /** Open one of its panels. */
+  /**
+   * Open one of its panels.
+   * @deprecated `window.open` (0417 §2), a surface by its id; it goes at feature 5.0's step 4, as panels become surfaces.
+   */
   openPanel(id: string): void;
-  /** Close one of its panels, if it is open (0120). */
+  /**
+   * Close one of its panels, if it is open (0120).
+   * @deprecated `window.close` (0417 §2); it goes at feature 5.0's step 4.
+   */
   closePanel(id: string): void;
   /**
    * The page alone (0120): the open document and nothing else on the screen
@@ -1461,6 +1472,8 @@ export interface FeatureEditor {
    * Drawn over this document's editor, at its top right, each editor its own (find's bar: 0313): an element of its
    * own there, all of it the feature's, empty until it has something to show; hidden while the Source view is shown.
    * Given once the editor is ready; returns how to stop, called as the editor goes. @since 4.2
+   * @deprecated a surface in the over-editor layer (`contribute(SHELL_SURFACES, { place: { layer: 'over-editor' } })`,
+   * 0417 §2), opened by `window.open(id, arg, { editor })`; the shell reads both until feature 5.0's step 4.
    */
   over?(element: HTMLElement, view: EditorView): () => void;
   /**

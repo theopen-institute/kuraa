@@ -16,7 +16,8 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.20"
+      "kuraa.feature": "4.23",
+      "shell.surfaces": "1.0"
     }
   },
   "exports": {

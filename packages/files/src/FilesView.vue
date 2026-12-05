@@ -21,45 +21,42 @@ import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types';
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
 import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
-import { droppedFiles, droppedItems, openIn, type OpenIn, type PageContext } from '@kuraa/feature-kit/client';
-import type { ViewNavigation } from '@kuraa/sidebar/contract';
+import { droppedFiles, droppedItems, openIn, type NavigationContext, type OpenIn } from '@kuraa/feature-kit/client';
 import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeFolder from './TreeFolder.vue';
 
-const props = defineProps<{ ctx: PageContext; navigation: ViewNavigation }>();
+const props = defineProps<{ ctx: NavigationContext }>();
 const ctx = props.ctx;
-/** Navigation's own: the files as it shows them, and what is done to them there. */
-const nav = props.navigation;
 
 // What the core says, kept here to draw from, and asked again when it says it changed.
-const files = shallowRef(nav.files());
-const folders = shallowRef(nav.folders());
-const selected = ref(nav.selected());
-const shownFolder = ref(nav.shownFolder());
-const workspaceName = ref(nav.workspaceName());
-const workspaceId = ref(nav.workspaceId());
+const files = shallowRef(ctx.files());
+const folders = shallowRef(ctx.folders());
+const selected = ref(ctx.selected());
+const shownFolder = ref(ctx.shownFolder());
+const workspaceName = ref(ctx.workspaceName());
+const workspaceId = ref(ctx.workspaceId());
 /** Told of a change: what is asked of the core as it is drawn (orders, marks) is asked again. */
 const changes = ref(0);
-const stopChange = nav.onChange(() => {
+const stopChange = ctx.onChange(() => {
   changes.value++;
-  files.value = nav.files();
-  folders.value = nav.folders();
-  shownFolder.value = nav.shownFolder();
-  workspaceName.value = nav.workspaceName();
-  if (nav.workspaceId() !== workspaceId.value) {
+  files.value = ctx.files();
+  folders.value = ctx.folders();
+  shownFolder.value = ctx.shownFolder();
+  workspaceName.value = ctx.workspaceName();
+  if (ctx.workspaceId() !== workspaceId.value) {
     // Another workspace: what this one's folds were waiting to keep, kept first.
     saveNow();
-    workspaceId.value = nav.workspaceId();
-    collapsed.value = loaded = readFolds(ctx.you, workspaceId.value, nav.workspaceName());
+    workspaceId.value = ctx.workspaceId();
+    collapsed.value = loaded = readFolds(ctx.you, workspaceId.value, ctx.workspaceName());
   }
-  if (nav.selected() !== selected.value) {
-    selected.value = nav.selected();
+  if (ctx.selected() !== selected.value) {
+    selected.value = ctx.selected();
     revealFolderOf(selected.value);
   }
   // No longer shown together (a document opened, a folder shown): none chosen.
-  if (chosen.value.size && !nav.shownFiles()) chosen.value = new Set();
+  if (chosen.value.size && !ctx.shownFiles()) chosen.value = new Set();
 });
 
 // Rows chosen together (0150), by key (a folder's ending in `/`); where a range begins.
@@ -80,7 +77,7 @@ function folderWithText(path: string): string | null {
 function showChosen(open?: () => void) {
   const list = [...chosen.value];
   if (list.length >= 2) {
-    if (!nav.showFiles(list)) chosen.value = new Set();
+    if (!ctx.showFiles(list)) chosen.value = new Set();
     return;
   }
   chosen.value = new Set();
@@ -90,9 +87,9 @@ function showChosen(open?: () => void) {
   else if (only.endsWith('/')) {
     const f = folderAt(only.slice(0, -1));
     // As a click on its row: its text, where it has one and is not a whole (a set's list, 0149).
-    if (f?.text?.type && !isWhole(f.path)) nav.open(f.text.path);
-    else if (!nav.showFolder(only.slice(0, -1))) toggle(only.slice(0, -1));
-  } else nav.open(only);
+    if (f?.text?.type && !isWhole(f.path)) ctx.open(f.text.path);
+    else if (!ctx.showFolder(only.slice(0, -1))) toggle(only.slice(0, -1));
+  } else ctx.open(only);
 }
 function chooseRow(key: string, mode: ChooseMode, open?: () => void) {
   const next = choose(allRows(), [...chosen.value], anchor, key, mode, openRow());
@@ -118,7 +115,7 @@ function click(e: MouseEvent, path: string, folder: boolean, open: (how: OpenIn)
 
 const tree = computed(() => {
   void changes.value;
-  return buildTree(files.value, (folder) => nav.order(folder), (folder, names) => ctx.files.folderText(folder, names));
+  return buildTree(files.value, (folder) => ctx.order(folder), (folder, names) => ctx.folderText(folder, names));
 });
 /** A folder of the tree, by its path ('' the top). */
 function folderAt(path: string): Folder | null {
@@ -133,7 +130,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 // moment after they change (a burst of folding one change), and changed here as they change on another device.
 // What was just read is not written back, so a workspace's folds are not let go of against another workspace's tree
 // while its files are on their way.
-let loaded = readFolds(ctx.you, workspaceId.value, nav.workspaceName());
+let loaded = readFolds(ctx.you, workspaceId.value, ctx.workspaceName());
 const collapsed = shallowRef(loaded);
 /** What is waiting to be kept: the workspace's id and its folds, let go of against its tree as it was then. */
 let waiting: { id: string | undefined; kept: string[]; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -154,7 +151,7 @@ watch(collapsed, (c) => {
 // here is waiting to be kept, which is the later.
 const stopYou = ctx.you.onChanged((settings) => {
   if (waiting) return;
-  const now = foldsIn(settings, workspaceId.value) ?? (workspaceId.value === undefined ? null : readFolds(ctx.you, workspaceId.value, nav.workspaceName()));
+  const now = foldsIn(settings, workspaceId.value) ?? (workspaceId.value === undefined ? null : readFolds(ctx.you, workspaceId.value, ctx.workspaceName()));
   if (!now || (now.size === collapsed.value.size && [...now].every((p) => collapsed.value.has(p)))) return;
   collapsed.value = loaded = now;
 });
@@ -175,7 +172,7 @@ const toggle = (folder: string) => {
 /** A folder that is one thing (0149: a document set): never opened here, what is in it shown in its own view. */
 const isWhole = (folder: string) => {
   void changes.value;
-  return nav.marks(`${folder}/`).some((m) => m.whole);
+  return ctx.marks(`${folder}/`).some((m) => m.whole);
 };
 /** The outermost whole folder a path is in, if it is in one. */
 function wholeFolderOf(path: string | null): string | null {
@@ -201,7 +198,7 @@ function revealFolderOf(path: string | null) {
 }
 
 // Made or moved somewhere: its folder opens. A folder renamed: open or closed as it was, under its new name.
-const stopReveal = nav.onReveal((path, from) => {
+const stopReveal = ctx.onReveal((path, from) => {
   if (from) {
     const was = from.replace(/\/+$/, '');
     const to = path.replace(/\/+$/, '');
@@ -368,12 +365,12 @@ function dropped(from: string, at: Landing) {
     const rest = namesIn(folder).filter((n) => n !== name);
     const by = nameOf(at.beside.path);
     const before = at.beside.side === 'before' ? by : rest[rest.indexOf(by) + 1] ?? null;
-    void nav.place(from, folder, placeName(rest, name, before));
-  } else if (nav.order(folder)) {
+    void ctx.place(from, folder, placeName(rest, name, before));
+  } else if (ctx.order(folder)) {
     // Onto an arranged folder: at its top, as anything new there is (0306).
     const rest = namesIn(folder).filter((n) => n !== name);
-    void nav.place(from, folder, placeName(rest, name, rest[0] ?? null));
-  } else nav.move(from, folder);
+    void ctx.place(from, folder, placeName(rest, name, rest[0] ?? null));
+  } else ctx.move(from, folder);
 }
 
 /** The innermost place the drag is over that is the tree's, and where it lands there. */
@@ -422,8 +419,8 @@ onMounted(() => {
           // Onto a whole folder (0149: a set), a dropped folder goes beside it, not into it, where nothing would show it.
           const loose = isWhole(folder) ? found.filter((f) => !f.path) : found;
           const folders = found.filter((f) => !loose.includes(f));
-          if (loose.length) void nav.addFiles(folder, loose.map((f) => f.file), loose.map((f) => f.path));
-          if (folders.length) void nav.addFiles(folderOf(folder), folders.map((f) => f.file), folders.map((f) => f.path));
+          if (loose.length) void ctx.addFiles(folder, loose.map((f) => f.file), loose.map((f) => f.path));
+          if (folders.length) void ctx.addFiles(folderOf(folder), folders.map((f) => f.file), folders.map((f) => f.path));
         });
       },
     }),
@@ -453,7 +450,7 @@ function nudge(path: string, by: -1 | 1) {
   const names = nudgeName(namesIn(folder), nameOf(path), by);
   if (!names) return;
   glideFrom(path, folder);
-  void nav.place(path, folder, names).then(() => focusRow(path));
+  void ctx.place(path, folder, names).then(() => focusRow(path));
 }
 
 // Motion (0117): when you move a row (a drop, or Alt+↑/↓), the rows whose
@@ -512,14 +509,14 @@ function contextMenu(e: MouseEvent, path: string, kind: 'file' | 'folder' | 'top
     x = box.left + 24;
     y = box.bottom;
   }
-  nav.fileMenu(menuPath(path, kind), { x, y });
+  ctx.fileMenu(menuPath(path, kind), { x, y });
 }
 
 /** The menu for a row, from the keyboard (Shift+F10): by the row. */
 function menuFor(el: HTMLElement, path: string, kind: 'file' | 'folder' | 'top') {
   const row = (el.querySelector('.tree-row') as HTMLElement | null) ?? el;
   const box = row.getBoundingClientRect();
-  nav.fileMenu(menuPath(path, kind), { x: box.left + 24, y: box.bottom });
+  ctx.fileMenu(menuPath(path, kind), { x: box.left + 24, y: box.bottom });
 }
 
 // The keyboard: one row in the Tab order (the one last focused, else the open
@@ -585,15 +582,15 @@ function onTreeKey(e: KeyboardEvent) {
     case 'focus': void focusRow(action.path); break;
     case 'expand': expand(action.path); break;
     case 'collapse': collapse(action.path); break;
-    case 'show': nav.showFolder(action.path); break;
+    case 'show': ctx.showFolder(action.path); break;
     case 'open': {
       const file = files.value.find((f) => f.path === action.path);
       // A kind Kuraa does not open too: its pane offers to open it in its own app (0301).
-      if (file && !file.cannotOpen) nav.open(action.path);
+      if (file && !file.cannotOpen) ctx.open(action.path);
       break;
     }
-    case 'rename': nav.rename(folder ? `${action.path}/` : action.path); break;
-    case 'delete': if (!folder) nav.remove(action.path); break;
+    case 'rename': ctx.rename(folder ? `${action.path}/` : action.path); break;
+    case 'delete': if (!folder) ctx.remove(action.path); break;
     case 'menu': menuFor(el, action.path, folder ? 'folder' : 'file'); break;
     case 'up': nudge(action.path, -1); break;
     case 'down': nudge(action.path, 1); break;
@@ -619,7 +616,7 @@ async function endNaming(path: string, typed: string | null, done: 'enter' | 'le
   ending = true;
   let now: string | null;
   try {
-    now = typed === null ? path : await nav.renameInPlace(path, typed);
+    now = typed === null ? path : await ctx.renameInPlace(path, typed);
   } finally {
     ending = false;
   }
@@ -666,20 +663,20 @@ provide(TREE, {
   onto,
   marksOf: (path) => {
     void changes.value;
-    return nav.marks(path);
+    return ctx.marks(path);
   },
   wholeFolderOf,
-  select: (path, how) => nav.open(path, { in: how }),
+  select: (path, how) => ctx.open(path, { in: how }),
   chosen,
   click,
-  showConflicts: (path) => nav.openConflicts(path),
-  prefetch: (path, now) => nav.prefetch(path, now),
+  showConflicts: (path) => ctx.openConflicts(path),
+  prefetch: (path, now) => ctx.prefetch(path, now),
   toggle,
   openFolder: (folder, how) => {
-    if (!nav.showFolder(folder, undefined, { in: how })) toggle(folder);
+    if (!ctx.showFolder(folder, undefined, { in: how })) toggle(folder);
   },
   shownFolder,
-  iconFor: (f) => nav.icon(f),
+  iconFor: (f) => ctx.icon(f),
   folderMarks: computed(() => new Map(folders.value.map((m) => [m.path.replace(/\/$/, ''), m]))),
   contextMenu,
   attachRow,
@@ -711,7 +708,7 @@ if (!firstShown()) revealFolderOf(selected.value);
       :role="items.length ? undefined : 'button'"
       :aria-label="items.length ? undefined : S.space"
       @keydown="onSpaceKey"
-      @click="nav.blank()"
+      @click="ctx.blank()"
       @contextmenu="contextMenu($event, '', 'top')"
     />
   </div>

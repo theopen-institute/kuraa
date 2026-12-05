@@ -1,8 +1,8 @@
-// A document's icon (0413) and its header art (0414): chosen above the title, kept in its header, the icon drawn in
-// the sidebar, its tab and Quick Open as it is chosen; a cover uploaded through the dialog for images, shown across the page, and removed.
+// A document's icon (0413) and its header art (0414), each first by chance (0419): chosen above the title, kept in its header, the icon drawn in
+// the sidebar, its tab and Quick Open as it is chosen; a cover set by chance, changed to one uploaded through the dialog for images, and removed.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,8 @@ async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
   git('config', 'user.email', 'owner@example.org');
   writeFileSync(join(dir, 'trip.md'), '---\ntitle: The trip\n---\n\nThe text.\n');
   writeFileSync(join(dir, 'notes.md'), '---\ntitle: Notes\n---\n\nMore.\n');
+  mkdirSync(join(dir, 'pictures'));
+  writeFileSync(join(dir, 'pictures', 'sky.png'), Buffer.from(PNG, 'hex'));
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   const host = await startHost({ features: standardFeatures, manifests: standardManifests,
@@ -39,8 +41,12 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
     const editor = page.getByTestId('editor');
     await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
 
+    // Add icon sets one by chance (0419), an emoji; the icon, clicked, opens the picker for one chosen.
     await editor.locator('h1.doc-title').hover();
     await page.getByTestId('add-icon').click();
+    await expect(page.getByTestId('icon-picker')).toHaveCount(0);
+    await expect.poll(onDisk(dir)).toMatch(/icon: \S/);
+    await page.getByTestId('doc-icon').click();
     await page.getByTestId('icon-tab-icons').click();
     await page.getByTestId('icon-search').fill('book open');
     await page.getByTestId('icon:book-open').click();
@@ -70,7 +76,7 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
   }
 });
 
-test('header art is uploaded through the dialog for images, shown across the page, and removed', async ({ page }) => {
+test('header art is set by chance, changed to one uploaded through the dialog for images, and removed', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
@@ -78,18 +84,25 @@ test('header art is uploaded through the dialog for images, shown across the pag
     const editor = page.getByTestId('editor');
     await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
 
+    // Add cover sets one by chance (0419): no Unsplash key here, so the workspace's one picture, and no picker.
     await editor.locator('h1.doc-title').hover();
     await page.getByTestId('offer:cover:art').click();
+    await expect.poll(onDisk(dir)).toMatch(/cover: pictures\/sky\.png/);
+    await expect(page.getByTestId('cover-picker')).toHaveCount(0);
+    await expect(page.getByTestId('cover-image')).toBeVisible();
+    // Add cover is offered no longer: the band has Change, Reposition and Remove.
+    await expect(page.getByTestId('offer:cover:art')).toHaveCount(0);
+
+    // Changed for one chosen: uploaded through the dialog for images.
+    await page.getByTestId('cover-band').hover();
+    await page.getByTestId('cover-change').click();
     await expect(page.getByTestId('cover-picker')).toBeVisible();
     await page.getByTestId('cover-file').setInputFiles({ name: 'sea.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'hex') });
     const dialog = page.getByTestId('add-images');
     await expect(dialog).toBeVisible();
     await dialog.getByTestId('add-images-ok').click();
-
     await expect.poll(onDisk(dir)).toMatch(/cover: trip\.md\.files\/sea\.png/);
     await expect(page.getByTestId('cover-image')).toBeVisible();
-    // Add cover is offered no longer: the band has Change, Reposition and Remove.
-    await expect(page.getByTestId('offer:cover:art')).toHaveCount(0);
 
     await page.getByTestId('cover-band').hover();
     await page.getByTestId('cover-remove').click();

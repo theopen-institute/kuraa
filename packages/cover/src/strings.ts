@@ -3,6 +3,7 @@
 export const S = {
   label: 'Header art',
   add: 'Add cover',
+  adding: 'Adding a cover…',
   change: 'Change',
   reposition: 'Reposition',
   savePosition: 'Save position',

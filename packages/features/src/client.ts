@@ -7,7 +7,7 @@ import { commentsClient } from '@kuraa/comments/client';
 import { codingClient } from '@kuraa/coding/client';
 import { codeClient } from '@kuraa/code/client';
 import { filesClient } from '@kuraa/files/client';
-import { compileClient } from '@kuraa/compile/client';
+import { compilePage } from '@kuraa/compile/client';
 import { compositionClient } from '@kuraa/composition/client';
 import { importClient } from '@kuraa/import/client';
 import { notionImportPage } from '@kuraa/import-notion/client';
@@ -25,9 +25,9 @@ import { previewClient } from '@kuraa/preview/client';
 import { searchClient } from '@kuraa/search/client';
 import { quickOpenClient } from '@kuraa/quickopen/client';
 import { wordsClient } from '@kuraa/words/client';
-import { detailsClient } from '@kuraa/details/client';
+import { detailsPage } from '@kuraa/details/client';
 import { inspectorClient } from '@kuraa/inspector/client';
-import { corkboardClient } from '@kuraa/corkboard/client';
+import { corkboardPage } from '@kuraa/corkboard/client';
 import { setsClient } from '@kuraa/sets/client';
 import { subdocumentsClient } from '@kuraa/subdocuments/client';
 import { templatesClient } from '@kuraa/templates/client';
@@ -42,7 +42,7 @@ import { coverClient } from '@kuraa/cover/client';
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
   files: filesClient,
-  compile: compileClient,
+  compile: compilePage,
   composition: compositionClient,
   import: importClient,
   'import-notion': notionImportPage,
@@ -59,9 +59,9 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   haptics: hapticsClient,
   notifications: notificationsClient,
   words: wordsClient,
-  details: detailsClient,
+  details: detailsPage,
   inspector: inspectorClient,
-  corkboard: corkboardClient,
+  corkboard: corkboardPage,
   sets: setsClient,
   subdocuments: subdocumentsClient,
   templates: templatesClient,

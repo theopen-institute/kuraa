@@ -5,14 +5,14 @@
 // undone; × takes it out again. The fields themselves are the workspace's, set in
 // Settings (as a set's columns are its own, 0142).
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
 import type { InspectorHere } from '@kuraa/inspector/contract';
 import { coerce, type Property, type Value } from '@kuraa/sets/contract';
 import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
 import { fieldsOf } from './store.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext; here: InspectorHere }>();
+const props = defineProps<{ ctx: PageContext; here: InspectorHere }>();
 const ctx = props.ctx;
 const here = props.here;
 const path = here.path();
@@ -46,7 +46,7 @@ function set(f: Property, v: Value) {
   header.set({ [f.key]: Array.isArray(v) && !v.length ? null : v });
   read();
 }
-const settings = () => ctx.openSettings({ section: 'components', kind: 'features', id: ctx.status().id });
+const settings = () => ctx.window.openSettings({ section: 'components', kind: 'features', id: ctx.status().id });
 </script>
 
 <template>

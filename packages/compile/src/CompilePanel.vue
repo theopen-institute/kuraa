@@ -11,7 +11,7 @@
 // are headings) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa/feature-kit';
-import type { FeaturePanelContext, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
+import type { PageContext, RenderInfo, RenderState, SurfaceFrame } from '@kuraa/feature-kit/client';
 import type { BookContent, CompileRequest } from './compiling.js';
 import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
 import { CONTENTS, FILES, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';
@@ -20,7 +20,7 @@ import { S } from './strings.js';
 import type { DeviceView } from '@kuraa/devices/contract';
 import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 
 /** What the folder's book could have, as the host last said. */
@@ -86,7 +86,7 @@ async function setTitles(path: string, titles: boolean) {
 }
 
 // Asked for again (Compile… once more): the outline as the files are now.
-const stopAsk = ctx.onAsk(() => {
+const stopAsk = props.surface.onShown(() => {
   void loadContents();
   void loadChoices();
 });
@@ -219,7 +219,7 @@ async function follow(save: boolean) {
   if (!p) return;
   clearTimeout(timer);
   try {
-    const next = await ctx.host.renders.info(p);
+    const next = await ctx.service('kuraa.renders').info(p);
     if (n !== asked) return;
     info.value = next;
     const r = next.renders.find((x) => x.format === format.value) ?? null;
@@ -237,7 +237,7 @@ async function follow(save: boolean) {
 async function saveOutput(f: CompileFormat) {
   try {
     // Saved where the person says (0369).
-    await ctx.platform('save')?.save({ name: outputName(f), data: await ctx.host.renders.output(renderPath.value!, f) });
+    await ctx.platform('save')?.save({ name: outputName(f), data: await ctx.service('kuraa.renders').output(renderPath.value!, f) });
     saved.value = S.saved(outputName(f));
   } catch (e) {
     error.value = ctx.explain(e).text;
@@ -277,7 +277,7 @@ async function compile() {
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
     };
-    state.value = await ctx.host.renders.render(p, format.value, request as unknown as Json);
+    state.value = await ctx.service('kuraa.renders').render(p, format.value, request as unknown as Json);
     if (state.value.state !== 'failed') await follow(true);
   } catch (e) {
     error.value = ctx.explain(e).text;

@@ -4,19 +4,19 @@
 // choices, a default), kept as a set's properties are (0142); and the colours of
 // its keywords. Each saved as it is changed.
 import { computed, ref } from 'vue';
-import type { FeatureClientContext, FeatureSettings } from '@kuraa/feature-kit/client';
+import type { PageContext, FeatureSettings } from '@kuraa/feature-kit/client';
 import { coerce, keyFor, PROPERTY_TYPES, type Property, type PropertyType } from '@kuraa/sets/contract';
 import { COLOURS, keywordColourOf } from './details.js';
 import { fieldsOf, keywordColours, reservedField, statusesOf, used } from './store.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeatureClientContext }>();
+const props = defineProps<{ ctx: PageContext }>();
 const ctx = props.ctx;
 const mayChange = computed(() => ctx.status().mayChange);
 
 async function save(change: FeatureSettings) {
   try {
-    await ctx.saveSettings({ ...ctx.status().settings, ...change });
+    await ctx.settings.save({ ...ctx.status().settings, ...change });
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }

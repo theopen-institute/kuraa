@@ -11,7 +11,7 @@
 //   copied somewhere safe and then removed from this computer (recoverySaved):
 //   while it is here, whoever takes the computer takes both.
 // - Their signing key on each computer (below): what signs their commits there.
-import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -270,6 +270,14 @@ export async function recoverySaved(file = personFile()): Promise<void> {
   await rm(recoveryFile(file), { force: true });
 }
 
+/** Whose an identity line is (exportPerson), read without keeping it: refused if it is not one, or is not whole. */
+export function readIdentityLine(line: string): { id: string; name: string } {
+  const { name, key, events } = decodeLine(line, 'kuraa-id', 'an identity');
+  const log = checkLog(events, key);
+  if (!log) throw new Error('This identity is damaged, or was recovered since it was copied: copy it again');
+  return { id: log.id, name };
+}
+
 /** Whose a recovery key is (recoveryLine), read without using it: refused if it is not one. */
 export function readRecoveryLine(line: string): { id: string; name: string } {
   const { name, events } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
@@ -481,4 +489,34 @@ export async function personInfo(known: string[] = []): Promise<{
     identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState() },
     keys: keys.map((key) => ({ key, thisComputer: key === signing })),
   };
+}
+
+// A person's keys deleted from a device (0402, step 3) -------------------------
+//
+// Signing out of a device may take everything secret of the person's with them: their identity, its recovery key if
+// still here, this device's signing key (revoked first, by their identity), the key their shared settings are sealed
+// with, and any identity kept aside here. Their settings' store and their workspaces' copies may stay: signing in again
+// (from another device, or with the recovery key) finds them and uses them again, with a new signing key.
+
+/** The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). */
+const KEY_FILES = ['person.json', 'recovery.json', 'signing.json', 'revoked.json', 'you-seal.key'];
+
+/**
+ * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each
+ * workspace to say before the keys go; null where no identity is kept there.
+ */
+export async function ownRevocation(file = personFile()): Promise<Revoked | null> {
+  const p = await readPerson(file);
+  if (!p) return null;
+  const key = (await signingKey(signingFile(file))).publicKey.toString('hex');
+  return { key, proof: crypto.sign(revokeKeyMessage(key), p.secretKey).toString('hex'), by: p.publicKey.toString('hex') };
+}
+
+/** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */
+export async function deleteKeys(file = personFile()): Promise<string[]> {
+  const dir = dirname(file);
+  const names = await readdir(dir).catch(() => [] as string[]);
+  const gone = names.filter((n) => KEY_FILES.some((k) => n === k || n.startsWith(`${k}.replaced-`) || (n.startsWith(`${k}.`) && n.endsWith('.tmp'))));
+  for (const n of gone) await rm(join(dir, n), { force: true });
+  return gone;
 }

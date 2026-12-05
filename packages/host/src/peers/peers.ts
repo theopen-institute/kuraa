@@ -23,6 +23,7 @@ import { mergeTrailerValue } from '../merging.js';
 import { isoTime } from '../repository.js';
 import { PEER_SPACES } from './transfer.js';
 import { spaceRef } from '../spaces.js';
+import { onlyHere } from './onlyHere.js';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
 import { kuraaVersion } from './versions.js';
@@ -1159,6 +1160,14 @@ export class Peers {
       }
     }
     return false;
+  }
+
+  /**
+   * This device's work that no other device is known to hold (0402: before its copy is removed): onlyHere.ts. Empty:
+   * everything here is held elsewhere too, as far as this device last heard.
+   */
+  async onlyHere(): Promise<string[]> {
+    return onlyHere(this.host.git, await this.node.heads());
   }
 
   /** Whether `mine` holds `theirs` already (nothing to bring in), or the commit is not here. */

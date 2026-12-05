@@ -41,11 +41,11 @@
 import '@kuraa/host/early';
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type WriteStream } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { appPlatform, DeviceBudget, DeviceMemory, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
+import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures, standardManifests } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
@@ -151,28 +151,38 @@ function testTimings(): Partial<HostTimings> {
   }
 }
 
-let hub: RunningHub | null = null;
-/** The hub while it starts: anything asking for it meanwhile waits for this one, never starting another. */
-let hubStarting: Promise<RunningHub> | null = null;
-
 /** Where the hub's address is kept from one start to the next (0244). */
 const ADDRESS = join(DATA, 'hub-address.json');
 
-async function startOwnHub(): Promise<RunningHub> {
-  // The port and access code it had last time, so a browser it was opened in finds it again (0244).
+/**
+ * The people kept on this computer (0402), beside the first one's identity (~/.kuraa/people.json); none where the
+ * person is given (KURAA_PERSON: the tests, `pnpm try`), who is then the only one.
+ */
+const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(dirname(personFile()), 'people.json'), [DATA]);
+
+async function startOwnHub(person: PersonStart): Promise<RunningHub> {
+  // The port and access code it had last time, so a browser it was opened in finds it again (0244); the same for
+  // everyone on the computer, whose page then only loads again as they switch (0402).
   const address = await hubAddress(ADDRESS);
+  // The first person's preferences and list where they always were; each other's in their own folder of the app's data,
+  // and their workspaces in a folder by their name beside the first person's (0402).
+  const first = person.folder === FIRST;
+  const prefs = first ? settings : new SettingsStore(join(person.data, 'preferences.json'), flagSettings());
   // --workspaces keeps the list in that folder; otherwise it lives with the app's own data, so it survives choosing another folder.
   const custom = text(flags.workspaces);
   const engines = list(flags.engine);
   const started = await startHub({
-    ...(custom ? { root: custom } : { registry: join(DATA, 'workspaces.json') }),
-    // In the home folder, never Documents: iCloud keeps Documents on many Macs (0103).
-    defaultRoot: defaultWorkspacesFolder(),
+    ...(custom ? { root: first ? custom : `${custom} (${person.label()})` } : { registry: join(person.data, 'workspaces.json') }),
+    // In the home folder, never Documents: iCloud keeps Documents on many Macs (0103). Another person's by their name,
+    // as it is once the welcome has made them one.
+    defaultRoot: first ? defaultWorkspacesFolder() : () => `${defaultWorkspacesFolder()} (${person.label()})`,
+    // Who is signed in, and the system's search record that is the computer's, whoever's documents it holds (0402).
+    ...(person.people ? { people: person.people, systemSearch: { file: join(DATA, '.kuraa-system-search.json'), owner: person.folder } } : {}),
     // Loopback: the person using the app is its owner (Preferences, Open a folder…, identity, online copy).
     host: '127.0.0.1',
     port: address.port,
     token: address.token,
-    settings,
+    settings: prefs,
     // What the device saves (0389): told by the shell, kept across the hub's stops and starts.
     budget,
     memory,
@@ -201,26 +211,19 @@ async function startOwnHub(): Promise<RunningHub> {
     },
     log: (m) => console.log(`[hub] ${m}`),
   });
-  hub = started;
   keepPort(ADDRESS, started.url, started.token);
   console.log(`[desktop] hub ${started.url} on ${started.hub.root}`);
   return started;
 }
 
-/** This app's hub, started if it is not running (or the one starting). */
-async function ensureHub(): Promise<RunningHub> {
-  if (hub) return hub;
-  hubStarting ??= startOwnHub().finally(() => (hubStarting = null));
-  return hubStarting;
-}
+/** This app's hub: the signed-in person's (0402), one at a time. */
+const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), log: (m) => console.log(`[desktop] ${m}`) });
 
-async function stopHub(o: CloseOptions = {}): Promise<void> {
-  // One still starting is stopped once it has.
-  const h = hub ?? (await hubStarting?.catch(() => null)) ?? null;
-  hub = null;
-  if (h) await h.close(o); // flushes and commits open rooms
-  else o.saved?.();
-}
+/** This app's hub, started if it is not running (or the one starting). */
+const ensureHub = (): Promise<RunningHub> => device.ensure();
+
+/** The hub stopped: it flushes and commits open rooms; one still starting is stopped once it has. */
+const stopHub = (o: CloseOptions = {}): Promise<void> => device.stop(o);
 
 let quitting: Promise<never> | null = null;
 /** Stop the hub (writing and committing what is pending), and go; the shell told once everything is saved (0131). */
@@ -284,7 +287,7 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     const protocol = r.protocol;
     const min = r.min;
     if (!Number.isInteger(protocol) || !Number.isInteger(min)) throw new Error('A release says its protocol and the oldest it syncs in.');
-    const h = hub ?? (await hubStarting?.catch(() => null)) ?? null;
+    const h = await device.whenRunning();
     return h ? h.hub.serversLeftBehind({ protocol: protocol as number, min: min as number }) : [];
   },
   device: async (r) => {
@@ -297,7 +300,7 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     return null;
   },
   notice: async (r) => {
-    hub?.hub.notice(r.notice);
+    device.current?.hub.notice(r.notice);
     return null;
   },
   answer: async (r) => {
@@ -336,7 +339,7 @@ void onNewerVersion(() => tell({ event: 'newer' }));
 // One runs a newer release, speaking the same protocol (0099): looked for now too, as installed apps would later.
 void onNewerRelease(() => tell({ event: 'newer' }));
 // An error nothing caught: said, every workspace's edits saved that can be, and the app goes on; errors coming too fast quit, saving first.
-lastResort({ log: (m) => console.error(`[kuraa] ${m}`), save: async () => hub?.hub.saveAll(), stop: () => void quit() });
+lastResort({ log: (m) => console.error(`[kuraa] ${m}`), save: async () => device.current?.hub.saveAll(), stop: () => void quit() });
 // Signals stop it as quitting does (a terminal's Ctrl+C, the system shutting down).
 process.on('SIGINT', () => void quit());
 process.on('SIGTERM', () => void quit());

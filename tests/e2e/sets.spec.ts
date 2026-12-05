@@ -268,7 +268,7 @@ test('a document added under filters takes what they set; a default stands as a 
   expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\nstatus: todo\n---\n\nThe quarterly one.\n')).status).toBe(201);
   const made = await api('/api/features/sets/set', {
     method: 'POST',
-    body: JSON.stringify({ body: {
+    body: JSON.stringify({
       folder,
       properties: [
         { key: 'status', name: 'Status', type: 'select', options: ['todo', 'doing'] },
@@ -277,7 +277,7 @@ test('a document added under filters takes what they set; a default stands as a 
         { key: 'note', name: 'Note', type: 'text', default: 'none' },
       ],
       list: { filters: [{ key: 'status', op: 'is', value: 'doing' }, { key: 'done', op: 'checked' }, { key: 'tags', op: 'contains', value: 'home' }, { key: 'note', op: 'not-empty' }] },
-    } }),
+    }),
   });
   expect(made.status).toBe(200);
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
@@ -328,7 +328,7 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
   expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\n---\n')).status).toBe(201);
   const body = { folder, properties: [{ key: 'done', type: 'checkbox', default: false }], list: { sort: { key: 'title', descending: false } } };
-  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body }) })).status).toBe(200);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify(body) })).status).toBe(200);
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click();
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
@@ -368,7 +368,7 @@ test('a set moved into another folder is still a set', async ({ page }) => {
   const home = `${folder}-home`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
   expect((await doc(`${home}/note.md`, '---\ntitle: A note\n---\n')).status).toBe(201);
-  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body: { folder, properties: [{ key: 'done', type: 'checkbox', default: false }] } }) })).status).toBe(200);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties: [{ key: 'done', type: 'checkbox', default: false }] }) })).status).toBe(200);
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click();
@@ -399,7 +399,7 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
   expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\n---\n\nThe quarterly one.\n')).status).toBe(201);
   expect((await doc(`${home}/note.md`, '---\ntitle: A note\n---\n')).status).toBe(201);
-  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body: { folder, properties: [] } }) })).status).toBe(200);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties: [] }) })).status).toBe(200);
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click();
@@ -453,7 +453,7 @@ test('a set’s columns under its documents’ titles, changed there: Done check
     { key: 'priority', name: 'Priority', type: 'select', options: ['low', 'high'], page: true },
     { key: 'notes', name: 'Notes', type: 'text' },
   ];
-  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body: { folder, properties } }) })).status).toBe(200);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties }) })).status).toBe(200);
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click();

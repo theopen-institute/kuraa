@@ -16,7 +16,7 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.7"
+      "kuraa.feature": "4.23"
     },
     "uses": {
       "kuraa.commit-line": "1.0",
@@ -42,7 +42,8 @@
     "@kuraa/inspector": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "vue": "^3.5.45",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@kuraa/format-pandoc": "workspace:*"

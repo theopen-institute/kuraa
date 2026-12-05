@@ -16,6 +16,7 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { linksFeature } from '@kuraa/links';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { templatesFeature } from '@kuraa/templates';
+import { ASKED_BY } from '@kuraa/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
@@ -36,13 +37,15 @@ describe('Templates', () => {
   let dir: string;
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) =>
-    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', ...(init.headers as Record<string, string> | undefined) } });
+  // Who asks a feature's typed route (0417 §8): in its header, the body as it is.
+  const by = { [ASKED_BY]: encodeURIComponent(JSON.stringify(ANA)) };
   const get = async (route: string) => {
     const r = await api(`/api/features/templates/${route}`);
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
   const send = async (method: string, route: string, body?: object) => {
-    const r = await api(`/api/features/templates/${route}`, { method, body: JSON.stringify({ body, by: ANA }) });
+    const r = await api(`/api/features/templates/${route}`, { method, headers: by, ...(body ? { body: JSON.stringify(body) } : {}) });
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
   const read = (p: string) => readFileSync(join(dir, p), 'utf8');

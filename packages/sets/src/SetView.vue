@@ -22,6 +22,7 @@ import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, t
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetSort from './SetSort.vue';
+import { ADD_ITEM, SAVE_SET, SET } from './routes.js';
 import { setKnown } from './store.js';
 import { S } from './strings.js';
 
@@ -47,7 +48,7 @@ let first = true;
 async function load() {
   const n = ++asked;
   try {
-    const r = (await ctx.request('GET', `set?folder=${encodeURIComponent(folder)}`)) as unknown as { set: DocumentSet | null; items: SetItem[] };
+    const r = await ctx.route(SET, { query: { folder } });
     if (n !== asked) return;
     // While the set's own changes are on their way, what is shown is what was asked for.
     if (!saving) set.value = r.set;
@@ -89,7 +90,7 @@ function flush() {
   saving++;
   chain = chain.then(async () => {
     try {
-      await ctx.request('POST', 'set', { folder, ...body } as never);
+      await ctx.route(SAVE_SET, { body: { folder, ...body } });
     } catch (e) {
       ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
     } finally {
@@ -319,7 +320,7 @@ async function addItem() {
     clearTimeout(saveTimer);
     flush();
     await chain;
-    const { path } = (await ctx.request('POST', 'item', { folder, title: t })) as unknown as { path: string };
+    const { path } = await ctx.route(ADD_ITEM, { body: { folder, title: t } });
     newTitle.value = '';
     fresh.value = [...fresh.value.filter((p) => p !== path), path];
     ctx.filesChanged();
@@ -349,7 +350,7 @@ function toRowAbove(e: KeyboardEvent) {
 
 async function makeAgain() {
   try {
-    await ctx.request('POST', 'set', { folder });
+    await ctx.route(SAVE_SET, { body: { folder } });
     setKnown(ctx, folder, true);
     await load();
   } catch (e) {

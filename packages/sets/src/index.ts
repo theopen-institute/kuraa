@@ -7,15 +7,17 @@
 // A document's field is set through the core (`documents.setHeader`), by the
 // client half, only when someone sets it.
 //
-//   its routes   GET sets, set?folder=(&items=no); POST set, item; DELETE set?folder=
+//   its routes   GET sets, set?folder=(&items=no); POST set, item; DELETE set?folder=: ./routes.ts
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
 //   it reads     the workspace's history, for a set showing a column from it (./history.ts, 0166)
-import { COMMIT_LINE, contribute, defineHost, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
+import { routeError, type RouteArgs } from '@kuraa/feature-kit';
+import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext, type Person } from '@kuraa/feature-kit/host';
 import { pathForTitle } from '@kuraa/kernel';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
 import { fieldsFor, type SetItem } from './values.js';
 import { readerStart, shorten } from './reading.js';
+import { ADD_ITEM, SAVE_SET, SET, SETS, UNSET } from './routes.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
 export type { SetItem } from './values.js';
@@ -23,26 +25,10 @@ export type { SetItem } from './values.js';
 /** How much of a document's text the list shows (its start, as a reader reads it). */
 const BODY_CHARS = 400;
 
-class Refused extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
-
-const answer = async (fn: () => Promise<Json>): Promise<FeatureResponse> => {
-  try {
-    return { body: await fn() };
-  } catch (e) {
-    if (e instanceof Refused) return { status: e.status, body: { message: e.message } };
-    throw e;
-  }
-};
-
 /** A folder named by a request ('' the top level): a folder of the workspace, never above it. */
-function folderParam(v: unknown): string {
-  if (typeof v !== 'string') throw new Refused(400, 'folder: a folder of the workspace');
+function folderParam(v: string): string {
   const folder = v.replace(/^\/+|\/+$/g, '');
-  if (folder.split('/').some((s) => s === '..' || s === '.')) throw new Refused(400, 'folder: a folder of the workspace');
+  if (folder.split('/').some((s) => s === '..' || s === '.')) throw routeError('bad-request', 'folder: a folder of the workspace');
   return folder;
 }
 
@@ -74,10 +60,9 @@ export async function itemsOf(ctx: WorkspaceContext, folder: string): Promise<Se
 }
 
 /** A set as a request gives it: its properties and its list, each read as the file is (what will not do is passed over). */
-function setFromBody(folder: string, body: Record<string, unknown>, was: DocumentSet): DocumentSet {
+function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], was: DocumentSet): DocumentSet {
   const next: DocumentSet = { ...was, list: { ...was.list } };
-  if ('properties' in body) {
-    if (!Array.isArray(body.properties)) throw new Refused(400, 'properties: a list of properties');
+  if (body.properties) {
     const seen = new Set<string>();
     next.properties = body.properties.map(readProperty).filter((p): p is Property => {
       if (!p || seen.has(p.key)) return false;
@@ -85,14 +70,14 @@ function setFromBody(folder: string, body: Record<string, unknown>, was: Documen
       return true;
     });
   }
-  const list = (body.list ?? {}) as Record<string, unknown>;
-  if (typeof list.body === 'boolean') next.list.body = list.body;
+  const list = body.list ?? {};
+  if (list.body !== undefined) next.list.body = list.body;
   if ('titleAt' in list) next.list.titleAt = titleAtOf(list.titleAt);
-  if (typeof list.hideFinished === 'boolean') next.list.hideFinished = list.hideFinished;
-  if ('filters' in list) next.list.filters = Array.isArray(list.filters) ? list.filters.map(readFilter).filter((f): f is Filter => !!f) : [];
+  if (list.hideFinished !== undefined) next.list.hideFinished = list.hideFinished;
+  if ('filters' in list) next.list.filters = (list.filters ?? []).map(readFilter).filter((f): f is Filter => !!f);
   if ('sort' in list) {
-    const s = list.sort as { key?: unknown; descending?: unknown } | null;
-    next.list.sort = s && typeof s.key === 'string' && s.key ? { key: s.key, descending: s.descending === true } : null;
+    const s = list.sort;
+    next.list.sort = s?.key ? { key: s.key, descending: s.descending === true } : null;
   }
   return { ...next, folder };
 }
@@ -140,90 +125,68 @@ export const setsFeature = defineHost({
     };
     return {
       routes: [
-        {
-          method: 'GET',
-          path: 'sets',
-          handle: () => answer(async () => ({ sets: await setFolders(ctx) })),
-        },
-        {
-          // A set and its documents: null for a folder that is not one. `items=no`: the set alone, its documents not
-          // read (the line under a document's title, 0375, asked again at every save).
-          method: 'GET',
-          path: 'set',
-          handle: (req: FeatureRequest) => answer(async () => {
-            const folder = folderParam(req.query.get('folder') ?? '');
-            const text = await ctx.read(setFileOf(folder));
-            if (text === null) return { set: null, items: [] };
-            const set = readSet(folder, text);
-            if (req.query.get('items') === 'no') return { set: set as unknown as Json, items: [] };
-            const items = await itemsOf(ctx, folder);
-            // Their histories, only where a column shows them: the history is read for nothing else.
-            if (set.properties.some((p) => isInnate(p.key))) {
-              const of = await histories.of(items.map((i) => i.path));
-              for (const i of items) i.history = of.get(i.path);
-            }
-            return { set: set as unknown as Json, items: items as unknown as Json };
-          }),
-        },
-        {
-          // A set made, with no columns (where the folder is not one yet: the folder made if it is not there), or its
-          // properties and list changed (what the body names).
-          method: 'POST',
-          path: 'set',
-          handle: (req: FeatureRequest) => one(() => answer(async () => {
-            const body = (req.body ?? {}) as Record<string, unknown>;
-            const folder = folderParam(body.folder);
-            const text = await ctx.read(setFileOf(folder));
-            const files = text === null && folder ? await ctx.list() : [];
-            if (files.some((p) => p === folder)) throw new Refused(400, `${folder} is a file, not a folder`);
-            // A new set asked for by name (`new`): never a folder that is there already.
-            if (body.new === true && (text !== null || files.some((p) => p.startsWith(`${folder}/`)))) throw new Refused(409, `There is a folder called ${folder} already`);
-            const was = text === null ? emptySet(folder) : readSet(folder, text);
-            const next = setFromBody(folder, body, was);
-            // A new set's file made as new files are (its folder too, where there is none yet: a new set by name).
-            if (text === null) await ctx.create([{ path: setFileOf(folder), text: writeSet(next) }], { message: `Make ${folder || 'the top level'} a document set`, by: req.person });
-            else await save(next, req.person);
-            ctx.tell({ changed: true });
-            return { set: next as unknown as Json };
-          })),
-        },
-        {
-          // A folder no longer a set: its file removed, its documents and their fields as they are.
-          method: 'DELETE',
-          path: 'set',
-          handle: (req: FeatureRequest) => one(() => answer(async () => {
-            const folder = folderParam(req.query.get('folder') ?? '');
-            if ((await ctx.read(setFileOf(folder))) === null) throw new Refused(404, `${folder || 'The top level'} is not a document set`);
-            await ctx.write(setFileOf(folder), null, { by: req.person });
-            ctx.tell({ changed: true });
-            return { folder };
-          })),
-        },
-        {
-          // A new document in a set, by its title: its header the title and what the list's conditions set (0278),
-          // so it is shown where it was added (nothing a property would only take by default is written), its file
-          // named from it, as a new document's is.
-          method: 'POST',
-          path: 'item',
-          handle: (req: FeatureRequest) => answer(async () => {
-            const body = (req.body ?? {}) as Record<string, unknown>;
-            const folder = folderParam(body.folder);
-            const title = typeof body.title === 'string' ? body.title.trim().replace(/\s+/g, ' ') : '';
-            if (!title) throw new Refused(400, 'title: what the new document is called');
-            const text = await ctx.read(setFileOf(folder));
-            if (text === null) throw new Refused(404, `${folder || 'The top level'} is not a document set`);
-            const files = await ctx.list();
-            const path = pathForTitle(title, extensionFor(await itemsOf(ctx, folder)), folder ? `${folder}/` : '', files);
-            const type = ctx.typeOf(path);
-            if (!type?.header) throw new Refused(400, `Documents of this kind cannot be made here (${path.slice(path.lastIndexOf('.'))})`);
-            const set = readSet(folder, text);
-            const fields = fieldsFor(set.list.filters, set.properties, title);
-            const made = await ctx.create([{ path, text: type.header.write('', { title, ...fields }) }],{ message: `Add ${title} to ${folder || 'the top level'}`, by: req.person });
-            if (!made.created.length) throw new Refused(409, made.skipped[0]?.why ?? `${path} was not made`);
-            ctx.tell({ changed: true });
-            return { path };
-          }),
-        },
+        route(SETS, async () => ({ sets: await setFolders(ctx) })),
+        // A set and its documents: null for a folder that is not one. `items=no`: the set alone, its documents not
+        // read (the line under a document's title, 0375, asked again at every save).
+        route(SET, async ({ query }) => {
+          const folder = folderParam(query.folder);
+          const text = await ctx.read(setFileOf(folder));
+          if (text === null) return { set: null, items: [] };
+          const set = readSet(folder, text);
+          if (query.items === 'no') return { set, items: [] };
+          const items = await itemsOf(ctx, folder);
+          // Their histories, only where a column shows them: the history is read for nothing else.
+          if (set.properties.some((p) => isInnate(p.key))) {
+            const of = await histories.of(items.map((i) => i.path));
+            for (const i of items) i.history = of.get(i.path);
+          }
+          return { set, items };
+        }),
+        // A set made, with no columns (where the folder is not one yet: the folder made if it is not there), or its
+        // properties and list changed (what the body names).
+        route(SAVE_SET, ({ body, person }) => one(async () => {
+          const folder = folderParam(body.folder);
+          const text = await ctx.read(setFileOf(folder));
+          const files = text === null && folder ? await ctx.list() : [];
+          if (files.some((p) => p === folder)) throw routeError('bad-request', `${folder} is a file, not a folder`);
+          // A new set asked for by name (`new`): never a folder that is there already.
+          if (body.new === true && (text !== null || files.some((p) => p.startsWith(`${folder}/`)))) throw routeError('conflict', `There is a folder called ${folder} already`);
+          const was = text === null ? emptySet(folder) : readSet(folder, text);
+          const next = setFromBody(folder, body, was);
+          // A new set's file made as new files are (its folder too, where there is none yet: a new set by name).
+          if (text === null) await ctx.create([{ path: setFileOf(folder), text: writeSet(next) }], { message: `Make ${folder || 'the top level'} a document set`, by: person });
+          else await save(next, person);
+          ctx.tell({ changed: true });
+          return { set: next };
+        })),
+        // A folder no longer a set: its file removed, its documents and their fields as they are.
+        route(UNSET, ({ query, person }) => one(async () => {
+          const folder = folderParam(query.folder);
+          if ((await ctx.read(setFileOf(folder))) === null) throw routeError('not-found', `${folder || 'The top level'} is not a document set`);
+          await ctx.write(setFileOf(folder), null, { by: person });
+          ctx.tell({ changed: true });
+          return { folder };
+        })),
+        // A new document in a set, by its title: its header the title and what the list's conditions set (0278),
+        // so it is shown where it was added (nothing a property would only take by default is written), its file
+        // named from it, as a new document's is.
+        route(ADD_ITEM, async ({ body, person }) => {
+          const folder = folderParam(body.folder);
+          const title = body.title.trim().replace(/\s+/g, ' ');
+          if (!title) throw routeError('bad-request', 'title: what the new document is called');
+          const text = await ctx.read(setFileOf(folder));
+          if (text === null) throw routeError('not-found', `${folder || 'The top level'} is not a document set`);
+          const files = await ctx.list();
+          const path = pathForTitle(title, extensionFor(await itemsOf(ctx, folder)), folder ? `${folder}/` : '', files);
+          const type = ctx.typeOf(path);
+          if (!type?.header) throw routeError('bad-request', `Documents of this kind cannot be made here (${path.slice(path.lastIndexOf('.'))})`);
+          const set = readSet(folder, text);
+          const fields = fieldsFor(set.list.filters, set.properties, title);
+          const made = await ctx.create([{ path, text: type.header.write('', { title, ...fields }) }], { message: `Add ${title} to ${folder || 'the top level'}`, by: person });
+          if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
+          ctx.tell({ changed: true });
+          return { path };
+        }),
       ],
       close: () => stops.forEach((s) => s()),
     };

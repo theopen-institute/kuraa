@@ -16,6 +16,7 @@ import type { EditorView } from 'prosemirror-view';
 import { ROWS } from '@kuraa/files/contract';
 import { SEAMS } from '@kuraa/onetext/contract';
 import { folderTextName, isFolderText, nestedPlace, orderAfterNesting } from './contract.js';
+import { GIVE_TEXT, NEIGHBOURS, SPLIT, TEXT, TEXTS } from './routes.js';
 import { bodyBlocks, cutNow, footnoteLabels, planSplit, relabelled } from './split.js';
 import { S } from './strings.js';
 
@@ -41,8 +42,7 @@ let withText = new Set<string>();
 
 async function load(ctx: FeatureClientContext): Promise<void> {
   try {
-    const r = (await ctx.request('GET', 'texts')) as { folders?: string[] };
-    withText = new Set(r.folders ?? []);
+    withText = new Set((await ctx.route(TEXTS)).folders);
   } catch {
     // Said nothing: the menus offer what they would for folders without text.
   }
@@ -80,7 +80,7 @@ async function newInside(ctx: FeatureClientContext, path: string): Promise<void>
 /** A folder given a text of its own, titled by its name, and opened. */
 async function addText(ctx: FeatureClientContext, folder: string): Promise<void> {
   try {
-    const r = (await ctx.request('POST', 'text', { folder })) as { path: string };
+    const r = await ctx.route(GIVE_TEXT, { body: { folder } });
     withText.add(folder);
     ctx.filesChanged();
     ctx.openFile(r.path);
@@ -116,7 +116,7 @@ async function split(ctx: FeatureClientContext, path: string, type: DocumentType
   if (type.header && Object.keys(kept).length) text = type.header.write(text, kept);
   let made: { path: string; names: string[] };
   try {
-    made = (await ctx.request('POST', 'split', { path, title, text })) as unknown as typeof made;
+    made = await ctx.route(SPLIT, { body: { path, title, text } });
   } catch (e) {
     ctx.notify(S.splitNotSaved(ctx.explain(e).text), 'warn');
     return;
@@ -145,7 +145,7 @@ async function split(ctx: FeatureClientContext, path: string, type: DocumentType
  */
 async function mergeNext(ctx: FeatureClientContext, path: string, type: DocumentType, view: EditorView, expected?: string): Promise<void> {
   try {
-    const { next } = (await ctx.request('GET', `neighbours?path=${encodeURIComponent(path)}`)) as { next: { path: string; title: string } | null };
+    const { next } = await ctx.route(NEIGHBOURS, { query: { path } });
     if (!next) {
       ctx.notify(S.mergeNothing, 'warn');
       return;
@@ -156,7 +156,7 @@ async function mergeNext(ctx: FeatureClientContext, path: string, type: Document
       return;
     }
     if (!(await ctx.ui.askConfirm(S.mergeAsk(next.title), S.mergeOk))) return;
-    const { text } = (await ctx.request('GET', `text?path=${encodeURIComponent(next.path)}`)) as { text: string };
+    const { text } = await ctx.route(TEXT, { query: { path: next.path } });
     const blocks = relabelled(bodyBlocks(type.parse(text).doc), footnoteLabels(view.state.doc));
     const schema = view.state.schema;
     const first = blocks[0];

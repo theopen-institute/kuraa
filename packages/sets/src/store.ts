@@ -4,6 +4,7 @@
 // something changed.
 import { shallowRef } from 'vue';
 import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import { SETS } from './routes.js';
 
 export const sets = shallowRef<ReadonlySet<string>>(new Set());
 
@@ -11,7 +12,7 @@ let asked = 0;
 export async function load(ctx: FeatureClientContext): Promise<void> {
   const n = ++asked;
   try {
-    const r = (await ctx.request('GET', 'sets')) as { sets: string[] };
+    const r = await ctx.route(SETS);
     if (n !== asked) return;
     const next = new Set(r.sets);
     const same = next.size === sets.value.size && [...next].every((s) => sets.value.has(s));

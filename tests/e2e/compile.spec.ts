@@ -12,10 +12,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { podmanWorks } from '../../packages/env-podman/src/index.js';
 import { pandocWasm, typstParts } from '../../packages/render-pandoc/src/where.js';
+import { ASKED_BY } from '../../packages/feature-kit/src/routes.js';
 import { E2E } from './env.js';
 
 const api = (path: string, init: RequestInit = {}) =>
-  fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
+  fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json', ...(init.headers as Record<string, string> | undefined) } });
+/** Who asks a feature's typed route (0417 §8), in its header. */
+const askedBy = (person: { name: string; email: string; color: string }) => ({ [ASKED_BY]: encodeURIComponent(JSON.stringify(person)) });
 const readIn = (p: string) => {
   try {
     return readFileSync(join(E2E.dir, p), 'utf8');
@@ -84,12 +87,12 @@ test('a folder arranged by hand in the file tree; a document left out of Compile
 
   // Someone else sets the book's title while this panel is open (0136): shown here; and Compile, which keeps the
   // format compiled to, does not put back the title this panel had (it sends a title only where it was changed here).
-  const elsewhere = { body: { folder, title: 'Set elsewhere' }, by: { name: 'Editor', email: 'e@example.org', color: '#654321' } };
-  expect((await api('/api/features/compile/settings', { method: 'POST', body: JSON.stringify(elsewhere) })).status).toBe(200);
+  const elsewhere = { name: 'Editor', email: 'e@example.org', color: '#654321' };
+  expect((await api('/api/features/compile/settings', { method: 'POST', headers: askedBy(elsewhere), body: JSON.stringify({ folder, title: 'Set elsewhere' }) })).status).toBe(200);
   await expect(page.getByTestId('compile-title')).toHaveValue('Set elsewhere');
   const kept = page.waitForRequest((r) => r.url().includes('/api/features/compile/settings') && r.method() === 'POST');
   await page.getByTestId('compile-button').click();
-  expect(JSON.parse((await kept).postData()!).body).toEqual({ folder, format: 'docx' });
+  expect(JSON.parse((await kept).postData()!)).toEqual({ folder, format: 'docx' });
   await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('format: docx\n');
   expect(readIn(`${folder}/.kuraa-compile.yml`)).toContain('title: Set elsewhere\n');
 });
@@ -105,7 +108,7 @@ test('a folder compiled to HTML: in the tree’s order, how deep each is its hea
   expect((await doc(`${folder}/North/c.md`, 'Cliffs', 'High ones.')).status).toBe(201);
   expect((await doc(`${folder}/drafts/d.md`, 'Dunes', 'Sandy ones.')).status).toBe(201);
   expect((await api('/api/order', { method: 'POST', body: JSON.stringify({ folder, names: ['b.md', 'North', 'a.md', 'drafts'] }) })).status).toBe(200);
-  expect((await api('/api/features/compile/include', { method: 'POST', body: JSON.stringify({ body: { path: `${folder}/notes.md`, include: false }, by: { name: 'Writer', email: 'w@example.org', color: '#123456' } }) })).status).toBe(200);
+  expect((await api('/api/features/compile/include', { method: 'POST', headers: askedBy({ name: 'Writer', email: 'w@example.org', color: '#123456' }), body: JSON.stringify({ path: `${folder}/notes.md`, include: false }) })).status).toBe(200);
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });

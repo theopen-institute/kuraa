@@ -548,6 +548,9 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@kuraa/format-pandoc':
         specifier: workspace:*
@@ -661,6 +664,9 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/details:
     dependencies:
@@ -2003,6 +2009,9 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@kuraa/format-pandoc':
         specifier: workspace:*
@@ -2049,6 +2058,9 @@ importers:
       prosemirror-view:
         specifier: ^1.42.9
         version: 1.42.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@kuraa/format-pandoc':
         specifier: workspace:*
@@ -2077,6 +2089,9 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@kuraa/format-pandoc':
         specifier: workspace:*

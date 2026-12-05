@@ -8,6 +8,7 @@
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { pathForTitle } from '@kuraa/kernel';
+import { DEFAULT, NEW, TEMPLATES } from './routes.js';
 import { into, load, mode } from './store.js';
 import { S } from './strings.js';
 
@@ -42,9 +43,9 @@ const path = computed(() => (chosen.value && title.value.trim()
 
 onMounted(async () => {
   try {
-    const r = (await ctx.request('GET', 'templates')) as unknown as { templates: Template[]; defaults?: Record<string, string> };
+    const r = await ctx.route(TEMPLATES);
     templates.value = r.templates;
-    chosen.value = asDefault ? (r.defaults?.[folder] ?? '') : (r.templates[0]?.path ?? null);
+    chosen.value = asDefault ? (r.defaults[folder] ?? '') : (r.templates[0]?.path ?? null);
     if (asDefault) return;
     // The title typed first: the first template is chosen already.
     await nextTick();
@@ -61,7 +62,7 @@ async function setDefault() {
   ctx.holdOpen(true);
   try {
     const template = chosen.value || null;
-    await ctx.request('POST', 'default', { folder, template });
+    await ctx.route(DEFAULT, { body: { folder, template } });
     const title = template ? templates.value?.find((t) => t.path === template)?.title ?? template : null;
     ctx.notify(title ? S.defaultSet(title, where) : S.defaultCleared(where));
     void load(ctx);
@@ -93,7 +94,7 @@ async function create() {
   busy.value = true;
   ctx.holdOpen(true);
   try {
-    const r = (await ctx.request('POST', 'new', { template: chosen.value, folder, title: clean })) as { path: string };
+    const r = await ctx.route(NEW, { body: { template: chosen.value, folder, title: clean } });
     ctx.filesChanged();
     void load(ctx);
     ctx.holdOpen(false);

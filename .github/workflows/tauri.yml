@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # A release commit on a candidate branch (pnpm release, 0272) changes the app's version alone, on a commit these
+  # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these
   # tests passed on: nothing for them to test (scripts/version-only.mjs). Anything else, anywhere, is tested.
   changes:
     runs-on: ubuntu-latest

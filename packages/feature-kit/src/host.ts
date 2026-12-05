@@ -635,6 +635,13 @@ export interface PersonContext {
   /** Its own folder in this computer's cache, as `FeatureContext.cacheDir` gives it. */
   cacheDir(): string;
   /**
+   * A file it keeps beside the person's keys and pairings (0414: a service's key of theirs), by a name of lowercase
+   * words, digits and dashes (in up to two folders): readable by this computer's person alone, never in a workspace,
+   * a commit, a log or a page; read whole (null where there is none) and written whole. Throws for a name that is not
+   * one. @since 4.19
+   */
+  kept(name: string): { read(): Promise<string | null>; write(text: string): Promise<void>; remove(): Promise<void> };
+  /**
    * What the device may spend now (0389), as `FeatureContext.budget` gives it: from what the
    * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
    * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery

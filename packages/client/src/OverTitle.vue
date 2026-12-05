@@ -1,0 +1,122 @@
+<script setup lang="ts">
+// Over a document's title: the band across the top of the page (0414), each feature's part of it (its header art),
+// one above another in the order components are listed, hidden while every part is empty; and the row just above
+// the title (0413), in the element the format's editor puts there (EditorContext.overTitle): the document's icon, and
+// while the pointer is over the title's area, Add icon and what features offer there (Add cover). Where the document
+// may not be changed, the icon is shown and nothing is offered.
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import type { OverTitle, OverTitleContext } from '@kuraa/feature-kit/client';
+import type { EditorView } from 'prosemirror-view';
+import type { HeaderSpec, WorkspaceFiles } from '@kuraa/editor-kit';
+import { documentIcon, iconValue, ICON_FIELD } from '@kuraa/kernel';
+import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
+import type { ActiveFeature } from './features.js';
+import FeatureMount from './FeatureMount.vue';
+import IconPicker from './IconPicker.vue';
+import { S } from './strings.js';
+
+const props = defineProps<{
+  features: ActiveFeature[];
+  path: string;
+  view: () => EditorView | null;
+  headerSpec: HeaderSpec | null;
+  readOnly: boolean;
+  /** Goes up whenever the document is edited, or its editor drawn anew. */
+  tick: number;
+  files: WorkspaceFiles | null;
+  /** The row above the title, which the format's editor puts there. */
+  row: HTMLElement;
+}>();
+
+const header = () => {
+  const view = props.view();
+  return view && props.headerSpec?.fieldsOf ? props.headerSpec.fieldsOf(view) : null;
+};
+
+const listeners = new Set<() => void>();
+watch(() => [props.tick, props.readOnly], () => {
+  for (const fn of [...listeners]) {
+    try {
+      fn();
+    } catch (e) {
+      console.error('[kuraa] a part of the band over the title failed on a change', e);
+    }
+  }
+});
+onBeforeUnmount(() => listeners.clear());
+
+/** The document's icon (0413), read again as it is edited. */
+const icon = computed(() => {
+  void props.tick;
+  const i = documentIcon(header()?.get(ICON_FIELD));
+  return i ? iconValue(i) : null;
+});
+const picking = ref(false);
+function choose(value: string | null) {
+  picking.value = false;
+  if (props.readOnly) return;
+  header()?.set({ [ICON_FIELD]: value });
+}
+
+/** What each part offers in the row (Add cover), by its key. */
+const offers = reactive(new Map<string, { label: string; run(from: HTMLElement): void }>());
+const offered = computed(() => (props.readOnly ? [] : [...offers.entries()].map(([key, o]) => ({ key, ...o }))));
+
+/** Whether a part is drawn for this document: a part whose `shows` fails is not. */
+function shows(active: ActiveFeature, part: OverTitle): boolean {
+  try {
+    return part.shows?.(props.path) ?? true;
+  } catch (e) {
+    console.error(`[kuraa] the feature ${active.feature.id} could not say whether it draws over the title`, e);
+    return false;
+  }
+}
+
+/** Each part drawn in the band, with how to draw it: drawn again only for another document, or as features change. */
+const parts = computed(() => props.features.flatMap((active) => (active.feature.overTitle ?? []).filter((part) => shows(active, part)).map((part) => {
+  const key = `${active.feature.id}:${part.id}`;
+  const ctx: OverTitleContext = {
+    ...active.ctx,
+    path: () => props.path,
+    view: () => props.view(),
+    header,
+    readOnly: () => props.readOnly,
+    onDocument: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    documentFiles: () => props.files,
+    offer: (button) => {
+      if (button) offers.set(key, button);
+      else offers.delete(key);
+    },
+  };
+  return {
+    key,
+    mount: (el: HTMLElement) => {
+      const stop = part.mount(el, ctx);
+      return () => {
+        offers.delete(key);
+        stop();
+      };
+    },
+  };
+})));
+</script>
+
+<template>
+  <div class="over-title-band" data-testid="over-title-band">
+    <FeatureMount v-for="p in parts" :key="`${path}|${p.key}`" class="over-title-part" :testid="`over-title:${p.key}`" :mount="p.mount" />
+  </div>
+  <Teleport :to="row">
+    <div v-if="icon" class="over-title-icon">
+      <button v-if="!readOnly" type="button" :title="S.overTitle.changeIcon" :aria-label="S.overTitle.changeIcon" data-testid="doc-icon" @click="picking = true"><DocIcon :icon="icon" /></button>
+      <span v-else data-testid="doc-icon"><DocIcon :icon="icon" /></span>
+    </div>
+    <div v-if="!readOnly" class="over-title-actions">
+      <button v-if="!icon" type="button" data-testid="add-icon" @click="picking = true">{{ S.overTitle.addIcon }}</button>
+      <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" @click="o.run($event.currentTarget as HTMLElement)">{{ o.label }}</button>
+    </div>
+  </Teleport>
+  <IconPicker v-if="picking" :has="!!icon" @chosen="choose" @close="picking = false" />
+</template>

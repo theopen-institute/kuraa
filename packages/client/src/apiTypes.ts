@@ -101,6 +101,8 @@ export interface TreeFile {
   path: string;
   type: string | null;
   title?: string | null;
+  /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name), where it has one. */
+  icon?: string;
   /** Conflicts a merge kept in it, to choose between: absent if none. */
   conflicts?: number;
   /** Why the app does not open it (a link, a file not in UTF-8): its type is then null. */

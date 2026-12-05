@@ -86,7 +86,9 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
  * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
  * `FeatureStatus.points` (`FeaturePoints`). 4.18: a theme an editor made, forgotten when it is back where it started
- * (0409), `ThemeEditorContext.forget`.
+ * (0409), `ThemeEditorContext.forget`. 4.19: a document's icon in the file list (0413), `NavigationFile.icon`; the band over a
+ * document's title (0414), `ClientFeature.overTitle` (`OverTitle`, `OverTitleContext`); a file a person part keeps beside
+ * the person's keys (0414), `PersonContext.kept`.
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

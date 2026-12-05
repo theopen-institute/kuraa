@@ -15,7 +15,7 @@ import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa/run-kit';
 import type { Host } from './host.js';
 import { personDevicesService } from './devices-service.js';
 import { personReferencesService } from './references-service.js';
-import { personFolderOf } from './kept-files.js';
+import { keptFile, personFolderOf } from './kept-files.js';
 import { featureCacheDir } from './computer-cache.js';
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
@@ -42,6 +42,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
+    kept: (name) => keptFile(folder, join('features', f.id), 'what a feature keeps', name, null),
     budget: () => host.budget.budget(),
     onBudget: (fn) => host.onBudget(fn),
     onMemoryLow: (fn) => host.onMemoryLow(fn),

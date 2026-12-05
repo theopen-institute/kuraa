@@ -10,13 +10,14 @@ export default defineConfig({
     emptyOutDir: true,
     copyPublicDir: false,
     lib: {
-      entry: { index: 'src/index.ts', FileIcon: 'src/FileIcon.vue', FieldInput: 'src/FieldInput.vue' },
+      entry: { index: 'src/index.ts', FileIcon: 'src/FileIcon.vue', FieldInput: 'src/FieldInput.vue', DocIcon: 'src/DocIcon.vue', icons: 'src/icons.ts' },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,
       cssFileName: 'style',
     },
     rollupOptions: {
-      external: (id) => id === 'vue' || id.startsWith('@kuraa/'),
+      // A document's icon read as the host reads it (0413): the kernel's module, carried, as the kernel is not published.
+      external: (id) => id === 'vue' || (id.startsWith('@kuraa/') && id !== '@kuraa/kernel/icons'),
     },
   },
 });

@@ -29,7 +29,7 @@ import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
-import type { FormatBarItem, FormatCommands } from '@kuraa/editor-kit';
+import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
@@ -37,6 +37,7 @@ import { isMac, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import UnderTitle from './UnderTitle.vue';
+import OverTitle from './OverTitle.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { readOnlyGuard } from './readOnly.js';
@@ -163,6 +164,15 @@ const featuresHere = ref('');
 const underTitle = document.createElement('div');
 underTitle.className = 'under-title';
 underTitle.dataset.testid = 'under-title';
+/**
+ * The row above the title (0413: the document's icon; what features offer there), drawn here (OverTitle) and put
+ * above the title by the format's editor, as the line under it is. The band over the page (0414) is OverTitle's too.
+ */
+const overTitle = document.createElement('div');
+overTitle.className = 'over-title';
+overTitle.dataset.testid = 'over-title';
+/** The workspace's files as the open document reaches them, for what is drawn over its title (0414: an image kept beside it). */
+const pageFiles = shallowRef<WorkspaceFiles | null>(null);
 /** Commands the format offers by name (insert a table, the next conflict). */
 let commands: FormatCommands = {};
 /** The formatting bar's (0315): the format's buttons, and the document's undo and redo. */
@@ -220,6 +230,8 @@ function blankPos(v: EditorView, x: number, y: number): number {
 function onBlankMouseDown(e: MouseEvent) {
   const v = view.value;
   if (!v || e.button !== 0 || v.dom.contains(e.target as Node)) return;
+  // The band over the title (0414) is its parts': a press there is theirs (a cover dragged), not the text's.
+  if ((e.target as Element).closest?.('.over-title-band')) return;
   e.preventDefault();
   const { doc } = v.state;
   if (e.shiftKey) {
@@ -600,14 +612,18 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
     const files = workspaceFiles(api, path, () => user.value);
-    disposeFiles = () => files.dispose();
+    pageFiles.value = files;
+    disposeFiles = () => {
+      if (pageFiles.value === files) pageFiles.value = null;
+      files.dispose();
+    };
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => report({ notice: { kind, text } });
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
     // Citing (0177), as the first feature in use that gives it gives it (0298: the Library's); none, and nothing is cited.
     const citer = (props.features ?? []).find((f) => f.feature.citing);
     const references = citer?.feature.citing?.(citer.ctx);
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle }) });
+    const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle, overTitle }) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -1261,6 +1277,8 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
+      <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
+      <OverTitle v-if="view && !embedded && !type.editor?.layout && formatEditor?.header?.fieldsOf" :features="features ?? []" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
       <div ref="mount" :class="type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <button
         v-for="m in margin"

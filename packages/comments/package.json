@@ -13,11 +13,19 @@
       "features": ["comments"]
     },
     "requires": {
-      "kuraa.feature": "4.14"
+      "kuraa.feature": "4.14",
+      "annotations.kinds": "1.0"
+    },
+    "uses": {
+      "search.properties": "1.0",
+      "devices.devices": "1.0",
+      "kuraa.renders": "1.0",
+      "platform.save": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

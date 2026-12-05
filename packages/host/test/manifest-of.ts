@@ -1,0 +1,18 @@
+// A manifest for features a test defines (0403): what the host gives a feature is what its component's manifest names,
+// so a test's feature that uses a service, provides or contributes to a point, requires another, or edits files has
+// one, as a component's from elsewhere does.
+type Points = { [point: string]: string };
+
+/** The manifest of a component bringing these features, its points as given (each `major.minor`). */
+export function manifestOf(features: string | string[], points: { requires?: Points; uses?: Points; provides?: Points; may?: string[] } = {}) {
+  const ids = typeof features === 'string' ? [features] : features;
+  return {
+    id: ids[0]!,
+    host: './host.js',
+    brings: { features: ids },
+    requires: { 'kuraa.feature': '4.0', ...points.requires },
+    ...(points.uses ? { uses: points.uses } : {}),
+    ...(points.provides ? { provides: points.provides } : {}),
+    ...(points.may ? { may: points.may } : {}),
+  };
+}

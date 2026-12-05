@@ -90,6 +90,8 @@ export interface LoadedComponents {
   formats: FormatType[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
   components: ComponentInfo[];
+  /** The manifests of those loaded (0403), for the host to give each feature what its manifest names. */
+  manifests: Manifest[];
 }
 
 /** A style as the host has it: its CSS, read as the host started. */
@@ -388,7 +390,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
   };
 }
 
-const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], components: [] });
+const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], components: [], manifests: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
 async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
@@ -450,6 +452,7 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     const missing = [...said].filter((k) => !given.has(k));
     if (missing.length) throw new Error(`The component ${entry}: its manifest says it brings what its host half does not give: ${missing.map((k) => `"${k.replace(' ', '" › "')}"`).join(', ')}.`);
   }
+  into.manifests.push(m);
 }
 
 /** What a component gives, where it goes; throws, saying so, for what is not a component. */
@@ -506,7 +509,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       continue;
     }
     for (const [kind, of] of mine) for (const [id, by] of of) claim(ids, kind, id, by);
-    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats'] as const) (out[k] as unknown[]).push(...one[k]);
+    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
     out.components.push(info);
   }
   return out;
@@ -546,6 +549,8 @@ function checkedFormat(f: Format, from: string): FormatType {
 /** Options a host is given components by. */
 export interface ComponentOptions {
   features?: HostFeature[];
+  /** The manifests of the components that bring them (0403). */
+  manifests?: readonly unknown[];
   themes?: HostTheme[];
   styles?: HostStyle[];
   /** Language packs (0269): Kuraa's own English (given by the program starting the host), then those components bring. */
@@ -562,6 +567,7 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
   return {
     ...o,
     features: [...(o.features ?? []), ...loaded.features],
+    manifests: [...(o.manifests ?? []), ...loaded.manifests],
     themes: [...(o.themes ?? []), ...loaded.themes],
     styles: [...(o.styles ?? []), ...loaded.styles],
     languages: [...(o.languages ?? []), ...loaded.languages],
@@ -587,7 +593,7 @@ export async function withComponents<T extends ComponentOptions>(o: T, from: { f
   const named = await loadComponents(given, { loaded: loadedIds(o) });
   const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named, named.run)) });
   const both = empty();
-  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'components'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
+  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
   return withLoaded(o, both, [...named.run, ...folder.run]);
 }
 

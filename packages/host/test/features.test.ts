@@ -17,7 +17,12 @@ import { MARK_NOTES } from '@kuraa/feature-example/contract';
 import { searchFeature } from '@kuraa/search';
 import { startHost, type RunningHost } from '../src/index.js';
 import { checkFeatures, featureStore } from '../src/features.js';
+import { manifestOf } from './manifest-of.js';
 import { createPerson } from '../src/peers/person.js';
+
+/** The example's manifest (0403): its point, the other's contribution to it; and Search's, its point. */
+const MARKS = [manifestOf('marks', { provides: { 'marks.notes': '1.0' } }), manifestOf('mark-lengths', { uses: { 'marks.notes': '1.0' } })];
+const SEARCH = manifestOf('search', { provides: { 'search.properties': '1.0' } });
 
 const NOTES = `---
 title: Field notes
@@ -131,7 +136,7 @@ describe('features', () => {
   };
   const file = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
   const start = async () => {
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], manifests: [...MARKS, SEARCH] });
   };
   /** Mark a phrase in an open document, as a client's editor would. */
   const mark = (c: HeadlessClient, id: string, phrase: string, by = ALICE) => {
@@ -170,7 +175,7 @@ describe('features', () => {
   it('gives a feature what the features on contribute to its own points, and only while they are on (0146)', async () => {
     const broken = defineFeature({ id: 'broken', label: 'Broken', contributes: [contribute(MARK_NOTES, { note: () => { throw new Error('no note'); } })] });
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, markLengthsFeature, broken] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, markLengthsFeature, broken], manifests: [...MARKS, manifestOf('broken', { uses: { 'marks.notes': '1.0' } })] });
     await turn('marks', true);
     await turn('broken', true);
     const a = await connect('notes.md');
@@ -203,7 +208,7 @@ describe('features', () => {
     });
     const stars = defineFeature({ id: 'other-co.stars', label: 'Stars', contributes: [contribute(SHAPES, { shape: 'star' })] });
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, cloud, stars] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, cloud, stars], manifests: [...MARKS, manifestOf('acme.cloud', { provides: { 'acme.cloud.shapes': '1.0' } }), manifestOf('other-co.stars', { uses: { 'acme.cloud.shapes': '1.0' } })] });
     expect((await turn('acme.cloud', true)).status).toBe(200);
     expect((await json('/api/features/acme.cloud/shapes')).body).toEqual({ shapes: [] });
     await turn('other-co.stars', true);
@@ -234,7 +239,7 @@ describe('features', () => {
       })],
     });
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, lister, counter] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, lister, counter], manifests: [...MARKS, manifestOf('lister', { provides: { 'lister.counts': '1.0' } }), manifestOf('counter', { uses: { 'lister.counts': '1.0' } })] });
     await turn('lister', true);
     expect((await json('/api/features/lister/counts')).body).toEqual({ counts: [] });
     await turn('counter', true);
@@ -274,7 +279,7 @@ describe('features', () => {
       },
     });
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, listener, needy] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, listener, needy], manifests: [...MARKS, manifestOf('listener', { provides: { 'listener.hellos': '1.0' } }), manifestOf('needy', { requires: { 'marks.notes': '1.0' }, uses: { 'listener.hellos': '1.0' } })] });
     await turn('listener', true);
     type S = { features: { id: string; on: boolean; workspace: boolean; requires?: string[] }[] };
     const needyNow = async () => ((await json('/api/features')).body as S).features.find((f) => f.id === 'needy')!;
@@ -320,7 +325,7 @@ describe('features', () => {
 
   it('is on by default where it says so, until the workspace turns it off, which is written as off (0087)', async () => {
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [{ ...marksFeature, onByDefault: true }, spyFeature(seen)] });
+    running = await startHost({ dir, timings: FAST, features: [{ ...marksFeature, onByDefault: true }, spyFeature(seen)], manifests: MARKS });
     type S = { features: { id: string; on: boolean; workspace: boolean }[] };
     expect(((await json('/api/features')).body as S).features.find((f) => f.id === 'marks')).toMatchObject({ on: true, workspace: true });
     expect(file('.kuraa/features.json')).toBeNull();
@@ -344,7 +349,7 @@ describe('features', () => {
     writeFileSync(join(dir, '.kuraa/features.json'), broken);
     git(dir, 'commit', '-q', '-am', 'A merge made elsewhere');
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], manifests: [...MARKS, SEARCH] });
     // Read at start, it is nothing to go on: each feature as it is by default.
     expect(await marksOn()).toBe(false);
     // Turning a feature on or off is refused, saying why, and the file (with everyone's choices in it) is left as it is.

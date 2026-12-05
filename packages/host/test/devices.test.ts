@@ -16,6 +16,7 @@ import { placeInk } from '@kuraa/device-remarkable';
 import { startHost, type RunningHost } from '../src/index.js';
 import { devicesFeature, sentStamp } from '@kuraa/devices';
 import { personFile } from '../src/peers/person.js';
+import { standardManifests } from '@kuraa/features';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const CODE = 'abcdefgh';
@@ -163,7 +164,7 @@ describe('devices on a host', () => {
     return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
   };
   const start = async (o: { managePerson?: boolean; seatDevices?: { folder: string }; seatBackups?: { credentials: string } } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, ...(o.seatDevices ? { seatDevices: o.seatDevices } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: o.managePerson, ...(o.seatDevices ? { seatDevices: o.seatDevices } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
   };
   type Listed = { devices: { id: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
 
@@ -337,7 +338,7 @@ describe('devices on a host', () => {
     const other = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
     git(other, 'init', '-q', '-b', 'main');
     git(other, 'commit', '-q', '--allow-empty', '-m', 'Initial');
-    const second = await startHost({ dir: other, timings: FAST, managePerson: true, features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+    const second = await startHost({ manifests: standardManifests, dir: other, timings: FAST, managePerson: true, features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
     try {
       // Not paired: nothing to hear. Paired: one subscription for both.
       expect(subscriptions).toBe(0);

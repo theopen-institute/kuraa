@@ -14,11 +14,16 @@
       "formats": ["codebook"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.3",
+      "annotations.kinds": "1.0"
+    },
+    "uses": {
+      "search.properties": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

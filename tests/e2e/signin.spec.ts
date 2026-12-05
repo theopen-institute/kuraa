@@ -12,7 +12,7 @@ import createTestnet from 'hyperdht/testnet.js';
 import { startHost } from '../../packages/host/src/index.js';
 import { createPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { joinServer, startServer } from '../../packages/server/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { KEYS } from './env.js';
 import { openSettings } from './settings.js';
 
@@ -55,7 +55,7 @@ test('someone with only a browser joins from a link, and someone with the app ap
   writeFileSync(join(dir, 'plan.md'), '---\ntitle: Survey plan\n---\n\nWalk the transect.\n');
   git(dir, 'add', '-A');
   git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Initial');
-  const a = await startHost({ features: standardFeatures, dir, staticDir: STATIC, timings: TIMINGS, managePerson: true, invites: {}, peers: { ...peers, person: ada } });
+  const a = await startHost({ features: standardFeatures, manifests: standardManifests, dir, staticDir: STATIC, timings: TIMINGS, managePerson: true, invites: {}, peers: { ...peers, person: ada } });
   await a.host.peersForInvites();
   const port = await freePort();
   const server = await startServer({

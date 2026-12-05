@@ -43,6 +43,8 @@ import { marksFeature, readMarks } from '@kuraa/feature-example';
 import syncGit from '@kuraa/sync-git';
 import { GitProgram } from '../src/gitProgram.js';
 import { repositoryAt } from '../src/repositoryAt.js';
+import { standardManifests } from '@kuraa/features';
+import { manifestOf } from './manifest-of.js';
 
 /** A 1×1 PNG: an image to add (0109). */
 const PIXEL = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
@@ -151,9 +153,9 @@ async function joinWorkspace(o: Parameters<typeof joinWorkspaceAs>[0]) {
 
 type Net = Pick<PeerOptions, 'direct' | 'computer' | 'tunnelAfterMs' | 'lan' | 'peerPort' | 'publicAddress' | 'dhtPort'>;
 
-async function start(dir: string, extra: { types?: FormatType[]; person?: Person; invites?: object; run?: RunOptions; node?: PeerNode; dialMs?: number; lookupsMs?: number[]; bootstrap?: unknown[]; net?: Net; timings?: Partial<HostTimings>; features?: HostFeature[] } = {}): Promise<RunningHost> {
+async function start(dir: string, extra: { types?: FormatType[]; person?: Person; invites?: object; run?: RunOptions; node?: PeerNode; dialMs?: number; lookupsMs?: number[]; bootstrap?: unknown[]; net?: Net; timings?: Partial<HostTimings>; features?: HostFeature[]; manifests?: readonly unknown[] } = {}): Promise<RunningHost> {
   const { person, node, dialMs, lookupsMs, bootstrap, net, timings, ...rest } = extra;
-  const h = await startHost({ features: [searchFeature], ...rest, dir, timings: { ...FAST, ...timings }, peers: { bootstrap: (bootstrap ?? testnet.bootstrap) as never, signing: signingKeyFor(dir), person: person ?? (await personFor(dir)), node, dialMs, lookupsMs, ...net }, log: process.env.PEER_LOG ? (m) => console.log(`[${dir.slice(-6)}] ${m}`) : undefined });
+  const h = await startHost({ manifests: standardManifests, features: [searchFeature], ...rest, dir, timings: { ...FAST, ...timings }, peers: { bootstrap: (bootstrap ?? testnet.bootstrap) as never, signing: signingKeyFor(dir), person: person ?? (await personFor(dir)), node, dialMs, lookupsMs, ...net }, log: process.env.PEER_LOG ? (m) => console.log(`[${dir.slice(-6)}] ${m}`) : undefined });
   hosts.push(h);
   return h;
 }
@@ -458,7 +460,7 @@ describe('devices of one workspace', () => {
 
 describe('annotations are their authors’ own (0082)', () => {
   it('someone who may not change a document marks it: live on the other device, committed as theirs, taken there despite the rule', async () => {
-    const { a, b, dirA, dirB } = await pair({ features: [marksFeature] }, { features: [marksFeature] });
+    const { a, b, dirA, dirB } = await pair({ features: [marksFeature], manifests: [manifestOf('marks', { provides: { 'marks.notes': '1.0' } })] }, { features: [marksFeature], manifests: [manifestOf('marks', { provides: { 'marks.notes': '1.0' } })] });
     const adaId = (await personFor(dirA)).id;
     const boId = (await personFor(dirB)).id;
     // Only Ada may change the document; marks on for the workspace.
@@ -1259,7 +1261,7 @@ describe('equal members, and forks', () => {
     expect(git(dirB, 'remote').split('\n')).not.toContain('joe');
     // Joe and Bo meet: Bo's device, which has not heard of Joe, lets him in by the link he holds, as Ada's did.
     const said: string[] = [];
-    const again = await startHost({ features: [searchFeature], dir: dirB, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB) }, log: (m) => said.push(m) });
+    const again = await startHost({ manifests: standardManifests, features: [searchFeature], dir: dirB, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB) }, log: (m) => said.push(m) });
     hosts.push(again);
     const c = await start(dirC);
     const joeKey = (await c.host.peers!.status()).device.key;

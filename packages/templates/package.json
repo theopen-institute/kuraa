@@ -16,10 +16,14 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "kuraa.feature": "4.24",
+      "shell.menus": "1.0",
+      "shell.surfaces": "1.0"
     },
     "uses": {
-      "kuraa.draft-text": "1.0"
+      "kuraa.draft-text": "1.0",
+      "kuraa.file-marks": "1.0"
     },
     "may": ["workspace.edit", "workspace.create", "workspace.delete", "notify"]
   },

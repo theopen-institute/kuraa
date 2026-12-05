@@ -1,6 +1,11 @@
 // What the types of annotation draw with (docs/decisions/0299-comments-and-coding-on-one-base.md): the DOM alone, as
 // a feature does not depend on the client's framework. Nothing is drawn as this is loaded: the host loads it too.
-import type { SurfaceFrame } from '@kuraa/feature-kit/client';
+
+/** The open document, as much as a link needs of it: as a surface's frame has it (`frame.document`). */
+export interface ViewLinkDocument {
+  path(): string | null;
+  onChange(fn: () => void): () => void;
+}
 
 /** Where on screen, as a range's or an element's box. */
 export interface ScreenBox {
@@ -44,7 +49,7 @@ export const when = (iso: string) => {
  * in place of the other, as a tab is (the ⋯ menu offers Comments and Codes). `open` opens the companion (its surface,
  * by `ctx.window.open`); given the open document (`needsDocument`: the surface's frame's), shown only while one is open.
  */
-export function viewLink(text: string, testid: string, open: () => void, needsDocument?: SurfaceFrame['document']): HTMLElement {
+export function viewLink(text: string, testid: string, open: () => void, needsDocument?: ViewLinkDocument | null): HTMLElement {
   const b = el('button', { cls: 'kuraa-view-link', text, testid });
   b.type = 'button';
   b.onclick = open;

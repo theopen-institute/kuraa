@@ -71,6 +71,7 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
+import { themeEditorOf } from './shellPoints.js';
 import { featureWindow } from './featureWindow.js';
 import { chooseImages } from './chooseImages.js';
 import { takenKeys } from './commands.js';
@@ -332,9 +333,13 @@ onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMen
 watch(() => status.value?.runner, () => fh.codeChanged());
 // Theme editors (0212): a part of You, so offered wherever their client half is loaded and the person has not hidden
 // it, with a workspace open or none (a component's written for a newer feature contract is not loaded, 0403).
+// A theme editor is a provider's (0417 §7: `shell.providers`).
 const themeEditors = computed(() => Object.values(props.features)
-  .filter((f) => f.themeEditor && !fh.hidden.value.includes(f.id))
-  .map((f) => ({ id: f.id, panel: f.themeEditor! })));
+  .filter((f) => !fh.hidden.value.includes(f.id))
+  .flatMap((f) => {
+    const panel = themeEditorOf(f);
+    return panel ? [{ id: f.id, panel }] : [];
+  }));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;

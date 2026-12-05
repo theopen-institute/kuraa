@@ -2,7 +2,7 @@
 // From them the core binds keys (refusing keys something else already has),
 // fills menu items that name a command, and lists the keys on the Markdown and
 // shortcuts sheet. Pure: featureHost.ts and Editor.vue use these.
-import type { ClientFeature, FeatureClientContext, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, Surface } from '@kuraa/feature-kit/client';
+import type { ClientFeature, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, ShellMenus, ShellSearch, Surface } from '@kuraa/feature-kit/client';
 import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
 import type { SidebarView } from '@kuraa/sidebar/contract';
 import { APP_KEYS, RESERVED_KEYS, WORKSPACE_NUMBERS } from './keys.js';
@@ -33,32 +33,46 @@ export interface BoundCommand {
   run?(): void;
 }
 
+/** Where a feature's commands come from besides its panels and views: the shell's points it contributes to. */
+export interface CommandSources {
+  /** Its contributions to `shell.menus` (0417 §1): their commands, done as each says. */
+  menus?: readonly ShellMenus[];
+  /** The search it provides (`shell.providers`, 0156): its keys put the cursor in navigation's field. */
+  search?: ShellSearch | null;
+  /** Its surfaces (0417 §2): one command for each opened by keys. */
+  surfaces?: readonly Surface[];
+  /** The open document's path, while one is shown: given to a `document` command (0317). */
+  documentPath?: () => string | null;
+  /** Its contributions to `sidebar.views` (0417 §1): one command for each, showing it. */
+  views?: readonly SidebarView[];
+}
+
 /**
- * A feature's commands: its own, one for each of its panels (`panel:<id>`,
- * opening it), one for each of its navigation views (`view:<id>`, 0176: showing it), its search's (`search`,
- * 0156: to its field), and one for each of its surfaces that has keys (`surfaces`, 0417 §2: by `opens.command`).
- * `group`: the sheet's heading for them. With `ctx`, its own commands are done with it; a
- * `document` one with the open document too (`documentPath`, 0317). Its views are its contributions to `sidebar.views`.
+ * A feature's commands: its own (`shell.menus`), one for each of its panels (`panel:<id>`,
+ * opening it), one for each of its navigation views (`view:<id>`, 0176: showing it; `sidebar.views`), its search's (`search`,
+ * 0156: to its field), and one for each of its surfaces that has keys (0417 §2: by `opens.command`).
+ * `group`: the sheet's heading for them. A `document` one is done with the open document (`documentPath`, 0317).
  */
-export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext, documentPath?: () => string | null, surfaces: readonly Surface[] = [], views: readonly SidebarView[] = []): BoundCommand[] {
+export function commandsOf(feature: ClientFeature, group: string, o: CommandSources = {}): BoundCommand[] {
   const id = feature.id;
-  const own: BoundCommand[] = (feature.commands ?? []).filter((c) => !c.id.startsWith('panel:') && !c.id.startsWith('view:')).map((c) => ({
+  const own: BoundCommand[] = (o.menus ?? []).flatMap((m) => m.commands ?? []).filter((c) => !c.id.startsWith('panel:') && !c.id.startsWith('view:')).map((c) => ({
     feature: id, id: c.id, label: c.label, keys: c.keys, about: c.about ?? 'workspace', group, help: c.help ?? c.label, note: c.note,
-    run: c.run && ctx ? () => {
-      const path = c.about === 'document' ? documentPath?.() : null;
-      c.run!(ctx, path ? { path } : undefined);
+    run: c.run ? () => {
+      const path = c.about === 'document' ? o.documentPath?.() : null;
+      c.run!(path ? { path } : undefined);
     } : undefined,
   }));
   const panels: BoundCommand[] = (feature.panels ?? []).map((p) => ({
     feature: id, id: `panel:${p.id}`, label: p.label, keys: p.keys, about: p.about === 'document' ? 'document' : 'workspace', group, help: p.help ?? p.label, panel: p.id,
   }));
-  const viewed: BoundCommand[] = views.map((v) => ({
+  const viewed: BoundCommand[] = (o.views ?? []).map((v) => ({
     feature: id, id: `view:${v.id}`, label: v.label, keys: v.keys, about: 'workspace', group, help: v.help ?? `Show ${v.label}`, view: v.id,
   }));
-  const search: BoundCommand[] = feature.search ? [{
-    feature: id, id: 'search', label: feature.search.placeholder, keys: feature.search.keys, about: 'workspace', group, help: feature.search.help ?? feature.search.placeholder, search: true,
+  const s = o.search;
+  const search: BoundCommand[] = s ? [{
+    feature: id, id: 'search', label: s.placeholder, keys: s.keys, about: 'workspace', group, help: s.help ?? s.placeholder, search: true,
   }] : [];
-  const opened: BoundCommand[] = surfaces.filter((x) => x.opens).map((x) => ({
+  const opened: BoundCommand[] = (o.surfaces ?? []).filter((x) => x.opens).map((x) => ({
     feature: id, id: surfaceCommand(x), label: x.label, keys: x.opens!.keys, about: 'workspace', group, help: x.opens!.help ?? x.label, surface: x.id,
   }));
   return [...own, ...panels, ...viewed, ...search, ...opened];

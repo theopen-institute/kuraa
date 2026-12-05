@@ -18,7 +18,9 @@ them, merged (13e3f5b4). Step 2b (every feature's routes typed, and their pages'
 finishes step 2. Step 4a (`definePage` and the page's base context, `kuraa.page` 5.0; the menu bar and Notion
 import moved) merged (17a96b2b). Step 4c (the editor's points in `@kuraa/editor/contract`, `shown.places`, `sidebar.views`,
 `kuraa.file-marks` with `state`; their consumers read points alone, feature 4's members adapted; Document details'
-marks moved) merged with this.
+marks moved) merged (66ae8b33). Step 4b (the shell's points: `shell.menus`, `shell.settings`, `shell.tabs`,
+`shell.providers`; their consumers read points alone, feature 4's members adapted; search's moved) merged with this.
+Step 4's remaining merges move every page half onto `definePage`, and its last takes away feature 4's page frame.
 
 Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
 
@@ -272,6 +274,37 @@ Step 3b, as built, reads §2 so:
   own.
 - **Left to step 4**: foot panels and the inspector's column (`side`) stay panels, and the feature example's layout
   stays a layout, until the page half's move takes each with the rest of its feature.
+
+Step 4b, as built, reads §1's shell points and §7 so:
+
+- **Four points beside `shell.surfaces`**, in feature-kit (`shell.ts`): `shell.menus` 1.0 (`SHELL_MENUS`: `group`,
+  `commands`, `help`, `documentMenu`, `fileMenu`), `shell.settings` 1.0 (`SHELL_SETTINGS`: one panel a contribution,
+  its `place` `workspace` or `you`; `device` is step 5's), `shell.tabs` 1.0 (`SHELL_TABS`: a tab `shows` a `folder` or
+  a `page`) and `shell.providers` 1.0 (`SHELL_PROVIDERS`: the six slots, each an optional member of one contribution).
+  A manifest whose code contributes to one names it, as with `shell.surfaces`; a contribution its manifest does not
+  name, or of another major, is refused, said in the console and in Settings › Components.
+- **"Where in the menu bar" is the group**: `helpGroup` is `ShellMenus.group`, the heading on the shortcuts sheet, the
+  group in the menu bar (its Tools menu, by group, as before) and in the ⋯ menu. A place of its own in the bar waits
+  for a feature that needs one.
+- **Each point's context is its own**: a command's `run` is given the open document alone; the ⋯ menu's entries the
+  document (`DocumentMenuContext`: path, type, source, view, header); a file's menu its path; a settings panel which
+  credential it is drawn below (`beside`); a search its field; a folder's tab the folder, the selection, the views and
+  its key, a page's tab its `arg`, each tab with `navigation` (`TabNavigation`: what a navigation view is given beside
+  its feature's context, as a surface's frame has navigation's).
+- **A slot is still the first in use** (§7, until step 5): the core takes the first feature in use that fills it, and
+  where it asked each in turn until one answered (a link, a menu drawn, a folder's text), it still does. A theme editor
+  is read from the page halves loaded, in use or not, as before: one contributed as it is (not made from a context),
+  its manifest not asked.
+- **Feature 4's members are contributions**: `feature4Shell.ts` turns `commands`, `helpGroup`, `help`,
+  `documentMenu`, `fileMenu`, `settings`, `folderViews`, `pages`, `popupMenus`, `citing`, `search`, `openLink`,
+  `folderText` and `themeEditor` into contributions to these points, closing over the feature's context, made once for
+  each feature in use; the shell reads only the points (`shellPoints.ts`). The members stay, `@deprecated` for theirs.
+- **A feature 4 page half's contribution that needs its context is made from it**, with `contributeOpened(point,
+  (ctx) => …)`, which the page had passed over: made once, from its one context, until `definePage`'s closure takes
+  its place. Search is moved so: its group, its search and its saved search's page.
+- **Left where they are**: `onMoment` (the base's, a subscription beside `moment`), `restoreKeeps` and
+  `ownHeaderFields` (facts about a document's header, read without running anything: the manifest's, as a host part's
+  `names` are), and `services` (the page part's own, made in `definePage`'s closure beside its contributions).
 
 This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its

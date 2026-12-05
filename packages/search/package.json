@@ -16,7 +16,10 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.feature": "4.23",
+      "shell.menus": "1.0",
+      "shell.providers": "1.0",
+      "shell.tabs": "1.0"
     },
     "provides": {
       "search.properties": "1.0"

@@ -12,7 +12,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { browserStorage, isPage, KURAA_FILE_MARKS, SHELL_SURFACES, type ClientFeature, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type PanelPlace, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing } from '@kuraa/feature-kit/client';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, browserStorage, isPage, type ClientFeature, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type PanelPlace, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
@@ -25,6 +25,7 @@ import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import { contributedTo, contributes, pointRefusals } from './pointsInUse.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import { isNarrow, narrowForm, readSurfaces, type PlacedSurface, type Refusal } from './surfaces.js';
+import { providersFor, shellOf, shellRefusals, tabsOf } from './shellPoints.js';
 import { editorLayers, layerFor } from './editorLayer.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
@@ -385,12 +386,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
       contributionListeners.set(feature, set);
       return () => set.delete(fn);
     },
-    // A folder's own text (0147): the first client half in use that says.
+    // A folder's own text (0147): the first provider in use that says (0417 §7).
     folderText: (folder, names) => {
-      for (const f of features.value) {
-        if (!f.feature.folderText) continue;
+      for (const { active: f, given } of providersFor(features.value, 'folderText')) {
         try {
-          const name = f.feature.folderText(folder, names);
+          const name = given.folderText(folder, names);
           if (typeof name === 'string' && names.includes(name)) return name;
         } catch (e) {
           console.error(`[kuraa] the feature ${f.feature.id} failed to say a folder's text`, e);
@@ -717,10 +717,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (placed.surface.place.layer === 'over-editor') return editorLayers().some((l) => l.isOpen(id));
     return panelOpen(placed.active.feature.id, `${SURFACE}${id}`);
   }
-  /** The workspace's search (0156): the first feature in use with one. Navigation draws its field, and shows what it finds. */
+  /** The workspace's search (0156): the first provider of it in use (0417 §7). Navigation draws its field, and shows what it finds. */
   const search = computed(() => {
-    const f = features.value.find((x) => x.feature.search);
-    return f ? { active: f, spec: f.feature.search! } : null;
+    const p = providersFor(features.value, 'search')[0];
+    return p ? { active: p.active, spec: p.given.search } : null;
   });
   const searchAskedListeners = new Set<() => void>();
   /** Its keys pressed (⇧⌘F): navigation puts the cursor in its field. */
@@ -751,8 +751,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const s = search.value;
     if (!s) return () => {};
     try {
-      const ctx: FeatureSearchContext = { ...s.active.ctx, field };
-      return s.spec.mount(element, ctx);
+      return s.spec.mount(element, field);
     } catch (e) {
       console.error(`[kuraa] the feature ${s.active.feature.id}'s search failed to draw`, e);
       return () => {};
@@ -763,10 +762,19 @@ export function useFeatureHost(o: FeatureHostOptions) {
     .filter((p) => p.about === 'workspace' && p.icon)
     .map((p) => ({ feature: f.feature.id, id: p.id, label: p.label, keys: p.keys, icon: p.icon! }))));
 
+  /** A feature's group, as its contributions to `shell.menus` say it (the first that does): its sheet's heading, its menus'. */
+  const groupOf = (f: ActiveFeature): string | undefined => shellOf(f, SHELL_MENUS).find((m) => m?.group !== undefined)?.group;
   // Commands (0091): each feature's, and one for each of its panels, with their
   // keys bound once (the first to claim keys has them; keys the app or a format
   // has are never taken), filling menu items that name them, and on the sheet.
-  const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, f.feature.helpGroup ?? f.status.label, f.ctx, () => o.documentPath?.() ?? null, surfaces.value.filter((x) => x.active === f).map((x) => x.surface), contributedTo([f], SIDEBAR_VIEWS).map((x) => x.value))));
+  // Each feature's from the shell's points (0417 §1: `shell.menus`, its search from `shell.providers`).
+  const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, groupOf(f) ?? f.status.label, {
+    menus: shellOf(f, SHELL_MENUS),
+    search: providersFor([f], 'search')[0]?.given.search ?? null,
+    surfaces: surfaces.value.filter((x) => x.active === f).map((x) => x.surface),
+    documentPath: () => o.documentPath?.() ?? null,
+    views: contributedTo([f], SIDEBAR_VIEWS).map((x) => x.value),
+  })));
   // One keyboard map (0417 §2, 0418 §4): the app's keys and the formats' first, then each feature's, surfaces' among
   // them, in the order features are listed; a claim on keys something has already is refused as the feature comes into
   // use, said in the console and in Settings › Components.
@@ -785,10 +793,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
       console.warn(`[kuraa] the feature ${c.feature}'s command ${c.id} is not bound to ${c.keys}: ${by} has those keys`);
     }
   }, { immediate: true });
+  /** What is refused of the features' contributions to the shell's other points (0417 §1: a point their manifest does not name). */
+  const shellRefused = computed(() => shellRefusals(features.value));
   const saidSurface = new Set<string>();
   /** What is refused of the features' contributions to the editor's points, the sidebar's views and file marks (step 4c). */
   const pointsRefused = computed(() => pointRefusals(features.value));
-  watch(() => [...surfacesRead.value.refused, ...pointsRefused.value], (refused) => {
+  watch(() => [...surfacesRead.value.refused, ...shellRefused.value, ...pointsRefused.value], (refused) => {
     for (const r of refused) {
       const k = `${r.feature}:${r.text}`;
       if (saidSurface.has(k)) continue;
@@ -799,6 +809,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** What the shell refused of each feature in use (0417 §2), in words: keys something else has, surfaces it cannot place. */
   const refusals = computed((): Refusal[] => [
     ...surfacesRead.value.refused,
+    ...shellRefused.value,
     ...pointsRefused.value,
     ...claimed.value.refused.map(({ command: c, by }) => ({ feature: c.feature, text: S.features.keysRefused(keyLabel(c.keys!), c.label, by) })),
   ]);
@@ -850,15 +861,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return false;
   }
   /**
-   * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the first feature in use that
-   * draws it; null where none does (the page draws it).
+   * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the first provider in use that
+   * draws it (0417 §7); null where none does (the page draws it).
    */
   function drawMenu(menu: PopupMenu): Promise<string | null> | null {
-    for (const f of features.value) {
-      const drawer = f.feature.popupMenus;
-      if (!drawer) continue;
+    for (const { active: f, given } of providersFor(features.value, 'popupMenus')) {
       try {
-        const shown = drawer.draw(menu, f.ctx);
+        const shown = given.popupMenus.draw(menu);
         if (shown) return shown;
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not draw a menu`, e);
@@ -907,7 +916,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const f of features.value) {
       let entries: FeatureMenuEntry[];
       try {
-        entries = f.feature.documentMenu?.({ ...f.ctx, path, type, source, ...doc }) ?? [];
+        // Its entries from `shell.menus` (0417 §1), each given the document.
+        const document: DocumentMenuContext = { path, type, source, view: () => doc.view(), header: () => doc.header() };
+        entries = shellOf(f, SHELL_MENUS).flatMap((m) => m?.documentMenu?.(document) ?? []);
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);
         continue;
@@ -924,7 +935,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         else lines.push(line);
       }
       if (!lines.length) continue;
-      const key = f.feature.helpGroup ?? `feature:${f.feature.id}`;
+      const key = groupOf(f) ?? `feature:${f.feature.id}`;
       groups.set(key, [...(groups.get(key) ?? []), ...lines]);
     }
     return { panels, groups: [...groups.values()] };
@@ -949,22 +960,22 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function restoreKeeps(): string[] {
     return [...new Set(features.value.flatMap((f) => f.feature.restoreKeeps ?? []))];
   }
-  /** A link followed in a document, offered to the features first (0182): whether one took it. */
+  /** A link followed in a document, offered to the features first (0182; 0417 §7: each provider in turn): whether one took it. */
   function openLink(href: string, from: string | null): boolean {
-    for (const f of features.value) {
+    for (const { active: f, given } of providersFor(features.value, 'openLink')) {
       try {
-        if (f.feature.openLink?.(href, from, f.ctx)) return true;
+        if (given.openLink(href, from)) return true;
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not follow a link`, e);
       }
     }
     return false;
   }
-  /** Items features add to a file's right-click menu. */
+  /** Items features add to a file's right-click menu (0417 §1: `shell.menus`). */
   function fileMenu(path: string): ContextItem[] {
     return features.value.flatMap((f) => {
       try {
-        return menuItems(f.feature.id, f.feature.fileMenu?.(path, f.ctx) ?? []).map((i) => ({ label: i.label, run: i.run, testid: i.testid }));
+        return menuItems(f.feature.id, shellOf(f, SHELL_MENUS).flatMap((m) => m?.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid }));
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to a file's menu`, e);
         return [];
@@ -985,7 +996,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   /** Their lines on the Markdown and shortcuts sheet, as editor modules' are given: their commands' keys, then their own lines. */
   const help = computed(() => Object.fromEntries(features.value.flatMap((f) => {
-    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id)), ...(f.feature.help ?? [])];
+    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id)), ...shellOf(f, SHELL_MENUS).flatMap((m) => m?.help ?? [])];
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
 
@@ -1170,10 +1181,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
   });
   /** The views of the files (`sidebar.views`, 0417 §1), for whichever navigation is in place: the shell keeps their keys. */
   const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SIDEBAR_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));
+  /** What the features in use open in tabs (0417 §1: `shell.tabs`). */
+  const tabs = computed(() => (ready.value ? tabsOf(features.value) : { folders: [], pages: [] }));
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
-  const folderViews = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.folderViews ?? []).map((view) => ({ active: f, view, key: `${f.feature.id}:${view.id}` }))) : []));
+  const folderViews = computed(() => tabs.value.folders);
   /** The pages features show in the main area (0179), each by its feature's id and its own. */
-  const pages = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.pages ?? []).map((page) => ({ active: f, page, key: `${f.feature.id}:${page.id}` }))) : []));
+  const pages = computed(() => tabs.value.pages);
 
   return {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,

@@ -40,6 +40,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import semver from 'semver';
+import { PIN_HOW, sha256, unpinned } from '../packages/git-native/build/pins.mjs';
 import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -67,6 +68,13 @@ const short = (sha) => sha.slice(0, 8);
 const subject = (sha) => git('log', '-1', '--format=%s', sha).slice(0, 100);
 const setVersion = (text, v) => text.replace(/("version":\s*")[^"]+(")/, `$1${v}$2`);
 const sha = (ref) => (ok('rev-parse', '-q', '--verify', `${ref}^{commit}`) ? git('rev-parse', `${ref}^{commit}`) : null);
+/**
+ * Why the commit would carry no libgit2 (0408), or null: whether its sources.json pins a published build of its own
+ * es-git.patch for every platform, both as the commit has them. The host's only git (0346): the Release workflow's
+ * builds refuse to go on without it, half an hour in; said here first.
+ */
+const libgit2Unpinned = (c) =>
+  unpinned(JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)), sha256(execFileSync('git', ['show', `${c}:packages/git-native/build/es-git.patch`], { cwd: ROOT })));
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry-run');
@@ -210,14 +218,17 @@ async function runs(query) {
 if (candidating) {
   if (sha(`refs/heads/${branch}`)) fail(`there is a branch ${branch} here already`);
   if (pushedCandidate) fail(`origin has a branch ${branch} already`);
+  // Not pinned: the candidate is made all the same, the pin to be committed on it (as a fix is, 0237).
+  const pin = libgit2Unpinned(commit);
+  const pinSaid = pin ? [`  libgit2 is not pinned for it (${pin}): ${PIN_HOW}, and commit the pin on ${branch} before releasing (0408).`] : [];
   const p = repo ? problems(await runs(`head_sha=${commit}`), commit) : null;
-  if (p && !p.length) {
+  if (p && !p.length && !pin) {
     console.log(`release: ${short(commit)} ${subject(commit)} has passed ${WORKFLOWS.join(', ')} already: no candidate needed. pnpm release ${version} --at ${short(commit)}`);
     process.exit(0);
   }
   const failed = p?.filter((x) => / failed on it/.test(x)) ?? [];
   if (dry) {
-    console.log(`release: would make ${branch} at ${short(commit)} ${subject(commit)}, in a worktree at ${where}${failed.length ? '' : ', and push it'}`);
+    console.log([`release: would make ${branch} at ${short(commit)} ${subject(commit)}, in a worktree at ${where}${failed.length ? '' : ', and push it'}`, ...pinSaid].join('\n'));
     process.exit(0);
   }
   git('worktree', 'add', '-q', '-b', branch, where, commit);
@@ -228,6 +239,7 @@ if (candidating) {
       ...(failed.length
         ? ['  What failed on it:', ...failed.map((x) => `    - ${x}`), `  Commit the fix there (pnpm install first; the tests it reaches, as for any change), then: git push -u origin ${branch}`]
         : [`  Something fails? Commit the fix there (pnpm install first), and push it.`]),
+      ...pinSaid,
       `  Once they pass: pnpm release ${version}. Then merge-to-main in that worktree brings the version (and any fix) into main.`,
     ].join('\n'),
   );
@@ -261,6 +273,9 @@ if (repo && !untested) {
 commit ??= tip;
 // The release commit goes on the candidate, after what was tested there: never beside it.
 if (pushedCandidate && commit !== pushedCandidate) fail(`origin's ${branch} is at ${short(pushedCandidate)}, not ${short(commit)}: release its tip (pnpm release ${version}), or delete it first`);
+// Never without libgit2, tested or not (--untested passes over CI, not this).
+const pin = libgit2Unpinned(commit);
+if (pin) fail(`${short(commit)} would carry no libgit2: ${pin}. It is the host's only git (0346), so it is not released without it: ${PIN_HOW}, commit the pin (on the candidate, or merged into main), and release that (0408)`);
 
 const text = git('show', `${commit}:${APP}`);
 const current = JSON.parse(text).version;

@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { arch, argv, platform, stdout } from 'node:process';
 import { fetched } from './carry.mjs';
-import { builtFrom, published, readSources } from './pins.mjs';
+import { builtFrom, published, readSources, unpinned } from './pins.mjs';
 
 const PKG = join(import.meta.dirname, '..');
 const p = `${platform}-${arch}`;
@@ -24,13 +24,11 @@ try {
 }
 
 async function usePin() {
-  const { release } = readSources();
-  const now = builtFrom();
-  const files = release?.platforms?.[p];
-  if (!files) throw new Error(`use-pin: ${release?.tag ?? 'no release'} pins no libgit2 for ${p}: build es-git (build-es-git.mjs)`);
-  if (release.commit !== now.commit || release.patch !== now.patch) {
-    throw new Error(`use-pin: ${release.tag} was built from another es-git commit or es-git.patch than this checkout's: build es-git (build-es-git.mjs)`);
-  }
+  const sources = readSources();
+  const why = unpinned(sources, builtFrom().patch, [p]);
+  if (why) throw new Error(`use-pin: no libgit2 for ${p}: ${why}. Build es-git (build-es-git.mjs)`);
+  const { release } = sources;
+  const files = release.platforms[p];
 
   const module = await fetched(release.tag, published(p, 'es-git.node'), files['es-git.node']);
   const licences = await fetched(release.tag, published(p, 'LICENSES.txt'), files['LICENSES.txt']);

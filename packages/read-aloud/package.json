@@ -16,11 +16,16 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.feature": "4.24",
+      "kuraa.page": "5.0",
+      "shell.menus": "1.0",
+      "shell.surfaces": "1.0"
     },
     "uses": {
       "platform.speech": "1.0",
-      "kuraa.voices": "1.0"
+      "kuraa.voices": "1.0",
+      "editor.plugins": "1.0",
+      "shown.places": "1.0"
     },
     "may": ["notify"]
   },
@@ -30,6 +35,7 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
+    "@kuraa/editor": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",

@@ -1830,6 +1830,9 @@ importers:
 
   packages/read-aloud:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -2223,6 +2226,9 @@ importers:
 
   packages/words:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

@@ -6,7 +6,7 @@
 //   desktop app's WebKit it sees only the lesser voices (the spike), so it is used only where nothing better is.
 // - The host's (step 2: Kokoro, on this computer), through the reader's host half: rendered there, played here as
 //   the system's are; listed first.
-import type { FeatureClientContext, SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
+import type { PageContext, SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
 import { SAY, VOICES } from './routes.js';
 
 export interface Voice {
@@ -337,7 +337,7 @@ export interface HostVoiceSource {
 }
 
 /** How the page asks the reader's host half: its feature's routes (./routes.ts), as `ctx.route`. */
-export type HostRequest = FeatureClientContext['route'];
+export type HostRequest = PageContext['route'];
 
 /** What the host's voices are, as it says: its sources as they stand, and the voices ready. */
 export async function hostVoices(request: HostRequest): Promise<{ sources: HostVoiceSource[]; voices: (SystemVoice & { source: string; languages?: string[] })[] }> {

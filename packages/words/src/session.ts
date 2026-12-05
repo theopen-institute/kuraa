@@ -5,7 +5,7 @@
 // A target for a day is yours: kept with your settings (ctx.you, 0205), so it follows you to your other computers;
 // one this browser kept before is taken there the first time.
 import { ref, shallowRef } from 'vue';
-import { browserStorage, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { browserStorage, type PageContext } from '@kuraa/feature-kit/client';
 import type { WordsDay } from './wordlog.js';
 import { DAYS_WRITTEN } from './routes.js';
 
@@ -21,7 +21,7 @@ export const days = shallowRef<WordsDay[] | null>(null);
 /** The day's target: yours, as your settings have it. */
 export const dayTarget = ref<number | null>(null);
 /** The context the target is kept through, while Words is in use. */
-let you: FeatureClientContext['you'] | null = null;
+let you: PageContext['you'] | null = null;
 
 const targetOf = (v: unknown): number | null => {
   const n = Number(v);
@@ -34,7 +34,7 @@ export function setDayTarget(target: number | null): void {
 }
 
 /** The target from your settings, and told when it changes; one this browser kept before taken there, once. */
-function followTarget(ctx: FeatureClientContext): () => void {
+function followTarget(ctx: PageContext): () => void {
   you = ctx.you;
   const old = targetOf(browserStorage().local.get(TARGET_KEY));
   if (old && targetOf(ctx.you.get().target) === null) ctx.you.set({ ...ctx.you.get(), target: old });
@@ -48,13 +48,13 @@ function followTarget(ctx: FeatureClientContext): () => void {
 }
 
 /** Whether a person credited is you: by email, else by name. */
-export function isYou(ctx: FeatureClientContext, p: { name: string; email: string }): boolean {
+export function isYou(ctx: PageContext, p: { name: string; email: string }): boolean {
   const me = ctx.person();
   return me.email ? p.email.toLowerCase() === me.email.toLowerCase() : p.name === me.name;
 }
 
 /** A day's words for you (nought where none). */
-export function yours(ctx: FeatureClientContext, date: string): { net: number; added: number } {
+export function yours(ctx: PageContext, date: string): { net: number; added: number } {
   const p = days.value?.find((d) => d.date === date)?.people.find((x) => isYou(ctx, x));
   return { net: p?.net ?? 0, added: p?.added ?? 0 };
 }
@@ -64,7 +64,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let every: ReturnType<typeof setInterval> | undefined;
 
 /** Ask the host for the days again. */
-export async function load(ctx: FeatureClientContext): Promise<void> {
+export async function load(ctx: PageContext): Promise<void> {
   const n = ++asked;
   const since = new Date();
   since.setDate(since.getDate() - (DAYS - 1));
@@ -77,13 +77,13 @@ export async function load(ctx: FeatureClientContext): Promise<void> {
 }
 
 /** Asked again a few seconds after a change (typing), not at every keystroke. */
-export function soon(ctx: FeatureClientContext): void {
+export function soon(ctx: PageContext): void {
   clearTimeout(timer);
   timer = setTimeout(() => void load(ctx), 3000);
 }
 
 /** In use: asked now and every minute; returns how to stop. */
-export function follow(ctx: FeatureClientContext): () => void {
+export function follow(ctx: PageContext): () => void {
   void load(ctx);
   clearInterval(every);
   every = setInterval(() => void load(ctx), 60_000);

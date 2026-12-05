@@ -1490,6 +1490,12 @@ export class Host {
     return this.saving.commitNow(rec, message);
   }
 
+  /** A document's room, where it is open here, written and committed now: what another workspace imports is its last commit (0415). Not inside serial(). */
+  async commitOpenRoom(path: string): Promise<void> {
+    const rec = this.records.at((await this.branchName()) ?? 'HEAD', path);
+    if (rec) await this.commitRoom(rec);
+  }
+
   /** Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). */
   commitAll(message?: string): Promise<void> {
     return this.saving.commitAll(message);

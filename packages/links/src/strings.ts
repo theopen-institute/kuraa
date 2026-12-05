@@ -45,4 +45,16 @@ export const S = {
   noHeadingMatch: 'No heading by that name in it',
   byPath: (title: string) => `Linked to ${q(title)} by where it is: you may not change it, so it could not be given an id. The link works until it is moved.`,
   twice: (id: string, paths: string[]) => `More than one document has the id ${id} (${paths.join(', ')}): this link opens the first.`,
+  /** Documents of other workspaces (0415): the chooser's choice of workspace, and the banner over an import. */
+  thisWorkspace: 'This workspace',
+  chooseWorkspace: 'Which workspace to link to a document of',
+  importing: 'Importing…',
+  noDocuments: 'No documents in it',
+  importFailed: (why: string) => `It could not be imported: ${why}`,
+  anotherWorkspace: 'another workspace',
+  /** Where an import is, in a list of documents. */
+  imported: 'Imported',
+  importedFrom: (workspace: string) => `Imported from ${workspace}`,
+  importedAbout: (workspace: string, path: string | null) =>
+    `A copy of ${path ? q(path) : 'a document'} in ${workspace}, as it was then. It stays as it is when that changes, and everyone in this workspace can read it`,
 };

@@ -27,8 +27,11 @@ watch(() => props.link.path, () => {
 const warn = computed(() => !!failed.value || ['conflict', 'not-sent', 'gone', 'problem'].includes(L.value.state));
 /** A note's link this person keeps on another computer (or one naming no one): it can be kept in step here instead. */
 const canTakeOver = computed(() => L.value.both && L.value.state === 'elsewhere' && !L.value.keptHere && (L.value.by ? L.value.by.you : true));
+/** A copy as its source was at a time (0415: imported from another workspace): nothing kept in step, nothing to unlink. */
+const pinned = computed(() => L.value.state === 'pinned');
 const stateLine = computed(() => {
   const l = L.value;
+  if (l.state === 'pinned') return l.at ? S.outsideLink.asOf(l.at) : null;
   if (l.state === 'in-step') return l.at ? S.outsideLink.inStep(l.at) : null;
   if (l.why?.length) return l.why.join(' ');
   return l.state === 'waiting' ? S.outsideLink.waiting : null;
@@ -50,7 +53,7 @@ async function run(what: 'take-over' | 'unlink') {
 <template>
   <div class="banner link-bar" :class="warn ? 'warn' : 'info'" role="status" data-testid="outside-link" :data-state="link.state">
     <span class="link-bar-mark" aria-hidden="true">⛓</span>
-    <strong data-testid="outside-link-to" :title="S.outsideLink.about(link.about, link.source, link.both)">{{ S.outsideLink.to(link.label, link.source) }}</strong>
+    <strong data-testid="outside-link-to" :title="S.outsideLink.about(link.about, link.source, link.both, pinned)">{{ S.outsideLink.to(link.label, link.source) }}</strong>
     <button
       v-if="link.shownAt"
       type="button"
@@ -61,10 +64,10 @@ async function run(what: 'take-over' | 'unlink') {
     >{{ link.shownAt.label }}</button>
     <span v-else-if="link.name" class="link-bar-name">{{ link.name }}</span>
     <span v-if="!link.both" class="link-bar-quiet" data-testid="outside-link-read-only">{{ S.outsideLink.readOnly }}</span>
-    <span v-if="link.by && !link.by.you" class="link-bar-quiet" data-testid="outside-link-by">{{ S.outsideLink.by(link.by.name) }}</span>
-    <span v-if="stateLine" :class="{ 'link-bar-quiet': !warn }" :title="link.state === 'in-step' && link.at ? S.outsideLink.inStepTitle(link.at) : undefined" data-testid="outside-link-state">{{ stateLine }}</span>
+    <span v-if="link.by && !link.by.you" class="link-bar-quiet" data-testid="outside-link-by">{{ pinned ? S.outsideLink.importedBy(link.by.name) : S.outsideLink.by(link.by.name) }}</span>
+    <span v-if="stateLine" :class="{ 'link-bar-quiet': !warn }" :title="link.state === 'in-step' && link.at ? S.outsideLink.inStepTitle(link.at) : pinned && link.at ? S.outsideLink.asOfTitle(link.at) : undefined" data-testid="outside-link-state">{{ stateLine }}</span>
     <span v-if="failed" role="alert" data-testid="outside-link-failed">{{ failed }}</span>
-    <span class="link-bar-actions">
+    <span v-if="!pinned" class="link-bar-actions">
       <template v-if="!asking">
         <button v-if="canTakeOver" type="button" :disabled="!!busy" data-testid="outside-link-take-over" @click="run('take-over')">{{ S.outsideLink.takeOver }}</button>
         <button type="button" :disabled="!!busy" data-testid="outside-link-unlink" @click="asking = true">{{ S.outsideLink.unlink }}</button>

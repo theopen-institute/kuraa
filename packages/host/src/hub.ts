@@ -49,7 +49,9 @@ import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
-import { body, checked, opaque } from './input.js';
+import { importDocument, type ImportedHere } from './imports.js';
+import { body, checked, opaque, personOf } from './input.js';
+import type { PresenceUser } from '@kuraa/session/server';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
@@ -2077,6 +2079,11 @@ export class Hub {
       const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, folder: opaque }));
       return send(res, 200, await this.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
     }
+    // A document of another of the hub's workspaces imported into one, for a link to it (0415).
+    if (route === 'POST /hub/api/import') {
+      const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, by: opaque }));
+      return send(res, 200, await this.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
+    }
     const moving = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/.exec(url.pathname);
     if (moving && req.method === 'POST') return send(res, 200, { workspace: await this.move(moving[1]!) });
     const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
@@ -2099,6 +2106,22 @@ export class Hub {
     const a = open(fromId);
     const b = open(toId);
     return moveAcross(a.host, path, b.host, folder, { from: a.name, to: b.name });
+  }
+
+  /** A document of one workspace imported into another of the hub's (0415): the import's path there, and the id a link names it by. */
+  async importAcross(fromId: string, path: string, toId: string, by: PresenceUser | null): Promise<ImportedHere> {
+    if (fromId === toId) throw new HttpError(400, 'That is a document of this workspace: link to it as it is');
+    const a = this.openHost(fromId);
+    const b = this.openHost(toId);
+    return importDocument(a.host, path, b.host, { names: { from: a.name, to: b.name }, by, me: b.host.features.person() });
+  }
+
+  /** A workspace of the hub's, open, and its name; refused where it is still opening, or not the hub's. */
+  private openHost(id: string): { host: Host; name: string } {
+    const h = this.hosts.get(id);
+    const e = this.entries.find((x) => x.id === id);
+    if (!h || !e) throw new HttpError(this.opening.has(id) ? 503 : 404, this.opening.has(id) ? 'That workspace is still opening' : `No workspace ${id}`);
+    return { host: h.host, name: e.name };
   }
 
   /** Pass a request to a workspace's host, as if it had come to it. */

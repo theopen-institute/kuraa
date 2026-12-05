@@ -226,7 +226,7 @@ export interface OutsideLinkView {
   by: { name: string; you: boolean } | null;
   /** Whether this computer keeps it in step. */
   keptHere: boolean;
-  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
+  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting' | 'pinned';
   why?: string[];
   at?: string;
   /** Where it is, as a page of the feature that keeps it (the Library's item a note is on): the banner's link to it. */

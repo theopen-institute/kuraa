@@ -23,7 +23,18 @@ A flag given at start wins over its setting, and the window says so. The desktop
 
 The editor has no toolbar: type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and
 so on) and it is formatted as you type; Backspace straight afterwards undoes the conversion. The
-full list is in [decision 0008](../decisions/0008-markdown-cues.md). Citations are typed as
+full list is in [decision 0008](../decisions/0008-markdown-cues.md).
+
+**Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
+names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or
+moved ([decision 0182](../decisions/0182-links-between-documents.md)). Where your computer holds other workspaces,
+Link to document… lets you choose one and link to a document of it: the document is **imported**, a copy of it
+as it was last committed there, kept in `.kuraa/imports/` and read by everyone in this workspace (an admin can
+narrow that with Permissions…), whether or not they can read the other workspace. The copy is read only here, says
+*Imported from …* and as of when above it, and is not changed when the document changes there
+([decision 0415](../decisions/0415-documents-imported-from-another-workspace.md)).
+
+Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`

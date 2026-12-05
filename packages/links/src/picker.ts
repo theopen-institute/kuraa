@@ -4,7 +4,7 @@
 // the core, as a change of its own), where the person may change it; where they
 // may not, the link is a relative path to it, as before.
 import type { FeatureEditorContext, NavigationFile } from '@kuraa/feature-kit/client';
-import { relativeTarget } from '@kuraa/kernel';
+import { isImportPath, relativeTarget } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
@@ -83,7 +83,8 @@ export function optionElement(o: Option): HTMLElement {
   title.textContent = o.heading ? `${'  '.repeat(Math.max(0, o.heading.level - 1))}${o.heading.text}` : titleOf(o.file);
   const where = document.createElement('span');
   where.className = 'kuraa-link-option-path';
-  where.textContent = o.heading ? `${titleOf(o.file)} #${o.heading.anchor}` : o.file.path;
+  // An import (0415) by where it is from, not by its place in .kuraa/imports.
+  where.textContent = o.heading ? `${titleOf(o.file)} #${o.heading.anchor}` : isImportPath(o.file.path) ? S.imported : o.file.path;
   el.append(title, where);
   return el;
 }

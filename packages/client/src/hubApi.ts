@@ -409,6 +409,14 @@ export class HubApi extends HostApi {
     return this.json<{ path: string; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
   }
 
+  /**
+   * A document of one workspace imported into another (0415), for a link to it: the import's path there, the id a
+   * link names it by, and whether it was imported before.
+   */
+  importAcross(from: string, path: string, to: string, by: { name: string; email?: string; color?: string }) {
+    return this.json<{ path: string; id: string; already: boolean }>('/hub/api/import', { method: 'POST', body: JSON.stringify({ from, path, to, by }) });
+  }
+
   /** The API of one of the hub's workspaces. */
   workspaceApi(id: string): HostApi {
     return new HostApi(`${this.baseUrl.replace(/\/$/, '')}/w/${encodeURIComponent(id)}`, this.token);

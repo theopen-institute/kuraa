@@ -754,9 +754,10 @@ export interface OutsideLinkView {
    * in-step: the same both sides; not-sent: the document holds what the source cannot (why), or may not write;
    * conflict: both changed the same part, to be resolved in the document; elsewhere: kept in step by another computer
    * (the linker's, or another of theirs); gone: not in the source as it is reached here; problem: the last try failed
-   * (why); waiting: not yet tried.
+   * (why); waiting: not yet tried; pinned: a copy as the source was at a time (`at`), never kept in step on its own,
+   * and nothing to unlink (0415: a document imported from another workspace; @since 4.19).
    */
-  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
+  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting' | 'pinned';
   why?: string[];
   at?: string;
   /**

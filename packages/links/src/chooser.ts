@@ -1,7 +1,9 @@
 // Link to document… (0182): with text selected, a field to find a document by its title, and the list as `[[` shows
 // it; the one chosen makes the selected words a link to it (`[words](doc:id)`); with nothing selected, a link at the
 // cursor that shows its title (`<doc:id>`). Its own field, as typing in the document would replace the selection.
-import type { FeatureEditorContext } from '@kuraa/feature-kit/client';
+// Where the device holds other workspaces (0415), a choice of workspace above the field: a document of another is
+// imported into this one, and the link made to the import.
+import type { Elsewhere, FeatureEditorContext, NavigationFile } from '@kuraa/feature-kit/client';
 import { relativeTarget } from '@kuraa/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { docHref } from './contract.js';
@@ -26,6 +28,24 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
   field.dataset.testid = 'link-chooser-field';
   const list = document.createElement('div');
   list.setAttribute('role', 'listbox');
+  // Other workspaces (0415): this one first, then each by name; another's documents asked of it once chosen.
+  const elsewhere: Elsewhere | null = ctx.elsewhere?.() ?? null;
+  let source: string | null = null;
+  const theirs = new Map<string, Promise<NavigationFile[]>>();
+  if (elsewhere?.workspaces.length) {
+    const which = document.createElement('select');
+    which.className = 'kuraa-link-workspace';
+    which.setAttribute('aria-label', S.chooseWorkspace);
+    which.dataset.testid = 'link-chooser-workspace';
+    const choice = (label: string, value: string) => Object.assign(document.createElement('option'), { textContent: label, value });
+    which.append(choice(S.thisWorkspace, ''), ...elsewhere.workspaces.map((w) => choice(w.name, w.id)));
+    which.addEventListener('change', () => {
+      source = which.value || null;
+      fill();
+      field.focus();
+    });
+    box.append(which);
+  }
   box.append(field, list);
   document.body.append(box);
   const at = view.coordsAtPos(from);
@@ -79,6 +99,18 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
   const fill = () => {
     const query = field.value;
     const n = ++asking;
+    if (source && elsewhere) {
+      // Another workspace's documents, by title (not its headings: those are asked of this workspace's host).
+      const from = source;
+      if (!theirs.has(from)) theirs.set(from, elsewhere.documents(from).then((fs) => fs.filter((f) => !f.path.startsWith('.kuraa/')), () => []));
+      show([], S.looking);
+      void theirs.get(from)!.then((fs) => {
+        if (n !== asking || done) return;
+        const found = optionsFor(fs, query.split('#')[0]!, '', { headings: async () => [] });
+        show(found instanceof Array ? found : [], fs.length ? S.noMatch : S.noDocuments);
+      });
+      return;
+    }
     const options = optionsFor(ctx.files(), query, ctx.path, deps);
     if (options instanceof Promise) {
       show([], S.looking);
@@ -92,7 +124,19 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
     if (!option) return;
     const file = option.file;
     const anchor = option.heading?.anchor ?? '';
-    const id = await idFor(ctx, deps, file);
+    let id: string | null;
+    if (source && elsewhere) {
+      // Imported into this workspace (or the import there is), and the link made to it (0415).
+      show([], S.importing);
+      try {
+        id = (await elsewhere.import(source, file.path)).id;
+        ctx.filesChanged();
+      } catch (e) {
+        show([], S.importFailed(e instanceof Error ? e.message : String(e)));
+        return;
+      }
+      void deps.reload();
+    } else id = await idFor(ctx, deps, file);
     const place = close();
     if (!place || view.isDestroyed) return;
     const { from: a, to: b } = place;

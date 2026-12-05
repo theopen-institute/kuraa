@@ -86,7 +86,8 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
  * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
  * `FeatureStatus.points` (`FeaturePoints`). 4.18: a theme an editor made, forgotten when it is back where it started
- * (0409), `ThemeEditorContext.forget`.
+ * (0409), `ThemeEditorContext.forget`. 4.19: documents of other workspaces imported for a link (0415),
+ * `FeatureClientContext.elsewhere` (`Elsewhere`), and a link's `pinned` state (`OutsideLinkView.state`).
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

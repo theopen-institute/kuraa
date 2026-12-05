@@ -35,6 +35,7 @@ export { definePage, isPage, type Page, type PageContext, type PageFiles, type P
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
 import type { FileMark } from './marks.js';
+export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, type DocumentMenuContext, type FolderTab, type FolderTabFrame, type PageTab, type PageTabFrame, type ProviderSlot, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation } from './shell.js';
 
 /**
  * A feature's page half. The version of the contract it was written for is its manifest's (`requires`
@@ -78,6 +79,7 @@ export interface ClientFeature {
    * The page's menus drawn another way (0369, step 4: the System pop-up menus, by the system's own): the first feature
    * in use that has this draws each menu the core opens at a point (a right-click's, a file's), and says which item
    * was chosen, or null where none was. Null from `draw`: not this one (the core draws it). @since 4.10
+   * @deprecated for contribute(SHELL_PROVIDERS, { popupMenus }) (0417 §7).
    */
   popupMenus?: { draw(menu: PopupMenu, ctx: FeatureClientContext): Promise<string | null> | null };
   /**
@@ -90,11 +92,18 @@ export interface ClientFeature {
    * its menus (an item `{ command: id }`), the keys the core binds, and the
    * shortcuts sheet. Each panel is a command too, made by the core
    * (`panel:<id>`, opening it; its keys, if it has them).
+   * @deprecated for contribute(SHELL_MENUS, { commands }) (0417 §1), whose `run` closes over its context.
    */
   commands?: FeatureCommand[];
-  /** The heading its commands (and its panels' keys) are listed under on the shortcuts sheet: its label, if not said. */
+  /**
+   * The heading its commands (and its panels' keys) are listed under on the shortcuts sheet: its label, if not said.
+   * @deprecated for contribute(SHELL_MENUS, { group }) (0417 §1).
+   */
   helpGroup?: string;
-  /** Items for the open document's ⋯ menu, in a group of their own. */
+  /**
+   * Items for the open document's ⋯ menu, in a group of their own.
+   * @deprecated for contribute(SHELL_MENUS, { documentMenu }) (0417 §1), given the document alone.
+   */
   documentMenu?(ctx: FeatureDocumentContext): FeatureMenuEntry[];
   /**
    * A line for the foot of the open document's ⋯ menu, below when it was
@@ -104,7 +113,10 @@ export interface ClientFeature {
    * @deprecated for `contribute(EDITOR_FOOTER, { line })` (`@kuraa/editor/contract`, 0417 §1).
    */
   documentFooter?(ctx: FeatureDocumentContext): { text: string; testid?: string; title?: string; run?(): void } | null;
-  /** Items for a file's right-click menu, or a folder's (its path ending in `/`). */
+  /**
+   * Items for a file's right-click menu, or a folder's (its path ending in `/`).
+   * @deprecated for contribute(SHELL_MENUS, { fileMenu }) (0417 §1).
+   */
   fileMenu?(path: string, ctx: FeatureClientContext): FeatureMenuEntry[];
   /**
    * A mark it puts on a file or a folder (its path ending in `/`) wherever
@@ -119,6 +131,7 @@ export interface ClientFeature {
    * (null: none open): true if this feature took it (0182: `doc:`, a document
    * by its id). Asked before the core opens a web address or a file; the first
    * feature to take it has it.
+   * @deprecated for contribute(SHELL_PROVIDERS, { openLink }) (0417 §7).
    */
   openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
   /**
@@ -135,18 +148,23 @@ export interface ClientFeature {
    * as they are.
    */
   ownHeaderFields?: string[];
-  /** Its parts of Settings: the workspace's (its settings, while it is on there) and yours. */
+  /**
+   * Its parts of Settings: the workspace's (its settings, while it is on there) and yours.
+   * @deprecated for contribute(SHELL_SETTINGS, { place: 'workspace' | 'you', … }) (0417 §1), one for each place.
+   */
   settings?: { workspace?: FeatureSettingsPanel; you?: FeatureSettingsPanel };
   /**
    * A theme made or changed (0212): offered under Settings › You › Theme as **New theme…** and **Edit…**, wherever
    * the host has the component and the person has not hidden it, a workspace open or none (a theme is yours alone,
    * so no workspace's choice is asked). Given the themes' context, not a workspace's. @since 2.7
+   * @deprecated for contribute(SHELL_PROVIDERS, { themeEditor }) (0417 §7).
    */
   themeEditor?: ThemeEditorPanel;
   /**
    * Lines for the Markdown and shortcuts sheet that are not commands: what it
    * adds to typing, and keys its own parts handle (a tree's arrows). Its
    * commands' and panels' keys are listed from them, not here.
+   * @deprecated for contribute(SHELL_MENUS, { help }) (0417 §1).
    */
   help?: HelpItem[];
   /**
@@ -168,6 +186,7 @@ export interface ClientFeature {
    * The editors' citing (0177, 0298): what an editor's @ searches and puts in the bibliography, and where an item cited
    * from a panel goes (`EditorReferences`), made from this feature's own context. The first feature in use that gives
    * it gives every editor theirs (the Library); none: editors do not cite.
+   * @deprecated for contribute(SHELL_PROVIDERS, { citing }) (0417 §7).
    */
   citing?: (ctx: FeatureClientContext) => EditorReferences;
   /**
@@ -185,11 +204,13 @@ export interface ClientFeature {
    * Views of a folder drawn in the main area, where a document is (0096: a
    * corkboard, an outline): offered on a folder's menu, shown in place of the
    * open document until a document is opened.
+   * @deprecated for contribute(SHELL_TABS, { shows: 'folder', … }) (0417 §1), given the folder alone.
    */
   folderViews?: FolderView[];
   /**
    * Pages of its own, shown in the main area in a document's place (0179: an item of a reference library, whole),
    * asked for by `showPage` with what to show. Opening a document, or showing a folder, takes it away.
+   * @deprecated for contribute(SHELL_TABS, { shows: 'page', … }) (0417 §1), given what it shows alone.
    */
   pages?: FeaturePage[];
   /**
@@ -197,6 +218,7 @@ export interface ClientFeature {
    * layout draws the field and, while something is typed in it, shows what this
    * finds below it (the sidebar: Search, opened by the magnifier above the files, 0190). The
    * first feature in use with one is the workspace's.
+   * @deprecated for contribute(SHELL_PROVIDERS, { search }) (0417 §7), given its field alone.
    */
   search?: FeatureSearch;
   /**
@@ -212,6 +234,7 @@ export interface ClientFeature {
    * use in turn and takes the first answer, and gives it to every view and
    * every host half (`folderText`), so a folder with text is the same thing in
    * the file tree, the corkboard and Compile.
+   * @deprecated for contribute(SHELL_PROVIDERS, { folderText }) (0417 §7).
    */
   folderText?(folder: string, names: readonly string[]): string | null;
 }

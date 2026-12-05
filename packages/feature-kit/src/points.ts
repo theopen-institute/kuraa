@@ -29,6 +29,11 @@ export const POINTS = Object.freeze({
   'editor.plugins': '1.0', 'editor.overTitle': '1.0', 'editor.underTitle': '1.0', 'editor.footer': '1.0', 'shown.places': '1.0',
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0',
+  // The shell's menus, settings, tabs and providers (0417 §1, step 4b; shell.ts), each marked `@since shell.<point> 1.n`.
+  'shell.menus': '1.0',
+  'shell.settings': '1.0',
+  'shell.tabs': '1.0',
+  'shell.providers': '1.0',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.7',
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.

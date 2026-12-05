@@ -47,7 +47,7 @@ describe('surfaces read from the features in use', () => {
     expect(surfaceCommand(surface({ id: 'find.bar', opens: {} }))).toBe('bar');
     expect(surfaceCommand(surface({ id: 'quickopen', opens: { command: 'open' } }))).toBe('open');
     const s = surface({ id: 'quickopen', label: 'Go to file', opens: { command: 'open', keys: 'Mod-p', help: 'Go to a file' } });
-    expect(commandsOf(defineClientFeature({ id: 'quickopen' }), 'Finding', undefined, undefined, [s, surface({ id: 'quickopen.quiet' })]))
+    expect(commandsOf(defineClientFeature({ id: 'quickopen' }), 'Finding', { surfaces: [s, surface({ id: 'quickopen.quiet' })] }))
       .toEqual([{ feature: 'quickopen', id: 'open', label: 'Go to file', keys: 'Mod-p', about: 'workspace', group: 'Finding', help: 'Go to a file', surface: 'quickopen' }]);
   });
 });

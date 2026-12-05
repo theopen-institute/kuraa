@@ -39,6 +39,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import UnderTitle from './UnderTitle.vue';
 import OverTitle from './OverTitle.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
+import { providersFor } from './shellPoints.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { contributes } from './pointsInUse.js';
 import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
@@ -639,9 +640,8 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => report({ notice: { kind, text } });
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
-    // Citing (0177), as the first feature in use that gives it gives it (0298: the Library's); none, and nothing is cited.
-    const citer = (props.features ?? []).find((f) => f.feature.citing);
-    const references = citer?.feature.citing?.(citer.ctx);
+    // Citing (0177), as the first provider of it in use gives it (0298: the Library's; 0417 §7); none, and nothing is cited.
+    const references = providersFor(props.features ?? [], 'citing')[0]?.given.citing();
     const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle, overTitle }) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.

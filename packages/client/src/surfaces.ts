@@ -2,8 +2,9 @@
 // each change in what is in use, each checked as its feature comes into use. A surface refused (its id not its
 // feature's, or taken; its place not one there is; its command one of its feature's own) is said in the console and
 // in Settings › Components, as keys refused are. Pure, but for the narrow forms' media queries.
-import { SHELL_SURFACES, pointKey, surfaceIdOf, type FeaturePoints, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa/feature-kit/client';
+import { SHELL_MENUS, SHELL_SURFACES, pointKey, surfaceIdOf, type FeaturePoints, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa/feature-kit/client';
 import { namesPoint, providesPoint } from './features.js';
+import { shellOf } from './shellPoints.js';
 import { COMPACT_QUERY, ONE_PANE_QUERY } from './navColumn.js';
 import type { ActiveFeature } from './features.js';
 
@@ -82,7 +83,7 @@ function surfaceProblem(feature: string, s: Surface | undefined, active: ActiveF
   const unprovided = (s.offers ?? []).filter((p) => active.status.points && !providesPoint(active.status.points, p));
   if (unprovided.length) return `its surface "${s.id}" offers ${unprovided.map(pointKey).join(', ')}, which its manifest does not provide: not used`;
   const command = s.opens ? surfaceCommand(s) : null;
-  if (command !== null && (active.feature.commands ?? []).some((c) => c.id === command)) return `its surface "${s.id}" opens by the command "${command}", which is one of its own commands already: not used`;
+  if (command !== null && shellOf(active, SHELL_MENUS).some((m) => (m?.commands ?? []).some((c) => c.id === command))) return `its surface "${s.id}" opens by the command "${command}", which is one of its own commands already: not used`;
   return null;
 }
 

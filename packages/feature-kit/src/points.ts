@@ -11,13 +11,27 @@ export type PointVersion = `${number}.${number}`;
 /** feature-kit's points, by id. */
 export const POINTS = Object.freeze({
   // The feature contract: a feature's host half and its page half (feature 5.0 splits it by place).
-  'kuraa.feature': '4.15',
+  'kuraa.feature': '4.16',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.6',
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
   'kuraa.style': '1.0',
   // A language pack's file of messages (0269).
   'kuraa.language': '1.0',
+  // The core's services (0403, step 3), each a point of its own. The host's, which a host half asks for
+  // (`ctx.service`): the person's reference libraries, devices and voices, documents linked, the workspace's index, runs.
+  'kuraa.references': '1.0',
+  'kuraa.devices': '1.0',
+  'kuraa.voices': '1.0',
+  'kuraa.linked-documents': '1.0',
+  'kuraa.workspace-index': '1.0',
+  'kuraa.runs': '1.0',
+  // The page's, which a page half asks for (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
+  'kuraa.documents': '1.0',
+  'kuraa.renders': '1.0',
+  'kuraa.tools': '1.0',
+  'kuraa.code': '1.0',
+  'kuraa.publications': '1.0',
   // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
   'platform.spelling': '1.0',
   'platform.speech': '1.0',

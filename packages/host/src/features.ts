@@ -26,12 +26,13 @@ import {
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
-import { SPEND, type Budget, type Notice } from '@kuraa/feature-kit';
+import { SPEND, type Budget, type FeaturePoints, type Notice } from '@kuraa/feature-kit';
 import type { MemoryLevel } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
+import { manifestSchema } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { CORE_FORMAT, FORMAT_FILE, FORMAT_NAME } from './workspaceFormat.js';
@@ -342,11 +343,21 @@ export class HostFeatures {
   /** Told when the features on change, so contributions to their points may have (0146): by feature. */
   private readonly contributionListeners = new Map<string, Set<() => void>>();
 
+  /** Each feature's points, from the manifest of the component that brings it (0403); none where it has none. */
+  private readonly points = new Map<string, FeaturePoints>();
+
   constructor(
     private readonly port: FeaturePort,
     features: HostFeature[] = [],
+    manifests: readonly unknown[] = [],
   ) {
     for (const f of checkFeatures(features)) this.loaded.set(f.id, f);
+    for (const m of manifests) {
+      const parsed = manifestSchema.safeParse(m);
+      if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
+      const v = parsed.data;
+      for (const id of v.brings?.features ?? []) this.points.set(id, { requires: { ...v.requires }, uses: { ...v.uses }, provides: { ...v.provides }, may: [...(v.may ?? [])] });
+    }
     for (const f of this.loaded.values()) {
       for (const r of f.requires ?? []) if (!this.loaded.has(r)) port.log(`${f.id} requires the feature "${r}", which is not loaded: it stays off`);
     }
@@ -633,7 +644,13 @@ export class HostFeatures {
       requires: f.requires ?? [],
       provides: (f.provides ?? []).map(pointKey),
       contributes: (f.contributes ?? []).map((c) => pointKey(c.point)),
+      points: this.pointsOf(f.id),
     }));
+  }
+
+  /** A feature's points, as its component's manifest names them (0403): none where the host has no manifest for it. */
+  pointsOf(id: string): FeaturePoints {
+    return this.points.get(id) ?? { requires: {}, uses: {}, provides: {}, may: [] };
   }
 
   // ---------------------------------------------------------------------------

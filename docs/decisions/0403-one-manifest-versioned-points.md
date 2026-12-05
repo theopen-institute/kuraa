@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: decided by the owner (2026-12-05). Steps 1 and 2 built.** The first of the majors the
+**Status: decided by the owner (2026-12-05). Steps 1 and 2 built; step 3 being built (3a).** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -220,6 +220,23 @@ repository change with publishing, its own step.
 3. **Declarations out of code.** `uses`, `needs`, `requires`, `provides` and services' names read from the manifest;
    the host gives services, contributions and platform services only as the manifest names them, checking versions
    by the rule above. Removed from the definitions.
+
+   In three merges, as each reaches what other chats work on: **3a**, every feature's manifest reaches the host and
+   the page with its declarations written in it; **3b**, the host reads them from it and gives only what it names;
+   **3c**, the page does, and the fields leave `HostFeature` and `ClientFeature`. What the code says maps to points so:
+   a component it requires (`requires: ['annotations']`) is a point of that component's it requires
+   (`annotations.kinds`), on only while the component that provides it is; a core service is the core's point
+   (`kuraa.runs`, `kuraa.references`, `kuraa.documents`, …, each 1.0, in feature-kit's `POINTS`); `workspace.edit` is
+   `may`; a service of another feature's (`devices.devices`) and a point it contributes to (`inspector.sections`) are
+   points it uses, or requires; its own extension points and services are what it provides, a token's whole number its
+   major (`files.rows` 1 → 1.0); what the device must offer (`needs`) it requires (`platform.menuBar`).
+
+   *3a built:* Kuraa's 25 features that declare anything have it in their manifests; feature-kit's `POINTS` has the
+   core's services; each feature package exports its `package.json`, and `@kuraa/features` gives `standardManifests`
+   beside `standardFeatures`, which every program starting a host passes (`manifests`), as loaded components pass
+   theirs; the host keeps each feature's points from the manifest that brings it and says them in its status
+   (`FeatureStatus.points`, feature 4.16). Tests hold the code's declarations to the manifests until they go
+   (`own-declarations.test.ts`, the host's and the page's).
 4. **No stamps.** The definitions stamp nothing; `otherVersion`, `apiVersion`, `apiMinor` and a run component's
    `kinds` go. Kuraa's own lists carry their manifests.
 5. **The platform's services as points.** Apps say each service's versions; `platform` leaves the manifest's

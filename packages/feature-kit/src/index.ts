@@ -175,6 +175,19 @@ export interface FeatureStatus {
   provides?: string[];
   /** The extension points its host half contributes to, as `id@version` (0146). */
   contributes?: string[];
+  /**
+   * Its component's manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own;
+   * and what it may do. Empty where the host has no manifest for it. @since 4.16
+   */
+  points?: FeaturePoints;
+}
+
+/** A feature's points, as its component's manifest names them (0403). */
+export interface FeaturePoints {
+  requires: { [point: string]: string };
+  uses: { [point: string]: string };
+  provides: { [point: string]: string };
+  may: string[];
 }
 
 /**

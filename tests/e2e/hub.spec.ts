@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
 import { startHost, startHub } from '../../packages/host/src/index.js';
+import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
@@ -415,5 +416,32 @@ test('a file moved to another workspace by Move to…: its folders offered once 
   } finally {
     await hub.close();
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the welcome on a hub with no workspace signs you in from another device (0386)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-welcome-'));
+  const was = process.env.KURAA_PERSON;
+  process.env.KURAA_PERSON = join(base, 'kuraa', 'person.json');
+  const ada = await createPerson('Ada Lovelace', join(base, 'other', 'person.json'));
+  const hub = await startHub({ root: join(base, 'workspaces'), token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  try {
+    await page.goto(`${hub.url}/?token=tok`);
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
+    await expect(welcome.getByLabel('Your name')).toBeVisible();
+    await welcome.getByTestId('welcome-other-device').click();
+    await welcome.getByTestId('welcome-line').fill(exportPerson(ada));
+    await welcome.getByTestId('welcome-sign-in-button').click();
+    await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');
+    expect((await readPerson(process.env.KURAA_PERSON))?.id).toBe(ada.id);
+    await welcome.getByTestId('welcome-start').click();
+    await expect(welcome).toHaveCount(0);
+    await expect(page.getByTestId('no-workspace')).toBeVisible();
+  } finally {
+    await hub.close();
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
+    rmSync(base, { recursive: true, force: true });
   }
 });

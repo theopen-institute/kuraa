@@ -1337,8 +1337,8 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
 const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
-function findRoute(method: string, path: string): { route: Route; params: string[] } | null {
-  for (const r of ROUTES) {
+function findRoute(method: string, path: string, routes: Route[] = ROUTES): { route: Route; params: string[] } | null {
+  for (const r of routes) {
     if (r.method !== method) continue;
     if (typeof r.path === 'string') {
       if (r.path === path) return { route: r, params: [] };
@@ -1348,6 +1348,29 @@ function findRoute(method: string, path: string): { route: Route; params: string
     if (m) return { route: r, params: m.slice(1) };
   }
   return null;
+}
+
+/** Your identity's routes and pairing's: what a hub serves itself, with no workspace open (personRequest). */
+const PERSON_ROUTES: Route[] = [...personRoutes, ...pairingRoutes];
+
+/**
+ * Your identity, on a hub with no workspace open (0386, 0402): its routes (`/api/person…`, `/api/pair…`) answered by
+ * the hub, through `host`, which is no workspace's: only its options (managePerson, personChanged, knownKeys,
+ * youSource, youJoin, peers) and its log are used. The access code is the caller's to have checked. Whether it was one
+ * of them.
+ */
+export async function personRequest(host: Host, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const found = findRoute(req.method ?? 'GET', url.pathname, PERSON_ROUTES);
+  if (!found) return false;
+  try {
+    await found.route.handle({ host, req, res, url, q: url.searchParams, params: found.params });
+  } catch (err) {
+    const status = err instanceof HttpError ? err.status : err instanceof NotAllowed ? 403 : 500;
+    if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
+    if (!res.headersSent) send(res, status, errorBody(err));
+    else res.end();
+  }
+  return true;
 }
 
 /**

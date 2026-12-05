@@ -1,0 +1,138 @@
+# Running R chunks
+
+Where the host runs code, each R chunk has **Run** in its header. ⇧⌘↩ runs the chunk; ⌘↩ runs
+the current line or the selection. An output computed before a chunk above it changed is dimmed
+and says so ("chunk 2 changed since"); when the session does not have the chunks above as they now
+read, the chunk also offers **Rebuild above**, which runs them again from the first that changed. Output appears under the chunk for everyone with the document
+open: text, messages, warnings, errors, data frames as tables, and plots at the chunk's
+`fig.width` and `fig.height`. Each document has its own R session, so objects carry over between
+runs; **Interrupt**, **Restart** and **Run all** are in the menu, which also says where code runs. Outputs are kept in `.git/kuraa/`, never in the `.Rmd`.
+
+In a shared workspace, outputs reach the other devices too: each device publishes its latest
+outputs on a git ref of its own (`refs/kuraa/data/code/<device>`, the code component's shelf of the device's data, not a branch, never merged, pushed
+to backups or to a personal backup), and the others fetch it. Devices connected with the document
+open are also sent each run as it happens, so it shows there within moments, and a run under way
+on another device shows where ("Running on ada-laptop… 3 s"). An output from
+another device says where it ran ("Ada · on ada-laptop · 14:02"); the newest output of a chunk is
+shown, whichever device it came from, dimmed as usual if the code has changed since. Clearing an
+output clears it on every device ([decisions 0058](../decisions/0058-shared-outputs.md),
+[0062](../decisions/0062-outputs-as-they-happen.md), [0319](../decisions/0319-device-data.md)). `KURAA_TIMINGS=1` logs how long each step takes.
+
+Code runs through two kinds of component, which meet only through the contract in `@kuraa/run-kit`
+([decision 0019](../decisions/0019-engine-and-environment-components.md)): **engines** are
+languages (R), and **environments** are where their processes run. The host itself knows neither;
+the ones that ship are R and **Podman**: a container with no network, the workspace read-only and
+`.git` hidden, nothing else of the computer visible. Install Podman once: `brew install podman`,
+`podman machine init`, `podman machine start`. The first run builds an R image, which takes a few
+minutes. Package installs run in containers too. A workspace may name another base image only if the host allows it (`--r-image`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
+The images the app builds from are pinned by digest, their tags kept to be read
+(`docker.io/rocker/tidyverse:4.5@sha256:…`, and Ubuntu for TinyTeX's installer), and pak by version
+and SHA-256, so what is published under a name later is not taken unseen; updating them is a step of
+its own: `node scripts/pin-images.mjs` says what the tags point to now and which pak CRAN has,
+`--write` pins them to that (the pins are in each package's `pins.json`; [decision 0136](../decisions/0136-what-a-review-of-the-whole-application-found.md)).
+`--r-image` and `r.image` take a name with a digest or without, as given.
+
+**Nothing in a document runs on the computer itself** ([decision 0018](../decisions/0018-untrusted-users.md)):
+code runs only where the environment keeps it from your files and network. No environment
+that runs code on the computer itself ships. One can be written, but a host uses an environment
+that is not sandboxed only when started with `--allow-unsandboxed`.
+
+What runs and which formats are on are the host's Settings (or its flags); loading a component,
+turning off the sandbox and naming the Podman program are flags only (`--component`,
+`--allow-unsandboxed`, `--podman`), as they choose code that runs with your rights. The desktop app
+takes `--engine` (`--engine none` for none), `--env`, `--format`, `--feature`, `--component`,
+`--allow-unsandboxed` and `--podman` too. Settings' **Host** section shows what is on, read-only, and its **You** section lets each person turn their own
+editing behaviour on and off (markdown cues and footnote ordering, chunk fences), kept in their
+browser. The Host section also lists the **tools** the host knows (TeX, as TinyTeX), what each downloads, and
+where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
+the data folder and used only where code runs ([decision 0045](../decisions/0045-tools.md)). Every
+format the host has is on; a file of one it lacks opens as a Text file, and a PDF on a host without
+its format is not opened
+([decision 0201](../decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)). A workspace can say what it needs in
+`.kuraa/run.json`, but cannot loosen what the host allows:
+
+```json
+{
+  "r": { "packages": ["dplyr", "ggplot2"], "system": ["libxml2-dev"], "renv": true },
+  "access": { "workspace": "read-write" }
+}
+```
+
+Write access and the network are granted only where Settings (or `--allow-write`,
+`--allow-network`) allow them. What `r.packages`, `r.system` and `r.renv` ask for is installed as
+the image is built, with the network, so only where installs are allowed: elsewhere code does not
+run for a workspace that asks, saying why. `renv.lock` is restored only from CRAN, Bioconductor and
+GitHub, from the image's own repositories whatever the lockfile names.
+
+**Packages.** The environment starts with the tidyverse. Install more with `install.packages()` in
+a chunk, or **Packages…** in the menu (CRAN names, `name@version`, `bioc::name`, or
+`owner/repo` from GitHub). Installs run apart from your data, with the network; your code keeps
+running without it. Each workspace records its packages in `.kuraa/r-packages.json` (committed),
+so collaborators and other machines get the same ones; each package version is stored once per
+computer. Installs are allowed unless Settings (or `--no-allow-installs`) turn them off
+([decision 0014](../decisions/0014-packages.md)). A run component is a module exporting `defineRunComponent({ name, engines,
+environments, tools })` from `@kuraa/run-kit`, in a package: examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
+[environments](../../packages/host/test/fixtures/environments/) and [a tool](../../packages/host/test/fixtures/tools/),
+loaded with `--component <folder>`.
+
+A component of any kind is a package (or a folder laid out as one) whose `package.json` says what it is in a `kuraa`
+field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere.md), its shape
+[0403](../decisions/0403-one-manifest-versioned-points.md)), read before any of its code runs: its id, its modules
+(`host`, `page`), where its host half runs (`runtimes`: `node`, `bare` for phones; Node alone where unsaid), what it
+brings by kind and id (`brings`), and the points it requires (`requires`, each `major.minor`: `kuraa.feature`,
+`kuraa.format`, `kuraa.run.code`, …), uses and provides. The host module's default export is a run component, a
+feature's host half (`defineFeature` from `@kuraa/feature-kit/host`), a format, or a list of them: what `brings`
+says, all of it and nothing more. A component from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's
+own are single words. An example: [a feature in a package](../../packages/host/test/fixtures/acme-cloud/).
+
+```json
+"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.feature": "4.0" } }
+```
+
+A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
+colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own among them: `Kuraa Face Plex Mono`, `Kuraa
+Face Literata` and the others of 0274, offered in the theme editor; the interface's, a document's text, its title and
+headings, and its code), a document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274)
+and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`). It is checked to be
+only that, and legible, before it is offered; everyone using the host chooses their own in Settings › You › Theme,
+where anyone can also add a theme of their own from a file (its JSON, or a .zip with its fonts), or make one there
+(**New theme…**, the theme editor, 0212) and save it as such a file. Examples:
+[Sepia](../../packages/host/test/fixtures/acme-sepia/theme.json), and
+[Fraktur](../../packages/host/test/fixtures/acme-fraktur/theme.json), which brings a font.
+
+```json
+{ "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
+```
+
+A style is CSS of the host's owner's: a package whose manifest names a `style` (a CSS file) and a `label`. It is
+not checked, as nothing in CSS can be made safe: it can change anything on the page, hide the app's warnings and
+send what is shown elsewhere. So only the owner adds one, Settings says so plainly, and it is shown only to those
+who choose it in Settings › You. It may rely on the page's tokens (`var(--accent)`), not its class names. An
+example: [Compact](../../packages/host/test/fixtures/acme-compact).
+
+```json
+"kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css" }
+```
+
+A language is a component with no code too ([decision 0269](../decisions/0269-languages-as-components.md)): a
+package whose manifest names `languages`, JSON files each giving the app's words in one language, by component (`core`
+for the app's own) and key, in ICU MessageFormat. A pack may give only some: the rest are shown in English. Each
+translation is checked against the English (the same values, none dropped) and the English shown where it fails.
+Everyone using the host chooses their language in Settings › You › Language, where anyone can also add a pack of their
+own from a file. Kuraa's own English is such a component, built in: start a translation from a copy of
+[its pack](../../packages/language-en/en.json) (written from the code by `pnpm english`). An example:
+[some French](../../packages/host/test/fixtures/acme-french/fr.json).
+
+```json
+"kuraa": { "id": "acme.french", "label": "French", "languages": ["./fr.json"], "requires": { "kuraa.language": "1.0" } }
+```
+
+The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as
+the password (the host prints the command):
+
+```sh
+git clone http://kuraa:<token>@127.0.0.1:4321/w/notes/git notes
+```
+
+If the folder is not a git repository yet, add `--init` to make it one, committing what is
+already there.

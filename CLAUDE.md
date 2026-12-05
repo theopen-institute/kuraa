@@ -96,5 +96,8 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
 ## Where things are said
 
 Each change that departs from or interprets the design is a decision record in
-[docs/decisions/](docs/decisions/), listed in its README; the README at the top explains running
-the app and its options.
+[docs/decisions/](docs/decisions/), listed in its README. How the app is used, run and built (its
+features, settings, options, servers, development and releases) is in the wiki's pages,
+[docs/wiki/](docs/wiki/Home.md): a change that alters what they say updates the page it belongs on.
+The README at the top is a short introduction for newcomers, with screenshots: leave details out
+of it. `node scripts/publish-wiki.mjs` copies the pages to the GitHub wiki (the release's business).

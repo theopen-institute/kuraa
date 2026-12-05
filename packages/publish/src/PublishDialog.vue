@@ -5,15 +5,16 @@
 // it is now, at the same link. Unpublish takes the page away for good. Whoever may say who reads the file may do each;
 // anyone else is told why not (the core's word: CoreHost.publications), and sees the links.
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import type { FeaturePanelContext, Publications, PublishedPage } from '@kuraa/feature-kit/client';
+import type { PageContext, Publications, PublishedPage, SurfaceFrame } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
+const publications = ctx.service('kuraa.publications');
 
 /** The document it was opened on: the open one then. */
-const path = ctx.path() ?? '';
-const file = ctx.files().find((f) => f.path === path);
+const path = props.surface.document?.path() ?? '';
+const file = ctx.files.list().find((f) => f.path === path);
 const name = file?.title || path.slice(path.lastIndexOf('/') + 1);
 
 const info = shallowRef<Publications | null>(null);
@@ -25,7 +26,7 @@ const unpublishing = ref<string | null>(null);
 
 onMounted(async () => {
   try {
-    info.value = await ctx.host.publications.list(path);
+    info.value = await publications.list(path);
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
@@ -39,7 +40,7 @@ const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString([], { date
 
 async function act(fn: () => Promise<Publications>, said: string) {
   busy.value = true;
-  ctx.holdOpen(true);
+  props.surface.hold(true);
   error.value = null;
   try {
     info.value = await fn();
@@ -49,13 +50,13 @@ async function act(fn: () => Promise<Publications>, said: string) {
     error.value = ctx.explain(e).text;
   } finally {
     busy.value = false;
-    ctx.holdOpen(false);
+    props.surface.hold(false);
   }
 }
 
-const publish = () => act(() => ctx.host.publications.publish(path), S.publishedNotice);
-const update = (id: string) => act(() => ctx.host.publications.publish(path, id), S.updatedNotice);
-const unpublish = (id: string) => act(() => ctx.host.publications.unpublish(path, id), S.unpublishedNotice);
+const publish = () => act(() => publications.publish(path), S.publishedNotice);
+const update = (id: string) => act(() => publications.publish(path, id), S.updatedNotice);
+const unpublish = (id: string) => act(() => publications.unpublish(path, id), S.unpublishedNotice);
 
 /** In the system's browser (0369): a browser's tab, the desktop app's and the iOS app's browser. */
 const opener = ctx.platform('open');
@@ -121,7 +122,7 @@ async function copy(link: string) {
     </div>
     <div v-else class="modal-actions">
       <button v-if="info?.may && only" type="button" class="publish-unpublish" :disabled="busy" data-testid="publish-unpublish" @click="unpublishing = only.id">{{ S.unpublish }}</button>
-      <button type="button" @click="ctx.close()">{{ pages.length ? S.done : S.cancel }}</button>
+      <button type="button" @click="surface.close()">{{ pages.length ? S.done : S.cancel }}</button>
       <button v-if="info?.may && only && behind(only)" type="button" class="primary" :disabled="busy" data-testid="publish-update" @click="update(only.id)">{{ S.update }}</button>
       <button v-if="info?.may && !pages.length" type="button" class="primary" :disabled="busy" data-testid="publish-publish" @click="publish">{{ S.publish }}</button>
     </div>

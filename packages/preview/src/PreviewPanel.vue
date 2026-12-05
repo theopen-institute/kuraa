@@ -8,20 +8,24 @@
 // has paired (decision 0181: a reMarkable), rendered first. A component (0089):
 // the rendering and the sending are the host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
+import { browserStorage, type PageContext, type RenderFormat, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa/feature-kit/client';
 import { megabytes, outputName, previewDocument, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
 import type { DeviceView } from '@kuraa/devices/contract';
 import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
+/** The open document, as the surface's frame has it (beside the document, it has one). */
+const opened = props.surface.document!;
+const tools = ctx.service('kuraa.tools');
+const renders = ctx.service('kuraa.renders');
 
 /** The open document as the client follows it: its path, when it was last written to its file, edits not yet at the host. */
-const doc = shallowRef(ctx.document());
-const stopDocument = ctx.onDocument(() => {
-  const next = ctx.document();
+const doc = shallowRef(opened.sync());
+const stopDocument = opened.onChange(() => {
+  const next = opened.sync();
   const was = doc.value;
   if (next?.path !== was?.path || next?.writtenAt !== was?.writtenAt || next?.unsynced !== was?.unsynced) doc.value = next;
 });
@@ -50,7 +54,7 @@ watch(onSave, (v) => browserStorage().local.set(ON_SAVE_KEY, v ? '1' : '0'));
 let asked = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let toolTimer: ReturnType<typeof setTimeout> | undefined;
-const stopTools = ctx.host.tools.onChanged(() => {
+const stopTools = tools.onChanged(() => {
   if (fetching.value) void followTool();
 });
 onBeforeUnmount(() => {
@@ -106,7 +110,7 @@ async function download(needs: NonNullable<RenderState['needs']>, format: Render
   fetching.value = { tool: needs.tool, label: needs.label, progress: null, format, save };
   error.value = null;
   try {
-    await ctx.host.tools.download(needs.tool);
+    await tools.download(needs.tool);
   } catch (e) {
     fetching.value = null;
     error.value = e;
@@ -121,7 +125,7 @@ async function followTool() {
   const f = fetching.value;
   if (!f) return;
   try {
-    const t = (await ctx.host.tools.list()).tools.find((x) => x.id === f.tool);
+    const t = (await tools.list()).tools.find((x) => x.id === f.tool);
     if (fetching.value !== f) return;
     if (t?.state === 'ready') {
       fetching.value = null;
@@ -143,7 +147,7 @@ const busy = computed(() => !!info.value?.renders.some((r) => r.state === 'rende
 
 async function loadPreview(p: string) {
   try {
-    const text = await (await ctx.host.renders.output(p, 'html')).text();
+    const text = await (await renders.output(p, 'html')).text();
     if (p === path.value) html.value = previewDocument(text);
   } catch {
     if (p === path.value) html.value = null;
@@ -156,7 +160,7 @@ async function refresh(first = false) {
   const n = asked;
   clearTimeout(timer);
   try {
-    const next = await ctx.host.renders.info(p);
+    const next = await renders.info(p);
     if (n !== asked || p !== path.value) return;
     const before = info.value;
     info.value = next;
@@ -205,7 +209,7 @@ async function render(format: RenderFormat, thenSave = false) {
   if (format !== 'html' || thenSave) delivery.value = null;
   try {
     await synced();
-    const state = await ctx.host.renders.render(path.value, format);
+    const state = await renders.render(path.value, format);
     if (!exportShown(format)) shown.value = state;
     if (state.state === 'failed') toSave.delete(format);
     await refresh();
@@ -227,7 +231,7 @@ function exportShown(format: RenderFormat): boolean {
 async function save(format: RenderFormat) {
   try {
     // Saved where the person says (0369).
-    await ctx.platform('save')?.save({ name: outputName(path.value, format, extension(format)), data: await ctx.host.renders.output(path.value, format) });
+    await ctx.platform('save')?.save({ name: outputName(path.value, format, extension(format)), data: await renders.output(path.value, format) });
   } catch (e) {
     error.value = e;
   }
@@ -236,7 +240,7 @@ async function save(format: RenderFormat) {
 async function saveMadeFrom(format: RenderFormat) {
   try {
     const name = `${outputName(path.value, format, extension(format)).replace(/\.[^.]*$/, '')}-${format}-made-from.zip`;
-    await ctx.platform('save')?.save({ name, data: await ctx.host.renders.madeFrom(path.value, format) });
+    await ctx.platform('save')?.save({ name, data: await renders.madeFrom(path.value, format) });
   } catch (e) {
     error.value = e;
   }
@@ -259,12 +263,12 @@ watch(path, () => {
   delivery.value = null;
   known = refresh(true);
 }, { immediate: true });
-// Asked for (opened by ⇧⌘R or Export…, or asked again while open): render now, once what is there is known.
-// Asked by Export… (0100, 0114): the formats to export as, marked and the first focused, as well.
+// Asked for (opened by ⇧⌘R or Export…, as it is drawn, or asked again while open): render now, once what is there is
+// known. Asked by Export… (0100, 0114): the formats to export as, marked and the first focused, as well.
 const actions = useTemplateRef<HTMLElement>('actions');
 const exporting = ref(false);
 let exportTimer: ReturnType<typeof setTimeout> | undefined;
-const stopAsk = ctx.onAsk(() => {
+function whenAsked() {
   const toExport = exportAsked();
   void known.then(() => render('html'));
   if (!toExport) return;
@@ -275,7 +279,9 @@ const stopAsk = ctx.onAsk(() => {
     clearTimeout(exportTimer);
     exportTimer = setTimeout(() => (exporting.value = false), 2500);
   });
-});
+}
+whenAsked();
+const stopAsk = props.surface.onShown(whenAsked);
 watch(writtenAt, (at, before) => {
   if (onSave.value && at && at !== before && !busy.value) void render('html');
 });

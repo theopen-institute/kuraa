@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { E2E } from './env.js';
 
 const write = (path: string, bytes: Buffer | string) => {
@@ -163,7 +163,7 @@ test('on a host on this computer, the button opens it in its own app; one that w
   writeFileSync(join(dir, 'setup.command'), 'echo hi\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
-  const host = await startHost({ dir, opensFiles: true, features: standardFeatures, staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)) });
+  const host = await startHost({ dir, opensFiles: true, features: standardFeatures, manifests: standardManifests, staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)) });
   try {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));

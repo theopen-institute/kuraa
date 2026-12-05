@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
 import { standardRunComponents } from '../../packages/run-components/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -44,7 +44,7 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SHOUT] } },
+    hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS, run: { components: [...standardRunComponents, SHOUT] } },
   });
   const w = await hub.hub.create('Drawings');
   writeFileSync(join(w.path, 'diagrams.md'), DOC);

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
 import { standardRunComponents } from '../../packages/run-components/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const HELLO = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-hello', import.meta.url));
@@ -22,7 +22,7 @@ async function withHello(): Promise<RunningHub> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, HELLO] } },
+    hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS, run: { components: [...standardRunComponents, HELLO] } },
   });
   const w = await hub.hub.create('Notes');
   writeFileSync(join(w.path, 'notes.md'), '# Notes\n\nThe tide came in.\n');

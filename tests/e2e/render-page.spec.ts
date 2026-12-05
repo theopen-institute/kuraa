@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
 import { pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.js';
 import { standardRunComponents } from '../../packages/run-components/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
@@ -30,7 +30,7 @@ test.beforeAll(async () => {
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
     renderPage: true,
-    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: standardRunComponents } },
+    hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS, run: { components: standardRunComponents } },
   });
   const w = await hub.hub.create('Renders');
   mkdirSync(join(w.path, 'art'));

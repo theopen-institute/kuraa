@@ -49,7 +49,7 @@ import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
-import { importDocument, type ImportedHere } from './imports.js';
+import { importDocument, importStanding, isSourceOf, readImport, updateImport, type ImportedHere, type ImportStanding } from './imports.js';
 import { body, checked, opaque, personOf } from './input.js';
 import type { PresenceUser } from '@kuraa/session/server';
 import { z } from 'zod';
@@ -2084,6 +2084,15 @@ export class Hub {
       const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, by: opaque }));
       return send(res, 200, await this.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
     }
+    // How an import stands against its source, where this device holds it (0415, step 2): null where it does not.
+    if (route === 'GET /hub/api/import') {
+      return send(res, 200, { standing: await this.importStandingOf(url.searchParams.get('workspace') ?? '', url.searchParams.get('path') ?? '') });
+    }
+    // An import taken again from its source, by hand (0415, step 2).
+    if (route === 'POST /hub/api/import/update') {
+      const b = await readChecked(req, body({ workspace: opaque, path: opaque, by: opaque }));
+      return send(res, 200, await this.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
+    }
     const moving = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/.exec(url.pathname);
     if (moving && req.method === 'POST') return send(res, 200, { workspace: await this.move(moving[1]!) });
     const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
@@ -2114,6 +2123,35 @@ export class Hub {
     const a = this.openHost(fromId);
     const b = this.openHost(toId);
     return importDocument(a.host, path, b.host, { names: { from: a.name, to: b.name }, by, me: b.host.features.person() });
+  }
+
+  /** The hub's open workspace an import in `toId` is from, if this device holds it. */
+  private async sourceOfImport(toId: string, path: string): Promise<{ id: string; host: Host; name: string } | null> {
+    const to = this.openHost(toId);
+    const here = await readImport(to.host, path);
+    if (!here) throw new HttpError(404, `${path} is not a document imported from another workspace`);
+    for (const e of this.entries) {
+      const h = this.hosts.get(e.id);
+      if (!h || e.id === toId || e.removedAt) continue;
+      if (await isSourceOf(h.host, here.imported)) return { id: e.id, host: h.host, name: e.name };
+    }
+    return null;
+  }
+
+  /** How an import in `toId` stands against its source (0415, step 2): null where this device does not hold it, or it is not there now. */
+  async importStandingOf(toId: string, path: string): Promise<(ImportStanding & { workspace: { id: string; name: string } }) | null> {
+    const source = await this.sourceOfImport(toId, path);
+    if (!source) return null;
+    const standing = await importStanding(source.host, this.openHost(toId).host, path);
+    return standing ? { ...standing, workspace: { id: source.id, name: source.name } } : null;
+  }
+
+  /** An import in `toId` taken again from its source, as it is committed there now (0415, step 2). */
+  async updateImportOf(toId: string, path: string, by: PresenceUser | null): Promise<{ commit: string; changed: boolean }> {
+    const source = await this.sourceOfImport(toId, path);
+    if (!source) throw new HttpError(404, 'The workspace it was imported from is not on this device: update it from a device that holds both');
+    const to = this.openHost(toId);
+    return updateImport(source.host, to.host, path, { names: { from: source.name, to: to.name }, by, me: to.host.features.person() });
   }
 
   /** A workspace of the hub's, open, and its name; refused where it is still opening, or not the hub's. */

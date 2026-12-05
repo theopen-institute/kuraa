@@ -16,7 +16,12 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "editor.plugins": "1.0",
+      "shell.menus": "1.0",
+      "shell.providers": "1.0",
+      "shell.settings": "1.0",
+      "shell.surfaces": "1.0"
     },
     "uses": {
       "kuraa.new-document": "1.0",
@@ -27,7 +32,11 @@
       "inspector.sections": "1.0",
       "kuraa.workspace-index": "1.0"
     },
-    "may": ["workspace.edit", "workspace.header", "workspace.delete", "notify"]
+    "may": ["workspace.edit", "workspace.header", "workspace.delete", "notify"],
+    "header": {
+      "own": ["kuraa-document-id", "document-id", "kuraa-bookmarks"],
+      "kept": ["kuraa-document-id", "document-id"]
+    }
   },
   "exports": {
     ".": "./src/index.ts",
@@ -37,6 +46,7 @@
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
+    "@kuraa/editor": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/inspector": "workspace:*",

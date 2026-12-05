@@ -1,6 +1,7 @@
 // Linked from (0182): beside the open document, the documents that link to it, each opened by a click; asked of the
-// host again as another document is opened, and when the workspace's texts change (a commit, a merge).
-import { openIn, type FeaturePanel, type FeaturePanelContext } from '@kuraa/feature-kit/client';
+// host again as another document is opened, when the workspace's texts change (a commit, a merge), and as it is shown
+// again. A surface of the shell's beside the document (0417 §2), given the open document by its frame.
+import { openIn, type PageContext, type Surface } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import { LINKING_DOCUMENTS } from './routes.js';
 
@@ -10,13 +11,17 @@ export const textsChanged = () => {
   for (const fn of [...changed]) fn();
 };
 
-export const LINKED_FROM = 'linked-from';
+/** Its surface's id, and its command's (the id after the feature's). */
+export const LINKED_FROM = 'links.linked-from';
 
-export const linkedFromPanel: FeaturePanel = {
+export const linkedFromSurface = (ctx: PageContext): Surface => ({
   id: LINKED_FROM,
   label: S.linkedFrom,
   about: 'document',
-  mount(element: HTMLElement, ctx: FeaturePanelContext) {
+  place: { region: 'beside' },
+  opens: { help: false },
+  mount(element, frame) {
+    const doc = frame.document;
     const box = document.createElement('div');
     box.className = 'kuraa-linked-from';
     box.dataset.testid = 'linked-from';
@@ -30,7 +35,7 @@ export const linkedFromPanel: FeaturePanel = {
       box.replaceChildren(p);
     };
     const ask = async () => {
-      const path = ctx.path();
+      const path = doc?.path() ?? null;
       shown = path;
       const n = ++asked;
       if (!path) return say(S.noDocument);
@@ -59,7 +64,7 @@ export const linkedFromPanel: FeaturePanel = {
         where.className = 'kuraa-linked-path';
         where.textContent = d.path;
         b.append(title, where);
-        b.addEventListener('click', (e) => ctx.openFile(d.path, undefined, { in: openIn(e) }));
+        b.addEventListener('click', (e) => ctx.files.open(d.path, undefined, { in: openIn(e) }));
         li.append(b);
         list.append(li);
       }
@@ -67,11 +72,11 @@ export const linkedFromPanel: FeaturePanel = {
     };
     // Another document opened: asked again (an edit of this one changes nothing of what links to it).
     const onDocument = () => {
-      if (ctx.path() !== shown) void ask();
+      if ((doc?.path() ?? null) !== shown) void ask();
     };
     const again = () => void ask();
     changed.add(again);
-    const stops = [ctx.onDocument(onDocument), ctx.onAsk(again)];
+    const stops = [...(doc ? [doc.onDocument(onDocument)] : []), frame.onShown(again)];
     void ask();
     return () => {
       changed.delete(again);
@@ -79,4 +84,4 @@ export const linkedFromPanel: FeaturePanel = {
       box.remove();
     };
   },
-};
+});

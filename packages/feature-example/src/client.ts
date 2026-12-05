@@ -7,6 +7,7 @@ import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { defineClientFeature, type FeatureEditorContext, type FeatureState, type Json } from '@kuraa/feature-kit/client';
 import { SUFFIX, findQuote, readMarks } from './marks.js';
+import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
 import type { RoomMark } from './index.js';
 
@@ -298,7 +299,7 @@ export const marksClient = defineClientFeature({
     run: async () => {
       if (!(await ctx.ui.askConfirm(`Clear your marks in ${path}? Others’ are theirs, and stay.`, 'Clear', true))) return;
       try {
-        await ctx.request('POST', 'clear', { path });
+        await ctx.route(CLEAR, { body: { path } });
         ctx.notify(`Your marks in ${path} are cleared.`);
       } catch (e) {
         ctx.notify((e as Error).message, 'warn');

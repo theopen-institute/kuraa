@@ -6,17 +6,18 @@
 //   its file type      `<document>.marks/@<id>.json`, merged by id (marks.ts)
 //   its companions     each person's marks file, in a folder beside each document
 //   its room state     each person's marks, by id: anchors at their ends, live as people type
-//   its routes         GET all (everyone's marks on every document), POST clear (yours on one)
+//   its routes         GET all (everyone's marks on every document), POST clear (yours on one): ./routes.ts
 //   what it listens to renames and settings, to say so in the host's log
 //   its extension point marks.notes (0146, ./contract): notes other components add to each mark GET all lists
 //
 // markLengthsFeature, below, is a second example: a component that builds on
 // this one, contributing a note to each mark (its length), and nothing else.
-import { COMMIT_LINE, contribute, defineHost, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { COMMIT_LINE, contribute, defineHost, route, type Json } from '@kuraa/feature-kit/host';
 import { createTextType } from '@kuraa/text-type';
 import { MARK_NOTES } from './contract.js';
+import { ALL, CLEAR } from './routes.js';
 import { OWN_NAME } from '@kuraa/feature-kit/host';
-import { EXTENSION, SUFFIX, describeMarks, findQuote, mergeMarks, readMarks, writeMarks } from './marks.js';
+import { EXTENSION, SUFFIX, describeMarks, findQuote, mergeMarks, readMarks, writeMarks, type Mark } from './marks.js';
 
 export { EXTENSION, SUFFIX, readMarks, writeMarks, mergeMarks, findQuote, type Mark } from './marks.js';
 
@@ -86,41 +87,32 @@ export const marksFeature = defineHost({
     ctx.onSettings((settings) => ctx.log(`settings are now ${JSON.stringify(settings)}`));
     return {
       routes: [
-        {
-          method: 'GET',
-          path: 'all',
-          async handle(): Promise<FeatureResponse> {
-            const out: Json[] = [];
-            // What the components on add to each mark (0146): their notes, where any has one.
-            const noters = ctx.contributions(MARK_NOTES);
-            for (const p of await ctx.list()) {
-              const doc = ctx.documentOf(p);
-              if (!doc) continue;
-              const person = p.slice(p.lastIndexOf('/@') + 2, p.lastIndexOf('/@') + 66);
-              const marks: Json[] = [];
-              for (const m of readMarks(await ctx.read(p))) {
-                const notes: string[] = [];
-                for (const c of noters) {
-                  const note = await c.value.note({ path: doc, quote: m.quote, by: m.by });
-                  if (typeof note === 'string' && note) notes.push(note);
-                }
-                marks.push({ ...(m as unknown as { [key: string]: Json }), ...(notes.length ? { notes } : {}) });
+        route(ALL, async () => {
+          const out: { path: string; person: string; marks: (Mark & { notes?: string[] })[] }[] = [];
+          // What the components on add to each mark (0146): their notes, where any has one.
+          const noters = ctx.contributions(MARK_NOTES);
+          for (const p of await ctx.list()) {
+            const doc = ctx.documentOf(p);
+            if (!doc) continue;
+            const person = p.slice(p.lastIndexOf('/@') + 2, p.lastIndexOf('/@') + 66);
+            const marks: (Mark & { notes?: string[] })[] = [];
+            for (const m of readMarks(await ctx.read(p))) {
+              const notes: string[] = [];
+              for (const c of noters) {
+                const note = await c.value.note({ path: doc, quote: m.quote, by: m.by });
+                if (typeof note === 'string' && note) notes.push(note);
               }
-              out.push({ path: doc, person, marks });
+              marks.push({ ...m, ...(notes.length ? { notes } : {}) });
             }
-            return { body: out };
-          },
-        },
-        {
-          method: 'POST',
-          path: 'clear',
-          async handle({ body, person }): Promise<FeatureResponse> {
-            const path = (body as { path?: unknown } | undefined)?.path;
-            if (typeof path !== 'string') return { status: 400, body: { error: 'Which document?' } };
-            await ctx.write(ctx.companionOf(path), null, { by: person });
-            return { body: { cleared: path } };
-          },
-        },
+            out.push({ path: doc, person, marks });
+          }
+          return out;
+        }),
+        // Its body checked by its definition: a request without a path is refused before this runs.
+        route(CLEAR, async ({ body, person }) => {
+          await ctx.write(ctx.companionOf(body.path), null, { by: person });
+          return { cleared: body.path };
+        }),
       ],
     };
   },

@@ -29,6 +29,8 @@ import { credentialRoutes } from './credential-routes.js';
 import { seatAddressRefused } from './syncGit.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
+import { serveTyped } from './feature-routes.js';
+import { isTyped } from '@kuraa/feature-kit/host';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
@@ -1300,13 +1302,13 @@ const featureRoutes: Route[] = [
     send(res, 200, status);
   }),
   ...(['GET', 'POST', 'PATCH', 'DELETE'] as const).map((method) => route(method, FEATURE_ROUTE, async ({ host, req, res, q, params }) => {
-    // The feature's own body, opaque here, and who asked.
-    const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
     // A person part's first (0298): the person's, whether or not the workspace has the feature on.
-    const own = personRoute(host, params[0]!, method, params[1]!);
-    const r = own
-      ? await own.handle({ method, path: params[1]!, query: q, body: b?.body as never, person: personOf(b?.by) })
-      : await host.features.route(params[0]!, method, params[1]!, q, b?.body as never, personOf(b?.by));
+    const found = personRoute(host, params[0]!, method, params[1]!) ?? (await host.features.findRoute(params[0]!, method, params[1]!));
+    // Typed (0417 §8): served as its definition says, failing in the one shape.
+    if (isTyped(found.route)) return serveTyped({ route: found.route, params: found.params, req, res, query: q, sendFile: sendFeatureFile, log: (m) => host.log(`${params[0]}: ${m}`) });
+    // As feature 4 wrote one, until step 2 has moved them all: the feature's own body, opaque here, and who asked.
+    const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
+    const r = await found.route.handle({ method, path: params[1]!, query: q, body: b?.body as never, person: personOf(b?.by) });
     if (r.file) return sendFeatureFile(res, r.status ?? 200, r.file);
     send(res, r.status ?? 200, r.body ?? null);
   })),

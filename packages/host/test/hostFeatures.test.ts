@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, type WorkspaceContext, type HostFeature } from '@kuraa/feature-kit/host';
+import { COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, type WorkspaceContext, type HostFeature, type FeatureRoute } from '@kuraa/feature-kit/host';
 import { manifestOf } from './manifest-of.js';
 import { HostFeatures, type FeaturePort } from '../src/features.js';
 
@@ -82,7 +82,8 @@ describe('the host’s features', () => {
     const { host, logs, say } = setUp([later]);
     await say({});
     await tick();
-    expect(await host.route('later', 'GET', 'ping', new URLSearchParams(), undefined, null)).toEqual({ body: 'pong' });
+    const { route } = await host.findRoute('later', 'GET', 'ping');
+    expect(await (route as FeatureRoute).handle({ method: 'GET', path: 'ping', query: new URLSearchParams(), body: undefined, person: null })).toEqual({ body: 'pong' });
     expect(logs.join('\n')).toMatch(/workspace\(\) answered later/);
     await host.close();
     expect(closed).toBe(1);

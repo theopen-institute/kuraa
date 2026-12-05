@@ -47,8 +47,14 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
     await expect(page.getByTestId('icon-picker')).toHaveCount(0);
     await expect.poll(onDisk(dir)).toMatch(/icon: \S/);
     await page.getByTestId('doc-icon').click();
+    // Its search fields take a click and what is typed (the editor behind the dialog once took the press away).
+    const emojiSearch = page.getByTestId('icon-picker').locator('emoji-picker input[type=search]');
+    await emojiSearch.click();
+    await page.keyboard.type('rocket');
+    await expect(emojiSearch).toHaveValue('rocket');
     await page.getByTestId('icon-tab-icons').click();
-    await page.getByTestId('icon-search').fill('book open');
+    await page.getByTestId('icon-search').click();
+    await page.keyboard.type('book open');
     await page.getByTestId('icon:book-open').click();
     await expect(page.getByTestId('icon-picker')).toBeHidden();
     await expect.poll(onDisk(dir)).toContain('icon: book-open');

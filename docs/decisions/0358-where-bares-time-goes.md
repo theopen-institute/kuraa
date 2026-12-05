@@ -12,7 +12,8 @@ this does not change that. It answers four questions asked after it:
    rule against downloaded code (2.5.2).
 
 **Status: measured; decided (the owner, 2026-12-04): Bare on phones, Node on servers, the desktop decided once the
-pieces below are built.** The two fixes for both runtimes are built (§5); the rest is to come, each a change of its own.
+pieces below are built. The pieces built, the desktop stays on Node for now, to be looked at again (the owner,
+2026-12-05; below).** The two fixes for both runtimes are built (§5); the rest is to come, each a change of its own.
 
 ## 1 · Where the time goes
 
@@ -360,6 +361,16 @@ The owner, 2026-12-04, on this record:
   libgit2 job's whole suite; Windows' added, warning until they first pass). Then the move is the entry, the build
   and signing (gap 5), about a week.
 - **Improving Bare for phones first**, beginning with the two fixes for both runtimes (§5).
+
+Then, 2026-12-05, with gaps 1–4 built: **the desktop stays on Node for now, and the choice is to be looked at
+again.** Gap 5 (the entry, the build, starting Bare, code-only updates carrying it, signing on a Mac, Windows) is a
+week or two of Kuraa's own build and release work on three systems, kept up after; servers stay on Node whatever the
+desktop does, so two runtimes remain either way, and the desktop on Node shares the servers' path. What it would buy,
+as measured: a download some 21 MB smaller and a little less memory; level speed once started (0370: 1.03× Node for a
+first commit), a start some 0.2 s later, a folder's listing still 1.4–2× slower. Not built now; nothing of gaps 1–4
+is undone (phones use them). **Look again when** Bare's tests pass on Windows in CI, bare-fs lists a folder as fast as
+Node, or the download's size comes to matter (or Node's does: a release of Node much larger, or dropping a platform
+Kuraa needs). Then measure the desktop on Bare against Node again (0323's table) before deciding.
 
 ## 5 · The two fixes for both runtimes
 

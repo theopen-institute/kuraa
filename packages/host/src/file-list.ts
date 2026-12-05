@@ -5,7 +5,7 @@ import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { documentOfFiles, filesFolderOf, shownTypeFor } from '@kuraa/kernel';
+import { documentIcon, documentOfFiles, filesFolderOf, iconValue, ICON_FIELD, shownTypeFor, type DocumentType } from '@kuraa/kernel';
 import { present, TREE_READ_MOST } from './files.js';
 import type { Host } from './host.js';
 import { conflictsIn } from './merging.js';
@@ -21,6 +21,8 @@ export interface TreeEntry {
   type: string | null;
   /** Documents only: its title, or null if it has none. */
   title?: string | null;
+  /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name), where it has one. */
+  icon?: string;
   /** Why the app does not open it, when it is a file a type would open (a link, a file not in UTF-8). Its type is then null. */
   cannotOpen?: string;
   /** How many conflicts it keeps, when it keeps any. */
@@ -32,7 +34,17 @@ export interface TreeEntry {
 }
 
 /** What the file list remembers of a file not open in a room: its title, conflicts and why it cannot open, with when it was read. */
-export type FileFacts = { stamp: string; title: string | null; conflicts: number; cannotOpen: string | null };
+export type FileFacts = { stamp: string; title: string | null; icon: string | null; conflicts: number; cannotOpen: string | null };
+
+/** A header's `icon` line, somewhere in the text: only then are its fields read for it (0413), as most documents have none. */
+const ICON_LINE = new RegExp(`^${ICON_FIELD}[ \\t]*:`, 'm');
+
+/** A document's icon (0413), as its header says it: null where it has none, or its type has no header fields. */
+function iconIn(text: string, type: DocumentType): string | null {
+  if (!type.title || !type.header || !ICON_LINE.test(text)) return null;
+  const icon = documentIcon(type.header.read(text)?.[ICON_FIELD]);
+  return icon ? iconValue(icon) : null;
+}
 
 /** What the file list is given of the host's own: what it remembers of files, and its rooms. */
 export interface FileListPort {
@@ -74,8 +86,8 @@ export class FileList {
     // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
     if (!type) return { path, type: shownTypeFor(this.host.shown, path)?.id ?? null };
     const entry: TreeEntry = { path, type: type.id };
-    const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
-    let found: { title: string | null; conflicts: number; cannotOpen: string | null };
+    const facts = (text: string) => ({ title: type.title?.read(text) ?? null, icon: iconIn(text, type), conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
+    let found: Omit<FileFacts, 'stamp'>;
     const rec = this.port.roomAt(branch, path);
     if (rec) found = facts(type.serialize(this.port.current(rec), rec.previous));
     else {
@@ -84,11 +96,11 @@ export class FileList {
       if (hit?.stamp === stamp) found = hit;
       // Far larger than a document is (0136): listed, never read for its title or conflicts. Every file a type
       // claims was read whole, and one too large to be a string (about 512 MB) failed the whole list.
-      else if (s.size > TREE_READ_MOST) found = { title: null, conflicts: 0, cannotOpen: null };
+      else if (s.size > TREE_READ_MOST) found = { title: null, icon: null, conflicts: 0, cannotOpen: null };
       else {
         try {
           const bytes = await readFile(abs);
-          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
+          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, icon: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
         } catch {
           // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
           return entry;
@@ -98,6 +110,7 @@ export class FileList {
     }
     if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
     if (type.title) entry.title = found.title;
+    if (found.icon) entry.icon = found.icon;
     if (found.conflicts) entry.conflicts = found.conflicts;
     return entry;
   }

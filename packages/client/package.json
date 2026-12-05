@@ -30,6 +30,8 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/lr": "^1.4.12",
     "@tanstack/vue-query": "^5.108.4",
+    "emoji-picker-element": "^1.30.0",
+    "emoji-picker-element-data": "^1.9.0",
     "fflate": "^0.8.3",
     "franc": "^6.2.0",
     "markdown-it": "^14.3.3",

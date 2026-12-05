@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A pane's tabs (0178, 0192), along its top: each what it shows, by its title and its type's icon; the one shown
+// A pane's tabs (0178, 0192), along its top: each what it shows, by its title and its icon (its own, 0413, else its type's); the one shown
 // marked. Pressed, it is shown; its × or a middle click closes it; its right-click menu has the rest. Dragged, a tab
 // moves among these, to the other pane's, or to a new pane beside (paneDrops.ts). On reka-ui's tabs (0353): ← and →,
 // Home and End go between them, showing each; Delete closes one, Shift+F10 opens its menu. At the
@@ -8,7 +8,7 @@
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FileIcon as Icon } from '@kuraa/kernel';
-import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
+import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
 import type { PaneDrops } from './paneDrops.js';
 import { S } from './strings.js';
 
@@ -19,6 +19,8 @@ export interface ShownTab {
   /** Where it is: a file's path, a folder's. */
   where: string;
   icon?: Icon;
+  /** A document's own icon (0413), drawn in place of its type's. */
+  docIcon?: string;
 }
 
 const props = defineProps<{
@@ -111,7 +113,7 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
             @contextmenu.prevent="(e) => emit('menu', t.id, { x: e.clientX, y: e.clientY })"
             @keydown="onKey($event, i)"
           >
-            <FileIcon :icon="t.icon" />
+            <DocIcon :icon="t.docIcon" :fallback="t.icon" />
             <span class="tab-title">{{ t.title }}</span>
             <button
               type="button"

@@ -6,12 +6,14 @@
 // at a time, and the arrows move between them. Features' marks (a manuscript's
 // folder, a document left out of it) are drawn beside the name; a folder that
 // is one thing (0149: a document set) is drawn by its mark's icon, in place of
-// a folder's, and never opened here.
+// a folder's, and never opened here. A document with an icon of its own (0413)
+// is drawn by it, and a folder with text by its text's.
 import { computed, inject, type Directive } from 'vue';
 import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa/feature-kit/client';
 import { shownName, TREE, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
+import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
 
 /** A document with documents in it (0147): a page over another. */
 const PAGES = { paths: ['M5.5 14.5h8v-10l-2.5-2.5h-5.5z', 'M11 2v2.5h2.5', 'M3.5 12.5v-11h5'] };
@@ -149,7 +151,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline).
                A whole folder's (0149) is its mark, and shows it as the rest of the row does. -->
           <template v-if="wholeMark(c.folder)"><span class="tree-fold" :title="wholeMark(c.folder)!.label" :data-testid="wholeMark(c.folder)!.testid"><FileIcon class="tree-icon" :icon="wholeMark(c.folder)!.icon ?? FOLDER" /></span><span class="tree-name">{{ c.folder.name }}</span></template>
-          <template v-else><span class="tree-fold" :title="collapsed.has(c.folder.path) ? S.unfold : S.fold" :data-testid="`fold:${c.folder.path}`" @click.stop="t.toggle(c.folder.path)"><FileIcon class="tree-icon" :icon="folderIcon(c.folder)" /></span><span class="tree-name" :title="c.folder.text ? tip(c.folder.text, []) : undefined" :data-testid="c.folder.text ? `folder-text:${c.folder.path}` : undefined">{{ folderName(c.folder) }}</span></template>
+          <template v-else><span class="tree-fold" :title="collapsed.has(c.folder.path) ? S.unfold : S.fold" :data-testid="`fold:${c.folder.path}`" @click.stop="t.toggle(c.folder.path)"><DocIcon class="tree-icon" :icon="c.folder.text?.icon" :fallback="folderIcon(c.folder)" /></span><span class="tree-name" :title="c.folder.text ? tip(c.folder.text, []) : undefined" :data-testid="c.folder.text ? `folder-text:${c.folder.path}` : undefined">{{ folderName(c.folder) }}</span></template>
           <span v-for="m in marksAfter(c.folder)" :key="m.label" class="tree-mark" :title="m.label" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
           <template v-if="t.folderMarks.value.has(c.folder.path)">
             <svg v-if="markOf(c.folder.path).readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(markOf(c.folder.path).readers ?? '')" :data-testid="`readers:${c.folder.path + '/'}`"><title>{{ S.readers(markOf(c.folder.path).readers ?? '') }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
@@ -180,7 +182,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
       @mousedown="c.file.type && t.prefetch(c.file.path, true)"
     >
       <div class="tree-row" :style="indent" :title="tip(c.file, marksFor(c.file.path))" :data-testid="`file:${c.file.path}`">
-        <FileIcon class="tree-icon" :icon="t.iconFor(c.file)" /><input
+        <DocIcon class="tree-icon" :icon="c.file.icon" :fallback="t.iconFor(c.file)" /><input
           v-if="naming === c.file.path"
           v-naming="c.file"
           class="tree-naming"

@@ -899,7 +899,7 @@ watch(() => api.value.baseUrl, () => {
 
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
-const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
+const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
   files,
   path,
   drafts,
@@ -1062,7 +1062,7 @@ function shownTabs(group: string): ShownTab[] {
   return (layout.value.groups[group]?.tabs ?? []).map((t) => {
     if (t.kind === 'file') {
       const draft = drafts.value.has(t.path);
-      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path) };
+      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path), docIcon: fileAt(t.path)?.icon };
     }
     if (t.kind === 'page') {
       // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.
@@ -1197,6 +1197,7 @@ const paneApp: PaneGroupApp = {
   textFocused: () => (textFocus.value = null),
   setStatus: (pane, s) => (pane.status = s),
   setLiveTitle,
+  setLiveIcon,
   setLiveConflicts,
   treeSoon: () => treeSoon(),
   followGone: (from, to) => void followGone(from, to),

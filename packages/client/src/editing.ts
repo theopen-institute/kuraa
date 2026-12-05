@@ -19,10 +19,10 @@ const nothing = () => false;
 /** The context for a live document (its room's undo and remote check), or a read-only one for a past version. */
 export function editorContext(
   type: DocumentType,
-  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; references?: EditorContext['references']; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile']; underTitle?: HTMLElement },
+  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; references?: EditorContext['references']; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile']; underTitle?: HTMLElement; overTitle?: HTMLElement },
 ): EditorContext {
   return live
-    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, references: live.references, ...(live.language ? { language: live.language } : {}), ...(live.underTitle ? { underTitle: live.underTitle } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
+    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, references: live.references, ...(live.language ? { language: live.language } : {}), ...(live.underTitle ? { underTitle: live.underTitle } : {}), ...(live.overTitle ? { overTitle: live.overTitle } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
     : { schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui };
 }
 

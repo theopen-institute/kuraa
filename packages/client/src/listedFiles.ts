@@ -56,6 +56,34 @@ export function useListedFiles(ctx: ListedFilesContext) {
     }
     if (next) liveTitles.value = next;
   });
+  /**
+   * Their icons as they are being edited (0413), likewise: kept while a pane shows the document, and until the host's
+   * list has the same, or the list has changed since it was left (the icon changed elsewhere meanwhile).
+   */
+  const liveIcons = shallowRef(new Map<string, string | null>());
+  const setLiveIcon = (p: string, icon: string | null) => {
+    if (liveIcons.value.get(p) !== icon || !liveIcons.value.has(p)) liveIcons.value = new Map(liveIcons.value).set(p, icon);
+  };
+  const iconListedWhenLeft = new Map<string, string | undefined>();
+  watch([shown, files, liveIcons], () => {
+    const live = liveIcons.value;
+    if (!live.size) return;
+    const open = new Set(shown.value);
+    const listed = new Map(files.value.map((f) => [f.path, f]));
+    let next: Map<string, string | null> | null = null;
+    for (const [p, icon] of live) {
+      if (open.has(p)) {
+        iconListedWhenLeft.delete(p);
+        continue;
+      }
+      const now = listed.get(p)?.icon;
+      if (!iconListedWhenLeft.has(p)) iconListedWhenLeft.set(p, now);
+      if (listed.has(p) && (now ?? null) !== icon && now === iconListedWhenLeft.get(p)) continue;
+      (next ??= new Map(live)).delete(p);
+      iconListedWhenLeft.delete(p);
+    }
+    if (next) liveIcons.value = next;
+  });
   const setLiveConflicts = (p: string, n: number) => {
     if (liveConflicts.value.get(p) !== n) liveConflicts.value = new Map(liveConflicts.value).set(p, n);
   };
@@ -63,13 +91,19 @@ export function useListedFiles(ctx: ListedFilesContext) {
   const shownFiles = computed(() => {
     const live = liveTitles.value;
     const c = liveConflicts.value;
+    const icons = liveIcons.value;
     // The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the folder.
     const listed = files.value.filter((f) => !f.of && !f.path.slice(f.path.lastIndexOf('/') + 1).startsWith('.kuraa-'));
-    if (!live.size && !c.size) return listed;
+    if (!live.size && !c.size && !icons.size) return listed;
     return listed.map((f) => {
       let out = f;
       if (live.has(f.path) && 'title' in f && f.title !== live.get(f.path)) out = { ...out, title: live.get(f.path)! };
       if (c.has(f.path) && (f.conflicts ?? 0) !== c.get(f.path)) out = { ...out, conflicts: c.get(f.path) || undefined };
+      if (icons.has(f.path) && (f.icon ?? null) !== icons.get(f.path)) {
+        const { icon: _was, ...rest } = out;
+        const icon = icons.get(f.path);
+        out = icon ? { ...rest, icon } : rest;
+      }
       return out;
     });
   });
@@ -101,5 +135,5 @@ export function useListedFiles(ctx: ListedFilesContext) {
     document.title = [own, workspace.value?.name, S.app.title].filter(Boolean).join(' · ');
   });
 
-  return { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName };
+  return { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName };
 }

@@ -13,7 +13,7 @@
       "features": ["quickopen"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.20"
     }
   },
   "exports": {

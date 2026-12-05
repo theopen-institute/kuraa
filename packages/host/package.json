@@ -65,6 +65,7 @@
     "@kuraa/library": "workspace:*",
     "@kuraa/links": "workspace:*",
     "@kuraa/read-aloud": "workspace:*",
+    "@kuraa/cover": "workspace:*",
     "@kuraa/references-file": "workspace:*",
     "@kuraa/search": "workspace:*",
     "@kuraa/sets": "workspace:*",

@@ -41,6 +41,12 @@ beforeAll(() => {
     execFileSync('tar', ['-xzf', join(packs, tgz), '-C', to, '--strip-components=1']);
   }
   for (const name of PROSEMIRROR) symlinkSync(installed(name), join(modules, name), 'dir');
+  // And what the example itself depends on besides them (zod, for its routes' schemas: 0417 §6), bundled into it.
+  const own = JSON.parse(readFileSync(join(ROOT, 'packages/feature-example/package.json'), 'utf8')) as { dependencies: Record<string, string> };
+  for (const name of Object.keys(own.dependencies)) {
+    if (name.startsWith('@kuraa/') || existsSync(join(modules, name))) continue;
+    symlinkSync(installed(name, 'feature-example'), join(modules, name), 'dir');
+  }
   // And the contracts' own dependencies, as npm would install them with the contracts (feature-kit's intl-messageformat,
   // for its languages: 0269).
   for (const kit of readdirSync(join(modules, '@kuraa'))) {

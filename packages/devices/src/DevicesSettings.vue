@@ -3,9 +3,10 @@
 // (Settings › Components › Devices), whether its pages may be written from Kuraa (0252). Yours, kept on this computer
 // beside the pairing. Drawn below a device's pairing (`only`: that device), and as the feature's own panel, every one.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeatureClientContext, Json } from '@kuraa/feature-kit/client';
+import type { FeatureClientContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import { settingsChanged } from './device-service.js';
+import { PAIRED, PAIRED_WRITES } from './routes.js';
 
 const props = defineProps<{ ctx: FeatureClientContext; only?: string }>();
 
@@ -18,7 +19,7 @@ const error = ref<{ id: string; text: string } | null>(null);
 
 async function load() {
   try {
-    devices.value = ((await props.ctx.request('GET', 'paired')) as unknown as { devices: Paired[] }).devices;
+    devices.value = (await props.ctx.route(PAIRED)).devices;
     failed.value = null;
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
@@ -39,7 +40,7 @@ async function writes(id: string, on: boolean) {
   busy.value = true;
   error.value = null;
   try {
-    await props.ctx.request('POST', 'paired/writes', { device: id, on } as Json);
+    await props.ctx.route(PAIRED_WRITES, { body: { device: id, on } });
   } catch (e) {
     error.value = { id, text: e instanceof Error ? e.message : String(e) };
   } finally {

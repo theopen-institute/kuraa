@@ -3,7 +3,7 @@
 // word being said are marked as they are said, a click on a word goes there, and the player sits at the page's foot
 // while it reads.
 import { createApp } from 'vue';
-import { defineClientFeature, type FeatureClientContext, type FeaturePanelContext, type Json } from '@kuraa/feature-kit/client';
+import { defineClientFeature, type FeatureClientContext, type FeaturePanelContext } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import Player from './Player.vue';
 import { FileSurface, reader } from './reader.js';
@@ -56,7 +56,7 @@ export const readAloudClient = defineClientFeature({
   activate(ctx) {
     page = ctx;
     // The host's voices (Kokoro) through this feature's host half, beside the system's.
-    reader.use(ctx.platform('speech'), (method, path, body) => ctx.request(method, path, body as Json | undefined));
+    reader.use(ctx.platform('speech'), ctx.route.bind(ctx));
     reader.language = () => {
       const lang = header?.()?.get('lang');
       return typeof lang === 'string' && lang.trim() ? lang.trim() : navigator.language || 'en';

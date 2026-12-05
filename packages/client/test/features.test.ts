@@ -96,6 +96,22 @@ describe('features in the client', () => {
     expect(ctx.service<Greeter>('greeter.hello')?.greet('Bo')).toBe('Hello, Bo');
   });
 
+  it('have their own services before the host has said how features stand (a view kept over a reload, 0403)', () => {
+    const made: string[] = [];
+    const library = defineClientFeature({ id: 'library', services: { 'library.references': (ctx) => (made.push(ctx.status().id), { list: () => ['a'] }) } });
+    const other = defineClientFeature({ id: 'other' });
+    // As assumed until the host says: no manifest's points, none in use as the host has it.
+    const assumed = [status('library', true), status('other', true)];
+    const contexts = new FeatureContexts(app, new FeatureMessages(), () => [], () => []);
+    const [mine, theirs] = activeFeatures({ library, other }, assumed, [], contexts);
+    const own = mine!.ctx.service<{ list(): string[] }>('library.references');
+    expect(own?.list()).toEqual(['a']);
+    expect(mine!.ctx.service('library.references')).toBe(own);
+    expect(made).toEqual(['library']);
+    // Another's still only where its manifest names it.
+    expect(() => theirs!.ctx.service('library.references')).toThrow(/other uses the service library\.references without its manifest saying so/);
+  });
+
   it('hear what their host halves tell them, each its own', () => {
     const bus = new FeatureMessages();
     const heard: unknown[] = [];

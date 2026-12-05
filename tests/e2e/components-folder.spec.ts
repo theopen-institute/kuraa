@@ -45,6 +45,8 @@ test('components from elsewhere: one that failed listed with why, one added from
     // Added from a folder, chosen in the page's own picker.
     await elsewhere.getByTestId('component-add').click();
     const picker = page.getByTestId('folder-picker');
+    // Its first place (home) said first: arriving while the path is typed, it would be typed into, not over.
+    await expect(picker.getByTestId('folder-picker-path')).not.toHaveValue('');
     await picker.getByTestId('folder-picker-path').fill(fixture('acme-sepia'));
     await picker.getByTestId('folder-picker-path').press('Enter');
     await expect(picker.getByTestId('folder-picker-path')).toHaveValue(fixture('acme-sepia'));

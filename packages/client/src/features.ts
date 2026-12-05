@@ -182,9 +182,11 @@ export class FeatureContexts {
    * and kept for as long as the page is open (the same for every feature asking); null where the feature whose id
    * names it is not in use, or offers none by that name, or failed to make it (said in the console).
    */
-  service(name: string): object | null {
+  service(name: string, by?: string): object | null {
     const owner = name.slice(0, name.indexOf('.'));
-    const provider = this.inUse().find((f) => f.feature.id === owner);
+    // A feature's own service, asked by itself: its own context, in use or not yet said to be (a view drawn before the
+    // host has said how features stand, as on reload: the same context, and so the same service, once it has).
+    const provider = this.inUse().find((f) => f.feature.id === owner) ?? (by === owner ? this.made.get(owner)?.active : undefined);
     const make = (provider?.feature.services as Record<string, ((ctx: FeatureClientContext) => object) | undefined> | undefined)?.[name];
     if (!provider || !make) return null;
     let m = this.offered.get(name);
@@ -211,7 +213,7 @@ export class FeatureContexts {
     if (!m || m.feature !== feature) {
       const entry: { feature: ClientFeature; active?: ActiveFeature; last: FeatureStatus } = { feature, last: status };
       const current = () => this.live().find((s) => s.id === feature.id) ?? entry.last;
-      const ctx = clientContext(feature, current, this.app, this.messages, (name) => this.service(name));
+      const ctx = clientContext(feature, current, this.app, this.messages, (name) => this.service(name, feature.id));
       entry.active = { feature, ctx, get status() { return current(); } };
       m = entry as { feature: ClientFeature; active: ActiveFeature; last: FeatureStatus };
       this.made.set(feature.id, m);
@@ -386,7 +388,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     service: <T extends object>(name: string) => {
       // The device's, by the same name (0369): 'platform.speech'.
       if (name.startsWith('platform.')) return platform(name.slice('platform.'.length)) as T | null;
-      if (!named(name)) throw new Error(`The feature ${feature.id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+      // Its own (`library.references` the Library's) it provides, whether or not the host has said its manifest yet.
+      if (name.slice(0, name.indexOf('.')) !== feature.id && !named(name)) throw new Error(`The feature ${feature.id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
       return services(name) as T | null;
     },
     explain: (error) => app.explain(error),

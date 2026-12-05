@@ -14,9 +14,6 @@ export type { WordsDay } from './wordlog.js';
 
 export const wordsFeature = defineFeature({
   id: 'words',
-  label: 'Word counts',
-  description: 'The open document’s words as you type, against a target for it, and the words you have written today, against a target of your own.',
-  onByDefault: true,
   open(ctx) {
     const log = new WordLog(ctx);
     return {

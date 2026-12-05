@@ -4,6 +4,7 @@
 // and format kept; what is left out following renames, moves and deletions;
 // a folder's render refused where rendering is off, as a document's is.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,7 +51,7 @@ describe('Compile', () => {
     writeFileSync(join(dir, 'novel/map.png'), 'not really a picture');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, features: [compileFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [compileFeature] });
   });
 
   afterEach(async () => {

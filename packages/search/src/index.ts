@@ -27,10 +27,7 @@ const BUILD_AFTER_MS = 2000;
 
 export const searchFeature = defineFeature({
   id: 'search',
-  label: 'Search',
-  description: 'Search every file of the workspace (⇧⌘F).',
   acknowledges: [{ name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/', about: 'Searching a workspace.', group: 'documents' }],
-  onByDefault: true,
   // Properties other components add (0218).
   // The workspace's saved searches (0220).
   files: () => [SEARCHES_FILE],

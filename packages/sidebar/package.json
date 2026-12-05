@@ -6,9 +6,9 @@
   "kuraa": {
     "id": "sidebar",
     "label": "Sidebar",
-    "host": "./src/index.ts",
+    "description": "Navigation down the left: the workspace, its connection, and the ways of seeing its files.",
+    "onByDefault": true,
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["sidebar"]
     },
@@ -17,7 +17,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

@@ -22,7 +22,7 @@ import { createPerson } from '../src/peers/person.js';
 
 /** The example's manifest (0403): its point, the other's contribution to it; and Search's, its point. */
 const MARKS = [manifestOf('marks', { provides: { 'marks.notes': '1.0' } }), manifestOf('mark-lengths', { uses: { 'marks.notes': '1.0' } })];
-const SEARCH = manifestOf('search', { provides: { 'search.properties': '1.0' } });
+const SEARCH = manifestOf('search', { provides: { 'search.properties': '1.0' }, onByDefault: true });
 
 const NOTES = `---
 title: Field notes
@@ -159,7 +159,8 @@ describe('features', () => {
   });
 
   it('refuses a feature that does not keep to the contract', () => {
-    expect(() => checkFeatures([{ id: 'x' }])).toThrow(/needs a label/);
+    // Its name is its manifest's (0417 §4): a host half of an id alone is a feature.
+    expect(checkFeatures([{ id: 'x' }]).map((f) => f.id)).toEqual(['x']);
     expect(() => checkFeatures(['marks'])).toThrow(/defineFeature/);
     expect(() => checkFeatures([marksFeature, marksFeature])).toThrow(/Two features/);
     expect(() => checkFeatures([{ ...marksFeature, id: 'Bad Id' }])).toThrow(/id/);
@@ -630,7 +631,7 @@ describe('the feature contract, checked', () => {
   const room = marksFeature.room!;
   const wrong: [string, unknown, string][] = [
     ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
-    ['only an id', { id: 'x' }, 'the feature "x" needs a label.'],
+    ['a label that is empty', { id: 'x', label: '' }, 'the feature "x" needs a label.'],
     ['an id with capitals', { ...marksFeature, id: 'Marks' }, `the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['no id', { ...marksFeature, id: undefined }, `a feature needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['a name with a folder', { ...marksFeature, names: ['a/b'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],

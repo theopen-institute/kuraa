@@ -21,9 +21,6 @@ export const outputTimings: { publishMs?: number; gapMs?: number } = {};
 
 export const codeFeature = defineFeature({
   id: 'code',
-  label: 'Running code',
-  description: 'The document’s code session in its menu (Run all, Interrupt, Restart), the workspace’s packages, and runs shared with your other devices.',
-  onByDefault: true,
   deviceData: { maxBytes: MAX_OUTPUTS_BYTES },
   open(ctx) {
     const runs = ctx.service<RunsService>(RUNS_SERVICE);

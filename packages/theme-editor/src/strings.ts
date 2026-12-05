@@ -4,7 +4,6 @@ import type { FaceKind, ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature
 
 export const S = messages('theme-editor', {
   label: 'Theme editor',
-  description: 'Make a theme of your own, or change one, in Settings › You › Theme: its colours, light and dark, its fonts, and a document’s text size, line spacing and width, the app shown in it as you go. Saved for you alone, or as a file to give to others.',
   name: 'Name',
   about: 'What it is like (optional)',
   scheme: 'Colours for',

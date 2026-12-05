@@ -100,8 +100,6 @@ function properties(ctx: FeatureContext): PropertySource {
 
 export const codingFeature = defineFeature({
   id: 'coding',
-  label: 'Coding',
-  description: 'Code passages, points and documents with the workspace’s codebook: select text, or put the caret anywhere, and type #. Each person’s codings are their own, kept beside the document.',
   types: [codebookType],
   // Where the workspace names none, the one at the top too: to move it into .kuraa.
   files: (settings) => (chosenCodebook(settings) ? [codebookPath(settings)] : [CODEBOOK, TOP_CODEBOOK]),

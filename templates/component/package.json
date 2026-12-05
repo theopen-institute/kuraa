@@ -7,6 +7,8 @@
   "kuraa": {
     "id": "example.hello",
     "label": "Hello",
+    "description": "Says hello in the page.",
+    "onByDefault": true,
     "host": "./dist/host.js",
     "page": "./dist/client.js",
     "runtimes": ["node", "bare"],

@@ -33,10 +33,11 @@ language pack is data and names no package.
 
 ## Building
 
-`build.mjs` makes each half one module in `dist/`. It leaves out what Kuraa shares (`@kuraa/*`, ProseMirror, Yjs,
-Vue, and in the page CodeMirror's core: `@codemirror/state`, `view`, `language` and `@lezer/common`, `lr`, `highlight`): the host and
-the page give their own copies, one of each, so that what your component makes (a ProseMirror plugin, a document's
-nodes, a format's Source view) is the app's own kind. Anything else you use is built in.
+`build.mjs` makes each half one module in `dist/`. It leaves out what Kuraa shares, as the table in
+`@kuraa/feature-kit/shared-modules.json` says for each side (the contracts, ProseMirror, and in the page Yjs, Vue and
+CodeMirror's core): the host and the page give their own copies, one of each, so that what your component makes (a
+ProseMirror plugin, a document's nodes, a format's Source view) is the app's own kind. Anything else you use is built
+in, a module of Kuraa's that is not shared too.
 
 The page allows a client half no Web Workers, no frames and no WebAssembly (its Content-Security-Policy: `worker-src
 'none'`, `frame-src 'none'`, no `'wasm-unsafe-eval'`), kept for sandboxed kinds of component later (0196): do such work

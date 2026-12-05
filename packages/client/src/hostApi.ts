@@ -287,12 +287,6 @@ export class HostApi {
   companions(path: string, suffix: string, commit?: string) {
     return this.json<{ companions: { person: string; path: string; text: string }[] }>(`/api/companions?path=${encodeURIComponent(path)}&suffix=${encodeURIComponent(suffix)}${commit ? `&commit=${encodeURIComponent(commit)}` : ''}`).then((r) => r.companions);
   }
-  /** One of a feature's own routes (/api/features/<id>/<path>), as the person asking. */
-  featureRequest(id: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body: Json | undefined, by: { name: string; email: string; color: string }, o: { signal?: AbortSignal } = {}) {
-    const url = `/api/features/${encodeURIComponent(id)}/${path.replace(/^\/+/, '')}`;
-    const signal = o.signal ? { signal: o.signal } : {};
-    return this.json<Json>(url, method === 'GET' ? signal : { method, body: JSON.stringify({ body, by }), ...signal });
-  }
   /**
    * One of a feature's typed routes (0417 §8), as its definition says: its path's params filled in, its query in the
    * URL, its body as JSON or bytes, who asks in a header; its reply as JSON, or the response itself for bytes. Fails
@@ -325,10 +319,6 @@ export class HostApi {
     if (isBytes(def.reply)) return res;
     if (!def.reply) return undefined;
     return res.json();
-  }
-  /** A feature's route, as it comes (a file: FeatureClientContext.fetch, 0298). */
-  featureFetch(id: string, path: string, o: { signal?: AbortSignal } = {}) {
-    return this.req(`/api/features/${encodeURIComponent(id)}/${path.replace(/^\/+/, '')}`, o.signal ? { signal: o.signal } : {});
   }
   clearRuns(path: string, chunk?: ChunkRef) { return this.json('/api/runs/clear', { method: 'POST', body: JSON.stringify({ path, chunk }) }); }
 }

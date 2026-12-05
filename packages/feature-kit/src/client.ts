@@ -573,17 +573,6 @@ export interface FeatureClientContext {
    * @since 4.23
    */
   route<D extends RouteDef>(def: D, ...input: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>>;
-  /**
-   * Its own routes on the host (/api/features/<id>/<path>); stopped by `signal`. Rejects with the host's message.
-   * @deprecated for `route`, until step 2 of 0417 has moved every route.
-   */
-  request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json, o?: { signal?: AbortSignal }): Promise<Json>;
-  /**
-   * A GET of its own routes as it comes (0298): for a file, its type, its length and its body to read as it arrives
-   * (`Response`); stopped by `signal`. Rejects with the host's message where the route fails.
-   * @deprecated for `route` with a reply of BYTES, until step 2 of 0417 has moved every route.
-   */
-  fetch(path: string, o?: { signal?: AbortSignal }): Promise<Response>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */
   saveSettings(settings: FeatureSettings): Promise<void>;
   /**

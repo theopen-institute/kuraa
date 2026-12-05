@@ -54,7 +54,7 @@ describe('a feature’s context across workspaces', () => {
     t.ctx.you.onChanged(() => undefined);
     const stopTools = t.ctx.host.tools.onChanged(() => undefined);
     // Everything else is the context's own.
-    expect(t.ctx.request).toBe(ctx.request);
+    expect(t.ctx.route).toBe(ctx.route);
     expect([...live].sort()).toEqual(['alone', 'contributions', 'files', 'message', 'tools', 'you']);
     // One the feature stopped itself is not stopped again.
     stopTools();

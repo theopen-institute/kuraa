@@ -9,7 +9,8 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { FeatureRequest, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
+import type { Method } from '@kuraa/feature-kit';
+import type { HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa/kernel';
 import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa/run-kit';
@@ -114,7 +115,7 @@ class PersonParts {
   }
 
   /** A running part's route; undefined where there is none of that feature, method and path. */
-  route(id: string, method: FeatureRequest['method'], path: string): FoundRoute | undefined {
+  route(id: string, method: Method, path: string): FoundRoute | undefined {
     return findRoute(this.running.get(id)?.part.routes, method, path);
   }
 
@@ -191,7 +192,7 @@ export async function joinPersonParts(host: Host): Promise<() => Promise<void>> 
 }
 
 /** A person part's route, for a host that keeps its person's things; undefined where none answers it. */
-export function personRoute(host: Host, id: string, method: FeatureRequest['method'], path: string): FoundRoute | undefined {
+export function personRoute(host: Host, id: string, method: Method, path: string): FoundRoute | undefined {
   const folder = personFolderOf(host);
   return folder === null ? undefined : people.get(folder)?.route(id, method, path);
 }

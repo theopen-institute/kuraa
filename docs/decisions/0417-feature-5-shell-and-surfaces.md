@@ -12,9 +12,10 @@ merged (c0d59532). Step 1d (`every` and `serial` on the base context, kept by th
 devices' loops and eight private queues moved onto them) merged (eca73fb8), and finishes step 1. Step 2a (typed
 routes: the contract, the host's serving, `ctx.route`, feature 4.23; the example moved) merged (34472027).
 Step 3b (the shell's frame and `shell.surfaces` 1.0, feature 4.24; the sidebar, quick open and find's
-bar moved onto it) merged with this. Step 2's other merges move the features' routes, a few features each, and its last takes away feature 4's frame.
-
-Step 6 (`may`, checked) built on worktree-may-checked, ahead of steps 4 and 5, as it stands apart from them.
+bar moved onto it) merged (e30c2dc4). Step 6 (`may`, checked), built ahead of steps 4 and 5 as it stands apart from
+them, merged (13e3f5b4). Step 2b (every feature's routes typed, and their pages' calls) merged (1a24598f). Step 2c
+(feature 4's frame gone: `FeatureRoute`, `request`, `fetch`; the template's route typed) merged with this, and
+finishes step 2.
 
 Step 6, as built, reads §9 so:
 
@@ -33,6 +34,31 @@ Step 6, as built, reads §9 so:
   platform's `notify` is a point the manifest names already.
 - **What a test's feature does is in its manifest too**: the example's (`workspace.delete` for clearing a companion,
   `notify` for its page) and any a test defines (`manifestOf(id, { may })`).
+
+Steps 2b and 2c, as built, read §8 so:
+
+- **Every route is typed**, in a `routes.ts` of each feature's own, and each page asks with `ctx.route`: compile,
+  templates, sets, subdocuments, cover, library, import, inspector, devices, read-aloud, links, search, coding,
+  comments, annotations, words, details and corkboard. Their hand checks became schemas. Where people read the
+  words (search's query, the devices' refusals), the check stays in the handler, with `routeError` and the old words,
+  as a schema's are wrapped in the contract's own ("The body is not as the route says …").
+- **A file is a reply of BYTES** (cover's image, the library's attachments, import's upload as a body of bytes with its
+  place in the query). The devices' `document` is one route that answers a PDF, an EPUB or a notebook's pages as
+  JSON bytes, as only the device knows which; that JSON is not checked by a schema. Read aloud's `say` stays JSON, as
+  its audio comes with its rate and word marks, one shape with the system's voices.
+- **A reply's schema keeps only what it names**: a field left out of it is not sent (the devices' captures lost
+  `version` until it was named). Each schema names every field of its interface.
+- **Plain errors are the feature's failure** (500, `failed`). A feature whose errors are written for people says so in
+  its handlers (`routeError`), or maps them in one place, as the devices' `served()` does (to `unprocessable`, as
+  their routes answered before).
+- **No details beside the message**: cover's "needs a key" is `conflict`, which its page reads; a bad gateway is
+  `unavailable`. A field for a reason a page acts on, and more codes, wait for a feature that needs them.
+- **Feature 4's frame is gone** (2c): `FeatureRoute`, `FeatureRequest`, `FeatureResponse` and `FeatureFile` from the
+  kit, `request` and `fetch` from the page's context, and the dispatcher's second way. A part's route is a typed one
+  (`PartRoute`). `request` and `fetch` leave a minor of `kuraa.feature`, against 0403's rule: nothing outside Kuraa
+  used them, the owner's rule puts compatibility low, and `kuraa.feature` leaves the table at step 4.
+- **The template's route is typed** (`src/routes.ts`, zod a dependency of the template); its page half, the rest of
+  the template and its README are step 7's.
 
 Step 2a, as built, reads §8 so:
 

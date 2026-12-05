@@ -8,11 +8,20 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineHost, type WorkspaceContext, type Json } from '@kuraa/feature-kit/host';
+import { z } from 'zod';
+import { BYTES, defineRoute, ASKED_BY } from '@kuraa/feature-kit';
+import { defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
+
+const GREET = defineRoute({ method: 'GET', path: 'greet', query: z.object({ name: z.string().default('') }), reply: z.string().nullable() });
+const CITE = defineRoute({ method: 'POST', path: 'cite', body: z.object({ path: z.string(), line: z.string() }), reply: z.object({ changed: z.boolean() }) });
+const PICTURE = defineRoute({ method: 'GET', path: 'picture', reply: BYTES });
+const STREAM = defineRoute({ method: 'GET', path: 'stream', reply: BYTES });
+const ODD_TYPE = defineRoute({ method: 'GET', path: 'odd-type', reply: BYTES });
+const WHICH = defineRoute({ method: 'GET', path: 'which', reply: z.object({ part: z.string() }) });
 
 /** A greeting service, as a feature provides one. */
 interface Greeter {
@@ -34,31 +43,17 @@ const user = defineHost({
     ctxOf.caller = ctx;
     return {
       routes: [
-        { method: 'GET', path: 'greet', handle: (r) => ({ body: ctx.service<Greeter>('greeter.hello')?.greet(r.query.get('name') ?? '') ?? null }) },
-        {
-          method: 'POST',
-          path: 'cite',
-          handle: async (r) => {
-            const b = r.body as { path: string; line: string };
-            const changed = await ctx.edit(b.path, (text) => `${text ?? '[]\n'}${b.line}\n`, { message: `Add to ${b.path}`, by: r.person });
-            return { body: { changed } as Json };
-          },
-        },
-        { method: 'GET', path: 'picture', handle: () => ({ file: { data: new TextEncoder().encode('<svg onload="alert(1)"/>'), type: 'image/svg+xml', name: 'p\u0000ic/ture.svg', size: 24 } }) },
-        {
-          method: 'GET',
-          path: 'stream',
-          handle: () => ({
-            file: {
-              type: 'text/plain',
-              data: (async function* () {
-                yield new TextEncoder().encode('one ');
-                yield new TextEncoder().encode('two');
-              })(),
-            },
-          }),
-        },
-        { method: 'GET', path: 'odd-type', handle: () => ({ file: { data: new Uint8Array([1, 2]), type: 'text/html\r\nx-evil: 1' } }) },
+        route(GREET, ({ query }) => ctx.service<Greeter>('greeter.hello')?.greet(query.name) ?? null),
+        route(CITE, async ({ body: b, person }) => ({ changed: await ctx.edit(b.path, (text) => `${text ?? '[]\n'}${b.line}\n`, { message: `Add to ${b.path}`, by: person }) })),
+        route(PICTURE, () => ({ data: new TextEncoder().encode('<svg onload="alert(1)"/>'), type: 'image/svg+xml', name: 'p\u0000ic/ture.svg', size: 24 })),
+        route(STREAM, () => ({
+          type: 'text/plain',
+          data: (async function* () {
+            yield new TextEncoder().encode('one ');
+            yield new TextEncoder().encode('two');
+          })(),
+        })),
+        route(ODD_TYPE, () => ({ data: new Uint8Array([1, 2]), type: 'text/html\r\nx-evil: 1' })),
       ],
     };
   },
@@ -77,7 +72,10 @@ describe('services, edits and files, for features (0196, step 10)', () => {
   let logged: string[];
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   const api = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
-  const feature = (path: string, body?: unknown) => api(`/api/features/caller/${path}`, body === undefined ? {} : { method: 'POST', body: JSON.stringify({ body, by: ADA }) });
+  const feature = (path: string, body?: unknown) =>
+    body === undefined
+      ? api(`/api/features/caller/${path}`)
+      : fetch(`${running.url}/api/features/caller/${path}`, { method: 'POST', body: JSON.stringify(body), headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', [ASKED_BY]: encodeURIComponent(JSON.stringify(ADA)) } });
 
   beforeEach(async () => {
     ctxOf = {};
@@ -188,7 +186,7 @@ describe('a feature’s part for the person (0298, step 1)', () => {
         const devices = ctx.service<{ workspace(): Promise<string | null> }>('devices');
         void devices?.workspace().catch((e: Error) => (workspaceMember = e.message));
         return {
-          routes: [{ method: 'GET', path: 'which', handle: () => ({ body: { part: n } }) }],
+          routes: [route(WHICH, () => ({ part: n }))],
           close: () => void closed++,
         };
       },

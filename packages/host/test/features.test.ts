@@ -11,10 +11,17 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa/session/testing';
-import { contribute, contributeOpened, defineHost, extensionPoint, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
+import { z } from 'zod';
+import { contribute, contributeOpened, defineHost, extensionPoint, route, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa/feature-example';
 import { MARK_NOTES } from '@kuraa/feature-example/contract';
-import { ASKED_BY } from '@kuraa/feature-kit';
+import { ASKED_BY, defineRoute } from '@kuraa/feature-kit';
+
+const HELLO = defineRoute({ method: 'GET', path: 'hello', query: z.object({ who: z.string() }), reply: z.object({ hello: z.string() }) });
+const MOVE = defineRoute({ method: 'POST', path: 'move', body: z.object({ from: z.string(), to: z.string() }), reply: z.object({ moved: z.boolean() }) });
+const SHAPES_NOW = defineRoute({ method: 'GET', path: 'shapes', reply: z.object({ shapes: z.array(z.string()) }) });
+const COUNTS = defineRoute({ method: 'GET', path: 'counts', reply: z.object({ counts: z.array(z.string()) }) });
+const PING = defineRoute({ method: 'GET', path: 'ping', reply: z.string() });
 import { searchFeature } from '@kuraa/search';
 import { startHost, type RunningHost } from '../src/index.js';
 import { checkFeatures, keptInWorkspace } from '../src/features.js';
@@ -95,16 +102,11 @@ function spyFeature(seen: { event: string; payload: unknown }[]): HostFeature {
       ctx.onSettings((settings) => void seen.push({ event: 'settings', payload: { settings } }));
       return {
         routes: [
-          { method: 'GET', path: 'hello', handle: ({ query }) => ({ body: { hello: query.get('who') } }) },
-          {
-            method: 'POST',
-            path: 'move',
-            handle: async ({ body }) => {
-              const { from, to } = body as { from: string; to: string };
-              await ctx.move(from, to);
-              return { body: { moved: true } };
-            },
-          },
+          route(HELLO, ({ query }) => ({ hello: query.who })),
+          route(MOVE, async ({ body: { from, to } }) => {
+            await ctx.move(from, to);
+            return { moved: true };
+          }),
         ],
       };
     },
@@ -207,7 +209,7 @@ describe('features', () => {
     const cloud = defineHost({
       id: 'acme.cloud',
       workspace: (ctx) => ({
-        routes: [{ method: 'GET', path: 'shapes', handle: () => ({ body: { shapes: ctx.contributions(SHAPES).map((c) => `${c.from}:${c.value.shape}`) } }) }],
+        routes: [route(SHAPES_NOW, () => ({ shapes: ctx.contributions(SHAPES).map((c) => `${c.from}:${c.value.shape}`) }))],
       }),
     });
     const stars = defineHost({ id: 'other-co.stars', contributes: [contribute(SHAPES, { shape: 'star' })] });
@@ -226,7 +228,7 @@ describe('features', () => {
     const lister = defineHost({
       id: 'lister',
       workspace: (ctx) => ({
-        routes: [{ method: 'GET', path: 'counts', handle: async () => ({ body: { counts: await Promise.all(ctx.contributions(LISTS).map(async (c) => `${c.from}:${await c.value.files()}`)) } }) }],
+        routes: [route(COUNTS, async () => ({ counts: await Promise.all(ctx.contributions(LISTS).map(async (c) => `${c.from}:${await c.value.files()}`)) }))],
       }),
     });
     const contexts: unknown[] = [];
@@ -270,7 +272,7 @@ describe('features', () => {
       contributes: [contribute(POINT, { hello: 'from needy' })],
       workspace() {
         opened.push('needy');
-        return { routes: [{ method: 'GET', path: 'ping', handle: () => ({ body: 'pong' }) }] };
+        return { routes: [route(PING, () => 'pong')] };
       },
     });
     await running.close();
@@ -517,7 +519,7 @@ describe('features', () => {
 
   it('moves a file it keeps to another it keeps, in one commit, and nothing else', async () => {
     await turn('spy', true);
-    const move = (from: string, to: string) => api('/api/features/spy/move', { method: 'POST', body: JSON.stringify({ body: { from, to }, by: ALICE }) }).then((r) => r.status);
+    const move = (from: string, to: string) => api('/api/features/spy/move', { method: 'POST', body: JSON.stringify({ from, to }), headers: { [ASKED_BY]: encodeURIComponent(JSON.stringify(ALICE)) } }).then((r) => r.status);
     expect(await move('spy.json', '.kuraa/spy.json')).toBe(404);
     writeFileSync(join(dir, 'spy.json'), '{"kept": true}\n');
     git(dir, 'add', '-A');

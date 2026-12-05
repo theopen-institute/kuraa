@@ -99,9 +99,10 @@ await build({
 });
 await buildHostShared(dir);
 // libgit2 (0248), each platform's from the release sources.json pins, in native/ with the other addons, and its
-// thread's module beside the bundle (0266): the host's git wherever it carries it (0283), the git program beside it.
-const gitNative = await carryGitNative(dir, PLATFORMS, (m) => process.stdout.write(`server: ${m}\n`));
-if (gitNative.length) await bundleGitWorker(dir);
+// thread's module beside the bundle (0266): the host's only git (0346), the git program beside it where a server has
+// one. No server is built without it (carryGitNative refuses, saying why: 0408).
+await carryGitNative(dir, PLATFORMS, (m) => process.stdout.write(`server: ${m}\n`));
+await bundleGitWorker(dir);
 writeHostEntry(dir, 'kuraa-host.mjs', 'kuraa-host-main.mjs');
 for (const pkg of NATIVE) {
   for (const p of PLATFORMS) {

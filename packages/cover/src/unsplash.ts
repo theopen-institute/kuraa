@@ -101,6 +101,20 @@ export async function search(key: string, query: string, page: number, f: Fetch 
   return { photos, pages: typeof body.total_pages === 'number' ? body.total_pages : 1 };
 }
 
+/** What a cover by chance is looked for as (0419): wide, quiet subjects that suit a band over a title. */
+export const RANDOM_SUBJECTS = ['landscape', 'mountains', 'ocean', 'forest', 'sky', 'desert', 'lake', 'flowers', 'texture', 'abstract', 'architecture', 'paper'];
+
+/** A photo by chance (0419), of one of the subjects above, wide; `chance` says which subject. */
+export async function random(key: string, f: Fetch = fetch, chance: () => number = Math.random): Promise<Photo> {
+  const url = new URL(`${API}/photos/random`);
+  url.searchParams.set('query', RANDOM_SUBJECTS[Math.floor(chance() * RANDOM_SUBJECTS.length)] ?? 'landscape');
+  url.searchParams.set('orientation', 'landscape');
+  url.searchParams.set('content_filter', 'high');
+  const photo = photoOf((await ask(key, url.toString(), f)) as RawPhoto);
+  if (!photo) throw new UnsplashError('Unsplash gave a photo without what it is shown with.');
+  return photo;
+}
+
 /** Tell Unsplash a photo was chosen (its guidelines: a download), by the address it gave for that; only one of Unsplash's own. */
 export async function used(key: string, downloadLocation: string, f: Fetch = fetch): Promise<void> {
   let u: URL;

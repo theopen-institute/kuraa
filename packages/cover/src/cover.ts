@@ -12,6 +12,9 @@ export const COVER_BY_LINK = 'cover-by-link';
 /** Every field of a cover, taken away together. */
 export const NO_COVER = { [COVER]: null, [COVER_POSITION]: null, [COVER_BY]: null, [COVER_BY_LINK]: null } as const;
 
+/** A picture in the workspace a cover can be, by its name. */
+export const IMAGE = /\.(png|jpe?g|gif|webp|avif)$/i;
+
 /** The only host a cover is fetched from (0414): Unsplash's images. */
 export const UNSPLASH_IMAGES = 'images.unsplash.com';
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { coverOf, positionOf, withReferral } from '../src/cover.js';
-import { check, search, used, UnsplashError } from '../src/unsplash.js';
+import { check, random, RANDOM_SUBJECTS, search, used, UnsplashError } from '../src/unsplash.js';
+import { randomCover } from '../src/random.js';
 
 describe('a cover as its header keeps it (0414)', () => {
   it('reads a picture beside the document as a workspace path', () => {
@@ -89,5 +90,54 @@ describe('Unsplash, with the person’s key (0414)', () => {
     expect(asked[0]!.url).toBe(RAW.links.download_location);
     await expect(used('k', 'https://example.org/collect', f)).rejects.toBeInstanceOf(UnsplashError);
     expect(asked).toHaveLength(1);
+  });
+
+  it('finds a wide photo by chance, of a subject that suits a band', async () => {
+    const { f, asked } = unsplash(200, RAW);
+    const p = await random('k', f, () => 0);
+    const url = new URL(asked[0]!.url);
+    expect(url.pathname).toBe('/photos/random');
+    expect(url.searchParams.get('query')).toBe(RANDOM_SUBJECTS[0]);
+    expect(url.searchParams.get('orientation')).toBe('landscape');
+    expect(p.by).toBe('Ada');
+    await expect(random('k', unsplash(200, { id: 'no-urls' }).f)).rejects.toBeInstanceOf(UnsplashError);
+  });
+});
+
+describe('a cover by chance (0419)', () => {
+  /** A band's context: the person part answering `random` as given, the workspace's files. */
+  function band(random: unknown, files: string[]) {
+    const asked: { method: string; path: string; body?: unknown }[] = [];
+    return {
+      asked,
+      ctx: {
+        path: () => 'notes/trip.md',
+        files: () => files.map((path) => ({ path })),
+        request: async (method: string, path: string, body?: unknown) => {
+          asked.push({ method, path, body });
+          if (path === 'unsplash/random') {
+            if (random instanceof Error) throw random;
+            return random;
+          }
+          return { ok: true };
+        },
+      } as unknown as Parameters<typeof randomCover>[0],
+    };
+  }
+  const photo = { image: 'https://images.unsplash.com/photo-abc?w=2400', by: 'Ada', byLink: 'https://unsplash.com/@ada', downloadLocation: RAW.links.download_location };
+
+  it('is a photo from Unsplash where it answers, told to Unsplash as used', async () => {
+    const { ctx, asked } = band(photo, ['art/sea.jpg']);
+    expect(await randomCover(ctx)).toEqual({ cover: photo.image, 'cover-position': null, 'cover-by': 'Ada', 'cover-by-link': photo.byLink });
+    expect(asked).toContainEqual({ method: 'POST', path: 'unsplash/used', body: { downloadLocation: photo.downloadLocation } });
+  });
+
+  it('is one of the workspace’s pictures without a key, relative to the document', async () => {
+    const { ctx } = band(Object.assign(new Error('needs a key'), { status: 409 }), ['notes/a.md', 'art/sea.jpg', 'art/sky.PNG']);
+    expect(await randomCover(ctx, () => 0.99)).toEqual({ cover: '../art/sky.PNG', 'cover-position': null, 'cover-by': null, 'cover-by-link': null });
+  });
+
+  it('is none where there is nothing to take one from', async () => {
+    expect(await randomCover(band(new Error('offline'), ['notes/a.md']).ctx)).toBeNull();
   });
 });

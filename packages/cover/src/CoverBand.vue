@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // A document's header art (0414), across the top of its page: its picture, cropped to the band where its header says
 // (`cover-position`); over it, while the pointer is on it, Change, Reposition (dragged up or down, then saved) and
-// Remove; a photo from Unsplash credited at its foot. While it has none, Add cover is offered above the title.
+// Remove; a photo from Unsplash credited at its foot. While it has none, Add cover is offered above the title: it sets
+// a cover by chance (0419), or opens the picker where there is nothing to take one from.
 // Where the document may not be changed, it is shown and nothing is offered.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { OverTitleContext } from '@kuraa/feature-kit/client';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, coverOf, NO_COVER, positionOf, UNSPLASH_PAGE, type CoverSource } from './cover.js';
+import { randomCover } from './random.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: OverTitleContext; openPicker: () => void }>();
@@ -26,7 +28,26 @@ function read() {
   const was = fields.value;
   if (JSON.stringify(was) !== JSON.stringify(next)) fields.value = next;
   readOnly.value = props.ctx.readOnly();
-  props.ctx.offer(!fields.value.source && !readOnly.value ? { label: S.add, run: () => props.openPicker() } : null);
+  offer();
+}
+
+/** Add cover while there is none: a cover by chance, then Change for one chosen. */
+const adding = ref(false);
+function offer() {
+  props.ctx.offer(fields.value.source || readOnly.value ? null : { label: adding.value ? S.adding : S.add, run: () => void addByChance() });
+}
+async function addByChance() {
+  if (adding.value) return;
+  adding.value = true;
+  offer();
+  try {
+    const cover = await randomCover(props.ctx);
+    if (!cover) props.openPicker();
+    else if (!props.ctx.readOnly()) props.ctx.header()?.set(cover);
+  } finally {
+    adding.value = false;
+    offer();
+  }
 }
 let stop = () => {};
 onMounted(() => {

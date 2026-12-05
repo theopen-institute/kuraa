@@ -2,8 +2,9 @@
 // Over a document's title: the band across the top of the page (0414), each feature's part of it (its header art),
 // one above another in the order components are listed, hidden while every part is empty; and the row just above
 // the title (0413), in the element the format's editor puts there (EditorContext.overTitle): the document's icon, and
-// while the pointer is over the title's area, Add icon and what features offer there (Add cover). Where the document
-// may not be changed, the icon is shown and nothing is offered.
+// while the pointer is over the title's area, Add icon and what features offer there (Add cover). Add icon sets an icon
+// by chance (0419), and the icon, clicked, opens the picker for one chosen. Where the document may not be changed,
+// the icon is shown and nothing is offered.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import type { OverTitle, OverTitleContext } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
@@ -13,6 +14,7 @@ import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
 import type { ActiveFeature } from './features.js';
 import FeatureMount from './FeatureMount.vue';
 import IconPicker from './IconPicker.vue';
+import { randomIcon } from './randomIcon.js';
 import { S } from './strings.js';
 
 const props = defineProps<{
@@ -117,7 +119,7 @@ const parts = computed(() => props.features.flatMap((active) => (active.feature.
       <span v-else data-testid="doc-icon"><DocIcon :icon="icon" /></span>
     </div>
     <div v-if="!readOnly" class="over-title-actions">
-      <button v-if="!icon" type="button" data-testid="add-icon" @click="picking = true">{{ S.overTitle.addIcon }}</button>
+      <button v-if="!icon" type="button" data-testid="add-icon" @click="choose(randomIcon())">{{ S.overTitle.addIcon }}</button>
       <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" @click="o.run($event.currentTarget as HTMLElement)">{{ o.label }}</button>
     </div>
   </Teleport>

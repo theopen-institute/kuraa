@@ -10,7 +10,10 @@ Every release goes out from its candidate branch, `candidate/v0.2.0`
 ([0228](../decisions/0228-against-a-main-that-moves.md),
 [0272](../decisions/0272-every-release-from-its-candidate.md)). `pnpm release --candidate 0.2.0` makes
 it at `main`'s tip here (`--at` names another commit of `main`), in a worktree of its own
-(`.claude/worktrees/candidate-v0.2.0`), and pushes it: **Check**, **Tauri** and **Browsers** run on it, in
+(`.claude/worktrees/candidate-v0.2.0`), and pushes it. It first pushes `main` itself, as it is here, so that GitHub
+has it: the Release workflow runs as `main` on GitHub has it
+([0416](../decisions/0416-a-release-starts-by-pushing-main.md)). Only forward: if GitHub's `main` has commits this
+one lacks, it stops. **Check**, **Tauri** and **Browsers** run on the candidate, in
 runs that pushes to `main` do not cancel. If something fails, commit the fix there and push it
 ([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
 pushed until its fix is; one that passed all three already needs no candidate.

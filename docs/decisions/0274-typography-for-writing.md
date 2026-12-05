@@ -207,7 +207,8 @@ merged; what the steps after built on it (the measure, the figures, the hanging)
   the like, by `Intl.Locale`'s text info where the engine has it, else a list), `auto` where the language is unknown.
   Each paragraph, heading, list item, term and table cell is `dir="auto"`, and the title too, so a paragraph in Hebrew
   runs right to left beside one in English, either way round; code blocks are `ltr`, as code is.
-- **Lines evened**: `text-wrap: pretty` for paragraphs and list items, `balance` for headings; and a space's width
+- **Lines evened** (*withdrawn by [0420](0420-lines-broken-simply.md): words moved back up while one typed; lines are
+  broken one at a time*): `text-wrap: pretty` for paragraphs and list items, `balance` for headings; and a space's width
   between Chinese or Japanese and Latin letters or digits (`text-autospace`), drawn, not typed. Each where the
   engine has it, the text as before where it has not.
 

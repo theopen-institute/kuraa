@@ -118,6 +118,9 @@ The credentials step, as built, reads §4's `credentials` and `credential(name)`
   `images.unsplash.com` is its manifest's host; both parts ask Unsplash through `ctx.fetch`. The routes that kept and
   forgot the key are gone, and the picker sends the person to Settings, asking again as their credentials change. A key
   kept in the old file is let go of, with a line in the log, and entered again (merit over compatibility).
+- **The fakes have them too**: `fakeHostContext` and `fakePersonContext` give the credentials the test gives
+  (`setCredential` tells the part), and a `fetch` that refuses as the host's does and lets the rest through to the
+  network the test answers with, each request recorded (`fetched`).
 - **No other feature reaches the network itself**: the Library, the Devices and read aloud's cloud voices reach it
   through run components, whose network is theirs until 0418 §9; links, publishing and import reach none.
 

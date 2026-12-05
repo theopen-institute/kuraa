@@ -2,8 +2,8 @@
 // budget and the clock the test's. Its part is made from it as the host makes one (`feature.workspace(ctx)`), and
 // asked by its routes with `callRoute`. What the host checks beyond `may` (which files are a feature's own, who may
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
-import { documentOf, ownFile, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa/feature-kit';
-import type { BaseContext, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa/feature-kit/host';
+import { documentOf, hostListed, ownFile, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa/feature-kit';
+import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa/feature-kit/host';
 import { KEPT_NAME } from '@kuraa/feature-kit/host';
 import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal } from './base.js';
 
@@ -22,6 +22,14 @@ export interface FakeBaseOptions {
   services?: { [name: string]: object | null };
   /** What it keeps, by name, as text. */
   kept?: { [name: string]: string };
+  /** The feature it is for: its credentials' names and hosts are read from it. */
+  feature?: HostFeature;
+  /** Its credentials as the person entered them, by name (none where unsaid). */
+  credentials?: { [name: string]: GivenCredential | null };
+  /** The hosts its manifest declares (`hosts`), beside its credentials'. */
+  hosts?: readonly string[];
+  /** The network, as the test answers it: each request `fetch` lets through (none given: refused, as offline). */
+  network?(url: URL, init?: RequestInit): Response | Promise<Response>;
 }
 
 /** What a test reads of, and does to, a fake base context. */
@@ -34,6 +42,10 @@ export interface FakeBase {
   readonly told: { message: Json; path: string | null }[];
   /** What it keeps, by name, as text. */
   readonly keptFiles: Map<string, string>;
+  /** The requests `fetch` let through to the test's network, in order. */
+  readonly fetched: { url: string; init?: RequestInit }[];
+  /** A credential entered, changed or (null) removed, as the person does in Settings: the part told. */
+  setCredential(name: string, value: GivenCredential | null): void;
   /** The budget changed: the part told. */
   setBudget(budget: Budget): void;
   /** The device said its memory is short. */
@@ -74,8 +86,19 @@ function fakeBase(o: FakeBaseOptions) {
   const check = (entry: string, doing: string) => {
     if (!may.includes(entry)) throw refusal(id, entry, doing);
   };
+  // Its credentials and the network (0417's credentials step), checked as the host checks them.
+  const declared = new Set((o.feature?.credentials ?? []).map((c) => c.name));
+  const credentials = new Map(Object.entries(o.credentials ?? {}));
+  const credentialsTold = listeners<[]>();
+  const hosts = [...(o.hosts ?? []), ...(o.feature?.credentials ?? []).flatMap((c) => c.hosts ?? [])];
+  const fetched: { url: string; init?: RequestInit }[] = [];
   const fake = {
     logs,
+    fetched,
+    setCredential(name: string, value: GivenCredential | null) {
+      credentials.set(name, value);
+      credentialsTold.tell();
+    },
     notices: [] as Notice[],
     told: [] as { message: Json; path: string | null }[],
     keptFiles,
@@ -107,6 +130,21 @@ function fakeBase(o: FakeBaseOptions) {
     },
     every: clock.every,
     serial: clock.serial,
+    credential: async (name) => {
+      if (o.feature && !declared.has(name)) throw new Error(`The feature ${id} asks for a credential "${name}" it does not declare (credentials: [{ name: "${name}", … }]).`);
+      return credentials.get(name) ?? null;
+    },
+    onCredentialsChange: credentialsTold.add,
+    fetch: async (input, init) => {
+      check('network', 'reaches the network');
+      const url = new URL(String(input));
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error(`The feature ${id} reaches ${url.protocol}//${url.host}: only https is reached (http only on this computer).`);
+      if (!hostListed(url.host, hosts)) throw new Error(`The feature ${id} reaches ${url.host}, which its manifest does not declare ("hosts": ["${url.host}"]).`);
+      if (!o.network) throw new Error(`${url.host} could not be reached: the test gives no network`);
+      fetched.push({ url: url.toString(), ...(init ? { init } : {}) });
+      return o.network(url, init);
+    },
   };
   return { base, fake, check, id };
 }

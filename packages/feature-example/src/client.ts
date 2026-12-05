@@ -1,15 +1,45 @@
-// The example feature's client half (./index has its host half): marks shown in
-// the document and its margin, Mark beside a selection, a panel listing them,
-// an item in the document's menu and in a file's, its settings for the
-// workspace, and a line on the shortcuts sheet. Drawn with the DOM alone: a
-// feature does not depend on the client's framework.
+// The example feature's page part (./index has its host half; 0417 §3): marks shown in the document and its margin,
+// Mark beside a selection (`editor.plugins`), a surface beside the document listing them (`shell.surfaces`), an item in
+// the document's menu and in a file's, and a line on the shortcuts sheet (`shell.menus`), its settings for the workspace
+// (`shell.settings`), a navigation view (`sidebar.views`) and a navigation surface of its own that is not the
+// workspace's navigation (a bar of the views). Drawn with the DOM alone: a feature does not depend on the client's
+// framework.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { defineClientFeature, type FeatureEditorContext, type FeatureState, type Json } from '@kuraa/feature-kit/client';
+import { contribute, definePage, extensionPoint, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type FeatureMenuEntry, type FeatureState, type FileIcon, type Json, type NavigationFile, type OpenIn, type PageContext } from '@kuraa/feature-kit/client';
 import { SUFFIX, findQuote, readMarks } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
 import type { RoomMark } from './index.js';
+
+// The editor's point and the sidebar's, declared here by their ids and versions, as their contracts declare them
+// (`@kuraa/editor/contract`, `@kuraa/sidebar/contract`): points are compared by id and version, and a component built
+// outside Kuraa has only the published kits until those contracts are published too (0417 step 7). Each with what of
+// its contract this example uses.
+
+/** An open document, as `editor.plugins` 1.0 gives it (what of it is used here). */
+interface EditorDocument {
+  type: { serialize(doc: Node): string };
+  state: FeatureState | null;
+  companions(suffix: string): Promise<{ person: string; text: string }[]>;
+  sourceMap(doc: Node): { toDoc(pos: number, assoc?: number): number };
+  redraw(): void;
+}
+const EDITOR_PLUGINS = extensionPoint<{ open(document: EditorDocument): ReturnType<typeof editor> }>('editor.plugins', 1);
+
+/** Navigation, as `sidebar.views` 1.0 gives a view (what of it is used here). */
+interface ViewNavigation {
+  files(): NavigationFile[];
+  open(path: string, o?: { in?: OpenIn }): void;
+  onChange(fn: () => void): () => void;
+}
+const SIDEBAR_VIEWS = extensionPoint<{
+  id: string;
+  label: string;
+  icon?: FileIcon;
+  mount(element: HTMLElement, navigation: ViewNavigation): () => void;
+  newItems?(navigation: ViewNavigation): FeatureMenuEntry[];
+}>('sidebar.views', 1);
 
 /** A mark as shown: where it is in the document now, and whose. */
 interface Shown {
@@ -46,9 +76,9 @@ function liveMarks(state: FeatureState): Shown[] {
 }
 
 /** Marks from people's files (those with no device in the room, or a past version's), found in a document by their quotes. */
-function fromFiles(files: { person: string; text: string }[], doc: Node, ctx: FeatureEditorContext): Shown[] {
-  const text = ctx.type.serialize(doc);
-  const map = ctx.sourceMap(doc);
+function fromFiles(files: { person: string; text: string }[], doc: Node, document: EditorDocument): Shown[] {
+  const text = document.type.serialize(doc);
+  const map = document.sourceMap(doc);
   const out: Shown[] = [];
   for (const f of files) {
     for (const m of readMarks(f.text)) {
@@ -75,27 +105,28 @@ function select(view: EditorView, m: Shown) {
 }
 
 /** The marks shown in an open document: live ones, and those from files, found again as the document changes. */
-function marksOf(ctx: FeatureEditorContext) {
+function marksOf(document: EditorDocument) {
   let files: { person: string; text: string }[] = [];
   let found: { doc: Node | null; marks: Shown[] } = { doc: null, marks: [] };
   return {
     /** Read the files again (people come and go from the room). */
     async load() {
-      files = await ctx.companions(SUFFIX);
+      files = await document.companions(SUFFIX);
       found = { doc: null, marks: [] };
     },
     all(doc: Node): Shown[] {
-      const state = ctx.state;
+      const state = document.state;
       // People whose maps are in the room are shown live; the rest from their files.
       const live = state ? new Set([state.me, ...Object.keys(state.others())]) : new Set<string>();
-      if (found.doc !== doc) found = { doc, marks: fromFiles(files.filter((f) => !live.has(f.person)), doc, ctx) };
+      if (found.doc !== doc) found = { doc, marks: fromFiles(files.filter((f) => !live.has(f.person)), doc, document) };
       return [...(state ? liveMarks(state) : []), ...found.marks].sort((a, b) => a.from - b.from);
     },
   };
 }
 
-function editor(ctx: FeatureEditorContext) {
-  const marks = marksOf(ctx);
+/** What it does in an open document: given the page's context (who you are, its settings) and the document. */
+function editor(ctx: PageContext, document: EditorDocument) {
+  const marks = marksOf(document);
   const plugin = new Plugin({
     key: markKey,
     props: {
@@ -118,9 +149,9 @@ function editor(ctx: FeatureEditorContext) {
       };
       const reload = () => void marks.load().then(() => {
         refresh();
-        ctx.redraw();
+        document.redraw();
       });
-      const off = ctx.state?.observe(() => {
+      const off = document.state?.observe(() => {
         refresh();
       });
       reload();
@@ -139,10 +170,10 @@ function editor(ctx: FeatureEditorContext) {
     })),
     // Yours to mark, in a document you may change or not: what you mark is yours (0082). A command (0091):
     // its label and keys are the feature's `commands`; what it does in this document, here.
-    selectionActions: () => (ctx.state ? [{ command: 'mark', testid: 'example-mark-selection' }] : []),
+    selectionActions: () => (document.state ? [{ command: 'mark', testid: 'example-mark-selection' }] : []),
     commands: {
       mark: (view: EditorView) => {
-        const state = ctx.state;
+        const state = document.state;
         const { from, to } = view.state.selection;
         const quote = view.state.doc.textBetween(from, to, ' ');
         if (!state || !quote.trim()) return false;
@@ -154,162 +185,171 @@ function editor(ctx: FeatureEditorContext) {
   };
 }
 
-export const marksClient = defineClientFeature({
-  id: 'marks',
-  editor,
-  helpGroup: 'Marks (example)',
-  // Commands (0091): one done in the open document by its editor, with keys the core binds there; one done
-  // anywhere, offered in ＋ by the view below.
-  commands: [
-    { id: 'mark', label: 'Mark', keys: 'Mod-Alt-y', about: 'editor', help: 'Mark the selected text' },
-    { id: 'hello', label: 'Say hello (example)', run: (ctx) => ctx.notify(`Hello from ${ctx.status().label}.`) },
-  ],
-  panels: [{
-    id: 'marks',
-    label: 'Marks',
-    about: 'document',
-    keys: 'Mod-Alt-j',
-    help: 'Show the marks in this document',
-    mount(el, ctx) {
-      const list = document.createElement('ul');
-      list.className = 'example-marks';
-      list.dataset.testid = 'example-marks';
-      el.append(list);
-      const draw = () => {
-        const state = ctx.state();
-        const view = ctx.view();
-        list.replaceChildren();
-        if (!state) {
-          const li = document.createElement('li');
-          li.textContent = 'This document keeps no marks here.';
-          list.append(li);
-          return;
-        }
-        const shown = liveMarks(state);
-        if (!shown.length) {
-          const li = document.createElement('li');
-          li.textContent = 'No marks yet: select some text, then Mark.';
-          list.append(li);
-        }
-        for (const m of shown) {
-          const li = document.createElement('li');
-          li.dataset.testid = 'example-mark-row';
-          const go = document.createElement('button');
-          go.type = 'button';
-          go.textContent = `“${m.quote}”`;
-          go.title = `${m.by}: go to it`;
-          go.onclick = () => view && select(view, m);
-          li.append(go);
-          // Only your own are yours to take away (0082).
-          if (m.mine) {
-            const remove = document.createElement('button');
-            remove.type = 'button';
-            remove.textContent = 'Remove';
-            remove.dataset.testid = 'example-mark-remove';
-            remove.onclick = () => state.update({ remove: [m.id] });
-            li.append(' ', remove);
-          } else li.append(` (${m.by})`);
-          list.append(li);
-        }
-      };
-      draw();
-      const off = ctx.onDocument(draw);
-      return () => off();
-    },
-  }],
-  documentMenu: () => [{ command: 'panel:marks', testid: 'menu-example-marks' }],
-  // A navigation view (0087): the workspace's documents, as a plain list, drawn wherever the layout in use puts views.
-  views: [{
-    id: 'marked',
-    label: 'Documents (example)',
-    // Its icon in the sidebar's strip (0176): a list.
-    icon: { paths: ['M5.5 4h8', 'M5.5 8h8', 'M5.5 12h8', 'M2.5 4h.5', 'M2.5 8h.5', 'M2.5 12h.5'] },
-    mount(el, ctx) {
-      const list = document.createElement('ul');
-      list.dataset.testid = 'example-view';
-      el.append(list);
-      const draw = () => {
-        list.replaceChildren(...ctx.files().filter((f) => f.type && 'title' in f).map((f) => {
-          const li = document.createElement('li');
-          const open = document.createElement('button');
-          open.type = 'button';
-          open.textContent = f.title || f.path;
-          open.dataset.testid = `example-view:${f.path}`;
-          open.onclick = () => ctx.open(f.path);
-          li.append(open);
-          return li;
-        }));
-      };
-      draw();
-      const off = ctx.onChange(draw);
-      return () => {
-        off();
-        el.replaceChildren();
-      };
-    },
-    newItems: () => [{ command: 'hello', testid: 'context:example-hello' }],
-  }],
-  // A layout (0087) that gives no navigation of its own (the core's menu at the upper left stays): a bar of
-  // the views' names, the one chosen drawn below it. Used where this browser names it (kuraa:layout).
-  layout: {
-    id: 'example-bar',
-    label: 'Bar (example)',
-    navigation: false,
-    mount(el, ctx) {
-      const bar = document.createElement('nav');
-      bar.dataset.testid = 'example-layout';
-      const body = document.createElement('div');
-      el.append(bar, body);
-      let chosen: string | null = null;
-      let down: (() => void) | null = null;
-      const draw = () => {
-        const views = ctx.views();
-        const view = views.find((v) => v.key === chosen) ?? views[0];
-        bar.replaceChildren(...views.map((v) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.textContent = v.label;
-          b.dataset.testid = `example-layout-view:${v.key}`;
-          b.onclick = () => {
-            chosen = v.key;
-            draw();
-          };
-          return b;
-        }));
-        if (view && body.dataset.view !== view.key) {
-          down?.();
-          body.replaceChildren();
-          body.dataset.view = view.key;
-          down = view.mount(body);
-        }
-      };
-      draw();
-      const off = ctx.onChange(draw);
-      return () => {
-        off();
-        down?.();
-        el.replaceChildren();
-      };
-    },
-  },
-  // A file's menu (a folder's path ends in /: nothing there).
-  fileMenu: (path, ctx) => (path.endsWith('/') ? [] : [{
-    label: 'Clear your marks…',
-    testid: 'context:example-clear-marks',
-    run: async () => {
-      if (!(await ctx.ui.askConfirm(`Clear your marks in ${path}? Others’ are theirs, and stay.`, 'Clear', true))) return;
-      try {
-        await ctx.route(CLEAR, { body: { path } });
-        ctx.notify(`Your marks in ${path} are cleared.`);
-      } catch (e) {
-        ctx.notify((e as Error).message, 'warn');
-      }
-    },
-  }]),
-  settings: {
-    workspace: {
+// It draws what navigation shows (a view, and a navigation surface): started before the host has said how features stand.
+export const marksClient = definePage('marks', (ctx) => ({
+  contributes: [
+    contribute(EDITOR_PLUGINS, { open: (document) => editor(ctx, document) }),
+    contribute(SHELL_MENUS, {
+      group: 'Marks (example)',
+      // Commands (0091): one done in the open document by its editor, with keys the core binds there; one done
+      // anywhere, offered in ＋ by the view below.
+      commands: [
+        { id: 'mark', label: 'Mark', keys: 'Mod-Alt-y', about: 'editor', help: 'Mark the selected text' },
+        { id: 'hello', label: 'Say hello (example)', run: () => ctx.notify(`Hello from ${ctx.status().label}.`) },
+      ],
+      // The surface's command (its id, the feature's: `marks`).
+      documentMenu: () => [{ command: 'marks', testid: 'menu-example-marks' }],
+      // A file's menu (a folder's path ends in /: nothing there).
+      fileMenu: (path) => (path.endsWith('/') ? [] : [{
+        label: 'Clear your marks…',
+        testid: 'context:example-clear-marks',
+        run: async () => {
+          if (!(await ctx.window.confirm(`Clear your marks in ${path}? Others’ are theirs, and stay.`, 'Clear', true))) return;
+          try {
+            await ctx.route(CLEAR, { body: { path } });
+            ctx.notify(`Your marks in ${path} are cleared.`);
+          } catch (e) {
+            ctx.notify((e as Error).message, 'warn');
+          }
+        },
+      }]),
+    }),
+    // Beside the document, about it: the marks in it.
+    contribute(SHELL_SURFACES, {
+      id: 'marks',
       label: 'Marks',
-      mount(el, ctx) {
+      place: { region: 'beside' },
+      about: 'document',
+      opens: { keys: 'Mod-Alt-j', help: 'Show the marks in this document' },
+      mount(el, surface) {
+        const doc = surface.document!;
+        const list = document.createElement('ul');
+        list.className = 'example-marks';
+        list.dataset.testid = 'example-marks';
+        el.append(list);
+        const draw = () => {
+          const state = doc.state();
+          const view = doc.view();
+          list.replaceChildren();
+          if (!state) {
+            const li = document.createElement('li');
+            li.textContent = 'This document keeps no marks here.';
+            list.append(li);
+            return;
+          }
+          const shown = liveMarks(state);
+          if (!shown.length) {
+            const li = document.createElement('li');
+            li.textContent = 'No marks yet: select some text, then Mark.';
+            list.append(li);
+          }
+          for (const m of shown) {
+            const li = document.createElement('li');
+            li.dataset.testid = 'example-mark-row';
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.textContent = `“${m.quote}”`;
+            go.title = `${m.by}: go to it`;
+            go.onclick = () => view && select(view, m);
+            li.append(go);
+            // Only your own are yours to take away (0082).
+            if (m.mine) {
+              const remove = document.createElement('button');
+              remove.type = 'button';
+              remove.textContent = 'Remove';
+              remove.dataset.testid = 'example-mark-remove';
+              remove.onclick = () => state.update({ remove: [m.id] });
+              li.append(' ', remove);
+            } else li.append(` (${m.by})`);
+            list.append(li);
+          }
+        };
+        draw();
+        const off = doc.onChange(draw);
+        return () => off();
+      },
+    }),
+    // A navigation view (0087): the workspace's documents, as a plain list, drawn wherever the navigation in use puts views.
+    contribute(SIDEBAR_VIEWS, {
+      id: 'marked',
+      label: 'Documents (example)',
+      // Its icon in the sidebar's strip (0176): a list.
+      icon: { paths: ['M5.5 4h8', 'M5.5 8h8', 'M5.5 12h8', 'M2.5 4h.5', 'M2.5 8h.5', 'M2.5 12h.5'] },
+      mount(el, navigation) {
+        const list = document.createElement('ul');
+        list.dataset.testid = 'example-view';
+        el.append(list);
+        const draw = () => {
+          list.replaceChildren(...navigation.files().filter((f) => f.type && 'title' in f).map((f) => {
+            const li = document.createElement('li');
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.textContent = f.title || f.path;
+            open.dataset.testid = `example-view:${f.path}`;
+            open.onclick = () => navigation.open(f.path);
+            li.append(open);
+            return li;
+          }));
+        };
+        draw();
+        const off = navigation.onChange(draw);
+        return () => {
+          off();
+          el.replaceChildren();
+        };
+      },
+      newItems: () => [{ command: 'hello', testid: 'context:example-hello' }],
+    }),
+    // Navigation of its own (0087; 0417 §2: a surface in the navigation region) that is not the workspace's (the core's
+    // menu at the upper left stays): a bar of the views' names, the one chosen drawn below it. Used where this browser
+    // names it (kuraa:layout).
+    contribute(SHELL_SURFACES, {
+      id: 'marks.example-bar',
+      label: 'Bar (example)',
+      place: { region: 'navigation' },
+      navigation: false,
+      mount(el, surface) {
+        const nav = surface.navigation!;
+        const bar = document.createElement('nav');
+        bar.dataset.testid = 'example-layout';
+        const body = document.createElement('div');
+        el.append(bar, body);
+        let chosen: string | null = null;
+        let down: (() => void) | null = null;
+        const draw = () => {
+          const views = nav.views();
+          const view = views.find((v) => v.key === chosen) ?? views[0];
+          bar.replaceChildren(...views.map((v) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = v.label;
+            b.dataset.testid = `example-layout-view:${v.key}`;
+            b.onclick = () => {
+              chosen = v.key;
+              draw();
+            };
+            return b;
+          }));
+          if (view && body.dataset.view !== view.key) {
+            down?.();
+            body.replaceChildren();
+            body.dataset.view = view.key;
+            down = view.mount(body);
+          }
+        };
+        draw();
+        const off = nav.onChange(draw);
+        return () => {
+          off();
+          down?.();
+          el.replaceChildren();
+        };
+      },
+    }),
+    contribute(SHELL_SETTINGS, {
+      place: 'workspace',
+      label: 'Marks',
+      mount(el) {
         const label = document.createElement('label');
         label.textContent = 'Shown in the margin ';
         const input = document.createElement('input');
@@ -322,7 +362,7 @@ export const marksClient = defineClientFeature({
         save.dataset.testid = 'example-marks-save';
         save.onclick = async () => {
           try {
-            await ctx.saveSettings({ ...ctx.status().settings, label: input.value });
+            await ctx.settings.save({ ...ctx.status().settings, label: input.value });
             ctx.notify('Saved for everyone in this workspace.');
           } catch (e) {
             ctx.notify((e as Error).message, 'warn');
@@ -332,8 +372,8 @@ export const marksClient = defineClientFeature({
         el.append(label, ' ', save);
         return () => el.replaceChildren();
       },
-    },
-  },
-});
+    }),
+  ],
+}), { navigation: true });
 
 export const clients = { marks: marksClient };

@@ -39,7 +39,7 @@ const running = await startHost({
   // contribution to it.
   manifests: [
     ...standardManifests,
-    { id: 'marks', label: 'Marks (example)', description: 'Mark passages in a document, kept beside it in a file of their own.', host: './host.js', brings: { features: ['marks'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] },
+    { id: 'marks', label: 'Marks (example)', description: 'Mark passages in a document, kept beside it in a file of their own.', host: './host.js', page: './page.js', brings: { features: ['marks'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'shell.menus': '1.0', 'shell.settings': '1.0', 'shell.surfaces': '1.0' }, uses: { 'kuraa.commit-line': '1.0', 'editor.plugins': '1.0', 'sidebar.views': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] },
     { id: 'mark-lengths', label: 'Mark lengths (example)', description: 'Adds how long each mark is to the marks example.', host: './host.js', brings: { features: ['mark-lengths'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'marks.notes': '1.0' } },
   ],
   // Kuraa's own English (0269), as the programs that start a host give it.

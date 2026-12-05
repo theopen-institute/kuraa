@@ -14,8 +14,9 @@ routes: the contract, the host's serving, `ctx.route`, feature 4.23; the example
 Step 3b (the shell's frame and `shell.surfaces` 1.0, feature 4.24; the sidebar, quick open and find's
 bar moved onto it) merged (e30c2dc4). Step 6 (`may`, checked), built ahead of steps 4 and 5 as it stands apart from
 them, merged (13e3f5b4). Step 2b (every feature's routes typed, and their pages' calls) merged (1a24598f). Step 2c
-(feature 4's frame gone: `FeatureRoute`, `request`, `fetch`; the template's route typed) merged with this, and
-finishes step 2.
+(feature 4's frame gone: `FeatureRoute`, `request`, `fetch`; the template's route typed) merged (09c39c39), and
+finishes step 2. Step 4a (`definePage` and the page's base context, `kuraa.page` 5.0; the menu bar and Notion
+import moved) merged with this.
 
 Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
 

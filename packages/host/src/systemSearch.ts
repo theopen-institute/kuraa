@@ -7,7 +7,7 @@
 // What was given is kept beside the hub's list of workspaces (`.kuraa-system-search.json`: each workspace's documents,
 // by path, with the index's stamp and a hash of what was given). Where that is gone or from another version, the
 // system's index of Kuraa's is cleared and everything given again: what it has is never left unknown.
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { readWorkspaceFile } from '@kuraa/run-kit/node';
 import type { SearchIndexService, SearchItem } from '@kuraa/feature-kit/platform';
@@ -95,6 +95,8 @@ const hashOf = (item: SearchItem) => hashing('sha1').update(JSON.stringify(item)
 /** The system's search, kept in step with the workspaces open here. */
 export class SystemSearch {
   private record: Record | null = null;
+  /** Cleared for good (clearAll): nothing more given or kept. */
+  private ended = false;
   private loaded = false;
   /** One round at a time. */
   private busy: Promise<void> | null = null;
@@ -128,7 +130,7 @@ export class SystemSearch {
   }
 
   private async save(): Promise<void> {
-    if (this.record) await writeAtomic(this.o.file, JSON.stringify(this.record));
+    if (this.record && !this.ended) await writeAtomic(this.o.file, JSON.stringify(this.record));
   }
 
   /**
@@ -136,6 +138,7 @@ export class SystemSearch {
    * One at a time: a round asked for while one runs is that one.
    */
   keep(open: SearchedWorkspace[], listed: string[]): Promise<void> {
+    if (this.ended) return Promise.resolve();
     if (this.busy) return this.busy;
     const run = (async () => {
       const record = await this.load();
@@ -155,8 +158,21 @@ export class SystemSearch {
     return run;
   }
 
+  /**
+   * Everything of Kuraa's taken out of the system's search, its record with it, and nothing given or kept from now on
+   * (0402: its person leaving the device): a round or a workspace's forgetting under way meanwhile writes nothing.
+   */
+  async clearAll(): Promise<void> {
+    this.ended = true;
+    await this.busy?.catch(() => undefined);
+    await this.o.index.clear();
+    this.record = null;
+    await rm(this.o.file, { force: true });
+  }
+
   /** A workspace's documents taken out of the system's search: it is off the list. */
   async forget(id: string): Promise<void> {
+    if (this.ended) return;
     const record = await this.load();
     if (!record.workspaces[id]) return;
     await this.o.index.forget(id);

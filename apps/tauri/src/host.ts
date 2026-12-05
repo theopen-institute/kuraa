@@ -172,9 +172,10 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
   const custom = text(flags.workspaces);
   const engines = list(flags.engine);
   const started = await startHub({
-    ...(custom ? { root: first ? custom : `${custom} (${person.label})` } : { registry: join(person.data, 'workspaces.json') }),
-    // In the home folder, never Documents: iCloud keeps Documents on many Macs (0103).
-    defaultRoot: first ? defaultWorkspacesFolder() : `${defaultWorkspacesFolder()} (${person.label})`,
+    ...(custom ? { root: first ? custom : `${custom} (${person.label()})` } : { registry: join(person.data, 'workspaces.json') }),
+    // In the home folder, never Documents: iCloud keeps Documents on many Macs (0103). Another person's by their name,
+    // as it is once the welcome has made them one.
+    defaultRoot: first ? defaultWorkspacesFolder() : () => `${defaultWorkspacesFolder()} (${person.label()})`,
     // Who is signed in, and the system's search record that is the computer's, whoever's documents it holds (0402).
     ...(person.people ? { people: person.people, systemSearch: { file: join(DATA, '.kuraa-system-search.json'), owner: person.folder } } : {}),
     // Loopback: the person using the app is its owner (Preferences, Open a folder…, identity, online copy).

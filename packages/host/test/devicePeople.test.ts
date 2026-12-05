@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DeviceHub, DevicePeople, FIRST, folderLabel, startHub, type PersonStart } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
+import type { Platform } from '@kuraa/feature-kit/platform';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const dirs: string[] = [];
@@ -112,7 +113,7 @@ describe('one hub on a device', () => {
       data,
       start: async (p) => {
         started.push(p);
-        const h = await startHub({ root: join(base, `workspaces ${p.label || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: web, hosts: { timings: FAST }, ...(p.people ? { people: p.people } : {}) });
+        const h = await startHub({ root: join(base, `workspaces ${p.label() || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: web, hosts: { timings: FAST }, ...(p.people ? { people: p.people } : {}) });
         port = Number(new URL(h.url).port);
         return h;
       },
@@ -121,7 +122,7 @@ describe('one hub on a device', () => {
     try {
       const first = await device.ensure();
       expect(process.env.KURAA_PERSON).toBe(join(root, 'person.json'));
-      expect(started.map((p) => [p.folder, p.label, p.data])).toEqual([[FIRST, 'Ada', data]]);
+      expect(started.map((p) => [p.folder, p.label(), p.data])).toEqual([[FIRST, 'Ada', data]]);
       const api = (path: string, init: RequestInit = {}) => fetch(`${first.url}${path}`, { ...init, headers: { authorization: 'Bearer tok', 'content-type': 'application/json' } });
       const listed = (await (await api('/hub/api/people')).json()) as { signedIn: string; people: { folder: string; name: string | null }[] };
       expect(listed.signedIn).toBe(FIRST);
@@ -138,7 +139,8 @@ describe('one hub on a device', () => {
       const empty = people.signedIn();
       expect(empty).toMatch(/^[0-9a-f]{16}$/);
       expect(process.env.KURAA_PERSON).toBe(join(root, 'people', empty, 'person.json'));
-      expect(started.at(-1)).toMatchObject({ folder: empty, label: empty, data: join(data, 'people', empty) });
+      expect(started.at(-1)).toMatchObject({ folder: empty, data: join(data, 'people', empty) });
+      expect(started.at(-1)!.label()).toBe(empty);
       const page = await (await fetch(`${second.url}/some/place`)).text();
       expect(page).toContain(`<meta name="kuraa-person" content="${empty}" /></head>`);
       // index.html asked for by name says so too, and is never kept by the browser past a switch.
@@ -157,12 +159,63 @@ describe('one hub on a device', () => {
     }
   });
 
+  it('lets go of the person leaving: their devices, notifications and search cleared; their workspaces removed only once asked again where their work is only here', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const cleared: string[] = [];
+    const services: { [name: string]: unknown } = {
+      notify: { show: async () => false, allow: async () => false, clear: async () => void cleared.push('notifications') },
+      searchIndex: { put: async () => undefined, remove: async () => undefined, forget: async () => undefined, clear: async () => void cleared.push('search') },
+    };
+    const platform = { get: (n: string) => services[n] ?? null, has: (n: string) => n in services, offered: () => Object.keys(services) } as unknown as Platform;
+    let port = 0;
+    const device = new DeviceHub({
+      people,
+      data,
+      start: async (p) => {
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', platform, hosts: { timings: FAST }, ...(p.people ? { people: p.people, systemSearch: { file: join(data, 'search.json'), owner: p.folder } } : {}) });
+        port = Number(new URL(h.url).port);
+        return h;
+      },
+      log: () => undefined,
+    });
+    try {
+      const first = await device.ensure();
+      const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Field notes' })).json()) as { workspace: { id: string; path: string } };
+      expect(existsSync(made.workspace.path)).toBe(true);
+      expect(((await (await api('/hub/api/people')).json()) as { outOfSight: boolean }).outOfSight).toBe(false);
+
+      // It syncs with no one: its work is only here, and removing it is asked again.
+      const refused = await api('/hub/api/people/switch', { folder: null, remove: true });
+      expect(refused.status).toBe(409);
+      expect(((await refused.json()) as { onlyHere: { id: string; name: string }[] }).onlyHere).toEqual([{ id: made.workspace.id, name: 'Field notes' }]);
+      expect(device.current).toBe(first);
+      expect(cleared).toEqual([]);
+
+      // Removed anyway: the folder deleted once the hub has closed, the next person's hub on the same address.
+      expect((await api('/hub/api/people/switch', { folder: null, remove: true, force: true })).status).toBe(202);
+      await vi.waitFor(() => expect(device.current && device.current !== first).toBe(true), { timeout: 15_000 });
+      // Notifications cleared, and the system's search cleared last, after the workspace was taken off the list.
+      expect(cleared[0]).toBe('notifications');
+      expect(cleared.at(-1)).toBe('search');
+      expect(existsSync(join(data, 'search.json'))).toBe(false);
+      expect(existsSync(made.workspace.path)).toBe(false);
+      expect(device.current!.url).toBe(first.url);
+    } finally {
+      await device.stop();
+    }
+  });
+
   it('is the one person’s where the device keeps no people (KURAA_PERSON given)', async () => {
     const base = temp();
     const device = new DeviceHub({
       data: base,
       start: async (p) => {
-        expect(p).toEqual({ folder: FIRST, data: base, label: '' });
+        expect([p.folder, p.data, p.label(), p.people]).toEqual([FIRST, base, '', undefined]);
         return startHub({ root: join(base, 'w'), token: 'tok', hosts: { timings: FAST } });
       },
       log: () => undefined,

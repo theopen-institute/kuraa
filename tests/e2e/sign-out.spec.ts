@@ -1,0 +1,64 @@
+// Several people on one device (0402): signing out from Settings › You, the device then as on a first run for whoever
+// uses it next, and signing back in by choosing yourself under Who is using Kuraa?. The device's hub is the app's own
+// (DeviceHub), started here as the desktop app starts it.
+import { expect, test } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/src/index.js';
+import { createPerson } from '../../packages/host/src/peers/person.js';
+import { standardFeatures } from '../../packages/features/src/index.js';
+
+const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
+const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
+
+test('signs out of the device, and back in by choosing yourself', async ({ page }) => {
+  test.setTimeout(120_000);
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-people-'));
+  const was = process.env.KURAA_PERSON;
+  const data = join(base, 'data');
+  const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
+  await createPerson('Ada', people.personFileOf(FIRST));
+  let port = 0;
+  const device = new DeviceHub({
+    people,
+    data,
+    start: async (p) => {
+      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
+      port = Number(new URL(h.url).port);
+      return h;
+    },
+    log: () => undefined,
+  });
+  try {
+    const hub = await device.ensure();
+    await page.goto(`${hub.url}/?token=tok&name=Ada`);
+    await expect(page.getByTestId('no-workspace')).toBeVisible();
+
+    // Settings › You: Sign out…, saying what stays, and that anyone at this computer can open the folders.
+    await page.getByTestId('sidebar-settings').click();
+    await page.getByTestId('device-sign-out').click();
+    const dialog = page.getByTestId('sign-out-dialog');
+    await expect(dialog).toContainText('anyone using this computer can open their folders');
+    await dialog.getByTestId('sign-out-confirm').click();
+
+    // Signed out: the welcome for whoever uses the device next, with no name taken from the link, and Ada to choose.
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
+    const who = welcome.getByTestId('who-is');
+    await expect(who).toBeVisible({ timeout: 30_000 });
+    await expect(welcome.getByLabel('Your name')).toHaveValue('');
+    expect(people.signedIn()).not.toBe(FIRST);
+
+    await who.getByTestId('who-is:Ada').click();
+    await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
+    expect(people.signedIn()).toBe(FIRST);
+    // The folder no one was in let go of: Ada alone is kept.
+    expect(people.read().people.map((p) => p.folder)).toEqual([FIRST]);
+  } finally {
+    await device.stop();
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
+    rmSync(base, { recursive: true, force: true });
+  }
+});

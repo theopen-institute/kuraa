@@ -101,6 +101,13 @@ mod mac {
         std::mem::forget(clicks);
     }
 
+    /// Every one of Kuraa's taken away: those shown and those waiting (0402: someone signing out).
+    pub fn clear() {
+        let center = UNUserNotificationCenter::currentNotificationCenter();
+        center.removeAllDeliveredNotifications();
+        center.removeAllPendingNotificationRequests();
+    }
+
     /// Whether the person allows them, asked the first time.
     pub fn allow(tx: tokio::sync::oneshot::Sender<bool>) {
         let tx = Mutex::new(Some(tx));
@@ -157,6 +164,15 @@ mod mac {
 
 #[cfg(target_os = "macos")]
 pub use mac::listen;
+
+/// Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the computer, whose
+/// they were); nothing where the app shows none.
+pub fn clear() {
+    #[cfg(target_os = "macos")]
+    if offered() {
+        mac::clear();
+    }
+}
 
 /// Whether the person allows them, asked the first time: false where the app shows none.
 pub async fn allow() -> bool {

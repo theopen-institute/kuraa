@@ -20,7 +20,8 @@ import HelpTip from './HelpTip.vue';
 import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import DeviceNameField from './DeviceNameField.vue';
-import type { HubApi, YourWorkspace } from './hubApi.js';
+import type { HubApi, PeopleHere, YourWorkspace } from './hubApi.js';
+import SignOutDialog from './SignOutDialog.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import StyleChooser from './StyleChooser.vue';
@@ -75,8 +76,12 @@ const emit = defineEmits<{
 
 // You on this computer: through the host, where it listens only on this computer (0047).
 const personShell = shallowRef<PersonShell | null>(null);
+/** The people this device keeps (0402), where it keeps them: Sign out… then, so someone else can use it. */
+const people = shallowRef<PeopleHere | null>(null);
+const signingOut = ref(false);
 onMounted(async () => {
   personShell.value = await personShellFor(props.api);
+  if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 });
 
 /** A subpanel of You, if one is open. */
@@ -149,6 +154,13 @@ defineExpose({ pending });
         <SubpanelLink :title="S.person.serverTitle" testid="open-server-sign-in" @open="sub = 'server'" />
         <SubpanelLink :title="S.person.recoveryTitle" testid="open-recovery" @open="sub = 'recovery'" />
       </template>
+    </section>
+    <!-- Several people on this device (0402): signing out, so someone else can use it. -->
+    <section v-if="people && hub" v-show="!sub" class="settings-part" data-testid="settings-sign-out">
+      <div class="menu-actions">
+        <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+      </div>
+      <SignOutDialog v-if="signingOut" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
     </section>
     <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
     <section v-if="shell.signedIn" v-show="!sub" class="settings-part" data-testid="settings-signed-in">

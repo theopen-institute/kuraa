@@ -5,10 +5,12 @@
 // them. The menu has the same form. Where this device runs the host, what to
 // call the device too (0332), suggested from your name. Where the host keeps
 // your identity (0047), the welcome offers signing in from another device of
-// yours instead (0386): your name and settings come from it.
+// yours instead (0386): your name and settings come from it. Where the device keeps others too (0402: someone signed
+// out), they are listed first: Who is using Kuraa? Choosing yourself signs you in again, as you left it.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
-import type { HubApi, YourWorkspace } from './hubApi.js';
+import type { HubApi, PersonHere, YourWorkspace } from './hubApi.js';
+import { switchPerson } from './people.js';
 import { personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
 import type { PersonShell, Shell } from './shell.js';
@@ -37,10 +39,29 @@ const askDevice = computed(() => welcome.value && props.shell.managesHost && !pr
 const person = shallowRef<PersonShell | null>(null);
 /** Signing in from another device, in place of the welcome's questions. */
 const signingIn = ref(false);
+/** The others kept on this device (0402), by name: whoever is using it may be one of them. */
+const others = shallowRef<(PersonHere & { name: string })[]>([]);
+/** The one chosen, while their hub starts in this one's place. */
+const switching = shallowRef<(PersonHere & { name: string }) | null>(null);
+const switchError = ref<string | null>(null);
 onMounted(async () => {
   if (!welcome.value || part.value !== 'profile' || props.shell.signedIn || !props.api || !props.hub) return;
-  person.value = await personShellFor(props.api);
+  const [p, here] = await Promise.all([personShellFor(props.api), props.hub.people().catch(() => null)]);
+  person.value = p;
+  others.value = (here?.people ?? []).filter((x): x is PersonHere & { name: string } => !!x.name && !x.signedIn);
 });
+
+async function choose(p: PersonHere & { name: string }) {
+  if (switching.value || !props.hub) return;
+  switching.value = p;
+  switchError.value = null;
+  try {
+    await switchPerson(props.hub, p.folder);
+  } catch (e) {
+    switchError.value = (e as Error).message;
+    switching.value = null;
+  }
+}
 
 function onEscape() {
   if (props.cancellable) emit('cancel');
@@ -52,6 +73,17 @@ function onEscape() {
     <div class="modal settings-dialog" data-testid="settings">
       <template v-if="welcome">
         <h2 id="settings-title">{{ S.settings.welcome }}</h2>
+        <!-- Who is using Kuraa? (0402): the others kept on this device, each signed in again by choosing them. -->
+        <fieldset v-if="others.length && !signingIn" class="pref-group who-is" data-testid="who-is">
+          <legend>{{ S.onDevice.whoIs }}</legend>
+          <p class="menu-facts">{{ S.onDevice.whoIsAbout }}</p>
+          <div class="menu-actions">
+            <button v-for="p in others" :key="p.folder" type="button" :disabled="!!switching" :data-testid="`who-is:${p.name}`" @click="choose(p)">
+              {{ switching?.folder === p.folder ? S.onDevice.switching(p.name) : p.name }}
+            </button>
+          </div>
+          <p v-if="switchError" class="menu-facts person-error" role="status">{{ switchError }}</p>
+        </fieldset>
         <template v-if="!signingIn">
           <p class="welcome-question">{{ S.settings.welcomeQuestion }}</p>
           <p class="muted">{{ S.settings.welcomeAbout }}</p>

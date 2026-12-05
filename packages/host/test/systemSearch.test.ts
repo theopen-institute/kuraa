@@ -138,6 +138,20 @@ describe('the system search', () => {
     expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
   });
 
+  it('clears everything for good as its person leaves the device, a forgetting under way writing nothing after (0402)', async () => {
+    const { s, i, file } = await search();
+    const w = workspace('w1', 'T', { 'a.md': { title: 'A', text: 'A', stamp: 'file:1' } });
+    await s.keep([w], ['w1']);
+    i.take();
+    const forgetting = s.forget('w1');
+    await s.clearAll();
+    await forgetting;
+    await s.keep([w], ['w1']);
+    await s.forget('w1');
+    expect(i.take().filter((c) => c[0] !== 'forget')).toEqual([['clear']]);
+    await expect(readFile(file, 'utf8')).rejects.toThrow();
+  });
+
   it('is the host side only: a page is never given it', () => {
     const report = { searchIndex: 1, notify: 1, links: 1 };
     expect(reportFor('page', report)).toEqual({ notify: 1, links: 1 });

@@ -316,6 +316,29 @@ export const S = {
     failed: (why: string) => `This device could not be named: ${why}`,
   },
 
+  /** Several people on one device (0402): signing out of it, and who is using it. */
+  onDevice: {
+    /** The welcome, where others are kept on this device. */
+    whoIs: 'Who is using Kuraa?',
+    whoIsAbout: 'Choose yourself to go on where you left off on this device.',
+    switching: (name: string) => `Signing in as ${name}…`,
+    /** Settings › You. */
+    signOut: 'Sign out…',
+    signOutTitle: 'Sign out of Kuraa on this device, so someone else can use it',
+    signOutAsk: 'Sign out of this device?',
+    signOutAbout: 'Kuraa stops syncing your workspaces on this device until you sign in again. Anyone using this device can sign back in as you, by choosing your name.',
+    signOutComputer: 'Your workspaces stay where they are, and anyone using this computer can open their folders.',
+    signOutPhone: 'Your workspaces stay on this device, out of the Files app’s sight until you sign in again.',
+    remove: 'Remove my workspaces from this device',
+    removeAbout: 'Their folders are deleted here, once their newest work is on another of your devices or a server.',
+    onlyHere: (names: string[]) => `${list(names)} ${names.length === 1 ? 'has' : 'have'} work no other device of yours has yet. Removing ${names.length === 1 ? 'it' : 'them'} now loses that work.`,
+    keepAndSignOut: 'Keep them and sign out',
+    removeAnyway: 'Remove them anyway',
+    signOutButton: 'Sign out',
+    signingOut: 'Signing out…',
+    failed: (why: string) => `Could not sign out: ${why}`,
+  },
+
   settings: {
     title: 'Settings',
     welcome: 'Welcome to Kuraa',

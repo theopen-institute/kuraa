@@ -6,8 +6,8 @@
 > (a browser's storage kept by person, forgotten on signing out) and [0386](0386-welcome-signs-you-in-from-another-device.md)
 > (signing in on a device from another device's words).
 
-**Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out. Step 1
-built (the device made for several people); signing out and in, and deleting your keys, to come.** The server's seats
+**Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out. Steps 1
+and 2 built (the device made for several people; signing out and in); deleting your keys to come.** The server's seats
 are unchanged.
 
 ## What there is today
@@ -239,4 +239,35 @@ and *I am new to Kuraa* (0386).
   one address with the page saying whose), `systemSearch.test.ts` (another person's documents cleared), and
   `keyStore.test.ts` (names by folder).
 - **Untried by hand**: nothing in the app reaches the switch yet (step 2's *Who is using Kuraa?* and *Sign out…* do).
+
+## Built: step 2
+
+- **Sign out…** (`SignOutDialog.vue`, in Settings › You where the hub keeps people): what stays and who can open it
+  (a computer: the folders; a phone: kept out of the Files app), and **Remove my workspaces from this device**, off by
+  default. Ticked, the hub first asks which workspaces have work no other device holds (`POST
+  /hub/api/people/switch` with `remove`: 409 `{ onlyHere }`); the dialog names them and offers *Keep them and sign
+  out* or *Remove them anyway* (`force`). It is asked, never refused.
+- **Work held only here** (`peers/onlyHere.ts`, `Peers.onlyHere()`): each branch, and each space's, against what every
+  other device last said it holds (`refs/remotes/<device>/…`, `refs/kuraa/peer-spaces/<device>/…`); a workspace that
+  has never synced is only here. "Elsewhere" is as far as this device knows. A server or device that took the work
+  since its last word is not counted.
+- **Leaving** (`Hub.leave`): the push wake withdrawn first (`sayWake(null)` to every workspace's devices, at most 3 s,
+  so that a signed-out person's phone is no longer woken for them), the notifications cleared (`notify.clear`,
+  platform contract 1.13: macOS's and iOS's delivered and pending, nothing where the shell is older), the system
+  search's entries cleared last (`SystemSearch.clearAll`, nothing kept after it), and the workspaces removed when
+  asked (the list and their folders).
+- **Who is using Kuraa?** (`SettingsDialog.vue`): the welcome lists the others kept on the device by name, each signed
+  in by choosing them (`people.ts`: the switch asked for, the hub watched until it is theirs, the page loaded again).
+  The page of an added person, or of no one, takes no name from the computer's git identity or a link
+  (`apps/web/src/main.ts`): the welcome asks. A new person's workspaces folder is named after them
+  (`~/Kuraa Workspaces (<name>)` on a computer, `Documents/<name>/` on a phone) once they have one.
+- **The iPhone** (`host-bare/src/away.ts`, `phone.ts`'s `inSight`): on each switch, the workspaces of everyone not
+  signed in move from Documents to the app's own `away/<folder>/`, out of the Files app, and the signed-in person's
+  come back (beside any folder that took their place meanwhile), their lists following.
+- **Tests**: `devicePeople.test.ts` (leaving: devices, notifications and search cleared; workspaces removed only once
+  asked again), `onlyHere.test.ts`, `away.test.ts`, `systemSearch.test.ts` (`clearAll`), and the browser spec
+  `sign-out.spec.ts` (sign out from Settings, the welcome with no name, back in by choosing yourself).
+- **Not built**: *Sign out…* under your name in the menu (Settings › You only), and colours beside the names in *Who is
+  using Kuraa?*. **Untried by hand**: the desktop app and the iPhone (notifications cleared, workspaces moved out of
+  Files).
 

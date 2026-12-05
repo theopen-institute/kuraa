@@ -97,7 +97,7 @@ export interface HubOptions {
    */
   root?: string;
   /** Where new workspaces go when neither `root` nor the settings say (defaultWorkspacesFolder). */
-  defaultRoot?: string;
+  defaultRoot?: string | (() => string);
   /**
    * What the device saves (0389): the app that runs the hub tells it what the device says (`setFacts`); the hub puts
    * its person's choices in, and gives it to every workspace's host. Default: one of its own, told nothing.
@@ -485,6 +485,11 @@ export class Hub {
 
   /** The system's search (0391, step 3), where the device's app offers it: never a server's. */
   private search: SystemSearch | null = null;
+
+  /** Where the system's search keeps its record (0402: the device's one, where several people use it). */
+  private get searchFile(): string {
+    return this.o.systemSearch?.file ?? join(dirname(this.registry), '.kuraa-system-search.json');
+  }
   private searchClock: Paced | null = null;
 
   /**
@@ -494,8 +499,7 @@ export class Hub {
   private startSearch(): void {
     const index = this.platform.get('searchIndex');
     if (!index || this.o.server || this.search) return;
-    const kept = this.o.systemSearch ?? { file: join(dirname(this.registry), '.kuraa-system-search.json'), owner: FIRST };
-    this.search = new SystemSearch({ index, ...kept, log: (m) => this.log(m) });
+    this.search = new SystemSearch({ index, file: this.searchFile, owner: this.o.systemSearch?.owner ?? FIRST, log: (m) => this.log(m) });
     let first = true;
     this.searchClock = paced(() => this.keepSearch(), () => {
       if (first) {
@@ -558,9 +562,15 @@ export class Hub {
     return this.rootDir;
   }
 
+  /** Where new workspaces go by default: as given, or as it is now where it follows its person's name (0402). */
+  private defaultRoot(): string {
+    const d = this.o.defaultRoot;
+    return (typeof d === 'function' ? d() : d) ?? defaultWorkspacesFolder();
+  }
+
   private rootFor(): string {
     const o = this.o;
-    return resolve(o.folder?.dir ?? o.root ?? o.settings?.current.workspaces ?? o.defaultRoot ?? defaultWorkspacesFolder());
+    return resolve(o.folder?.dir ?? o.root ?? o.settings?.current.workspaces ?? this.defaultRoot());
   }
 
   /**
@@ -909,6 +919,14 @@ export class Hub {
   private async personChanged(): Promise<void> {
     await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
     await this.you?.personChanged().catch((e: Error) => this.log(`your settings: ${e.message}`));
+    // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.
+    if (!this.o.folder && typeof this.o.defaultRoot === 'function') {
+      const root = this.rootFor();
+      if (root !== this.rootDir) {
+        this.rootDir = root;
+        this.log(`new workspaces now go in ${root}`);
+      }
+    }
   }
 
   /**
@@ -1507,7 +1525,7 @@ export class Hub {
         memory: DEFAULT_POLICY.memory, cpus: DEFAULT_POLICY.cpus, disk: DEFAULT_POLICY.disk,
         saveSeconds: DEFAULT_TIMINGS.flushMs / 1000, versionSeconds: DEFAULT_TIMINGS.idleCommitMs / 1000,
       },
-      defaultWorkspaces: resolve(this.o.defaultRoot ?? defaultWorkspacesFolder()),
+      defaultWorkspaces: resolve(this.defaultRoot()),
       defaultDataDir: store.defaultDataDir,
       environments,
       formats: (this.o.hosts?.types ?? standardTypes).map((t) => ({ id: t.id, label: t.label })),
@@ -1920,11 +1938,17 @@ export class Hub {
       this.mayOwn();
       const people = this.o.people;
       if (!people) return send(res, 404, { error: 'This host is one person’s' });
-      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list() });
-      const { folder } = await readChecked(req, z.object({ folder: z.string().nullable() }, { error: 'Whose folder to switch to (folder), or null to sign out' }));
+      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true });
+      const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces from this device (remove)' }));
+      const folder = b.folder;
       if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
+      // Your workspaces removed as you go only once their work is held elsewhere, unless you say so again (force).
+      if (b.remove && !b.force) {
+        const only = await this.onlyHere();
+        if (only.length) return send(res, 409, { error: 'Some of your workspaces have work no other device has yet', onlyHere: only });
+      }
       // Answered first: the switch closes this hub, and the page waits for the next and loads again.
-      res.once('finish', () => void people.switchTo(folder).catch((e: Error) => this.log(`could not switch: ${e.message}`)));
+      res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true }).catch((e: Error) => this.log(`could not switch: ${e.message}`)));
       return send(res, 202, { ok: true });
     }
     if (route === 'GET /hub/api/saving') return send(res, 200, this.saveChoices());
@@ -2166,6 +2190,46 @@ export class Hub {
       this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
       await this.reconfigure();
     });
+  }
+
+  /**
+   * The workspaces with work no other device is known to hold (0402: before their copies are removed from the device):
+   * each by id and name. One that does not sync has nothing elsewhere.
+   */
+  async onlyHere(): Promise<{ id: string; name: string }[]> {
+    await this.opened();
+    const out: { id: string; name: string }[] = [];
+    for (const e of this.entries) {
+      const peers = this.hosts.get(e.id)?.host.peers;
+      const only = peers ? await peers.onlyHere().catch(() => ['?']) : ['?'];
+      if (only.length) out.push({ id: e.id, name: e.name });
+    }
+    return out;
+  }
+
+  /**
+   * Its person leaving the device (0402: signing out, or another signing in), before the hub closes: their devices told
+   * not to wake it any more, the system's notifications and search cleared of theirs, and with `remove`, their
+   * workspaces taken off the list. Returns the folders of those taken off, to be deleted once the hub has closed.
+   */
+  async leave(o: { remove?: boolean } = {}): Promise<string[]> {
+    clearTimeout(this.wakeTimer);
+    this.wakeAt = null;
+    const said = Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.sayWake(null)));
+    await Promise.race([said, new Promise((r) => setTimeout(r, 3000))]);
+    await this.platform.get('notify')?.clear?.().catch(() => undefined);
+    this.searchClock?.stop();
+    const dirs: string[] = [];
+    for (const e of o.remove ? [...this.entries] : []) {
+      await this.remove(e.id).then(() => dirs.push(e.dir), (err: Error) => this.log(`[${e.id}] could not be taken off the list: ${err.message}`));
+    }
+    // Last, so that nothing given since is left: the next person's hub gives its own anew.
+    const index = this.platform.get('searchIndex');
+    if (index && !this.o.server) {
+      const search = this.search ?? new SystemSearch({ index, file: this.searchFile, log: (m) => this.log(m) });
+      await search.clearAll().catch((e: Error) => this.log(`the system's search could not be cleared: ${e.message}`));
+    }
+    return dirs;
   }
 
   async close(o: CloseOptions = {}): Promise<void> {

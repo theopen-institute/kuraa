@@ -161,6 +161,28 @@ export interface SigningAsked {
   until: number;
 }
 
+/** Someone kept on this device (0402): their folder there, their name and identity's id (none while signed out). */
+export interface PersonHere {
+  folder: string;
+  name: string | null;
+  id: string | null;
+  signedIn: boolean;
+}
+
+/** The people kept on this device (0402), and whose folder is signed in. */
+export interface PeopleHere {
+  signedIn: string;
+  people: PersonHere[];
+  /** Whether a signed-out person's workspaces are kept out of sight (a phone's Files app); else anyone using the device may open them. */
+  outOfSight: boolean;
+}
+
+/** A workspace with work no other device is known to hold (0402: asked before it is removed from the device). */
+export interface OnlyHere {
+  id: string;
+  name: string;
+}
+
 export class HubApi extends HostApi {
   /** Signatures this seat waits for from the person's present key (0174); none where it has no such key. */
   signing() { return this.json<{ asked: SigningAsked[] }>('/hub/api/signing'); }
@@ -288,6 +310,31 @@ export class HubApi extends HostApi {
   /** Change what this device saves (0389): kept at once. */
   setSaveChoices(choices: Partial<SaveChoices>) {
     return this.json<SaveChoices>('/hub/api/saving', { method: 'PUT', body: JSON.stringify(choices) });
+  }
+
+  /** The people kept on this device (0402); null where it keeps one person alone, or the page is not its owner's. */
+  async people(): Promise<PeopleHere | null> {
+    try {
+      return await this.json<PeopleHere>('/hub/api/people');
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /**
+   * Switch to someone kept on this device, or sign out (null) (0402): answered before the hub closes, which then starts
+   * theirs on this address. `remove`: your workspaces taken off this device as you go; refused while some have work no
+   * other device holds (those returned), unless `force`.
+   */
+  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
+    try {
+      await this.json('/hub/api/people/switch', { method: 'POST', body: JSON.stringify({ folder, ...o }) });
+      return null;
+    } catch (e) {
+      const onlyHere = e instanceof ApiError && e.status === 409 ? (e.body as { onlyHere?: OnlyHere[] } | undefined)?.onlyHere : undefined;
+      if (onlyHere) return { onlyHere };
+      throw e;
+    }
   }
 
   /** Take a workspace off the list (its folder stays). */

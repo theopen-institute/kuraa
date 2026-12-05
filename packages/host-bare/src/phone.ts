@@ -28,6 +28,7 @@ import pandocComponent from '@kuraa/render-pandoc';
 import backupComponent from '@kuraa/sync-git';
 import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa/host';
 import { bench } from './bench.js';
+import { moveWorkspaces } from './away.js';
 import { followMoved } from './folders.js';
 
 const env = process.env;
@@ -189,40 +190,56 @@ async function main(): Promise<void> {
   // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer); the
   // same for everyone on the phone, whose page then only loads again as they switch (0402).
   const token = env.KURAA_HOST_TOKEN || randomBytes(18).toString('base64url');
-  const startFor = (person: PersonStart) => startHub({
-    registry: registryOf(person.data),
-    // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
-    defaultRoot: person.folder === FIRST ? root : join(root, person.label),
-    settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
-    ...(person.people ? { people: person.people, systemSearch: { file: join(app, '.kuraa-system-search.json'), owner: person.folder } } : {}),
-    budget,
-    memory,
-    // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
-    platform: fromApp.platform,
-    host: '127.0.0.1',
-    port,
-    token,
-    staticDir: env.KURAA_WEB_DIR,
-    // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
-    withoutComponents: true,
-    // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
-    renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
-    you: { dir: youDir(personFile()) },
-    hosts: {
-      features: standardFeatures,
-      languages: standardLanguages,
-      // Of the run components that ship, those a phone can use: Markdown rendered, and documents imported (0300); and
-      // your personal backup (0383), over https with a token you give it or one your other computers share with it
-      // (0206): libgit2 signs in with it, and a phone has no SSH key.
-      run: { components: [pandocComponent, backupComponent] },
-      ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
-    },
-    log: say,
-  });
+  // Everyone else's workspaces out of the Files app's sight, and this person's back where they were (0402).
+  const awayOf = (folder: string) => join(app, 'away', folder || 'first');
+  const inSight = (person: PersonStart) => {
+    if (!people) return;
+    for (const { folder } of people.read().people) {
+      if (folder === person.folder) continue;
+      const n = moveWorkspaces(registryOf(DevicePeople.dataOf(app, folder)), root, awayOf(folder), say);
+      if (n) say(`${n} workspace${n === 1 ? '' : 's'} of someone signed out put out of the Files app's sight`);
+    }
+    moveWorkspaces(registryOf(person.data), awayOf(person.folder), root, say);
+  };
+  const startFor = (person: PersonStart) => {
+    inSight(person);
+    return startHub({
+      registry: registryOf(person.data),
+      // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
+      defaultRoot: person.folder === FIRST ? root : () => join(root, person.label()),
+      settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
+      ...(person.people ? { people: person.people, systemSearch: { file: join(app, '.kuraa-system-search.json'), owner: person.folder } } : {}),
+      budget,
+      memory,
+      // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
+      platform: fromApp.platform,
+      host: '127.0.0.1',
+      port,
+      token,
+      staticDir: env.KURAA_WEB_DIR,
+      // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
+      withoutComponents: true,
+      // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
+      renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
+      you: { dir: youDir(personFile()) },
+      hosts: {
+        features: standardFeatures,
+        languages: standardLanguages,
+        // Of the run components that ship, those a phone can use: Markdown rendered, and documents imported (0300); and
+        // your personal backup (0383), over https with a token you give it or one your other computers share with it
+        // (0206): libgit2 signs in with it, and a phone has no SSH key.
+        run: { components: [pandocComponent, backupComponent] },
+        ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
+      },
+      log: say,
+    });
+  };
   // The signed-in person's hub (0402), one at a time, each on the port the first took, so the page only loads again.
   const device = new DeviceHub({
     people,
     data: app,
+    // Signed out, their workspaces leave Documents, which the Files app shows (inSight).
+    outOfSight: true,
     start: async (person) => {
       const h = await startFor(person);
       port = Number(new URL(h.url).port) || port;

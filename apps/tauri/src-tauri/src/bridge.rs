@@ -69,6 +69,10 @@ pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<V
     match (service, method) {
         ("notify", "show") if crate::notifications::offered() => Ok(json!(crate::notifications::show(app, args.into_iter().next().unwrap_or(Value::Null)).await)),
         ("notify", "allow") if crate::notifications::offered() => Ok(json!(crate::notifications::allow().await)),
+        ("notify", "clear") => {
+            crate::notifications::clear();
+            Ok(Value::Null)
+        }
         ("device", "facts") if crate::device::offered() => Ok(crate::device::facts()),
         ("searchIndex", _) => crate::spotlight::call(method, args).await,
         ("keyStore", _) => crate::keystore::call(method, args).await,

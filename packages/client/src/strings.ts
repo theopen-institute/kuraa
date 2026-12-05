@@ -360,6 +360,10 @@ export const S = {
     yoursLegend: 'Your workspaces',
     yoursAbout: 'Tick those to copy to this device. Each is copied from a device of yours that holds it, which must be on, and syncs here from then on.',
     yoursOn: (on: string[]) => `on ${list(on)}`,
+    /** The same list in Settings › You, each with its own Copy here… (0376). */
+    yoursHereAbout: 'Workspaces you are in that your other devices hold and this one does not. Copy one here and it is copied from a device of yours that holds it, which must be on, and syncs here from then on.',
+    yoursNone: 'Every workspace your devices hold is on this one too.',
+    yoursCopy: 'Copy here…',
   },
 
   help: {

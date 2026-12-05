@@ -20,7 +20,7 @@ import HelpTip from './HelpTip.vue';
 import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import DeviceNameField from './DeviceNameField.vue';
-import type { HubApi } from './hubApi.js';
+import type { HubApi, YourWorkspace } from './hubApi.js';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import StyleChooser from './StyleChooser.vue';
@@ -28,6 +28,7 @@ import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
+import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
@@ -43,6 +44,8 @@ const props = defineProps<{
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
   /** Your settings set differently on this device (0241), where they are kept in step (0205); else none. */
   here?: DeviceOverrides | null;
+  /** Workspaces may be added here: those of yours on your other devices are listed, to copy here (0376). */
+  canAdd?: boolean;
 }>();
 
 /** A theme being made or changed (0212), by a component's editor, in place of the rest of You; the chooser drawn anew after. */
@@ -64,7 +67,11 @@ function setSmart(on: boolean) {
 }
 
 /** Your settings changed: those given (the host and access code, or your name, email and colour), the rest as they are. */
-const emit = defineEmits<{ saveSettings: [settings: Partial<Settings>] }>();
+const emit = defineEmits<{
+  saveSettings: [settings: Partial<Settings>];
+  /** One of your workspaces on your other devices, to copy here (0376): the app asks, then copies it. */
+  openYours: [w: YourWorkspace];
+}>();
 
 // You on this computer: through the host, where it listens only on this computer (0047).
 const personShell = shallowRef<PersonShell | null>(null);
@@ -129,6 +136,10 @@ defineExpose({ pending });
     <!-- Workspace keys (0394): none until given here. -->
     <section v-show="!sub" class="settings-part">
       <WorkspaceKeysSetting :here="here ?? null" />
+    </section>
+    <!-- Your workspaces on your other devices and not here (0376), as the workspaces' menu offers them. -->
+    <section v-if="hub && canAdd" v-show="!sub" class="settings-part">
+      <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <SignInOnServer v-if="sub === 'server'" :person="personShell" />

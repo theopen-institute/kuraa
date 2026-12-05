@@ -44,6 +44,7 @@ import SettingsYou from './SettingsYou.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { ActiveFeature, FeatureRelations } from './features.js';
 import type { DeviceOverrides } from './you.js';
+import type { YourWorkspace } from './hubApi.js';
 
 const props = defineProps<{
   hub: HubApi;
@@ -70,6 +71,8 @@ const props = defineProps<{
   documentView: () => EditorView | null;
   workspace: WorkspaceInfo | null;
   canRemoveWorkspace: boolean;
+  /** Workspaces may be added here: You lists yours on your other devices, to copy here (0376). */
+  canAddWorkspace?: boolean;
   editors: Record<string, FormatEditor>;
   editorsOff: string[];
   toolsKey?: number;
@@ -94,6 +97,8 @@ const emit = defineEmits<{
   renameWorkspace: [];
   removeWorkspace: [];
   invite: [];
+  /** One of your workspaces on your other devices, to copy here (0376). */
+  openYours: [w: YourWorkspace];
   /** A file's or folder's permissions, to open (0069). */
   permissions: [path: string];
   /** The features you hid (0082), in this browser. */
@@ -224,7 +229,9 @@ function onEscape() {
             :settings="settings"
             :theme-editors="themeEditors ?? []"
             :here="youHere ?? null"
+            :can-add="canAddWorkspace ?? false"
             @save-settings="(s) => emit('saveSettings', s)"
+            @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
           <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" />
           <SettingsWorkspace

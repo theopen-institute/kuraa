@@ -23,7 +23,8 @@ marks moved) merged (66ae8b33). Step 4b (the shell's points: `shell.menus`, `she
 Step 4d (a page part's services, `editor.embed`, `shown.view`, `onMoment`, header fields in the manifest, navigation
 drawn before the host answers; haptics, links, devices, library, inspector, onetext and the sidebar moved) merged with
 this, after twelve other page halves (61cabc0e). Step 4's remaining merges move the rest, and its last takes away
-feature 4's page frame.
+feature 4's page frame. Step 5a (§10: `scope`, Settings › This device, the four device features, the theme editor a
+person's feature on `definePage`) merged with this; step 5b, the slots' chooser (§7), is left.
 
 Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
 `shell.surfaces` 1.0 (merged before any release, so no minor), so:
@@ -372,6 +373,35 @@ library, the inspector, onetext and the sidebar moved):
 - **Left**: `ctx.files.dragFile` and `dropTarget` (links' drop with ⌥ still reads Pragmatic drag-and-drop's
   `FILE_DRAG`); `state` in file marks from devices and the library (§6); and feature 4's page frame, taken away once
   every group has moved.
+
+Step 5a, as built, reads §10 so:
+
+- **`scope` is in the manifest** (`workspace`, the default; `person`; `device`), in its JSON Schema, and said only by
+  a component that brings a feature. The host refuses, saying why, a device's feature with a host half and a person's
+  whose host half has `workspace`, `room` or `companions`; as the host starts, and as a component is loaded, so
+  `kuraa-component check` says it too.
+- **Where each is kept.** A workspace's in its `.kuraa/features.json`, as before. A person's in your settings (0205),
+  one setting, `personFeatures`, and in the browser where the hub keeps none of yours; switched in Settings ›
+  Components › You. A device's by the hub (`deviceFeatures` in its settings, `GET`/`PUT /hub/api/device-features`)
+  where the page is its owner's and it keeps settings, so that the hub's own notices follow the switch; else by the
+  browser, which is the device there (a server's page, a host joined, a browser seat: 0384's seats keep no settings of
+  their own on the hub). Two owner pages on one computer so share; two browsers of a server do not. One not switched is
+  as its `onByDefault` says, for every scope.
+- **What a workspace sees of them**: each on, `workspace: true`, its settings none, any entry for it in
+  `.kuraa/features.json` not read, and its switch refused (409, saying where it is switched). The status says the
+  `scope` and the `onByDefault`. Hiding a feature (`featuresHidden`) is a workspace's features' alone: a person's and
+  a device's have a switch of their own. Settings › Components lists them at the host's tier, with where each is
+  switched, a person's at yours, and neither at the workspace's.
+- **With no workspace open** the page asks the hub how they stand (`GET /hub/api/features`: the features and
+  manifests the hub has, nothing read of a workspace; a feature they require that is a workspace's is off), runs those
+  on for you or for this device, and keeps them running across a change of workspace. A person's feature from the
+  Components folder that is loaded only with a workspace (0196) is not run with none: none is so yet.
+- **Settings › This device** is a section of its own, after You: this device's features, each switched there, and
+  under each one on its `shell.settings` panel for the place `'device'`, drawn in its row. Notifications' panel moved
+  there; its kinds stay yours (`ctx.you`). A marked place below them is for step 5b's choices of slots.
+- **Popup menus, haptics, notifications and the menu bar** are device features; none has a host half (haptics' went
+  in step 1a). **The theme editor** is a person's feature on `definePage`, its editor a `shell.providers`
+  contribution (`themeEditor`), read from the features in use as any provider is; `themeEditorOf` is gone.
 
 This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its

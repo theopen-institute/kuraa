@@ -2,7 +2,10 @@
 
 **Status: decided (2026-12-05), not yet built.** The owner, of its six questions and 0418's: *"Yes to all twelve."* Each step's merge says so here.
 Step 1a (a feature's name, description and on-by-default in its manifest; a feature with a page half alone known by
-its manifest; the 11 name-only host halves gone) built on worktree-host-part. This is the first build of
+its manifest; the 11 name-only host halves gone) merged (0896bd93). Step 1b (the core's seven one-implementor hooks
+as its own points, `COMPILE_FOLDER` … `FOLDER_TEXT` in feature-kit, contributed from a session's `contributes` or the
+feature's, each named in the contributor's manifest; the session's hook members and `HostFeature.folderText` gone)
+built on worktree-host-hooks. This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its
 surfaces. 0418 says what is built and why. This record says the contract's members and the steps.
 

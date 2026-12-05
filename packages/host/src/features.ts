@@ -27,7 +27,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
 import { SPEND, versionParts, type Budget, type FeaturePoints, type Notice, type PointVersion } from '@kuraa/feature-kit';
-import type { MemoryLevel } from '@kuraa/feature-kit/host';
+import { COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type MemoryLevel } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -431,20 +431,17 @@ export class HostFeatures {
    * on that compiles folders; a string says why not.
    */
   async compileFolder(folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
-    for (const [, session] of this.sessionsInOrder()) {
-      if (!session.compileFolder) continue;
-      return session.compileFolder(folder, request, format);
-    }
+    const [first] = this.toCore(COMPILE_FOLDER);
+    if (first) return first.value.compile(folder, request, format);
     return 'Nothing here compiles folders: Compile is off for this workspace.';
   }
 
   /** Links in what is about to be rendered, resolved by the features in use (0182), the first to resolve an address having it. */
   async renderLinks(of: RenderOf): Promise<ResolvedLinks> {
     const out: ResolvedLinks = {};
-    for (const [id, session] of this.sessionsInOrder()) {
-      if (!session.renderLinks) continue;
+    for (const { from: id, value } of this.toCore(RENDER_LINKS)) {
       try {
-        for (const [href, to] of Object.entries(await session.renderLinks(of))) if (!(href in out)) out[href] = to;
+        for (const [href, to] of Object.entries(await value.resolve(of))) if (!(href in out)) out[href] = to;
       } catch (e) {
         this.port.log(`${id}: links for a render: ${(e as Error).message}`);
       }
@@ -458,9 +455,7 @@ export class HostFeatures {
    */
   outsideLinks(): FeatureOutsideLinks[] {
     const out: FeatureOutsideLinks[] = [];
-    for (const [id, session] of this.sessionsInOrder()) {
-      const l = session.outsideLinks;
-      if (!l) continue;
+    for (const { from: id, value: l } of this.toCore(OUTSIDE_LINKS)) {
       const failed = (what: string) => (e: unknown) => {
         this.port.log(`${id}: its linked documents (${what}): ${(e as Error).message}`);
       };
@@ -486,9 +481,9 @@ export class HostFeatures {
    */
   async sendBack(doc: string, suffix: string, name: string, o: { mine: string | null; from: string; workspace: string }): Promise<'sent' | 'same' | 'open' | 'none'> {
     const me = await this.whoAmI();
-    const found = this.sessionsInOrder().find(([id, s]) => s.sendBack && (this.loaded.get(id)?.companions ?? []).includes(suffix));
+    const found = this.toCore(SEND_BACK).find(({ from }) => (this.loaded.get(from)?.companions ?? []).includes(suffix));
     if (!me || !found || ownerOf(name) !== me) return 'none';
-    const [id, session] = found;
+    const { from: id, value: sending } = found;
     const path = `${companionFolder(doc, suffix)}/${name}`;
     const go = async (): Promise<'sent' | 'same' | 'open' | 'none'> => {
       if (!(await lstat(this.port.resolvePath(doc)).then((s) => s.isFile(), () => false))) return 'none';
@@ -498,7 +493,7 @@ export class HostFeatures {
       const before = await readPlain(abs);
       let text: string | null | undefined;
       try {
-        text = session.sendBack!({ person: me, mine: o.mine, there: before, from: o.from, document: doc.slice(doc.lastIndexOf('/') + 1) });
+        text = sending.send({ person: me, mine: o.mine, there: before, from: o.from, document: doc.slice(doc.lastIndexOf('/') + 1) });
       } catch (e) {
         this.port.log(`${id}: sending back to ${doc}: ${(e as Error).message}`);
         return 'none';
@@ -521,14 +516,13 @@ export class HostFeatures {
   /** Header fields the features in use give a document as it is made (0182), the first to give a field having it. */
   newDocumentFields(path: string, text: string): Record<string, Json> {
     const out: Record<string, Json> = {};
-    for (const [id, session] of this.sessionsInOrder()) {
-      if (!session.newDocument) continue;
+    for (const { from: id, value } of this.toCore(NEW_DOCUMENT)) {
       try {
-        const fields = session.newDocument(path, text) as unknown;
+        const fields = value.fields(path, text) as unknown;
         // Asked while the file is made: an answer that comes later (a promise) is none, said so (0189).
         if (isThenable(fields)) {
           fields.then(undefined, () => undefined);
-          throw new Error('newDocument() answered later (a promise); it answers at once, so it is taken as giving nothing');
+          throw new Error('its new document\'s fields answered later (a promise); they answer at once, so it is taken as giving nothing');
         }
         for (const [field, value] of Object.entries((fields as Record<string, Json> | null) ?? {})) if (!(field in out)) out[field] = value;
       } catch (e) {
@@ -540,10 +534,9 @@ export class HostFeatures {
 
   /** What a draft begins with (0211: its folder's template), the first feature in use to give text having it; null for none. */
   async draftText(path: string): Promise<string | null> {
-    for (const [id, session] of this.sessionsInOrder()) {
-      if (!session.draftText) continue;
+    for (const { from: id, value } of this.toCore(DRAFT_TEXT)) {
       try {
-        const text = (await session.draftText(path)) as unknown;
+        const text = (await value.text(path)) as unknown;
         if (typeof text === 'string') return text;
       } catch (e) {
         this.port.log(`${id}: the text the new document ${path} begins with: ${(e as Error).message}`);
@@ -553,15 +546,22 @@ export class HostFeatures {
   }
 
   /**
-   * The sessions of the features in use, in the order they are listed (0189): where the first to answer has it
-   * (compiling a folder, a new document's fields, a render's links), the same feature on every device, however they
-   * were turned off and on.
+   * The contributions to one of the core's own points (0417 §5), from the features in use, in the order they are
+   * listed (0189): where the first to answer has it (compiling a folder, a new document's fields, a render's links), the
+   * same feature on every device, however they were turned off and on. Each feature's own (`contributes`) and its
+   * session's for this workspace, only where its manifest names the point (0403). Not guarded: each caller says what
+   * a failure is.
    */
-  private sessionsInOrder(): [string, FeatureSession][] {
-    return [...this.loaded.keys()].flatMap((id) => {
-      const o = this.open.get(id);
-      return o && this.isOn(id) ? [[id, o.session] as [string, FeatureSession]] : [];
-    });
+  private toCore<T>(point: ExtensionPoint<T>): { from: string; value: T }[] {
+    const out: { from: string; value: T }[] = [];
+    for (const f of this.loaded.values()) {
+      if (!this.isOn(f.id) || !this.names(f.id, point.id)) continue;
+      const session = this.open.get(f.id)?.session;
+      for (const c of [...(f.contributes ?? []), ...(session?.contributes ?? [])]) {
+        if (c.point.id === point.id && c.point.version === point.version && !c.opened) out.push({ from: f.id, value: c.contribution as T });
+      }
+    }
+    return out;
   }
 
   /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
@@ -1214,13 +1214,12 @@ export class HostFeatures {
 
   /** The name of a folder's own text (0147), as the first feature on that says; null for none. A feature that throws says nothing. */
   folderText(folder: string, names: readonly string[]): string | null {
-    for (const f of this.loaded.values()) {
-      if (!f.folderText || !this.isOn(f.id)) continue;
+    for (const { from, value } of this.toCore(FOLDER_TEXT)) {
       try {
-        const name = f.folderText(folder, names);
+        const name = value.of(folder, names);
         if (typeof name === 'string' && names.includes(name)) return name;
       } catch (e) {
-        this.port.log(`${f.id}: folderText: ${(e as Error).message}`);
+        this.port.log(`${from}: a folder's own text: ${(e as Error).message}`);
       }
     }
     return null;

@@ -17,6 +17,9 @@
     "requires": {
       "kuraa.feature": "4.21"
     },
+    "uses": {
+      "kuraa.send-back": "1.0"
+    },
     "provides": {
       "annotations.kinds": "1.0"
     }

@@ -6,7 +6,7 @@ import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
 import type { Budget } from './budget.js';
 import type { Notice } from './notices.js';
-import { type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
+import { extensionPoint, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
 
@@ -100,15 +100,6 @@ export interface HostFeature {
    * are on. @since 2.11
    */
   services?: { [name: string]: object };
-  /**
-   * Which file in a folder is the folder's own text (0147: a document with
-   * documents in it, as `chapter/index.md`), by its name among `names` (what
-   * is directly in the folder); null for none. The core asks the features in
-   * use in turn and takes the first answer, and gives it to every view and
-   * every host half (`folderText`), so a folder with text is the same thing in
-   * the file tree, the corkboard and Compile.
-   */
-  folderText?(folder: string, names: readonly string[]): string | null;
 }
 
 /**
@@ -677,63 +668,97 @@ export interface PersonSession {
 export interface FeatureSession {
   routes?: FeatureRoute[];
   /**
-   * A folder ('' the top level) joined into one document, to render it in a
-   * format (`html`, `docx`, `pdf`, `epub`), as `request` asks (what that holds
-   * is the feature's to say: 0126). The core renders a folder (a path ending
-   * in `/`) by asking the first feature on that has this, and keeps its
-   * outputs as for a document. A string says why there is nothing to render.
+   * What it brings to points, made for this workspace (0417 §5): the core's own (`contribute(COMPILE_FOLDER, …)`,
+   * `NEW_DOCUMENT`, `SEND_BACK`, `DRAFT_TEXT`, `RENDER_LINKS`, `OUTSIDE_LINKS`), sharing what the session keeps. Its
+   * manifest names each point it contributes to (`uses`, 0403), or it is not asked.
    */
-  compileFolder?(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
-  /**
-   * Header fields for a document as it is made here (0182: its `kuraa-document-id`),
-   * by its path and its text as it is to be written: asked of every feature in
-   * use, in turn, for each new document made with a header (New file, an
-   * import, a split, a note copied in), and set in it, so they are in its first
-   * version, in the commit that adds it, and no one else's change. A file made
-   * without a header (a plain README) is not asked about: no header is made for
-   * them.
-   * The first feature to give a field has it. Null, or nothing, for none.
-   * Asked while the host makes the file: quick, and never throwing (one that
-   * throws is logged and taken as giving none).
-   */
-  newDocument?(path: string, text: string): { [field: string]: Json } | null;
-  /**
-   * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy),
-   * as it goes back to the document there: the text for their own file beside it there (null: none), or undefined to
-   * leave that as it is. `mine`, their file beside the import (null: gone); `there`, their file beside the document
-   * there now (null: none); `from`, the key of the workspace the import is in, for what was sent from it before (to
-   * take away what is no longer in `mine`); `document`, the document's name there, as a file beside it names it.
-   * Asked of the feature whose companion it is, in the workspace the document is in; quick, and never throwing. @since 4.21
-   */
-  sendBack?(o: SendBack): string | null | undefined;
-  /**
-   * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097,
-   * New document, ＋), by its path, the file not made yet. Asked of the features in use in turn as its room opens;
-   * the first to give text has it, null for none. The host begins the draft with that text, the fields features
-   * give a new document (`newDocument`) set in its header; it is still written only once something is typed in it,
-   * so a draft left untouched leaves nothing behind. Text with a title in it shows that title: give it without one
-   * for the person to type it. Never throwing (one that throws or rejects is logged and taken as giving none).
-   * @since 2.6
-   */
-  draftText?(path: string): Promise<string | null> | string | null;
-  /**
-   * Links of its own in what is about to be rendered (0182: `doc:` links),
-   * resolved: each by its address as written, to a section of the book
-   * (`#` and its anchor) or to its words alone, and the text an autolink reads
-   * as. Asked of every feature in use; the first to resolve an address has it.
-   */
-  renderLinks?(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
-  /**
-   * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner
-   * above a linked document: how each stands, every one kept in step now, one unlinked (its header's fields taken
-   * away: whether it was one of its own), and one kept in step from another computer taken over here (`takeOver`,
-   * 0298: the Library's route, named by the client, until then). Asked of every feature in use. @since 2.13
-   */
-  outsideLinks?: OutsideLinks;
+  contributes?: Contribution[];
   close?(): void | Promise<void>;
 }
 
-/** A feature's documents linked to something outside the workspace (FeatureSession.outsideLinks, 0191). @since 2.13 */
+/**
+ * The core's own points (0417 §5, 0418 §2): what the core asks of the features in use, each a point a feature
+ * contributes to as to any other, its manifest naming it (`"uses": { "kuraa.compile-folder": "1.0" }`). A session's
+ * contributions are made for its workspace (`FeatureSession.contributes`); `FOLDER_TEXT`, which reads nothing of one, is
+ * the feature's own (`HostFeature.contributes`). Where the core takes one answer, it takes the first feature in use's,
+ * in the order components are listed; where it asks all, each in turn.
+ */
+
+/**
+ * A folder ('' the top level) joined into one document, to render it in a format (`html`, `docx`, `pdf`, `epub`), as
+ * `request` asks (what that holds is the feature's to say: 0126). The core renders a folder (a path ending in `/`) by
+ * asking the first feature in use that contributes this, and keeps its outputs as for a document. A string says why
+ * there is nothing to render.
+ */
+export interface CompileFolder {
+  compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
+}
+export const COMPILE_FOLDER = extensionPoint<CompileFolder>('kuraa.compile-folder', 1);
+
+/**
+ * Header fields for a document as it is made here (0182: its `kuraa-document-id`), by its path and its text as it is to
+ * be written: asked of every feature in use, in turn, for each new document made with a header (New file, an import,
+ * a split, a note copied in), and set in it, so they are in its first version, in the commit that adds it, and no one
+ * else's change. A file made without a header (a plain README) is not asked about. The first feature to give a field
+ * has it. Null for none. Asked while the host makes the file: quick, at once (not a promise), and never throwing (one
+ * that throws is logged and taken as giving none).
+ */
+export interface NewDocument {
+  fields(path: string, text: string): { [field: string]: Json } | null;
+}
+export const NEW_DOCUMENT = extensionPoint<NewDocument>('kuraa.new-document', 1);
+
+/**
+ * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy), as
+ * it goes back to the document there: the text for their own file beside it there (null: none), or undefined to leave
+ * that as it is. Asked of the feature whose companion it is, in the workspace the document is in; quick, and never
+ * throwing.
+ */
+export interface SendBackTo {
+  send(o: SendBack): string | null | undefined;
+}
+export const SEND_BACK = extensionPoint<SendBackTo>('kuraa.send-back', 1);
+
+/**
+ * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New
+ * document, ＋), by its path, the file not made yet. Asked of the features in use in turn as its room opens; the first
+ * to give text has it, null for none. The host begins the draft with that text, the fields features give a new document
+ * (`NEW_DOCUMENT`) set in its header; it is still written only once something is typed in it. Never throwing (one that
+ * throws or rejects is logged and taken as giving none).
+ */
+export interface DraftText {
+  text(path: string): Promise<string | null> | string | null;
+}
+export const DRAFT_TEXT = extensionPoint<DraftText>('kuraa.draft-text', 1);
+
+/**
+ * Links of its own in what is about to be rendered (0182: `doc:` links), resolved: each by its address as written, to
+ * a section of the book (`#` and its anchor) or to its words alone, and the text an autolink reads as. Asked of every
+ * feature in use; the first to resolve an address has it.
+ */
+export interface RenderLinks {
+  resolve(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
+}
+export const RENDER_LINKS = extensionPoint<RenderLinks>('kuraa.render-links', 1);
+
+/**
+ * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
+ * a linked document (`OutsideLinks`). Asked of every feature in use.
+ */
+export const OUTSIDE_LINKS = extensionPoint<OutsideLinks>('kuraa.outside-links', 1);
+
+/**
+ * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
+ * its name among `names` (what is directly in the folder); null for none. The core asks the features in use in turn
+ * and takes the first answer, and gives it to every view and every host half (`folderText`), so a folder with text is
+ * the same thing in the file tree, the corkboard and Compile.
+ */
+export interface FolderText {
+  of(folder: string, names: readonly string[]): string | null;
+}
+export const FOLDER_TEXT = extensionPoint<FolderText>('kuraa.folder-text', 1);
+
+/** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). @since 2.13 */
 export interface OutsideLinks {
   statuses(): Promise<OutsideLinkView[]>;
   sync(): Promise<void>;

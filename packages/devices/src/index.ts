@@ -31,7 +31,7 @@
 //   POST edit       { device, id, edits }: edits made here written to the document's pages (0252, steps 3 and 4): its
 //                   new version and the ids of the strokes and highlights added; refused while the person has not
 //                   allowed it
-import { companionFolder, defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
+import { companionFolder, contribute, defineFeature, OUTSIDE_LINKS, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { DEVICES_SERVICE, type DevicesService, type PageEdit, type SentComment } from '@kuraa/run-kit';
 import { SentMarks } from './marks.js';
 import { devicesPart } from './person-part.js';
@@ -177,7 +177,7 @@ export const devicesFeature = defineFeature({
     };
 
     return {
-      outsideLinks: books.outside,
+      contributes: [contribute(OUTSIDE_LINKS, books.outside)],
       close: () => {
         books.stop();
         for (const stop of listening.values()) stop();

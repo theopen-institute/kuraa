@@ -16,6 +16,9 @@
     },
     "requires": {
       "kuraa.feature": "4.3"
+    },
+    "uses": {
+      "kuraa.draft-text": "1.0"
     }
   },
   "exports": {

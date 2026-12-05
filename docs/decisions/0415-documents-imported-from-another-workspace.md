@@ -4,7 +4,7 @@
 > [0191](0191-outside-data-viewed-copied-or-linked.md)'s banner over a linked document to them. Builds on
 > [0393](0393-move-to-another-workspace.md) (the hub's other workspaces).
 
-**Status: accepted; steps 1 to 3 built.**
+**Status: accepted; steps 1 to 3 built; steps 4 and 5 held (the owner, 2026-12-05).**
 
 The owner:
 
@@ -107,9 +107,16 @@ nothing kept in step to stop).
    is found there by the passage it quotes, as after any edit. Comments of people who cannot reach the other
    workspace stay here, and the banner says where they go. Codings stay here: their codes are this workspace's
    codebook's.
-4. **From a workspace not on this device**: imported through another device of yours, or a server, that holds it.
-5. **Other kinds**: files with no header (a PDF, an image), whose source is kept beside them; and a list of the
-   workspace's imports in Workspace settings.
+4. **From a workspace not on this device** (*held*): imported through another device of yours, or a server, that
+   holds it.
+5. **Other kinds** (*held*): files with no header (a PDF, an image), whose source is kept beside them; and a list of
+   the workspace's imports in Workspace settings.
+
+**Steps 4 and 5 held** (the owner, 2026-12-05): imports are between workspaces on one device, which is simpler. A
+device that holds both does all of it: imports, updates, and sends its person's comments back; for one person's own
+workspaces that is any of their computers, as they sync. Not possible meanwhile: importing from a workspace held only
+on a server or on someone else's computer, and importing a file with no header. Taken up again if one of those is
+wanted.
 
 ## Not done, and why
 

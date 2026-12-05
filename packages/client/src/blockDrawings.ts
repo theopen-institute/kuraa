@@ -3,7 +3,7 @@
 // before it is shown (`@kuraa/drawing-check`, the core's). Drawn in the person's scheme and theme to show; and, for renders,
 // in Kuraa's own light theme, sent to the host, which checks it again and keeps it (0196: the page draws, the host
 // keeps), so that an export or Preview shows the block as it is drawn here.
-import { blockLanguage, drawingText, BLOCK_API_MINOR, BLOCK_API_VERSION, type BlockRenderer, type BlockRenderOptions } from '@kuraa/editor-kit';
+import { blockLanguage, drawingText, type BlockRenderer, type BlockRenderOptions } from '@kuraa/editor-kit';
 import { checkDrawing } from '@kuraa/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 
@@ -26,16 +26,11 @@ const changed = new Set<() => void>();
 export const blockRenderers = (): readonly BlockRenderer[] => renderers;
 
 /**
- * A component's renderer (or the shell's: `from` null), where the page serves its contract's version (else said, and
- * left out); one claiming a language another has claimed already is left out too, saying so: the first keeps it.
+ * A component's renderer (or the shell's: `from` null; a component's version is checked, by its manifest, before its
+ * module is loaded, 0403); one claiming a language another has claimed already is left out, saying so: the first keeps it.
  */
 export function addBlockRenderer(r: BlockRenderer, from: string | null): void {
-  const minor = r.apiMinor ?? 0;
   const whose = from === null ? 'the shell' : `the component ${from}`;
-  if (r.apiVersion !== BLOCK_API_VERSION || minor > BLOCK_API_MINOR) {
-    console.warn(`[kuraa] ${whose}'s block renderer ${r.id} was written for version ${r.apiVersion}.${minor} of the block API; this page speaks ${BLOCK_API_VERSION}.${BLOCK_API_MINOR}: not used`);
-    return;
-  }
   if (renderers.some((x) => x.id === r.id)) return;
   const taken = r.languages.filter((l) => renderers.some((x) => x.languages.includes(l)));
   if (taken.length) console.warn(`[kuraa] ${whose}'s block renderer ${r.id} claims ${taken.join(', ')}, which another draws already: not for those`);

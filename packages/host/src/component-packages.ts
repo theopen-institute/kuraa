@@ -26,7 +26,7 @@ import { publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
 import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa/feature-kit/language';
 import type { RunComponent } from '@kuraa/run-kit';
-import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
+import { isFormat, type Format } from '@kuraa/editor-kit';
 import { standardTypes } from '@kuraa/formats';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
@@ -118,6 +118,8 @@ export interface ComponentClient {
   dir: string;
   /** The module, by its path in that folder. */
   module: string;
+  /** The points its manifest requires (0403): the page uses the module only where it serves the core's among them. */
+  requires?: { [point: string]: string };
 }
 
 /** Where the page asks for a component's client module. */
@@ -423,7 +425,7 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     claimNew(ids, mine, entry, 'client', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
     const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
     // Fresh, at an address of its own, so the page does not keep the one before.
-    into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file) });
+    into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file), requires: { ...m.requires } });
   }
   // Itself by its id: Settings and Remove know a component by it.
   claimNew(ids, mine, entry, 'component', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
@@ -532,12 +534,8 @@ export async function componentsIn(dir: string): Promise<string[]> {
   return out;
 }
 
-/** A format's type, once its version is one this host serves and it is a type the host can use (0196, step 7). */
+/** A format's type, once it is a type the host can use (0196, step 7); its version is its manifest's (0403). */
 function checkedFormat(f: Format, from: string): FormatType {
-  const minor = f.apiMinor ?? 0;
-  if (f.apiVersion !== FORMAT_API_VERSION || !Number.isInteger(minor) || minor > FORMAT_API_MINOR) {
-    throw new Error(`${from}: its format "${f.type.id}" was written for version ${f.apiVersion}.${minor} of the format API; this host speaks version ${FORMAT_API_VERSION}.${FORMAT_API_MINOR}${f.apiVersion === FORMAT_API_VERSION ? ': it needs a newer Kuraa' : ''}.`);
-  }
   const t = f.type as Partial<DocumentType> & Partial<ShownType>;
   if (typeof t.label !== 'string' || typeof t.match !== 'function') throw new Error(`${from}: its format "${f.type.id}" needs a label and match().`);
   if (!isShownType(f.type) && (typeof t.parse !== 'function' || typeof t.serialize !== 'function' || !t.schema || typeof t.version !== 'number')) {

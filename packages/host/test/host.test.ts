@@ -654,8 +654,17 @@ describe('the online copy: a git server each save is pushed to, and work is fetc
       c.destroy();
       // Said once committed here, before the push (0131): what the desktop app's Quit Now waits for.
       let atSaved: string | null = null;
-      await own.close({ saved: () => (atSaved = execFileSync('git', ['log', '--format=%s', branch], { cwd: dir, encoding: 'utf8' }).trim()) });
+      // Each step said as it begins (0412): the closing page's list. Syncing, with an online copy, once saved.
+      const steps: string[] = [];
+      await own.close({
+        saved: () => {
+          steps.push('saved');
+          atSaved = execFileSync('git', ['log', '--format=%s', branch], { cwd: dir, encoding: 'utf8' }).trim();
+        },
+        step: (s) => steps.push(s.phase === 'sending' ? `sending online=${s.online}` : s.phase),
+      });
       closed = true;
+      expect(steps).toEqual(['saving', 'saved', 'sending online=true', 'done']);
       expect(atSaved).toMatch(/^Edit notes\.md[^\n]*\nCreate notes\.md/);
       expect(there()).toMatch(/^Edit notes\.md[^\n]*\nCreate notes\.md/);
     } finally {

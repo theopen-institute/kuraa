@@ -1,0 +1,80 @@
+# Releasing
+
+```sh
+pnpm release --candidate 0.2.0  # candidate/v0.2.0 at main's tip here, pushed: CI tests it
+pnpm release 0.2.0              # once it passes; or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
+pnpm release 0.2.0 --at <commit>  # a commit of origin's main other than the newest tested
+```
+
+Every release goes out from its candidate branch, `candidate/v0.2.0`
+([0228](../decisions/0228-against-a-main-that-moves.md),
+[0272](../decisions/0272-every-release-from-its-candidate.md)). `pnpm release --candidate 0.2.0` makes
+it at `main`'s tip here (`--at` names another commit of `main`), in a worktree of its own
+(`.claude/worktrees/candidate-v0.2.0`), and pushes it: **Check**, **Tauri** and **Browsers** run on it, in
+runs that pushes to `main` do not cancel. If something fails, commit the fix there and push it
+([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
+pushed until its fix is; one that passed all three already needs no candidate.
+
+`pnpm release 0.2.0` then releases the candidate's tip, once all three passed on it; with no candidate, the
+newest commit of origin's `main` they passed on since the last release (`--at` names another; `--untested`
+takes it as it is, a flaky browser test, say). It makes a commit on top of it that sets the app's version
+(`apps/tauri/package.json`) and nothing else, tags it `v0.2.0`, and pushes the two alone, to
+`candidate/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
+next. Tauri and Browsers skip that commit (`scripts/version-only.mjs`): its parent passed them. The
+candidate branch here is moved to it (or made at it, in its worktree), and `merge-to-main` there brings the
+version, and any fix, into `main`.
+
+Its notes are written first ([0261](../decisions/0261-release-notes-written-before-releasing.md)). The
+first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning
+when devices on the last version and this one no longer work together, the decision records added, and
+every merge (`node scripts/release-notes.mjs v0.1.0 v0.2.0` shows the draft for any range). Write them for
+the people who will install it, delete the draft's first line, and run the same command again: the notes go
+in the tag's message, and the Release workflow publishes them, on the release's page and in `latest.json`, so
+installed copies show them with the update ([0262](../decisions/0262-release-notes-shown-in-the-app.md)).
+`--notes <file>` takes notes written already, with no draft. The push runs the **Check** workflow (lint, typecheck and the unit tests)
+once, on the release commit; once it passes on a commit with a version tag, the **Release** workflow
+(`.github/workflows/release.yml`) builds it. If Check fails (a flaky test, say), re-running it starts
+the release once it passes.
+
+1. **tag**: the commit's version tag, and that it is the app's version.
+2. **draft**: a draft GitHub release, with the notes from the tag's message (a pre-release for
+   a tag with a `-`: installed apps never update to one).
+3. **build**: the desktop app for macOS (Apple silicon and Intel, signed and notarized), Windows and
+   Linux (x64 and Arm), each started once, then added to the draft; **manifests**: what the release
+   tells installed copies (`latest.json`, and the Electron app's `.yml` files); **server**: the server
+   on its own ([above](Servers.md#a-server-that-updates-itself)), signed with the release key.
+4. **publish**: once everything is in it, the release is published, and installed apps and servers
+   update to it within hours. If a build fails, the release stays a draft: fix, and release the next version
+   (or publish the draft by hand).
+
+Every push to `main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and
+the Tauri workflow rehearses the release's build (unsigned, with an updater key made for the run).
+
+**Setting up the repository, once:**
+
+- **Settings › Environments › New environment** `release`, its deployment tags limited to `v*`
+  (add yourself as a required reviewer to approve each release before it is built). Its secrets
+  and variables:
+
+  | Secret | What |
+  |---|---|
+  | `MAC_CERTIFICATE_P12` | Your *Developer ID Application* certificate and key, exported from Keychain Access as a `.p12`, base64: `base64 -i cert.p12 \| pbcopy` |
+  | `MAC_CERTIFICATE_PASSWORD` | The password it was exported with |
+  | `APPLE_API_KEY_P8` | An App Store Connect API key (Users and Access › Integrations › Team Keys, *Developer* access): the `.p8` file's text |
+  | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | That key's id, and the issuer id shown above the list |
+  | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key installed copies take updates signed with, and its password, from `pnpm --filter @kuraa/tauri tauri signer generate -w kuraa-updater.key` (keep a copy: copies built with its public half take only updates signed with it) |
+  | `SERVER_SIGNING_KEY` | The release key that signs the server's archive, from `node scripts/server-signing-key.mjs` (keep a copy: servers built with it take only updates signed with it) |
+
+  | Variable | What |
+  |---|---|
+  | `TAURI_UPDATER_PUBKEY` | The updater key's public half (`kuraa-updater.key.pub`) |
+  | `RELEASE_UNSIGNED` | A platform released unsigned all the same: `win` (or `mac`, or `mac,win`) |
+
+  A release is signed, or not built: a build whose signing secrets are missing fails, and the
+  release stays a draft, unless `RELEASE_UNSIGNED` names its platform. Windows is released unsigned
+  for now (`win`): SmartScreen warns before the app's first run.
+- **Settings › Rules › Rulesets**: a tag ruleset for `v*` that only you may create, update or
+  delete, so no one else can start a release.
+
+On macOS, a release must be signed with the same Developer ID as the app installed, or it is not
+put in place.

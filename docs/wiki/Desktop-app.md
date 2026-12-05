@@ -1,0 +1,129 @@
+# The desktop app
+
+The desktop app is `apps/tauri` ([decisions 0127](../decisions/0127-a-tauri-shell.md),
+[0140](../decisions/0140-the-tauri-app-is-the-desktop-app.md)): the web client in the system's
+webview (WKWebView on macOS, WebView2 on Windows, WebKitGTK on Linux), its hub in a Node the app
+carries, with the git it carries. Building it needs Rust (`rustup`), and on Linux WebKitGTK's
+development files (the Tauri workflow's list):
+
+```sh
+pnpm --filter @kuraa/tauri build        # this platform's app and packages, in apps/tauri/src-tauri/target/release/bundle
+pnpm --filter @kuraa/tauri build:test   # the app the desktop tests drive
+pnpm test:e2e --project tauri           # those tests (KURAA_TAURI_BUILT=1: the app built already)
+node apps/tauri/scripts/test-linux.mjs  # the same on Linux, in a Podman container, from any computer
+```
+
+It takes flags (on a Mac, `Kuraa.app/Contents/MacOS/Kuraa`; elsewhere the program):
+
+```sh
+Kuraa                                   # your workspaces (new ones in ~/Kuraa Workspaces)
+Kuraa --workspaces ~/research           # new workspaces in another folder
+Kuraa --open ~/research/notes
+Kuraa --open ~/research/notes --engine none            # nothing runs code
+Kuraa --join http://192.168.1.20:4321 --token <token>
+```
+
+The app runs a hub inside it, on the loopback address, with a port and token kept from one start to
+the next (any free port where its own is taken: [0244](../decisions/0244-kept-in-the-menu-bar.md)): your workspaces,
+added from the app (see above), each committing under its folder's git identity. **Open a
+folder…** (or `--open`) adds a folder and opens it. If the folder is not a git repository, the app asks
+before initialising one. The folder stays usable by other programs while it is open; their
+changes appear in the editor. Quitting writes and commits any pending edits.
+
+Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces.
+
+**Keep Kuraa in the Menu Bar** (in the Kuraa menu on a Mac; *Keep Kuraa in the System Tray* in File
+elsewhere) keeps the app running with its window closed, in the menu bar, the notification area or the
+system tray ([0244](../decisions/0244-kept-in-the-menu-bar.md)): closing the window hides it while
+your workspaces keep syncing, and Quit quits. The icon's menu opens the window again, opens your
+workspaces in your browser (**Open in Browser**: the address, with its access code, which the browser
+then keeps, so a bookmark works after a restart too), and can open Kuraa at login, in the menu bar alone
+(`Kuraa --background`). On Linux it needs libayatana-appindicator (the `.deb` and `.rpm` recommend it);
+where the desktop shows no tray, opening Kuraa again shows its window.
+
+**Settings…** is the client's dialog, as in a browser ([above](Using-Kuraa.md#settings)). What stays the
+desktop app's own: its native menus, the system's spell checker (with suggestions in the right-click
+menu on a Mac), the git it ships, the launcher and joining another host, native save dialogs (a browser
+downloads instead), and leaving out the host address and access code, which it manages itself. Its data
+is in the system's folder for apps' data (`~/Library/Application Support/kuraa` on a Mac,
+`%APPDATA%\kuraa` on Windows, `~/.config/kuraa` on Linux), where the Electron app it replaced kept it.
+
+## Package the desktop app
+
+`pnpm --filter @kuraa/tauri build` makes this platform's downloads, each needing nothing else, not
+even git: on a Mac `Kuraa-<version>-mac-<arch>.dmg` (and the `.zip` and `.app.tar.gz` updates are made
+from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
+
+Its git is libgit2, built into it ([0281](../decisions/0281-libgit2-carried-by-the-app-and-the-server.md)):
+the app brings no git program ([0288](../decisions/0288-the-desktop-app-brings-no-git-program.md)), and
+is not built without libgit2. Where the computer has git installed, the app also uses it for what it does
+better (serving a workspace to `git clone`, git's own housekeeping, your git sign-in, GPG signing), unless
+Settings › Host turns that off. Its Node is a build of our own, smaller than nodejs.org's
+([0135](../decisions/0135-a-smaller-desktop-download.md)); pandoc and Typst are downloaded the first
+time a document is rendered.
+
+Running R still needs Podman installed; everything else works without it, and Settings says
+whether it is ready.
+
+Signing and updates come from the environment, as `apps/tauri/scripts/build.mjs` says:
+
+**macOS.** Build on a Mac. `KURAA_SIGN_IDENTITY` names the *Developer ID Application* certificate in
+the keychain it is signed with (make one at developer.apple.com → Certificates; *Apple Development* and
+*Apple Distribution* certificates sign only for this Mac and the App Store); without it, it is signed ad
+hoc, and runs only on the Mac that built it. It is notarized when Apple's credentials are in the
+environment, most simply a keychain profile:
+
+```sh
+xcrun notarytool store-credentials kuraa --apple-id <apple id> --team-id <team id>
+KURAA_SIGN_IDENTITY="Developer ID Application: …" APPLE_KEYCHAIN_PROFILE=kuraa pnpm --filter @kuraa/tauri build
+```
+
+**Windows.** An installer, x64 (it also runs on Arm under emulation), for the person installing it
+alone (no administrator), unsigned: Windows SmartScreen warns before its first run. Signing is a
+command Tauri runs on each file, given in `KURAA_WINDOWS_SIGN_COMMAND`. Installed over the Electron app
+Kuraa was before 0.14, it uninstalls that first (`src-tauri/windows/hooks.nsh`).
+
+**Linux.** x64 and Arm, three ways, each updating itself:
+
+- **`.deb`** (Debian, Ubuntu, Mint, Pop!_OS, …) and **`.rpm`** (Fedora, RHEL and its rebuilds,
+  openSUSE, …): installed with the system's own tool (`sudo apt install ./Kuraa_….deb`,
+  `sudo dnf install ./Kuraa-….rpm`), with Kuraa in the app menu. An update asks for an
+  administrator's password when you choose **Restart now**, not when Kuraa quits.
+- **AppImage**, for anything else: `chmod +x` it and run it. Some distributions need FUSE
+  (`libfuse2`) for AppImages; the packages do not.
+
+It needs WebKitGTK 4.1 and glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and later); not musl
+(Alpine).
+
+The app's icon is the placeholder in `apps/tauri/src-tauri/icons` (`pnpm --filter @kuraa/tauri tauri
+icon <a 1024×1024 png>` makes them all).
+
+### Updates
+
+The app updates itself ([decisions 0051](../decisions/0051-the-app-updates-itself.md),
+[0127](../decisions/0127-a-tauri-shell.md)): it looks for a newer release a minute after starting and
+every four hours (and from **Check for Updates…** in its menu, which stays open and shows the download's
+progress, then offers **Restart Now**), downloads it in the background, and puts it in place when it
+quits; the page offers **Restart now**. Both offer the release's notes, in the browser
+([0143](../decisions/0143-an-updates-release-notes.md)). It also looks at once when a device of a
+workspace runs a newer kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
+
+Where it looks is set when it is built, with `KURAA_UPDATES`: `github:<owner>/<repo>` for GitHub
+Releases (each release's `latest.json`), or an https URL of a folder holding `latest.json` and the
+updates. Its `latest.json` says where the release's notes are: the GitHub release's page, or, for a
+folder, the https URL in `KURAA_RELEASE_NOTES` when the manifests are made. It takes only updates
+signed with the key whose public half is built in (`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
+built does not update itself.
+
+**Code-only updates** ([0145](../decisions/0145-code-only-updates.md)): a release whose changes are
+all in the host and web client is taken as those alone, about 2 MB instead of the whole app (40 MB on a
+Mac). Each release publishes, for each platform, its code (`Kuraa-<version>-code-<target>.tar.gz`), a
+manifest of it signed with the same key, and the fingerprint of the shell it runs on: the Rust program,
+its pages, Node, git and the native addons (`scripts/shell-fingerprint.mjs`, built into the app). A copy
+whose shell has that fingerprint downloads the code into `<data>/code/<version>` and runs it from the next
+start, checking it again each time; anything else (a change to the shell, a new Node) is the whole app.
+Code that does not start is marked bad: the app starts again with its own, and takes that release whole.
+
+Copies of the Electron app (Kuraa before 0.14) update through electron-updater from the release's
+`latest-mac.yml`, `latest.yml` and `latest-linux*.yml`, which name the same builds: each becomes this
+app, with its data ([0140](../decisions/0140-the-tauri-app-is-the-desktop-app.md)).

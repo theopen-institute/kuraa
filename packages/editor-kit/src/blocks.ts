@@ -10,8 +10,7 @@ import { POINTS, versionParts } from './points.js';
 
 /**
  * The block contract's version: major and minor, as every contract's (0196). A renderer written for 1.n
- * (`defineBlockRenderer` stamps the kit's) is refused where the minor is older. A manifest names it as
- * `"contracts": { "block": "1.0" }`.
+ * (its manifest's `requires` `kuraa.block`, 0403) is refused where the minor is older.
  */
 export const BLOCK_API_VERSION = versionParts(POINTS['kuraa.block']).major;
 /** The block contract's minor version (BLOCK_API_VERSION is its major). 1.1: `acknowledges`. */
@@ -43,12 +42,11 @@ export interface BlockRenderOptions {
  */
 export type BlockDrawing = { svg: string } | { error: string };
 
-/** A block renderer, as a component gives it from its client module (each `defineBlockRenderer(...)`, or a list). */
+/**
+ * A block renderer, as a component gives it from its client module (each `defineBlockRenderer(...)`, or a list). The
+ * version of the contract it was written for is its manifest's (`requires` `kuraa.block`, 0403).
+ */
 export interface BlockRenderer {
-  /** The major version of the contract it was written for; stamped by defineBlockRenderer. */
-  apiVersion: number;
-  /** The minor version of the contract it was written for; stamped by defineBlockRenderer. Absent, 0. */
-  apiMinor?: number;
   /** Marks it as a block renderer among what a client module gives. */
   kind: 'block-renderer';
   /** Its id: Kuraa's own a word (`mermaid`), one from elsewhere its publisher's (`acme.abc`), as any component's. */
@@ -72,14 +70,15 @@ export interface BlockRenderer {
   acknowledges?: Acknowledgment[];
 }
 
-export function defineBlockRenderer(renderer: Omit<BlockRenderer, 'apiVersion' | 'apiMinor' | 'kind'>): BlockRenderer {
-  return { apiVersion: BLOCK_API_VERSION, apiMinor: BLOCK_API_MINOR, kind: 'block-renderer', ...renderer };
+/** A block renderer, marked as one: it stamps no version (0403), the manifest says it. */
+export function defineBlockRenderer(renderer: Omit<BlockRenderer, 'kind'>): BlockRenderer {
+  return { kind: 'block-renderer', ...renderer };
 }
 
 /** Whether something a component gives is a block renderer (made with defineBlockRenderer). */
 export function isBlockRenderer(v: unknown): v is BlockRenderer {
   const r = v as Partial<BlockRenderer> | null;
-  return !!r && typeof r === 'object' && r.kind === 'block-renderer' && typeof r.apiVersion === 'number' && typeof r.id === 'string'
+  return !!r && typeof r === 'object' && r.kind === 'block-renderer' && typeof r.id === 'string'
     && Array.isArray(r.languages) && typeof r.render === 'function';
 }
 

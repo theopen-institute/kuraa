@@ -31,7 +31,7 @@ export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
 /** The points this kit describes, each at its version (0403): `kuraa.feature`, `kuraa.theme`, the platform's services. */
-export { POINTS, versionParts, type PointVersion } from './points.js';
+export { POINTS, serves, versionParts, type PointVersion } from './points.js';
 import { POINTS, versionParts } from './points.js';
 
 /**
@@ -47,8 +47,8 @@ export type {
 /**
  * The feature contract's version, major and minor (0196). The major is bumped by any change a feature written for
  * the one before could break on; the host and the page refuse a feature written for another major. The minor is
- * bumped by what is added, each addition marked `@since 4.n`: a feature written for 4.n (`defineFeature` stamps the
- * kit's) is refused by a core whose minor is older, and may rely on everything up to it, so nothing is optional
+ * bumped by what is added, each addition marked `@since 4.n`: a feature written for 4.n (its manifest's `requires`
+ * `kuraa.feature`, 0403) is refused by a core whose minor is older, and may rely on everything up to it, so nothing is optional
  * only because an older core lacks it. 4 since 0298: the core's `pdfLinks` is the Devices feature's (a service its
  * client half offers, `devices.pdf-links`), as features' client halves offer each other services (`services`,
  * `ctx.service`), and a feature has a part for the person (`person`). 3 since 0245: a document type for a feature's
@@ -93,15 +93,6 @@ export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;
 
-/**
- * Whether this core can serve a feature written for its version: the same major, and a minor no newer than this
- * core's. Null where it can; else the version it was written for, as people read it ('2.3').
- */
-export function otherVersion(feature: { apiVersion: unknown; apiMinor?: unknown }): string | null {
-  const minor = feature.apiMinor ?? 0;
-  if (feature.apiVersion === FEATURE_API_VERSION && typeof minor === 'number' && Number.isInteger(minor) && minor >= 0 && minor <= FEATURE_API_MINOR) return null;
-  return typeof feature.apiVersion === 'number' && typeof minor === 'number' ? versionText(feature.apiVersion, minor) : String(feature.apiVersion);
-}
 
 /** What a feature keeps and sends: JSON. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };

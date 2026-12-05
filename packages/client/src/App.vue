@@ -3,7 +3,7 @@
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { otherVersion, type DocumentVersion, type FeaturePanel as FeaturePanelSpec, type OpenIn } from '@kuraa/feature-kit/client';
+import { type DocumentVersion, type FeaturePanel as FeaturePanelSpec, type OpenIn } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -284,9 +284,9 @@ document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
 watch(() => status.value?.runner, () => fh.codeChanged());
 // Theme editors (0212): a part of You, so offered wherever their client half is loaded and the person has not hidden
-// it, with a workspace open or none; one written for a newer feature contract is not offered.
+// it, with a workspace open or none (a component's written for a newer feature contract is not loaded, 0403).
 const themeEditors = computed(() => Object.values(props.features)
-  .filter((f) => f.themeEditor && otherVersion(f) === null && !fh.hidden.value.includes(f.id))
+  .filter((f) => f.themeEditor && !fh.hidden.value.includes(f.id))
   .map((f) => ({ id: f.id, panel: f.themeEditor! })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;

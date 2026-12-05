@@ -41,7 +41,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { standardTypes } from '@kuraa/formats';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa/kernel';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
-import { DEFAULT_TIMINGS, type CloseOptions, type Host, type HostOptions } from './host.js';
+import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
 import { renameOver, reservedName, writeAtomic } from './files.js';
@@ -2380,7 +2380,14 @@ export class Hub {
     const stops = [...this.hosts.entries()].map(([id, h]) => {
       let saved!: () => void;
       saves.push(new Promise<void>((r) => (saved = r)));
-      return h.close({ saved }).catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`)).finally(saved);
+      const step = o.step && ((s: CloseStep) => o.step!({ ...s, workspace: id, name: h.host.name }));
+      return h
+        .close({ saved, step })
+        .catch((e: Error) => {
+          this.log(`[${id}] stopping failed: ${e.message}`);
+          step?.({ phase: 'done' });
+        })
+        .finally(saved);
     });
     void Promise.all(saves).then(() => o.saved?.());
     await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);

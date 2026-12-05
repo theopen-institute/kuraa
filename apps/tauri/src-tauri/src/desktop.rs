@@ -56,10 +56,14 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     let env = vec![("KURAA_APP_VERSION", running.version.clone()), ("KURAA_PLATFORM", bridge::platform_report().to_string())];
     let on_event = {
         let app = app.clone();
-        move |event: &str| {
+        move |event: &str, message: &serde_json::Value| {
             if event == "saved" {
                 let shell = app.state::<Shared>().inner().clone();
                 shell.closing_saved(&app);
+            } else if event == "closing" {
+                // A workspace's step as the app quits (0412): the closing page shows it.
+                let shell = app.state::<Shared>().inner().clone();
+                shell.closing_step(&app, message);
             } else if event == "newer" {
                 // A device of a workspace runs a newer kuraa: look for an update now.
                 let app = app.clone();
@@ -325,6 +329,7 @@ pub fn run() {
             bridge::updates_open,
             bridge::updates_size,
             bridge::closing_saved,
+            bridge::closing_steps,
             bridge::quit_now,
             #[cfg(feature = "test-control")]
             bridge::test_result,

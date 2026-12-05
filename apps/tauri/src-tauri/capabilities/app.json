@@ -13,6 +13,7 @@
     "allow-updates-open",
     "allow-updates-size",
     "allow-closing-saved",
+    "allow-closing-steps",
     "allow-quit-now"
   ]
 }

@@ -6,7 +6,9 @@
   <title>Kuraa</title>
   <!-- Shown as the app quits (or restarts to update) while its workspaces stop (0131): their edits saved on this
        computer first, then what is still to go sent to the other devices and online copies, a while at most. Once
-       everything is saved, Quit Now stops the waiting: what was not sent goes the next time Kuraa opens. -->
+       everything is saved, Quit Now stops the waiting: what was not sent goes the next time Kuraa opens. Each
+       workspace's step is listed as it goes, something always moving and the seconds counted, so it never looks
+       stuck (0412). -->
   <style>
     :root { --bg: #fbfaf8; --text: #1d1c1a; --muted: #635f58; --accent: #2f6f5e; --line: #d9d5cd; color-scheme: light; }
     @media (prefers-color-scheme: dark) {
@@ -16,9 +18,27 @@
     main { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 0 16px; }
     h1 { font-size: 22px; margin: 0; letter-spacing: 0.03em; }
     p { margin: 0; color: var(--muted); max-width: 30em; }
-    .spinner { width: 18px; height: 18px; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; margin-top: 10px; }
+    /* A bar with a stretch running along it, as long as anything is under way. */
+    .bar { position: relative; width: 220px; height: 4px; margin: 14px 0 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+    .bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 2px; background: var(--accent); animation: run 1.3s ease-in-out infinite; }
+    @keyframes run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    .steps { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; min-width: 260px; max-width: 30em; text-align: left; }
+    .steps li { display: grid; grid-template-columns: 16px 1fr; column-gap: 8px; row-gap: 0; align-items: center; line-height: 1.4; }
+    .steps .name { font-weight: 600; overflow-wrap: anywhere; }
+    .steps .doing { color: var(--muted); font-size: 12.5px; grid-column: 2; }
+    .mark { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+    .done .mark { border: none; animation: none; width: 16px; height: 16px; color: var(--accent); }
+    .done .mark::before { content: '✓'; font-size: 14px; line-height: 16px; }
+    .done .name, .done .doing { color: var(--muted); font-weight: 400; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+    /* Less motion asked for: what is under way pulses instead of moving, still never still. */
+    @media (prefers-reduced-motion: reduce) {
+      .bar::after { width: 100%; animation: pulse 1.6s ease-in-out infinite; }
+      .mark { animation: pulse 1.6s ease-in-out infinite; }
+    }
+    .finished .bar::after { animation: none; width: 100%; }
+    .elapsed { font-size: 12.5px; font-variant-numeric: tabular-nums; min-height: 1.5em; }
     .later { display: grid; gap: 6px; justify-items: center; margin-top: 14px; visibility: hidden; }
     button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 14px; cursor: default; }
     button:hover { border-color: var(--muted); }
@@ -30,7 +50,9 @@
   <main>
     <h1 id="title">Closing Kuraa</h1>
     <p id="what" role="status">Saving your work…</p>
-    <div class="spinner" aria-hidden="true"></div>
+    <div class="bar" aria-hidden="true"></div>
+    <p class="elapsed" id="elapsed" aria-hidden="true"></p>
+    <ul class="steps" id="steps" aria-label="Your workspaces"></ul>
     <div class="later" id="later">
       <button type="button" id="now">Quit Now</button>
       <p class="hint">Anything not sent yet goes the next time Kuraa opens.</p>
@@ -43,8 +65,42 @@
       document.getElementById('now').textContent = 'Restart Now';
     }
     const bridge = window.kuraaClosing;
+    // The seconds counted, once it takes more than a moment: the page is plainly still at work.
+    const began = Date.now();
+    setInterval(() => {
+      const s = Math.floor((Date.now() - began) / 1000);
+      if (s >= 2) document.getElementById('elapsed').textContent = `${s} s`;
+    }, 250);
+    // What each workspace is doing (0412): { workspace, name, phase: saving | sending | done, online, devices }.
+    const doing = (step) => {
+      if (step.phase === 'saving') return 'Saving…';
+      if (step.phase === 'done') return 'Done';
+      if (step.online && step.devices) return 'Syncing with its online copies and your other devices…';
+      if (step.online) return 'Syncing with its online copies…';
+      if (step.devices) return 'Syncing with your other devices…';
+      return 'Finishing…';
+    };
+    bridge?.onSteps?.((steps) => {
+      const list = document.getElementById('steps');
+      list.replaceChildren(...steps.map((step) => {
+        const li = document.createElement('li');
+        if (step.phase === 'done') li.className = 'done';
+        const mark = document.createElement('span');
+        mark.className = 'mark';
+        mark.setAttribute('aria-hidden', 'true');
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = step.name || 'A workspace';
+        const what = document.createElement('span');
+        what.className = 'doing';
+        what.textContent = doing(step);
+        li.append(mark, name, what);
+        return li;
+      }));
+      document.body.classList.toggle('finished', steps.length > 0 && steps.every((s) => s.phase === 'done'));
+    });
     bridge?.onSaved(() => {
-      document.getElementById('what').textContent = 'Your work is saved. Sending the latest to your other devices and online copies…';
+      document.getElementById('what').textContent = 'Your work is saved. Syncing the latest to your other devices and online copies…';
       // Not at once: most of the time that is done within a second, and the button would only flash.
       setTimeout(() => { document.getElementById('later').style.visibility = 'visible'; }, 1500);
     });

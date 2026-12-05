@@ -37,23 +37,23 @@ describe('components named by package', () => {
       return dir;
     };
     try {
-      const copy = pkg('copy', 'acme.copy', "{ apiVersion: 4, id: 'acme.cloud', label: 'Copy', open: () => ({}) }", { features: ['acme.cloud'] });
+      const copy = pkg('copy', 'acme.copy', "{ id: 'acme.cloud', label: 'Copy', open: () => ({}) }", { features: ['acme.cloud'] });
       // One after another in one loading, the later refused; tolerant, it is listed with why, and brings nothing.
       await expect(loadComponents([fixture('acme-cloud'), copy])).rejects.toThrow(/brings the feature "acme\.cloud", which the component .*acme-cloud brings already/);
       const both = await loadComponents([fixture('acme-cloud'), copy], { tolerant: true });
       expect(both.features.map((f) => f.label)).toEqual(['Cloud']);
       expect(both.components.map((c) => [c.id, c.problem !== null])).toEqual([['acme.cloud', false], ['acme.copy', true]]);
       // Against what the host has loaded already: a feature's file type, an engine, a component of the same id.
-      const loaded = loadedIds({ features: [{ apiVersion: 4, id: 'acme.notes', label: 'Notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ apiVersion: 4, kinds: { code: '1.0' }, name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
-      const typed = pkg('typed', 'acme.typed', "{ apiVersion: 3, type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }", { formats: ['acme.note'] });
+      const loaded = loadedIds({ features: [{ id: 'acme.notes', label: 'Notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
+      const typed = pkg('typed', 'acme.typed', "{ type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }", { formats: ['acme.note'] });
       await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
       await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
-      const md = pkg('md', 'md', "{ apiVersion: 4, id: 'md', label: 'Md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], open: () => ({}) }", { features: ['md'], formats: ['pandoc-markdown'] }, '@kuraa');
+      const md = pkg('md', 'md', "{ id: 'md', label: 'Md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], open: () => ({}) }", { features: ['md'], formats: ['pandoc-markdown'] }, '@kuraa');
       await expect(loadComponents([md], { loaded: loadedIds({}) })).rejects.toThrow(/brings the format "pandoc-markdown"/);
       // The host's own, where it names no formats: those of Kuraa.
       expect(loadedIds({}).get('format')?.has('pandoc-markdown')).toBe(true);
       // Within one package too.
-      const twice = pkg('twice', 'acme.twice', "[{ apiVersion: 4, id: 'acme.a', label: 'A', open: () => ({}) }, { apiVersion: 4, id: 'acme.a', label: 'B', open: () => ({}) }]", { features: ['acme.a'] });
+      const twice = pkg('twice', 'acme.twice', "[{ id: 'acme.a', label: 'A', open: () => ({}) }, { id: 'acme.a', label: 'B', open: () => ({}) }]", { features: ['acme.a'] });
       await expect(loadComponents([twice])).rejects.toThrow(/brings the feature "acme\.a", which it brings twice/);
     } finally {
       rmSync(base, { recursive: true, force: true });
@@ -85,13 +85,8 @@ describe('components named by package', () => {
     expect(o.types!.map((t) => t.id).slice(-1)).toEqual(['acme.lines']);
     expect(o.types!.map((t) => t.id)).toContain('pandoc-markdown');
     const type = { id: 'acme.other', label: 'Other', match: () => false, version: 1 };
-    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(new RegExp(`its format "acme\\.other" was written for version 9\\.0 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}\\.`));
-    await expect(loadComponents([{ apiVersion: 3, apiMinor: 99, type } as never])).rejects.toThrow(new RegExp(`version 3\\.99 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}: it needs a newer Kuraa`));
-    // Written for the format contract 2.x, before 0331's 3.0, or 1.x, before 0245's 2.0: refused.
-    await expect(loadComponents([{ apiVersion: 2, apiMinor: 4, type } as never])).rejects.toThrow(new RegExp(`version 2\\.4 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}\\.`));
-    await expect(loadComponents([{ apiVersion: 1, apiMinor: 4, type } as never])).rejects.toThrow(new RegExp(`version 1\\.4 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}\\.`));
-    await expect(loadComponents([{ apiVersion: 3, type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
-    await expect(loadComponents([{ apiVersion: 3, type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
+    await expect(loadComponents([{ type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
+    await expect(loadComponents([{ type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
     const lines = { id: 'acme.lines', host: './h.js', brings: { formats: ['acme.lines'] } };
     expect(manifestProblem({ ...lines, requires: { 'kuraa.format': '3.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...lines, requires: { 'kuraa.format': '1.4' } }, null)).toMatch(new RegExp(`it requires kuraa\\.format 1\\.4; this Kuraa offers kuraa\\.format 3\\.${FORMAT_API_MINOR}$`));
@@ -243,7 +238,7 @@ describe('components named by package', () => {
       writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/said', type: 'module', kuraa: { id: 'acme.said', host: './host.mjs', brings, requires: { ...FEATURE, 'kuraa.run.code': '1.0' } } }));
       return base;
     };
-    writeFileSync(join(base, 'host.mjs'), "export default [{ apiVersion: 4, id: 'acme.said', label: 'Said', open: () => ({}) }, { apiVersion: 4, kinds: { code: '1.0' }, name: 'acme-run', engines: [{ id: 'acme.run', label: 'Run', handles: [], open() {} }] }];\n");
+    writeFileSync(join(base, 'host.mjs'), "export default [{ id: 'acme.said', label: 'Said', open: () => ({}) }, { name: 'acme-run', engines: [{ id: 'acme.run', label: 'Run', handles: [], open() {} }] }];\n");
     try {
       expect((await loadComponents([pkg({ features: ['acme.said'], engines: ['acme.run'] })])).features.map((f) => f.id)).toEqual(['acme.said']);
       await expect(loadComponents([pkg({ features: ['acme.said'] })])).rejects.toThrow(/brings what its manifest does not say \("brings"\): the engine "acme\.run"/);
@@ -259,7 +254,7 @@ describe('components named by package', () => {
       writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/where', type: 'module', kuraa: { id: 'acme.where', host: './host.mjs', ...(runtimes ? { runtimes } : {}), brings: { features: ['acme.where'] }, requires: FEATURE } }));
       return base;
     };
-    writeFileSync(join(base, 'host.mjs'), "export default { apiVersion: 4, id: 'acme.where', label: 'Where', open: () => ({}) };\n");
+    writeFileSync(join(base, 'host.mjs'), "export default { id: 'acme.where', label: 'Where', open: () => ({}) };\n");
     try {
       expect((await loadComponents([pkg()])).components[0]!.runtimes).toEqual(['node']);
       expect((await loadComponents([pkg(['bare'])], { tolerant: true })).components[0]!.problem).toMatch(/its host half runs under bare \("runtimes"\), and this host runs under node/);

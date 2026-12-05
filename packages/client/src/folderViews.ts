@@ -7,7 +7,7 @@ import type { Json } from '@kuraa/feature-kit';
 import type { FeatureHost } from './featureHost.js';
 import * as L from './layout.js';
 import { cachedMount, keepMount } from './mountCache.js';
-import { folderViewContext, pageContext, type NavigationApp, type NavigationEvents } from './navigation.js';
+import { folderTab, pageTab, type NavigationApp, type NavigationEvents } from './navigation.js';
 
 export interface FolderViewsContext {
   layout: ShallowRef<L.Layout>;
@@ -66,7 +66,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
     const had = cachedMount(pageMounts, id);
     if (had && had.entry === entry) return had.mount;
     const arg = t.arg;
-    const mount = (el: HTMLElement) => entry.page.mount(el, pageContext(entry.active.ctx, navApp, navEvents, arg));
+    const mount = (el: HTMLElement) => entry.page.mount(el, pageTab(navApp, navEvents, arg));
     keepMount(pageMounts, id, { entry, mount });
     return mount;
   }
@@ -155,7 +155,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
     const id = `${key}|${folder}|${paths?.join('\n') ?? ''}`;
     const had = cachedMount(folderMounts, id);
     if (had && had.entry === entry) return had.mount;
-    const mount = (el: HTMLElement) => entry.view.mount(el, folderViewContext(entry.active.ctx, navApp, navEvents, {
+    const mount = (el: HTMLElement) => entry.view.mount(el, folderTab(navApp, navEvents, {
       folder,
       key,
       // Files chosen together (0150): the views that offer selections; else the folder's.

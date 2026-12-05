@@ -46,6 +46,7 @@ import type { FormatEditor } from '@kuraa/editor-kit';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, versionText, type FeatureStatus } from '@kuraa/feature-kit/client';
 import type { ComponentsInfo, CredentialsInfo, HostApi, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
 import type { ActiveFeature, FeatureRelations } from './features.js';
+import { settingsOf } from './shellPoints.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { megabytes } from './labels.js';
 import { S } from './strings.js';
@@ -105,8 +106,8 @@ const subPanel = computed(() => {
   const s = sub.value;
   const part = subPart.value;
   if (!s || !part) return null;
-  const panel = s.kind === 'workspace' ? part.feature.settings?.workspace : s.kind === 'you' ? part.feature.settings?.you : undefined;
-  return panel ? { label: panel.label, mount: (el: HTMLElement) => panel.mount(el, part.ctx) } : null;
+  const panel = s.kind === 'workspace' || s.kind === 'you' ? settingsOf(part)[s.kind] : undefined;
+  return panel ? { label: panel.label, mount: (el: HTMLElement) => panel.mount(el, { beside: null }) } : null;
 });
 // A subpanel whose feature went out of use (turned off meanwhile) closes.
 watch(subPart, (p) => {
@@ -142,8 +143,8 @@ const besideCredential = computed(() => {
   if (!s || !subCredential.value?.account || !isCredentialKind(s.kind)) return [];
   const kind = s.kind;
   return props.featureParts.flatMap((p) => {
-    const you = p.feature.settings?.you;
-    return you?.beside?.includes(kind) ? [{ id: p.feature.id, mount: (el: HTMLElement) => you.mount(el, p.ctx, { kind, component: s.id }) }] : [];
+    const you = settingsOf(p).you;
+    return you?.beside?.includes(kind) ? [{ id: p.feature.id, mount: (el: HTMLElement) => you.mount(el, { beside: { kind, component: s.id } }) }] : [];
   });
 });
 
@@ -252,8 +253,8 @@ function toggleShown(id: string, shown: boolean) {
 const inlineMounts = computed(() => {
   const out = new Map<string, (el: HTMLElement) => () => void>();
   for (const part of props.featureParts) {
-    const panel = part.feature.settings?.workspace;
-    if (panel?.inline) out.set(part.feature.id, (el: HTMLElement) => panel.mount(el, part.ctx));
+    const panel = settingsOf(part).workspace;
+    if (panel?.inline) out.set(part.feature.id, (el: HTMLElement) => panel.mount(el, { beside: null }));
   }
   return out;
 });
@@ -315,8 +316,8 @@ function tierOf(kind: Kind, id?: string): ComponentsTier {
   if (kind === 'syncs') return 'workspace';
   if (kind === 'references' || kind === 'devices' || kind === 'voices') return 'you';
   if (kind === 'features') {
-    const settings = id ? props.featureParts.find((p) => p.feature.id === id)?.feature.settings : undefined;
-    return settings?.you && !settings.workspace ? 'you' : 'workspace';
+    const settings = settingsOf(id ? props.featureParts.find((p) => p.feature.id === id) : null);
+    return settings.you && !settings.workspace ? 'you' : 'workspace';
   }
   return 'host';
 }
@@ -331,8 +332,8 @@ function subAt(kind: Kind, id: string): Sub | null {
     case 'devices':
     case 'voices': return credentialsOf(kind).some((x) => x.component === id) ? { kind, id } : null;
     case 'features': {
-      const settings = props.featureParts.find((p) => p.feature.id === id)?.feature.settings;
-      return settings?.workspace && !settings.workspace.inline ? { kind: 'workspace', id } : settings?.you ? { kind: 'you', id } : null;
+      const settings = settingsOf(props.featureParts.find((p) => p.feature.id === id));
+      return settings.workspace && !settings.workspace.inline ? { kind: 'workspace', id } : settings.you ? { kind: 'you', id } : null;
     }
     default: return null;
   }
@@ -536,11 +537,11 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                           {{ S.components.offForWorkspace }}
                           <button type="button" class="link" :data-testid="`to-workspace-${x.id}`" @click="showTier('workspace')">{{ S.components.tiers.workspace }} ›</button>
                         </span>
-                        <span v-if="tier === 'workspace' && x.part?.feature.settings?.workspace && !x.part.feature.settings.workspace.inline" class="component-links">
-                          <button type="button" class="link" :data-testid="`open-feature-${x.id}`" @click="sub = { kind: 'workspace', id: x.id }">{{ x.part.feature.settings.workspace.label }} ›</button>
+                        <span v-if="tier === 'workspace' && settingsOf(x.part).workspace && !settingsOf(x.part).workspace!.inline" class="component-links">
+                          <button type="button" class="link" :data-testid="`open-feature-${x.id}`" @click="sub = { kind: 'workspace', id: x.id }">{{ settingsOf(x.part).workspace!.label }} ›</button>
                         </span>
-                        <span v-if="tier === 'you' && x.part?.feature.settings?.you" class="component-links">
-                          <button type="button" class="link" :data-testid="`open-feature-you-${x.id}`" @click="sub = { kind: 'you', id: x.id }">{{ x.part.feature.settings.you.label }} ›</button>
+                        <span v-if="tier === 'you' && settingsOf(x.part).you" class="component-links">
+                          <button type="button" class="link" :data-testid="`open-feature-you-${x.id}`" @click="sub = { kind: 'you', id: x.id }">{{ settingsOf(x.part).you!.label }} ›</button>
                         </span>
                       </td>
                       <td v-if="tier === 'workspace'" class="component-cell">

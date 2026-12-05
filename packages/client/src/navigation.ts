@@ -4,7 +4,7 @@
 // connection, the core's menus and the views; a view shows the files; what is
 // done to files is the core's (FileActions.vue). With no layout that gives
 // navigation, the core's own menu at the upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile, NavigationRegion, OpenIn, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FileMark, FolderTabFrame, LayoutContext, NavigationContext, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
@@ -131,8 +131,12 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
 
 /** What a navigation view is given. */
 export function navigationContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents): NavigationContext {
+  return { ...base, ...tabNavigation(app, events) };
+}
+
+/** Navigation's own, without a feature's context: what a view is given beside it, and a tab (0417 §1: `shell.tabs`). */
+export function tabNavigation(app: NavigationApp, events: NavigationEvents): TabNavigation {
   return {
-    ...base,
     workspaceName: () => app.workspaceName(),
     workspaceId: () => app.workspace().id,
     files: () => app.files(),
@@ -164,20 +168,20 @@ export function navigationContext(base: FeatureClientContext, app: NavigationApp
   };
 }
 
-/** What a folder view is given (0096): navigation's, the folder it shows, and the views it may switch to. */
-export function folderViewContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null }): FolderViewContext {
+/** What a folder's tab is given (0096; 0417 §1: `shell.tabs`): the folder it shows, the views it may switch to, and navigation's. */
+export function folderTab(app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null }): FolderTabFrame {
   return {
-    ...navigationContext(base, app, events),
     folder: () => shown.folder,
     selection: () => shown.selection ?? null,
     viewKey: () => shown.key,
     folderViews: () => shown.views(),
+    navigation: tabNavigation(app, events),
   };
 }
 
-/** What a page of a component's own is given (0179): navigation's, and what it shows. */
-export function pageContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents, arg: Json): FeaturePageContext {
-  return { ...navigationContext(base, app, events), arg: () => arg };
+/** What a page's tab is given (0179; 0417 §1: `shell.tabs`): what it shows, and navigation's. */
+export function pageTab(app: NavigationApp, events: NavigationEvents, arg: Json): PageTabFrame {
+  return { arg: () => arg, navigation: tabNavigation(app, events) };
 }
 
 /** The views' items for ＋, each view's in turn. */

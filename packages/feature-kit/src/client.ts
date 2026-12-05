@@ -32,6 +32,8 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa/editor-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion } from './surfaces.js';
+export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
+import type { FileMark } from './marks.js';
 
 /**
  * A feature's page half. The version of the contract it was written for is its manifest's (`requires`
@@ -40,13 +42,18 @@ export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type 
 export interface ClientFeature {
   /** The id of its host half. */
   id: string;
-  /** For each open document: the live one, and past versions (read only). */
+  /**
+   * For each open document: the live one, and past versions (read only).
+   * @deprecated for `contribute(EDITOR_PLUGINS, { open })` (`@kuraa/editor/contract`, 0417 §1); read beside it until
+   * the last page half is moved.
+   */
   editor?(ctx: FeatureEditorContext): FeatureEditor;
   /**
    * For each file shown as it is (0198: a PDF), open, whose view names places in it (0202): what the feature does
    * there (annotations: highlights and comments on its passages). Returns how to stop: when it is closed, or the
    * feature goes out of use.
    * @since 2.1
+   * @deprecated for `contribute(SHOWN_PLACES, { open })` (`@kuraa/editor/contract`, 0417 §1).
    */
   shown?(ctx: FeatureShownContext): FeatureShown | (() => void) | void;
   /** Panels beside the document, its own or the workspace's. */
@@ -55,6 +62,7 @@ export interface ClientFeature {
    * What it draws on the line under the open document's title (0375: a set's fields, changed there), where the
    * document's format draws a title. The line is the core's: one for the page, its features' parts side by side in
    * the order components are listed, hidden while none draws anything. @since 4.7
+   * @deprecated for `contribute(EDITOR_UNDER_TITLE, …)` (`@kuraa/editor/contract`, 0417 §1).
    */
   underTitle?: UnderTitle[];
   /**
@@ -62,6 +70,7 @@ export interface ClientFeature {
    * in a band across the top of the page, the whole width of the editor, its parts one above another in the order
    * components are listed, hidden while none draws anything; and what it offers in the row just above the title
    * (`OverTitleContext.offer`: Add cover), beside the core's Add icon (0413). @since 4.20
+   * @deprecated for `contribute(EDITOR_OVER_TITLE, …)` (`@kuraa/editor/contract`, 0417 §1).
    */
   overTitle?: OverTitle[];
   /**
@@ -91,6 +100,7 @@ export interface ClientFeature {
    * saved (0094: its word count), made as the menu opens; null for none. With
    * `run`, it is chosen as an item is (clicked, or Enter): the menu closes,
    * then it runs (the Words panel opens).
+   * @deprecated for `contribute(EDITOR_FOOTER, { line })` (`@kuraa/editor/contract`, 0417 §1).
    */
   documentFooter?(ctx: FeatureDocumentContext): { text: string; testid?: string; title?: string; run?(): void } | null;
   /** Items for a file's right-click menu, or a folder's (its path ending in `/`). */
@@ -99,6 +109,7 @@ export interface ClientFeature {
    * A mark it puts on a file or a folder (its path ending in `/`) wherever
    * navigation shows them (0093: a manuscript's folder, a document left out of
    * it), or null. Asked again when it says its marks changed (`marksChanged`).
+   * @deprecated for `contribute(KURAA_FILE_MARKS, { mark })` (0417 §6).
    */
   marks?(path: string, ctx: FeatureClientContext): FileMark | null;
   /**
@@ -163,7 +174,10 @@ export interface ClientFeature {
    * 0417 §2), which the shell reads beside it until feature 5.0's step 4.
    */
   layout?: FeatureLayout;
-  /** Ways of seeing the workspace's files (0087), drawn wherever the layout in use gives them room. */
+  /**
+   * Ways of seeing the workspace's files (0087), drawn wherever the layout in use gives them room.
+   * @deprecated for `contribute(SIDEBAR_VIEWS, …)` (`@kuraa/sidebar/contract`, 0417 §1).
+   */
   views?: NavigationView[];
   /**
    * Views of a folder drawn in the main area, where a document is (0096: a
@@ -816,26 +830,6 @@ export interface EmbeddedEditor {
   focus(at?: 'start' | 'end'): void;
   /** Taken down: its room left, its element emptied. */
   destroy(): void;
-}
-
-/** A feature's mark on a file or folder in navigation (0093). */
-export interface FileMark {
-  /** What it means, in words: shown on pointing, and said to screen readers. */
-  label: string;
-  /** Drawn beside the name. */
-  icon?: FileIcon;
-  /** The file shown faded (left out of something). */
-  muted?: boolean;
-  /** A colour (CSS), drawn as a dot by the name where there is no icon (0094: a document's label). */
-  color?: string;
-  /**
-   * On a folder: the folder is one thing, not a container to open (0149: a document set, seen in its
-   * own view). Navigation draws this mark's icon in place of the folder's, and does not open the
-   * folder to list what is in it; clicked, the folder is shown.
-   */
-  whole?: boolean;
-  /** For tests. */
-  testid?: string;
 }
 
 /** The open document's header fields (0094), as YAML has them. */

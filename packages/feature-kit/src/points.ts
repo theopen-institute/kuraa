@@ -21,6 +21,11 @@ export const POINTS = Object.freeze({
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 1.n`.
   'shell.surfaces': '1.0',
+  // The editor's (0417 §1, 0418 §3: built in, its points under its own name), declared in @kuraa/editor/contract; and
+  // the views of shown files', beside them. Their members are marked `@since editor.footer 1.n` and so on.
+  'editor.plugins': '1.0', 'editor.overTitle': '1.0', 'editor.underTitle': '1.0', 'editor.footer': '1.0', 'shown.places': '1.0',
+  // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
+  'kuraa.file-marks': '1.0',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.7',
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.

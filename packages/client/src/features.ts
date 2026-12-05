@@ -329,9 +329,10 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
         if (h.id !== s.id && (h.contributes ?? []).some((c) => (own?.provides ?? []).some((p) => same(p, c.point)))) builtOnBy.add(h.id);
       }
     }
-    // A contribution to the core's own points or the shell's (0417 §5, §2) is the core's to take, not a component's.
+    // A contribution to the core's own points, the shell's or the editor's (0417 §5, §2, §1) is the core's to take, not
+    // a component's.
     const passed = [...passedOver(hostHalves), ...passedOver(clientHalves)]
-      .filter((x) => x.from === s.id && !/^(kuraa|shell|platform)\./.test(x.point))
+      .filter((x) => x.from === s.id && !/^(kuraa|shell|editor|shown|platform)\./.test(x.point))
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
     // Each as people read it; one the device has at an older version, with the version needed (0403).

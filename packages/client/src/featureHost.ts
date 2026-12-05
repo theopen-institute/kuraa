@@ -12,7 +12,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { browserStorage, SHELL_SURFACES, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type PanelPlace, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing } from '@kuraa/feature-kit/client';
+import { browserStorage, KURAA_FILE_MARKS, SHELL_SURFACES, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type PanelPlace, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
@@ -20,6 +20,9 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
+import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts } from '@kuraa/editor/contract';
+import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
+import { contributedTo, contributes, pointRefusals } from './pointsInUse.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import { isNarrow, narrowForm, readSurfaces, type PlacedSurface, type Refusal } from './surfaces.js';
 import { editorLayers, layerFor } from './editorLayer.js';
@@ -758,7 +761,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Commands (0091): each feature's, and one for each of its panels, with their
   // keys bound once (the first to claim keys has them; keys the app or a format
   // has are never taken), filling menu items that name them, and on the sheet.
-  const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, f.feature.helpGroup ?? f.status.label, f.ctx, () => o.documentPath?.() ?? null, surfaces.value.filter((x) => x.active === f).map((x) => x.surface))));
+  const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, f.feature.helpGroup ?? f.status.label, f.ctx, () => o.documentPath?.() ?? null, surfaces.value.filter((x) => x.active === f).map((x) => x.surface), contributedTo([f], SIDEBAR_VIEWS).map((x) => x.value))));
   // One keyboard map (0417 §2, 0418 §4): the app's keys and the formats' first, then each feature's, surfaces' among
   // them, in the order features are listed; a claim on keys something has already is refused as the feature comes into
   // use, said in the console and in Settings › Components.
@@ -778,7 +781,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
   }, { immediate: true });
   const saidSurface = new Set<string>();
-  watch(() => surfacesRead.value.refused, (refused) => {
+  /** What is refused of the features' contributions to the editor's points, the sidebar's views and file marks (step 4c). */
+  const pointsRefused = computed(() => pointRefusals(features.value));
+  watch(() => [...surfacesRead.value.refused, ...pointsRefused.value], (refused) => {
     for (const r of refused) {
       const k = `${r.feature}:${r.text}`;
       if (saidSurface.has(k)) continue;
@@ -789,6 +794,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** What the shell refused of each feature in use (0417 §2), in words: keys something else has, surfaces it cannot place. */
   const refusals = computed((): Refusal[] => [
     ...surfacesRead.value.refused,
+    ...pointsRefused.value,
     ...claimed.value.refused.map(({ command: c, by }) => ({ feature: c.feature, text: S.features.keysRefused(keyLabel(c.keys!), c.label, by) })),
   ]);
   /** The `editor` commands that have keys: bound in the open document's editor. */
@@ -918,14 +924,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
     return { panels, groups: [...groups.values()] };
   }
-  /** Lines features add to the ⋯ menu's foot, above whether it is saved (0094: its word count). */
-  function documentFooter(path: string, type: DocumentType, source: boolean, doc: OpenDocument): { text: string; testid?: string; title?: string; run?(): void }[] {
-    return features.value.flatMap((f) => {
+  /** Lines features add to the ⋯ menu's foot (`editor.footer`), above whether it is saved (0094: its word count). */
+  function documentFooter(path: string, type: DocumentType, source: boolean, doc: OpenDocument): FooterLine[] {
+    return contributedTo(features.value, EDITOR_FOOTER).flatMap(({ active, value }) => {
       try {
-        const line = f.feature.documentFooter?.({ ...f.ctx, path, type, source, ...doc });
+        const line = value.line({ path, type, source, ...doc });
         return line ? [line] : [];
       } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu's foot`, e);
+        console.error(`[kuraa] the feature ${active.feature.id} could not add to the menu's foot`, e);
         return [];
       }
     });
@@ -960,14 +966,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
-  /** Features' marks on a file or folder (0093), for navigation. */
+  /** Features' marks on a file or folder (0093; `kuraa.file-marks`, 0417 §6), for whatever shows files. */
   function fileMarks(path: string): FileMark[] {
-    return features.value.flatMap((f) => {
+    return contributedTo(features.value, KURAA_FILE_MARKS).flatMap(({ active, value }) => {
       try {
-        const m = f.feature.marks?.(path, f.ctx);
+        const m = value.mark(path);
         return m ? [m] : [];
       } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not mark a file`, e);
+        console.error(`[kuraa] the feature ${active.feature.id} could not mark a file`, e);
         return [];
       }
     });
@@ -979,13 +985,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
   })));
 
   /**
-   * A file shown as it is, open, with the places its view names in it (0202): each feature in use that acts there
-   * (`shown`) started on it, and again as the features in use change; each guarded, so one that fails keeps no other
-   * from it. Returns how to stop them all (the file closed).
+   * A file shown as it is, open, with the places its view names in it (0202): each contribution to `shown.places` of the
+   * features in use started on it, and again as the features in use change; each guarded, so one that fails keeps no
+   * other from it. Returns how to stop them all (the file closed).
    */
   function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
     const host = api.value;
-    let started: { id: string; shown: FeatureShown | null; stop: (() => void) | null }[] = [];
+    let started: { id: string; shown: ShownParts | null; stop: (() => void) | null }[] = [];
     let bar: HTMLElement | null = null;
     const hideBar = () => {
       bar?.remove();
@@ -1051,24 +1057,21 @@ export function useFeatureHost(o: FeatureHostOptions) {
     };
     const start = () => {
       stopAll();
-      for (const f of features.value) {
-        if (!f.feature.shown) continue;
+      for (const { active, value } of contributedTo(features.value, SHOWN_PLACES)) {
         try {
-          const got = f.feature.shown({
-            ...f.ctx, path, type, places, layer,
+          const shown = value.open({
+            path, type, places, layer,
             companions: async (suffix) => (await host.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
           });
-          // A function (2.1) is how it stops; an object (2.7) may offer actions for a selection too.
-          const shown = got && typeof got === 'object' ? got : null;
-          started.push({ id: f.feature.id, shown, stop: typeof got === 'function' ? got : shown?.stop ? () => shown.stop!() : null });
+          started.push({ id: active.feature.id, shown, stop: shown?.stop ? () => shown.stop!() : null });
         } catch (e) {
-          console.error(`[kuraa] the feature ${f.feature.id} could not act on ${path}`, e);
+          console.error(`[kuraa] the feature ${active.feature.id} could not act on ${path}`, e);
         }
       }
     };
     start();
     const offSelection = places.onSelection(showBar);
-    const unwatch = watch(() => features.value.filter((f) => f.feature.shown).map((f) => f.feature.id).join(' '), start);
+    const unwatch = watch(() => features.value.filter((f) => contributes(f, SHOWN_PLACES)).map((f) => f.feature.id).join(' '), start);
     return () => {
       offSelection();
       unwatch();
@@ -1078,22 +1081,22 @@ export function useFeatureHost(o: FeatureHostOptions) {
 
   /** What features show on a past version of a document, with what was kept beside it then. */
   function pastEditors(path: string, type: DocumentType, commit: CommitInfo): ((doc: PMNode) => { plugins: Plugin[]; destroy(): void }) | undefined {
-    const list = features.value.filter((f) => f.feature.editor);
+    const list = contributedTo(features.value, EDITOR_PLUGINS);
     if (!list.length) return undefined;
     const at = commit.path || path;
     const host = api.value;
     return () => {
-      const made = list.flatMap((f) => {
+      const made = list.flatMap(({ active, value }) => {
         try {
-          return [{ id: f.feature.id, editor: f.feature.editor!({
-            ...f.ctx, path: at, type, schema: type.schema, readOnly: true, state: null,
+          return [{ id: active.feature.id, editor: value.open({
+            path: at, type, schema: type.schema, readOnly: true, state: null,
             companions: async (suffix) => (await host.companions(at, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
             sourceMap: (d) => sourceMapOf(type, d, type.parse(type.serialize(d))),
             redraw: () => undefined,
             format: {},
           }) }];
         } catch (e) {
-          console.error(`[kuraa] the feature ${f.feature.id} could not show a past version`, e);
+          console.error(`[kuraa] the feature ${active.feature.id} could not show a past version`, e);
           return [];
         }
       });
@@ -1126,7 +1129,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (settled.value) return features.value;
     const assumed: FeatureStatus[] = Object.values(clients())
-      .filter((f) => f.layout || f.views?.length || f.contributes?.some((c) => c.point.id === SHELL_SURFACES.id))
+      .filter((f) => f.layout || f.views?.length || f.contributes?.some((c) => c.point.id === SHELL_SURFACES.id || c.point.id === SIDEBAR_VIEWS.id))
       .map((f) => ({ id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null }));
     return activeFeatures(clients(), assumed, hidden.value, contexts);
   });
@@ -1160,7 +1163,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const n = navigation.value;
     return !n || (!n.surface && !n.active.feature.layout?.navigation) || layoutFailed.value === n.key;
   });
-  const views = computed(() => (ready.value ? navFeatures.value.flatMap((f) => (f.feature.views ?? []).map((view) => ({ active: f, view }))) : []));
+  /** The views of the files (`sidebar.views`, 0417 §1), for whichever navigation is in place: the shell keeps their keys. */
+  const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SIDEBAR_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
   const folderViews = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.folderViews ?? []).map((view) => ({ active: f, view, key: `${f.feature.id}:${view.id}` }))) : []));
   /** The pages features show in the main area (0179), each by its feature's id and its own. */

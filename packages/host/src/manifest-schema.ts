@@ -141,7 +141,7 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
     const points = Object.keys(v.provides ?? {}).filter((p) => !p.startsWith(`${publisher}.`) && !p.startsWith('platform.'));
     if (points.length) return `it provides points that are not its publisher's: ${points.map((p) => `"${p}"`).join(', ')} (each is ${publisher}.…, or a device's service, platform.…)`;
   }
-  const kuraas = Object.keys(v.provides ?? {}).filter((p) => p.startsWith('kuraa.') || p.startsWith('shell.'));
+  const kuraas = Object.keys(v.provides ?? {}).filter((p) => /^(kuraa|shell|editor|shown)\./.test(p));
   if (kuraas.length) return `it provides the core's points, which only Kuraa offers: ${kuraas.map((p) => `"${p}"`).join(', ')}`;
   // Each of its own points under its id or one it brings (0146: files.rows is files'), or a device's service.
   const ids = new Set([v.id, ...brought.map(([, id]) => id)]);
@@ -176,7 +176,7 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   for (const [point, version] of Object.entries(v.requires ?? {})) {
     const offered = OFFERED[point];
     if (offered === undefined) {
-      if (point.startsWith('kuraa.') || point.startsWith('shell.') || point.startsWith('platform.')) return `it requires "${point}", which this Kuraa does not offer (its own points are ${Object.keys(OFFERED).join(', ')})`;
+      if (/^(kuraa|shell|editor|shown|platform)\./.test(point)) return `it requires "${point}", which this Kuraa does not offer (its own points are ${Object.keys(OFFERED).join(', ')})`;
       continue;
     }
     if (!serves(offered, version)) {

@@ -4,7 +4,7 @@
 > mobile entry) and [0369](0369-what-the-platform-offers.md)'s "Tauri on iOS and Android (one shell everywhere)",
 > within [0221](0221-a-host-on-phones.md)'s step 8.
 
-**Status: step 4 built** (tried in the Simulator; an iPhone's is step 5). The owner asked what a Tauri shell would gain over the Swift one, how big a move it is,
+**Status: step 5 begun** (the iPhone trial: what it found fixed, the rest untried; TestFlight with the next release). The owner asked what a Tauri shell would gain over the Swift one, how big a move it is,
 had it tried (*"do the spike"*), then: *"okay, start moving forward"*.
 
 ## Why
@@ -155,3 +155,27 @@ each given to the page by a capability.
   Swift; a command the capability does not give (`system_voices`) refused by Tauri; an event told to a listener, and
   not once it stops listening. The share sheet and Open In… from the page wait for the iPhone (step 5), as nothing here
   taps.
+
+## Step 5: on the iPhone
+
+The owner's trial on their iPhone (2026-12-05), development builds installed from here (`build.mjs --device`). What
+it found, each fixed:
+
+- **A black screen, then a crash, after updating from the Swift app**: iOS kept the Swift app's scene, whose delegate
+  is SwiftUI's, and tao gives its own only to a scene connecting anew. The plugin now answers tao's delegate for any
+  window scene's configuration that names another (`onlyTaoScenes`, logged).
+- **A crash now and then**: the search index's replies (Spotlight, 0391) answered on its own queue, where Tauri's
+  channel wants the main thread; now on the main queue.
+- **Technical text for a moment at start**: the crate built without Tauri's `custom-protocol` feature is a
+  development build, which asks a development server for the page and shows Tauri's error until its own is served.
+  `build.mjs` builds it with the feature, as `tauri build` does the desktop's.
+- **Checkboxes and radio buttons** on a touch screen: a label led by one a centred row with a gap (`style.css`).
+- **An outside link's bar** (and the other first bars over a document) below the ⋯, Back and Forward that float over
+  its top, not padded around them, where no formatting bar holds them.
+- **Tabs always shown**: [0406](0406-no-tabs-for-one-on-a-phone.md), shown only for more than one, as on a computer.
+
+Tried on the iPhone: the app starting, signing in, the host serving and syncing (its files' times in the app's
+container), coming back from the background. **Not yet tried**, left for the owner to come back to: the share sheet
+and Open In… from the page, an export's download, a notification while in the background, `kuraa:` links (running
+and from cold), Spotlight, Shortcuts, the keyboard and the formatting bar, the system's wake-ups to sync; an App Store
+build (`--archive`) and TestFlight, which the owner makes with the next release.

@@ -313,6 +313,7 @@ enum Arrivals {
     guard let scenes: AnyClass = NSClassFromString("TaoSceneDelegate") else {
       return appLog.error("no TaoSceneDelegate: links that start the app, and Spotlight's results, are not heard")
     }
+    onlyTaoScenes(scenes)
     typealias Connect = @convention(c) (AnyObject, Selector, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void
     wrap(scenes, NSSelectorFromString("scene:willConnectToSession:options:"), Connect.self) { tao, selector in
       { (me: AnyObject, scene: UIScene, session: UISceneSession, options: UIScene.ConnectionOptions) in
@@ -335,6 +336,28 @@ enum Arrivals {
       } as @convention(block) (AnyObject, UIScene, NSUserActivity) -> Void
     }
     appLog.info("links and Spotlight's results heard in front of tao's scene delegate")
+  }
+
+  /**
+   * The app's window scenes all tao's. A scene session the system kept from the Swift app (0275–0398, SwiftUI's),
+   * restored on the first start after an update to this one, names SwiftUI's scene delegate, as tao names its own only
+   * for a new session: its window never shows (a black screen), and SwiftUI, asked to save the scene's state, stops the
+   * app. So a configuration of the app's that names another delegate names tao's.
+   */
+  private static func onlyTaoScenes(_ tao: AnyClass) {
+    let selector = #selector(getter: UISceneConfiguration.delegateClass)
+    guard let method = class_getInstanceMethod(UISceneConfiguration.self, selector) else {
+      return appLog.error("UISceneConfiguration has no delegateClass: a scene kept from the Swift app may stay black")
+    }
+    typealias Get = @convention(c) (UISceneConfiguration, Selector) -> AnyClass?
+    let uikit = unsafeBitCast(method_getImplementation(method), to: Get.self)
+    let ours: @convention(block) (UISceneConfiguration) -> AnyClass? = { configuration in
+      let named = uikit(configuration, selector)
+      guard configuration.role == .windowApplication, let named, named !== tao else { return named }
+      appLog.warning("a scene kept from the Swift app (\(NSStringFromClass(named), privacy: .public)): given tao's delegate")
+      return tao
+    }
+    method_setImplementation(method, imp_implementationWithBlock(ours))
   }
 
   /** A Spotlight result chosen: its link followed. Whether it was one. */

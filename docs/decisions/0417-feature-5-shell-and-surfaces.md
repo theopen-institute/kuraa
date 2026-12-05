@@ -18,7 +18,9 @@ them, merged (13e3f5b4). Step 2b (every feature's routes typed, and their pages'
 finishes step 2. Step 4a (`definePage` and the page's base context, `kuraa.page` 5.0; the menu bar and Notion
 import moved) merged (17a96b2b). Step 4c (the editor's points in `@kuraa/editor/contract`, `shown.places`, `sidebar.views`,
 `kuraa.file-marks` with `state`; their consumers read points alone, feature 4's members adapted; Document details'
-marks moved) merged with this.
+marks moved) merged (66ae8b33). Step 4b (the shell's points: `shell.menus`, `shell.settings`, `shell.tabs`,
+`shell.providers`; their consumers read points alone, feature 4's members adapted; search's moved) merged with this.
+Step 4's remaining merges move every page half onto `definePage`, and its last takes away feature 4's page frame.
 
 Step 4a, as built, reads §3's `definePage`, its base context and `styles` so:
 

@@ -9,7 +9,8 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { FeatureRoute, HostFeature, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
+import type { FeatureRequest, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
+import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa/kernel';
 import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa/run-kit';
 import type { Host } from './host.js';
@@ -18,6 +19,7 @@ import { personReferencesService } from './references-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { keptAs } from './features.js';
 import { featureCacheDir } from './computer-cache.js';
+import { partScheduler, type PartScheduler } from './scheduler.js';
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
@@ -29,7 +31,7 @@ const SERVICES: Record<string, (host: Host) => object> = {
  * What a person part is given, through one host; `hosts`, every host that manages the person here now. A service only
  * where the host gives it (a seat its devices, never its libraries: 0385), and in a seat its own cache, in its folder.
  */
-function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[]): PersonContext {
+function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[], sched: PartScheduler): PersonContext {
   const seat = !host.options.managePerson;
   return {
     id: f.id,
@@ -50,6 +52,8 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     budget: () => host.budget.budget(),
     onBudget: (fn) => host.onBudget(fn),
     onMemoryLow: (fn) => host.onMemoryLow(fn),
+    every: (o) => sched.every(o),
+    serial: () => sched.serial(),
     tell: (message) => {
       for (const h of hosts()) h.changes?.feature(f.id, message);
     },
@@ -76,8 +80,8 @@ class PersonParts {
   private hosts: Host[] = [];
   /** The host the parts were started through, while they run. */
   private through: Host | null = null;
-  /** The parts running, by feature id. */
-  private readonly running = new Map<string, PersonPart>();
+  /** The parts running, by feature id, with their clocks and queues. */
+  private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler }>();
   /** Starting and closing, one at a time. */
   private turn: Promise<void> = Promise.resolve();
 
@@ -106,8 +110,13 @@ class PersonParts {
   }
 
   /** A running part's route; undefined where there is none of that feature, method and path. */
-  route(id: string, method: FeatureRoute['method'], path: string): FeatureRoute | undefined {
-    return this.running.get(id)?.routes?.find((r) => r.method === method && r.path === path);
+  route(id: string, method: FeatureRequest['method'], path: string): FoundRoute | undefined {
+    return findRoute(this.running.get(id)?.part.routes, method, path);
+  }
+
+  /** A running part's routes. */
+  routes(id: string): readonly PartRoute[] | undefined {
+    return this.running.get(id)?.part.routes;
   }
 
   private inTurn(fn: () => Promise<void>): Promise<void> {
@@ -120,9 +129,17 @@ class PersonParts {
     await moveKeptBefore(this.folder, (m) => host.log(m));
     for (const f of host.features.loaded.values()) {
       if (!f.person || !host.features.onForHost(f.id)) continue;
+      const sched = partScheduler(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
       try {
-        this.running.set(f.id, f.person(contextFor(host, this.folder, f, () => this.hosts)));
+        const part = f.person(contextFor(host, this.folder, f, () => this.hosts, sched));
+        this.running.set(f.id, { part, sched });
+        // A workspace part already open with a route of the same place (0417 §8): the person's is served, said so.
+        for (const h of this.hosts) {
+          const twice = overlapping(part.routes, h.features.routesOf(f.id));
+          if (twice.length) h.log(`${f.id}: its workspace part has routes its person part has too; the person part's are served`);
+        }
       } catch (e) {
+        sched.end();
         host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
       }
     }
@@ -130,11 +147,14 @@ class PersonParts {
 
   private async closeAll(): Promise<void> {
     const log = (m: string) => this.through?.log(m);
-    for (const [id, part] of this.running) {
+    for (const [id, { part, sched }] of this.running) {
+      sched.stopRounds();
       try {
         await part.close?.();
       } catch (e) {
         log(`${id}: its part for you did not close cleanly: ${(e as Error).message}`);
+      } finally {
+        sched.end();
       }
     }
     this.running.clear();
@@ -167,7 +187,13 @@ export async function joinPersonParts(host: Host): Promise<() => Promise<void>> 
 }
 
 /** A person part's route, for a host that keeps its person's things; undefined where none answers it. */
-export function personRoute(host: Host, id: string, method: FeatureRoute['method'], path: string): FeatureRoute | undefined {
+export function personRoute(host: Host, id: string, method: FeatureRequest['method'], path: string): FoundRoute | undefined {
   const folder = personFolderOf(host);
   return folder === null ? undefined : people.get(folder)?.route(id, method, path);
+}
+
+/** A feature's person part's routes for a host's person, where it runs. */
+export function personRoutesOf(host: Host, id: string): readonly PartRoute[] | undefined {
+  const folder = personFolderOf(host);
+  return folder === null ? undefined : people.get(folder)?.routes(id);
 }

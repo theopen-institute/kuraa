@@ -14,6 +14,7 @@ import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa/sess
 import { contribute, contributeOpened, defineHost, extensionPoint, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa/feature-example';
 import { MARK_NOTES } from '@kuraa/feature-example/contract';
+import { ASKED_BY } from '@kuraa/feature-kit';
 import { searchFeature } from '@kuraa/search';
 import { startHost, type RunningHost } from '../src/index.js';
 import { checkFeatures, keptInWorkspace } from '../src/features.js';
@@ -495,7 +496,8 @@ describe('features', () => {
     const all = (await json('/api/features/marks/all')).body as { path: string; marks: unknown[] }[];
     expect(all).toEqual([{ path: 'notes.md', person: ME, marks: [expect.objectContaining({ id: 'm1', quote: 'tide' })] }]);
     // Open in a room: its companion is the room's to write.
-    const clear = () => json('/api/features/marks/clear', { method: 'POST', body: JSON.stringify({ body: { path: 'notes.md' }, by: ALICE }) });
+    // A typed route (0417 §8): its body as it is, who asked in a header.
+    const clear = () => json('/api/features/marks/clear', { method: 'POST', headers: { 'content-type': 'application/json', [ASKED_BY]: encodeURIComponent(JSON.stringify(ALICE)) }, body: JSON.stringify({ path: 'notes.md' }) });
     expect((await clear()).status).toBe(409);
     a.destroy();
     clients.length = 0;

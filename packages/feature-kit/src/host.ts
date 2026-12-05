@@ -6,6 +6,7 @@ import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
 import type { Budget } from './budget.js';
 import type { Notice } from './notices.js';
+import { RouteError, checked, isBytes, queryObject, queryString, type BytesReply, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply } from './routes.js';
 import { extensionPoint, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -404,7 +405,46 @@ export interface BaseContext {
    * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws. Throws for one its manifest does not name.
    */
   service<T extends object = object>(name: string): T | null;
+  /**
+   * A round on a clock (0417 §4), kept by the host: `due` every `ms`, the first after `first` ms (`ms` where unsaid).
+   * Paced by the device's budget (0389, `roundDue`): none offline, and at their resting pace while it saves its
+   * battery, unless `paced` is false (a round that only looks, as whether to watch for changes). Never two at once: one
+   * asked for while another runs, runs after it. A round that throws or rejects is logged. Stopped as the part closes,
+   * or by its `stop()`.
+   */
+  every(o: RoundOptions): Round;
+  /**
+   * A queue of its own (0417 §4), kept by the host: each function given runs once the one before has finished, failed
+   * or not, and the promise is that function's. Work given after the part has closed is refused (rejected); what its
+   * `close` gives is still done.
+   */
+  serial(): Serial;
 }
+
+/** A round on a clock (BaseContext.every). */
+export interface RoundOptions {
+  /** How often, in ms. */
+  ms: number;
+  /** The round. */
+  due(): void | Promise<void>;
+  /** When the first, in ms from now; `ms` where unsaid. */
+  first?: number;
+  /** Paced by the device's budget (`roundDue`): true where unsaid. */
+  paced?: boolean;
+  /** How long `nudge()` waits for more news to come with it, in ms: 2000 where unsaid. */
+  soonMs?: number;
+}
+
+/** A clock's rounds, as `every` started them. */
+export interface Round {
+  /** A round a moment from now (`soonMs`), whatever the budget: news of a change. Two asked for in that moment are one. */
+  nudge(): void;
+  /** No more rounds: the clock stopped, a round waiting forgotten (one running finishes). */
+  stop(): void;
+}
+
+/** A queue (BaseContext.serial): `fn` once what was given before has finished. */
+export type Serial = <T>(fn: () => T | Promise<T>) => Promise<T>;
 
 /** What the host gives a feature's part for one workspace: the base, and the workspace's own. */
 export interface WorkspaceContext extends BaseContext {
@@ -587,12 +627,66 @@ export interface FeatureFile {
 /** A service's name (0196 §5): lowercase words, each joined by a dot or a dash (`references`, `library.cite`). */
 export const SERVICE_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 
+/** A route as feature 4 wrote one, read until every route is typed (0417, step 2): its path exact, its body any JSON. */
 export interface FeatureRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   /** What follows /api/features/<id>/: exact. */
   path: string;
   handle(req: FeatureRequest): FeatureResponse | Promise<FeatureResponse>;
 }
+
+/** What a typed route's handler is given (0417 §8): its params, query and body, checked; who asked; and a signal. */
+export interface RouteCall<D extends RouteDef = RouteDef> extends RouteArgs<D> {
+  /** Who asked, as the page says; null where it says nothing. */
+  person: Person | null;
+  /** Aborted when the page stops asking: it went away, or aborted its own. */
+  signal: AbortSignal;
+}
+
+/** A typed route as a part serves it: its definition, shared with the page, and its handler. */
+export interface HostRoute<D extends RouteDef = RouteDef> {
+  readonly def: D;
+  handle(call: RouteCall<D>): unknown;
+  /** Its method and path are its definition's: none of its own, so that a route as feature 4 wrote one is told apart. */
+  readonly method?: undefined;
+  readonly path?: undefined;
+}
+
+/**
+ * A part's route (0417 §8): its definition (`defineRoute`, shared with the page), and what it does. What it gives back
+ * is checked against the definition's reply and sent; throw `routeError(code, message)` to fail.
+ */
+export function route<D extends RouteDef>(def: D, handle: (call: RouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): HostRoute<D> {
+  return { def, handle };
+}
+
+/** A part's route: typed, or as feature 4 wrote one (until step 2 has moved them all). */
+export type PartRoute = HostRoute<any> | FeatureRoute; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/**
+ * A part's typed route asked as the host would ask it, without a server (0417 §12: a component's own tests): its
+ * query and body checked by its definition, as they would arrive (through JSON, a query's values as text), its reply
+ * checked and as the page would have it (bytes as the handler gave them). Fails as the route would, with a RouteError.
+ */
+export async function callRoute<D extends RouteDef>(
+  routes: readonly PartRoute[] | undefined,
+  def: D,
+  input: Partial<RouteInput<D>> & { person?: Person | null } = {},
+): Promise<RouteReply<D> extends Response ? BytesReply : RouteReply<D>> {
+  const r = (routes ?? []).find((x): x is HostRoute<any> => isTyped(x) && x.def.method === def.method && x.def.path === def.path); // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!r) throw new RouteError('not-found', `No ${def.method} ${def.path} among these routes`);
+  const i = input as { params?: Record<string, string>; query?: unknown; body?: unknown; person?: Person | null; signal?: AbortSignal };
+  const query = def.query ? await checked(def.query, queryObject(new URLSearchParams(queryString(i.query))), 'query') : undefined;
+  const sent = def.body && !isBytes(def.body) ? (JSON.parse(JSON.stringify(i.body ?? null)) as unknown) : i.body;
+  const body = def.body && !isBytes(def.body) ? await checked(def.body, sent, 'body') : sent;
+  const answer = await r.handle({ params: (i.params ?? {}) as never, query: query as never, body: body as never, person: i.person ?? null, signal: i.signal ?? new AbortController().signal });
+  if (isBytes(def.reply)) return answer as never;
+  const reply = def.reply ? await checked(def.reply, answer, 'reply') : null;
+  return JSON.parse(JSON.stringify(reply ?? null)) as never;
+}
+
+/** Whether a part's route is typed. */
+export const isTyped = (r: PartRoute): r is HostRoute<any> => 'def' in r && !!r.def; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /**
  * A folder compiled into one document to render (COMPILE_FOLDER,
@@ -633,14 +727,17 @@ export interface PersonContext extends BaseContext {
 
 /** A feature's person part, as made (0298, step 1). */
 export interface PersonPart {
-  /** Its routes, served at `/api/features/<id>/<route>` on every host that manages its person, before a workspace part's. */
-  routes?: FeatureRoute[];
+  /**
+   * Its routes, served at `/api/features/<id>/<route>` on every host that manages its person. A workspace part's route
+   * that could be the same path, on the same method, is refused.
+   */
+  routes?: PartRoute[];
   close?(): void | Promise<void>;
 }
 
 /** A feature's part for one workspace, as made (0417 §4): its routes, services, contributions, and how it closes. */
 export interface WorkspacePart {
-  routes?: FeatureRoute[];
+  routes?: PartRoute[];
   /**
    * Services it provides to other features' parts for this workspace, each by a name under its feature's id
    * (`library.cite`) that its manifest provides (0403): what a feature whose manifest names it has from

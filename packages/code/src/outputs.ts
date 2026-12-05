@@ -29,7 +29,7 @@
 // for a device that was not connected, or did not have the document open.
 import { createHash } from 'node:crypto';
 import { checkMadeFrom, type ChunkOutput, type ChunkRef, type RunRecord } from '@kuraa/run-kit';
-import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, Kept, PublishedData as Published } from '@kuraa/feature-kit/host';
+import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, Kept, PublishedData as Published, Serial } from '@kuraa/feature-kit/host';
 
 /** The shelf run outputs are kept on: the code component's. */
 export const OUTPUTS_SHELF = 'code';
@@ -134,6 +134,8 @@ export interface SharedOutputsDeps {
   /** Runs others published, cleared, started or finished, for people with `path` open. */
   changed: (path: string, added: RunRecord[], removed: string[]) => void;
   log: (m: string) => void;
+  /** Its queue (WorkspaceContext.serial): one change at a time, publishing, taking a device's, clearing. */
+  serial: Serial;
   /** How long publishing waits for more changes after the first, in ms. */
   publishMs?: number;
   /** The least time between two publishes, in ms: a burst of runs is one publish, or a few. */
@@ -146,7 +148,6 @@ export class SharedOutputs {
   private readonly devices = new Map<string, DeviceOutputs>();
   private readonly live = new Map<string, Live>();
   private readonly prepared = new Map<string, Prepared>();
-  private chain: Promise<unknown> = Promise.resolve();
   private timer: NodeJS.Timeout | undefined;
   private lastPublish = 0;
   private closed = false;
@@ -157,9 +158,7 @@ export class SharedOutputs {
 
   /** One change at a time: publishing, taking a device's, clearing. */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.chain.then(fn);
-    this.chain = next.catch(() => undefined);
-    return next;
+    return this.d.serial(fn);
   }
 
   /** A step's timing, logged when asked for (KURAA_TIMINGS). */

@@ -8,9 +8,58 @@ feature's, each named in the contributor's manifest; the session's hook members 
 merged (26473067). Step 3a (the window's primitives, `ctx.window`, feature 4.22; eight home-made menus, popovers
 and dialogs moved onto them) merged (97e96395). Step 1c (`defineHost`, data and parts on one base context, `kept`,
 services made per part, `migrate`, `kuraa.commit-line`, `kuraa.host` 5.0 in the table; every host part and test moved)
-built on worktree-host-define. Step 3b (the shell's frame and `shell.surfaces` 1.0, feature 4.23; the sidebar,
-quick open and find's bar moved onto it) built on worktree-agent-a2cac0f8b487f4fd2. Step 1 is finished by 1d: `every`, `nudge` and `serial`, and the loops and private
-queues moved onto them.
+merged (c0d59532). Step 1d (`every` and `serial` on the base context, kept by the host; the library's and the
+devices' loops and eight private queues moved onto them) merged (eca73fb8), and finishes step 1. Step 2a (typed
+routes: the contract, the host's serving, `ctx.route`, feature 4.23; the example moved) merged (34472027).
+Step 3b (the shell's frame and `shell.surfaces` 1.0, feature 4.24; the sidebar, quick open and find's
+bar moved onto it) merged with this. Step 2's other merges move the features' routes, a few features each, and its last takes away feature 4's frame.
+
+Step 2a, as built, reads §8 so:
+
+- **One definition, both halves**: `defineRoute({ method, path, query?, body?, reply? })` in `@kuraa/feature-kit`,
+  in a module of the feature's own (`routes.ts`) that its host part and its page import. The host part serves it with
+  `route(def, handler)`; the page asks it with `ctx.route(def, { params, query, body, signal })`, typed from it.
+- **Standard Schema's interface is copied into the kit**, as its spec asks of libraries that accept schemas: the kit
+  depends on no validator. Kuraa's own features use zod 4, a dependency of each that defines routes.
+- **A query is text**: the page's values are written into the URL, and the host gives the schema each name's value
+  (or values, where given more than once): `z.coerce` where a number is meant.
+- **Who asked is a header** (`x-kuraa-by`), as a body of bytes has no room for it: sent with every request, GET too.
+  A body of JSON says so (`application/json`) and one of bytes says `application/octet-stream`, as 0136 asks.
+- **The reply is checked as it is sent**: one not as its route says is the feature's failure (500, `failed`), never
+  the page's to puzzle over. A route without a reply answers `null`. Bytes are sent as feature 4's files were
+  (`sendFeatureFile`: sandboxed, never sniffed), and the page has the response, to read as it comes.
+- **Codes**: `bad-request`, `forbidden`, `not-found`, `conflict`, `too-large`, `unprocessable`, `failed`,
+  `unavailable`, each with its status. The host's own refusals (a feature off, no such route) keep their shape,
+  `{ error }`, and the page reads either as a `RouteError` (`failureOf`).
+- **A person route and a workspace route that could be the same path** (`:params` overlap) are refused as the
+  workspace part is made, logged and left out; where the person part starts after, it is said, and the person's is
+  served, as before.
+- **Both frames until the last feature is moved**: `PartRoute` is a typed route or feature 4's, the dispatcher
+  serves each as it was written, and `request` and `fetch` are deprecated, not gone. This is the step's exception
+  to "no compatibility layer", as §"How it would be built" allows.
+
+Step 1d, as built, reads §4's `every({ ms, due })`, `nudge()` and `serial()` so:
+
+- **`nudge` is a round's, not the context's**: `every({ ms, due, first?, paced?, soonMs? })` gives a `Round`, with
+  `nudge()` (a round a moment from now, `soonMs`, 2 s where unsaid, whatever the budget; two asked for in that moment
+  are one) and `stop()`. A part with two clocks nudges the one news is for.
+- **Paced by the budget**, as `roundDue` paced them: none offline, at their resting pace while the device saves its
+  battery. `paced: false` for a round that only looks (the library's: whether to watch Zotero for changes).
+- **Never two rounds at once**: one asked for while another runs, runs after it. The library's and the devices' loops
+  could run two syncs at once, a nudge's beside the clock's; they no longer can. A round that throws is logged.
+- **`serial()` is a queue of the part's own**, as many as it asks for: each function once the one before has
+  finished, failed or not. Work given after the part has closed is refused; what its `close` gives is still done.
+- **The host stops a part's rounds as it begins to close**, and closes its queues once it has (and where it failed
+  to open). A person part's likewise.
+- **Moved**: the library's linked notes (a paced round and a looking one), the devices' notebooks (their rest after
+  failed rounds, 0287, kept in the round: a clock's round rests, news still starts one), and the queues of
+  annotations, coding, compile, library, search (the saved searches and the index), links (which still logs and
+  tells after each) and the code feature's shared outputs (given the part's queue).
+- **A request waits for a part being migrated**: 1c made a part only once what it keeps was migrated, and a request
+  meanwhile found no route (search's, at a start after its kept files went). The host now waits for the part.
+- **Left as it is**: the devices' PDF links (0251), which keep a clock of their own across hosts (`use(world)`, a
+  backoff told by the device, the pace shared through `pace.json`: 0287). They are a person's, not a part's; a round
+  of `every` does not fit them until a person part's rounds are shared between the hosts that run it.
 
 Step 1c, as built, reads §4 so:
 
@@ -61,7 +110,7 @@ Step 3a, as built, reads §3's `ctx.window` rows so:
 
 Step 3b, as built, reads §2 so:
 
-- **`shell.surfaces` 1.0 is a point of the shell's**, in feature-kit (`SHELL_SURFACES`, feature 4.23), and a manifest
+- **`shell.surfaces` 1.0 is a point of the shell's**, in feature-kit (`SHELL_SURFACES`, feature 4.24), and a manifest
   that contributes to it names it in `requires`: the sidebar, quick open and find are nothing without it. The host
   takes `shell.` points as it takes `kuraa.` ones: offered by the core alone, never provided by a component, and one it
   does not know refused. Settings' "passed over" no longer lists the core's or the shell's points as if a component
@@ -80,7 +129,7 @@ Step 3b, as built, reads §2 so:
   editor an `over-editor` surface is over) and `navigation` (what a navigation surface lays out with, what
   `LayoutContext` gave). The feature's context comes third until step 4's page part gives it in a closure. There is
   no `focusReturn()`: the frame gives focus back itself. `mount` returns its stop, told how it closed, as 3a's are.
-- **`ctx.window.open(surfaceId, arg?, { editor? })` and `close(surfaceId)`** (feature 4.23). `openPanel`,
+- **`ctx.window.open(surfaceId, arg?, { editor? })` and `close(surfaceId)`** (feature 4.24). `openPanel`,
   `closePanel`, `ClientFeature.layout` and `FeatureEditor.over` are deprecated until step 4 moves their users; the
   shell reads both today's panels and layouts and `shell.surfaces`.
 - **The layer**: a `dialog` or `over` surface is drawn by the panel machinery (`surface:<id>`), so it has the dialog's

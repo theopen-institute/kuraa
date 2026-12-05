@@ -30,6 +30,7 @@
 export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
+export * from './routes.js';
 /** The points this kit describes, each at its version (0403): `kuraa.feature`, `kuraa.theme`, the platform's services. */
 export { POINTS, serves, versionParts, type PointVersion } from './points.js';
 import { POINTS, versionParts } from './points.js';
@@ -93,9 +94,11 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * (0414), `PersonContext.kept`. 4.21: a person's own files beside an import sent back to the document it is from
  * (0415, step 3), `WorkspacePart.sendBack` (`SendBack`). 4.22: the window's primitives (0417 §3, feature 5.0's step 3),
  * `FeatureClientContext.window` (`FeatureWindow`: `menu`, `choose`, `popover`, `dialog`, `ask`, `confirm`,
- * `chooseImages`), `ui` and `LayoutContext.menu` deprecated for it. 4.23: surfaces opened and closed by their id (0417
- * §2, step 3b), `FeatureWindow.open` and `close`, the shell's point `shell.surfaces` beside it (its own version);
- * `openPanel`, `closePanel`, `ClientFeature.layout` and `FeatureEditor.over` deprecated for them.
+ * `chooseImages`), `ui` and `LayoutContext.menu` deprecated for it. 4.23: typed routes (0417 §8, step 2),
+ * `FeatureClientContext.route` (`defineRoute`, `RouteError`), `request` and `fetch` deprecated for it. 4.24:
+ * surfaces opened and closed by their id (0417 §2, step 3b), `FeatureWindow.open` and `close`, the shell's point
+ * `shell.surfaces` beside it (its own version); `openPanel`, `closePanel`, `ClientFeature.layout` and
+ * `FeatureEditor.over` deprecated for them.
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

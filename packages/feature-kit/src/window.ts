@@ -152,9 +152,9 @@ export interface FeatureWindow {
    * with (its frame's `arg()`): in its place, closing the one before in its layer; told again (`onShown`) where it is
    * open already. One over an editor is opened over `o.editor`, else over the editor with focus, else the open
    * document's. Nothing where no surface in use has that id, or its narrow form is `hidden` and the window narrow.
-   * @since 4.23
+   * @since 4.24
    */
   open(surfaceId: string, arg?: Json, o?: { editor?: EditorView }): void;
-  /** A surface closed, by its id, where it is open (over every editor, in the over-editor layer). @since 4.23 */
+  /** A surface closed, by its id, where it is open (over every editor, in the over-editor layer). @since 4.24 */
   close(surfaceId: string): void;
 }

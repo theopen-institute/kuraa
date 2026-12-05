@@ -52,12 +52,7 @@ export const searchFeature = defineHost({
       }),
     ];
     // Saved searches changed one at a time: each reads what the last wrote.
-    let queue: Promise<unknown> = Promise.resolve();
-    const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
-      const next = queue.then(fn, fn);
-      queue = next.catch(() => undefined);
-      return next;
-    };
+    const inTurn = ctx.serial();
     /** The saved searches, or why they cannot be read (the file is left as it is). */
     const saved = async (): Promise<{ searches: SavedSearch[]; problem?: string }> => {
       const list = readSaved(await ctx.read(SEARCHES_FILE));

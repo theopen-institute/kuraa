@@ -5,7 +5,7 @@
 // given, as every contribution is drawn.
 //
 // A surface is a contribution to the shell's point, `shell.surfaces` (`contribute(SHELL_SURFACES, { … })`), and the
-// manifest of the feature contributing it names the point (`"uses": { "shell.surfaces": "1.0" }`). It is opened by its
+// manifest of the feature contributing it requires the point (`"requires": { "shell.surfaces": "1.0" }`). It is opened by its
 // keys (`opens`), or by any page half with `ctx.window.open(id, arg)`.
 import type { EditorView } from 'prosemirror-view';
 import { extensionPoint, type ExtensionPoint } from './extensions.js';

@@ -1,0 +1,115 @@
+// Typed routes (0417 §8), as the host serves them: params, a query and a body checked, bytes both ways, who asked,
+// a signal, the reply checked, and every failure in one shape.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { z } from 'zod';
+import { ASKED_BY, BYTES, defineRoute, failureOf, pathWith, queryString, routeError } from '@kuraa/feature-kit';
+import { callRoute, route, type PartRoute } from '@kuraa/feature-kit/host';
+import { findRoute, overlapping, serveTyped } from '../src/feature-routes.js';
+import { sendFeatureFile } from '../src/http.js';
+
+const SHAPE = defineRoute({ method: 'GET', path: 'shapes/:name', query: z.object({ size: z.coerce.number().int().positive() }), reply: z.object({ name: z.string(), size: z.number() }) });
+const SAVE = defineRoute({ method: 'POST', path: 'save', body: z.object({ text: z.string() }), reply: z.object({ by: z.string().nullable(), length: z.number() }) });
+const UPLOAD = defineRoute({ method: 'POST', path: 'upload', body: BYTES, reply: BYTES });
+const REFUSE = defineRoute({ method: 'DELETE', path: 'things/:id', reply: z.object({ gone: z.boolean() }) });
+const WRONG = defineRoute({ method: 'GET', path: 'wrong', reply: z.object({ n: z.number() }) });
+const SLOW = defineRoute({ method: 'GET', path: 'slow' });
+
+let aborted = false;
+const routes: PartRoute[] = [
+  route(SHAPE, ({ params, query }) => ({ name: params.name, size: query.size })),
+  route(SAVE, ({ body, person }) => ({ by: person?.name ?? null, length: body.text.length })),
+  route(UPLOAD, ({ body }) => ({ data: body.slice().reverse(), type: 'application/octet-stream' })),
+  route(REFUSE, ({ params }) => {
+    if (params.id !== 'mine') throw routeError('forbidden', 'Only your own.');
+    return { gone: true };
+  }),
+  route(WRONG, () => ({ n: 'not a number' }) as never),
+  route(SLOW, ({ signal }) => new Promise<void>((resolve) => signal.addEventListener('abort', () => ((aborted = true), resolve())))),
+];
+
+let server: Server;
+let base = '';
+beforeAll(async () => {
+  server = createServer((req, res) => {
+    const url = new URL(req.url!, 'http://x');
+    const found = findRoute(routes, req.method as 'GET', url.pathname.slice(1));
+    if (!found || !('def' in found.route)) return void res.writeHead(404).end(JSON.stringify({ error: 'no such route' }));
+    void serveTyped({ route: found.route as never, params: found.params, req, res, query: url.searchParams, sendFile: sendFeatureFile, log: () => undefined });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+});
+afterAll(() => new Promise<void>((r) => server.close(() => r())));
+
+const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
+const json = (path: string, body: unknown, method = 'POST') =>
+  fetch(base + path, { method, headers: { 'content-type': 'application/json', [ASKED_BY]: encodeURIComponent(JSON.stringify(ADA)) }, body: JSON.stringify(body) });
+
+describe('typed routes', () => {
+  it('fill in their params and check their query', async () => {
+    const ok = await fetch(base + pathWith(SHAPE.path, { name: 'a star/b' }) + queryString({ size: 3 }));
+    expect(await ok.json()).toEqual({ name: 'a star/b', size: 3 });
+    const bad = await fetch(base + pathWith(SHAPE.path, { name: 'x' }) + queryString({ size: -1 }));
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe('bad-request');
+  });
+
+  it('check their body, and are told who asked', async () => {
+    expect(await (await json('save', { text: 'hello' })).json()).toEqual({ by: 'Ada', length: 5 });
+    const bad = await json('save', { text: 5 });
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: { message: string } }).error.message).toMatch(/text/);
+    // A body that does not say it is JSON (as a form anywhere could send one) is refused.
+    const form = await fetch(base + 'save', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"text":"x"}' });
+    expect(form.status).toBe(400);
+  });
+
+  it('take and give bytes', async () => {
+    const r = await fetch(base + 'upload', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: new Uint8Array([1, 2, 3]) });
+    expect([...new Uint8Array(await r.arrayBuffer())]).toEqual([3, 2, 1]);
+  });
+
+  it('fail in one shape, which the page reads as a RouteError', async () => {
+    const r = await fetch(base + 'things/yours', { method: 'DELETE' });
+    expect(r.status).toBe(403);
+    const said = await r.json();
+    expect(said).toEqual({ error: { code: 'forbidden', message: 'Only your own.' } });
+    const e = failureOf(r.status, said, '');
+    expect([e.code, e.message, e.status]).toEqual(['forbidden', 'Only your own.', 403]);
+    // A host's own refusal, in its own shape, read as one too.
+    expect(failureOf(409, { error: 'Marks is off for this workspace' }, '').code).toBe('conflict');
+  });
+
+  it('check their reply as it is sent: one not as the route says is the feature’s failure', async () => {
+    const r = await fetch(base + 'wrong');
+    expect(r.status).toBe(500);
+    expect(((await r.json()) as { error: { code: string } }).error.code).toBe('failed');
+  });
+
+  it('tell the handler when the page stops asking', async () => {
+    const stop = new AbortController();
+    const asked = fetch(base + 'slow', { signal: stop.signal }).catch(() => null);
+    await new Promise((r) => setTimeout(r, 100));
+    stop.abort();
+    await asked;
+    await expect.poll(() => aborted).toBe(true);
+  });
+
+  it('are asked without a server in a component’s own tests, checked as the host checks them', async () => {
+    expect(await callRoute(routes, SAVE, { body: { text: 'hi' }, person: ADA })).toEqual({ by: 'Ada', length: 2 });
+    expect(await callRoute(routes, SHAPE, { params: { name: 'star' }, query: { size: 2 } })).toEqual({ name: 'star', size: 2 });
+    await expect(callRoute(routes, SAVE, { body: { text: 1 } as never })).rejects.toMatchObject({ code: 'bad-request' });
+    await expect(callRoute(routes, REFUSE, { params: { id: 'yours' } })).rejects.toMatchObject({ code: 'forbidden', status: 403 });
+  });
+
+  it('are found among feature 4’s, and a workspace part’s that could be a person part’s are told', () => {
+    const old: PartRoute = { method: 'GET', path: 'shapes/star', handle: () => ({ body: null }) };
+    expect(findRoute([old, ...routes], 'GET', 'shapes/star')!.route).toBe(old);
+    expect(findRoute(routes, 'GET', 'shapes/moon')!.params).toEqual({ name: 'moon' });
+    expect(findRoute(routes, 'GET', 'shapes')).toBeUndefined();
+    expect(overlapping([old], routes)).toEqual([routes[0]]);
+    expect(overlapping([old], [routes[1]!])).toEqual([]);
+  });
+});

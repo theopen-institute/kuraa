@@ -63,6 +63,12 @@ enum PlatformServices {
       }
     case ("notify", "allow"):
       DispatchQueue.main.async { SystemNotifications.shared.allow { reply($0, nil) } }
+    case ("notify", "clear"):
+      // Someone signing out of the phone (0402): theirs taken away, shown and waiting.
+      DispatchQueue.main.async {
+        SystemNotifications.shared.clear()
+        reply(NSNull(), nil)
+      }
     case ("device", "facts"):
       DispatchQueue.main.async { reply(DeviceWatch.shared.facts, nil) }
     case ("searchIndex", "put"):
@@ -573,6 +579,13 @@ final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
   /** Set as the centre's delegate: as the app starts. */
   func listen() {
     UNUserNotificationCenter.current().delegate = self
+  }
+
+  /** Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the phone). */
+  func clear() {
+    let center = UNUserNotificationCenter.current()
+    center.removeAllDeliveredNotifications()
+    center.removeAllPendingNotificationRequests()
   }
 
   /** What a click opens, as the contract says it: `{ workspace, path? }`, or nil. */

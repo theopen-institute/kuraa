@@ -120,11 +120,8 @@ await build({
 await buildHostShared(host);
 // libgit2 (0248): this platform's build from the release sources.json pins, in native/ with the other addons (so the
 // code's, 0280, and signed with the app on a Mac), and its thread's module beside the bundle (0266). The app's only
-// git since it brings no git program (0288): no app is staged without it.
-const gitNative = await carryGitNative(host, [native], (m) => stdout.write(`stage: ${m}\n`));
-if (!gitNative.length) {
-  throw new Error(`No libgit2 for ${native}: the app brings no git program (0288), so it is not staged without libgit2. Pin a release of it (packages/git-native/build/release.mjs --pin), or build this computer's (node packages/git-native/build/build-es-git.mjs) and stage with KURAA_GIT_NATIVE_LOCAL=1`);
-}
+// git since it brings no git program (0288): no app is staged without it (carryGitNative refuses, saying why).
+await carryGitNative(host, [native], (m) => stdout.write(`stage: ${m}\n`));
 await bundleGitWorker(host);
 writeHostEntry(host, 'kuraa-desktop.mjs', 'kuraa-desktop-main.mjs');
 for (const pkg of NATIVE) {

@@ -77,10 +77,13 @@ import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type HeldHere, type Offered } from './yourWorkspaces.js';
-import { readPerson, renamePerson } from './peers/person.js';
+import { importPerson, keepRevoked, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine } from './peers/person.js';
+import { keepSealKey } from './sealing.js';
 import { takeShared } from './shared-credentials.js';
 import { readEveryKept } from './credentialed.js';
-import { useKeyStore } from './credentials.js';
+import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
+import { FIRST } from './devicePeople.js';
+import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
 import { letGoOfDevices } from './devices.js';
 import { errorBody } from './error-kinds.js';
 import { startLibgitThread } from './repositoryThreaded.js';
@@ -95,7 +98,7 @@ export interface HubOptions {
    */
   root?: string;
   /** Where new workspaces go when neither `root` nor the settings say (defaultWorkspacesFolder). */
-  defaultRoot?: string;
+  defaultRoot?: string | (() => string);
   /**
    * What the device saves (0389): the app that runs the hub tells it what the device says (`setFacts`); the hub puts
    * its person's choices in, and gives it to every workspace's host. Default: one of its own, told nothing.
@@ -189,6 +192,18 @@ export interface HubOptions {
    * (HostOptions.seatDevices); let go of as the hub stops.
    */
   seatDevices?: { folder: string };
+  /**
+   * On a device that several people use (0402): whose hub this is (their folder; `FIRST` for the first person), the
+   * people kept there, and the switch to another, which the app's host makes by starting their hub in place of this
+   * one. Their credentials are named by their folder in the system's key store, the page keeps its storage by it, and
+   * their devices are let go of as the hub stops.
+   */
+  people?: PeopleOnHub;
+  /**
+   * Where the system's search keeps its record, and whose documents it holds (0402: the device's one record, so that
+   * the next person's hub takes the last one's out of the system's index). Default: beside the list, the first person's.
+   */
+  systemSearch?: { file: string; owner: string };
   /** false: no new workspace is made here (0170: a seat holds what its person is in, or joins by a link). */
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
@@ -372,6 +387,8 @@ export class Hub {
   private readonly tunnels = new Set<import('node:net').Socket>();
   /** Closing: no WebSocket passed through from now on. */
   private closing = false;
+  /** Its person's folder, on a device several people use (0402): their devices let go of as it stops. */
+  private readonly personDir: string | null;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
   /** Joins under way, by the id the app gave to ask how each is going. */
@@ -387,6 +404,7 @@ export class Hub {
     if (!o.root && !o.folder && !o.settings && !o.defaultRoot) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder)');
     this.rootDir = this.rootFor();
     this.registry = o.registry ?? join(this.rootDir, '.kuraa-workspaces.json');
+    this.personDir = o.people ? dirname(personFile()) : null;
     // An empty access code is what git sends with no password (kuraa:), and what a room could send: anyone would be let in.
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
@@ -401,7 +419,7 @@ export class Hub {
     this.platform = o.platform ?? NO_PLATFORM;
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = o.server ? null : this.platform.get('keyStore');
-    if (keyStore) useKeyStore(keyStore, (m) => this.log(m));
+    if (keyStore) useKeyStore(keyStore, (m) => this.log(m), keyStorePrefix(o.people?.folder ?? FIRST));
     this.notices = new Notices({
       platform: this.platform,
       you: async () => (this.you ? this.you.read() : null),
@@ -468,6 +486,11 @@ export class Hub {
 
   /** The system's search (0391, step 3), where the device's app offers it: never a server's. */
   private search: SystemSearch | null = null;
+
+  /** Where the system's search keeps its record (0402: the device's one, where several people use it). */
+  private get searchFile(): string {
+    return this.o.systemSearch?.file ?? join(dirname(this.registry), '.kuraa-system-search.json');
+  }
   private searchClock: Paced | null = null;
 
   /**
@@ -477,7 +500,7 @@ export class Hub {
   private startSearch(): void {
     const index = this.platform.get('searchIndex');
     if (!index || this.o.server || this.search) return;
-    this.search = new SystemSearch({ index, file: join(dirname(this.registry), '.kuraa-system-search.json'), log: (m) => this.log(m) });
+    this.search = new SystemSearch({ index, file: this.searchFile, owner: this.o.systemSearch?.owner ?? FIRST, log: (m) => this.log(m) });
     let first = true;
     this.searchClock = paced(() => this.keepSearch(), () => {
       if (first) {
@@ -540,9 +563,15 @@ export class Hub {
     return this.rootDir;
   }
 
+  /** Where new workspaces go by default: as given, or as it is now where it follows its person's name (0402). */
+  private defaultRoot(): string {
+    const d = this.o.defaultRoot;
+    return (typeof d === 'function' ? d() : d) ?? defaultWorkspacesFolder();
+  }
+
   private rootFor(): string {
     const o = this.o;
-    return resolve(o.folder?.dir ?? o.root ?? o.settings?.current.workspaces ?? o.defaultRoot ?? defaultWorkspacesFolder());
+    return resolve(o.folder?.dir ?? o.root ?? o.settings?.current.workspaces ?? this.defaultRoot());
   }
 
   /**
@@ -891,6 +920,14 @@ export class Hub {
   private async personChanged(): Promise<void> {
     await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
     await this.you?.personChanged().catch((e: Error) => this.log(`your settings: ${e.message}`));
+    // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.
+    if (!this.o.folder && typeof this.o.defaultRoot === 'function') {
+      const root = this.rootFor();
+      if (root !== this.rootDir) {
+        this.rootDir = root;
+        this.log(`new workspaces now go in ${root}`);
+      }
+    }
   }
 
   /**
@@ -1489,7 +1526,7 @@ export class Hub {
         memory: DEFAULT_POLICY.memory, cpus: DEFAULT_POLICY.cpus, disk: DEFAULT_POLICY.disk,
         saveSeconds: DEFAULT_TIMINGS.flushMs / 1000, versionSeconds: DEFAULT_TIMINGS.idleCommitMs / 1000,
       },
-      defaultWorkspaces: resolve(this.o.defaultRoot ?? defaultWorkspacesFolder()),
+      defaultWorkspaces: resolve(this.defaultRoot()),
       defaultDataDir: store.defaultDataDir,
       environments,
       formats: (this.o.hosts?.types ?? standardTypes).map((t) => ({ id: t.id, label: t.label })),
@@ -1749,7 +1786,10 @@ export class Hub {
       if (this.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res);
       // Components' client halves (0196, step 6), the same for every workspace.
       if (await serveComponentFile(this.o.hosts?.clients, req, res)) return;
-      serveStaticFrom(this.o.staticDir, req, res);
+      // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a seat's
+      // page does by the seat (0173). The first person's says nothing, and keeps it as before.
+      const folder = this.o.people?.folder;
+      serveStaticFrom(this.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
       if (!res.headersSent) send(res, status, errorBody(err));
@@ -1894,6 +1934,50 @@ export class Hub {
     if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving') this.mayOwn();
     // This device's name (0332): what it is called in every workspace, the owner's to give.
     if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
+    // The people on this device (0402): who is kept here, and switching to another, or signing out (folder null).
+    if (route.startsWith('GET /hub/api/people') || route.startsWith('POST /hub/api/people/')) {
+      this.mayOwn();
+      const people = this.o.people;
+      if (!people) return send(res, 404, { error: 'This host is one person’s' });
+      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true });
+      // What deleting your keys as you sign out would cost (step 3): for the warning to say it.
+      if (route === 'GET /hub/api/people/keys') return send(res, 200, await this.keysHere());
+      // Your recovery key, to save before your keys go with it (0066's, here with no workspace open).
+      if (route === 'GET /hub/api/people/recovery') {
+        const line = await recoveryLine();
+        return line ? send(res, 200, { line }) : send(res, 404, { error: 'Your recovery key is not on this device' });
+      }
+      if (route === 'POST /hub/api/people/recovery/saved') {
+        await recoverySaved().catch((e: Error) => {
+          throw new HttpError(400, e.message);
+        });
+        return send(res, 200, await this.keysHere());
+      }
+      if (route === 'POST /hub/api/people/sign-in') {
+        const { line } = await readChecked(req, z.object({ line: z.string().trim().min(1) }, { error: 'The words your other device shows, your identity’s line, or your recovery key (line)' }));
+        return send(res, 200, await this.signInAgain(line));
+      }
+      if (route === 'POST /hub/api/people/forget') {
+        const f = await readChecked(req, z.object({ folder: z.string(), force: z.boolean().optional() }, { error: 'Whose folder to forget (folder)' }));
+        const only = await people.forget(f.folder, { force: f.force === true }).catch((e: Error) => {
+          throw new HttpError(400, e.message);
+        });
+        if (only) return send(res, 409, { error: 'Some of their workspaces have work no other device has yet', ...only });
+        return send(res, 200, { people: await people.list() });
+      }
+      if (route !== 'POST /hub/api/people/switch') return send(res, 404, { error: 'Not found' });
+      const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device' }));
+      const folder = b.folder;
+      if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
+      // Your workspaces removed as you go only once their work is held elsewhere, unless you say so again (force).
+      if (b.remove && !b.force) {
+        const only = await this.onlyHere();
+        if (only.length) return send(res, 409, { error: 'Some of your workspaces have work no other device has yet', onlyHere: only });
+      }
+      // Answered first: the switch closes this hub, and the page waits for the next and loads again.
+      res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true }).catch((e: Error) => this.log(`could not switch: ${e.message}`)));
+      return send(res, 202, { ok: true });
+    }
     if (route === 'GET /hub/api/saving') return send(res, 200, this.saveChoices());
     if (route === 'PUT /hub/api/saving') return send(res, 200, await this.setSaveChoices(await readChecked(req, z.unknown())));
     if (route === 'PUT /hub/api/device') return send(res, 200, await this.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name));
@@ -2135,6 +2219,118 @@ export class Hub {
     });
   }
 
+  /**
+   * The workspaces with work no other device is known to hold (0402: before their copies are removed from the device):
+   * each by id and name. One that does not sync has nothing elsewhere.
+   */
+  async onlyHere(): Promise<{ id: string; name: string }[]> {
+    await this.opened();
+    const out: { id: string; name: string }[] = [];
+    for (const e of this.entries) {
+      const peers = this.hosts.get(e.id)?.host.peers;
+      const only = peers ? await peers.onlyHere().catch(() => ['?']) : ['?'];
+      if (only.length) out.push({ id: e.id, name: e.name });
+    }
+    return out;
+  }
+
+  /**
+   * Its person leaving the device (0402: signing out, or another signing in), before the hub closes: their devices told
+   * not to wake it any more, the system's notifications and search cleared of theirs, and with `remove`, their
+   * workspaces taken off the list. With `deleteKeys` (step 3), this device's signing key revoked by their identity, said
+   * in every workspace, and their credentials forgotten (the system's key store's too, by their name); their key files
+   * are the device's to delete once the hub has closed. What was left: the folders taken off, and who they were.
+   */
+  async leave(o: SwitchOptions = {}): Promise<Left> {
+    clearTimeout(this.wakeTimer);
+    this.wakeAt = null;
+    const said = Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.sayWake(null)));
+    await Promise.race([said, new Promise((r) => setTimeout(r, 3000))]);
+    const away = o.deleteKeys ? await this.letKeysGo().catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
+    await this.platform.get('notify')?.clear?.().catch(() => undefined);
+    this.searchClock?.stop();
+    const dirs: string[] = [];
+    for (const e of o.remove ? [...this.entries] : []) {
+      await this.remove(e.id).then(() => dirs.push(e.dir), (err: Error) => this.log(`[${e.id}] could not be taken off the list: ${err.message}`));
+    }
+    // Last, so that nothing given since is left: the next person's hub gives its own anew.
+    const index = this.platform.get('searchIndex');
+    if (index && !this.o.server) {
+      const search = this.search ?? new SystemSearch({ index, file: this.searchFile, log: (m) => this.log(m) });
+      await search.clearAll().catch((e: Error) => this.log(`the system's search could not be cleared: ${e.message}`));
+    }
+    return { dirs, ...(away ? { away } : {}) };
+  }
+
+  /**
+   * This device's signing key revoked by its person's identity, said now in every workspace (each keeps the word, and
+   * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
+   * and their credentials forgotten. Who they were; none where no identity is kept here.
+   */
+  private async letKeysGo(): Promise<NonNullable<Left['away']> | undefined> {
+    const p = await readPerson();
+    const revoked = await ownRevocation();
+    if (!p || !revoked) return undefined;
+    await keepRevoked(revoked);
+    await this.personChanged();
+    const dir = dirname(personFile());
+    const credentials = await credentialsIn(dir);
+    await forgetCredentials(credentials);
+    this.log(`your keys: this device's revoked in every workspace; ${credentials.length} credential${credentials.length === 1 ? '' : 's'} forgotten`);
+    return { name: p.name, id: p.id, revoked: [revoked] };
+  }
+
+  /**
+   * What deleting the keys here would cost (0402, step 3): whether the recovery key is still here only (it goes with
+   * them), how many other devices or seats are known to hold the identity's keys, and the credentials kept here that do
+   * not come back from the person's other devices (not taken from their settings' store).
+   */
+  private async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | null; others: number; credentials: { name: string; account: string | null }[] }> {
+    const p = await readPerson();
+    if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
+    const mine = (await signingKey()).publicKey.toString('hex');
+    const revoked = new Set((await revokedKeys()).map((r) => r.key));
+    const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !revoked.has(k)).length;
+    const credentials = (await credentialsIn(dirname(personFile()))).filter((c) => !c.fromStore).map((c) => ({ name: c.name, account: c.account }));
+    return { identity: true, recovery: await recoveryState(), others, credentials };
+  }
+
+  /**
+   * Signing in again where someone deleted their keys (0402, step 3): the words their other device shows, the identity's
+   * line, or its recovery key, each only theirs. Their identity kept here again, a new signing key for this device, and
+   * the workspaces kept for them used again; the revocation they left said everywhere.
+   */
+  private async signInAgain(typed: string): Promise<{ name: string }> {
+    const people = this.o.people;
+    const away = people?.away;
+    if (!people || !away) throw new HttpError(409, 'No one whose keys were deleted is signing in here');
+    const theirs = (who: { id: string; name: string }) => {
+      if (who.id !== away.id) throw new HttpError(400, `These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back to Who is using Kuraa?`);
+    };
+    try {
+      if (typed.startsWith('kuraa-recovery:')) {
+        theirs(readRecoveryLine(typed));
+        const gone = new Set(away.revoked.map((r) => r.key));
+        await recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
+      } else {
+        const line = isPairCode(typed) ? await redeemed({ bootstrap: this.peerOptions().bootstrap }, typed, 'identity') : typed;
+        theirs(readIdentityLine(line));
+        await importPerson(line);
+        const you = youOfLine(line);
+        if (you?.seal) await keepSealKey(you.seal);
+        if (you) void this.you?.join(you).catch((e: Error) => this.log(`your settings: ${e.message}`));
+      }
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(400, (e as Error).message);
+    }
+    await people.arrived?.();
+    await this.personChanged();
+    const p = await readPerson();
+    this.log(`${p?.name ?? away.name} signed in again on this device`);
+    return { name: p?.name ?? away.name };
+  }
+
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
     this.syncClock?.stop();
@@ -2162,8 +2358,10 @@ export class Hub {
     void Promise.all(saves).then(() => o.saved?.());
     await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
     this.hosts.clear();
-    // A seat's person's devices (0385): not heard or held open while nobody uses the seat.
+    // A seat's person's devices (0385): not heard or held open while nobody uses the seat. On a device several people
+    // use (0402), its person's, as another may be signed in next.
     if (this.o.seatDevices) letGoOfDevices(this.o.seatDevices.folder);
+    if (this.personDir) letGoOfDevices(this.personDir);
   }
 }
 

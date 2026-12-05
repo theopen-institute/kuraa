@@ -9,9 +9,9 @@ import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { hashing, randomBytes, sameSecret } from './crypto.js';
-import { constants, existsSync, lstatSync, statSync } from 'node:fs';
+import { constants, existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa/session/server';
 import type { Host } from './host.js';
@@ -1576,12 +1576,16 @@ export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsa
 /** sirv's server for each folder, made from its files as they were when its index.html was last written. */
 const statics = new Map<string, { serve: ReturnType<typeof sirv>; index: number }>();
 
+/** index.html with a tag in its head (`serveStaticFrom`'s `head`), by folder, made again when index.html changes. */
+const headed = new Map<string, { index: number; head: string; html: Buffer }>();
+
 /**
  * A file of the built web client (sirv), index.html for any path that names no file and has no extension. Only
  * the files in the folder when it was listed are served (sirv's production mode), never one outside it, nor a
- * dotfile; listed again when index.html changes (the client built again while the host runs).
+ * dotfile; listed again when index.html changes (the client built again while the host runs). `head`, where given,
+ * goes into index.html's head wherever it is served (0402: whose page it is, on a device several people use).
  */
-export function serveStaticFrom(root: string | undefined, req: IncomingMessage, res: ServerResponse): boolean {
+export function serveStaticFrom(root: string | undefined, req: IncomingMessage, res: ServerResponse, head?: string): boolean {
   if (!root) {
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end('Kuraa host. Open the web client and point it at this URL.');
@@ -1601,6 +1605,18 @@ export function serveStaticFrom(root: string | undefined, req: IncomingMessage, 
     res.end('Not found');
     return true;
   }
+  if (head && servesIndex(base, req)) {
+    let h = headed.get(base);
+    if (h?.index !== index.mtimeMs || h.head !== head) {
+      const html = readFileSync(join(base, 'index.html'), 'utf8');
+      const at = html.indexOf('</head>');
+      h = { index: index.mtimeMs, head, html: Buffer.from(at < 0 ? head + html : html.slice(0, at) + head + html.slice(at)) };
+      headed.set(base, h);
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-length': h.html.length });
+    res.end(req.method === 'HEAD' ? undefined : h.html);
+    return true;
+  }
   let s = statics.get(base);
   if (s?.index !== index.mtimeMs) {
     s = { serve: sirv(base, { single: true, etag: true, setHeaders: cacheFor }), index: index.mtimeMs };
@@ -1611,6 +1627,16 @@ export function serveStaticFrom(root: string | undefined, req: IncomingMessage, 
     res.end('Not found');
   });
   return true;
+}
+
+/** Whether sirv would answer with index.html: a GET or HEAD for no file of the folder's, with no extension (single mode). */
+function servesIndex(base: string, req: IncomingMessage): boolean {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const path = decodeURIComponent(requestUrl(req)?.pathname ?? '/');
+  if (path === '/' || path === '/index.html') return true;
+  if (extname(path)) return false;
+  const file = resolve(base, `.${path}`);
+  return !(file.startsWith(base + sep) && statSync(file, { throwIfNoEntry: false })?.isFile());
 }
 
 /** A commit message's subject (its first paragraph, on one line, as git's %s) and the rest (as %b). */

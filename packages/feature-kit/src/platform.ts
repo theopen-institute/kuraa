@@ -19,9 +19,9 @@ export const PLATFORM_API_VERSION = 1;
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
  * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391); 1.9 `links` (0391, step 2); 1.10
- * `searchIndex` (0391, step 3); 1.11 `keyStore` (0391, step 4); 1.12 `wake` (0400).
+ * `searchIndex` (0391, step 3); 1.11 `keyStore` (0391, step 4); 1.12 `wake` (0400); 1.13 `notify`'s `clear` (0402).
  */
-export const PLATFORM_API_MINOR = 12;
+export const PLATFORM_API_MINOR = 13;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -281,6 +281,11 @@ export interface NotifyService {
   allow(): Promise<boolean>;
   /** Told when one is clicked, with what it opens. Returns how to stop. Absent on the host's side: the app opens it. */
   onOpen?(fn: (open: { workspace: string; path?: string }) => void): () => void;
+  /**
+   * Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the device, whose
+   * they were). An app from before does nothing. @since 1.13
+   */
+  clear?(): Promise<void>;
 }
 
 /**
@@ -567,6 +572,7 @@ const FROM_CALLS: {
   notify: (call, listen) => ({
     show: (n) => call('show', notificationJson(n)).then((v) => v === true, () => false),
     allow: () => call('allow').then((v) => v === true, () => false),
+    clear: () => call('clear').then(() => undefined, () => undefined),
     ...(listen
       ? {
           onOpen: (fn: (open: { workspace: string; path?: string }) => void) =>

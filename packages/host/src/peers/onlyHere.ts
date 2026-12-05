@@ -1,0 +1,51 @@
+// A device's work that no other device is known to hold (0402: asked before a person's workspaces are removed from a
+// device as they sign out): each branch, and each space's history, whose newest commit here is in no other device's as
+// it last said it. Another device's branches are its tracking branches here (`refs/remotes/<device>/<branch>`, moved to
+// what it says as it says it), and its spaces as fetched from it (`PEER_SPACES`).
+import type { Repository } from '../repository.js';
+import { repositoryAt } from '../repositoryAt.js';
+import { SPACES } from '../spaces.js';
+import { PEER_SPACES } from './transfer.js';
+
+/** Each of `heads` (this device's branches, by name) and of its spaces not held by another device: by branch, or `space <id>/<branch>`. */
+export async function onlyHere(git: Pick<Repository, 'refs' | 'isAncestor'>, heads: Record<string, string>): Promise<string[]> {
+  const tips = new Map<string, string[]>();
+  const tip = (key: string, oid: string) => tips.set(key, [...(tips.get(key) ?? []), oid]);
+  for (const { name, oid } of await git.refs('refs/remotes/')) {
+    const branch = /^refs\/remotes\/[^/]+\/(.+)$/.exec(name)?.[1];
+    if (branch && branch !== 'HEAD') tip(branch, oid);
+  }
+  for (const { name, oid } of await git.refs(PEER_SPACES)) {
+    const m = /^[^/]+\/([0-9a-f]{32})\/heads\/(.+)$/.exec(name.slice(PEER_SPACES.length));
+    if (m) tip(`space ${m[1]}/${m[2]}`, oid);
+  }
+  const mine: [string, string][] = Object.entries(heads);
+  for (const { name, oid } of await git.refs(SPACES)) {
+    const m = /^([0-9a-f]{32})\/heads\/(.+)$/.exec(name.slice(SPACES.length));
+    if (m) mine.push([`space ${m[1]}/${m[2]}`, oid]);
+  }
+  const out: string[] = [];
+  for (const [key, oid] of mine) {
+    let held = false;
+    for (const t of tips.get(key) ?? []) {
+      if (t === oid || (await git.isAncestor(oid, t))) {
+        held = true;
+        break;
+      }
+    }
+    if (!held) out.push(key);
+  }
+  return out;
+}
+
+/** The same for a workspace not open (0402: someone's kept for them, forgotten): its branches as its folder has them. */
+export async function onlyHereAt(dir: string): Promise<string[]> {
+  const git = repositoryAt(dir);
+  try {
+    const heads: Record<string, string> = {};
+    for (const { name, oid } of await git.refs('refs/heads/')) heads[name.slice('refs/heads/'.length)] = oid;
+    return await onlyHere(git, heads);
+  } finally {
+    git.close();
+  }
+}

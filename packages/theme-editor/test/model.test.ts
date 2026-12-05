@@ -118,14 +118,26 @@ describe('the theme editor', () => {
     const roman = font('Literata/Literata-VariableFont_opsz,wght.ttf', 'Literata', { variable: true, weight: '200 900' });
     const italic = font('Literata/Literata-Italic-VariableFont_opsz,wght.ttf', 'Literata', { variable: true, weight: '200 900', style: 'italic' });
     const statics = [font('Literata/static/Literata_18pt-Bold.ttf', 'Literata 18pt', { weight: '700' }), font('Literata/static/Literata_72pt-Italic.ttf', 'Literata 72pt', { style: 'italic' })];
-    expect(fontsToAdd([roman, ...statics, italic])).toEqual({ add: [roman, italic], covered: statics });
+    expect(fontsToAdd([roman, ...statics, italic])).toEqual({ add: [roman, italic], again: [], covered: statics });
     // One family's static font beside its variable one, in no static folder: its style covered, another not.
     const bold = font('Bold.ttf', 'Literata', { weight: '700' });
     const otherItalic = font('Italic.ttf', 'Literata', { style: 'italic' });
-    expect(fontsToAdd([roman, bold, otherItalic])).toEqual({ add: [roman, otherItalic], covered: [bold] });
+    expect(fontsToAdd([roman, bold, otherItalic])).toEqual({ add: [roman, otherItalic], again: [], covered: [bold] });
     // No variable font: all of them, static folder or not; unreadable ones too (refused later, if not fonts).
     const unread = { name: 'x.ttf', path: 'static/x.ttf', facts: null };
-    expect(fontsToAdd([...statics, unread])).toEqual({ add: [...statics, unread], covered: [] });
+    expect(fontsToAdd([...statics, unread])).toEqual({ add: [...statics, unread], again: [], covered: [] });
+  });
+
+  it('takes a font once where it comes in several formats, WOFF2 first (0407)', () => {
+    const font = (path: string) => ({ name: path.split('/').pop()!, path, facts: null });
+    // Fontsource's folder: each face as .woff2, .woff (not a font a theme takes, so never chosen) and .ttf.
+    const [w400, t400, w700, t700] = [font('ia-writer-duo/static/ia-writer-duo-latin-400-normal.woff2'), font('ia-writer-duo/static/ia-writer-duo-latin-400-normal.ttf'), font('ia-writer-duo/static/ia-writer-duo-latin-700-normal.woff2'), font('ia-writer-duo/static/ia-writer-duo-latin-700-normal.ttf')];
+    expect(fontsToAdd([t400, w400, t700, w700])).toEqual({ add: [w400, w700], again: [t400, t700], covered: [] });
+    // OpenType over TrueType; one name in two folders is two fonts; files on their own by their names.
+    const [otf, ttf, elsewhere] = [font('a/Lit-Bold.otf'), font('a/Lit-Bold.TTF'), font('b/Lit-Bold.ttf')];
+    expect(fontsToAdd([ttf, otf, elsewhere])).toEqual({ add: [otf, elsewhere], again: [ttf], covered: [] });
+    const [lone, loneToo] = [font('Lit.ttf'), font('Lit.woff2')].map((c) => ({ ...c, path: '' }));
+    expect(fontsToAdd([lone!, loneToo!])).toEqual({ add: [loneToo], again: [lone], covered: [] });
   });
 
   it('shows the fonts it brings by family, each style once, and finds a face split into files (0407)', () => {

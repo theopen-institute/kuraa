@@ -27,6 +27,11 @@ read one, the name is read as before.
 Fonts' downloads: each weight again, by optical size too, more files than a theme brings), and anywhere a static font
 of a family and style a variable font chosen with it has. Said once, with how many.
 
+**A font in several formats is taken once** (added after the owner's trial, whose Fontsource folders hold each face as
+`.woff2`, `.woff` and `.ttf` side by side: twice the files, past a theme's twelve): files of one name in one folder,
+or picked on their own, differing only in their extension, are one font; its WOFF2 is taken, else its OpenType, else
+its TrueType, and the rest left out, said once.
+
 **A face in pieces is drawn whole**: files of one family, weight and style (a font split by script) each say the
 characters they have, as a font file's `unicodeRange` (theme contract 1.7), loaded so (`FontFace`'s `unicodeRange`).
 Before, only one of them was drawn, the others' characters falling to the next font in the list. Said only where it is

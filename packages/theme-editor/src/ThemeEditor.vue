@@ -279,13 +279,36 @@ const saved = ref(false);
 const pending = ref(false);
 let timer: ReturnType<typeof setTimeout> | null = null;
 let running: Promise<void> | null = null;
+// A theme made here (it started from none of one's own: New theme…, or a copy), forgotten once it is back where it
+// started, by Revert or Undo (0409): as if nothing had been changed, the theme chosen before chosen again.
+let startText = '';
+let startFonts: ArrayBuffer[] = [];
+const atStart = () => themeText(theme.value) === startText && sameFonts(fontBytes.value, startFonts);
+/** A theme of one's own made here, not since forgotten. */
+let made = false;
+/** What is to be done now: the theme saved, the theme made here forgotten, or nothing. */
+function wanted(): 'save' | 'forget' | null {
+  if (!fontsReady.value) return null;
+  if (!props.ctx.start.own && atStart()) return made ? 'forget' : null;
+  return problem.value || !differs() ? null : 'save';
+}
 
 async function keep(): Promise<void> {
   while (running) await running;
-  if (!fontsReady.value || problem.value || !differs()) return;
+  const want = wanted();
+  if (!want) return;
   const t = theme.value;
   const fonts = fontBytes.value;
   running = (async () => {
+    if (want === 'forget') {
+      await props.ctx.forget();
+      made = false;
+      saved.value = false;
+      keptText = startText;
+      keptFonts = startFonts;
+      saveProblem.value = null;
+      return;
+    }
     const r = await props.ctx.save(t, fonts);
     if ('problem' in r) {
       saveProblem.value = r.problem;
@@ -295,13 +318,14 @@ async function keep(): Promise<void> {
     keptFonts = fonts;
     saveProblem.value = null;
     saved.value = true;
+    if (!props.ctx.start.own) made = true;
   })().finally(() => (running = null));
   await running;
 }
 function settle() {
   if (timer) clearTimeout(timer);
   timer = null;
-  if (!fontsReady.value || problem.value || !differs()) {
+  if (!wanted()) {
     pending.value = !!running;
     return;
   }
@@ -362,8 +386,8 @@ function revert() {
 
 /** Where it starts, once the fonts it brings are had (or known not to be): nothing kept until it changes from this. */
 function begin() {
-  keptText = themeText(theme.value);
-  keptFonts = fontBytes.value;
+  keptText = startText = themeText(theme.value);
+  keptFonts = startFonts = fontBytes.value;
   steps.start(stateNow());
   stepsChanged();
 }

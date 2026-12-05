@@ -63,6 +63,8 @@ export function personKeys() {
 }
 export type { Person, Vouched } from './peers/person.js';
 export { personFile } from './peers/person.js';
+export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
+export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
 export { forSeat, youDir, type YouSource } from './youStore.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';

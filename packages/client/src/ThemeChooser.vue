@@ -13,7 +13,7 @@ import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
-import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, onOwnThemeSaved, ownThemes, removeOwnTheme, type EditStart, type SchemeChoice } from './theme.js';
+import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, onThemesChanged, ownThemes, removeOwnTheme, type EditStart, type SchemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
@@ -43,8 +43,8 @@ function setScheme(c: SchemeChoice): void {
   chooseScheme(c);
 }
 
-// A theme kept after the chooser was drawn (the editor's last save, as it was left, 0405): shown, and chosen.
-onUnmounted(onOwnThemeSaved(() => {
+// A theme kept or forgotten after the chooser was drawn (the editor's last save as it was left, 0405; a theme it made, forgotten, 0409): shown as it is now.
+onUnmounted(onThemesChanged(() => {
   own.value = ownThemes();
   chosen.value = chosenTheme();
 }));

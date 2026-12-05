@@ -162,7 +162,7 @@
       "reset": "Kuraa’s",
       "resetAbout": "{colour}: back to Kuraa’s own",
       "revert": "Revert",
-      "revertAbout": "Back to the theme as it was when you opened the editor (Undo brings your changes back)",
+      "revertAbout": "Back to the theme as it was when you opened the editor, as if nothing had been changed (Undo brings your changes back)",
       "sample.font": "Settings, menus and the file list",
       "sample.mono": "const words = text.split(/\\s+/);",
       "sample.serif": "The quick brown fox jumps over the lazy dog.",

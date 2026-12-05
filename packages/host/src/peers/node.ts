@@ -319,12 +319,16 @@ export class PeerNode {
     log: (m) => this.logUnlessClosing(new Error(m)),
   });
 
-  /** Where this device can be woken changed (0400): said again to every device it is paired with. */
-  sayWake(wake: WakeAddress | null): void {
+  /**
+   * Where this device can be woken changed (0400): said again to every device it is paired with. Null: woken no more
+   * (0402: its person signing out), which each forgets as it hears. Settles once each hello is sent.
+   */
+  sayWake(wake: WakeAddress | null): Promise<void> {
     const w = wake && readWake(wake);
-    if (JSON.stringify(w) === JSON.stringify(this.wakeAt)) return;
+    if (JSON.stringify(w) === JSON.stringify(this.wakeAt)) return Promise.resolve();
     this.wakeAt = w;
-    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e));
+    const sent = [...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e)));
+    return Promise.all(sent).then(() => undefined);
   }
 
   /** What this device offers changed (0368): said again to every device it is paired with, if it differs. */

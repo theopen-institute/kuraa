@@ -21,18 +21,27 @@ import { personFile } from './peers/person.js';
 let keyStore: KeyStoreService | null = null;
 /** Said where the store fails: the hub's log. */
 let storeLog: (m: string) => void = () => undefined;
+/** What the names of the person signed in begin with (0402): nothing for a device's first person, as before. */
+let storePrefix = '';
 
-/** Keep credentials in the system's key store from now on (null: in files). */
-export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void): void {
+/** What a person's credentials are named by in the key store, on a device several people use (0402): by their folder. */
+export const keyStorePrefix = (folder: string): string => (folder ? `people/${folder}/` : '');
+
+/** Keep credentials in the system's key store from now on (null: in files), named for the person signed in (`prefix`). */
+export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void, prefix = ''): void {
   keyStore = store;
   if (log) storeLog = log;
+  storePrefix = prefix;
 }
 
-/** A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts. */
+/**
+ * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
+ * on a device several people use, after their folder's (`people/<folder>/`), so that no one's is another's.
+ */
 export function keyStoreName(file: string): string {
   const base = file.replace(/\.json$/, '');
   const rel = relative(dirname(personFile()), base);
-  return (rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : base).split(/[\\/]/).join('/');
+  return storePrefix + (rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : base).split(/[\\/]/).join('/');
 }
 
 /** What is kept for a credential: it, whose account it reaches, and whether it came from the person's other computers. */
@@ -162,4 +171,49 @@ export function plainKeeper(dir: string): CredentialKeeper {
     ids: () => store.ids(),
     cacheDir: (id) => store.cacheDir(id),
   };
+}
+
+/** A credential kept in a person's folder, found by its file (0402: listed and forgotten as their keys are deleted). */
+export interface CredentialHere {
+  /** Its folder and id (`references/zotero`, `devices/remarkable`, `<sync>/<site>`). */
+  name: string;
+  /** Whose account it reaches, where it says. */
+  account: string | null;
+  /** Taken from the person's settings' store (0206): it comes back from their other devices as they sign in again. */
+  fromStore: boolean;
+  file: string;
+  inKeyStore: boolean;
+}
+
+/** Folders beside a person's keys that keep no credentials: their settings' store, others' folders, what is cached. */
+const NOT_CREDENTIALS = new Set(['you', 'people', 'cache']);
+
+/** Every credential kept in a person's folder (`<folder>/<id>.json`, whichever component keeps it), by its file. */
+export async function credentialsIn(dir: string): Promise<CredentialHere[]> {
+  const out: CredentialHere[] = [];
+  const folders = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const f of folders) {
+    if (!f.isDirectory() || NOT_CREDENTIALS.has(f.name) || f.name.startsWith('.')) continue;
+    for (const n of (await readdir(join(dir, f.name)).catch(() => [] as string[])).filter((x) => x.endsWith('.json')).sort()) {
+      const file = join(dir, f.name, n);
+      const v = (await readFile(file, 'utf8').then((t) => JSON.parse(t) as unknown, () => null)) as { credential?: unknown; inKeyStore?: unknown; account?: { name?: unknown }; fromStore?: unknown } | null;
+      if (!v || typeof v !== 'object' || !v.account || typeof v.account !== 'object') continue;
+      const inKeyStore = v.inKeyStore === true;
+      if (!inKeyStore && typeof v.credential !== 'string') continue;
+      out.push({ name: `${f.name}/${n.slice(0, -'.json'.length)}`, account: typeof v.account.name === 'string' && v.account.name ? v.account.name : null, fromStore: v.fromStore === true, file, inKeyStore });
+    }
+  }
+  return out;
+}
+
+/**
+ * Forget credentials found by credentialsIn: each taken out of the system's key store (by the name of the person
+ * signed in, so before they leave), its file and the component's folder beside it deleted.
+ */
+export async function forgetCredentials(list: CredentialHere[]): Promise<void> {
+  for (const c of list) {
+    if (c.inKeyStore) await keyStore?.remove(keyStoreName(c.file)).catch((e: Error) => storeLog(`the key store did not let go of ${keyStoreName(c.file)}: ${e.message}`));
+    await rm(c.file, { force: true });
+    await rm(join(dirname(c.file), 'cache', c.name.slice(c.name.indexOf('/') + 1)), { recursive: true, force: true });
+  }
 }

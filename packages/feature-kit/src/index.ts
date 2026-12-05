@@ -85,7 +85,8 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * 4.15: memory short on the device (0401), `FeatureContext.onMemoryLow` and `PersonContext.onMemoryLow` (`MemoryLevel`).
  * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
  * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
- * `FeatureStatus.points` (`FeaturePoints`).
+ * `FeatureStatus.points` (`FeaturePoints`). 4.18: a theme an editor made, forgotten when it is back where it started
+ * (0409), `ThemeEditorContext.forget`.
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

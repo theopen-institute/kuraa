@@ -1,7 +1,7 @@
 // A day's target is yours, kept with your settings (ctx.you, 0205 part 4): it follows you, and what another computer
 // of yours sets reaches the panel.
 import { describe, expect, it } from 'vitest';
-import { fakePageContext } from '@kuraa/component-test/fakes';
+import { fakePageContext } from '@kuraa/component-fakes';
 import { route, type FeatureSettings } from '@kuraa/feature-kit/host';
 import { DAYS_WRITTEN } from '../src/routes.js';
 import { dayTarget, follow, setDayTarget } from '../src/session.js';

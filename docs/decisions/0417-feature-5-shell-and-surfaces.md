@@ -407,7 +407,7 @@ Step 5a, as built, reads §10 so:
 
 Step 7's fakes, as built, read §12 so:
 
-- **An entry of its own, `@kuraa/component-test/fakes`**, reaching nothing of Node's: a test with a page (a DOM)
+- **An entry of its own, `@kuraa/component-test/fakes`** (the package `@kuraa/component-fakes`), reaching nothing of Node's: a test with a page (a DOM)
   imports it as one without does. It is built alone (`dist/fakes.js`), every package it imports the author's. Its
   declarations wait for `@kuraa/editor` and `@kuraa/sidebar` to be published, whose contracts type the points' fakes.
 - **A fake is the context and its record together**: `fakePageContext()` is a `PageContext`, no cast, with what it
@@ -442,9 +442,9 @@ Step 7's fakes, as built, read §12 so:
 - **Used by** the template's test (its command notifies, its ⋯ line, refused without `notify`), the feature example's
   first tests of its own (its routes, its file menu through its host part, Mark in an open document, its ＋ item), and
   four of Kuraa's own: words (a day's target), quick open (its surface, and ⇧⌘P opening it), coding (a codebook for
-  each workspace) and the inspector's host part. A package of Kuraa's whose tests use them names component-test among
-  its devDependencies, which makes a cycle of workspace packages (component-test, the host, features, the feature)
-  that pnpm warns of at each install.
+  each workspace) and the inspector's host part. Kuraa's own take them from `@kuraa/component-fakes`, a package of
+  their own that component-test's `/fakes` re-exports (and builds in when published): component-test reaches the host,
+  which reaches every feature, so a feature's tests naming component-test would make a cycle of workspace packages.
 
 This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its

@@ -49,6 +49,7 @@
     "prosemirror-view": "^1.42.9"
   },
   "devDependencies": {
+    "@kuraa/component-fakes": "workspace:*",
     "@kuraa/editor": "workspace:*",
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",

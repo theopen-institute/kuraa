@@ -7,7 +7,7 @@ import { callRoute } from '@kuraa/feature-kit/host';
 import { SHELL_MENUS, type FeatureMenuItem } from '@kuraa/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
 import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
-import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakeRoomState, FAKE_ME } from '@kuraa/component-test/fakes';
+import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakeRoomState, FAKE_ME } from '@kuraa/component-fakes';
 import { markLengthsFeature, marksFeature, writeMarks } from '../src/index.js';
 import { marksClient } from '../src/client.js';
 import { MARK_NOTES } from '../src/contract.js';

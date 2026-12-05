@@ -522,9 +522,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@kuraa/component-test':
+      '@kuraa/component-fakes':
         specifier: workspace:*
-        version: link:../component-test
+        version: link:../component-fakes
 
   packages/comments:
     dependencies:
@@ -584,6 +584,27 @@ importers:
         specifier: workspace:*
         version: link:../format-pandoc
 
+  packages/component-fakes:
+    devDependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/sidebar':
+        specifier: workspace:*
+        version: link:../sidebar
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+
   packages/component-test:
     dependencies:
       sodium-native:
@@ -596,6 +617,9 @@ importers:
         specifier: 1.22.1
         version: 1.22.1(bare-abort-controller@1.1.3)(bare-url@2.5.8)
     devDependencies:
+      '@kuraa/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
       '@kuraa/editor':
         specifier: workspace:*
         version: link:../editor
@@ -880,9 +904,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@kuraa/component-test':
+      '@kuraa/component-fakes':
         specifier: workspace:*
-        version: link:../component-test
+        version: link:../component-fakes
       '@kuraa/editor':
         specifier: workspace:*
         version: link:../editor
@@ -1679,9 +1703,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@kuraa/component-test':
+      '@kuraa/component-fakes':
         specifier: workspace:*
-        version: link:../component-test
+        version: link:../component-fakes
 
   packages/kernel:
     dependencies:
@@ -1888,9 +1912,9 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
     devDependencies:
-      '@kuraa/component-test':
+      '@kuraa/component-fakes':
         specifier: workspace:*
-        version: link:../component-test
+        version: link:../component-fakes
 
   packages/read-aloud:
     dependencies:
@@ -2312,9 +2336,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@kuraa/component-test':
+      '@kuraa/component-fakes':
         specifier: workspace:*
-        version: link:../component-test
+        version: link:../component-fakes
 
   templates/component:
     dependencies:

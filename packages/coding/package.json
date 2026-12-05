@@ -9,10 +9,17 @@
     "description": "Code passages, points and documents with the workspace’s codebook: select text, or put the caret anywhere, and type #. Each person’s codings are their own, kept beside the document.",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
+    "runtimes": [
+      "node",
+      "bare"
+    ],
     "brings": {
-      "features": ["coding"],
-      "formats": ["codebook"]
+      "features": [
+        "coding"
+      ],
+      "formats": [
+        "codebook"
+      ]
     },
     "requires": {
       "kuraa.host": "5.0",
@@ -25,7 +32,12 @@
     "uses": {
       "search.properties": "1.0"
     },
-    "may": ["workspace.edit", "workspace.move", "workspace.delete", "notify"]
+    "may": [
+      "workspace.edit",
+      "workspace.move",
+      "workspace.delete",
+      "notify"
+    ]
   },
   "exports": {
     ".": "./src/index.ts",
@@ -45,6 +57,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@kuraa/component-test": "workspace:*"
+    "@kuraa/component-fakes": "workspace:*"
   }
 }

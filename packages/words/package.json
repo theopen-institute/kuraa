@@ -10,9 +10,14 @@
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
+    "runtimes": [
+      "node",
+      "bare"
+    ],
     "brings": {
-      "features": ["words"]
+      "features": [
+        "words"
+      ]
     },
     "requires": {
       "kuraa.host": "5.0",
@@ -39,6 +44,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@kuraa/component-test": "workspace:*"
+    "@kuraa/component-fakes": "workspace:*"
   }
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa/kernel';
 import { callRoute } from '@kuraa/feature-kit/host';
-import { fakeHostContext } from '@kuraa/component-test/fakes';
+import { fakeHostContext } from '@kuraa/component-fakes';
 import { notesOf, PROJECT_NOTES, type InspectorSection } from '../src/contract.js';
 import { inspectorFeature } from '../src/index.js';
 import { MAKE_NOTES, NOTES } from '../src/routes.js';

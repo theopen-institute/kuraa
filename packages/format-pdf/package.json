@@ -6,9 +6,13 @@
   "kuraa": {
     "id": "format-pdf",
     "host": "./src/component.ts",
-    "client": "./src/view/component.ts",
-    "contracts": {
-      "format": "3.0"
+    "page": "./src/view/component.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "formats": ["pdf"]
+    },
+    "requires": {
+      "kuraa.format": "3.0"
     }
   },
   "exports": {

@@ -2,5 +2,14 @@
   "name": "@acme/kuraa-cloud",
   "version": "1.0.0",
   "type": "module",
-  "kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "4.0" } }
+  "kuraa": {
+    "id": "acme.cloud",
+    "host": "./host.mjs",
+    "brings": {
+      "features": ["acme.cloud"]
+    },
+    "requires": {
+      "kuraa.feature": "4.0"
+    }
+  }
 }

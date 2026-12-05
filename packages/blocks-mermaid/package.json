@@ -6,9 +6,12 @@
   "type": "module",
   "kuraa": {
     "id": "blocks-mermaid",
-    "client": "./src/index.ts",
-    "contracts": {
-      "block": "1.1"
+    "page": "./src/index.ts",
+    "brings": {
+      "blocks": ["mermaid"]
+    },
+    "requires": {
+      "kuraa.block": "1.1"
     }
   },
   "exports": {

@@ -1732,7 +1732,8 @@ export interface ThemeEditorContext {
   preview(theme: Theme | null, scheme?: 'light' | 'dark', fonts?: ArrayBuffer[]): void;
   /**
    * Keep it as one of the person's own, with the fonts it brings (replacing `start.own`, if given), and choose it; else
-   * what is wrong with it, in words.
+   * what is wrong with it, in words. Called as often as it changes (Kuraa's editor saves as it goes, 0405), the
+   * fonts written again only when they are other bytes; and as the editor is left, from its dispose, still kept.
    */
   save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{ id: string } | { problem: string }>;
   /** Leave the editor: the page shown in the theme chosen, the chooser again. */

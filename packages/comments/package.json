@@ -7,9 +7,13 @@
     "id": "comments",
     "label": "Comments",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.14"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["comments"]
+    },
+    "requires": {
+      "kuraa.feature": "4.14"
     }
   },
   "exports": {

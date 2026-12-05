@@ -2,7 +2,8 @@
 // A component's theme editor (0212), drawn in Settings › You in the theme chooser's place. It is given the themes'
 // context: the theme to start from and the fonts it brings, the page shown in a theme as it is made, and a theme kept
 // as one of the person's own with its fonts (checked again here, as any theme is) and chosen. Left, or Settings
-// closed, the page shows the theme chosen.
+// closed, the page shows the theme chosen. The editor saves as the theme changes (0405), as it is left too: a save
+// may come as it is disposed, and is kept still.
 import { onMounted, onUnmounted, useTemplateRef } from 'vue';
 import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { Theme } from '@kuraa/feature-kit/theme';
@@ -17,16 +18,27 @@ let dispose: (() => void) | null = null;
 let own = props.start.own;
 /** A theme as plain data, whatever it came as (the chooser's is reactive, which structuredClone refuses). */
 const copy = (theme: Theme): Theme => JSON.parse(JSON.stringify(theme)) as Theme;
+/** The fonts `own` has kept, as the editor was given them or last saved them: not written again while the same (0405). */
+let keptFonts: ArrayBuffer[] | null = null;
+const sameFonts = (a: readonly ArrayBuffer[], b: readonly ArrayBuffer[] | null) => !!b && a.length === b.length && a.every((x, n) => x === b[n]);
 
 onMounted(() => {
   const source = props.start.source ? { ...props.start.source, theme: copy(props.start.source.theme) } : null;
+  const fonts = async () => {
+    if (!source) return [];
+    const bytes = await fontsOf(source);
+    // Its own theme's fonts, as kept: the same bytes, unless the editor changes them.
+    if (own && source.from === 'own' && source.id === own) keptFonts = bytes;
+    return bytes;
+  };
   const ctx: ThemeEditorContext = {
-    start: { theme: copy(props.start.theme), own: props.start.own, fonts: () => (source ? fontsOf(source) : Promise.resolve([])) },
+    start: { theme: copy(props.start.theme), own: props.start.own, fonts },
     preview: (theme, scheme, fonts) => previewTheme(theme, scheme, fonts),
     save: async (theme, fonts = []) => {
-      const r = await saveOwnTheme(copy(theme), own, fonts);
+      const r = await saveOwnTheme(copy(theme), own, fonts, sameFonts(fonts, keptFonts));
       if ('problem' in r) return r;
       own = r.id;
+      keptFonts = fonts;
       return { id: r.id };
     },
     done: () => emit('done'),

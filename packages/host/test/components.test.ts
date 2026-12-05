@@ -15,9 +15,8 @@ import { Runner } from '../src/runner.js';
 import { loadRunComponents } from '../src/components.js';
 import { standardTypes } from '@kuraa/formats';
 
-const ECHO = join(import.meta.dirname, 'fixtures/echo-engine.mjs');
-const ENVS = join(import.meta.dirname, 'fixtures/environments.mjs');
-const OLD = join(import.meta.dirname, 'fixtures/old-component.mjs');
+const ECHO = join(import.meta.dirname, 'fixtures/echo-engine');
+const ENVS = join(import.meta.dirname, 'fixtures/environments');
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
 let dir = '';
@@ -137,7 +136,8 @@ describe('run components', () => {
   });
 
   it('refuses components for another version of the API, unknown ids, and environments that do not say if they are sandboxed', async () => {
-    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, OLD] } }))
+    const old = { apiVersion: 0, name: 'old-component', engines: [] } as never;
+    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, old] } }))
       .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 4.${RUN_API_MINOR}`);
     // One written for 3.x (before 0326's 4.0): refused, a component from elsewhere built against it too.
     const first = { ...defineRunComponent({ name: 'first', engines: [] }), apiVersion: 3, apiMinor: 1 };

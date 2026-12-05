@@ -883,10 +883,10 @@ index 115ef31..5fa0110 100644
    /// Get remote from repository.
    ///
 diff --git a/src/status.rs b/src/status.rs
-index 2d61f36..2911220 100644
+index 2d61f36..0d137eb 100644
 --- a/src/status.rs
 +++ b/src/status.rs
-@@ -471,16 +471,24 @@ impl Repository {
+@@ -471,19 +471,67 @@ impl Repository {
    /// @signature
    /// ```ts
    /// class Repository {
@@ -914,6 +914,49 @@ index 2d61f36..2911220 100644
          .map_err(crate::Error::from)
          .map_err(|e| e.into())
      })?;
+     Ok(Statuses { inner })
+   }
++
++  #[napi]
++  /// Gather file status information, as `statuses` does, and return each
++  /// file's path and status as plain values.
++  ///
++  /// The list libgit2 makes is freed before this returns: nothing is left
++  /// waiting for the garbage collector. `statuses` keeps the list, with its
++  /// diffs, until its `Statuses` (and every entry and iterator of it) has
++  /// been collected, which may be long after it was last used.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   statusList(options?: StatusOptions | null | undefined): StatusListEntry[];
++  /// }
++  /// ```
++  ///
++  /// @param {StatusOptions} [options] - What to gather, as for `statuses`.
++  /// @returns Each file's path and status, in libgit2's order.
++  pub fn status_list(&self, options: Option<StatusOptions>) -> crate::Result<Vec<StatusListEntry>> {
++    let mut opts = options.map(git2::StatusOptions::from);
++    let statuses = self.inner.statuses(opts.as_mut())?;
++    let mut list = Vec::with_capacity(statuses.len());
++    for entry in statuses.iter() {
++      let path = std::str::from_utf8(entry.path_bytes())?.to_string();
++      list.push(StatusListEntry {
++        path,
++        status: Status::from(entry.status()),
++      });
++    }
++    Ok(list)
++  }
++}
++
++/// A file's path and status, as `Repository.statusList` returns them.
++#[napi(object)]
++pub struct StatusListEntry {
++  pub path: String,
++  pub status: Status,
+ }
 diff --git a/src/transaction.rs b/src/transaction.rs
 new file mode 100644
 index 0000000..53934e1
@@ -1337,10 +1380,10 @@ index 6cfc31c..b60ea7d 100644
      const localPath = await useFixture('commits');
      const remotePath = await makeTmpDir('remote-bare');
 diff --git a/tests/status.spec.ts b/tests/status.spec.ts
-index 97a0dbc..75cdc16 100644
+index 97a0dbc..2013de9 100644
 --- a/tests/status.spec.ts
 +++ b/tests/status.spec.ts
-@@ -67,4 +67,15 @@ describe('status', () => {
+@@ -67,4 +67,27 @@ describe('status', () => {
        })
      );
    });
@@ -1354,6 +1397,18 @@ index 97a0dbc..75cdc16 100644
 +    expect(paths()).toEqual(['added', 'first']);
 +    expect(paths({ includeUntracked: false })).toEqual(['first']);
 +    expect(paths({ includeUntracked: true, pathspecs: ['added'] })).toEqual(['added']);
++  });
++
++  it('lists as statuses does, in plain values', { skip: isTarget('win32') }, async () => {
++    const p = await useFixture('commits');
++    const repo = await openRepository(p);
++    await writeFile(path.join(p, 'added'), 'added', 'utf8');
++    await writeFile(path.join(p, 'first'), 'first-modified', 'utf8');
++    const list = repo.statusList();
++    expect(list.map(x => x.path).sort()).toEqual(['added', 'first']);
++    expect(list.find(x => x.path === 'added')!.status).toEqual(expect.objectContaining({ wtNew: true, indexNew: false }));
++    expect(list.find(x => x.path === 'first')!.status).toEqual(expect.objectContaining({ wtModified: true }));
++    expect(repo.statusList({ includeUntracked: false }).map(x => x.path)).toEqual(['first']);
 +  });
  });
 diff --git a/tests/transaction.spec.ts b/tests/transaction.spec.ts

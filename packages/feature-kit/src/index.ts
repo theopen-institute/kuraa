@@ -30,6 +30,9 @@
 export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
+/** The points this kit describes, each at its version (0403): `kuraa.feature`, `kuraa.theme`, the platform's services. */
+export { POINTS, versionParts, type PointVersion } from './points.js';
+import { POINTS, versionParts } from './points.js';
 
 /**
  * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's
@@ -52,7 +55,7 @@ export type {
  * own files (`createTextType`) is no longer given here, but by @kuraa/text-type. Members marked `@since 2.n` or
  * `3.n` were added before 4 and are all there.
  */
-export const FEATURE_API_VERSION = 4;
+export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
 /**
  * The feature contract's minor version (FEATURE_API_VERSION is its major). 4.0 (0298): `CoreHost.pdfLinks`,
  * `references` and `devices` out, into the features' own contracts; what was 3.1 to 3.3 is in it (`devices.pages`
@@ -83,7 +86,7 @@ export const FEATURE_API_VERSION = 4;
  * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
  * `DroppedFile`), the file list's until then.
  */
-export const FEATURE_API_MINOR = 16;
+export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

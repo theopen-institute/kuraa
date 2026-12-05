@@ -1,84 +1,178 @@
-// A component's manifest ("kuraa" in its package.json, 0196) as a schema (0344): checked with zod, its words for the
-// author as they were, and published as JSON Schema (scripts/json-schemas.mjs) so an author's editor checks it as they
-// write it. What the schema cannot say (an id of Kuraa's own taken by a package from elsewhere, a contract this host
-// does not speak) is checked after it, from the same table.
+// A component's manifest ("kuraa" in its package.json) as a schema (0344; its shape 0403's): checked with zod, its
+// words for the author, and published as JSON Schema (scripts/json-schemas.mjs) so an author's editor checks it as they
+// write it. Everything a host needs to know of a component before any of its code runs is in it: its modules and its
+// data, where its host half runs, what it brings by kind and id, the points it requires, uses and provides (each
+// `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
+// elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf } from '@kuraa/feature-kit/host';
-import { STYLE_API_MINOR, STYLE_API_VERSION, THEME_API_MINOR, THEME_API_VERSION } from '@kuraa/feature-kit/theme';
-import { LANGUAGE_API_MINOR, LANGUAGE_API_VERSION } from '@kuraa/feature-kit/language';
-import { PLATFORM_API_MINOR, PLATFORM_API_VERSION } from '@kuraa/feature-kit/platform';
-import { RUN_API_MINOR, RUN_API_VERSION, RUN_KINDS as RUN_KIND_VERSIONS } from '@kuraa/run-kit';
-import { BLOCK_API_MINOR, BLOCK_API_VERSION, FORMAT_API_MINOR, FORMAT_API_VERSION } from '@kuraa/editor-kit';
+import { FEATURE_ID, POINTS as FEATURE_POINTS, publisherOf, versionParts, type PointVersion } from '@kuraa/feature-kit';
+import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
+import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
 
-/** The contracts a manifest may name, each this host's version of it, and what it is called. */
-export const CONTRACTS: { [contract: string]: { major: number; minor: number; label: string } } = {
-  feature: { major: FEATURE_API_VERSION, minor: FEATURE_API_MINOR, label: 'feature API' },
-  run: { major: RUN_API_VERSION, minor: RUN_API_MINOR, label: 'run component API' },
-  // Each kind of run component by its own version (0326): "run.devices": "1.0".
-  ...Object.fromEntries(Object.entries(RUN_KIND_VERSIONS).map(([kind, v]) => [`run.${kind}`, { ...v, label: `run.${kind} API` }])),
-  format: { major: FORMAT_API_VERSION, minor: FORMAT_API_MINOR, label: 'format API' },
-  block: { major: BLOCK_API_VERSION, minor: BLOCK_API_MINOR, label: 'block renderer API' },
-  theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
-  style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
-  language: { major: LANGUAGE_API_VERSION, minor: LANGUAGE_API_MINOR, label: 'language pack format' },
-  // What the device offers (0369): its services, as the app it runs in reports them.
-  platform: { major: PLATFORM_API_VERSION, minor: PLATFORM_API_MINOR, label: 'platform API' },
-};
+/** The points this host offers of its own (the core's and the device's), each at its version: the kits' tables. */
+export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
 
+/** What a component may bring, by kind: each kind the point it is brought under, and the half that brings it. */
+export const BRINGS = {
+  features: { points: ['kuraa.feature'], half: 'host', label: 'features' },
+  // A format's types (defineFormat), or a feature's own file types (its `types`), which come with the feature contract.
+  formats: { points: ['kuraa.format', 'kuraa.feature'], half: 'host', label: 'formats' },
+  engines: { points: ['kuraa.run.code'], half: 'host', label: 'engines' },
+  environments: { points: ['kuraa.run.code'], half: 'host', label: 'environments' },
+  tools: { points: ['kuraa.run.code'], half: 'host', label: 'tools' },
+  renderers: { points: ['kuraa.run.code'], half: 'host', label: 'renderers' },
+  syncs: { points: ['kuraa.run.syncs'], half: 'host', label: 'syncs' },
+  references: { points: ['kuraa.run.references'], half: 'host', label: 'reference sources' },
+  devices: { points: ['kuraa.run.devices'], half: 'host', label: 'devices' },
+  voices: { points: ['kuraa.run.voices'], half: 'host', label: 'voice sources' },
+  // A format service (a run component's `formats`), by the shown type it serves.
+  formatServices: { points: ['kuraa.run.formats'], half: 'host', label: 'format services' },
+  blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
+} as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page'; label: string } };
+export type BringsKind = keyof typeof BRINGS;
+
+/** Where a host half may run: Node (computers, servers), Bare (phones). Unsaid, Node alone. */
+export const RUNTIMES = ['node', 'bare'] as const;
+export type Runtime = (typeof RUNTIMES)[number];
+
+/** What a component may do to the workspace and the world, apart from points (feature 5.0 grows the list, and checks each). */
+export const MAY = ['workspace.edit'] as const;
+
+/** A point's id: a word, then dot-separated words (kuraa.feature, files.rows, platform.menuBar, acme.wordcloud.shapes). */
+export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;
 const VERSION = /^(\d+)\.(\d+)$/;
+
 const part = (name: string, what: string) => z.string({ error: `its "${name}" is the path of a file in its package` }).min(1, { error: `its "${name}" is the path of a file in its package` }).optional().describe(what);
 const LANGUAGES = 'its "languages" are the paths of files in its package: ["./fr.json"]';
 const LABEL = 'its "label" is its name for people, up to 60 characters';
 const ID = `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
+const RUNTIMES_SAID = `its "runtimes" are where its host half runs: some of ${RUNTIMES.map((r) => `"${r}"`).join(', ')}`;
+const ids = (kind: string) => {
+  const say = `its "brings" › "${kind}" are ids: ["acme.cloud"]`;
+  return z.array(z.string({ error: say }).regex(FEATURE_ID, { error: say }), { error: say }).min(1, { error: say }).optional();
+};
+const points = (field: string, example: string) => {
+  const say = `its "${field}" are points, each its version as major.minor: { ${example} }`;
+  return z
+    .record(z.string().regex(POINT_ID, { error: say }), z.string({ error: say }).regex(VERSION, { error: say }), { error: say })
+    .optional();
+};
 
 /** The manifest, as an author writes it. */
 export const manifestSchema = z
-  .looseObject({
-    id: z.string({ error: ID }).regex(FEATURE_ID, { error: ID }).describe("Its id: its publisher's, a dot, and its own (acme.cloud)."),
-    host: part('host', 'Its module for the host, relative to the package (./dist/host.js).'),
-    client: part('client', 'Its module for the page, relative to the package (./dist/client.js).'),
-    theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
-    style: part('style', 'Its style: a CSS file, relative to the package. Shown only to those who choose it.'),
-    languages: z.array(z.string({ error: LANGUAGES }).min(1, { error: LANGUAGES }), { error: LANGUAGES }).min(1, { error: LANGUAGES }).optional().describe('Its language packs: JSON files of messages, each a language (./fr.json).'),
-    label: z.string({ error: LABEL }).max(60, { error: LABEL }).refine((s) => !!s.trim(), { error: LABEL }).optional().describe('What people call it, up to 60 characters.'),
-    contracts: z.record(z.string(), z.unknown(), { error: 'its "contracts" are an object, each a version: { "feature": "2.0" }' }).optional().describe('The contracts it was written for, each as major.minor: { "feature": "4.3" }.'),
-  }, { error: 'its "kuraa" field in package.json is not an object' })
-  .refine((m) => m.host !== undefined || m.client !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
-    error: 'it names nothing it brings: "host", "client", "theme", "style", "languages"',
+  .looseObject(
+    {
+      id: z.string({ error: ID }).regex(FEATURE_ID, { error: ID }).describe("Its id: its publisher's, a dot, and its own (acme.cloud)."),
+      label: z.string({ error: LABEL }).max(60, { error: LABEL }).refine((s) => !!s.trim(), { error: LABEL }).optional().describe('What people call it, up to 60 characters.'),
+      host: part('host', 'Its module for the host, relative to the package (./dist/host.js).'),
+      page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
+      theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
+      style: part('style', 'Its style: a CSS file, relative to the package. Shown only to those who choose it.'),
+      languages: z.array(z.string({ error: LANGUAGES }).min(1, { error: LANGUAGES }), { error: LANGUAGES }).min(1, { error: LANGUAGES }).optional().describe('Its language packs: JSON files of messages, each a language (./fr.json).'),
+      runtimes: z
+        .array(z.enum(RUNTIMES, { error: RUNTIMES_SAID }), { error: RUNTIMES_SAID })
+        .min(1, { error: RUNTIMES_SAID })
+        .refine((r) => new Set(r).size === r.length, { error: RUNTIMES_SAID })
+        .optional()
+        .describe('Where its host half can run: "node" (computers and servers), "bare" (phones). Unsaid, Node alone.'),
+      brings: z
+        .strictObject(Object.fromEntries(Object.keys(BRINGS).map((k) => [k, ids(k)])) as { [K in BringsKind]: ReturnType<typeof ids> }, {
+          error: `its "brings" names what it brings, by kind (${Object.keys(BRINGS).join(', ')}), each a list of ids`,
+        })
+        .optional()
+        .describe('What its code brings, by kind, each a list of ids: { "features": ["acme.cloud"] }.'),
+      requires: points('requires', '"kuraa.feature": "5.0"').describe('Points it is nothing without, each major.minor: off where one is missing or too old.'),
+      uses: points('uses', '"files.rows": "1.0"').describe('Points it uses where they are there, each major.minor: still on where one is missing.'),
+      provides: points('provides', '"acme.cloud.shapes": "1.0"').describe('Its own points (extension points and services), each major.minor.'),
+      may: z
+        .array(z.enum(MAY, { error: `its "may" are what it may do: some of ${MAY.map((m) => `"${m}"`).join(', ')}` }))
+        .optional()
+        .describe('What it may do to the workspace and the world, apart from points.'),
+    },
+    { error: 'its "kuraa" field in package.json is not an object' },
+  )
+  .refine((m) => !('client' in m) && !('contracts' in m), {
+    error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.feature": "4.3"), with "brings" saying what it brings (0403)',
+  })
+  .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
+    error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
   });
+
+export type Manifest = z.infer<typeof manifestSchema>;
+
+/** Everything a manifest's `brings` names, as [kind, id]. */
+export const broughtBy = (m: Pick<Manifest, 'brings'>): [BringsKind, string][] =>
+  Object.entries(m.brings ?? {}).flatMap(([kind, list]) => (list ?? []).map((id): [BringsKind, string] => [kind as BringsKind, id]));
+
+/** Whether an offer of a point serves one asked for: the same major, a minor no older. */
+export function serves(offered: PointVersion, asked: string): boolean {
+  const at = VERSION.exec(asked);
+  if (!at) return false;
+  const o = versionParts(offered);
+  return Number(at[1]) === o.major && Number(at[2]) <= o.minor;
+}
 
 /** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa/…` may take an id of Kuraa's own). */
 export function manifestProblem(m: unknown, packageName: string | null): string | null {
   const parsed = manifestSchema.safeParse(m);
   if (!parsed.success) return parsed.error.issues[0]?.message ?? 'its "kuraa" field in package.json is not a manifest';
   const v = parsed.data;
-  if (publisherOf(v.id) === null && !packageName?.startsWith('@kuraa/')) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
-  for (const [name, version] of Object.entries(v.contracts ?? {})) {
-    const c = CONTRACTS[name];
-    if (!c) return `it was written for a contract this host does not have ("${name}"; it has ${Object.keys(CONTRACTS).join(', ')})`;
-    const at = typeof version === 'string' ? VERSION.exec(version) : null;
-    if (!at) return `its version of the ${c.label} is major.minor ("${String(version)}")`;
-    if (Number(at[1]) !== c.major || Number(at[2]) > c.minor) {
-      return `it was written for version ${version} of the ${c.label}; this host speaks version ${c.major}.${c.minor}${Number(at[1]) === c.major ? ': it needs a newer Kuraa' : ''}`;
+  const publisher = publisherOf(v.id);
+  if (publisher === null && !packageName?.startsWith('@kuraa/')) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
+  const brought = broughtBy(v);
+  // From elsewhere: each id its publisher's, as its manifest's is (Kuraa's own are not for it to take).
+  if (publisher !== null) {
+    const theirs = brought.map(([, id]) => id).filter((id) => publisherOf(id) !== publisher);
+    if (theirs.length) return `(${v.id}) brings ids that are not its publisher's: ${theirs.map((i) => `"${i}"`).join(', ')} (each is ${publisher}.…)`;
+    const points = Object.keys(v.provides ?? {}).filter((p) => !p.startsWith(`${publisher}.`) && !p.startsWith('platform.'));
+    if (points.length) return `it provides points that are not its publisher's: ${points.map((p) => `"${p}"`).join(', ')} (each is ${publisher}.…, or a device's service, platform.…)`;
+  }
+  const kuraas = Object.keys(v.provides ?? {}).filter((p) => p.startsWith('kuraa.'));
+  if (kuraas.length) return `it provides the core's points, which only Kuraa offers: ${kuraas.map((p) => `"${p}"`).join(', ')}`;
+  // Its code where what it brings needs it, and only what it has a half for.
+  if ((v.host !== undefined || v.page !== undefined) && !brought.length) return `it names a module ("host" or "page") but not what it brings ("brings": { "features": ["${v.id}"] })`;
+  for (const [kind, id] of brought) {
+    const b = BRINGS[kind];
+    if (v[b.half] === undefined) return `it brings ${b.label} ("${id}"), which its ${b.half} half brings, but names no "${b.half}" module`;
+  }
+  // The point each kind is brought under, required; and a theme's, a language pack's.
+  const asked = new Set(Object.keys(v.requires ?? {}));
+  for (const kind of new Set(brought.map(([k]) => k))) {
+    const b = BRINGS[kind];
+    if (!b.points.some((p) => asked.has(p))) return `it brings ${b.label} but does not require "${b.points[0]}" ("requires": { "${b.points[0]}": "${OFFERED[b.points[0]]}" })`;
+  }
+  if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${OFFERED['kuraa.theme']}" })`;
+  if (v.languages !== undefined && !asked.has('kuraa.language')) return `it brings language packs but does not require "kuraa.language" ("requires": { "kuraa.language": "${OFFERED['kuraa.language']}" })`;
+  if (v.runtimes !== undefined && v.host === undefined) return 'it says where its host half runs ("runtimes") but names no "host" module';
+  // What it requires of this host's own points, at a version this host offers.
+  for (const [point, version] of Object.entries(v.requires ?? {})) {
+    const offered = OFFERED[point];
+    if (offered === undefined) {
+      if (point.startsWith('kuraa.') || point.startsWith('platform.')) return `it requires "${point}", which this Kuraa does not offer (its own points are ${Object.keys(OFFERED).join(', ')})`;
+      continue;
+    }
+    if (!serves(offered, version)) {
+      const sameMajor = Number(VERSION.exec(version)![1]) === versionParts(offered).major;
+      return `it requires ${point} ${version}; this Kuraa offers ${point} ${offered}${sameMajor ? ': it needs a newer Kuraa' : ''}`;
     }
   }
   return null;
 }
 
 /**
- * The manifest as JSON Schema, for authors' editors: the schema's fields, and the contracts this host speaks (each a
- * major.minor). What it cannot say (an id of Kuraa's own, a version newer than this host's) the host still says.
+ * The manifest as JSON Schema, for authors' editors: the schema's fields, and the points this host offers of its own
+ * named. What it cannot say (an id of Kuraa's own, a version newer than this host's) the host still says.
  */
 export function manifestJsonSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { target: 'draft-2020-12', unrepresentable: 'any' }) as Record<string, unknown> & { properties: Record<string, Record<string, unknown>> };
-  schema.properties.contracts = {
-    ...schema.properties.contracts,
-    propertyNames: { enum: Object.keys(CONTRACTS) },
-    additionalProperties: { type: 'string', pattern: VERSION.source },
+  schema.properties.requires = {
+    ...schema.properties.requires,
+    examples: [Object.fromEntries(Object.entries(OFFERED).slice(0, 1))],
   };
   return {
     title: 'A Kuraa component’s manifest ("kuraa" in its package.json)',
     ...schema,
-    anyOf: ['host', 'client', 'theme', 'style', 'languages'].map((k) => ({ required: [k] })),
+    anyOf: ['host', 'page', 'theme', 'style', 'languages'].map((k) => ({ required: [k] })),
+    not: { anyOf: [{ required: ['client'] }, { required: ['contracts'] }] },
   };
 }

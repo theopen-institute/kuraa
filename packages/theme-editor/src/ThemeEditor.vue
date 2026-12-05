@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // The theme editor (0212): a theme's name, its colours for light and for dark, grouped as people think of them, and
 // its fonts by name; the app shown in it as it is made (ctx.preview), in the scheme being edited; whether every pair
-// the legibility check compares is readable, as it goes. Kept as one of the person's own (ctx.save, checked again by
-// the core), or saved as a file. A colour or a scheme left as Kuraa's is not written into the theme.
+// the legibility check compares is readable, as it goes. Kept as one of the person's own as it changes (0405:
+// ctx.save, checked again by the core), with Undo, Redo and Revert, or saved as a file. A colour or a scheme left as
+// Kuraa's is not written into the theme.
 import { strToU8, zipSync } from 'fflate';
-import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { droppedFiles, droppedItems, type PickedFile, type PlatformFile, type ThemeEditorContext } from '@kuraa/feature-kit/client';
 import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa/feature-kit/theme';
-import { GROUPS, draftOf, familiesOf, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily } from './model.js';
+import { GROUPS, draftOf, familiesOf, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily, type Draft } from './model.js';
 import { readFont } from './read.js';
+import { Steps, historyKey } from './steps.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: ThemeEditorContext; saveFile: (file: PlatformFile) => Promise<void>; pickFiles: (o: { accept?: string[]; multiple?: boolean }) => Promise<PickedFile[]>; pickFolder?: () => Promise<PickedFile[]> }>();
@@ -53,6 +55,11 @@ function pickColour(c: ThemeColour, v: string) {
   setColour(c, v);
   delete typed[key(c)];
 }
+/** A colour back to Kuraa's own: a step of its own to undo. */
+function resetColour(c: ThemeColour) {
+  steps.apart();
+  pickColour(c, '');
+}
 const badColour = (c: ThemeColour) => typed[key(c)] !== undefined && typed[key(c)]!.trim() !== '' && !isColour(typed[key(c)]!.trim());
 function leftColour(c: ThemeColour) {
   if (!badColour(c)) delete typed[key(c)];
@@ -96,6 +103,7 @@ const byName = (f: ThemeFont) => naming.has(f) || faceShown(f) === '';
 /** A list to put a brought font first in: the font's own, or (a title the theme does not give) the text's. */
 const listOf = (f: 'serif' | 'title' | 'mono') => draft.fonts[f] ?? (f === 'title' ? (draft.fonts.serif ?? DEFAULT_FONTS.serif) : DEFAULT_FONTS[f]);
 function chooseFace(f: ThemeFont, id: string) {
+  steps.apart();
   if (id === '') return void naming.add(f);
   naming.delete(f);
   if (id === 'text' || id === 'system') return setFont(f, '');
@@ -138,6 +146,8 @@ async function addFonts(given: { name: string; path: string; data: { arrayBuffer
     const refused = new Map<string, string[]>();
     const refuse = (why: string, name: string) => refused.set(why, [...(refused.get(why) ?? []), name]);
     const newFamilies: { family: string; fixed: boolean }[] = [];
+    // One step for all of them (0405): undone together.
+    steps.apart();
     for (const g of add) {
       const why = !g.isFont ? S.notFont
         : g.bytes.byteLength > FONT_FILE_LIMITS.bytes ? S.tooLarge(FONT_FILE_LIMITS.bytes / 1e6)
@@ -214,6 +224,7 @@ function dropped(e: DragEvent) {
 }
 /** A family taken out of the theme: its files, and its name from every list of a document's fonts. */
 function removeFamily(family: string) {
+  steps.apart();
   const gone = new Set(draft.fontFiles.flatMap((f, n) => (f.family.toLowerCase() === family.toLowerCase() ? [n] : [])));
   draft.fontFiles = draft.fontFiles.filter((_, n) => !gone.has(n));
   fontBytes.value = fontBytes.value.filter((_, n) => !gone.has(n));
@@ -232,8 +243,16 @@ const stylesOf = (family: BroughtFamily) => family.styles.map(({ weight, italic 
 // ── Sizes (0212, step 2): a document's text, the same in light and dark; Kuraa's own where none is given.
 const sizeOf = (z: ThemeSize) => draft.sizes[z] ?? DEFAULT_SIZES[z];
 function setSize(z: ThemeSize, n: number | null) {
+  // Back to Kuraa's: a step of its own; a slider's moves, one step while it moves.
+  if (n === null) steps.apart();
   if (n === null || !isSize(z, n)) delete draft.sizes[z];
   else draft.sizes[z] = n;
+}
+
+/** A document's Markdown marks shown, or not: a step of its own. */
+function showMarks(on: boolean) {
+  steps.apart();
+  draft.marks = on;
 }
 
 // ── Readable: every pair the check compares, in the scheme being edited.
@@ -244,20 +263,146 @@ const unreadable = computed(() => checks.value.filter((x) => !x.ok));
 const problem = computed(() => themeProblem(theme.value));
 const saveProblem = ref<string | null>(null);
 
-const saving = ref(false);
-async function save() {
-  saving.value = true;
-  try {
-    const r = await props.ctx.save(theme.value, fontBytes.value);
+// ── Saved as it changes (0405): a moment after the last change, once it can be kept; at once as the editor is left
+// (Done, the way back, Settings closed) or the page goes. Nothing is kept until something is changed, so a theme not
+// of one's own becomes one only then. One save at a time, so a theme made anew is made once.
+const SETTLE_MS = 400;
+/** What was last kept (at first, what it started from): its theme as written, and its fonts' bytes. */
+let keptText = '';
+let keptFonts: ArrayBuffer[] = [];
+const sameFonts = (a: readonly ArrayBuffer[], b: readonly ArrayBuffer[]) => a.length === b.length && a.every((x, n) => x === b[n]);
+const differs = () => themeText(theme.value) !== keptText || !sameFonts(fontBytes.value, keptFonts);
+/** Kept at least once while open. */
+const saved = ref(false);
+/** A save waiting for the changes to settle, or under way. */
+const pending = ref(false);
+let timer: ReturnType<typeof setTimeout> | null = null;
+let running: Promise<void> | null = null;
+
+async function keep(): Promise<void> {
+  while (running) await running;
+  if (!fontsReady.value || problem.value || !differs()) return;
+  const t = theme.value;
+  const fonts = fontBytes.value;
+  running = (async () => {
+    const r = await props.ctx.save(t, fonts);
     if ('problem' in r) {
-      saveProblem.value = S.notSaved(r.problem);
+      saveProblem.value = r.problem;
       return;
     }
-    props.ctx.done();
-  } finally {
-    saving.value = false;
-  }
+    keptText = themeText(t);
+    keptFonts = fonts;
+    saveProblem.value = null;
+    saved.value = true;
+  })().finally(() => (running = null));
+  await running;
 }
+function settle() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  if (!fontsReady.value || problem.value || !differs()) {
+    pending.value = !!running;
+    return;
+  }
+  pending.value = true;
+  timer = setTimeout(() => {
+    timer = null;
+    void keep().finally(() => (pending.value = !!timer || !!running));
+  }, SETTLE_MS);
+}
+/** What waits, saved now. */
+function flush() {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = null;
+  void keep();
+}
+
+// ── Undo, Redo, Revert (0405): the draft and its fonts' bytes after each step, from where it started.
+interface State { draft: string; fonts: ArrayBuffer[] }
+const steps = new Steps<State>((a, b) => a.draft === b.draft && sameFonts(a.fonts, b.fonts));
+const stateNow = (): State => ({ draft: JSON.stringify(draft), fonts: fontBytes.value });
+const canUndo = ref(false);
+const canRedo = ref(false);
+const canRevert = ref(false);
+function stepsChanged() {
+  canUndo.value = steps.canUndo;
+  canRedo.value = steps.canRedo;
+  const first = steps.first;
+  canRevert.value = !!first && (first.draft !== JSON.stringify(draft) || !sameFonts(first.fonts, fontBytes.value));
+}
+/** A state shown again: the draft and its fonts as they were, what was half typed forgotten. */
+function show(s: State) {
+  const d = JSON.parse(s.draft) as Draft;
+  for (const k of Object.keys(d) as (keyof Draft)[]) (draft as Record<keyof Draft, unknown>)[k] = d[k];
+  fontBytes.value = s.fonts;
+  for (const k of Object.keys(typed)) delete typed[k];
+  naming.clear();
+  fontProblems.value = [];
+  fontNotes.value = [];
+}
+function undo() {
+  const s = steps.undo();
+  if (s) show(s);
+  stepsChanged();
+}
+function redo() {
+  const s = steps.redo();
+  if (s) show(s);
+  stepsChanged();
+}
+/** As it was when opened: a step of its own, so Undo brings the changes back. */
+function revert() {
+  const first = steps.first;
+  if (!first) return;
+  steps.apart();
+  show(first);
+}
+
+/** Where it starts, once the fonts it brings are had (or known not to be): nothing kept until it changes from this. */
+function begin() {
+  keptText = themeText(theme.value);
+  keptFonts = fontBytes.value;
+  steps.start(stateNow());
+  stepsChanged();
+}
+if (fontsReady.value) begin();
+else watch(fontsReady, (ready) => ready && begin(), { once: true });
+watch([() => JSON.stringify(draft), fontBytes], () => {
+  if (!steps.started) return;
+  steps.record(stateNow());
+  stepsChanged();
+  settle();
+});
+
+// ⌘Z and ⇧⌘Z in the editor, its fields included (its fields are parts of one theme, undone as one), or with nothing
+// focused while it is shown; and the system's undo (Edit › Undo, a phone's shake), which asks by beforeinput.
+const root = useTemplateRef<HTMLElement>('root');
+const shown = () => !!root.value && root.value.getClientRects().length > 0;
+function onKey(e: KeyboardEvent) {
+  const asked = historyKey(e);
+  if (!asked || e.defaultPrevented || !shown()) return;
+  const t = e.target as Node | null;
+  if (!(t && root.value!.contains(t)) && t !== document.body && t !== document.documentElement) return;
+  e.preventDefault();
+  if (asked === 'undo') undo();
+  else redo();
+}
+function onBeforeInput(e: InputEvent) {
+  if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return;
+  e.preventDefault();
+  if (e.inputType === 'historyUndo') undo();
+  else redo();
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('pagehide', flush);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey);
+  window.removeEventListener('pagehide', flush);
+  flush();
+});
 
 /**
  * The theme saved to a file where the person says (0369: the desktop app asks where): its JSON, or where it brings
@@ -274,7 +419,7 @@ function saveToFile() {
 </script>
 
 <template>
-  <div class="theme-editor" data-testid="theme-editor">
+  <div ref="root" class="theme-editor" data-testid="theme-editor" @beforeinput="onBeforeInput">
     <div class="te-names">
       <label class="te-field">
         <span>{{ S.name }}</span>
@@ -333,7 +478,7 @@ function saveToFile() {
           :disabled="!valueOf(c)"
           :title="S.resetAbout(S.colours[c])"
           :data-testid="`theme-editor-reset-${c}`"
-          @click="pickColour(c, '')"
+          @click="resetColour(c)"
         >{{ S.reset }}</button>
       </div>
     </fieldset>
@@ -438,7 +583,7 @@ function saveToFile() {
     <fieldset class="pref-group te-group" data-testid="theme-editor-marks">
       <legend>{{ S.marksLegend }}</legend>
       <label class="check">
-        <input v-model="draft.marks" type="checkbox" data-testid="theme-editor-marks-shown" />
+        <input type="checkbox" :checked="draft.marks" data-testid="theme-editor-marks-shown" @change="showMarks(($event.target as HTMLInputElement).checked)" />
         <span>{{ S.marks }}</span>
       </label>
       <p class="menu-facts">{{ S.marksAbout }}</p>
@@ -458,11 +603,15 @@ function saveToFile() {
       </template>
     </fieldset>
 
-    <p v-if="problem || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ saveProblem ?? S.notSaved(problem!) }}</p>
+    <!-- What it starts from is not said to be wrong (a new theme gives nothing yet): only once something is changed. -->
+    <p v-if="(problem && canRevert) || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(saveProblem ?? problem!, saved || !!ctx.start.own) }}</p>
+    <p v-else class="menu-facts te-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : saved ? S.saved : S.asYouGo }}</p>
     <div class="menu-actions">
-      <button type="button" class="primary" :disabled="!!problem || !fontsReady || saving" :title="S.saveAbout" data-testid="theme-editor-save" @click="save">{{ S.save }}</button>
+      <button type="button" :disabled="!canUndo" :title="S.undoAbout" data-testid="theme-editor-undo" @click="undo">{{ S.undo }}</button>
+      <button type="button" :disabled="!canRedo" :title="S.redoAbout" data-testid="theme-editor-redo" @click="redo">{{ S.redo }}</button>
+      <button type="button" :disabled="!canRevert" :title="S.revertAbout" data-testid="theme-editor-revert" @click="revert">{{ S.revert }}</button>
+      <span class="te-gap" />
       <button type="button" :disabled="!!problem || !fontsReady" :title="S.saveFileAbout" data-testid="theme-editor-save-file" @click="saveToFile">{{ S.saveFile }}</button>
-      <button type="button" data-testid="theme-editor-cancel" @click="ctx.done()">{{ S.cancel }}</button>
     </div>
   </div>
 </template>
@@ -502,6 +651,8 @@ function saveToFile() {
 .te-brought-add { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); align-items: center; }
 .te-brought-add .menu-facts { margin: 0; }
 .te-sample { grid-column: 2; font-size: var(--fs-15); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-kept { margin: 0; }
+.te-gap { flex: 1; }
 .te-warn { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 .te-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
 .te-pair { display: inline-grid; place-items: center; width: 2.2em; border: 1px solid var(--border); border-radius: var(--r-4); font-weight: 600; margin-right: 6px; }

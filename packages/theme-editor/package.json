@@ -6,9 +6,13 @@
   "kuraa": {
     "id": "theme-editor",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.16"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["theme-editor"]
+    },
+    "requires": {
+      "kuraa.feature": "4.16"
     }
   },
   "exports": {

@@ -19,10 +19,11 @@ import {
   isArgumentElement, isDateElement, isNumberElement, isPluralElement, isSelectElement, isTagElement, isTimeElement, type MessageFormatElement,
 } from '@formatjs/icu-messageformat-parser';
 import { IntlMessageFormat } from 'intl-messageformat';
+import { POINTS, versionParts } from './points.js';
 
 /** The language contract's version (0196): a manifest's `"contracts": { "language": "1.0" }`. */
-export const LANGUAGE_API_VERSION = 1;
-export const LANGUAGE_API_MINOR = 0;
+export const LANGUAGE_API_VERSION = versionParts(POINTS['kuraa.language']).major;
+export const LANGUAGE_API_MINOR = versionParts(POINTS['kuraa.language']).minor;
 
 /** The section of a pack for the core's own words (the app's, not any component's). */
 export const CORE_MESSAGES = 'core';

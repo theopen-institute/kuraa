@@ -1159,14 +1159,11 @@ export class LibgitRepository implements Repository {
       // the index is locked (another git writing it), listed all the same.
       let statuses;
       try {
-        statuses = repo.statuses({ ...UNTRACKED, updateIndex: true });
+        statuses = statusList(repo, { ...UNTRACKED, updateIndex: true });
       } catch {
-        statuses = repo.statuses(UNTRACKED);
+        statuses = statusList(repo, UNTRACKED);
       }
-      for (const s of statuses.iter()) {
-        const path = s.path();
-        if (s.status().wtNew && wanted(path)) out.push(path);
-      }
+      for (const { path, status } of statuses) if (status.wtNew && wanted(path)) out.push(path);
     }
     if (o.tracked !== false) {
       const seen = new Set<string>();
@@ -1183,9 +1180,7 @@ export class LibgitRepository implements Repository {
     const repo = await this.worktreeRepo();
     // As `git status` does, the index's record of each file's time and size brought up to date where it could
     // be (not when quiet: no lock taken, as --no-optional-locks).
-    const out: Status[] = [];
-    for (const s of repo.statuses({ ...UNTRACKED, updateIndex: !o.quiet }).iter()) out.push({ code: porcelain(s.status()), path: s.path() });
-    return out;
+    return statusList(repo, { ...UNTRACKED, updateIndex: !o.quiet }).map(({ path, status }) => ({ code: porcelain(status), path }));
   }
 
   async stage(paths: string[]): Promise<void> {
@@ -1569,6 +1564,18 @@ export class LibgitRepository implements Repository {
 
 /** Status as the working tree is asked about: untracked files each (not their folder), no renames, a repository inside never looked into. */
 const UNTRACKED: StatusOptions = { includeUntracked: true, recurseUntrackedDirs: true, excludeSubmodules: true };
+
+/**
+ * Each file's path and status, libgit2's list of them freed before this returns (0404): `statusList`, Kuraa's addition
+ * to es-git. Not `statuses`, whose list (two diffs, 32 KB or more however few the files) waits for its `Statuses` to be
+ * collected, and in the host's libgit2 thread was found never to be: about 35 MB an hour kept, a list each few seconds.
+ * `statuses` where the es-git loaded has no `statusList` yet (a build from before it, as a checkout keeps until its
+ * install fetches the pin again).
+ */
+function statusList(repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] {
+  if (typeof repo.statusList === 'function') return repo.statusList(options);
+  return [...repo.statuses(options).iter()].map((s) => ({ path: s.path(), status: s.status() }));
+}
 
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
 const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');

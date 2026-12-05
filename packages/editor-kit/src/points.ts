@@ -1,0 +1,21 @@
+// The points editor-kit describes (0403), each at its version, `major.minor`: the one place a version of them is
+// written. FORMAT_API_VERSION and _MINOR and BLOCK_API_VERSION and _MINOR are read from here; what each minor added
+// is said beside its constant. Plain data, nothing imported.
+
+/** A point's version, as people and manifests write it: '3.2'. */
+export type PointVersion = `${number}.${number}`;
+
+/** editor-kit's points, by id. */
+export const POINTS = Object.freeze({
+  // A format: a document type's editor module, or a shown type's view.
+  'kuraa.format': '3.2',
+  // A block renderer: a drawing made of a code block's text (Mermaid's).
+  'kuraa.block': '1.1',
+} as const satisfies { readonly [id: string]: PointVersion });
+
+/** A point's version as numbers: '3.2' → { major: 3, minor: 2 }. */
+export function versionParts(version: PointVersion): { major: number; minor: number } {
+  const at = /^(\d+)\.(\d+)$/.exec(version);
+  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
+  return { major: Number(at[1]), minor: Number(at[2]) };
+}

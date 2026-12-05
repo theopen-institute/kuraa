@@ -8,10 +8,16 @@
     "id": "notifications",
     "label": "System notifications",
     "host": "./src/index.ts",
-    "client": "./src/client.ts",
-    "contracts": {
-      "feature": "4.14",
-      "platform": "1.8"
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["notifications"]
+    },
+    "requires": {
+      "kuraa.feature": "4.14"
+    },
+    "uses": {
+      "platform.notify": "1.0"
     }
   },
   "exports": {

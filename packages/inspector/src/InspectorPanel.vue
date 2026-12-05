@@ -4,25 +4,26 @@
 // on this device. A document's sections are drawn again for each document
 // opened; the workspace's stay as they are.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { browserStorage, type FeaturePanelContext } from '@kuraa/feature-kit/client';
+import { browserStorage, type PageContext, type SurfaceDocument } from '@kuraa/feature-kit/client';
 import { SECTIONS, type InspectorHere, type InspectorSection } from './contract.js';
 import { SectionMount } from './mount.js';
 import { isOpen, shownSections, type Placed } from './sections.js';
 import { historySection, notesSection, projectNotesSection } from './own.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
-const ctx = props.ctx;
+// Its feature's context, and the open document as its surface's frame has it.
+const props = defineProps<{ ctx: PageContext; doc: SurfaceDocument }>();
+const { ctx, doc } = props;
 
 const OPEN_KEY = 'kuraa:inspector-sections';
 
-const own: InspectorSection[] = [notesSection(ctx), historySection(ctx), projectNotesSection(ctx)];
+const own: InspectorSection[] = [notesSection(ctx), historySection(ctx, doc), projectNotesSection(ctx)];
 const contributed = shallowRef(ctx.contributions(SECTIONS));
 const stopContributions = ctx.onContributions(() => (contributed.value = ctx.contributions(SECTIONS)));
 
-const path = ref(ctx.path());
-const stopDocument = ctx.onDocument(() => {
-  if (ctx.path() !== path.value) path.value = ctx.path();
+const path = ref(doc.path());
+const stopDocument = doc.onDocument(() => {
+  if (doc.path() !== path.value) path.value = doc.path();
 });
 onBeforeUnmount(() => {
   stopContributions();
@@ -30,10 +31,10 @@ onBeforeUnmount(() => {
 });
 
 const here: InspectorHere = {
-  path: () => ctx.path(),
-  header: () => ctx.header(),
-  view: () => ctx.view(),
-  onDocument: (fn) => ctx.onDocument(fn),
+  path: () => doc.path(),
+  header: () => doc.header(),
+  view: () => doc.view(),
+  onDocument: (fn) => doc.onDocument(fn),
 };
 
 const all = computed<Placed[]>(() => [

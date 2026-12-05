@@ -3,11 +3,11 @@
 // whom, and how many versions it has, from the workspace's history; asked again
 // as the document is saved.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { DocumentVersion, FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { DocumentVersion, PageContext, SurfaceDocument } from '@kuraa/feature-kit/client';
 import type { InspectorHere } from './contract.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext; here: InspectorHere; path: string }>();
+const props = defineProps<{ ctx: PageContext; doc: SurfaceDocument; here: InspectorHere; path: string }>();
 const ctx = props.ctx;
 
 const versions = ref<DocumentVersion[] | null>(null);
@@ -16,7 +16,7 @@ let asked = 0;
 async function load() {
   const n = ++asked;
   try {
-    const v = await ctx.host.documents.history(props.path);
+    const v = await ctx.service('kuraa.documents').history(props.path);
     if (n !== asked) return;
     versions.value = v.filter((x) => x.kind !== 'not-kept');
     failed.value = false;
@@ -29,7 +29,7 @@ void load();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let written: string | null | undefined;
 const stop = props.here.onDocument(() => {
-  const w = ctx.document()?.writtenAt;
+  const w = props.doc.written()?.writtenAt;
   if (w === written) return;
   written = w;
   clearTimeout(timer);

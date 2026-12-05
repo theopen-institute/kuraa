@@ -93,7 +93,7 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await expect.poll(() => readIn('.kuraa-notes.md'), { timeout: 15_000 }).toContain(`Style: British spelling ${folder}.`);
 
     // Closed, it stays closed.
-    await page.getByTestId('feature-panel-inspector-inspector').getByRole('button', { name: /Close/ }).click();
+    await page.getByTestId('feature-panel-inspector-surface:inspector').getByRole('button', { name: /Close/ }).click();
     await expect(inspector).toHaveCount(0);
     await page.reload();
     await page.getByTestId(`file:${a}`).click();

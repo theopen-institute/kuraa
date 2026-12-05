@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: proposed (2026-12-05), for the owner to read before anything is built.** The first of the majors the
+**Status: decided by the owner (2026-12-05). Step 1 built.** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -144,7 +144,7 @@ with its range (the owner, 5 December: Vue a required peer; Vue's major becomes 
 new one a new major of the page's points). The seven lists made by hand today are made from it, and a test fails
 where one differs:
 
-1. the host's (`packages/host/src/shared-modules.json`, which the shipped host's build and Bare's read);
+1. the host's (`packages/host/src/shared-modules.json` until step 1, which the shipped host's build and Bare's read);
 2. the page's import map (`apps/web/shared-modules.ts`);
 3. what the component template's build leaves out (`templates/component/build.mjs`);
 4. the kits whose declarations are built and what they may import (`scripts/contract-types.mjs`);
@@ -178,6 +178,19 @@ repository change with publishing, its own step.
 
 1. **The tables.** `POINTS` in each kit, today's versions mapped one to one; `shared-modules.json` and the seven lists
    made from it, with the test that they agree. Nothing a component sees changes.
+
+   *Built:* `packages/feature-kit/src/points.ts`, `packages/editor-kit/src/points.ts` and `POINTS` in run-kit's
+   `base.ts`, each constant read from them (`versionParts`). The table is `packages/feature-kit/shared-modules.json`
+   (exported as `@kuraa/feature-kit/shared-modules.json`; the host's own copy gone), read by `scripts/shared-table.mjs`
+   for the repository's builds. Lists 1–4 read it as they run: the host's and Bare's builds, the page's import map
+   (and which source files are shared modules, from each package's `exports`: feature-kit's platform, editor-kit and
+   text-type, imported from within their packages, were copies in the app until now), the template's build (now a
+   build per half, each leaving out its side's list exactly, by name rather than pattern) and contract-types' kits. 5
+   and 7 are files, made by `node scripts/shared-lists.mjs --write`. 6 is not made (it names a contract's package, not
+   a module); `packages/host/test/shared-modules.test.ts` checks it is a kit of the table, the table against each kit's
+   published `exports` and the app's dependency ranges, and 5 and 7 against what the script makes. The table names
+   each module's `range` for the modules from elsewhere (the app's own range); `GET /api/shared` waits for `check`'s
+   step.
 2. **The manifest.** The schema above (zod, and its JSON Schema), the loader reading `brings` rather than duck
    typing, Settings showing it. Kuraa's 52 manifests rewritten by a script; a manifest of the old shape refused, as
    is a module without one; the fixtures given theirs.

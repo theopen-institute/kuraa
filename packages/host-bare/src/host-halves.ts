@@ -1,7 +1,7 @@
 // Components' host halves under Bare (0364, the first of 0358's pieces): Bare has no module.register, so Node's resolve
 // hook cannot give a host half the host's copies of the shared modules. Bare's own module loader can (bare-loader.ts):
 // given, by name, what the build put in its table (build.mjs's host-halves-table): the host's copy of each shared module
-// (shared-modules.json) and Node's modules as Bare has them; everything else it imports read from the component's own
+// (feature-kit's shared-modules.json) and Node's modules as Bare has them; everything else it imports read from the component's own
 // folder. One loader for every component, as Node has one graph; one of its own for a component loaded fresh (an
 // author's quick loop, 0196 step 11).
 import { pathToFileURL } from 'node:url';

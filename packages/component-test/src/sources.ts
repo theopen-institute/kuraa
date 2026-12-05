@@ -49,9 +49,30 @@ export interface PointsUsed {
   asked: { [point: string]: string };
   /** Whether it asks for a service by a name that is not known as it is written (not a constant). */
   askedUnknown: boolean;
-  /** What it may do (0417 §9), by the kits' members it uses that say so (`@may`): each entry, and one use (where). */
-  may: { [entry: string]: { member: string; at: string } };
+  /**
+   * What it may do (0417 §9), by the kits' members it uses that say so (`@may`): each entry, and one use (where).
+   * `network` too where it reaches the network past the host (`platform`): the platform's `fetch` (the global one, or
+   * `globalThis.fetch`), or a module of Node's that opens connections (`node:http`, `node:net`, …).
+   */
+  may: { [entry: string]: { member: string; at: string; platform?: true } };
 }
+
+/** Node's modules that open connections, and the one library of fetch's: a component importing one reaches the network past the host. */
+const NETWORK_MODULES = new Set(['http', 'https', 'http2', 'net', 'tls', 'dgram', 'undici'].flatMap((m) => [m, `node:${m}`]));
+/** The platform's ways to the network, as globals. */
+const NETWORK_GLOBALS = new Set(['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest']);
+
+/** Whether a declaration is the platform's (TypeScript's own libraries, Node's types, undici's): not a component's or a kit's. */
+const platformDeclared = (program: ts.Program, decl: ts.Declaration) => {
+  const sf = decl.getSourceFile();
+  return program.isSourceFileDefaultLibrary(sf) || /[\\/]node_modules[\\/](?:@types[\\/]node|undici-types)[\\/]/.test(sf.fileName);
+};
+
+/** Whether a node is inside a type (`typeof fetch`, `Parameters<typeof fetch>`): naming the platform's fetch there reaches nothing. */
+const inType = (node: ts.Node) => {
+  for (let at: ts.Node | undefined = node.parent; at && !ts.isStatement(at); at = at.parent) if (ts.isTypeNode(at)) return true;
+  return false;
+};
 
 /**
  * What a kit's member says a component must be allowed to do (`@may workspace.edit`), and what instead where its
@@ -227,12 +248,26 @@ export function pointsUsed(program: ts.Program, files: readonly string[]): Point
     const point = method === 'platform' ? `platform.${type.value}` : servicePoint(type.value);
     used.asked[point] ??= where(call);
   };
+  /** The platform's way to the network named (0417 §9): `network`, which the host cannot check there. */
+  const pastHost = (member: string, node: ts.Node) => {
+    used.may['network'] ??= { member, at: where(node), platform: true };
+  };
+  const platformNetwork = (node: ts.Identifier) => {
+    if (!NETWORK_GLOBALS.has(node.text) || inType(node)) return;
+    let symbol = checker.getSymbolAtLocation(node);
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+    const decls = symbol?.declarations ?? [];
+    if (decls.length && decls.every((d) => platformDeclared(program, d))) pastHost(`the platform's ${node.text}`, node);
+  };
   const visit = (node: ts.Node) => {
     if (ts.isIdentifier(node)) {
       note(checker.getSymbolAtLocation(node), node);
       note(contextualMember(checker, node), node);
+      platformNetwork(node);
     } else if (ts.isCallExpression(node)) {
       asks(node);
+    } else if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly && ts.isStringLiteral(node.moduleSpecifier) && NETWORK_MODULES.has(node.moduleSpecifier.text)) {
+      pastHost(node.moduleSpecifier.text, node);
     }
     ts.forEachChild(node, visit);
   };
@@ -279,7 +314,10 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
   // What it may do (0417 §9): each entry its code needs, said; each it says that its code never needs, left out.
   const may = new Set(m.may ?? []);
   for (const [entry, u] of Object.entries(used.may).sort(([a], [b]) => a.localeCompare(b))) {
-    if (!may.has(entry)) problems.push(`its code uses ${u.member} (${u.at}), which needs "${entry}" in its manifest's "may": the host refuses it otherwise`);
+    if (may.has(entry)) continue;
+    // The network past the host (0417 §9): said, though the host cannot refuse it there.
+    if (u.platform) problems.push(`its code uses ${u.member} (${u.at}), which reaches the network: say "network" in its manifest's "may"; a feature's part reaches it through its context's fetch, which the host checks against its "hosts" (the platform's own it cannot see)`);
+    else problems.push(`its code uses ${u.member} (${u.at}), which needs "${entry}" in its manifest's "may": the host refuses it otherwise`);
   }
   for (const entry of [...may].filter((e) => !(e in used.may)).sort()) problems.push(`its manifest's "may" says "${entry}", but its code never needs it: leave it out`);
   // A service named that the code never asks for: only where every service it asks for is known by name.

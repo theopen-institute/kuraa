@@ -12,7 +12,8 @@
     },
     "requires": {
       "kuraa.run.devices": "1.0"
-    }
+    },
+    "may": ["network"]
   },
   "exports": {
     ".": "./src/index.ts"

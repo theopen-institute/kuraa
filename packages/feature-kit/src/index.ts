@@ -31,6 +31,7 @@ export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
 export * from './routes.js';
+export * from './credentials.js';
 /** The points this kit describes, each at its version (0403): `kuraa.feature`, `kuraa.theme`, the platform's services. */
 export { POINTS, serves, versionParts, type PointVersion } from './points.js';
 import { POINTS, versionParts } from './points.js';

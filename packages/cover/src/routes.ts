@@ -1,8 +1,9 @@
 // Header art's routes (0417 §8), defined once: its host parts serve them (./index.ts: the person's, Unsplash; the
 // workspace's, a cover's picture) and its page asks them (./CoverPicker.vue, ./CoverBand.vue, ./random.ts).
 //
-// Where Unsplash wants the person's key (none kept, or Unsplash refuses it), a route fails with `conflict`, and the
-// picker asks for a key; where Unsplash cannot be reached or fails, with `unavailable`.
+// The key itself is a credential (0417's credentials step), entered in Settings, never through these. Where Unsplash
+// wants it (none kept, or Unsplash refuses it), a route fails with `conflict`, and the picker says where to enter it;
+// where Unsplash cannot be reached or fails, with `unavailable`.
 import { BYTES, defineRoute } from '@kuraa/feature-kit';
 import { z } from 'zod';
 
@@ -24,17 +25,6 @@ const Has = z.object({ has: z.boolean() });
 
 /** Whether the person's Unsplash key is kept (never the key itself). */
 export const KEY = defineRoute({ method: 'GET', path: 'unsplash/key', reply: Has });
-
-/** The person's Unsplash key kept, once Unsplash takes it. */
-export const KEEP_KEY = defineRoute({
-  method: 'POST',
-  path: 'unsplash/key',
-  body: z.object({ key: z.string('That is not an Unsplash access key: it is the long line of letters and digits under Keys, in your app on Unsplash.') }),
-  reply: Has,
-});
-
-/** The person's Unsplash key forgotten. */
-export const FORGET_KEY = defineRoute({ method: 'DELETE', path: 'unsplash/key', reply: Has });
 
 /** Photos for words (`q`), a page of them (`page`, from 1). */
 export const SEARCH = defineRoute({

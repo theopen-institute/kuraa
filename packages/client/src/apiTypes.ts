@@ -267,7 +267,7 @@ export interface CredentialSharing {
 export interface CredentialView {
   /** What it is kept and named by: `references/zotero`, `online/github.com`. */
   name: string;
-  kind: 'references' | 'devices' | 'voices' | 'syncs';
+  kind: 'references' | 'devices' | 'voices' | 'syncs' | 'features';
   /** Its component's id and name, and what it is called here (for one by site, with the site). */
   component: string;
   componentLabel: string;

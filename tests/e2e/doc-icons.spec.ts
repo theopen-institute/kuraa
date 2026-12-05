@@ -1,5 +1,6 @@
 // A document's icon (0413) and its header art (0414), each first by chance (0419): chosen above the title, kept in its header, the icon drawn in
-// the sidebar, its tab and Quick Open as it is chosen; a cover set by chance, changed to one uploaded through the dialog for images, and removed.
+// the sidebar, its tab and Quick Open as it is chosen; a cover set by chance, changed to one uploaded through the dialog for images, and removed;
+// the Unsplash key a credential of Header art's (0417), entered in Settings with the person's other keys.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { standardFeatures, standardManifests } from '../../packages/features/src
 
 const PNG = '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082';
 
-async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
+async function ownHost(o: { managePerson?: boolean } = {}): Promise<{ host: RunningHost; dir: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-icons-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
   git('init', '-q', '-b', 'main');
@@ -25,6 +26,7 @@ async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
   git('commit', '-q', '-m', 'Initial');
   const host = await startHost({ features: standardFeatures, manifests: standardManifests,
     dir,
+    ...(o.managePerson ? { managePerson: true } : {}),
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 200, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });
@@ -114,6 +116,37 @@ test('header art is set by chance, changed to one uploaded through the dialog fo
     await page.getByTestId('cover-remove').click();
     await expect.poll(onDisk(dir)).not.toContain('cover:');
     await expect(page.getByTestId('cover-band')).toHaveCount(0);
+  } finally {
+    await host.close();
+  }
+});
+
+test('header art’s Unsplash key is entered in Settings, where the picker sends you, and checked as it is entered (0417)', async ({ page }) => {
+  const { host } = await ownHost({ managePerson: true });
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await page.getByTestId('file:trip.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
+    await editor.locator('h1.doc-title').hover();
+    await page.getByTestId('offer:cover:art').click();
+    await expect(page.getByTestId('cover-image')).toBeVisible();
+
+    // No key yet: the picker's Unsplash tab asks for none itself, but sends you to where your keys are.
+    await page.getByTestId('cover-band').hover();
+    await page.getByTestId('cover-change').click();
+    await page.getByTestId('cover-tab-unsplash').click();
+    await page.getByTestId('unsplash-enter-key').click();
+    const panel = page.getByTestId('subpanel-feature-key:features.cover/unsplash');
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId('subpanel-title')).toHaveText('Header art');
+    // Checked as it is entered, by Header art's declaration, before Unsplash is asked.
+    await panel.getByTestId('credential-secret').fill('nope');
+    await panel.getByTestId('credential-keep').click();
+    await expect(panel).toContainText('That is not an Unsplash access key');
+    // Back: the You tab, Header art's row saying none is added.
+    await page.getByTestId('subpanel-back').click();
+    await expect(page.getByTestId('feature-key-features.cover/unsplash')).toContainText('Not added yet.');
   } finally {
     await host.close();
   }

@@ -21,6 +21,8 @@ import { keptFile, personFolderOf } from './kept-files.js';
 import { keptAs } from './features.js';
 import { featureCacheDir } from './computer-cache.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
+import { featureCredential, featureFolder, onCredentialChanged } from './credentialed.js';
+import { checkedFetch } from './network.js';
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
@@ -32,7 +34,7 @@ const SERVICES: Record<string, (host: Host) => object> = {
  * What a person part is given, through one host; `hosts`, every host that manages the person here now. A service only
  * where the host gives it (a seat its devices, never its libraries: 0385), and in a seat its own cache, in its folder.
  */
-function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[], sched: PartScheduler): PersonContext {
+function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[], sched: PartScheduler, stops: (() => void)[]): PersonContext {
   const seat = !host.options.managePerson;
   return {
     id: f.id,
@@ -59,6 +61,16 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     onMemoryLow: (fn) => host.onMemoryLow(fn),
     every: (o) => sched.every(o),
     serial: () => sched.serial(),
+    // Its credentials (0417's credentials step), as the person entered them, where the host keeps them; told as they change.
+    credential: (name) => featureCredential(host, f.id, name),
+    onCredentialsChange: (fn) => {
+      const stop = onCredentialChanged((name) => {
+        if (name.startsWith(`${featureFolder(f.id)}/`)) fn();
+      });
+      stops.push(stop);
+      return stop;
+    },
+    fetch: checkedFetch(host.features.networkRule(f.id)),
     tell: (message) => {
       for (const h of hosts()) h.changes?.feature(f.id, message);
     },
@@ -86,7 +98,7 @@ class PersonParts {
   /** The host the parts were started through, while they run. */
   private through: Host | null = null;
   /** The parts running, by feature id, with their clocks and queues. */
-  private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler }>();
+  private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler; stops: (() => void)[] }>();
   /** Starting and closing, one at a time. */
   private turn: Promise<void> = Promise.resolve();
 
@@ -135,9 +147,10 @@ class PersonParts {
     for (const f of host.features.loaded.values()) {
       if (!f.person || !host.features.onForHost(f.id)) continue;
       const sched = partScheduler(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
+      const stops: (() => void)[] = [];
       try {
-        const part = f.person(contextFor(host, this.folder, f, () => this.hosts, sched));
-        this.running.set(f.id, { part, sched });
+        const part = f.person(contextFor(host, this.folder, f, () => this.hosts, sched, stops));
+        this.running.set(f.id, { part, sched, stops });
         // A workspace part already open with a route of the same place (0417 §8): the person's is served, said so.
         for (const h of this.hosts) {
           const twice = overlapping(part.routes, h.features.routesOf(f.id));
@@ -145,6 +158,7 @@ class PersonParts {
         }
       } catch (e) {
         sched.end();
+        for (const stop of stops.splice(0)) stop();
         host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
       }
     }
@@ -152,7 +166,7 @@ class PersonParts {
 
   private async closeAll(): Promise<void> {
     const log = (m: string) => this.through?.log(m);
-    for (const [id, { part, sched }] of this.running) {
+    for (const [id, { part, sched, stops }] of this.running) {
       sched.stopRounds();
       try {
         await part.close?.();
@@ -160,6 +174,7 @@ class PersonParts {
         log(`${id}: its part for you did not close cleanly: ${(e as Error).message}`);
       } finally {
         sched.end();
+        for (const stop of stops.splice(0)) stop();
       }
     }
     this.running.clear();

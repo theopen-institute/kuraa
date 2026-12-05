@@ -86,6 +86,32 @@ describe('a host part’s fake context', () => {
 const SAY = defineRoute({ method: 'POST', path: 'say', body: z.object({ words: z.string().min(1) }), reply: z.object({ said: z.string() }) });
 const FILE = defineRoute({ method: 'GET', path: 'file', reply: BYTES });
 
+describe('a host part’s fake credentials and network (0417’s credentials step)', () => {
+  const feature = { id: 'acme.cloud', credentials: [{ name: 'key', label: 'API key', hosts: ['api.example.org'], check: async () => ({ credential: 'k', account: { name: 'ana' } }) }] };
+
+  it('gives the credentials the test gives, throws for one it does not declare, and tells as one changes', async () => {
+    const host = fakePersonContext({ feature, credentials: { key: { secret: 'k-1', account: { name: 'ana' } } } });
+    expect(await host.credential('key')).toEqual({ secret: 'k-1', account: { name: 'ana' } });
+    await expect(host.credential('other')).rejects.toThrow(/does not declare/);
+    let told = 0;
+    host.onCredentialsChange(() => void told++);
+    host.setCredential('key', null);
+    expect(told).toBe(1);
+    expect(await host.credential('key')).toBeNull();
+  });
+
+  it('lets through to the test’s network only what the host would, and records it', async () => {
+    const host = fakeHostContext({ feature, hosts: ['*.images.example.org'], network: () => new Response('ok') });
+    expect(await (await host.fetch('https://api.example.org/search')).text()).toBe('ok');
+    expect(await (await host.fetch('https://a.images.example.org/p.jpg')).text()).toBe('ok');
+    await expect(host.fetch('https://elsewhere.example.net/')).rejects.toThrow(/does not declare \("hosts": \["elsewhere\.example\.net"\]\)/);
+    await expect(host.fetch('http://api.example.org/')).rejects.toThrow(/only https/);
+    expect(host.fetched.map((r) => r.url)).toEqual(['https://api.example.org/search', 'https://a.images.example.org/p.jpg']);
+    const refused = fakeHostContext({ feature, may: [], network: () => new Response('ok') });
+    await expect(refused.fetch('https://api.example.org/')).rejects.toThrow(/\("may": \["network"\]\)/);
+  });
+});
+
 describe('a page part’s fake context', () => {
   it('asks its routes as the host would answer them: what is sent and what comes back checked', async () => {
     const ctx = fakePageContext({ routes: [route(SAY, ({ body }) => ({ said: body.words })), route(FILE, () => ({ data: new TextEncoder().encode('%PDF'), type: 'application/pdf' }))] });

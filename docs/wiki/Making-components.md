@@ -88,9 +88,15 @@ wrong; bytes go as `BYTES`, and every call takes a `signal`.
 | `workspace.move` | host: `move`; page: `files.move` |
 | `workspace.delete` | host: `write(path, null)`; page: `files.delete` |
 | `notify` | host: `notice`; page: `notify`, and the platform's `notify` |
+| `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials') |
 
 `npx kuraa-component check` works out from the code which points (at which version) and which `may` entries a
-component needs, and says where its manifest falls short.
+component needs, and says where its manifest falls short; also where its code uses the platform's own `fetch` (or
+Node's network modules) without `network`, which the host cannot check in its process.
+
+A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
+label, check, hosts }]` on `defineHost`): entered in Settings › Components › You under the feature, kept with their
+other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page.
 
 ## Where it is on: scope
 

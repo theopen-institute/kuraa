@@ -14,7 +14,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { siteSignIn } from './credentialed.js';
+import { featureCredential, featureFolder, onCredentialChanged, siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
@@ -1807,6 +1807,10 @@ export class Host {
         return make ? make() : undefined;
       },
       deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),
+      credential: (feature, name) => featureCredential(this, feature, name),
+      onCredentialsChange: (feature, fn) => onCredentialChanged((name) => {
+        if (name.startsWith(`${featureFolder(feature)}/`)) fn();
+      }),
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

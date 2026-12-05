@@ -110,9 +110,6 @@ function editsOf(v: unknown): PageEdit[] | null {
 
 export const devicesFeature = defineFeature({
   id: 'devices',
-  label: 'Devices',
-  description: 'Your paired devices (a reMarkable), in the sidebar: what was sent there and the marks made on it, notebooks to bring in, and its whole library to browse.',
-  onByDefault: true,
   // The person's devices (0196, step 10: the core's service), and the documents linked to their notebooks; a linked
   // notebook's document and drawings made again as it changes. Their reference libraries, for their PDFs linked to a
   // library's (0251), in the part that is theirs (0298).

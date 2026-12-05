@@ -2,6 +2,7 @@
 // pandoc, in Podman containers, to HTML, Word and PDF (Typst). Skipped unless
 // Podman is installed and running; the first render builds the R image.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -85,7 +86,7 @@ describe.skipIf(!PODMAN_OK)('rendering in Podman', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     // Markdown here too, as Settings › Host's Render Markdown where code runs has it (0107): the R image's pandoc.
-    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, renderWhereCodeRuns: true }, features: [linksFeature] });
+    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, renderWhereCodeRuns: true }, manifests: standardManifests, features: [linksFeature] });
   });
 
   afterAll(async () => {

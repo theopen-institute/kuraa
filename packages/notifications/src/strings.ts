@@ -3,7 +3,6 @@ import type { NoticeKind } from '@kuraa/feature-kit';
 
 export const S = {
   label: 'System notifications',
-  description: 'Tells you what happened while Kuraa was not in front, in the system’s notifications: comments on your documents, long renders done, sync trouble that lasts, an update ready.',
   kinds: {
     comments: ['Comments and replies', 'On your documents, and replies to your comments'],
     done: ['Renders and runs done', 'Those you asked for that took a while, done or failed'],

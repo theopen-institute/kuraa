@@ -26,9 +26,6 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 
 
 export const readAloudFeature = defineFeature({
   id: 'read-aloud',
-  label: 'Read aloud',
-  description: 'Reads a document aloud, each word marked as it is said; a click on a word goes there: ⌥⌘R, or the document’s ⋯ menu.',
-  onByDefault: true,
   open(ctx) {
     const voices = () => ctx.service<VoicesService>(VOICES_SERVICE);
     const route = (method: FeatureRoute['method'], path: string, handle: (v: VoicesService, body: Record<string, unknown>) => Promise<FeatureResponse>): FeatureRoute => ({

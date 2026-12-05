@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "import",
     "label": "Import",
+    "description": "A Word document or a Scrivener project made into a folder of documents: Import… on a folder’s menu.",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

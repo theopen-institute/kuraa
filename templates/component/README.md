@@ -20,6 +20,8 @@ A component's manifest says what it is before anything of it runs:
 "kuraa": {
   "id": "acme.wordcount",
   "label": "Word count",
+  "description": "The open document's words, live.",
+  "onByDefault": true,
   "host": "./dist/host.js",
   "page": "./dist/client.js",
   "runtimes": ["node", "bare"],
@@ -28,7 +30,9 @@ A component's manifest says what it is before anything of it runs:
 }
 ```
 
-`host` and `page` are its two halves. `runtimes` says where its host half runs: `node` (computers and servers), and
+`label`, `description` and `onByDefault` say what people see of a feature in Settings: its name, a sentence on what
+it does, and whether a workspace has it on until someone turns it off. `host` and `page` are its two halves; a feature
+whose work is all in the page has no `host`, and is known by its manifest alone. `runtimes` says where its host half runs: `node` (computers and servers), and
 `bare` (phones) where it uses nothing of Node's that Bare lacks; unsaid, Node alone. `brings` names what its code
 brings, by kind (`features`, `formats`, `engines`, `environments`, `tools`, `renderers`, `syncs`, `references`,
 `devices`, `voices`, `formatServices`, `blocks`) and id: a host loads it only where its host half gives all of that and

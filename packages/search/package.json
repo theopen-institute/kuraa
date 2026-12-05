@@ -6,6 +6,8 @@
   "kuraa": {
     "id": "search",
     "label": "Search",
+    "description": "Search every file of the workspace (⇧⌘F).",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

@@ -3,6 +3,7 @@
 // folders' documents and words, all through them), and a document's header
 // fields set through the core, committed, credited to whoever asked.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,7 +38,7 @@ describe('the corkboard', () => {
     writeFileSync(join(dir, 'novel/coast/cliffs.md.files/aside.md'), 'Kept with Cliffs.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, features: [corkboardFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [corkboardFeature] });
   });
 
   afterEach(async () => {

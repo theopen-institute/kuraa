@@ -32,8 +32,6 @@ const sourceOf = (path: string) => `../${path.slice(path.lastIndexOf('/') + 1)}`
 
 export const annotationsFeature = defineFeature({
   id: 'annotations',
-  label: 'Annotations',
-  description: 'Annotations on documents, each person’s kept beside the document in a file of their own, never in it: what Comments and Coding are built on.',
   types: [pageType],
   companions: [SUFFIX],
   room: {

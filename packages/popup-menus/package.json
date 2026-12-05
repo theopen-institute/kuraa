@@ -7,9 +7,8 @@
   "kuraa": {
     "id": "popup-menus",
     "label": "System pop-up menus",
-    "host": "./src/index.ts",
+    "description": "Right-click menus drawn by the system, as its other apps’ are, where the device offers it.",
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
     "brings": {
       "features": ["popup-menus"]
     },
@@ -19,7 +18,6 @@
     }
   },
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },

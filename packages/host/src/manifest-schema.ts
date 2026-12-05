@@ -12,9 +12,13 @@ import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
 /** The points this host offers of its own (the core's and the device's), each at its version: the kits' tables. */
 export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
 
-/** What a component may bring, by kind: each kind the point it is brought under, and the half that brings it. */
+/**
+ * What a component may bring, by kind: each kind the point it is brought under, and the half that brings it (`either`:
+ * a feature, whose host half is only for work in the background, 0417 §4: one with a page half alone is known by its
+ * manifest).
+ */
 export const BRINGS = {
-  features: { points: ['kuraa.feature'], half: 'host', label: 'features' },
+  features: { points: ['kuraa.feature'], half: 'either', label: 'features' },
   // A format's types (defineFormat), or a feature's own file types (its `types`), which come with the feature contract.
   formats: { points: ['kuraa.format', 'kuraa.feature'], half: 'host', label: 'formats' },
   engines: { points: ['kuraa.run.code'], half: 'host', label: 'engines' },
@@ -28,7 +32,7 @@ export const BRINGS = {
   // A format service (a run component's `formats`), by the shown type it serves.
   formatServices: { points: ['kuraa.run.formats'], half: 'host', label: 'format services' },
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
-} as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page'; label: string } };
+} as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
 export type BringsKind = keyof typeof BRINGS;
 
 /** Where a host half may run: Node (computers, servers), Bare (phones). Unsaid, Node alone. */
@@ -45,6 +49,8 @@ const VERSION = /^(\d+)\.(\d+)$/;
 const part = (name: string, what: string) => z.string({ error: `its "${name}" is the path of a file in its package` }).min(1, { error: `its "${name}" is the path of a file in its package` }).optional().describe(what);
 const LANGUAGES = 'its "languages" are the paths of files in its package: ["./fr.json"]';
 const LABEL = 'its "label" is its name for people, up to 60 characters';
+const DESCRIPTION = 'its "description" is a sentence on what it does, for Settings, up to 300 characters';
+const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is on in a workspace that says nothing of it';
 const ID = `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
 const RUNTIMES_SAID = `its "runtimes" are where its host half runs: some of ${RUNTIMES.map((r) => `"${r}"`).join(', ')}`;
 const ids = (kind: string) => {
@@ -64,7 +70,17 @@ export const manifestSchema = z
     {
       id: z.string({ error: ID }).regex(FEATURE_ID, { error: ID }).describe("Its id: its publisher's, a dot, and its own (acme.cloud)."),
       label: z.string({ error: LABEL }).max(60, { error: LABEL }).refine((s) => !!s.trim(), { error: LABEL }).optional().describe('What people call it, up to 60 characters.'),
-      host: part('host', 'Its module for the host, relative to the package (./dist/host.js).'),
+      description: z
+        .string({ error: DESCRIPTION })
+        .max(300, { error: DESCRIPTION })
+        .refine((s) => !!s.trim(), { error: DESCRIPTION })
+        .optional()
+        .describe('What the feature it brings does, in a sentence, for Settings (0417 §4).'),
+      onByDefault: z
+        .boolean({ error: ON_BY_DEFAULT })
+        .optional()
+        .describe('Whether the feature it brings is on in a workspace whose .kuraa/features.json says nothing of it (0087): what the app is not the same without.'),
+      host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
       style: part('style', 'Its style: a CSS file, relative to the package. Shown only to those who choose it.'),
@@ -131,9 +147,13 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   // Its code where what it brings needs it, and only what it has a half for.
   if ((v.host !== undefined || v.page !== undefined) && !brought.length) return `it names a module ("host" or "page") but not what it brings ("brings": { "features": ["${v.id}"] })`;
   for (const [kind, id] of brought) {
-    const b = BRINGS[kind];
-    if (v[b.half] === undefined) return `it brings ${b.label} ("${id}"), which its ${b.half} half brings, but names no "${b.half}" module`;
+    const b = BRINGS[kind] as { half: 'host' | 'page' | 'either'; label: string };
+    if (b.half === 'either' ? v.host === undefined && v.page === undefined : v[b.half] === undefined) {
+      return b.half === 'either' ? `it brings ${b.label} ("${id}") but names no "host" or "page" module` : `it brings ${b.label} ("${id}"), which its ${b.half} half brings, but names no "${b.half}" module`;
+    }
   }
+  // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
+  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined)) return 'it says what a feature does ("description", "onByDefault") but brings none ("brings": { "features": [...] })';
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));
   for (const kind of new Set(brought.map(([k]) => k))) {

@@ -39,6 +39,7 @@ import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { standardTypes } from '@kuraa/formats';
+import { knownFeatures } from './features.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa/kernel';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
@@ -1557,7 +1558,7 @@ export class Hub {
       defaultDataDir: store.defaultDataDir,
       environments,
       formats: (this.o.hosts?.types ?? standardTypes).map((t) => ({ id: t.id, label: t.label })),
-      features: (this.o.hosts?.features ?? []).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '' })),
+      features: knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '' })),
       canAdd: this.canAdd,
       components: this.o.hosts?.components ?? [],
       componentsFolder: this.o.componentsDir ?? null,

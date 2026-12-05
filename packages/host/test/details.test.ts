@@ -3,6 +3,7 @@
 // read from its header, those with none left out; read again after a change
 // from elsewhere (a commit of the file brought in).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa/features';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,7 +33,7 @@ describe('document details', () => {
     writeFileSync(join(dir, 'novel/a.md.files/aside.md'), '---\nlabel: Aside\n---\n\nKept with Arrival.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, features: [detailsFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [detailsFeature] });
   });
 
   afterEach(async () => {

@@ -5,6 +5,8 @@
   "type": "module",
   "kuraa": {
     "id": "subdocuments",
+    "label": "Documents in documents",
+    "description": "A document can have documents in it, and a folder text of its own (its index.md, shown as the folder). Split a document at the cursor, or merge one with the next.",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

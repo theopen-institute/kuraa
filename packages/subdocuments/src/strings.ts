@@ -2,8 +2,6 @@
 const q = (s: string) => `‘${s}’`;
 
 export const S = {
-  label: 'Documents in documents',
-  description: 'A document can have documents in it, and a folder text of its own (its index.md, shown as the folder). Split a document at the cursor, or merge one with the next.',
   helpGroup: 'Documents in documents',
   /** A document's menu in the file tree, and a folder's (0192). */
   newInside: 'New document inside',

@@ -25,7 +25,8 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { defineClientFeature, contribute, type SentComment, type FeatureClientContext, type FeatureEditor, type FeaturePanelContext, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type SentComment, type FeatureState, type Json, type MarginItem, type PageContext, type SurfaceFrame } from '@kuraa/feature-kit/client';
+import { EDITOR_PLUGINS, type EditorParts } from '@kuraa/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa/devices/contract';
 import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
@@ -76,10 +77,14 @@ const docs = new Map<string, Doc>();
 const byView = new WeakMap<EditorView, Doc>();
 
 /**
- * This component's own context, for the workspace open (its panels, its uses: devices, renders); none yet on a page
+ * This component's own context, for the workspace open (its surfaces, its uses: devices, renders); none yet on a page
  * with no workspace activated, as in a test. The base's, which its drawing is given, is the annotations base's.
  */
-let ownCtx: FeatureClientContext | null = null;
+let ownCtx: PageContext | null = null;
+
+/** Its surfaces: the document's comments (the feature's own id), and the workspace's newest. */
+const COMMENTS = 'comments';
+const RECENT_SURFACE = 'comments.recent';
 
 /** A device's mark, not kept, where it is in the text. */
 interface Placed { mark: DeviceMark; from: number; to: number }
@@ -365,7 +370,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
       box.append(el('div', { cls: 'kuraa-card-foot' }, button('All comments in the panel', () => {
         card.close('done');
         store.focus = id;
-        ownCtx?.openPanel('comments');
+        ownCtx?.window.open(COMMENTS);
         store.base.tell();
       }, 'thread-panel', 'kuraa-card-link')));
     },
@@ -820,34 +825,36 @@ function newItem(ctx: PeopleContext, me: string, motivation: 'commenting' | 'rep
  * The Comments panel: a document's (mountComments), or, beside a PDF (0214), its comments and highlights as the PDF's
  * view of them lists them (shown.ts), each opened at its passage. Which, as what is open changes.
  */
-function mountCommentsPanel(root: HTMLElement, pctx: FeaturePanelContext): () => void {
+function mountCommentsPanel(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame): () => void {
   injectStyle();
+  // Beside the document, its frame has the open one.
+  const opened = surface.document!;
   let showing: string | null = null;
   let stop: (() => void) | null = null;
   const pick = () => {
-    const pdf = shownCommentsOf(pctx.path());
+    const pdf = shownCommentsOf(opened.path());
     const want = pdf ? `shown:${pdf.path}` : 'document';
     if (want === showing) return;
     stop?.();
     root.replaceChildren();
     showing = want;
-    stop = pdf ? mountShownComments(root, pdf) : mountComments(root, pctx);
+    stop = pdf ? mountShownComments(root, pdf) : mountComments(root, ctx, opened);
   };
   pick();
-  const stops = [pctx.onDocument(pick), onShownComments(pick)];
+  const stops = [opened.onChange(pick), onShownComments(pick)];
   return () => {
     for (const s of stops) s();
     stop?.();
   };
 }
 
-function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void {
+function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<SurfaceFrame['document']>): () => void {
   injectStyle();
   const body = el('div', { cls: 'kuraa-comments', testid: 'annotations-panel' });
-  root.append(viewLink(pctx, 'Recent comments in every document →', 'annotations-to-recent', 'recent'), body);
+  root.append(viewLink('Recent comments in every document →', 'annotations-to-recent', () => ctx.window.open(RECENT_SURFACE)), body);
   let store: Doc | null = null;
   const watch = () => {
-    const now = docs.get(pctx.path() ?? '') ?? null;
+    const now = docs.get(opened.path() ?? '') ?? null;
     if (now === store) return;
     if (store) store.base.listeners.delete(told);
     store = now;
@@ -909,7 +916,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   let sendable: DeviceView[] = [];
   let sending: string | null = null;
   const loadSendable = () => {
-    const devices: DeviceService | undefined = pctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
+    const devices: DeviceService | undefined = ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
     void devices?.list().then((l) => {
       sendable = l.filter((d) => d.formats.includes('pdf'));
       draw();
@@ -920,26 +927,26 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   /** Render the document as a PDF (as Export does), then send it with its comments drawn in. */
   async function sendWithComments(d: DeviceView) {
     const s = store;
-    const view = pctx.view();
-    const path = pctx.path();
+    const view = opened.view();
+    const path = opened.path();
     if (!s || !view || !path) return;
     sending = `Rendering ${path.slice(path.lastIndexOf('/') + 1)} as a PDF…`;
     draw();
     try {
-      let state = await pctx.host.renders.render(path, 'pdf');
+      let state = await ctx.service('kuraa.renders').render(path, 'pdf');
       for (let i = 0; state.state === 'rendering' && i < 600; i++) {
         await new Promise((r) => setTimeout(r, 500));
-        state = (await pctx.host.renders.info(path)).renders.find((r) => r.format === 'pdf') ?? state;
+        state = (await ctx.service('kuraa.renders').info(path)).renders.find((r) => r.format === 'pdf') ?? state;
       }
       if (state.state !== 'done') throw new Error(state.message || 'The PDF could not be made.');
-      const comments = threadsToSend(pctx, s.base.collect(view.state.doc));
+      const comments = threadsToSend(ctx, s.base.collect(view.state.doc));
       sending = `Sending to your ${d.label}…`;
       draw();
-      const r = await pctx.service<DeviceService>(DEVICE_SERVICE)!.send(d.id, path, comments);
+      const r = await ctx.service<DeviceService>(DEVICE_SERVICE)!.send(d.id, path, comments);
       const n = comments.length;
       sending = `Sent to your ${d.label}: ${r.name}, in ${['Kuraa', ...r.folder].join(' / ')}, ${n === 1 ? 'with its comment' : `with ${n} comments`}${r.atEnd ? ` (${r.atEnd} on a page at the end)` : ''}.`;
     } catch (e) {
-      sending = pctx.explain(e).text;
+      sending = ctx.explain(e).text;
     }
     draw();
   }
@@ -947,30 +954,30 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   let exporting: string | null = null;
   async function exportToWord() {
     const s = store;
-    const view = pctx.view();
-    const path = pctx.path();
+    const view = opened.view();
+    const path = opened.path();
     if (!s || !view || !path) return;
     const name = `${path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '')}.docx`;
     exporting = `Rendering ${name} with its comments…`;
     draw();
     try {
-      const comments = threadsToSend(pctx, s.base.collect(view.state.doc));
-      let state = await pctx.host.renders.render(path, 'docx', undefined, { comments });
+      const comments = threadsToSend(ctx, s.base.collect(view.state.doc));
+      let state = await ctx.service('kuraa.renders').render(path, 'docx', undefined, { comments });
       for (let i = 0; state.state === 'rendering' && i < 600; i++) {
         await new Promise((r) => setTimeout(r, 500));
-        state = (await pctx.host.renders.info(path)).renders.find((r) => r.format === 'docx') ?? state;
+        state = (await ctx.service('kuraa.renders').info(path)).renders.find((r) => r.format === 'docx') ?? state;
       }
       if (state.state !== 'done') throw new Error(state.message || 'The Word document could not be made.');
       // Saved where the person says (0369): the desktop app's save dialog, an iPhone's share sheet, a browser's downloads.
-      await pctx.platform('save')?.save({ name, data: await pctx.host.renders.output(path, 'docx') });
+      await ctx.platform('save')?.save({ name, data: await ctx.service('kuraa.renders').output(path, 'docx') });
       exporting = `Saved ${name}. ${state.message.replace(/^.*?(With \d+ comments?[^.]*\.|No comments to put in\.).*$/s, '$1')}`;
     } catch (e) {
-      exporting = pctx.explain(e).text;
+      exporting = ctx.explain(e).text;
     }
     draw();
   }
   const sign = (s: Doc, all: readonly Shown[]) => JSON.stringify([
-    pctx.path(), s.base.ctx.state?.me ?? null, s.base.whose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(pctx).version,
+    opened.path(), s.base.ctx.state?.me ?? null, s.base.whose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(ctx).version,
     all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
     s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending, exporting,
   ]);
@@ -981,7 +988,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     const s = store;
     // Written into the base's room, which the document's annotations are kept in.
     const state = s?.base.ctx.state ?? null;
-    const view = pctx.view();
+    const view = opened.view();
     if (s && view && !force) {
       if (sign(s, s.base.collect(view.state.doc)) === shownAs) return;
     }
@@ -1097,7 +1104,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
 
     const entry = (a: Shown, isReply: boolean) => {
       const wrap = el('div', { cls: isReply ? 'kuraa-reply' : 'kuraa-comment', testid: isReply ? 'annotations-reply' : 'annotations-comment-row' });
-      const who = whoMade(pctx, a);
+      const who = whoMade(ctx, a);
       wrap.append(el('div', { cls: 'kuraa-meta', text: `${who.name} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}`, title: a.mine ? undefined : who.title }));
       if (s.editing === a.id && a.mine && state) {
         wrap.append(composer(`edit:${a.id}`, 'Your comment', (text) => {
@@ -1147,7 +1154,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       for (const r of (replies.get(c.id) ?? []).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created)))) thread.append(entry(r, true));
       if (s.replyTo === c.id && state) {
         thread.append(composer(`reply:${c.id}`, 'Your reply', (text) => {
-          const item = newItem(pctx, me!, 'replying', text, c.id);
+          const item = newItem(ctx, me!, 'replying', text, c.id);
           state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
           s.replyTo = null;
           s.base.tell();
@@ -1170,7 +1177,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       for (const a of lost) {
         const row = el('div', { cls: 'kuraa-comment' });
         if (a.about?.kind === 'passage') row.append(el('blockquote', { text: a.about.exact }));
-        const who = whoMade(pctx, a);
+        const who = whoMade(ctx, a);
         row.append(el('div', { cls: 'kuraa-meta', text: `${who.name} · ${when(String(a.item.created ?? ''))}`, title: a.mine ? undefined : who.title }), el('div', { cls: 'kuraa-text', text: shownText(a.item) }));
         if (a.mine && state) row.append(el('div', { cls: 'kuraa-actions' }, button('Delete', () => state.update({ remove: [a.id] }), 'annotations-delete', 'danger')));
         box.append(row);
@@ -1181,7 +1188,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
 
   draw();
   // The document changing (typing, another opened): drawn again only if what is shown changed.
-  const off = pctx.onDocument(() => draw(false));
+  const off = opened.onChange(() => draw(false));
   return () => {
     off();
     stopSendable?.();
@@ -1191,10 +1198,10 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
 }
 
 /** The workspace's newest comments, everyone's, each opening at its passage. */
-function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
+function mountRecent(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame): () => void {
   injectStyle();
   const body = el('div', { cls: 'kuraa-comments', testid: 'annotations-recent' });
-  root.append(viewLink(pctx, '← Comments in this document', 'annotations-to-comments', 'comments', true), body);
+  root.append(viewLink('← Comments in this document', 'annotations-to-comments', () => ctx.window.open(COMMENTS), surface.document), body);
   let live = true;
   // `by` is the name written inside; whose own file it is in (`person`, absent from an older host) says who wrote it (0136).
   let rows: { path: string; person?: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] | null = null;
@@ -1202,7 +1209,7 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
     rows = null;
     body.replaceChildren(el('p', { cls: 'kuraa-note', text: 'Looking…' }));
     try {
-      const got = await pctx.route(RECENT, { query: {} });
+      const got = await ctx.route(RECENT, { query: {} });
       if (!live) return;
       rows = got;
     } catch (e) {
@@ -1219,15 +1226,15 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
     for (const r of rows) {
       const row = el('button', { cls: 'kuraa-recent', testid: 'annotations-recent-row' });
       row.type = 'button';
-      const who = whoMade(pctx, { item: { creator: { name: r.by } }, person: r.person ?? null });
+      const who = whoMade(ctx, { item: { creator: { name: r.by } }, person: r.person ?? null });
       row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${who.name} · ${when(r.created)}${r.kind === 'reply' ? ' · reply' : ''}`, title: who.title }));
       if (r.quote) row.append(el('blockquote', { text: r.quote }));
       row.append(el('span', { cls: 'kuraa-text', text: r.text }));
-      row.onclick = () => pctx.openFile(r.path, r.at ?? undefined);
+      row.onclick = () => ctx.files.open(r.path, r.at ?? undefined);
       body.append(row);
     }
   };
-  const names = namesOf(pctx);
+  const names = namesOf(ctx);
   names.listeners.add(show);
   void draw();
   return () => {
@@ -1244,7 +1251,7 @@ function injectStyle() {
 }
 
 /** Its own editor half: its commands, and what it offers beside a selection, done in the base's document (by its view). */
-function ownEditor(): FeatureEditor {
+function ownEditor(): EditorParts {
   return {
     commands: {
       comment: (view) => {
@@ -1269,36 +1276,51 @@ export const commentsKind: ClientKind = {
   },
   // A file shown as it is (0202: a PDF), with the base's context (whose route writes the files there): its passages
   // highlighted and commented on.
-  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, openPanel: (id) => ownCtx?.openPanel(id) }),
+  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, openPanel: (id) => ownCtx?.window.open(id) }),
 };
 
-export const commentsClient = defineClientFeature({
-  id: 'comments',
-  // Marks made on a device (0181), shown as the person's own layer and kept as highlights; the document sent there
-  // with its comments (rendered first).
-  activate: (ctx) => {
-    ownCtx = ctx;
-    return () => {
+// Its page part (0417 §3). Marks made on a device (0181), shown as the person's own layer and kept as highlights; the
+// document sent there with its comments (rendered first): through its own context, kept while it is in use.
+export const commentsPage = definePage('comments', (ctx) => {
+  ownCtx = ctx;
+  return {
+    contributes: [
+      // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
+      contribute(KINDS, commentsKind),
+      // Done in the open document, by its editor (commands, in ownEditor()), with the focus there.
+      contribute(EDITOR_PLUGINS, { open: () => ownEditor() }),
+      contribute(SHELL_MENUS, {
+        group: 'Comments',
+        commands: [
+          { id: 'comment', label: 'Comment', keys: COMMENT_KEYS, about: 'editor', help: 'Comment on the selected text, in a box beside it (↵ saves)' },
+          { id: 'inline', label: 'Inline comment', keys: INLINE_KEYS, about: 'editor', help: 'Comment on the selected text, or the paragraph the caret is in, as a discussion shown in the text after it (↵ saves)' },
+        ],
+        // The comments' surface, under Show (0192). An inline comment is made at the selection (its actions, its keys);
+        // a comment on the document as a whole, under its title (shown while it is pointed at).
+        documentMenu: () => [{ command: COMMENTS, testid: 'menu-comments' }],
+      }),
+      // Beside the document, and beside a PDF too (0214), listing its comments and highlights.
+      contribute(SHELL_SURFACES, {
+        id: COMMENTS,
+        label: 'Comments',
+        place: { region: 'beside' },
+        about: 'document',
+        shown: true,
+        opens: { keys: PANEL_KEYS, help: 'Show the document’s comments' },
+        mount: (element, surface) => mountCommentsPanel(element, ctx, surface),
+      }),
+      contribute(SHELL_SURFACES, {
+        id: RECENT_SURFACE,
+        label: 'Recent comments',
+        place: { region: 'beside' },
+        opens: {},
+        mount: (element, surface) => mountRecent(element, ctx, surface),
+      }),
+    ],
+    close() {
       if (ownCtx === ctx) ownCtx = null;
-    };
-  },
-  // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
-  contributes: [contribute(KINDS, commentsKind)],
-  editor: ownEditor,
-  helpGroup: 'Comments',
-  // Done in the open document, by its editor (commands, in ownEditor()), with the focus there.
-  commands: [
-    { id: 'comment', label: 'Comment', keys: COMMENT_KEYS, about: 'editor', help: 'Comment on the selected text, in a box beside it (↵ saves)' },
-    { id: 'inline', label: 'Inline comment', keys: INLINE_KEYS, about: 'editor', help: 'Comment on the selected text, or the paragraph the caret is in, as a discussion shown in the text after it (↵ saves)' },
-  ],
-  panels: [
-    // Beside a PDF too (0214), listing its comments and highlights.
-    { id: 'comments', label: 'Comments', about: 'document', shown: true, keys: PANEL_KEYS, help: 'Show the document’s comments', mount: mountCommentsPanel },
-    { id: 'recent', label: 'Recent comments', about: 'workspace', mount: mountRecent },
-  ],
-  // The comments' panel, under Show (0192). An inline comment is made at the selection (its actions, its keys); a
-  // comment on the document as a whole, under its title (shown while it is pointed at).
-  documentMenu: () => [{ command: 'panel:comments', testid: 'menu-comments' }],
+    },
+  };
 });
 
 const COMMENTS_CSS = `

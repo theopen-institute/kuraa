@@ -97,7 +97,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   // The panel (⌥⌘K): the thread, its passage quoted, its reply.
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${mod}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-comments-comments');
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
   const thread = panel.getByTestId('annotations-thread');
   await expect(thread).toHaveCount(1);
   await expect(thread.getByTestId('annotations-quote')).toHaveText('“After the flood, I never trusted the council.”');
@@ -130,7 +130,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
 
   // The workspace's newest, from the link at the top of the document's comments; and back.
   await page.getByTestId('annotations-to-recent').click();
-  const recent = page.getByTestId('feature-panel-comments-recent');
+  const recent = page.getByTestId('feature-panel-comments-surface:comments.recent');
   await expect(recent.getByTestId('annotations-recent-row').first()).toBeVisible();
   await expect(recent).toContainText('A short interview');
   await recent.getByTestId('annotations-to-comments').click();
@@ -199,7 +199,7 @@ test('comments: a reply box open in the panel leaves the focus where the person 
 
   // A reply begun in the panel: its box has the focus, as it is opened.
   await page.keyboard.press(`${mod}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-comments-comments');
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
   await panel.getByTestId('annotations-reply-button').click();
   const reply = panel.getByTestId('annotations-text-reply');
   await expect(reply).toBeFocused();
@@ -265,7 +265,7 @@ test('comments: shown as by whose own file they are in, not by the name they giv
   // In the panel, and in the thread at the text: yours by you, never Mallory; Ben's as he gave it.
   await editor.locator('p', { hasText: 'council' }).click();
   await page.keyboard.press(`${mod}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-comments-comments');
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
   const rows = panel.getByTestId('annotations-comment-row');
   await expect(rows).toHaveCount(2);
   const yours = rows.filter({ hasText: 'Which council?' }).locator('.kuraa-meta');
@@ -305,7 +305,7 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
 
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-comments-comments');
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
   const saving = page.waitForEvent('download', { timeout: 60_000 });
   await panel.getByTestId('annotations-export-word').click();
   const download = await saving;

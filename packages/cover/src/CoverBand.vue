@@ -5,46 +5,47 @@
 // a cover by chance (0419), or opens the picker where there is nothing to take one from.
 // Where the document may not be changed, it is shown and nothing is offered.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { OverTitleContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
+import type { OverTitleDocument } from '@kuraa/editor/contract';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, coverOf, NO_COVER, positionOf, UNSPLASH_PAGE, type CoverSource } from './cover.js';
 import { randomCover } from './random.js';
 import { PICTURE } from './routes.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: OverTitleContext; openPicker: () => void }>();
+const props = defineProps<{ ctx: PageContext; doc: OverTitleDocument; openPicker: () => void }>();
 
 /** The header's fields, read again at each edit. */
 const fields = shallowRef<{ source: CoverSource | null; position: number; by: string | null; byLink: string | null }>({ source: null, position: 50, by: null, byLink: null });
-const readOnly = ref(props.ctx.readOnly());
+const readOnly = ref(props.doc.readOnly());
 function read() {
-  const h = props.ctx.header();
+  const h = props.doc.header();
   const by = h?.get(COVER_BY);
   const byLink = h?.get(COVER_BY_LINK);
   const next = {
-    source: coverOf(h?.get(COVER), props.ctx.path()),
+    source: coverOf(h?.get(COVER), props.doc.path()),
     position: positionOf(h?.get(COVER_POSITION)),
     by: typeof by === 'string' && by ? by : null,
     byLink: typeof byLink === 'string' && /^https:\/\//.test(byLink) ? byLink : null,
   };
   const was = fields.value;
   if (JSON.stringify(was) !== JSON.stringify(next)) fields.value = next;
-  readOnly.value = props.ctx.readOnly();
+  readOnly.value = props.doc.readOnly();
   offer();
 }
 
 /** Add cover while there is none: a cover by chance, then Change for one chosen. */
 const adding = ref(false);
 function offer() {
-  props.ctx.offer(fields.value.source || readOnly.value ? null : { label: adding.value ? S.adding : S.add, run: () => void addByChance() });
+  props.doc.offer(fields.value.source || readOnly.value ? null : { label: adding.value ? S.adding : S.add, run: () => void addByChance() });
 }
 async function addByChance() {
   if (adding.value) return;
   adding.value = true;
   offer();
   try {
-    const cover = await randomCover(props.ctx);
+    const cover = await randomCover({ route: props.ctx.route, files: () => props.ctx.files.list(), path: () => props.doc.path() });
     if (!cover) props.openPicker();
-    else if (!props.ctx.readOnly()) props.ctx.header()?.set(cover);
+    else if (!props.doc.readOnly()) props.doc.header()?.set(cover);
   } finally {
     adding.value = false;
     offer();
@@ -53,7 +54,7 @@ async function addByChance() {
 let stop = () => {};
 onMounted(() => {
   read();
-  stop = props.ctx.onDocument(read);
+  stop = props.doc.onDocument(read);
 });
 
 /** What is shown: the picture's address, or why there is none. */
@@ -80,7 +81,7 @@ watch(sourceKey, async () => {
     let url: string | null;
     let made: string | null = null;
     if (source.kind === 'workspace') {
-      url = (await props.ctx.documentFiles()?.imageUrl(source.path)) ?? null;
+      url = (await props.doc.documentFiles()?.imageUrl(source.path)) ?? null;
       if (!url) throw new Error(S.missing);
     } else {
       const res = await props.ctx.route(PICTURE, { query: { url: source.url } });
@@ -104,7 +105,7 @@ watch(sourceKey, async () => {
 }, { immediate: true });
 onBeforeUnmount(() => {
   stop();
-  props.ctx.offer(null);
+  props.doc.offer(null);
   letGo();
 });
 
@@ -119,7 +120,7 @@ function startReposition() {
   dragged.value = fields.value.position;
 }
 function endReposition(save: boolean) {
-  if (save && dragged.value !== null && dragged.value !== fields.value.position) props.ctx.header()?.set({ [COVER_POSITION]: Math.round(dragged.value) });
+  if (save && dragged.value !== null && dragged.value !== fields.value.position) props.doc.header()?.set({ [COVER_POSITION]: Math.round(dragged.value) });
   repositioning.value = false;
   dragged.value = null;
   dragFrom = null;
@@ -156,7 +157,7 @@ function key(e: KeyboardEvent) {
   }
 }
 function remove() {
-  props.ctx.header()?.set({ ...NO_COVER });
+  props.doc.header()?.set({ ...NO_COVER });
 }
 </script>
 

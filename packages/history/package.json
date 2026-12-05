@@ -14,7 +14,9 @@
       "features": ["history"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.page": "5.0",
+      "shell.menus": "1.0",
+      "shell.surfaces": "1.0"
     },
     "uses": {
       "kuraa.documents": "1.0"

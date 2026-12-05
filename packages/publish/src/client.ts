@@ -1,30 +1,34 @@
-// Publish's client half (0328): Publish… in the open document's menu, where the workspace is shared through a server,
-// opening the Publish dialog (0268) over the page.
+// Publish's page part (0328; 0417 §3): Publish… in the open document's menu (`shell.menus`), where the workspace is
+// shared through a server, opening the Publish dialog (0268) over the page (`shell.surfaces`, the dialog layer).
 import { createApp } from 'vue';
-import { defineClientFeature } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa/feature-kit/client';
 import PublishDialog from './PublishDialog.vue';
 import { S } from './strings.js';
 
-const PANEL = 'publish';
+/** Its surface's id: the feature's own. */
+const SURFACE = 'publish';
 
-export const publishClient = defineClientFeature({
-  id: 'publish',
-  panels: [{
-    id: PANEL,
-    label: S.label,
-    about: 'document',
-    place: 'dialog',
-    help: false,
-    mount(element, ctx) {
-      const app = createApp(PublishDialog, { ctx });
-      app.mount(element);
-      return () => app.unmount();
-    },
-  }],
-  documentMenu: (ctx) => (ctx.host.publications.offered() ? [{ label: S.menu, testid: 'menu-publish', run: () => ctx.openPanel(PANEL) }] : []),
-});
+export const publishPage = definePage('publish', (ctx) => ({
+  contributes: [
+    contribute(SHELL_SURFACES, {
+      id: SURFACE,
+      label: S.label,
+      place: { layer: 'dialog' },
+      about: 'document',
+      opens: { help: false },
+      mount(element, surface) {
+        const app = createApp(PublishDialog, { ctx, surface });
+        app.mount(element);
+        return () => app.unmount();
+      },
+    }),
+    contribute(SHELL_MENUS, {
+      documentMenu: () => (ctx.service('kuraa.publications').offered() ? [{ label: S.menu, testid: 'menu-publish', run: () => ctx.window.open(SURFACE) }] : []),
+    }),
+  ],
+}));
 
-export const clients = { publish: publishClient };
+export const clients = { publish: publishPage };
 
-// Its manifest's client module (0333): the feature's client half.
-export default publishClient;
+// Its manifest's page module (0333): the feature's page part.
+export default publishPage;

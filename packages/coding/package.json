@@ -16,8 +16,11 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23",
-      "annotations.kinds": "1.0"
+      "annotations.kinds": "1.0",
+      "kuraa.page": "5.0",
+      "editor.plugins": "1.0",
+      "shell.menus": "1.0",
+      "shell.surfaces": "1.0"
     },
     "uses": {
       "search.properties": "1.0"
@@ -31,6 +34,7 @@
   },
   "dependencies": {
     "@kuraa/annotations": "workspace:*",
+    "@kuraa/editor": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/search": "workspace:*",

@@ -4,15 +4,18 @@
 // save; named versions and merges stand on their own. It stays open while a version is shown, and lists again as the
 // history has a version more.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { DocumentVersion, FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { DocumentVersion, PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
 import { groupHistory, partsOf, peopleOf } from './history.js';
 import { S, when } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
+/** The open document, as the surface's frame has it (beside the document, it has one). */
+const doc = props.surface.document!;
+const documents = ctx.service('kuraa.documents');
 
-const path = ref(ctx.path());
-const viewing = ref(ctx.shownVersion());
+const path = ref(doc.path());
+const viewing = ref(doc.shownVersion());
 const versions = shallowRef<DocumentVersion[]>([]);
 const error = ref<string | null>(null);
 
@@ -26,7 +29,7 @@ async function load() {
     return;
   }
   try {
-    const list = await ctx.host.documents.history(p);
+    const list = await documents.history(p);
     if (n !== asked) return;
     versions.value = list;
     error.value = null;
@@ -34,15 +37,15 @@ async function load() {
     if (n === asked) error.value = ctx.explain(e).text;
   }
 }
-const offDocument = ctx.onDocument(() => {
-  viewing.value = ctx.shownVersion();
-  const p = ctx.path();
+const offDocument = doc.onChange(() => {
+  viewing.value = doc.shownVersion();
+  const p = doc.path();
   if (p === path.value) return;
   path.value = p;
   versions.value = [];
   void load();
 });
-const offHistory = ctx.host.documents.onHistory(() => void load());
+const offHistory = documents.onHistory(() => void load());
 onBeforeUnmount(() => {
   offDocument();
   offHistory();
@@ -77,7 +80,7 @@ const summary = (vs: DocumentVersion[]) => {
   return S.saves(vs.length, shown);
 };
 /** Show a version in the document's place, or (chosen again) the document. */
-const show = (v: DocumentVersion) => ctx.showVersion(viewing.value === v.id ? null : v);
+const show = (v: DocumentVersion) => doc.showVersion(viewing.value === v.id ? null : v);
 </script>
 
 <template>

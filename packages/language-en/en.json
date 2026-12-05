@@ -81,6 +81,7 @@
       "addFonts": "Add fonts…",
       "addFontsAbout": "One or more font files (WOFF2, TTF or OTF)",
       "addedAs": "{family} added, and chosen for {what, select, mono {code} other {a document’s text}}.",
+      "again": "{n, plural, one {One font was} other {# fonts were}} left out: there in another format too, of which the smaller was taken.",
       "andMore": "{names} and {n, number} more",
       "asYouGo": "Your changes are saved as you make them, as one of your themes in this browser.",
       "broughtAbout": "Font files brought with the theme, for a document’s text, its title or its code; chosen in the lists above. The app’s own words stay in its own font.",

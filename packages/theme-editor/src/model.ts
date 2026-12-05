@@ -180,17 +180,32 @@ export interface FontCandidate {
 /** Whether a file is named as a font a theme takes, and not hidden (`._Literata.ttf`, the Mac's shadow of one). */
 export const isFontName = (name: string): boolean => /\.(?:woff2|ttf|otf)$/i.test(name) && !name.startsWith('.');
 
+/** The formats a font may come in, the one taken first where a font comes in several: WOFF2, the smallest. */
+const FORMATS = ['woff2', 'otf', 'ttf'];
+const formatOf = (name: string) => FORMATS.indexOf(/\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? '');
+/** A file's place without its extension: one font in several formats sits beside itself so (`static/a.woff2`, `static/a.ttf`). */
+const stemOf = (c: FontCandidate) => (c.path || c.name).replace(/\.[^./]+$/, '').toLowerCase();
+
 /**
- * Of the fonts chosen, those to add, and those a variable font chosen with them covers (left out): a static font of a
- * family and style a variable font has, and any in a `static` folder beside variable fonts, as font families come
- * (Google Fonts' folders: the variable fonts, and `static/` with each weight again, by optical size too).
+ * Of the fonts chosen, those to add; those there again in another format (left out, WOFF2 taken over OpenType, OpenType
+ * over TrueType), as font downloads give each font in several (Fontsource's: `.woff2`, `.woff` and `.ttf` side by
+ * side); and those a variable font chosen with them covers (left out): a static font of a family and style a variable
+ * font has, and any in a `static` folder beside variable fonts, as font families come (Google Fonts' folders: the
+ * variable fonts, and `static/` with each weight again, by optical size too).
  */
-export function fontsToAdd<T extends FontCandidate>(chosen: readonly T[]): { add: T[]; covered: T[] } {
-  const variable = chosen.filter((c) => c.facts?.variable);
+export function fontsToAdd<T extends FontCandidate>(chosen: readonly T[]): { add: T[]; again: T[]; covered: T[] } {
+  const best = new Map<string, T>();
+  for (const c of chosen) {
+    const had = best.get(stemOf(c));
+    if (!had || formatOf(c.name) < formatOf(had.name)) best.set(stemOf(c), c);
+  }
+  const again = chosen.filter((c) => best.get(stemOf(c)) !== c);
+  const once = chosen.filter((c) => best.get(stemOf(c)) === c);
+  const variable = once.filter((c) => c.facts?.variable);
   const covers = (c: T) => !c.facts?.variable && variable.length > 0 && (
     c.path.split('/').slice(0, -1).some((p) => p.toLowerCase() === 'static')
     || variable.some((v) => !!c.facts?.family && v.facts!.family === c.facts.family && v.facts!.style === c.facts.style));
-  return { add: chosen.filter((c) => !covers(c)), covered: chosen.filter(covers) };
+  return { add: once.filter((c) => !covers(c)), again, covered: once.filter(covers) };
 }
 
 /** One family a theme brings: its files (with their places in fontFiles), each as a style once. */

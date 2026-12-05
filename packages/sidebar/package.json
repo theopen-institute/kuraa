@@ -13,7 +13,7 @@
       "features": ["sidebar"]
     },
     "requires": {
-      "kuraa.feature": "4.22",
+      "kuraa.page": "5.0",
       "shell.surfaces": "1.0"
     },
     "provides": {

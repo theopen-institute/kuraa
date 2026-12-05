@@ -494,6 +494,9 @@ importers:
       '@kuraa/annotations':
         specifier: workspace:*
         version: link:../annotations
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -527,6 +530,9 @@ importers:
       '@kuraa/devices':
         specifier: workspace:*
         version: link:../devices
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

@@ -27,7 +27,7 @@ test('Export… is the one menu item: it opens the panel, renders the page and f
   if (await panel.getByTestId('save-pdf').isEnabled()) {
     await expect(panel.locator('[data-export]:focus')).toHaveCount(1);
   }
-  await expect(page.getByTestId('feature-panel-preview-preview')).toHaveAttribute('aria-label', 'Export');
+  await expect(page.getByTestId('feature-panel-preview-surface:preview')).toHaveAttribute('aria-label', 'Export');
   // The page is rendered as it opens, where this host can render.
   if (await panel.getByTestId('save-pdf').isEnabled()) {
     await expect(panel.getByTestId('render-status')).toBeVisible();

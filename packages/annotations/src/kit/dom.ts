@@ -1,6 +1,6 @@
 // What the types of annotation draw with (docs/decisions/0299-comments-and-coding-on-one-base.md): the DOM alone, as
 // a feature does not depend on the client's framework. Nothing is drawn as this is loaded: the host loads it too.
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { SurfaceFrame } from '@kuraa/feature-kit/client';
 
 /** Where on screen, as a range's or an element's box. */
 export interface ScreenBox {
@@ -41,17 +41,18 @@ export const when = (iso: string) => {
 /**
  * A link at the top of a panel to its companion: the document's Comments and
  * Recent comments (in every document), Codes and Retrieve coded passages; one
- * in place of the other, as a tab is (the ⋯ menu offers Comments and Codes).
+ * in place of the other, as a tab is (the ⋯ menu offers Comments and Codes). `open` opens the companion (its surface,
+ * by `ctx.window.open`); given the open document (`needsDocument`: the surface's frame's), shown only while one is open.
  */
-export function viewLink(pctx: FeaturePanelContext, text: string, testid: string, panel: string, needsDocument = false): HTMLElement {
+export function viewLink(text: string, testid: string, open: () => void, needsDocument?: SurfaceFrame['document']): HTMLElement {
   const b = el('button', { cls: 'kuraa-view-link', text, testid });
   b.type = 'button';
-  b.onclick = () => pctx.openPanel(panel);
+  b.onclick = open;
   // To the document's comments: only while a document is open.
   if (needsDocument) {
-    const show = () => (b.hidden = !pctx.path());
+    const show = () => (b.hidden = !needsDocument.path());
     show();
-    pctx.onDocument(show);
+    needsDocument.onChange(show);
   }
   return b;
 }

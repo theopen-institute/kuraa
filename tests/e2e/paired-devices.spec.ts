@@ -302,7 +302,7 @@ test('marks made on the device shown as your own layer: a highlight kept as your
   // The Comments panel: from your Tablet, yours alone until kept.
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-comments-comments');
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
   const marks = panel.getByTestId('annotations-device-marks');
   await expect(marks).toContainText('From your Tablet');
   await expect(marks).toContainText('Only you see these');
@@ -348,7 +348,7 @@ test('a sync on the device brings its new marks into the open document, unasked'
   const editor = page.getByTestId('editor');
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
-  const marks = page.getByTestId('feature-panel-comments-comments').getByTestId('annotations-device-marks');
+  const marks = page.getByTestId('feature-panel-comments-surface:comments').getByTestId('annotations-device-marks');
   await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(1);
   // Highlighted on the tablet, and the tablet synced: the host hears it, and the open document asks again.
   LATER.push({ kind: 'highlight', id: 'p1:9', text: 'After the “flood”', colour: 'pink' });
@@ -365,7 +365,7 @@ test('the document sent again with its comments: rendered, the comments drawn in
   await expect(page.getByTestId('status')).toContainText('Connected');
   await page.getByTestId('editor').locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-comments-comments');
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
   const before = SENT.length;
   await panel.getByTestId('annotations-send-to-tablet').click();
   await expect(panel.getByTestId('annotations-send-status')).toContainText(/Sent to your Tablet: Field Note \(with comments\) · .*, with 2 comments \(1 on a page at the end\)\./);

@@ -148,7 +148,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   // In the Comments panel too, said to be inline.
   await council.click();
   await page.keyboard.press(`${mod}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-comments-comments');
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
   await expect(panel.getByTestId('annotations-thread')).toHaveCount(2);
   await expect(panel.getByTestId('annotations-inline-note')).toHaveCount(2);
 

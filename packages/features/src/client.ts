@@ -3,8 +3,8 @@
 // them, which the client tells apart (0417 §3).
 import type { ClientFeature } from '@kuraa/feature-kit/client';
 import { annotationsPage } from '@kuraa/annotations/client';
-import { commentsClient } from '@kuraa/comments/client';
-import { codingClient } from '@kuraa/coding/client';
+import { commentsPage } from '@kuraa/comments/client';
+import { codingPage } from '@kuraa/coding/client';
 import { codeClient } from '@kuraa/code/client';
 import { filesClient } from '@kuraa/files/client';
 import { compilePage } from '@kuraa/compile/client';
@@ -67,8 +67,8 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   templates: templatesClient,
   onetext: oneTextClient,
   annotations: annotationsPage,
-  comments: commentsClient,
-  coding: codingClient,
+  comments: commentsPage,
+  coding: codingPage,
   code: codeClient,
   library: libraryClient,
   links: linksClient,

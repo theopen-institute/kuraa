@@ -121,7 +121,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   // The passage's tag: every passage with its code.
   await tags.first().click();
   await page.getByTestId('code-retrieve').click();
-  const retrieve = page.getByTestId('feature-panel-coding-retrieve');
+  const retrieve = page.getByTestId('feature-panel-coding-surface:coding.retrieve');
   await expect(retrieve.getByTestId('retrieve-row')).toHaveCount(1);
   await expect(retrieve.getByTestId('retrieve-row')).toContainText('I never trusted the council');
 

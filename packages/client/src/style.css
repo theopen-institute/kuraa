@@ -680,7 +680,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
      what a format draws keeps the line's height, nor the formatting bar, which is sized already. */
   :where(button, [role='button'], select, summary):where(:not(.ProseMirror *, .format-bar *, .help-tip-button)) { min-height: 44px; min-width: 44px; }
   :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden'])):where(:not(.ProseMirror *)) { min-height: 44px; }
-  :where(input[type='checkbox'], input[type='radio']) { width: 22px; height: 22px; }
+  /* Larger than the text beside it: centred on its line, not stood on its baseline, where it rose above the words. */
+  :where(input[type='checkbox'], input[type='radio']) { width: 22px; height: 22px; vertical-align: middle; }
   :where(input[type='color']) { min-width: 44px; min-height: 44px; }
   /* (WebKit gives a select no minimum height: a height.) */
   :where(select):where(:not(.ProseMirror *)) { height: 44px; }

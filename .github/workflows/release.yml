@@ -1,6 +1,6 @@
 # A release, of a commit with a version tag (decision 0051): pnpm release
 # <version> makes it on top of a commit of main GitHub has tested, changing the
-# version alone, and pushes it and its tag together to candidate/v<version>,
+# versions alone, and pushes it and its tag together to candidate/v<version>,
 # leaving out whatever main has had since (0228, 0272). It starts once the Check
 # workflow has passed on that commit, so lint, typecheck and the tests run once,
 # there, and nothing is built from a commit that failed them. Check failed (a

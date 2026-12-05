@@ -11,13 +11,37 @@ import type { Host } from './host.js';
 const headers = new Map<string, { stamp: string; fields: Record<string, unknown> | null }>();
 
 /**
+ * How long the workspace's file list is used again while no change to its files is said (filesChanged): for those
+ * nothing says, on a host that does not watch its files (a server) or whose watching gave up.
+ */
+export const FILE_LIST_KEPT_MS = 30_000;
+const lists = new WeakMap<Host, { count: number; at: number; files: Promise<string[]> }>();
+
+/**
+ * The workspace's files, listed once for every call made until its files are said to change: a page asks for a
+ * document's link every ten seconds, each asking every kind of link, and a round of keeping links in step asks again
+ * and again. Each a git status of the whole workspace (file-list.ts), listed now by the first call to need it.
+ */
+function workspaceFiles(host: Host): Promise<string[]> {
+  const have = lists.get(host);
+  if (have && have.count === host.filesChangedCount && Date.now() - have.at < FILE_LIST_KEPT_MS) return have.files;
+  // The count as the listing begins: a change said while it lists has the next call list again.
+  const kept = { count: host.filesChangedCount, at: Date.now(), files: host.listFiles() };
+  lists.set(host, kept);
+  kept.files.catch(() => {
+    if (lists.get(host) === kept) lists.delete(host);
+  });
+  return kept.files;
+}
+
+/**
  * The workspace's documents whose header has one of `fields`, of any type whose documents have headers (its
  * `header`, read as it reads them): each one's path, the field, its value, and its header's fields. Each header read
  * again only when its file changes.
  */
 export async function linkedBy(host: Host, fields: (name: string) => boolean): Promise<{ path: string; field: string; value: string; fields: Record<string, unknown> }[]> {
   const out: { path: string; field: string; value: string; fields: Record<string, unknown> }[] = [];
-  for (const path of await host.listFiles()) {
+  for (const path of await workspaceFiles(host)) {
     if (/^(\.kuraa|\.git)\//.test(path)) continue;
     const header = host.typeFor(path)?.header;
     if (!header) continue;

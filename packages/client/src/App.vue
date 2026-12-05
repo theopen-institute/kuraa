@@ -130,6 +130,18 @@ const moveElsewhere = computed(() => {
     move: (path: string, to: string, folder: string) => hubApi.value.moveAcross(from, path, to, folder),
   };
 });
+// The same workspaces, as a link may import a document of theirs into the open one (0415).
+const importElsewhere = computed(() => {
+  const here = hub.value?.find((w) => w.id === chosen.value);
+  const others = hub.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
+  if (!here || !others.length) return null;
+  const to = here.id;
+  return {
+    workspaces: others.map((w) => ({ id: w.id, name: w.name })),
+    documents: async (id: string) => (await hubApi.value.workspaceApi(id).tree()).files,
+    import: (from: string, path: string) => hubApi.value.importAcross(from, path, to, person()),
+  };
+});
 // What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
 // page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
 /**
@@ -220,6 +232,8 @@ const fh = useFeatureHost({
   // The files as the file tree has them, for every component (0157).
   files: () => shownFiles.value,
   onFilesChange: (fn) => navEvents.files.add(fn),
+  // The device's other workspaces, open, as a link may import a document of theirs (0415).
+  elsewhere: () => importElsewhere.value,
   moveFile: async (from, to) => {
     await filesApi.value.renameFile(from, to);
     await refreshTree();
@@ -502,6 +516,13 @@ const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, link
   person,
   isDraft: (p) => drafts.value.has(p),
   madeHere: (p) => madeHere.value.has(p),
+  // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
+  imports: {
+    standing: async (p) => (chosen.value ? hubApi.value.importStanding(chosen.value, p) : null),
+    update: async (p) => {
+      if (chosen.value) await hubApi.value.updateImport(chosen.value, p, person());
+    },
+  },
 });
 
 /** What can be done to files (0087): the core's, whatever shows them. */

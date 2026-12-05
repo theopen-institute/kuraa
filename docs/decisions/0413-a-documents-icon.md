@@ -21,7 +21,7 @@ were one of theirs. Loaded only when one is wanted (a document has one, or the p
 set is not in the page until then.
 
 **In the sidebar, in place of the type's icon.** The file list carries each document's icon with
-its title (`NavigationFile.icon`, feature contract 4.19), read by the host from the header as the
+its title (`NavigationFile.icon`, feature contract 4.20), read by the host from the header as the
 title is (file-list.ts), and the file tree draws it where the type's icon was (`DocIcon` in
 feature-ui). A folder with text of its own (0147) shows its text's icon in place of the pages. The
 open document's icon is in the list as it is chosen, ahead of the host's, as its title is as it is

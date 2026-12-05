@@ -842,8 +842,10 @@ export const S = {
   outsideLink: {
     /** What it is linked to, as its feature says (0329); from a feature written before it, the source's name alone. */
     to: (label: string | undefined, source: string) => label || `Linked to ${source}`,
-    about: (about: string | undefined, source: string, both: boolean) => {
+    about: (about: string | undefined, source: string, both: boolean, pinned = false) => {
       const which = about || `Linked to ${source}`;
+      // Imported from another workspace (0415): a copy as it was then, read only here.
+      if (pinned) return `${which}. Read only here.`;
       const way = both
         ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
         : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;
@@ -859,6 +861,16 @@ export const S = {
     },
     inStepTitle: (at: string) => `Last in step: ${dateTime(at)}`,
     waiting: 'Not in step yet',
+    /** A copy as its source was at a time (0415: imported from another workspace). */
+    asOf: (at: string) => `As of ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}`,
+    asOfTitle: (at: string) => `Taken as it was at ${dateTime(at)}`,
+    importedBy: (name: string) => `Imported by ${name}`,
+    /** An import changed in its workspace since (0415, step 2). */
+    newer: (workspace: string, at: string | null) => (at ? `Changed in ${workspace} ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}` : `Changed in ${workspace} since`),
+    newerTitle: (workspace: string, path: string, may: boolean) =>
+      `${path} in ${workspace} has changed since this copy was taken. ${may ? 'Update takes it again, as it is there now, for everyone here.' : 'Someone who may change this copy can update it.'}`,
+    update: 'Update',
+    updating: 'Updating…',
     takeOver: 'Keep in step here',
     unlink: 'Unlink…',
     unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,
@@ -1288,7 +1300,8 @@ export const S = {
     engine: 'Code',
     cannotRun: 'Code cannot run here now.',
     copyTitle: 'Copy all of this code',
-    drawingTitle: 'Click to change what it draws',
+    deleteTitle: 'Delete this block (Undo brings it back)',
+    drawingTitle: 'Click to change what it draws, or to delete it',
     drawingUnreadable: 'What was drawn could not be shown.',
     language: 'language',
     editAtom: (what: string) => `Edit ${what}`,

@@ -371,6 +371,7 @@ function addStyles(): void {
 .kuraa-link-none { padding: 5px 8px; color: var(--muted, #666); }
 .kuraa-link-chooser { padding: 6px; }
 .kuraa-link-field { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 5px 8px; font: inherit; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: inherit; }
+.kuraa-link-workspace { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 4px 6px; font: inherit; font-size: 12px; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: var(--muted, #666); }
 .kuraa-links-outside { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--muted, #666); }
 .kuraa-linked-from { padding: 8px 12px 24px; font: 13px/1.45 var(--font, system-ui); }
 .kuraa-linked-note { margin: 0; color: var(--muted, #666); }

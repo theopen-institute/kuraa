@@ -2,9 +2,10 @@
 //
 // Releases a commit GitHub has tested, and nothing merged after it (0228), from its candidate branch,
 // candidate/v<version> (0272). It makes a commit on top of the commit tested that sets the app's version
-// (apps/tauri/package.json) and changes nothing else, tags it v<version>, and pushes those two alone: the commit to
-// candidate/v<version>, and the tag. The push runs the Check workflow on the release commit (Tauri and Browsers skip
-// a commit that changes the version alone: its parent passed them); once Check passes, the Release workflow
+// (apps/tauri/package.json) and the kits' (their packages' versions from their tables of points since the last release,
+// scripts/kit-versions.mjs, 0403 step 7) and changes nothing else, tags it v<version>, and pushes those two alone: the
+// commit to candidate/v<version>, and the tag. The push runs the Check workflow on the release commit (Tauri and
+// Browsers skip a commit that changes versions alone: its parent passed them); once Check passes, the Release workflow
 // (.github/workflows/release.yml) builds, signs and publishes it, and installed apps update to it within hours. Main
 // gets the version, with any fix made on the candidate, by merge-to-main in the candidate's worktree
 // (.claude/worktrees/candidate-v<version>), as any branch does.
@@ -41,6 +42,7 @@ import { join, resolve } from 'node:path';
 import process from 'node:process';
 import semver from 'semver';
 import { PIN_HOW, sha256, unpinned } from '../packages/git-native/build/pins.mjs';
+import { kitVersions, rangesNotTaking, withVersion } from './kit-versions.mjs';
 import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -90,15 +92,17 @@ const notesGiven = notesIndex >= 0 ? args[notesIndex + 1] : undefined;
 if (notesIndex >= 0 && (!notesGiven || notesGiven.startsWith('--'))) fail('--notes takes a file: pnpm release <version> --notes <file>');
 const version = args.find((a, i) => !a.startsWith('--') && (atIndex < 0 || i !== atIndex + 1) && (notesIndex < 0 || i !== notesIndex + 1));
 
-/** A tree: base's, with the file at path holding text. Made in an index of its own: no working tree is touched. */
-function treeWith(base, path, text) {
-  const blob = run(['hash-object', '-w', '--stdin'], { input: text });
-  const mode = git('ls-tree', base, '--', path).split(/\s/)[0] || '100644';
+/** A tree: base's, with each file at its path holding its text. Made in an index of its own: no working tree is touched. */
+function treeWith(base, files) {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') };
     run(['read-tree', base], { env });
-    run(['update-index', '--add', '--cacheinfo', `${mode},${blob},${path}`], { env });
+    for (const [path, text] of Object.entries(files)) {
+      const blob = run(['hash-object', '-w', '--stdin'], { input: text });
+      const mode = git('ls-tree', base, '--', path).split(/\s/)[0] || '100644';
+      run(['update-index', '--add', '--cacheinfo', `${mode},${blob},${path}`], { env });
+    }
     return run(['write-tree'], { env });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -347,10 +351,20 @@ if (drafted !== commit) {
   );
 }
 
+// The kits' versions (0403, step 7): from their tables of points, since the last release. A major waits for the
+// repository's peer ranges of the kit to take it (set on the candidate, with the kit's version, by hand).
+const readAt = (rev, path) => (ok('cat-file', '-e', `${rev}:${path}`) ? git('show', `${rev}:${path}`) : null);
+const kits = kitVersions(readAt, last ?? null, commit);
+const untaken = kits.flatMap((k) => rangesNotTaking(readAt, commit, k.name, k.to).map((r) => `${k.name} ${k.to}: ${r}`));
+if (untaken.length) fail([`the kits' versions go to a new major, which these peer ranges do not take: set them (and the kit's version) on the candidate, and release that:`, ...untaken.map((u) => `  ${u}`)].join('\n'));
+const kitsMoved = kits.filter((k) => k.from !== k.to);
+const kitFiles = Object.fromEntries(kitsMoved.map((k) => [k.pkg, withVersion(git('show', `${commit}:${k.pkg}`), k.to)]));
+for (const k of kitsMoved) console.log(`release: ${k.name}'s ${k.from} → ${k.to} (${k.why.join(', ')})`);
+
 const here = sha(`refs/heads/${branch}`);
 const steps = [
   `release it with the notes in ${notesFile} (${notes.split('\n').length} lines)`,
-  `make a commit on ${short(commit)} that sets apps/tauri/package.json's version ${current} → ${version}, and tag it ${tag}`,
+  `make a commit on ${short(commit)} that sets apps/tauri/package.json's version ${current} → ${version}${kitsMoved.map((k) => `, ${k.name}'s ${k.from} → ${k.to}`).join('')}, and tag it ${tag}`,
   `push it to origin's ${branch}, and ${tag}, alone: Check runs on it, then, once it passes, the Release workflow`,
   here ? `move ${branch} here to it, for merge-to-main to bring it into main` : `make ${branch} here at it, in ${where}, for merge-to-main to bring it into main`,
 ];
@@ -359,7 +373,7 @@ if (dry) {
   process.exit(0);
 }
 
-const released = git('commit-tree', treeWith(commit, APP, setVersion(text, version)), '-p', commit, '-m', `Release ${tag}`);
+const released = git('commit-tree', treeWith(commit, { [APP]: setVersion(text, version), ...kitFiles }), '-p', commit, '-m', `Release ${tag}`);
 // The notes in the tag's message, below its first line: where the Release workflow takes them from. Verbatim, so a
 // Markdown heading (a line that starts with #) is not taken for a comment and dropped.
 run(['tag', '-a', tag, '--cleanup=verbatim', '-F', '-', released], { input: `Kuraa ${version}\n\n${notes}\n` });

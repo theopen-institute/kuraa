@@ -97,6 +97,20 @@ export interface ToolsInfo {
 export type { PackageResult } from '@kuraa/kernel';
 export interface RunRequest { path: string; engine: string; code: string; header: string; chunk: ChunkRef; by: { name: string; email: string; color: string } }
 /** A file in the workspace. A document has a title (null if it has none yet); other files have no `title`. */
+/** How a document imported from another workspace stands against it (0415, step 2), as the hub says. */
+export interface ImportStanding {
+  /** The workspace it is from, by the hub's id, and where the document is in it now. */
+  workspace: { id: string; name: string };
+  path: string;
+  commit: string;
+  /** When the document last changed there. */
+  changedAt: string | null;
+  /** Whether it has changed there since it was imported (or last updated). */
+  newer: boolean;
+  /** Whether this person may change the import, to update it. */
+  mayUpdate: boolean;
+}
+
 export interface TreeFile {
   path: string;
   type: string | null;
@@ -228,7 +242,9 @@ export interface OutsideLinkView {
   by: { name: string; you: boolean } | null;
   /** Whether this computer keeps it in step. */
   keptHere: boolean;
-  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
+  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting' | 'pinned';
+  /** An import (pinned, 0415 step 2): how it stands against its source, where this device holds that; the page's own, asked of the hub. */
+  standing?: ImportStanding | null;
   why?: string[];
   at?: string;
   /** Where it is, as a page of the feature that keeps it (the Library's item a note is on): the banner's link to it. */

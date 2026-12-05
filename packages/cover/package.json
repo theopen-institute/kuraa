@@ -13,7 +13,7 @@
       "features": ["cover"]
     },
     "requires": {
-      "kuraa.feature": "4.19"
+      "kuraa.feature": "4.20"
     }
   },
   "exports": {

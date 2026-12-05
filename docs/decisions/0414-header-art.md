@@ -31,7 +31,7 @@ Its picker:
 - **In the workspace**: the workspace's images, by name, to choose one already there.
 - **Unsplash**: searched with the person's own access key, asked for there the first time (with a
   link to make one), kept on this computer with their keys, never in a workspace (kept by the
-  component's person part: `PersonContext.kept`, feature contract 4.19). The photos are shown as
+  component's person part: `PersonContext.kept`, feature contract 4.20). The photos are shown as
   Unsplash asks (their addresses, the photographer named and linked, Unsplash linked); choosing one
   tells Unsplash it was used (its `download_location`), as its guidelines require.
 
@@ -51,7 +51,7 @@ the band is shown and nothing is offered.
 
 ## How
 
-- Feature contract 4.19: `ClientFeature.overTitle` (`OverTitle`, `OverTitleContext`: the context
+- Feature contract 4.20: `ClientFeature.overTitle` (`OverTitle`, `OverTitleContext`: the context
   under the title's, with `documentFiles()` and `offer()`); the core draws parts in a band before the text's
   column (`Editor.vue`, `OverTitle.vue`), and their offers in the row above the title.
 - `PersonContext.kept(name)`: a file the component keeps beside the person's keys

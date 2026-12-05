@@ -13,7 +13,7 @@
       "features": ["read-aloud"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.4"
     },
     "uses": {
       "platform.speech": "1.0",

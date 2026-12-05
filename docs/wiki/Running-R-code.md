@@ -8,6 +8,10 @@ open: text, messages, warnings, errors, data frames as tables, and plots at the 
 `fig.width` and `fig.height`. Each document has its own R session, so objects carry over between
 runs; **Interrupt**, **Restart** and **Run all** are in the menu, which also says where code runs. Outputs are kept in `.git/kuraa/`, never in the `.Rmd`.
 
+Every code block, a chunk or not, has **Copy** and **Delete** at the right of its header (Undo brings
+a deleted block back), and Backspace in an empty block takes it away. A block drawn (a Mermaid
+diagram) shows its header once it is clicked.
+
 In a shared workspace, outputs reach the other devices too: each device publishes its latest
 outputs on a git ref of its own (`refs/kuraa/data/code/<device>`, the code component's shelf of the device's data, not a branch, never merged, pushed
 to backups or to a personal backup), and the others fetch it. Devices connected with the document

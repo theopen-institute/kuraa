@@ -12,7 +12,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { browserStorage, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
@@ -72,6 +72,8 @@ export interface FeatureHostOptions {
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files?(): NavigationFile[];
   onFilesChange?(fn: () => void): () => void;
+  /** The device's other workspaces, open, as a link may import a document of theirs (0415); null where there are none. */
+  elsewhere?(): Elsewhere | null;
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
@@ -337,6 +339,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     onBudget: (fn) => o.onBudget?.(fn) ?? (() => undefined),
     openMatch: (p, target) => o.openMatch(p, target),
     files: () => o.files?.() ?? [],
+    elsewhere: () => o.elsewhere?.() ?? null,
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
     host: coreHost,
     explain,

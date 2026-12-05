@@ -2,7 +2,7 @@
 // them, its settings and yours, and each workspace's own API.
 import type { Acknowledgment } from '@kuraa/kernel';
 import type { SaveChoices } from '@kuraa/feature-kit';
-import type { YouSettings } from './apiTypes.js';
+import type { ImportStanding, YouSettings } from './apiTypes.js';
 import { ApiError, HostApi } from './hostApi.js';
 
 /** A workspace of a hub (a host holding many; see the host's hub.ts). */
@@ -407,6 +407,25 @@ export class HubApi extends HostApi {
    */
   moveAcross(from: string, path: string, to: string, folder: string) {
     return this.json<{ path: string; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
+  }
+
+  /**
+   * A document of one workspace imported into another (0415), for a link to it: the import's path there, the id a
+   * link names it by, and whether it was imported before.
+   */
+  importAcross(from: string, path: string, to: string, by: { name: string; email?: string; color?: string }) {
+    return this.json<{ path: string; id: string; already: boolean }>('/hub/api/import', { method: 'POST', body: JSON.stringify({ from, path, to, by }) });
+  }
+
+  /** How an import in a workspace stands against the workspace it is from (0415, step 2); null where this device does not hold that. */
+  async importStanding(workspace: string, path: string): Promise<ImportStanding | null> {
+    const q = new URLSearchParams({ workspace, path });
+    return (await this.json<{ standing: ImportStanding | null }>(`/hub/api/import?${q}`)).standing;
+  }
+
+  /** An import taken again from the workspace it is from, as the document is committed there now (0415, step 2). */
+  updateImport(workspace: string, path: string, by: { name: string; email?: string; color?: string }) {
+    return this.json<{ commit: string; changed: boolean }>('/hub/api/import/update', { method: 'POST', body: JSON.stringify({ workspace, path, by }) });
   }
 
   /** The API of one of the hub's workspaces. */

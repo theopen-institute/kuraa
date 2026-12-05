@@ -13,7 +13,7 @@
       "features": ["sidebar"]
     },
     "requires": {
-      "kuraa.feature": "4.8"
+      "kuraa.feature": "4.12"
     }
   },
   "exports": {

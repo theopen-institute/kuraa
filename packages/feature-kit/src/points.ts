@@ -3,6 +3,9 @@
 // STYLE_API_…, LANGUAGE_API_…, the platform's services' numbers) are read from here; what each minor added is said
 // beside its constant. A point's version goes up here, and nowhere else.
 //
+// Each member added within a major is marked `@since`, which kuraa-component check reads (0403, step 6): bare
+// (`@since 4.13`) for kuraa.feature, else with its point (`@since platform.notify 1.1`, `@since kuraa.theme 1.7`).
+//
 // Plain data: no Node, no DOM, nothing imported, so that every module of the kit may read it.
 
 /** A point's version, as people and manifests write it: '4.15'. */
@@ -11,7 +14,7 @@ export type PointVersion = `${number}.${number}`;
 /** feature-kit's points, by id. */
 export const POINTS = Object.freeze({
   // The feature contract: a feature's host half and its page half (feature 5.0 splits it by place).
-  'kuraa.feature': '4.19',
+  'kuraa.feature': '4.20',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.7',
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
@@ -40,10 +43,10 @@ export const POINTS = Object.freeze({
   'platform.open': '1.0',
   'platform.menuBar': '1.0',
   'platform.pick': '1.0',
-  'platform.popupMenus': '1.0',
+  'platform.popupMenus': '1.1',
   'platform.haptics': '1.0',
   'platform.device': '1.0',
-  'platform.notify': '1.0',
+  'platform.notify': '1.1',
   'platform.links': '1.0',
   'platform.searchIndex': '1.0',
   'platform.keyStore': '1.0',

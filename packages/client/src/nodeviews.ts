@@ -61,6 +61,8 @@ class CodeView implements NodeView {
   private runner: ChunkRunner | null = null;
   private actions: HTMLElement | null = null;
   private output: HTMLElement | null = null;
+  /** Delete, at the header's right: shown only where the document can be changed. */
+  private deleteBtn: HTMLButtonElement;
   private unsubscribe: (() => void) | null = null;
   /** What draws its run controls and output (0322), how to stop that, and who is told as it changes. */
   private drawnBy: ((chunk: CodeChunkView) => () => void) | null = null;
@@ -101,7 +103,7 @@ class CodeView implements NodeView {
       this.label = Object.assign(document.createElement('span'), { className: 'code-node-label', textContent: h.prefix });
       header.append(this.label);
     }
-    // At the header's right: a chunk's run controls (a component's to draw), then Copy, which every block has.
+    // At the header's right: a chunk's run controls (a component's to draw), then Copy and Delete, which every block has.
     const tools = document.createElement('span');
     tools.className = 'code-node-tools';
     if (hint.run && ctx.runner) {
@@ -110,7 +112,8 @@ class CodeView implements NodeView {
       this.actions.className = 'chunk-actions';
       tools.append(this.actions);
     }
-    tools.append(this.copyButton());
+    this.deleteBtn = this.deleteButton();
+    tools.append(this.copyButton(), this.deleteBtn);
     header.append(tools);
     this.dom.append(header);
 
@@ -344,6 +347,9 @@ class CodeView implements NodeView {
     b.className = `chunk-button ${className}`;
     b.textContent = label;
     b.title = title;
+    // Focus stays where it is: a drawn block's header, shown while its code has focus, is not hidden under the press
+    // (WebKit gives a pressed button no focus, so the code would lose it to nothing).
+    b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', (e) => {
       e.preventDefault();
       onClick();
@@ -372,11 +378,43 @@ class CodeView implements NodeView {
     return b;
   }
 
+  /** Delete: the whole block, code and header, gone from the document (⌘Z brings it back). */
+  private deleteButton(): HTMLButtonElement {
+    const b = this.button(S.common.delete, S.code.deleteTitle, () => this.remove(false), 'delete');
+    b.dataset.testid = 'code-delete';
+    b.hidden = !this.isEditable;
+    return b;
+  }
+
+  /**
+   * The block taken out of the document; the cursor where it was. Where it was its parent's only block, or `typeHere`
+   * (Backspace in an empty block), an empty paragraph takes its place, to type in.
+   */
+  private remove(typeHere: boolean): boolean {
+    const pos = this.getPos();
+    if (pos === undefined || !this.view.editable) return false;
+    const { state } = this.view;
+    const $pos = state.doc.resolve(pos);
+    const block = defaultBlock(state.schema);
+    const tr = state.tr;
+    if (block && (typeHere || $pos.parent.childCount === 1)) {
+      tr.replaceWith(pos, pos + this.node.nodeSize, block.create());
+      tr.setSelection(TextSelection.create(tr.doc, pos + 1));
+    } else {
+      tr.delete(pos, pos + this.node.nodeSize);
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1));
+    }
+    this.view.dispatch(tr.scrollIntoView());
+    this.view.focus();
+    return true;
+  }
+
   /** The code and its header are to be typed in only where the document is (0136). */
   syncEditable(): void {
     const now = this.view.editable;
     if (now === this.isEditable) return;
     this.isEditable = now;
+    this.deleteBtn.hidden = !now;
     if (this.input) this.input.readOnly = !now;
     this.cm.dispatch({ effects: this.editable.reconfigure(CMView.editable.of(now)) });
   }
@@ -422,6 +460,8 @@ class CodeView implements NodeView {
       // In a runnable chunk ⌘↩ runs the line (as in RStudio); elsewhere it leaves the block.
       { key: APP_KEYS.runLine, run: () => (this.drawnBy && this.runnable() ? this.runLine() : this.exitBelow()) },
       { key: APP_KEYS.runChunk, run: () => this.runChunk() },
+      // Backspace in a block with nothing in it takes the block away, as in a word processor's empty list item.
+      { key: 'Backspace', run: () => this.cm.state.doc.length === 0 && this.remove(true) },
       {
         // The markdown cue: a closing fence on the last line, then Enter, ends the block.
         key: 'Enter',

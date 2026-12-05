@@ -57,7 +57,7 @@ export interface ClientFeature {
    * What it draws over the open document's title (0414: its header art), where the document's format draws a title:
    * in a band across the top of the page, the whole width of the editor, its parts one above another in the order
    * components are listed, hidden while none draws anything; and what it offers in the row just above the title
-   * (`OverTitleContext.offer`: Add cover), beside the core's Add icon (0413). @since 4.19
+   * (`OverTitleContext.offer`: Add cover), beside the core's Add icon (0413). @since 4.20
    */
   overTitle?: OverTitle[];
   /**
@@ -365,7 +365,7 @@ export interface NavigationFile {
   type: string | null;
   /** A document's title (null: it has none yet); absent for other files. */
   title?: string | null;
-  /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. @since 4.19 */
+  /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. @since 4.20 */
   icon?: string;
   /** Conflicts a merge kept in it, to choose between: absent if none. */
   conflicts?: number;
@@ -402,6 +402,19 @@ export interface NavigationView {
   mount(element: HTMLElement, ctx: NavigationContext): () => void;
   /** What it adds to the ＋ menu, after the core's New file and New folder (a manuscript's New chapter). */
   newItems?(ctx: NavigationContext): FeatureMenuEntry[];
+}
+
+/** Other workspaces this device holds, as a link may import a document of theirs (0415). @since 4.19 */
+export interface Elsewhere {
+  /** Each other workspace open here, by the hub's id, with its name. */
+  workspaces: { id: string; name: string }[];
+  /** A workspace's files, as its file tree has them: documents with their titles. */
+  documents(workspace: string): Promise<NavigationFile[]>;
+  /**
+   * A document of a workspace imported into the open one (0415): a copy as it was at its last commit there, read only
+   * here, which a link names by its id (`doc:<id>`). One imported before is used again (`already`).
+   */
+  import(workspace: string, path: string): Promise<{ path: string; id: string; already: boolean }>;
 }
 
 /** What the client gives a navigation view. */
@@ -621,6 +634,12 @@ export interface FeatureClientContext {
   /** Be told when the files may have changed (0157). Returns how to stop. */
   onFilesChange?(fn: () => void): () => void;
   /**
+   * The other workspaces this device holds, open (0415): their documents, and one of them imported into the open
+   * workspace for a link to it. Null where there are none (a host of one folder, another's page). Asked anew each time:
+   * workspaces come and go. @since 4.19
+   */
+  elsewhere?(): Elsewhere | null;
+  /**
    * Be told when the person's credentials change (0298: a key, a pairing, a token added or removed in Settings), or
    * what is kept with them (a library switched on, a device's pages written). Returns how to stop.
    */
@@ -830,7 +849,7 @@ export interface UnderTitleContext extends FeatureClientContext {
 /**
  * A part of the band over the open document's title (0414), drawn for each document opened (and drawn again when the
  * feature goes in or out of use). Drawing nothing takes no room. It is not part of the document: not in its source,
- * its rendering or a book of it. @since 4.19
+ * its rendering or a book of it. @since 4.20
  */
 export interface OverTitle {
   id: string;
@@ -842,7 +861,7 @@ export interface OverTitle {
 
 /**
  * What a part of the band over the title (0414) is given: what the line under it is, and more. Its `ui` has
- * `chooseImages`, the dialog images are added through (0108), where the client has it. @since 4.19
+ * `chooseImages`, the dialog images are added through (0108), where the client has it. @since 4.20
  */
 export interface OverTitleContext extends UnderTitleContext {
   /** The workspace's files as the document reaches them (an image's address, an image kept beside it); null where there is no host to ask. */

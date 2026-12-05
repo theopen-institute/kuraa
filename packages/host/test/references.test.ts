@@ -4,7 +4,7 @@
 // putting the entry (only what citing needs) in the workspace's bibliography,
 // committed and credited, its key never changing once written. A source of the
 // tests' own stands in for Zotero.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,10 +50,10 @@ const LIBRARIES = [
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(cond: () => boolean, what: string, ms = 15_000): Promise<void> {
+async function until(cond: () => boolean | Promise<boolean>, what: string, ms = 15_000): Promise<void> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    if (cond()) return;
+    if (await cond()) return;
     await sleep(25);
   }
   throw new Error(`Timed out waiting for ${what}`);
@@ -510,6 +510,9 @@ describe('reference libraries on a host', () => {
     writeFileSync(join(dir, 'a-copy.md'), readFileSync(join(dir, 'reading-notes.md'), 'utf8').replace('As argued', 'In the copy, as argued'));
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'A copy');
+    // Found once the host hears of the new file, as its file list is (0411).
+    const listed = async () => ((await (await api('/api/outside-links')).json()) as { links: { path: string }[] }).links.map((l) => l.path);
+    await until(async () => (await listed()).includes('a-copy.md'), 'the copy heard of');
     const both = await links();
     expect(both).toEqual(expect.arrayContaining([
       expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' }),
@@ -521,6 +524,30 @@ describe('reference libraries on a host', () => {
     // The copy unlinked: the document it is a copy of still kept in step.
     expect((await post('/api/references/links/unlink', { path: 'a-copy.md', by: ANA })).status).toBe(200);
     expect(await links()).toEqual([expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' })]);
+  }, 60_000);
+
+  it('lists the workspace once for a round of keeping links in step, not again for each document it reads and sends (0411)', async () => {
+    await start();
+    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string }[] }).links;
+    await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
+    expect(await links()).toEqual([expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' })]);
+
+    // Changed in the document and committed: the round reads the note (what it cites) and sends the document (the
+    // citations' items), each once asking what the workspace's bibliographies cite.
+    const file = join(dir, 'reading-notes.md');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('As argued', 'Now, as argued'));
+    git(dir, 'commit', '-q', '-am', 'Edited');
+    // The listings not finding linked documents (which keeps its own list until files change: linked-documents.ts).
+    let listings = 0;
+    const listFiles = running.host.listFiles.bind(running.host);
+    vi.spyOn(running.host, 'listFiles').mockImplementation(() => {
+      if (!new Error().stack?.includes('linkedBy')) listings++;
+      return listFiles();
+    });
+    expect(await links()).toEqual([expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' })]);
+    expect(NOTE_NOW.sent).toEqual([expect.stringContaining('Now, as argued [@okafor2020].')]);
+    expect(listings).toBe(1);
   }, 60_000);
 
   it('links a document being typed in to a note: what was typed committed first, in its history, before the note’s text is written over it', async () => {

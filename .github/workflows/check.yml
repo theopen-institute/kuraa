@@ -19,7 +19,7 @@ env:
   PLATFORM_TESTS: packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
 
 jobs:
-  # A release commit on a candidate branch (pnpm release, 0272) changes the app's version alone, on a commit these
+  # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these
   # tests passed on (scripts/version-only.mjs): there, lint, typecheck and the test that reads the version, the rest
   # skipped (0341), as Tauri, Browsers and iOS skip it. Anything else, anywhere, is tested.
   release-commit:

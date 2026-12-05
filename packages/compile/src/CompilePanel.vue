@@ -14,6 +14,7 @@ import type { Json } from '@kuraa/feature-kit';
 import type { FeaturePanelContext, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
 import type { BookContent, CompileRequest } from './compiling.js';
 import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
+import { CONTENTS, FILES, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';
 import { known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
 import type { DeviceView } from '@kuraa/devices/contract';
@@ -33,7 +34,7 @@ async function loadContents() {
     return;
   }
   try {
-    const items = ((await ctx.request('GET', `contents?folder=${encodeURIComponent(p === '/' ? '' : p.replace(/\/$/, ''))}`)) as unknown as { items: BookContent[] }).items;
+    const { items } = await ctx.route(CONTENTS, { query: { folder: p === '/' ? '' : p.replace(/\/$/, '') } });
     if (n === contentsAsked.n) contents.value = items;
   } catch (e) {
     if (n === contentsAsked.n) error.value = ctx.explain(e).text;
@@ -57,7 +58,7 @@ const outline = computed(() => {
 /** In the book, or left out (a folder: all in it). */
 async function setIncluded(path: string, include: boolean) {
   try {
-    await ctx.request('POST', 'include', { path, include });
+    await ctx.route(INCLUDE, { body: { path, include } });
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
@@ -67,7 +68,7 @@ async function setIncluded(path: string, include: boolean) {
 /** A folder's name a heading, or not. */
 async function setHeading(path: string, heading: boolean) {
   try {
-    await ctx.request('POST', 'heading', { folder: path, heading });
+    await ctx.route(HEADING, { body: { folder: path, heading } });
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
@@ -77,7 +78,7 @@ async function setHeading(path: string, heading: boolean) {
 /** A folder's documents' titles headings, or not (0106). */
 async function setTitles(path: string, titles: boolean) {
   try {
-    await ctx.request('POST', 'titles', { folder: path, titles });
+    await ctx.route(TITLES, { body: { folder: path, titles } });
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
@@ -121,11 +122,11 @@ const topTitles = computed(() => (folder.value === null ? true : settingsOf(fold
  */
 const edited = reactive({ title: false, format: false, subtitle: false, author: false, separator: false });
 type Edited = keyof typeof edited;
-async function keep(fields: Record<string, Json>) {
+async function keep(fields: CompileSettings) {
   const f = folder.value;
   if (f === null) return;
   try {
-    await ctx.request('POST', 'settings', { folder: f, ...fields });
+    await ctx.route(SETTINGS, { body: { folder: f, ...fields } });
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
@@ -138,7 +139,7 @@ async function keep(fields: Record<string, Json>) {
 const choices = shallowRef<{ templates: string[]; images: string[] }>({ templates: [], images: [] });
 async function loadChoices() {
   try {
-    choices.value = (await ctx.request('GET', 'files')) as unknown as { templates: string[]; images: string[] };
+    choices.value = await ctx.route(FILES);
   } catch {
     // Off, or the host away: none to choose.
   }
@@ -166,7 +167,7 @@ async function saveTarget() {
   const target = Number.isFinite(n) && n >= 1 ? Math.round(n) : null;
   if (target === bookTarget.value) return;
   try {
-    await ctx.request('POST', 'target', { folder: f, target });
+    await ctx.route(TARGET, { body: { folder: f, target } });
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
@@ -253,7 +254,7 @@ async function compile() {
   try {
     // Kept for the folder, for next time (and the mark by its name): the format compiled to, and the title only where
     // it was changed here (0136: as it stood when this panel was opened, it would undo a title someone has set since).
-    await ctx.request('POST', 'settings', { folder: f, format: format.value, ...(edited.title ? { title: t === shownName.value ? null : t } : {}) });
+    await ctx.route(SETTINGS, { body: { folder: f, format: format.value, ...(edited.title ? { title: t === shownName.value ? null : t } : {}) } });
     edited.title = false;
     edited.format = false;
     void load(ctx);

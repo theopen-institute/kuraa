@@ -8,17 +8,20 @@
 // with (`new`): a draft there begins with it (`draftText`), and the name follows
 // the template when it is renamed or moved, and is forgotten when it is deleted.
 //
-//   its routes   GET templates                          the templates folders, their templates in order, each folder's for new documents
+//   its routes   (./routes.ts)
+//                GET templates                          the templates folders, their templates in order, each folder's for new documents
 //                POST new {template, folder, title}     a new document from a template, in a folder
 //                POST folder {folder}                   a folder made a templates folder
 //                DELETE folder?folder=                  an ordinary folder again (its documents stay)
 //                POST default {folder, template|null}   the template a folder's new documents begin with ('' the top level), or none
 //                POST save {path}                       a document copied into a templates folder (one made if none)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
-import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
+import { routeError } from '@kuraa/feature-kit';
+import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext, type Person } from '@kuraa/feature-kit/host';
 import { inOrder } from '@kuraa/files/contract';
 import { pathForTitle } from '@kuraa/kernel';
 import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
+import { DEFAULT, MAKE_FOLDER, NEW, SAVE, TEMPLATES, UNMAKE_FOLDER } from './routes.js';
 import { S } from './strings.js';
 
 export { TEMPLATES_FILE, draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
@@ -30,36 +33,16 @@ export interface Template {
   folder: string;
 }
 
-class Refused extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
-
-const answer = async (fn: () => Promise<Json>): Promise<FeatureResponse> => {
-  try {
-    return { body: await fn() };
-  } catch (e) {
-    if (e instanceof Refused) return { status: e.status, body: { message: e.message } };
-    throw e;
-  }
-};
-
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const extensionOf = (p: string) => (nameOf(p).lastIndexOf('.') > 0 ? nameOf(p).slice(nameOf(p).lastIndexOf('.')) : '.md');
 const bad = (p: string) => p.startsWith('/') || p.split('/').some((s) => s === '..' || s === '.');
 
-const str = (body: Json | undefined, key: string): string | null => {
-  const v = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, Json>)[key] : undefined;
-  return typeof v === 'string' ? v : null;
-};
-
 /** A folder named by a request: a folder of the workspace, never above it ('' the top level, where `top` allows it). */
-function folderParam(v: string | null, top: boolean): string {
-  const folder = (v ?? '').replace(/^\/+|\/+$/g, '');
-  if (v === null || bad(folder)) throw new Refused(400, 'folder: a folder of the workspace');
-  if (!folder && !top) throw new Refused(400, S.topLevel);
+function folderParam(v: string, top: boolean): string {
+  const folder = v.replace(/^\/+|\/+$/g, '');
+  if (bad(folder)) throw routeError('bad-request', 'folder: a folder of the workspace');
+  if (!folder && !top) throw routeError('bad-request', S.topLevel);
   return folder;
 }
 
@@ -165,33 +148,32 @@ export const templatesFeature = defineHost({
     ];
 
     /** A new document from a template, in a folder, with a title: its path. */
-    async function fromOne(req: FeatureRequest): Promise<Json> {
-      const template = str(req.body, 'template') ?? '';
-      const folder = folderParam(str(req.body, 'folder') ?? '', true);
-      const title = (str(req.body, 'title') ?? '').replace(/\s+/g, ' ').trim();
-      if (!title) throw new Refused(400, S.needsTitle);
+    async function fromOne(body: { template: string; folder?: string; title: string }, by: Person | null): Promise<{ path: string }> {
+      const template = body.template;
+      const folder = folderParam(body.folder ?? '', true);
+      const title = body.title.replace(/\s+/g, ' ').trim();
+      if (!title) throw routeError('bad-request', S.needsTitle);
       const paths = await ctx.list();
       const type = ctx.typeOf(template);
-      if (!type || !(await isTemplate(template, paths))) throw new Refused(400, S.notTemplate(template));
+      if (!type || !(await isTemplate(template, paths))) throw routeError('bad-request', S.notTemplate(template));
       const text = await textNow(ctx, template);
-      if (text === null) throw new Refused(404, S.notTemplate(template));
+      if (text === null) throw routeError('not-found', S.notTemplate(template));
       const path = pathForTitle(title, extensionOf(template), folder ? `${folder}/` : '', paths);
-      const { created } = await ctx.create([{ path, text: fromTemplate(type, text, title) }], { message: `New ${path} from template ${template}`, by: req.person });
-      if (!created.includes(path)) throw new Refused(409, `${path} was not made`);
+      const { created } = await ctx.create([{ path, text: fromTemplate(type, text, title) }], { message: `New ${path} from template ${template}`, by });
+      if (!created.includes(path)) throw routeError('conflict', `${path} was not made`);
       return { path };
     }
 
     /** A document copied into a templates folder (the first; one named Templates made where there is none): its path and folder. */
-    async function save(req: FeatureRequest): Promise<Json> {
-      const from = str(req.body, 'path') ?? '';
+    async function save(from: string, by: Person | null): Promise<{ path: string; folder: string; title: string }> {
       const paths = await ctx.list();
       const type = ctx.typeOf(from);
-      if (bad(from) || !paths.includes(from) || !type?.title) throw new Refused(400, 'path: a document of the workspace');
+      if (bad(from) || !paths.includes(from) || !type?.title) throw routeError('bad-request', 'path: a document of the workspace');
       const files = await templatesFiles(ctx, paths);
       const folders = await templatesFolders(ctx, paths);
-      if (inTemplates(from, folders) !== null) throw new Refused(409, S.notTemplate(from));
+      if (inTemplates(from, folders) !== null) throw routeError('conflict', S.notTemplate(from));
       const text = await textNow(ctx, from);
-      if (text === null) throw new Refused(404, `No ${from} here`);
+      if (text === null) throw routeError('not-found', `No ${from} here`);
       const folder = folders[0] ?? S.defaultFolder;
       const title = type.title.read(text) ?? nameOf(from);
       const path = pathForTitle(title, extensionOf(from), `${folder}/`, paths);
@@ -199,65 +181,49 @@ export const templatesFeature = defineHost({
       // already, naming a template for its new documents, that file written to say so too).
       const marking: TemplatesFile | null = folders.length ? null : { new: null, ...files.get(folder), templates: true };
       const marker = marking && !files.has(folder) ? [{ path: templatesFileOf(folder), text: writeTemplatesFile(marking)! }] : [];
-      const { created } = await ctx.create([...marker, { path, text }], { message: `Save ${from} as a template, ${path}`, by: req.person });
-      if (!created.includes(path)) throw new Refused(409, `${path} was not made`);
-      if (marking && !marker.length) await saveFile(folder, marking, `Use ${folder} as a templates folder`, req.person);
+      const { created } = await ctx.create([...marker, { path, text }], { message: `Save ${from} as a template, ${path}`, by });
+      if (!created.includes(path)) throw routeError('conflict', `${path} was not made`);
+      if (marking && !marker.length) await saveFile(folder, marking, `Use ${folder} as a templates folder`, by);
       return { path, folder, title };
     }
 
     return {
       routes: [
-        {
-          method: 'GET',
-          path: 'templates',
-          handle: () => answer(async () => {
-            const paths = await ctx.list();
-            const files = await templatesFiles(ctx, paths);
-            const folders = await templatesFolders(ctx, paths);
-            const defaults: { [folder: string]: Json } = Object.fromEntries([...files].flatMap(([f, t]) => (t.new ? [[f, t.new]] : [])));
-            return { folders, templates: (await templatesIn(ctx, folders, paths)) as unknown as Json, defaults };
-          }),
-        },
-        { method: 'POST', path: 'new', handle: (req) => answer(() => fromOne(req)) },
-        { method: 'POST', path: 'save', handle: (req) => answer(() => save(req)) },
-        {
-          method: 'POST',
-          path: 'folder',
-          handle: (req) => answer(async () => {
-            const folder = folderParam(str(req.body, 'folder'), false);
-            const was = (await templatesFiles(ctx)).get(folder) ?? { templates: false, new: null };
-            if (was.templates) throw new Refused(409, S.alreadyFolder(folder));
-            await saveFile(folder, { ...was, templates: true }, `Use ${folder} as a templates folder`, req.person);
-            return { folder };
-          }),
-        },
-        {
-          method: 'DELETE',
-          path: 'folder',
-          handle: (req) => answer(async () => {
-            const folder = folderParam(req.query.get('folder'), false);
-            const was = (await templatesFiles(ctx)).get(folder);
-            if (!was?.templates) throw new Refused(404, S.notFolder(folder));
-            await saveFile(folder, { ...was, templates: false }, `Stop using ${folder} as a templates folder`, req.person);
-            return { folder };
-          }),
-        },
-        {
-          method: 'POST',
-          path: 'default',
-          handle: (req) => answer(async () => {
-            const folder = folderParam(str(req.body, 'folder'), true);
-            const template = str(req.body, 'template');
-            const paths = await ctx.list();
-            if (template !== null && !(await isTemplate(template, paths))) throw new Refused(400, S.notTemplate(template));
-            const was = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null };
-            if (was.new !== template) {
-              const where = folder || 'the top level';
-              await saveFile(folder, { ...was, new: template }, template ? `New documents in ${where} from template ${template}` : `New documents in ${where} blank`, req.person);
-            }
-            return { folder, template };
-          }),
-        },
+        route(TEMPLATES, async () => {
+          const paths = await ctx.list();
+          const files = await templatesFiles(ctx, paths);
+          const folders = await templatesFolders(ctx, paths);
+          const defaults = Object.fromEntries([...files].flatMap(([f, t]) => (t.new ? [[f, t.new]] : [])));
+          return { folders, templates: await templatesIn(ctx, folders, paths), defaults };
+        }),
+        route(NEW, ({ body, person }) => fromOne(body, person)),
+        route(SAVE, ({ body, person }) => save(body.path, person)),
+        route(MAKE_FOLDER, async ({ body, person }) => {
+          const folder = folderParam(body.folder, false);
+          const was = (await templatesFiles(ctx)).get(folder) ?? { templates: false, new: null };
+          if (was.templates) throw routeError('conflict', S.alreadyFolder(folder));
+          await saveFile(folder, { ...was, templates: true }, `Use ${folder} as a templates folder`, person);
+          return { folder };
+        }),
+        route(UNMAKE_FOLDER, async ({ query, person }) => {
+          const folder = folderParam(query.folder, false);
+          const was = (await templatesFiles(ctx)).get(folder);
+          if (!was?.templates) throw routeError('not-found', S.notFolder(folder));
+          await saveFile(folder, { ...was, templates: false }, `Stop using ${folder} as a templates folder`, person);
+          return { folder };
+        }),
+        route(DEFAULT, async ({ body, person }) => {
+          const folder = folderParam(body.folder, true);
+          const template = body.template;
+          const paths = await ctx.list();
+          if (template !== null && !(await isTemplate(template, paths))) throw routeError('bad-request', S.notTemplate(template));
+          const was = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null };
+          if (was.new !== template) {
+            const where = folder || 'the top level';
+            await saveFile(folder, { ...was, new: template }, template ? `New documents in ${where} from template ${template}` : `New documents in ${where} blank`, person);
+          }
+          return { folder, template };
+        }),
       ],
       contributes: [contribute(DRAFT_TEXT, { text: draftText })],
       close: () => stops.forEach((s) => s()),

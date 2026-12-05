@@ -113,8 +113,9 @@ describe('a cover by chance (0419)', () => {
       ctx: {
         path: () => 'notes/trip.md',
         files: () => files.map((path) => ({ path })),
-        request: async (method: string, path: string, body?: unknown) => {
-          asked.push({ method, path, body });
+        route: async (def: { method: string; path: string }, input?: { body?: unknown }) => {
+          const { method, path } = def;
+          asked.push({ method, path, ...(input?.body !== undefined ? { body: input.body } : {}) });
           if (path === 'unsplash/random') {
             if (random instanceof Error) throw random;
             return random;

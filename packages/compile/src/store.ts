@@ -3,6 +3,7 @@
 // that says one changed; and the folder the panel is to compile.
 import { ref, shallowRef } from 'vue';
 import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import { FOLDERS } from './routes.js';
 import type { FolderCompile } from './settings.js';
 
 /** Each folder's settings that say anything. */
@@ -15,7 +16,7 @@ let asked = 0;
 export async function load(ctx: FeatureClientContext): Promise<void> {
   const n = ++asked;
   try {
-    const r = (await ctx.request('GET', 'folders')) as unknown as { folders: FolderCompile[] };
+    const r = await ctx.route(FOLDERS);
     if (n !== asked) return;
     known.value = r.folders;
     ctx.marksChanged();

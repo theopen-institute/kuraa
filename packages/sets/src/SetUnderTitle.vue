@@ -10,6 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import type { UnderTitleContext } from '@kuraa/feature-kit/client';
 import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
+import { SET } from './routes.js';
 import type { DocumentSet, Property, Value } from './set.js';
 import { coerce, valueOf } from './values.js';
 import { S } from './strings.js';
@@ -22,7 +23,7 @@ const name = props.folder ? props.folder.slice(props.folder.lastIndexOf('/') + 1
 const set = shallowRef<DocumentSet | null>(null);
 async function load() {
   try {
-    const r = (await ctx.request('GET', `set?folder=${encodeURIComponent(props.folder)}&items=no`)) as unknown as { set: DocumentSet | null };
+    const r = await ctx.route(SET, { query: { folder: props.folder, items: 'no' } });
     set.value = r.set;
     read();
   } catch {

@@ -4,8 +4,12 @@
 //   their other keys (`kept`), never in a workspace; photos searched with it; a photo chosen told to Unsplash.
 // - the workspace's part: an Unsplash cover's picture, fetched once and kept in this computer's cache (cache.ts),
 //   served from there to every page that shows it, offline too.
-import { defineHost, type FeatureResponse, type Json, type PersonContext } from '@kuraa/feature-kit/host';
+//
+// Its routes: ./routes.ts.
+import { routeError } from '@kuraa/feature-kit';
+import { defineHost, route, type PersonContext } from '@kuraa/feature-kit/host';
 import { CoverCache } from './cache.js';
+import { FORGET_KEY, KEEP_KEY, KEY, PICTURE, RANDOM, SEARCH, USED } from './routes.js';
 import { check, random, search, used, UnsplashError } from './unsplash.js';
 
 export { coverOf, positionOf, COVER, COVER_POSITION, COVER_BY, COVER_BY_LINK, NO_COVER, type CoverSource } from './cover.js';
@@ -25,117 +29,72 @@ async function keyOf(ctx: PersonContext): Promise<string | null> {
   }
 }
 
-/** Unsplash's refusal as an answer: 409 with `needsKey` where the key is the trouble, else 502. */
-function refused(e: unknown): FeatureResponse {
-  if (e instanceof UnsplashError) return { status: e.key ? 409 : 502, body: { message: e.message, needsKey: e.key } };
-  return { status: 500, body: { message: (e as Error).message } };
+/** Unsplash asked: its refusal a route's, `conflict` where the key is the trouble (the picker asks for one), else `unavailable`. */
+async function asking<T>(p: Promise<T>): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    if (e instanceof UnsplashError) throw routeError(e.key ? 'conflict' : 'unavailable', e.message);
+    throw e;
+  }
 }
 
-const NO_KEY: FeatureResponse = { status: 409, body: { message: 'Searching Unsplash needs your access key.', needsKey: true } };
+/** The person's key, or the refusal that asks for one. */
+async function needKey(ctx: PersonContext): Promise<string> {
+  const key = await keyOf(ctx);
+  if (!key) throw routeError('conflict', 'Searching Unsplash needs your access key.');
+  return key;
+}
 
 export const coverFeature = defineHost({
   id: 'cover',
   person(ctx) {
     return {
       routes: [
-        {
-          // Whether a key is kept (never the key itself).
-          method: 'GET',
-          path: 'unsplash/key',
-          handle: async (): Promise<FeatureResponse> => ({ body: { has: (await keyOf(ctx)) !== null } }),
-        },
-        {
-          // A key kept, once Unsplash takes it.
-          method: 'POST',
-          path: 'unsplash/key',
-          handle: async (req): Promise<FeatureResponse> => {
-            const key = typeof (req.body as { key?: unknown } | undefined)?.key === 'string' ? ((req.body as { key: string }).key).trim() : '';
-            if (!/^[A-Za-z0-9_-]{20,100}$/.test(key)) return { status: 400, body: { message: 'That is not an Unsplash access key: it is the long line of letters and digits under Keys, in your app on Unsplash.' } };
-            try {
-              await check(key);
-            } catch (e) {
-              return refused(e);
-            }
-            await ctx.kept(KEY_FILE).write(JSON.stringify({ key }));
-            return { body: { has: true } };
-          },
-        },
-        {
-          method: 'DELETE',
-          path: 'unsplash/key',
-          handle: async (): Promise<FeatureResponse> => {
-            await ctx.kept(KEY_FILE).remove();
-            return { body: { has: false } };
-          },
-        },
-        {
-          // Photos for words: `q`, and `page` from 1.
-          method: 'GET',
-          path: 'unsplash/search',
-          handle: async (req): Promise<FeatureResponse> => {
-            const q = (req.query.get('q') ?? '').trim();
-            if (!q) return { status: 400, body: { message: 'Search for something.' } };
-            const key = await keyOf(ctx);
-            if (!key) return NO_KEY;
-            try {
-              const found = await search(key, q, Number(req.query.get('page') ?? 1) || 1);
-              return { body: found as unknown as Json };
-            } catch (e) {
-              return refused(e);
-            }
-          },
-        },
-        {
-          // A photo by chance (0419), for Add cover: not yet told to Unsplash, which `unsplash/used` does once it is set.
-          method: 'GET',
-          path: 'unsplash/random',
-          handle: async (): Promise<FeatureResponse> => {
-            const key = await keyOf(ctx);
-            if (!key) return NO_KEY;
-            try {
-              return { body: (await random(key)) as unknown as Json };
-            } catch (e) {
-              return refused(e);
-            }
-          },
-        },
-        {
-          // A photo chosen, told to Unsplash (its `downloadLocation`).
-          method: 'POST',
-          path: 'unsplash/used',
-          handle: async (req): Promise<FeatureResponse> => {
-            const at = (req.body as { downloadLocation?: unknown } | undefined)?.downloadLocation;
-            if (typeof at !== 'string') return { status: 400, body: { message: 'downloadLocation: the address Unsplash gave' } };
-            const key = await keyOf(ctx);
-            if (!key) return NO_KEY;
-            try {
-              await used(key, at);
-              return { body: { ok: true } };
-            } catch (e) {
-              return refused(e);
-            }
-          },
-        },
+        // Whether a key is kept (never the key itself).
+        route(KEY, async () => ({ has: (await keyOf(ctx)) !== null })),
+        // A key kept, once Unsplash takes it.
+        route(KEEP_KEY, async ({ body }) => {
+          const key = body.key.trim();
+          if (!/^[A-Za-z0-9_-]{20,100}$/.test(key)) throw routeError('bad-request', 'That is not an Unsplash access key: it is the long line of letters and digits under Keys, in your app on Unsplash.');
+          await asking(check(key));
+          await ctx.kept(KEY_FILE).write(JSON.stringify({ key }));
+          return { has: true };
+        }),
+        route(FORGET_KEY, async () => {
+          await ctx.kept(KEY_FILE).remove();
+          return { has: false };
+        }),
+        // Photos for words: `q`, and `page` from 1.
+        route(SEARCH, async ({ query }) => {
+          const q = query.q.trim();
+          if (!q) throw routeError('bad-request', 'Search for something.');
+          return asking(search(await needKey(ctx), q, query.page || 1));
+        }),
+        // A photo by chance (0419), for Add cover: not yet told to Unsplash, which `unsplash/used` does once it is set.
+        route(RANDOM, async () => asking(random(await needKey(ctx)))),
+        // A photo chosen, told to Unsplash (its `downloadLocation`).
+        route(USED, async ({ body }) => {
+          await asking(used(await needKey(ctx), body.downloadLocation));
+          return { ok: true as const };
+        }),
       ],
     };
   },
   workspace(ctx) {
     const cache = new CoverCache(() => ctx.cacheDir());
     return {
-      routes: [{
+      routes: [
         // An Unsplash cover's picture (`url`), from this computer's cache, fetched into it the first time.
-        method: 'GET',
-        path: 'image',
-        handle: async (req): Promise<FeatureResponse> => {
-          const url = req.query.get('url') ?? '';
+        route(PICTURE, async ({ query }) => {
           try {
-            const { data, type } = await cache.get(url);
-            return { file: { data, type } };
+            const { data, type } = await cache.get(query.url);
+            return { data, type };
           } catch (e) {
-            return { status: 502, body: { message: (e as Error).message } };
+            throw routeError('unavailable', (e as Error).message);
           }
-        },
-      }],
+        }),
+      ],
     };
   },
 });

@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compileFeature, emptyCompile, type FolderCompile } from '@kuraa/compile';
+import { ASKED_BY } from '@kuraa/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
@@ -31,9 +32,11 @@ describe('Compile', () => {
   let dir: string;
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) =>
-    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', ...(init.headers as Record<string, string> | undefined) } });
+  // Who asks a feature's typed route (0417 §8): in its header, the body as it is.
+  const by = { [ASKED_BY]: encodeURIComponent(JSON.stringify(ANA)) };
   const post = async (route: string, body: object) => {
-    const r = await api(`/api/features/compile/${route}`, { method: 'POST', body: JSON.stringify({ body, by: ANA }) });
+    const r = await api(`/api/features/compile/${route}`, { method: 'POST', headers: by, body: JSON.stringify(body) });
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
   const folders = async () => ((await (await api('/api/features/compile/folders')).json()) as { folders: Folder[] }).folders;

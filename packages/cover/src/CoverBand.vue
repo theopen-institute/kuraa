@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import type { OverTitleContext } from '@kuraa/feature-kit/client';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, coverOf, NO_COVER, positionOf, UNSPLASH_PAGE, type CoverSource } from './cover.js';
 import { randomCover } from './random.js';
+import { PICTURE } from './routes.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: OverTitleContext; openPicker: () => void }>();
@@ -82,7 +83,7 @@ watch(sourceKey, async () => {
       url = (await props.ctx.documentFiles()?.imageUrl(source.path)) ?? null;
       if (!url) throw new Error(S.missing);
     } else {
-      const res = await props.ctx.fetch(`image?url=${encodeURIComponent(source.url)}`);
+      const res = await props.ctx.route(PICTURE, { query: { url: source.url } });
       made = URL.createObjectURL(await res.blob());
       url = made;
     }

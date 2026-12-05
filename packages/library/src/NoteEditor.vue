@@ -9,13 +9,15 @@
 // Keep in the workspace too… links a document to it (both ways).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { EditorReferences } from '@kuraa/editor-kit';
-import type { FeaturePanelContext, TextEditorHandle } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame, TextEditorHandle } from '@kuraa/feature-kit/client';
+import { EDITOR_EMBED, type EditorEmbed } from '@kuraa/editor/contract';
 import { editing } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceNoteEditing, ReferenceService } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+// Its feature's context, and its window's frame (the open document, closing it).
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const SAVE_AFTER_MS = 3000;
 
 const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
@@ -105,8 +107,10 @@ onMounted(async () => {
     base = i.draft?.base ?? i.markdown;
     version = i.draft?.version ?? i.note.version;
     state.value = i.draft ? 'unsent' : 'saved';
-    if (!box.value || !props.ctx.mountTextEditor) throw new Error(S.noEditor);
-    editor = props.ctx.mountTextEditor(box.value, {
+    // The core's editor of text that is not a file (`editor.embed`, 0417 §3).
+    const embed = props.ctx.service<EditorEmbed>(EDITOR_EMBED);
+    if (!box.value || !embed) throw new Error(S.noEditor);
+    editor = embed.text(box.value, {
       type: 'pandoc-markdown',
       text,
       readOnly: i.why.length > 0,
@@ -143,10 +147,10 @@ async function keepInWorkspace() {
   if (!refs || !id) return;
   await save();
   try {
-    const p = props.ctx.path();
+    const p = props.surface.document?.path() ?? null;
     const r = await refs.linkNote(id, p && p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
-    props.ctx.closePanel('note');
-    props.ctx.openFile(r.path);
+    props.surface.close();
+    props.ctx.files.open(r.path);
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }
@@ -165,7 +169,7 @@ async function keepInWorkspace() {
         </p>
       </div>
       <span class="note-state" :class="`note-state-${state}`" data-testid="note-state">{{ said }}</span>
-      <button type="button" class="note-close" :aria-label="S.close" data-testid="note-close" @click="ctx.closePanel('note')">×</button>
+      <button type="button" class="note-close" :aria-label="S.close" data-testid="note-close" @click="surface.close()">×</button>
     </header>
     <p v-if="failed" class="note-warn" role="alert">{{ failed }}</p>
     <p v-for="w in info?.why ?? []" :key="w" class="note-warn" data-testid="note-why">{{ w }}</p>

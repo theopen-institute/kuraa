@@ -26,6 +26,7 @@ import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, Featur
 import type { PlatformServiceName, PlatformServices } from './platform.js';
 import type { InputOptional, RouteDef, RouteInput, RouteReply } from './routes.js';
 import type { FeatureWindow } from './window.js';
+import type { FileMark } from './marks.js';
 import type { CoreHost, CoreService, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, PaletteCommand, SettingsPlace } from './client.js';
 
 /** A feature's settings for the workspace (its manifest's own), committed for everyone in it. */
@@ -102,6 +103,11 @@ export interface PageFiles {
   changed(): void;
   /** Its marks on files changed (0093): every surface showing files asks for them again. */
   marksChanged(): void;
+  /**
+   * The facts about a file or folder (its path ending in `/`) that every component in use gives it (0417 §6:
+   * `kuraa.file-marks`), in the order components are listed: what the file tree shows of it, for a surface of its own.
+   */
+  marks(path: string): FileMark[];
 }
 
 /**
@@ -169,8 +175,10 @@ export interface PageContext {
   platform<K extends PlatformServiceName>(name: K): PlatformServices[K] | null;
   /**
    * A service by name, only one its manifest names (0403), else it throws: the core's (`kuraa.documents`, `kuraa.renders`,
-   * `kuraa.tools`, `kuraa.code`, `kuraa.publications`); another feature's page part's, or its own (null where that
-   * feature is not in use here); the device's (`platform.speech`). Ask each time it is wanted.
+   * `kuraa.tools`, `kuraa.code`, `kuraa.publications`); the editor's (`editor.embed`: an editor inside a contribution)
+   * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa/editor/contract`;
+   * another feature's page part's (`PagePart.services`), or its own (null where that feature is not in use here); the
+   * device's (`platform.speech`). Ask each time it is wanted.
    */
   service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
   service<T extends object = object>(name: FeatureServiceName): T | null;
@@ -180,6 +188,11 @@ export interface PageContext {
   onBudget(fn: (budget: Budget) => void): () => void;
   /** Say a moment a person may want to feel (0369): something put in place by a drag, done, refused. */
   moment(moment: Moment): void;
+  /**
+   * Be told of each moment said, the core's or a component's (0369: haptics, which has the device feel it). Returns how
+   * to stop.
+   */
+  onMoment(fn: (moment: Moment) => void): () => void;
   /** An error in plain words, and what was actually said, as the page says errors everywhere. */
   explain(error: unknown): { text: string; details: string | null };
   /** Keys as key bindings write them ('Mod-Shift-f'), as this system shows them (⇧⌘F, Ctrl+Shift+F). */
@@ -201,13 +214,20 @@ export interface PageContext {
   window: PageWindow;
 }
 
-/** What a page part gives, as it starts: its contributions, its styles, and how to stop. */
+/** What a page part gives, as it starts: its contributions, its services, its styles, and how to stop. */
 export interface PagePart {
   /**
    * Its contributions to points (`contribute(point, …)`): the shell's, a surface's, the core's, another component's.
    * Used only while both are in use; what it requires its manifest says (`requires`, 0403).
    */
   contributes?: readonly Contribution[];
+  /**
+   * Services it offers other features' page parts (0298), each by a name under its own id (`devices.pdf-links`) that
+   * its manifest provides (0403), its type published from its `/contract`: made here, its context in their closure.
+   * Another feature has one with `ctx.service(name)`, only where its manifest names it, while both are in use; gone as
+   * this part stops.
+   */
+  services?: { readonly [name: FeatureServiceName]: object };
   /** CSS put on the page while the feature is on, and taken away as it goes out of use. */
   styles?: string;
   /** Called as it goes out of use, or another workspace is opened, before what it subscribed to is undone. */
@@ -217,22 +237,36 @@ export interface PagePart {
 /** A page part's function: given the context, it starts, and says what it contributes. */
 export type PageFunction = (ctx: PageContext) => PagePart | void;
 
+/** How a page part is started, beside its function. */
+export interface PageOptions {
+  /**
+   * It draws navigation, or what navigation shows (a surface in the navigation region, the sidebar's views): started as
+   * the page opens, as if on, before the host has said how features stand (and with no workspace open), so that the
+   * page does not start without navigation and then change; stopped once the host says it is not in use. Kept running
+   * from one workspace to the next while it is in use in both.
+   */
+  navigation?: boolean;
+}
+
 /** A feature's page part (0417 §3), as `definePage` makes it: the feature's id, and its function. */
 export interface Page {
   /** Its feature's id, as its manifest's `brings` names it. */
   readonly id: string;
   /** Called as the feature comes into use in the open workspace. */
   readonly page: PageFunction;
+  /** It draws navigation, or what navigation shows: started before the host has said how features stand. */
+  readonly navigation?: boolean;
 }
 
 /**
  * A feature's page part (0417 §3): its feature's id, as its manifest's `brings` names it, and a function of the base
- * context, called as the feature comes into use, which returns its contributions, its styles and how to stop. A page
- * module's default export, as feature 4's `defineClientFeature` was.
+ * context, called as the feature comes into use, which returns its contributions, its services, its styles and how to
+ * stop; with `{ navigation: true }` where it draws navigation or what navigation shows. A page module's default export,
+ * as feature 4's `defineClientFeature` was.
  * @since kuraa.page 5.0
  */
-export function definePage(id: string, page: PageFunction): Page {
-  return Object.freeze({ id, page });
+export function definePage(id: string, page: PageFunction, options: PageOptions = {}): Page {
+  return Object.freeze({ id, page, ...(options.navigation ? { navigation: true } : {}) });
 }
 
 /** Whether a page module's export is a page part (`definePage`), not feature 4's page half. */

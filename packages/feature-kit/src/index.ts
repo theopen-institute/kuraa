@@ -188,6 +188,20 @@ export interface FeatureStatus {
    * and what it may do. Empty where the host has no manifest for it. @since 4.17
    */
   points?: FeaturePoints;
+  /**
+   * What its manifest says of documents' header fields (0182, 0417: facts read without running anything), where it says
+   * anything: those it keeps for itself (`own`, not listed among a document's fields in Document settings) and those a
+   * past version restored keeps as the document has them now (`kept`).
+   */
+  header?: FeatureHeaderFields;
+}
+
+/** A feature's header fields, as its component's manifest says them (`"header": { "own": [...], "kept": [...] }`). */
+export interface FeatureHeaderFields {
+  /** Fields it keeps for itself (0182: a document's id), not the writer's to fill in. */
+  own: string[];
+  /** Fields a past version restored keeps as the document has them now (0182: a document's id). */
+  kept: string[];
 }
 
 /** A feature's points, as its component's manifest names them (0403). */

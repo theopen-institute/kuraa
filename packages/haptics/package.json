@@ -14,7 +14,7 @@
       "features": ["haptics"]
     },
     "requires": {
-      "kuraa.feature": "4.11",
+      "kuraa.page": "5.0",
       "platform.haptics": "1.0"
     }
   },

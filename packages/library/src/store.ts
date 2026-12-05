@@ -1,6 +1,12 @@
 // What the Library's view and its note window share: the note the window edits (0177, step 3).
 import { ref } from 'vue';
 
+/** The window a note is edited in, over the page: the Library's surface in the dialog layer (0417 §2). */
+export const NOTE_WINDOW = 'library.note';
+
+/** The window Link to a Zotero note… is chosen in, over the page (0417 §2). */
+export const LINK_WINDOW = 'library.link';
+
 /** The note being edited in place, by its address; null with none. */
 export const editing = ref<string | null>(null);
 

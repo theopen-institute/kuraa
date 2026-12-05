@@ -16,7 +16,12 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "shell.providers": "1.0",
+      "shell.settings": "1.0",
+      "shell.surfaces": "1.0",
+      "shell.tabs": "1.0",
+      "shell.menus": "1.0"
     },
     "uses": {
       "kuraa.outside-links": "1.0",
@@ -24,7 +29,11 @@
       "devices.pdf-links": "1.0",
       "platform.save": "1.0",
       "kuraa.references": "1.0",
-      "kuraa.linked-documents": "1.0"
+      "kuraa.linked-documents": "1.0",
+      "sidebar.views": "1.0",
+      "shown.places": "1.0",
+      "editor.embed": "1.0",
+      "shown.view": "1.0"
     },
     "provides": {
       "library.references": "1.0"
@@ -39,12 +48,13 @@
   },
   "dependencies": {
     "@kuraa/devices": "workspace:*",
+    "@kuraa/editor": "workspace:*",
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/format-pdf": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
+    "@kuraa/sidebar": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   }

@@ -14,35 +14,36 @@
 // ⚙, Settings (at its right). A file dragged onto the header goes to the top level.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { browserStorage, type LayoutContext, type SearchField, type WindowMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, type NavigationRegion, type PageContext, type SearchField, type WindowMenuItem } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import ConnectionLight from './ConnectionLight.vue';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import type { FileIcon as FileIconType } from '@kuraa/kernel';
 import ViewMount from './ViewMount.vue';
 
-const props = defineProps<{ ctx: LayoutContext }>();
-const ctx = props.ctx;
+// Its feature's context, and the core's navigation from the surface's frame (what a layout was given).
+const props = defineProps<{ ctx: PageContext; nav: NavigationRegion }>();
+const { ctx, nav } = props;
 
 // What the core says, kept here to draw from, and asked again when it says it changed.
-const workspace = shallowRef(ctx.workspace());
-const connection = shallowRef(ctx.connection());
-const buttons = shallowRef(ctx.panelButtons());
-const views = shallowRef(ctx.views());
-const newOpen = ref(ctx.newMenuOpen());
+const workspace = shallowRef(nav.workspace());
+const connection = shallowRef(nav.connection());
+const buttons = shallowRef(nav.panelButtons());
+const views = shallowRef(nav.views());
+const newOpen = ref(nav.newMenuOpen());
 /** Where ＋ makes a new document (0378), for its tooltip. */
-const newIn = ref(ctx.newDocumentIn());
-const search = shallowRef(ctx.search());
-const stop = ctx.onChange(() => {
-  workspace.value = ctx.workspace();
-  connection.value = ctx.connection();
-  buttons.value = ctx.panelButtons();
-  search.value = ctx.search();
-  const next = ctx.views();
+const newIn = ref(nav.newDocumentIn());
+const search = shallowRef(nav.search());
+const stop = nav.onChange(() => {
+  workspace.value = nav.workspace();
+  connection.value = nav.connection();
+  buttons.value = nav.panelButtons();
+  search.value = nav.search();
+  const next = nav.views();
   const sig = (list: typeof next) => list.map((v) => `${v.key} ${v.keys ?? ''}`).join('|');
   if (sig(next) !== sig(views.value)) views.value = next;
-  newOpen.value = ctx.newMenuOpen();
-  newIn.value = ctx.newDocumentIn();
+  newOpen.value = nav.newMenuOpen();
+  newIn.value = nav.newDocumentIn();
 });
 onBeforeUnmount(stop);
 
@@ -131,7 +132,7 @@ const backTip = computed(() => {
   return f.keys ? `${S.back(f.label)} (${ctx.keyLabel(f.keys)})` : S.back(f.label);
 });
 const searchTip = computed(() => (search.value?.keys ? `${search.value.placeholder} (${ctx.keyLabel(search.value.keys)})` : search.value?.placeholder ?? ''));
-const hideTip = computed(() => `${S.hide} (${ctx.keyLabel(ctx.navigationKeys())})`);
+const hideTip = computed(() => `${S.hide} (${ctx.keyLabel(nav.navigationKeys())})`);
 
 // A view asked for by its keys (⇧⌘E, the files'): shown, with the focus in it (the tree's row that takes it, else the
 // first thing that does). After the page is drawn again: the sidebar, put away, is shown again for it first.
@@ -141,7 +142,7 @@ function focusShown() {
   const to = el?.querySelector<HTMLElement>('[tabindex="0"]') ?? el?.querySelector<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])');
   to?.focus();
 }
-const stopViewAsked = ctx.onViewAsked((key) => {
+const stopViewAsked = nav.onViewAsked((key) => {
   if (!views.value.some((v) => v.key === key)) return;
   choose(key);
   void nextTick(focusShown);
@@ -195,7 +196,7 @@ const field: SearchField = {
 };
 // What is found, below the field: once something is typed, or, for a search that says so (0217), at once.
 const searching = computed(() => searchShown.value && (query.value.trim() !== '' || !!search.value?.empty));
-const mountResults = (el: HTMLElement) => ctx.mountSearch(el, field);
+const mountResults = (el: HTMLElement) => nav.mountSearch(el, field);
 /** Search shown, the cursor in its field, what is there chosen: by its keys (⇧⌘F), or the magnifier. */
 function openSearch() {
   choose(SEARCH);
@@ -205,7 +206,7 @@ function openSearch() {
   });
 }
 // After the page is drawn again: the sidebar, put away (0168), is shown again for it first.
-const stopAsked = ctx.onSearchAsked(openSearch);
+const stopAsked = nav.onSearchAsked(openSearch);
 onBeforeUnmount(stopAsked);
 /** Escape: what is typed cleared; with nothing typed, back to the view under Search (0190, 0276). */
 function escape() {
@@ -240,7 +241,7 @@ onMounted(() => {
     onDrop: ({ source }) => {
       over.value = false;
       const path = draggedPath(source.data);
-      if (path) ctx.move(path, '');
+      if (path) nav.move(path, '');
     },
   });
 });
@@ -253,8 +254,8 @@ onBeforeUnmount(() => stopDrop());
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
            Its menu: the workspaces (the views are in the bar's, 0232). -->
       <div class="sidebar-title">
-        <ConnectionLight v-if="workspace.open" :info="connection" @trouble="ctx.syncTrouble()" />
-        <button v-if="hasMenu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
+        <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
+        <button v-if="hasMenu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="nav.workspaceMenu($event.currentTarget as HTMLElement)">
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
         <span v-else class="workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
@@ -268,18 +269,18 @@ onBeforeUnmount(() => stopDrop());
             :title="b.keys ? `${b.label} (${ctx.keyLabel(b.keys)})` : b.label"
             :aria-label="b.label"
             :data-testid="`${b.id}-button`"
-            @click="ctx.askPanel(b.feature, b.id)"
+            @click="nav.askPanel(b.feature, b.id)"
           ><FileIcon :icon="b.icon" /></button>
           <!-- ＋, a new document at once (0097), solid; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). -->
           <span class="new-split">
             <button
               type="button"
               class="new-main"
-              :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(ctx.newDocumentKeys()))"
+              :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(nav.newDocumentKeys()))"
               :aria-label="S.newDocument"
               data-testid="new-menu"
-              @click="ctx.newDocument()"
-              @contextmenu.prevent="ctx.newMenu($event.currentTarget as HTMLElement)"
+              @click="nav.newDocument()"
+              @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
             ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
             <button
               type="button"
@@ -289,7 +290,7 @@ onBeforeUnmount(() => stopDrop());
               aria-haspopup="menu"
               :aria-expanded="newOpen"
               data-testid="new-menu-more"
-              @click="ctx.newMenu($event.currentTarget as HTMLElement)"
+              @click="nav.newMenu($event.currentTarget as HTMLElement)"
             ><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
           </span>
         </template>
@@ -359,9 +360,9 @@ onBeforeUnmount(() => stopDrop());
         class="sidebar-foot-button"
         :title="hideTip"
         :aria-label="S.hide"
-        :aria-keyshortcuts="ctx.keyLabel(ctx.navigationKeys())"
+        :aria-keyshortcuts="ctx.keyLabel(nav.navigationKeys())"
         data-testid="sidebar-hide"
-        @click="ctx.hideNavigation()"
+        @click="nav.hideNavigation()"
       ><FileIcon :icon="SIDEBAR_ICON" /></button>
       <button
         type="button"
@@ -369,7 +370,7 @@ onBeforeUnmount(() => stopDrop());
         :title="S.settings"
         :aria-label="S.settings"
         data-testid="sidebar-settings"
-        @click="ctx.settings()"
+        @click="nav.settings()"
       ><FileIcon :icon="SETTINGS_ICON" /></button>
     </div>
   </div>

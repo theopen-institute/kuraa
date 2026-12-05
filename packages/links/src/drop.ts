@@ -2,20 +2,20 @@
 // Without ⌥ a file dropped on a pane opens there (0178), as before: the editor takes the drop only with it held, and
 // the pane then leaves it (only the innermost target acts).
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { FILE_DRAG, type FeatureEditorContext } from '@kuraa/feature-kit/client';
+import { FILE_DRAG } from '@kuraa/feature-kit/client';
 import { relativeTarget } from '@kuraa/kernel';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { idFor, keep, kept, titleOf, type PickerDeps } from './picker.js';
+import { idFor, keep, kept, titleOf, type LinkEditor, type PickerDeps } from './picker.js';
 
 /** The document a drag carries, where it is one of the workspace's documents and not this one; else null. */
-function documentDragged(data: Record<string | symbol, unknown>, ctx: FeatureEditorContext): string | null {
+function documentDragged(data: Record<string | symbol, unknown>, ctx: LinkEditor): string | null {
   if (data.kind !== FILE_DRAG || typeof data.path !== 'string' || data.path === ctx.path) return null;
   const file = ctx.files().find((f) => f.path === data.path);
   return file && file.title !== undefined && !file.cannotOpen ? file.path : null;
 }
 
-export function dropPlugin(ctx: FeatureEditorContext, deps: PickerDeps): Plugin {
+export function dropPlugin(ctx: LinkEditor, deps: PickerDeps): Plugin {
   return new Plugin({
     view(view: EditorView) {
       if (ctx.readOnly) return {};

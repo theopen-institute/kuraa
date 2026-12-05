@@ -68,6 +68,13 @@ const points = (field: string, example: string) => {
     .optional();
 };
 
+const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
+/** A list of header fields' names, in `header`. */
+const fieldList = (name: string) => {
+  const say = `its "header.${name}" is a list of header fields' names`;
+  return z.array(z.string({ error: say }).min(1, { error: say }), { error: say }).optional();
+};
+
 /** The manifest, as an author writes it. */
 export const manifestSchema = z
   .looseObject(
@@ -108,6 +115,16 @@ export const manifestSchema = z
         .array(z.enum(MAY, { error: `its "may" are what it may do: some of ${MAY.map((m) => `"${m}"`).join(', ')}` }))
         .optional()
         .describe('What it may do to the workspace and the world, apart from points.'),
+      header: z
+        .strictObject(
+          {
+            own: fieldList('own').describe('Header fields it keeps for itself, not the writer’s to fill in: not listed among a document’s fields in Document settings.'),
+            kept: fieldList('kept').describe('Header fields a past version restored keeps as the document has them now (a document’s id).'),
+          },
+          { error: HEADER },
+        )
+        .optional()
+        .describe('What the feature it brings does with documents’ header fields (0182): read without running anything.'),
     },
     { error: 'its "kuraa" field in package.json is not an object' },
   )

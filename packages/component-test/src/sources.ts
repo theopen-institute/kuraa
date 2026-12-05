@@ -261,6 +261,10 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
   const problems: string[] = [];
   const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point];
   for (const [point, u] of Object.entries(used.since).sort(([a], [b]) => a.localeCompare(b))) {
+    // A page part (0417, `kuraa.page` 5.0) is given what feature 4's members it shares were (the window's primitives,
+    // a moment, a menu's entry), tagged with the minor of feature 4 they came in: named by `kuraa.page`, they ask for
+    // nothing more.
+    if (point === 'kuraa.feature' && named('kuraa.page') !== undefined) continue;
     const said = named(point);
     if (said === undefined) {
       if (!DATA_POINTS.has(point)) problems.push(`its code uses ${u.member} (${point} ${u.version}, ${u.at}), but its manifest names no ${point}: "requires" (or "uses", where it does without) { "${point}": "${u.version}" }`);

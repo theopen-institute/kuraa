@@ -10,7 +10,7 @@
 import { defineRunComponent, type VoiceInfo, type VoiceSource } from '@kuraa/run-kit';
 import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION, runtimeDir, runtimeDownloads, runtimeFetched } from './download.js';
 import { LANGUAGES } from './espeak.js';
-import { onnxRuntime, speak } from './speak.js';
+import { letGo, onnxRuntime, speak } from './speak.js';
 
 const voice = ([id, name, language, quality]: string[]): VoiceInfo => ({ id: id!, name: name!, language: language!, quality: quality as VoiceInfo['quality'] });
 
@@ -79,6 +79,7 @@ export const kokoroVoices: VoiceSource = {
     if (!ENGLISH.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
     return speak(dir, voice, text, o?.signal, languagesDir());
   },
+  letGo,
 };
 
 export const kokoroLanguages: VoiceSource = {
@@ -97,6 +98,7 @@ export const kokoroLanguages: VoiceSource = {
     if (!OTHERS.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
     return speak(dir, voice, text, o?.signal, langs);
   },
+  letGo,
 };
 
 export default defineRunComponent({

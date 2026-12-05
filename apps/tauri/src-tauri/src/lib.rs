@@ -26,6 +26,8 @@ mod keystore;
 #[cfg(desktop)]
 mod links;
 #[cfg(desktop)]
+mod memory;
+#[cfg(desktop)]
 mod menu;
 #[cfg(desktop)]
 mod notifications;

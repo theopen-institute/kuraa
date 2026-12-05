@@ -10,6 +10,9 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 
 export * from './index.js';
 
+/** How short a device's memory is (0401): `critical`, the system may end the app soon. */
+export type MemoryLevel = 'low' | 'critical';
+
 export interface HostFeature {
   /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineFeature. */
   apiVersion: number;
@@ -515,6 +518,12 @@ export interface FeatureContext {
   /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.13 */
   onBudget(fn: (budget: Budget) => void): () => void;
   /**
+   * Told when the device says its memory is short (0401): `low`, or `critical` (the system may end the app soon). Let
+   * go of what can be made again (a model, an index kept on the disk, a cache); never what is not yet saved. Until the
+   * host closes; returns how to stop. Not told on a device that does not say. @since 4.15
+   */
+  onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
+  /**
    * Tell the person something while Kuraa is not in front (0391): the system's notification, where the System
    * notifications component is on and the person has not turned the notice's kind off; a click opens its document of
    * this workspace (`path`). Said and forgotten: nothing where it is not shown. @since 4.14
@@ -654,6 +663,12 @@ export interface PersonContext {
   budget(): Budget;
   /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.13 */
   onBudget(fn: (budget: Budget) => void): () => void;
+  /**
+   * Told when the device says its memory is short (0401): `low`, or `critical` (the system may end the app soon). Let
+   * go of what can be made again (a model, an index kept on the disk, a cache); never what is not yet saved. Until the
+   * host closes; returns how to stop. Not told on a device that does not say. @since 4.15
+   */
+  onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
   /**
    * Tell its client halves in every page of the person's, on every host that manages them here, a document open or
    * not (FeatureClientContext.onMessage, with no path): a device that synced, say.

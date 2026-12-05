@@ -69,6 +69,7 @@ import { RoomLife } from './room-life.js';
 import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
+import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
 
@@ -138,6 +139,11 @@ export interface HostOptions {
    * Default: one of its own, told nothing (spending).
    */
   budget?: DeviceBudget;
+  /**
+   * What the device says of its memory (0401): its hub's. Told it is short, the host lets go of what it can make
+   * again. Default: one of its own, told nothing.
+   */
+  memory?: DeviceMemory;
   /**
    * Tell the person something while Kuraa is not in front (0391): the hub's notices, which say it of this workspace
    * where they want it. Default: none said.
@@ -289,6 +295,10 @@ export class Host {
   /** Told of the budget's changes (onBudget) until this host closes, through one listener to the hub's budget. */
   private readonly budgetHeard = new Set<(b: Budget) => void>();
   private readonly stopBudget: () => void;
+  /** What the device says of its memory (0401), and the components told of it (onMemoryLow). */
+  readonly memory: DeviceMemory;
+  private readonly memoryHeard = new Set<(level: MemoryLevel) => void>();
+  private readonly stopMemory: () => void;
   /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
   private onlineClock: Paced | undefined;
   private stopOnlineBudget: (() => void) | undefined;
@@ -479,6 +489,8 @@ export class Host {
         }
       }
     });
+    this.memory = options.memory ?? new DeviceMemory();
+    this.stopMemory = this.memory.onShort((level) => this.memoryShort(level));
     const identity = options.identity;
     this.git = repositoryAt(this.dir);
     if (identity) this.git.setAuthor(identity);
@@ -756,6 +768,7 @@ export class Host {
     this.closed = true;
     const began = Date.now();
     this.stopBudget();
+    this.stopMemory();
     this.budgetHeard.clear();
     this.renders?.close();
     this.watcher?.close();
@@ -1703,6 +1716,38 @@ export class Host {
     }
   }
 
+  /**
+   * Memory short on the device (0401): what this workspace can make again let go of. Rooms nobody is in are closed
+   * (their edits saved first, or kept if they cannot be), libgit2 lets go of what it keeps of the repository, the
+   * voices of their models, and each component on of what it says it can. Never what is not yet saved.
+   */
+  private memoryShort(level: MemoryLevel): void {
+    if (this.closed) return;
+    this.log(`memory is ${level === 'critical' ? 'very ' : ''}short on this device: letting go of what can be made again`);
+    this.life.dropIdle();
+    void this.git.letGo?.().catch(() => undefined);
+    for (const v of this.voiceSources.values()) {
+      try {
+        v.letGo?.();
+      } catch (e) {
+        this.log(`the voice source ${v.id} could not let go of memory: ${(e as Error).message}`);
+      }
+    }
+    for (const fn of this.memoryHeard) {
+      try {
+        fn(level);
+      } catch (e) {
+        this.log(`a component could not let go of memory: ${(e as Error).message}`);
+      }
+    }
+  }
+
+  /** Told when memory is short on the device (0401), until this host closes. Returns how to stop. */
+  onMemoryLow(fn: (level: MemoryLevel) => void): () => void {
+    this.memoryHeard.add(fn);
+    return () => void this.memoryHeard.delete(fn);
+  }
+
   /** Told when the device's budget changes (0389), until this host closes. Returns how to stop. */
   onBudget(fn: (b: Budget) => void): () => void {
     this.budgetHeard.add(fn);
@@ -1713,6 +1758,7 @@ export class Host {
     return {
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),
+      onMemoryLow: (fn) => this.onMemoryLow(fn),
       notice: (n) => this.notice(n),
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),

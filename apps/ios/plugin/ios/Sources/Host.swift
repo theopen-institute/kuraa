@@ -136,6 +136,16 @@ final class KuraaHost {
     }
   }
 
+  /**
+   * Memory short (0401): the system's warning to the host, a JSON line on Bare's channel, `{ "memory": "critical" }`
+   * (iOS says it once, as it is about to end apps that keep too much).
+   */
+  func memoryShort() {
+    guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["memory": "critical"]) else { return }
+    line.append(10)
+    Task { try? await ipc.write(line) }
+  }
+
   /** The device's facts to the host (0389, step 3): a JSON line on Bare's channel, `{ "device": facts }`. */
   private func tellDevice(_ facts: [String: Bool]) {
     guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["device": facts]) else { return }

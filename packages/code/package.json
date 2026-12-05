@@ -14,10 +14,15 @@
     },
     "requires": {
       "kuraa.feature": "4.3"
+    },
+    "uses": {
+      "kuraa.runs": "1.0",
+      "kuraa.code": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

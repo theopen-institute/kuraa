@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { cloudVoices, defineProvider } from '../../packages/voice-cloud/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
 
 let host: RunningHost;
@@ -54,7 +54,7 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    features: standardFeatures,
+    features: standardFeatures, manifests: standardManifests,
     run: { engines: [], components: [defineRunComponent({ name: 'test-cloud-voices', voices: [cloudVoices(acme)] })] },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },

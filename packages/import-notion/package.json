@@ -13,11 +13,16 @@
       "features": ["import-notion"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.3",
+      "import.plans": "1.0"
+    },
+    "uses": {
+      "import.sources": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./client": "./src/client.ts"
   },
   "dependencies": {

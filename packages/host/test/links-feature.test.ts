@@ -12,6 +12,7 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { linksFeature } from '@kuraa/links';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
+import { standardManifests } from '@kuraa/features';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -50,7 +51,7 @@ describe('Links: ids', () => {
     writeFileSync(join(dir, 'part/calm.md'), '---\ntitle: Calm\n---\n\nStill.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, features: [linksFeature] });
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, features: [linksFeature] });
   });
 
   const clients: HeadlessClient[] = [];

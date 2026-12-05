@@ -17,7 +17,7 @@ import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { lineText, originOf, remarkableDevice, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
 import { TestCloud } from '../../packages/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { KEYS } from './env.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
@@ -225,7 +225,7 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    features: standardFeatures,
+    features: standardFeatures, manifests: standardManifests,
     run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [device], renderers: [renderer] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-devices-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },

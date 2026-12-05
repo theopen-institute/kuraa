@@ -25,7 +25,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { standardFeatures } from '@kuraa/features';
+import { standardFeatures, standardManifests } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import { standardRunComponents } from '@kuraa/run-components';
 import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched, type YouSource } from '@kuraa/host';
@@ -652,6 +652,7 @@ export class Seats {
       // backup where seats keep one (0382), and the devices where they keep those (0385).
       hosts: {
         features: standardFeatures,
+        manifests: standardManifests,
         languages: standardLanguages,
         ...(this.o.timings ? { timings: this.o.timings } : {}),
         run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.backups ? {} : { syncs: [] }), ...(this.o.devices ? {} : { devices: [] }) })) },

@@ -18,6 +18,7 @@ import { startHost, type HostTimings, type RunningHost } from '../src/index.js';
 import { libraryFeature } from '@kuraa/library';
 import { fileSource } from '@kuraa/references-file';
 import { createPerson, personFile } from '../src/peers/person.js';
+import { standardManifests } from '@kuraa/features';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -166,7 +167,7 @@ describe('reference libraries on a host', () => {
     return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
   };
   const start = async (o: { managePerson?: boolean; timings?: Partial<HostTimings> } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: o.timings ?? FAST, managePerson: o.managePerson, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
+    running = await startHost({ manifests: standardManifests, dir, timings: o.timings ?? FAST, managePerson: o.managePerson, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
   };
   const clients: HeadlessClient[] = [];
   /** A document opened in a room, as the app opens it: a client typing in it. */
@@ -799,7 +800,7 @@ describe('two reference sources, side by side', () => {
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nAs shown.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, managePerson: true, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource(), fileSource] })] } });
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: true, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource(), fileSource] })] } });
   });
   afterEach(async () => {
     await running.close();

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/src/index.js';
 import { standardRunComponents } from '../../packages/run-components/src/index.js';
 import { markLengthsFeature, marksFeature } from '../../packages/feature-example/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { standardLanguages } from '../../packages/language-en/src/index.js';
 import { createPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { E2E, NOTES } from './env.js';
@@ -35,6 +35,8 @@ const running = await startHost({
   run: { engines: ['r'], components: standardRunComponents, allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
   // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on for the workspace.
   features: [...standardFeatures, marksFeature, markLengthsFeature],
+  // Their manifests (0403), the example's as its author would write it: its point, and the other's contribution to it.
+  manifests: [...standardManifests, { id: 'marks', host: './host.js', brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.feature': '4.0' }, provides: { 'marks.notes': '1.0' } }],
   // Kuraa's own English (0269), as the programs that start a host give it.
   languages: standardLanguages,
   staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),

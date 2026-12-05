@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/src/index.js';
-import { standardFeatures } from '../../packages/features/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];
@@ -35,7 +35,7 @@ test('a conflict block shows both versions, and choosing settles it for everyone
   writeFileSync(join(dir, 'notes.md'), DOC);
   git('add', '-A');
   git('commit', '-q', '-m', 'Merged, with conflicts');
-  const host = await startHost({ features: standardFeatures,
+  const host = await startHost({ features: standardFeatures, manifests: standardManifests,
     dir,
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 200, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },

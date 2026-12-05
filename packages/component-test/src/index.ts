@@ -2,8 +2,11 @@
 // Kuraa's repository:
 //
 //   checkComponent(dir)      what is wrong with a built component's package before anyone adds it: its manifest, the
-//                            points it names against the kits its package depends on, its files, and whether the
-//                            host can load it (ids its publisher's, versions served, what it gives a component)
+//                            points it names against the kits its package depends on, its files, what its built
+//                            halves import against what the host and the page share (0403, step 6), the versions
+//                            its manifest says against the members its sources use (their `@since`, read with
+//                            TypeScript's checker), and whether the host can load it (ids its publisher's, versions
+//                            served, what it gives a component)
 //   startTestHost({ ... })   a real Kuraa host on a workspace of its own (the files given), with the component and
 //                            nothing else of Kuraa's but its formats: its routes asked, its features turned on, its
 //                            themes and client halves served, as in the app
@@ -17,6 +20,11 @@ import { POINTS as FEATURE_POINTS } from '@kuraa/feature-kit';
 import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
 import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa/host';
+import { importProblems } from './built.js';
+import { checkSources } from './sources.js';
+
+export { importProblems, type BuiltParts } from './built.js';
+export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoints, type PointsUsed } from './sources.js';
 
 /**
  * The kit that describes each of Kuraa's points (its `POINTS`, 0403): what a component's `peerDependencies` should
@@ -37,9 +45,10 @@ const KIT_MAJOR = new Set(['kuraa.feature', 'kuraa.format']);
 
 /**
  * What is wrong with a built component (its folder), each in words; none where it is ready to add. Its host half is
- * loaded, as a host loads it.
+ * loaded, as a host loads it. Its sources (`src`, .ts files) are read with TypeScript's checker for the versions they
+ * use, unless `sources` is false: slower than the rest, as it reads the kits' types too.
  */
-export async function checkComponent(dir: string): Promise<string[]> {
+export async function checkComponent(dir: string, o: { sources?: boolean } = {}): Promise<string[]> {
   const at = resolve(dir);
   const problems: string[] = [];
   let pkg: Record<string, unknown>;
@@ -51,7 +60,7 @@ export async function checkComponent(dir: string): Promise<string[]> {
   if (pkg.kuraa === undefined) return ['its package.json has no "kuraa" manifest'];
   const problem = manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
   if (problem) return [problem];
-  const m = pkg.kuraa as { id: string; host?: string; page?: string; theme?: string; style?: string; requires?: { [p: string]: string }; uses?: { [p: string]: string }; label?: string };
+  const m = pkg.kuraa as { id: string; host?: string; page?: string; theme?: string; style?: string; runtimes?: string[]; requires?: { [p: string]: string }; uses?: { [p: string]: string }; provides?: { [p: string]: string }; label?: string };
   if (m.label === undefined) problems.push('it has no "label": Settings shows its package\'s name instead');
   for (const part of ['host', 'page', 'theme', 'style'] as const) {
     const file = m[part];
@@ -76,8 +85,13 @@ export async function checkComponent(dir: string): Promise<string[]> {
       problems.push(`its peerDependencies' "${name}": "${range}" is not of the ${point} it requires, ${version} ("^${major}.0.0")`);
     }
   }
+  const built = !problems.some((p) => p.includes('is not there'));
+  // What its built halves import, against what is shared (and what Bare gives, where it runs there).
+  if (built) problems.push(...importProblems(at, m, pkg as Parameters<typeof importProblems>[2], named));
+  // The versions its sources use, against those its manifest says.
+  if (o.sources !== false) problems.push(...checkSources(at, m));
   // Loaded as a host loads it: what it gives, its ids, its versions.
-  if (!problems.some((p) => p.includes('is not there'))) {
+  if (built) {
     const loaded = await loadComponents([at], { tolerant: true, from: 'folder' });
     const why = loaded.components[0]?.problem;
     if (why) problems.push(why);

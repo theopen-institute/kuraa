@@ -3,25 +3,20 @@
 // there, never which device they are on.
 //
 // Each app implements what it can, in its own native code (on iOS it may not be downloaded), and reports it: each
-// service it gives, at a whole-number version (as extension points have, 0146). The page makes the catalog from that
-// report and one way of calling the app, and gives a feature each service it `uses` (`platform.<name>`) by
-// `ctx.platform(name)`, or null where this device has none. A feature that is nothing without one says it `needs` it,
-// and is not started where it is not offered (0369, *Decided* 2): a device never pretends to have what it has not.
+// service it gives, at the version it offers (`major.minor`, each service a point of its own, 0403: `platform.notify`).
+// The page makes the catalog from that report and one way of calling the app, and gives a feature each service its
+// manifest names (`platform.<name>`) by `ctx.platform(name)`, where the app's offer serves the version named (the same
+// major, a minor no older), or null. A feature whose manifest requires one is not started where it is not offered so
+// (0369, *Decided* 2): a device never pretends to have what it has not.
 //
 // Nothing here names the page (no DOM type): the same catalog is to be given to the device's own host later (the
 // desktop app's hub, the phone's host, never a server's), over the app's own channel to it (0369, *Decided* 1).
 import type { Json } from './index.js';
-import { POINTS, versionParts } from './points.js';
+import { POINTS, serves, versionParts, type PointVersion } from './points.js';
 
-/** The platform contract's major version: a component names it in its manifest's `contracts` as `"platform": "1.0"`. */
-export const PLATFORM_API_VERSION = 1;
-/**
- * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
- * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391); 1.9 `links` (0391, step 2); 1.10
- * `searchIndex` (0391, step 3); 1.11 `keyStore` (0391, step 4); 1.12 `wake` (0400); 1.13 `notify`'s `clear` (0402).
- */
-export const PLATFORM_API_MINOR = 13;
+// No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
+// added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394); notify 1.1: `clear`
+// (0402).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -64,7 +59,7 @@ export interface FileBytes {
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
-/** A file handed to the device: its name (never a path), its media type if known, its bytes. @since 1.1 */
+/** A file handed to the device: its name (never a path), its media type if known, its bytes. */
 export interface PlatformFile {
   name: string;
   type?: string;
@@ -73,14 +68,14 @@ export interface PlatformFile {
 
 /**
  * A file saved where the person says (0369, step 3): the desktop app's save dialog, an iPhone's share sheet (Save to
- * Files, AirDrop…), a browser's downloads. Every device has it. @since 1.1
+ * Files, AirDrop…), a browser's downloads. Every device has it.
  */
 export interface SaveService {
   /** Handed over to be saved; resolves once it is (where to, and whether, is the person's to say: not told). */
   save(file: PlatformFile): Promise<void>;
 }
 
-/** What is shared: a title, words, an address, files; any of them. @since 1.1 */
+/** What is shared: a title, words, an address, files; any of them. */
 export interface Shared {
   title?: string;
   text?: string;
@@ -91,7 +86,7 @@ export interface Shared {
 /**
  * The system's sharing (0369, step 3): an iPhone's share sheet, a browser's (`navigator.share`) where it has one. Where
  * there is none, a feature does what it would without (copies the link), in its own words: never a share that says it
- * shared. @since 1.1
+ * shared.
  */
 export interface ShareService {
   /** Whether it can share this (some share an address and words, not files). */
@@ -100,7 +95,7 @@ export interface ShareService {
   share(what: Shared): Promise<boolean>;
 }
 
-/** Opening elsewhere (0369, step 3): an address in its own app (the browser, mail), a file in another app. @since 1.1 */
+/** Opening elsewhere (0369, step 3): an address in its own app (the browser, mail), a file in another app. */
 export interface OpenService {
   /** An address opened in its own app (the system's browser for the web, its mail app for `mailto:`), never in the page. */
   link(url: string): void;
@@ -111,7 +106,7 @@ export interface OpenService {
   file?(file: PlatformFile): Promise<void>;
 }
 
-/** An item of Kuraa's in the app's menu bar: what is said when it is chosen, its words, its keys. @since 1.2 */
+/** An item of Kuraa's in the app's menu bar: what is said when it is chosen, its words, its keys. */
 export interface MenuBarItem {
   id: string;
   label: string;
@@ -123,7 +118,7 @@ export interface MenuBarItem {
  * One of the app's menus with Kuraa's items in it (0369, step 4): `app`, `file`, `edit`, `view`, `go`, `window` or
  * `help` are the app's own, where it has one (`app` is a Mac's application menu; elsewhere what it has there goes in
  * File), Kuraa's items set beside its own; any other id is a menu of Kuraa's, under its label, before Window. `null`
- * is a line between items. @since 1.2
+ * is a line between items.
  */
 export interface MenuBarMenu {
   id: string;
@@ -134,7 +129,7 @@ export interface MenuBarMenu {
 /**
  * The app's menu bar (0369, step 4): a computer's (the desktop app's), later an iPad's. Kuraa's items are put in it,
  * all at once, beside the app's own (About, Quit, Edit's, Window's, which stay the app's); the app says which is
- * chosen. A device with no menu bar (a phone, a browser) has none of this. @since 1.2
+ * chosen. A device with no menu bar (a phone, a browser) has none of this.
  */
 export interface MenuBarService {
   /** Kuraa's items, in place of those set before; none (`[]`) takes them all away. */
@@ -143,7 +138,7 @@ export interface MenuBarService {
   onChoose(fn: (id: string) => void): () => void;
 }
 
-/** A file the person chose: its name, its type, its bytes; where a folder's files were chosen, its path in it. @since 1.3 */
+/** A file the person chose: its name, its type, its bytes; where a folder's files were chosen, its path in it. */
 export interface PickedFile {
   name: string;
   type: string;
@@ -152,13 +147,13 @@ export interface PickedFile {
   path?: string;
 }
 
-/** What a folder of this device's is chosen for, which the dialog says: a workspace, new workspaces, data, a component. @since 1.3 */
+/** What a folder of this device's is chosen for, which the dialog says: a workspace, new workspaces, data, a component. */
 export type FolderPurpose = 'open' | 'workspaces' | 'data' | 'component';
 
 /**
  * Choosing (0369, step 4): files with the system's picker (a computer's dialog, an iPhone's Files), on every device;
  * a folder's files where the device can; a folder of this device's, by its path, where the app has a dialog for the
- * host on the device (the desktop app). @since 1.3
+ * host on the device (the desktop app).
  */
 export interface PickService {
   /**
@@ -176,7 +171,7 @@ export interface PickService {
   folder?(purpose: FolderPurpose): Promise<string | null>;
 }
 
-/** An item of a menu the system draws: what is said when it is chosen, its words, whether it can be now, a tick. @since 1.4 */
+/** An item of a menu the system draws: what is said when it is chosen, its words, whether it can be now, a tick. */
 export interface PopupMenuItem {
   id: string;
   label: string;
@@ -184,12 +179,12 @@ export interface PopupMenuItem {
   checked?: boolean;
   /**
    * The keys that do the same, shown at its right, as the app spells keys ('Mod-1': ⌘1, Ctrl+1); for the system to
-   * show, not to take. @since 1.7
+   * show, not to take. @since platform.popupMenus 1.1
    */
   keys?: string;
 }
 
-/** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. @since 1.4 */
+/** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. */
 export interface PopupMenu {
   at: { x: number; y: number };
   items: (PopupMenuItem | null)[];
@@ -197,22 +192,22 @@ export interface PopupMenu {
 
 /**
  * The system's own menus, for the page's (0369, step 4): a right-click's, a file's, drawn by the system as its other
- * apps' are. Where the device has none (a browser, a phone for now), the page draws its own. @since 1.4
+ * apps' are. Where the device has none (a browser, a phone for now), the page draws its own.
  */
 export interface PopupMenuService {
   /** Shown at its point; the id of the item chosen, null where it was closed with none. */
   show(menu: PopupMenu): Promise<string | null>;
 }
 
-/** How heavy a tap is felt. @since 1.5 */
+/** How heavy a tap is felt. */
 export type HapticWeight = 'light' | 'medium' | 'heavy';
-/** What a notice's feel says: done, careful, or failed. @since 1.5 */
+/** What a notice's feel says: done, careful, or failed. */
 export type HapticNotice = 'success' | 'warning' | 'error';
 
 /**
  * The device's touch feedback (0369, step 4): a tap felt, as its other apps give one. A phone's feedback generators,
  * a Mac's trackpad (felt only under a finger on it), a vibration where the browser has one on a touch screen; none on
- * most computers. Said and forgotten: nothing comes back. @since 1.5
+ * most computers. Said and forgotten: nothing comes back.
  */
 export interface HapticsService {
   /** Something met or set down (a drop, a menu opening). */
@@ -225,7 +220,7 @@ export interface HapticsService {
 
 /**
  * What the device says of its power and its network (0389), each fact only where it tells it (a browser tells little),
- * never guessed. @since 1.6
+ * never guessed.
  */
 export interface DeviceFacts {
   /** The system asked every app to save battery: Low Power Mode, battery saver, a power-saver profile. */
@@ -242,7 +237,7 @@ export interface DeviceFacts {
 
 /**
  * The device's power and network as its system says them (0389): the facts the core makes its budget from (save
- * battery, save data). What is paced reads the budget, not these; a component that shows them may read them. @since 1.6
+ * battery, save data). What is paced reads the budget, not these; a component that shows them may read them.
  */
 export interface DeviceService {
   /** The facts as last told: none yet where the device has not said (just started). */
@@ -253,7 +248,7 @@ export interface DeviceService {
 
 /**
  * A notification (0391): what the system shows the person while Kuraa is not in front, in its own place for them
- * (Notification Centre, the lock screen). @since 1.8
+ * (Notification Centre, the lock screen).
  */
 export interface SystemNotification {
   /** Its first line: what happened. */
@@ -269,7 +264,7 @@ export interface SystemNotification {
 /**
  * The system's notifications (0391), shown only while Kuraa is not in front (the system's own rule in an app; a
  * browser's page while it is not focused). Asked of the person the first time one would be shown. A click opens what it
- * is about: the page is told (`onOpen`) where it is open, the app opened first where it is not. @since 1.8
+ * is about: the page is told (`onOpen`) where it is open, the app opened first where it is not.
  */
 export interface NotifyService {
   /** Show it: whether it was (false: the person has not allowed them, or Kuraa is in front). */
@@ -283,7 +278,7 @@ export interface NotifyService {
   onOpen?(fn: (open: { workspace: string; path?: string }) => void): () => void;
   /**
    * Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the device, whose
-   * they were). An app from before does nothing. @since 1.13
+   * they were). An app from before does nothing. @since platform.notify 1.1
    */
   clear?(): Promise<void>;
 }
@@ -291,7 +286,7 @@ export interface NotifyService {
 /**
  * Links to Kuraa that other apps open (0391, step 2): `kuraa://open?workspace=…&path=…`, and `new`, `add`, `command`,
  * from Shortcuts, a launcher, a script, a web page. The app registers the scheme with the system and tells its own
- * page of each, whole, as it came; the page does what it says. @since 1.9
+ * page of each, whole, as it came; the page does what it says.
  */
 export interface LinksService {
   /**
@@ -301,7 +296,7 @@ export interface LinksService {
   onLink(fn: (url: string) => void): () => void;
 }
 
-/** A document as the system's search is given it (0391, step 3). @since 1.10 */
+/** A document as the system's search is given it (0391, step 3). */
 export interface SearchItem {
   /** The workspace it is in, by its id on the device's list: what a click opens it in. */
   workspace: string;
@@ -319,7 +314,7 @@ export interface SearchItem {
  * The system's search (0391, step 3: Spotlight, through CoreSpotlight on a Mac and an iPhone): the device's
  * documents given to its own index, each found there by its title and words, a click opening it in Kuraa (the app
  * opens `kuraa://open?workspace=…&path=…`, as a link from another app). The host's side only: the host keeps it in
- * step with the workspaces. @since 1.10
+ * step with the workspaces.
  */
 export interface SearchIndexService {
   /** Each given, in place of what the index had of the same document. */
@@ -335,7 +330,7 @@ export interface SearchIndexService {
 /**
  * The system's store of secrets (0391, step 4: the Keychain on a Mac and an iPhone, Credential Manager on Windows, the
  * Secret Service on Linux), the app's own: each secret by a name. The host keeps the person's credentials in it rather
- * than in files where the app offers it. The host's side only. @since 1.11
+ * than in files where the app offers it. The host's side only.
  */
 export interface KeyStoreService {
   /** The secret kept by this name; null where none is. */
@@ -359,7 +354,7 @@ export interface WakeRegistration {
 /**
  * Waking this device by push (0400): where the system puts it to sleep (a phone), the app registers for background
  * pushes, and the host tells the devices it syncs with how to wake it, through the app's wake relay. The host's side
- * only. @since 1.12
+ * only.
  */
 export interface WakeService {
   /** Its registration, once the system has given the app a push token; null where it has none (no relay, refused). */
@@ -396,8 +391,6 @@ export type PlatformSide = 'page' | 'host';
 
 /** What the contract says of each service. */
 export interface PlatformServiceInfo {
-  /** The version of the app's side of it this contract speaks: the page uses a service only where the app reports this one. */
-  readonly version: number;
   /** Where it may be given. */
   readonly sides: readonly PlatformSide[];
   /** Whether a page that is not the app's own (a joined host's, 0127) may ask it; else only the app's own hub's pages. */
@@ -407,27 +400,42 @@ export interface PlatformServiceInfo {
 }
 
 export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformServiceInfo } = Object.freeze({
-  spelling: { version: versionParts(POINTS['platform.spelling']).major, sides: ['page'], anyPage: true, label: "the system's spell checker" },
-  speech: { version: versionParts(POINTS['platform.speech']).major, sides: ['page'], anyPage: true, label: "the system's voices" },
-  save: { version: versionParts(POINTS['platform.save']).major, sides: ['page'], anyPage: true, label: 'saving files' },
-  share: { version: versionParts(POINTS['platform.share']).major, sides: ['page'], anyPage: true, label: "the system's sharing" },
-  open: { version: versionParts(POINTS['platform.open']).major, sides: ['page'], anyPage: true, label: 'opening in other apps' },
-  menuBar: { version: versionParts(POINTS['platform.menuBar']).major, sides: ['page'], anyPage: true, label: "the app's menu bar" },
-  pick: { version: versionParts(POINTS['platform.pick']).major, sides: ['page'], anyPage: true, label: 'choosing files' },
-  popupMenus: { version: versionParts(POINTS['platform.popupMenus']).major, sides: ['page'], anyPage: true, label: "the system's menus" },
-  haptics: { version: versionParts(POINTS['platform.haptics']).major, sides: ['page'], anyPage: true, label: 'touch feedback' },
-  device: { version: versionParts(POINTS['platform.device']).major, sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
-  notify: { version: versionParts(POINTS['platform.notify']).major, sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
-  links: { version: versionParts(POINTS['platform.links']).major, sides: ['page'], anyPage: false, label: 'links from other apps' },
-  searchIndex: { version: versionParts(POINTS['platform.searchIndex']).major, sides: ['host'], anyPage: false, label: "the system's search" },
-  keyStore: { version: versionParts(POINTS['platform.keyStore']).major, sides: ['host'], anyPage: false, label: "the system's key store" },
-  wake: { version: versionParts(POINTS['platform.wake']).major, sides: ['host'], anyPage: false, label: 'waking by push' },
+  spelling: { sides: ['page'], anyPage: true, label: "the system's spell checker" },
+  speech: { sides: ['page'], anyPage: true, label: "the system's voices" },
+  save: { sides: ['page'], anyPage: true, label: 'saving files' },
+  share: { sides: ['page'], anyPage: true, label: "the system's sharing" },
+  open: { sides: ['page'], anyPage: true, label: 'opening in other apps' },
+  menuBar: { sides: ['page'], anyPage: true, label: "the app's menu bar" },
+  pick: { sides: ['page'], anyPage: true, label: 'choosing files' },
+  popupMenus: { sides: ['page'], anyPage: true, label: "the system's menus" },
+  haptics: { sides: ['page'], anyPage: true, label: 'touch feedback' },
+  device: { sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
+  notify: { sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
+  links: { sides: ['page'], anyPage: false, label: 'links from other apps' },
+  searchIndex: { sides: ['host'], anyPage: false, label: "the system's search" },
+  keyStore: { sides: ['host'], anyPage: false, label: "the system's key store" },
+  wake: { sides: ['host'], anyPage: false, label: 'waking by push' },
 });
 
-/** Of an app's report, the services one side may be given (`PLATFORM_SERVICES`' `sides`): the page's, or the host's. */
+/** The version this catalog speaks of a service (POINTS' `platform.<name>`): '1.1'. */
+export const platformVersion = (name: PlatformServiceName): PointVersion => POINTS[`platform.${name}`];
+
+/**
+ * A version an app reports as the catalog reads it: `major.minor`; a whole number (an app from before 0403) its `.0`;
+ * anything else none.
+ */
+export function reportedVersion(said: unknown): PointVersion | null {
+  if (typeof said === 'number' && Number.isInteger(said) && said >= 0) return `${said}.0`;
+  return typeof said === 'string' && /^\d+\.\d+$/.test(said) ? (said as PointVersion) : null;
+}
+
+/** Of an app's report, the services one side may be given (`PLATFORM_SERVICES`' `sides`): the page's, or the host's; each version as the catalog reads it. */
 export function reportFor(side: PlatformSide, report: PlatformReport | undefined): PlatformReport {
-  const out: { [service: string]: number } = {};
-  for (const [name, version] of Object.entries(report ?? {})) if (isPlatformService(name) && PLATFORM_SERVICES[name].sides.includes(side)) out[name] = version;
+  const out: { [service: string]: PointVersion } = {};
+  for (const [name, said] of Object.entries(report ?? {})) {
+    const version = reportedVersion(said);
+    if (version && isPlatformService(name) && PLATFORM_SERVICES[name].sides.includes(side)) out[name] = version;
+  }
   return out;
 }
 
@@ -441,14 +449,17 @@ export function platformServiceOf(ref: string): PlatformServiceName | null {
   return isPlatformService(name) ? name : null;
 }
 
-/** What an app reports it gives: each service by name, at the version its side speaks. A name it does not know, ignored. */
-export type PlatformReport = { readonly [service: string]: number };
+/**
+ * What an app reports it gives: each service by name, at the version it offers (`"1.1"`; an app from before 0403 a
+ * whole number, its major). A name it does not know, ignored.
+ */
+export type PlatformReport = { readonly [service: string]: string | number };
 
 /** One call to the app: a service, one of its methods, the arguments; its answer, or a rejection saying why. */
 export type PlatformCall = (service: string, method: string, args: Json[]) => Promise<unknown>;
 
 /**
- * The app telling the page (@since 1.2): `fn` given each value it says of a service's event (`menuBar`'s `choose`).
+ * The app telling the page: `fn` given each value it says of a service's event (`menuBar`'s `choose`).
  * Returns how to stop.
  */
 export type PlatformListen = (service: string, event: string, fn: (value: unknown) => void) => () => void;
@@ -459,6 +470,13 @@ export interface Platform {
   get<K extends PlatformServiceName>(name: K): PlatformServices[K] | null;
   /** Whether this device offers it. */
   has(name: PlatformServiceName): boolean;
+  /**
+   * The version it offers it at (0403): the app's, where the app gives it; this catalog's, where the page's own does.
+   * Null where it has none.
+   */
+  version(name: PlatformServiceName): PointVersion | null;
+  /** Whether it offers it at a version serving the one asked (`'1.1'`: the same major, a minor no older). */
+  serves(name: PlatformServiceName, asked: string): boolean;
   /** The services it offers, in the contract's order. */
   offered(): PlatformServiceName[];
 }
@@ -673,7 +691,13 @@ const REQUIRED: { readonly [K in PlatformServiceName]?: readonly string[] } = { 
 export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, web: Partial<PlatformServices> = {}, listen?: PlatformListen): Platform {
   const made = new Map<PlatformServiceName, object>();
   const order = Object.keys(PLATFORM_SERVICES) as PlatformServiceName[];
-  const fromApp = (name: PlatformServiceName) => !!call && report[name] === PLATFORM_SERVICES[name].version;
+  // The app's, where it offers the major this catalog speaks: a newer minor is all this catalog's and more; an older
+  // one, what a member since then does there is the app's to say (it ignores what it does not know).
+  const offeredBy = (name: PlatformServiceName): PointVersion | null => {
+    const v = reportedVersion(report[name]);
+    return v && versionParts(v).major === versionParts(platformVersion(name)).major ? v : null;
+  };
+  const fromApp = (name: PlatformServiceName) => !!call && offeredBy(name) !== null;
   const get = <K extends PlatformServiceName>(name: K): PlatformServices[K] | null => {
     if (!isPlatformService(name)) return null;
     let s = made.get(name) as PlatformServices[K] | undefined;
@@ -688,9 +712,15 @@ export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, w
     }
     return s;
   };
+  const version = (name: PlatformServiceName): PointVersion | null => (get(name) === null ? null : fromApp(name) ? offeredBy(name) : platformVersion(name));
   return Object.freeze({
     get,
     has: (name: PlatformServiceName) => get(name) !== null,
+    version,
+    serves: (name: PlatformServiceName, asked: string) => {
+      const v = version(name);
+      return v !== null && serves(v, asked);
+    },
     offered: () => order.filter((n) => get(n) !== null),
   });
 }
@@ -699,14 +729,15 @@ export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, w
 export const NO_PLATFORM: Platform = makePlatform();
 
 /**
- * Of what a feature `needs`, the platform's services this device does not offer, by name, in its order: one this
- * page does not know at all (a feature written for a newer contract) among them, as it cannot be given either.
+ * Of the platform's points a feature's manifest requires (`{ "platform.menuBar": "1.0" }`, 0403), the services this
+ * device does not offer at a version serving them, by name, in their order: one this page does not know at all (a
+ * feature written for a newer catalog) among them, as it cannot be given either.
  */
-export function platformLacks(needs: readonly string[] | undefined, platform: Platform): string[] {
-  return (needs ?? []).flatMap((ref) => {
+export function platformLacks(requires: { readonly [point: string]: string } | undefined, platform: Platform): string[] {
+  return Object.entries(requires ?? {}).flatMap(([ref, asked]) => {
     if (!ref.startsWith('platform.')) return [];
     const name = platformServiceOf(ref);
-    return name && platform.has(name) ? [] : [ref.slice('platform.'.length)];
+    return name && platform.serves(name, asked) ? [] : [ref.slice('platform.'.length)];
   });
 }
 

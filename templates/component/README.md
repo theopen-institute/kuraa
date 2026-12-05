@@ -24,7 +24,7 @@ A component's manifest says what it is before anything of it runs:
   "page": "./dist/client.js",
   "runtimes": ["node", "bare"],
   "brings": { "features": ["acme.wordcount"] },
-  "requires": { "kuraa.feature": "4.0" }
+  "requires": { "kuraa.feature": "4.3" }
 }
 ```
 
@@ -56,7 +56,10 @@ in the host half, and ask it with `request`.
 `@kuraa/component-test` gives:
 
 - `checkComponent(dir)`: what is wrong with the built package, before anyone adds it: its manifest, its points
-  against its `peerDependencies`, its files, and whether a host can load it.
+  against its `peerDependencies`, its files, what its built halves import against what Kuraa shares (and, where
+  `runtimes` names `bare`, against Node's modules Bare gives), the versions its manifest says against the members its
+  sources use (`src`, read with TypeScript's checker: the newest `@since` of each point, the services it asks for by
+  name), and whether a host can load it. `npx kuraa-component check` says the same.
 - `startTestHost({ components: [dir], files })`: a real Kuraa host on a workspace of its own, with your component
   and nothing else of Kuraa's but its formats. Ask its API as the app does (`host.json('/api/features')`, your
   routes at `/api/features/<id>/…`), turn your feature on (`host.turnOn(id)`), write files into its workspace.

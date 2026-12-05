@@ -13,7 +13,7 @@
       "features": ["search"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.15"
     },
     "provides": {
       "search.properties": "1.0"

@@ -27,7 +27,7 @@ impl<R: Runtime> KuraaIos<R> {
         self.call("openUrl", serde_json::json!({ "url": url.as_str() }));
     }
 
-    /// What the app gives its page of the platform's services (0369): `{ "spelling": 1, … }`, or none if the Swift
+    /// What the app gives its page of the platform's services (0369): `{ "spelling": "1.0", … }`, or none if the Swift
     /// cannot say. Waited on, so asked before the event loop runs (the Swift answers it on a queue of its own).
     pub fn report(&self) -> serde_json::Value {
         match self.0.run_mobile_plugin::<serde_json::Value>("report", ()) {

@@ -14,7 +14,7 @@
       "features": ["example.hello"]
     },
     "requires": {
-      "kuraa.feature": "4.0"
+      "kuraa.feature": "4.3"
     }
   },
   "files": ["dist"],

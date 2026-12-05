@@ -12,7 +12,7 @@
       "features": ["links"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.4"
     },
     "uses": {
       "kuraa.documents": "1.0",

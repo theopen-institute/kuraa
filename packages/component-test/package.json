@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "sodium-native": "5.2.1",
+    "typescript": "^6.0.3",
     "udx-native": "1.22.1"
   },
   "peerDependencies": {
@@ -51,6 +52,7 @@
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.5",
-    "semver": "7.8.6"
+    "semver": "7.8.6",
+    "vue": "^3.5.45"
   }
 }

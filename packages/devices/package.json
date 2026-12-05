@@ -17,6 +17,7 @@
     },
     "uses": {
       "kuraa.devices": "1.0",
+      "kuraa.run.devices": "1.1",
       "kuraa.references": "1.0",
       "kuraa.linked-documents": "1.0",
       "platform.save": "1.0"

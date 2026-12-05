@@ -19,47 +19,48 @@ fn page(app: &AppHandle, webview: &Webview) -> Page {
     }
 }
 
-/// What the app offers of the platform's services (0369), each at the version its side speaks (the contract's
-/// PLATFORM_SERVICES): put in each page before bridge.js (main.rs), which gives it the page as window.kuraa.platform.
+/// What the app offers of the platform's services (0369), each at the version it offers, `major.minor` (each service a
+/// point of its own, 0403: feature-kit's POINTS `platform.…`): put in each page before bridge.js (main.rs), which gives
+/// it the page as window.kuraa.platform.
 /// The page makes its catalog from it; a service named here is asked through the commands below.
 pub fn platform_report() -> Value {
     let mut report = serde_json::Map::new();
     if spelling::offered() {
-        report.insert("spelling".into(), json!(1));
+        report.insert("spelling".into(), json!("1.0"));
     }
     if speech::offered() {
-        report.insert("speech".into(), json!(1));
+        report.insert("speech".into(), json!("1.0"));
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
-    report.insert("menuBar".into(), json!(1));
+    report.insert("menuBar".into(), json!("1.0"));
     // The device's power and network, as its system says them (0389).
     if crate::device::offered() {
-        report.insert("device".into(), json!(1));
+        report.insert("device".into(), json!("1.0"));
     }
     // A Mac's trackpad, felt under a finger (0369, step 4).
     if crate::haptics::offered() {
-        report.insert("haptics".into(), json!(1));
+        report.insert("haptics".into(), json!("1.0"));
     }
     // The system's own menus for the page's, where they say when they close (0369, step 4).
     if crate::menu::popup_offered() {
-        report.insert("popupMenus".into(), json!(1));
+        report.insert("popupMenus".into(), json!("1.1"));
     }
     // Links to Kuraa from other apps (0391, step 2).
-    report.insert("links".into(), json!(1));
+    report.insert("links".into(), json!("1.0"));
     // The system's notifications (0391), from the app as it is bundled.
     if crate::notifications::offered() {
-        report.insert("notify".into(), json!(1));
+        report.insert("notify".into(), json!("1.1"));
     }
     // The system's search (0391, step 3), for the host: the page is never given it (its side is the host's).
     if crate::spotlight::offered() {
-        report.insert("searchIndex".into(), json!(1));
+        report.insert("searchIndex".into(), json!("1.0"));
     }
     // The system's key store (0391, step 4), for the host's credentials.
     if crate::keystore::offered() {
-        report.insert("keyStore".into(), json!(1));
+        report.insert("keyStore".into(), json!("1.0"));
     }
     // A folder by the system's dialog (choose_folder), for the host on this computer: bridge.ts tells only its own pages.
-    report.insert("pick".into(), json!(1));
+    report.insert("pick".into(), json!("1.0"));
     Value::Object(report)
 }
 

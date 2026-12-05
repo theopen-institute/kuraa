@@ -9,8 +9,13 @@ export const ROOT = resolve(import.meta.dirname, '..');
 
 /** @typedef {{ name: string; host?: boolean; page?: boolean; range?: string; published?: boolean; why?: string }} SharedModule */
 
+const TABLE = JSON.parse(readFileSync(join(ROOT, 'packages/feature-kit/shared-modules.json'), 'utf8'));
+
 /** @type {SharedModule[]} Every module shared, as the table has it. */
-export const SHARED = JSON.parse(readFileSync(join(ROOT, 'packages/feature-kit/shared-modules.json'), 'utf8')).modules;
+export const SHARED = TABLE.modules;
+
+/** @type {string[]} Node's modules a host half may import under Bare (by their names without `node:`). */
+export const BARE_BUILTINS = TABLE.bare;
 
 /** The names the host shares with components' host halves. */
 export const HOST_SHARED = SHARED.filter((m) => m.host).map((m) => m.name);

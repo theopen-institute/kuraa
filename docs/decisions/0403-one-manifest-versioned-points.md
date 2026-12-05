@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: decided by the owner (2026-12-05). Steps 1 to 4 built.** The first of the majors the
+**Status: decided by the owner (2026-12-05). Steps 1 to 6 built.** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -273,8 +273,41 @@ repository change with publishing, its own step.
    of any component's, and every feature the app starts to having its manifest (`kuraa-manifests.test.ts`).
 5. **The platform's services as points.** Apps say each service's versions; `platform` leaves the manifest's
    points; members added within today's platform minors become their services' minors.
+
+   *Built:* the platform has no version of its own (`PLATFORM_API_*` gone); each service is its point in feature-kit's
+   `POINTS`, and what was added within the old minors is its service's minor: `platform.popupMenus` 1.1 (an item's
+   `keys`, 0394), `platform.notify` 1.1 (`clear`, 0402), each such member marked `@since platform.<name> 1.n`. Apps
+   report each service at `major.minor` (the desktop app popupMenus and notify 1.1, the iPhone notify 1.1, the rest
+   1.0); a whole number from an app before this is read as its `.0`. The catalog takes the app's where its major is
+   the catalog's (`Platform.version`, `serves`), the page's own at the catalog's version; a feature is given a service
+   (`ctx.platform`) only where the offer serves the version its manifest names, and one whose manifest requires a
+   service the device does not offer so is not started, Settings naming the version needed ("the system's menus
+   1.1"). The host reads the app's report (`KURAA_PLATFORM`) the same way. Kuraa's own manifests keep 1.0: popup menus
+   pass `keys` through (an older app ignores them), and the core, not a feature, calls `clear`.
 6. **`check` grown.** The least minor from `@since`, over TypeScript's checker; Bare's modules for `runtimes`; built
    imports against the shared table; peers by the kits' `POINTS`. A test runs it over Kuraa's own components.
+
+   *Built:* `checkComponent` reads a component's sources (`src`, its .ts files and its .vue files' scripts, each read
+   as TypeScript at its lines, with Vue's macros) with TypeScript's checker (`sources.ts`: a dependency of
+   component-test, left out of its bundle). Each name that is a kit's member, or gives one (a property of an object
+   written where a kit's type is asked for: a feature's `person`), counts its `@since`: bare for the kit's own point
+   (feature-kit's `kuraa.feature`, editor-kit's `kuraa.format`; run-kit's bare tags are its base's, no point), else
+   the point it names (`@since platform.notify 1.1`, `@since run.devices 1.1`; the theme's and the block renderer's
+   tags now name theirs, `kuraa.theme`, `kuraa.block`); a tag of an older major asks for nothing. It says where the
+   manifest names a point at an older minor than its code uses, or not at all (but a data file's: a theme's, a
+   style's, a language pack's); a service its code asks for by name (`ctx.service(RUNS_SERVICE)`,
+   `ctx.platform('menuBar')`, each name's literal type) that its manifest does not name; and a platform service or a
+   host's core service it names that its code never asks for (only where every name it asks by is known). What a
+   built half imports (`built.ts`, following its chunks) is held to the table: a page half to the page's shared
+   modules alone; a host half to the host's, Node's (Bare's, the table's new `bare` list, which Bare's build reads
+   too, where `runtimes` names bare), and its own `dependencies`; each shared package it imports among its
+   `peerDependencies`, at a range meeting the table's. The kits' peers by their `POINTS` were step 2's. A test runs the
+   source check over Kuraa's 52 components in one program (`versions.test.ts`, three seconds), with a fixture saying
+   less than it uses. Run on them, it found twelve that said less than their code used: six features calling
+   `ctx.platform` (4.4) while saying 4.3, search (`onMemoryLow`, 4.15), sets (4.7), the sidebar (4.12), Pandoc's format
+   (the formatting bar, format 3.2), Kokoro (`letGo`, voices 1.1), and Devices using a device library's `makeFolder`
+   (`kuraa.run.devices` 1.1, now in its `uses`); and the component template (`notify`, 4.3). Each manifest now says
+   what its code uses. Not seen: a .vue file's template, and a service asked for by a name its type does not know.
 7. **Package versions from the tables**, set by `pnpm release`; nothing published yet.
 
 `may` is named here and recorded from step 2, but checked for every write in feature 5.0, whose contexts are split by

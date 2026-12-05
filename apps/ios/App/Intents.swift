@@ -2,17 +2,17 @@
 // it is built: open a document, make one, add text to one, run a command. Each is a `kuraa:` link given to the app as
 // another app's would be (Links), so there is one way in and one set of rules: the page does what it says, asking
 // first where it changes something until the person says not to on this device. Each opens the app, where the page is.
+//
+// In the app's own sources, not the plugin's (apps/ios/plugin), as Xcode reads the actions from the app's: so posted
+// to the plugin (its Arrivals, NotificationCenter's name below), which makes the link and keeps it for the page (0399).
 import AppIntents
 import Foundation
 
-/** A `kuraa:` link of an action and its words (Platform.swift's `kuraaLink`). */
-private func link(_ action: String, _ items: [(String, String?)]) -> URL? { kuraaLink(action, items) }
-
-/** The link given to the app, as the system gives another app's. */
+/** An action and its words, as a `kuraa:` link has them, given to the app as the system gives another app's link. */
 @MainActor
-private func follow(_ url: URL?) throws -> some IntentResult {
-  guard let url else { throw KuraaError("That is not something Kuraa can do.") }
-  Links.shared.arrived(url)
+private func link(_ action: String, _ words: [(String, String?)]) -> some IntentResult {
+  let given = words.compactMap { name, value in value.map { [name, $0] } }
+  NotificationCenter.default.post(name: Notification.Name("org.kuraa.ios.link"), object: nil, userInfo: ["action": action, "words": given])
   return .result()
 }
 
@@ -27,8 +27,8 @@ struct OpenDocumentIntent: AppIntent {
   var path: String?
 
   @MainActor
-  func perform() async throws -> some IntentResult {
-    try follow(link("open", [("workspace", workspace), ("path", path)]))
+  func perform() async -> some IntentResult {
+    link("open", [("workspace", workspace), ("path", path)])
   }
 }
 
@@ -47,8 +47,8 @@ struct NewDocumentIntent: AppIntent {
   var workspace: String?
 
   @MainActor
-  func perform() async throws -> some IntentResult {
-    try follow(link("new", [("workspace", workspace), ("folder", folder), ("title", title), ("text", text)]))
+  func perform() async -> some IntentResult {
+    link("new", [("workspace", workspace), ("folder", folder), ("title", title), ("text", text)])
   }
 }
 
@@ -69,8 +69,8 @@ struct AddToDocumentIntent: AppIntent {
   }
 
   @MainActor
-  func perform() async throws -> some IntentResult {
-    try follow(link("add", [("workspace", workspace), ("path", path), ("text", text)]))
+  func perform() async -> some IntentResult {
+    link("add", [("workspace", workspace), ("path", path), ("text", text)])
   }
 }
 
@@ -87,8 +87,8 @@ struct RunCommandIntent: AppIntent {
   var workspace: String?
 
   @MainActor
-  func perform() async throws -> some IntentResult {
-    try follow(link("command", [("workspace", workspace), ("path", path), ("id", command)]))
+  func perform() async -> some IntentResult {
+    link("command", [("workspace", workspace), ("path", path), ("id", command)])
   }
 }
 

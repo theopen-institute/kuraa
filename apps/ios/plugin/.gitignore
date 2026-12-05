@@ -1,0 +1,6 @@
+# Written by the plugin's build (tauri-plugin): Tauri's Swift API, copied in.
+/.tauri
+# Swift's, should the package be built or opened on its own.
+/ios/.build
+/ios/.swiftpm
+/ios/Package.resolved

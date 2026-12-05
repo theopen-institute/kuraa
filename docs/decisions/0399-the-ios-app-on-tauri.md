@@ -4,7 +4,7 @@
 > mobile entry) and [0369](0369-what-the-platform-offers.md)'s "Tauri on iOS and Android (one shell everywhere)",
 > within [0221](0221-a-host-on-phones.md)'s step 8.
 
-**Status: step 2 built.** The owner asked what a Tauri shell would gain over the Swift one, how big a move it is,
+**Status: step 3 built** (tried in the Simulator; an iPhone's is step 5). The owner asked what a Tauri shell would gain over the Swift one, how big a move it is,
 had it tried (*"do the spike"*), then: *"okay, start moving forward"*.
 
 ## Why
@@ -77,4 +77,48 @@ app, in the iOS 27 Simulator.
   no computer's app (as the Rust tests, 0271). This change itself changes the shell (`main.rs` and `lib.rs`), so the
   next release is a whole-app update.
 - **CI: iOS** checks the crate's library for an iPhone (`cargo check --lib --target aarch64-apple-ios`): a change to
-  the desktop that breaks the phone's build is seen as it is made.
+  the desktop that breaks the phone's build is seen as it is made. (Since step 3, the app's build makes the library.)
+
+## Step 3: the iOS app on Tauri
+
+The app is the crate's iOS entry: its Swift is the entry's plugin, and Xcode's app links the crate.
+
+- **The plugin** (`apps/ios/plugin`, the crate `tauri-plugin-kuraa-ios`, a dependency of the app's crate for iOS
+  alone): its Swift package (`ios/`) is the Swift app's, built by cargo (swift-rs) with Tauri's Swift API and BareKit's
+  Swift side. `Host.swift` is `KuraaApp.swift`'s `KuraaHost`, its SwiftUI state a callback (`onSaid`); `Platform.swift`
+  is as it was; `KuraaPlugin.swift` does what `KuraaApp`, `Page`, `PageDelegate` and `RenderPage` did. Made before
+  UIKit starts, it registers the wake-ups to sync, sets the notifications' delegate and hears the app go to the
+  background and back; given Tauri's web view, it sets it as `Page` did, starts the host, loads its page with the
+  WebKit bridge, and puts the render page under it.
+- **The entry** (`src/mobile.rs`): the window, and what Tauri's hooks are told: a link elsewhere opened in its app
+  (`on_navigation`), a download kept and offered in the share sheet (`on_download`), each through the plugin. New
+  windows are the plugin's (`NewWindows`, in front of wry's UI delegate), as the spike found.
+- **Links to Kuraa, Spotlight's results, Shortcuts.** tao's scene delegate passes on a `kuraa:` link opened while the
+  app runs, but not one that starts it (in the scene's connection options), nor a Spotlight result (a user activity
+  with no web address): the plugin puts a method of its own in front of each of the three (`Arrivals`), as the Mac's
+  `spotlight.rs` does with tao's app delegate. The app declares the scene lifecycle (`UIApplicationSceneManifest`),
+  which UIKit is to require and which tao takes only where it is declared. The Shortcuts actions (`App/Intents.swift`)
+  stay in the app's own sources, where Xcode reads them from, and post their link's action and words to the plugin.
+- **Pushes that wake the phone** ([0400](0400-waking-a-phone-to-sync.md), built beside this): the push token and a
+  background push are told to the app's delegate, which is tao's, with none of those methods; and UIKit reads which
+  methods a delegate has as it is set. So the plugin, made before `UIApplicationMain`, puts its own in
+  `UIApplication.setDelegate:`, which adds the three to the delegate's class before UIKit has it (`Push`, only in a
+  build given a wake relay). The longer round while charging is registered as the plugin is made, as the short one.
+- **The build** (`apps/ios/build.mjs`): the crate built as a static library (`cargo rustc --lib --crate-type
+  staticlib`, debug, or release for the App Store) for the Simulator or an iPhone; BareKit's framework fetched from
+  bare-kit-swift's release, pinned with its checksum (the plugin's package pins the same version), linked and embedded
+  by the app with the addons' frameworks; the frameworks the crate's Rust calls linked by name (a static library
+  leaves them to the app); the app's start a `main.m` calling `start_app`. The modes are as they were, so CI: iOS
+  (`--check`) and the Release workflow's ios job (`--archive --upload`) call it as before, Rust's target for an iPhone
+  added first.
+- **The shell**: the crate's manifest, lockfile and `lib.rs` change (the plugin, for iOS alone), so the next release
+  is a whole-app update again; the plugin is no part of a computer's app, and not in the fingerprint.
+- **Tried in the Simulator** (iOS 27): the host serving in 0.5–2 s, the page and the render page as before, the page's
+  bridge answering (spelling, the device's facts), a download offered in the share sheet, a link elsewhere opened in
+  Safari, going to the background saving and suspending the host, coming back resuming it, the scene delegate's
+  methods taken before its scene connects. `KURAA_TRY_SCRIPT=<script>` (a build for trying it) runs a script in the
+  page and logs what it returned.
+- **Not tried here**: a link or a Spotlight result reaching the app (the Simulator asks *Open in "Kuraa"?* first,
+  which nothing here can answer), Shortcuts' actions, the keyboard over the page (the web view now fills the window
+  and WebKit makes room for the keyboard, where SwiftUI made the view smaller above it), the system's wake-ups to sync
+  (the Simulator has none), a build for the App Store: the iPhone's trial, step 5.

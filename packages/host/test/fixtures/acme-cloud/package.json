@@ -4,12 +4,14 @@
   "type": "module",
   "kuraa": {
     "id": "acme.cloud",
+    "label": "Cloud",
+    "description": "Says hello from a package.",
     "host": "./host.mjs",
     "brings": {
       "features": ["acme.cloud"]
     },
     "requires": {
-      "kuraa.feature": "4.0"
+      "kuraa.host": "5.0"
     }
   }
 }

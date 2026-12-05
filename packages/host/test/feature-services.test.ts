@@ -1,5 +1,6 @@
 // What the feature contract gained for moving references and devices into their features (0196, step 10, part 1):
-// services a feature says it uses (the core's, and those another feature provides, while it is on); changing any
+// services a feature says it uses (the core's, and those another feature's workspace part provides, while it is on,
+// 0417 §4); changing any
 // file the person may (`ctx.edit`, declared), through its room where it is open; and a route answering with a file,
 // sent so that it runs nothing.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -7,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineFeature, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type WorkspaceContext, type Json } from '@kuraa/feature-kit/host';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 
@@ -18,22 +19,18 @@ interface Greeter {
   greet(name: string): string;
 }
 
-let ctxOf: Record<string, FeatureContext> = {};
-const provider = defineFeature({
+let ctxOf: Record<string, WorkspaceContext> = {};
+const provider = defineHost({
   id: 'greeter',
-  label: 'Greeter',
-  onByDefault: true,
-  services: { 'greeter.hello': { greet: (name: string) => `Hello, ${name}` } satisfies Greeter },
-  open: (ctx) => {
+  workspace: (ctx) => {
     ctxOf.greeter = ctx;
-    return {};
+    // Made for the workspace, as the part is; and one under another's id, left out.
+    return { services: { 'greeter.hello': { greet: (name: string) => `Hello, ${name}` } satisfies Greeter, 'other.thing': {} } };
   },
 });
-const user = defineFeature({
+const user = defineHost({
   id: 'caller',
-  label: 'Caller',
-  onByDefault: true,
-  open: (ctx) => {
+  workspace: (ctx) => {
     ctxOf.caller = ctx;
     return {
       routes: [
@@ -66,11 +63,9 @@ const user = defineFeature({
     };
   },
 });
-const unsaid = defineFeature({
+const unsaid = defineHost({
   id: 'unsaid',
-  label: 'Unsaid',
-  onByDefault: true,
-  open: (ctx) => {
+  workspace: (ctx) => {
     ctxOf.unsaid = ctx;
     return {};
   },
@@ -79,12 +74,14 @@ const unsaid = defineFeature({
 describe('services, edits and files, for features (0196, step 10)', () => {
   let dir: string;
   let running: RunningHost;
+  let logged: string[];
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   const api = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
   const feature = (path: string, body?: unknown) => api(`/api/features/caller/${path}`, body === undefined ? {} : { method: 'POST', body: JSON.stringify({ body, by: ADA }) });
 
   beforeEach(async () => {
     ctxOf = {};
+    logged = [];
     dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-'));
     git('init', '-q', '-b', 'main');
     git('config', 'user.name', 'T');
@@ -92,7 +89,8 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     writeFileSync(join(dir, 'refs.json'), '[]\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [provider, user, unsaid], manifests: [manifestOf('greeter', { provides: { 'greeter.hello': '1.0' } }), manifestOf('caller', { uses: { 'greeter.hello': '1.0', 'acme.nobody': '1.0', 'core.thing': '1.0' }, may: ['workspace.edit'] }), manifestOf('unsaid')], run: { engines: [], components: [] } });
+    const on = { onByDefault: true };
+    running = await startHost({ dir, features: [provider, user, unsaid], manifests: [manifestOf('greeter', { provides: { 'greeter.hello': '1.0' }, ...on }), manifestOf('caller', { uses: { 'greeter.hello': '1.0', 'acme.nobody': '1.0', 'core.thing': '1.0' }, may: ['workspace.edit'], ...on }), manifestOf('unsaid', on)], run: { engines: [], components: [] }, log: (m) => void logged.push(m) });
     running.host.coreServices.set('core.thing', () => ({ core: true }));
   });
   afterEach(async () => {
@@ -105,6 +103,7 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect(ctxOf.caller!.service('core.thing')).toEqual({ core: true });
     expect(ctxOf.caller!.service('acme.nobody')).toBeNull();
     expect(() => ctxOf.unsaid!.service('greeter.hello')).toThrow(/uses the service greeter\.hello without its manifest saying so/);
+    expect(logged).toContainEqual(expect.stringMatching(/^greeter: the services it provides are objects, each by a name under its own id \(greeter\.…\); not other\.thing/));
     // Off, the feature providing it provides nothing.
     await api('/api/features/greeter', { method: 'PATCH', body: JSON.stringify({ on: false, by: ADA }) });
     expect(await (await feature('greet?name=Ada')).json()).toBeNull();
@@ -140,18 +139,16 @@ describe('the core’s services, as a feature opens', () => {
   it('are there already: one that starts work as it opens (keeping links in step) has them then', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-open-'));
     const seen: Record<string, boolean> = {};
-    const early = defineFeature({
+    const early = defineHost({
       id: 'early',
-      label: 'Early',
-      onByDefault: true,
-      open: (ctx) => {
+      workspace: (ctx) => {
         for (const name of ['references', 'devices', 'linked-documents']) seen[name] = ctx.service(name) !== null;
         return {};
       },
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.references': '1.0', 'kuraa.devices': '1.0', 'kuraa.linked-documents': '1.0' } })], run: { engines: [], components: [] } });
+      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.references': '1.0', 'kuraa.devices': '1.0', 'kuraa.linked-documents': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
       await host.close();
       expect(seen).toEqual({ references: true, devices: true, 'linked-documents': true });
     } finally {
@@ -160,13 +157,17 @@ describe('the core’s services, as a feature opens', () => {
   });
 });
 
-describe('a feature’s services, as its definition says them', () => {
-  it('are named under its own id', async () => {
+describe('a feature’s definition, written for the feature contract 4', () => {
+  it('is refused what kuraa.host 5.0 says elsewhere, saying where', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-bad-'));
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const bad = (f: object) => startHost({ dir, features: [defineFeature({ id: 'bad', label: 'Bad', ...f })], run: { engines: [], components: [] } });
-      await expect(bad({ services: { 'other.thing': {} } })).rejects.toThrow(/services it provides are objects, each by a name under its own id/);
+      const bad = (f: object) => startHost({ dir, features: [defineHost({ id: 'bad', ...f })], run: { engines: [], components: [] } });
+      await expect(bad({ services: { 'bad.thing': {} } })).rejects.toThrow(/its "services" are its workspace part's now/);
+      await expect(bad({ open: () => ({}) })).rejects.toThrow(/its "open" is its part for a workspace now \("workspace"\)/);
+      await expect(bad({ label: 'Bad' })).rejects.toThrow(/its "label" is its manifest's now/);
+      await expect(bad({ describe: () => null })).rejects.toThrow(/COMMIT_LINE/);
+      await expect(bad({ migrate: () => undefined })).rejects.toThrow(/migrates what it kept \(migrate\) but says no format/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -179,9 +180,8 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     const started: string[] = [];
     let closed = 0;
     let workspaceMember: string | null = null;
-    const theirs = defineFeature({
+    const theirs = defineHost({
       id: 'theirs',
-      label: 'Theirs',
       person: (ctx) => {
         const n = String(started.length + 1);
         started.push(n);
@@ -229,9 +229,8 @@ describe('a feature’s part for the person (0298, step 1)', () => {
   it('is refused a service it does not say it uses', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-person-part-uses-'));
     let refused: string | null = null;
-    const sly = defineFeature({
+    const sly = defineHost({
       id: 'sly',
-      label: 'Sly',
       person: (ctx) => {
         try {
           ctx.service('references');

@@ -83,16 +83,17 @@ A component of any kind is a package (or a folder laid out as one) whose `packag
 field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere.md), its shape
 [0403](../decisions/0403-one-manifest-versioned-points.md)), read before any of its code runs: its id, its modules
 (`host`, `page`), where its host half runs (`runtimes`: `node`, `bare` for phones; Node alone where unsaid), what it
-brings by kind and id (`brings`), and the points it requires (`requires`, each `major.minor`: `kuraa.feature`,
-`kuraa.format`, `kuraa.run.code`, …), uses and provides. The host module's default export is a run component, a
-feature's host half (`defineFeature` from `@kuraa/feature-kit/host`), a format, or a list of them: what `brings`
-says, all of it and nothing more. A feature's name for people, a sentence on what it does and whether a workspace has
+brings by kind and id (`brings`), and the points it requires (`requires`, each `major.minor`: `kuraa.host` for a
+feature's host part, `kuraa.feature` for its page half, `kuraa.format`, `kuraa.run.code`, …), uses and provides. The
+host module's default export is a run component, a feature's host part (`defineHost` from `@kuraa/feature-kit/host`:
+what it brings, and its parts, `workspace` for each workspace where it is on and `person` for its person), a format,
+or a list of them: what `brings` says, all of it and nothing more. A feature's name for people, a sentence on what it does and whether a workspace has
 it on until someone turns it off are its manifest's (`label`, `description`, `onByDefault`); a feature whose work is all
 in the page has no host module, and is known by its manifest alone (0417). A component from elsewhere has ids with its
 publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a feature in a package](../../packages/host/test/fixtures/acme-cloud/).
 
 ```json
-"kuraa": { "id": "acme.cloud", "label": "Cloud", "host": "./host.mjs", "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.feature": "4.0" } }
+"kuraa": { "id": "acme.cloud", "label": "Cloud", "host": "./host.mjs", "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.host": "5.0" } }
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's

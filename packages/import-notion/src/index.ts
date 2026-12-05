@@ -6,7 +6,7 @@
 // or chosen is a Notion export (./client, SOURCES); this, its host half, plans
 // the folder from what is sent (PLANS), which Import writes and adds at once.
 // Nothing without Import.
-import { contribute, defineFeature } from '@kuraa/feature-kit/host';
+import { contribute, defineHost } from '@kuraa/feature-kit/host';
 import { PLANS } from '@kuraa/import/contract';
 import { exportKind } from './export.js';
 import { planNotion } from './plan.js';
@@ -18,7 +18,7 @@ export { splitPage, pageText, readCsv, guessType, cellValue, valueWords } from '
 export { readPage, pageBody, target, day, withTokens } from './page.js';
 export { notionId, stripId, idInUrl, exportKind, withoutExportRoot } from './export.js';
 
-export const notionImportFeature = defineFeature({
+export const notionImportFeature = defineHost({
   id: 'import-notion',
   contributes: [contribute(PLANS, {
     // Its HTML where it is that (each property's kind said), else its Markdown & CSV (each guessed).

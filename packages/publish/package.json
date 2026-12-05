@@ -16,6 +16,7 @@
       "features": ["publish"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.4"
     },
     "uses": {

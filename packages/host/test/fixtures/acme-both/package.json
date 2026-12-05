@@ -4,6 +4,7 @@
   "type": "module",
   "kuraa": {
     "id": "acme.both",
+    "label": "Both",
     "host": "./host.mjs",
     "page": "./client.mjs",
     "runtimes": ["node"],
@@ -12,6 +13,7 @@
       "engines": ["acme.echo"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.0",
       "kuraa.run.code": "1.0"
     }

@@ -1,8 +1,8 @@
 // A set's documents' histories (0166), for its innate columns: when each was
 // made and last changed, and who was credited with each, from the workspace's
-// history (FeatureContext.history, 0125) and what is open in rooms here and not
+// history (WorkspaceContext.history, 0125) and what is open in rooms here and not
 // committed yet. Host side; asked only for a set that shows such a column.
-import type { CommitPerson, EditedDocument, FeatureContext, FileChange, HistoryCommit } from '@kuraa/feature-kit/host';
+import type { CommitPerson, EditedDocument, WorkspaceContext, FileChange, HistoryCommit } from '@kuraa/feature-kit/host';
 import type { FileHistory, Stamp } from './values.js';
 
 /** Who a commit credits: those it names as co-authors (an automatic save names whoever changed its documents), else its author. */
@@ -60,7 +60,7 @@ export function withEdited(histories: Map<string, FileHistory>, edited: readonly
 export class Histories {
   private readonly changed = new Map<string, FileChange[]>();
 
-  constructor(private readonly ctx: FeatureContext) {}
+  constructor(private readonly ctx: WorkspaceContext) {}
 
   async of(paths: readonly string[]): Promise<Map<string, FileHistory>> {
     // Merges left out: each change is in the commit that made it, on whichever line of work.

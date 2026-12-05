@@ -14,27 +14,17 @@ export * from './index.js';
 export type MemoryLevel = 'low' | 'critical';
 
 /**
- * A feature's host half. The version of the contract it was written for is its manifest's (`requires`
- * `kuraa.feature`, 0403): nothing in it says one.
+ * A feature's host part (0417 §4, `kuraa.host` 5.0): what it brings to every host that loads it, read without running
+ * anything (its data), and what it does in the background (its parts): `workspace`, made for each workspace where it is
+ * on, and `person`, made once for its person. Its name, its description and whether it is on by default are its
+ * manifest's (`label`, `description`, `onByDefault`); a feature with no work in the background has no host part. The
+ * version of the contract it was written for is its manifest's (`requires` `kuraa.host`, 0403): nothing in it says one.
  */
 export interface HostFeature {
-  /** Its id (FEATURE_ID): 'annotations'. */
+  /** Its id (FEATURE_ID): 'annotations', one its manifest brings. */
   id: string;
-  /**
-   * What people call it: 'Annotations'. Its component's manifest says it (`label`, 0417 §4), and the host takes the
-   * manifest's; said here only by a host half given the host without a manifest (a test's), until `defineHost`.
-   */
-  label?: string;
-  /** A sentence on what it does (Settings): its manifest's `description` (0417 §4), as `label`. */
-  description?: string;
-  /** The open-source projects it rests on, for Settings › Acknowledgments (0267). @since 4.0 */
+  /** The open-source projects it rests on, for Settings › Acknowledgments (0267). */
   acknowledges?: Acknowledgment[];
-  /**
-   * On in a workspace whose .kuraa/features.json says nothing of it (0087):
-   * what the app is not the same without (its navigation, Preview, Search).
-   * A workspace turns it off with `"on": false`. Its manifest's `onByDefault` (0417 §4), as `label`.
-   */
-  onByDefault?: boolean;
   /**
    * Document types for its files (its companions, its codebook), usually
    * with a `merge` of their own. Registered on every host that loads the
@@ -51,13 +41,6 @@ export interface HostFeature {
    * of search.
    */
   companions?: string[];
-  /**
-   * What it writes into a workspace that a version of it from before would misread (0208), each by a name begun with
-   * its id and `:` (`sets:typed-columns`), lowercase words joined by `-`. Added to `.kuraa/format.json` while it is on;
-   * a host that finds there a name no component it has declares pauses saving until it is updated. A name is never
-   * taken back: a version that stops writing it still declares it, as it still reads what was written. @since 2.2
-   */
-  workspaceFormat?: string[];
   /** Files of its own besides companions (a codebook), by the workspace's settings: the only others it may write. */
   files?(settings: FeatureSettings): string[];
   /**
@@ -69,37 +52,42 @@ export interface HostFeature {
   names?: string[];
   /** What it keeps in each document's room, live, written to a companion with the document. */
   room?: FeatureRoom;
-  /** A line for an automatic commit that changed one of its files ("2 marks added"); null to say nothing. */
-  describe?(change: { path: string; before: string | null; after: string | null }): string | null;
-  /** Opened for each workspace where it is on; closed when it goes off, or the host stops. */
-  open?(ctx: FeatureContext): FeatureSession;
-  /**
-   * Its part that is the person's, not a workspace's (0298, step 1): started once for the person while a host that
-   * manages its person runs (the desktop app, the command line's own host; never a server's, nor a host open to the
-   * network), whichever workspaces are open and whether or not one turns the feature off, as their keys and pairings
-   * are theirs. What it keeps is kept beside them (a service's `kept`), never in a workspace. Its routes are served on
-   * every such host, at the same place as a session's (`/api/features/<id>/<route>`), before it. Closed when the last
-   * such host stops, and started again when the host it reaches the person's things through stops while another runs.
-   */
-  person?(ctx: PersonContext): PersonSession;
-  /**
-   * What it brings to other components' host points (0146): `contribute(point, …)`, or, where what it gives reads the
-   * workspace as it does, `contributeOpened(point, (ctx) => …)`, made from its context for each workspace it is open
-   * for (0218, @since 2.12). Used only while both are on.
-   */
-  contributes?: Contribution[];
   /**
    * A shelf of the device's data of its own (0319): what each device publishes there, signed by it, goes to every
-   * other device of the workspace, and it reads theirs (`FeatureContext.deviceData`). `maxBytes`: the most one
-   * device's may hold (64 MiB at the most, as the core allows); a device's holding more is not taken. @since 4.3
+   * other device of the workspace, and it reads theirs (`WorkspaceContext.deviceData`). `maxBytes`: the most one
+   * device's may hold (64 MiB at the most, as the core allows); a device's holding more is not taken.
    */
   deviceData?: { maxBytes: number };
   /**
-   * Services it provides to other features' host halves, each named under its own id (`library.cite`) and said in its
-   * manifest's `provides` (0403): an object a feature whose manifest names it has from `ctx.service(name)`, while both
-   * are on. @since 2.11
+   * The format of what its workspace part keeps on this device (`kept`), a whole number from 1, raised when a new
+   * version keeps it otherwise: where what was kept for a workspace was kept at an older one (0, before any), the host
+   * calls `migrate` with that one before it makes the part, and notes the new one once it has (0417 §4).
    */
-  services?: { [name: string]: object };
+  format?: number;
+  /**
+   * What it does with what it kept at an older `format` (`from`; 0 where nothing was noted): change it, or let it go
+   * (`ctx.kept(name).remove()`), to be made again. Its part is made once this has finished; one that throws is logged,
+   * and the part is not made.
+   */
+  migrate?(from: number, ctx: WorkspaceContext): void | Promise<void>;
+  /**
+   * What it brings to points (0146), whatever the workspace: `contribute(point, …)`, or, where what it gives reads the
+   * workspace as it does, `contributeOpened(point, (ctx) => …)`, made from its context for each workspace it is open
+   * for (0218). What reads what its workspace part keeps is that part's (`WorkspacePart.contributes`). Used only while
+   * both are on; each point named in its manifest (0403).
+   */
+  contributes?: Contribution[];
+  /** Its part for one workspace: made where it is on; closed when it goes off, or the host stops. */
+  workspace?(ctx: WorkspaceContext): WorkspacePart;
+  /**
+   * Its part that is the person's, not a workspace's (0298, step 1): made once for the person while a host that
+   * manages its person runs (the desktop app, the command line's own host; never a server's, nor a host open to the
+   * network), whichever workspaces are open and whether or not one turns the feature off, as their keys and pairings
+   * are theirs. What it keeps is kept beside them (`kept`), never in a workspace. Its routes are served on every such
+   * host, at the same place as a workspace part's (`/api/features/<id>/<route>`), before it. Closed when the last such
+   * host stops, and made again when the host it reaches the person's things through stops while another runs.
+   */
+  person?(ctx: PersonContext): PersonPart;
 }
 
 /**
@@ -183,8 +171,6 @@ export interface FeatureEvents {
   rename: { from: string; to: string; folder: boolean };
   /** A file or folder was deleted here (companions with it). */
   delete: { path: string; folder: boolean };
-  /** The workspace's settings for the feature changed (here or in a merge). */
-  settings: { settings: FeatureSettings };
   /**
    * Files on this device's disk changed, as watching them sees it (0154): written by another program, by git run
    * outside the app, or by the app itself (they are not told apart). `all`: anything may have changed, not only
@@ -221,13 +207,13 @@ export interface FileChange {
 
 /** A file at a commit, for FeatureHistory.read: `before`, in the commit's first parent instead. */
 export interface FileAt {
-  /** The commit's id, or `HEAD`: the branch checked out as last committed (@since 2.13). */
+  /** The commit's id, or `HEAD`: the branch checked out as last committed. */
   commit: string;
   path: string;
   before?: boolean;
 }
 
-/** The workspace's history, read only (FeatureContext.history, 0125). */
+/** The workspace's history, read only (WorkspaceContext.history, 0125). */
 export interface FeatureHistory {
   /** The commits on the branch checked out, newest first: from a moment on (ISO 8601), merges left out where `merges` is false. */
   log(o?: { since?: string; merges?: boolean }): Promise<HistoryCommit[]>;
@@ -237,7 +223,7 @@ export interface FeatureHistory {
   read(files: FileAt[]): Promise<(string | null)[]>;
 }
 
-/** A document changed in its room here since its last commit (FeatureContext.edited). */
+/** A document changed in its room here since its last commit (WorkspaceContext.edited). */
 export interface EditedDocument {
   path: string;
   /** Its text at its last commit; null where it was not there. */
@@ -248,15 +234,24 @@ export interface EditedDocument {
   people: CommitPerson[];
 }
 
-/** What a feature keeps on this device (FeatureContext.store): JSON by name. */
-export interface FeatureStore {
-  /** What it kept under a name (STORE_NAME), or null. */
-  get(name: string): Promise<Json | null>;
-  /** Keep a value under a name, or forget it (null). */
-  set(name: string, value: Json | null): Promise<void>;
+/**
+ * A file a part keeps on this device (`BaseContext.kept`), by its name (KEPT_NAME): read and written whole, as text or
+ * as JSON, never synced, never committed, never in a workspace.
+ */
+export interface Kept {
+  /** Its text; null where there is none. */
+  read(): Promise<string | null>;
+  write(text: string): Promise<void>;
+  /** Its text read as JSON; null where there is none, or it is not JSON. */
+  json(): Promise<Json | null>;
+  setJson(value: Json): Promise<void>;
+  remove(): Promise<void>;
 }
 
-/** A file of a device's data on a shelf (DeviceDataShelf.publish): its path, and its bytes, or the blob of one already there. @since 4.3 */
+/** A name a part keeps a file under (`kept`): lowercase words, digits and dashes, in up to two folders (`drafts/a1b2`). */
+export const KEPT_NAME = /^[a-z0-9][a-z0-9-]{0,80}(?:\/[a-z0-9][a-z0-9-]{0,80}){0,2}$/;
+
+/** A file of a device's data on a shelf (DeviceDataShelf.publish): its path, and its bytes, or the blob of one already there. */
 export interface DeviceDataFile {
   path: string;
   content?: Uint8Array;
@@ -264,7 +259,7 @@ export interface DeviceDataFile {
   oid?: string;
 }
 
-/** A device's data on a shelf as published there, signed by it. @since 4.3 */
+/** A device's data on a shelf as published there, signed by it. */
 export interface PublishedData {
   /** The device's key. */
   key: string;
@@ -276,19 +271,18 @@ export interface PublishedData {
   files: { path: string; oid: string; size: number }[];
 }
 
-/** A message as it happens (DeviceDataShelf.send): its fields as JSON, and bytes beside them. @since 4.3 */
+/** A message as it happens (DeviceDataShelf.send): its fields as JSON, and bytes beside them. */
 export interface DataMessage {
   meta: { [key: string]: unknown };
   data: Uint8Array[];
 }
 
 /**
- * A component's shelf of each device's data (0319, FeatureContext.deviceData). Each device publishes its own, as a
+ * A component's shelf of each device's data (0319, WorkspaceContext.deviceData). Each device publishes its own, as a
  * signed commit the core passes to the others (fetched beside the branches, never merged, the newest of each device
  * taken, only a member's, signed by it, no larger than the shelf allows); what the files say is the component's.
  * While the workspace is not shared with other devices, nothing is published, and there are none of theirs.
  * Messages as they happen go to the devices connected now: they are lost to the others, who have the data later.
- * @since 4.3
  */
 export interface DeviceDataShelf {
   /** Its name: the component's id. */
@@ -321,44 +315,105 @@ export interface DeviceDataShelf {
   onDisconnected(fn: (key: string) => void): () => void;
 }
 
-/** A name a feature keeps something under in its store. */
-export const STORE_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
-
-/** How FeatureContext.read reads a file. */
+/** How WorkspaceContext.read reads a file. */
 export interface ReadOptions {
   /** Not read where larger than this many bytes (null is returned). */
   maxBytes?: number;
 }
 
-/** A file converted into Markdown (FeatureContext.convert), or why not. */
+/** A file converted into Markdown (WorkspaceContext.convert), or why not. */
 export type ConvertedFile =
   | {
       ok: true;
       markdown: string;
       media: { name: string; bytes: Uint8Array }[];
-      /** The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`). @since 2.1 */
+      /** The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`). */
       comments?: { id: string; body: string; author: string | null; date: string | null }[];
     }
   | { ok: false; message: string };
 
 /**
  * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
- * them, both together where it is on no words. The kernel's, the same as run-kit's. @since 2.1
+ * them, both together where it is on no words. The kernel's, the same as run-kit's.
  */
 export { commentMarks } from '@kuraa/kernel';
 
-/** A new file (FeatureContext.create): a workspace path, and its text or its bytes. */
+/** A new file (WorkspaceContext.create): a workspace path, and its text or its bytes. */
 export interface NewFile {
   path: string;
   text?: string;
   bytes?: Uint8Array;
 }
 
-/** What the host gives a feature for one workspace. */
-export interface FeatureContext {
+/**
+ * What every part of a feature is given (0417 §4), whether for a workspace or for its person: who it is, its log, its
+ * cache and what it keeps, what the device may spend, the person's notices, its page halves, and the services its
+ * manifest names.
+ */
+export interface BaseContext {
+  /** Its feature's id. */
   readonly id: string;
+  log(message: string): void;
+  /**
+   * Its own folder in this computer's cache (0298), for what can be made or fetched again (a voice's passages): the
+   * same for every workspace and its person part, never in a workspace, never synced, cleared by the system or the
+   * person as caches are. Not made until it keeps something there.
+   */
+  cacheDir(): string;
+  /**
+   * A file it keeps on this device by a name (KEPT_NAME), read and written whole: a workspace part's for its workspace
+   * alone (a cache, say, of what it worked out from the history; gone when the workspace's folder goes), a person part's
+   * beside the person's keys and pairings (0414: a service's key of theirs), readable by this computer's person alone.
+   * Never synced, never committed, never in a workspace, a log or a page; its own, apart from every other feature's.
+   * Throws for a name that is not one.
+   */
+  kept(name: string): Kept;
+  /**
+   * What the device may spend now (0389), as the client half has it (`FeatureClientContext.budget`): from what the
+   * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
+   * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
+   * (`roundDue`), none offline.
+   */
+  budget(): Budget;
+  /** Told when the budget changes, until the host closes. Returns how to stop. */
+  onBudget(fn: (budget: Budget) => void): () => void;
+  /**
+   * Told when the device says its memory is short (0401): `low`, or `critical` (the system may end the app soon). Let
+   * go of what can be made again (a model, an index kept on the disk, a cache); never what is not yet saved. Until the
+   * host closes; returns how to stop. Not told on a device that does not say.
+   */
+  onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
+  /**
+   * Tell the person something while Kuraa is not in front (0391): the system's notification, where the System
+   * notifications component is on and the person has not turned the notice's kind off; a click opens its document
+   * (`path`, of the workspace a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where
+   * it is not shown.
+   */
+  notice(notice: Notice): void;
+  /**
+   * Tell its page halves: a workspace part's, every page of its workspace (and with a path, `WorkspaceContext.tell`,
+   * those with it open); a person part's, every page of the person's, on every host that manages them here
+   * (FeatureClientContext.onMessage, with no path).
+   */
+  tell(message: Json): void;
+  /**
+   * A service its manifest names (0196 §5; 0403), by its name: the core's (run-kit's `ReferencesService` for
+   * `references`), or one a feature on provides from its workspace part (`WorkspacePart.services`); null where there is
+   * none here now (the feature providing it off; the person's libraries and devices on a host that is not their own). A
+   * person part has the core's of the person alone, and a member of one that is a workspace's
+   * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws. Throws for one its manifest does not name.
+   */
+  service<T extends object = object>(name: string): T | null;
+}
+
+/** What the host gives a feature's part for one workspace: the base, and the workspace's own. */
+export interface WorkspaceContext extends BaseContext {
   /** Its settings for the workspace, as they are now. */
   settings(): FeatureSettings;
+  /** Told when its settings for the workspace change (here or in a merge). Returns how to stop. */
+  onSettings(fn: (settings: FeatureSettings) => void | Promise<void>): () => void;
+  /** Tell its page halves: those with `path` open; without one, every page of the workspace, a document open or not (0305). */
+  tell(message: Json, path?: string): void;
   /**
    * A workspace file's text, if this device holds it and it is text (UTF-8,
    * not through a link); null otherwise. `maxBytes`: null for a file larger
@@ -379,7 +434,6 @@ export interface FeatureContext {
    * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
    * (too large, too long to read, not a file its format reads). Read on this device the first time it is asked for,
    * which may take a while (one file at a time), and kept there: asked again, it is quick.
-   * @since 2.6
    */
   shownText(path: string): Promise<ShownText | null>;
   /**
@@ -421,7 +475,7 @@ export interface FeatureContext {
    * EPUB, HTML), given nothing of the workspace: pandoc's Markdown and the
    * media it held, by the names the Markdown gives them; or why not. With
    * `comments`, the comments it holds too (a Word document's, 0199), marked
-   * where they are (`commentMarks`; `comments` @since 2.1).
+   * where they are (`commentMarks`).
    */
   convert(name: string, bytes: Uint8Array, o?: { comments?: boolean }): Promise<ConvertedFile>;
   /**
@@ -446,15 +500,9 @@ export interface FeatureContext {
    */
   edited(): Promise<EditedDocument[]>;
   /**
-   * What it keeps on this device for this workspace (0125): a cache, say, of
-   * what it worked out from the history. Never synced, never committed; gone
-   * when the workspace's folder goes. Its own, apart from every other feature's.
-   */
-  store: FeatureStore;
-  /**
    * Its shelf of the device's data (0319), where it declares one (`HostFeature.deviceData`); null otherwise. What it
    * publishes is this device's, the newest, and goes to the workspace's other devices, whatever their spaces: never
-   * put there what a space's documents hold (0066). @since 4.3
+   * put there what a space's documents hold (0066).
    */
   deviceData: DeviceDataShelf | null;
   /** You: this host's person's identity ID; null until there is one (then nothing of yours can be written). */
@@ -473,36 +521,6 @@ export interface FeatureContext {
   belongsTo(path: string): string | null;
   /** Be told after something happens. Returns how to stop. */
   on<E extends FeatureEvent>(event: E, fn: (payload: FeatureEvents[E]) => void | Promise<void>): () => void;
-  /** Tell its client halves: those with `path` open; without one, every page of the workspace, a document open or not (0305). */
-  tell(message: Json, path?: string): void;
-  log(message: string): void;
-  /**
-   * Its own folder in this computer's cache (0298), for what can be made or fetched again (a voice's passages): the
-   * same for every workspace and its person part, never in a workspace, never synced, cleared by the system or the
-   * person as caches are. Not made until it keeps something there.
-   */
-  cacheDir(): string;
-  /**
-   * What the device may spend now (0389), as the client half has it (`FeatureClientContext.budget`): from what the
-   * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
-   * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
-   * (`roundDue`), none offline. @since 4.13
-   */
-  budget(): Budget;
-  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.13 */
-  onBudget(fn: (budget: Budget) => void): () => void;
-  /**
-   * Told when the device says its memory is short (0401): `low`, or `critical` (the system may end the app soon). Let
-   * go of what can be made again (a model, an index kept on the disk, a cache); never what is not yet saved. Until the
-   * host closes; returns how to stop. Not told on a device that does not say. @since 4.15
-   */
-  onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
-  /**
-   * Tell the person something while Kuraa is not in front (0391): the system's notification, where the System
-   * notifications component is on and the person has not turned the notice's kind off; a click opens its document of
-   * this workspace (`path`). Said and forgotten: nothing where it is not shown. @since 4.14
-   */
-  notice(notice: Notice): void;
   /**
    * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or
@@ -513,20 +531,13 @@ export interface FeatureContext {
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
   onContributions(fn: () => void): () => void;
   /**
-   * A service its manifest names (0196 §5, step 10; 0403), by its name: the core's, or one a feature on provides; null where there
-   * is none here now (the feature providing it off; the person's libraries and devices on a host that is not their
-   * own). Throws for one its manifest does not name. Its type is the contract's that defines it (run-kit's
-   * `ReferencesService` for `references`). @since 2.11
-   */
-  service<T extends object = object>(name: string): T | null;
-  /**
    * Change any file of the workspace this host's person may change (0196, step 10: the bibliography a citation is
    * put in), where `write` changes only its own: `change` gets its text (null where there is none) and returns the
    * new text, or the same (or null) to leave it. Through its room where it is open, as an edit from outside it;
    * committed with `message`, credited to `by`. Whether it changed. Only with `uses: ['workspace.edit']`. Not
-   * `.git`. @since 2.11
+   * `.git`.
    *
-   * `files` (@since 2.13): a document's own files (0109: its `.files/` folder, a linked notebook's drawings) made these,
+   * `files`: a document's own files (0109: its `.files/` folder, a linked notebook's drawings) made these,
    * and those in its folder not among them taken away, in the same commit as its text.
    */
   edit(path: string, change: (text: string | null) => string | null, o: { message: string; by?: Person | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
@@ -555,25 +566,25 @@ export interface FeatureResponse {
   /**
    * A file in place of `body` (0196, step 10: a library's attachment, a document from a device): its bytes, or a
    * stream of them, its media type, and the name it is saved by. Sent so that, opened alone, it runs nothing (as a
-   * rendered page is), whatever its type. @since 2.11
+   * rendered page is), whatever its type.
    */
   file?: FeatureFile;
 }
 
-/** A file a feature's route answers with (FeatureResponse.file). @since 2.11 */
+/** A file a feature's route answers with (FeatureResponse.file). */
 export interface FeatureFile {
   data: Uint8Array | AsyncIterable<Uint8Array>;
   /** Its media type (`application/pdf`). */
   type: string;
   /** The name it is saved by, if it has one. */
   name?: string;
-  /** Only saved, never shown (a type the page does not show: a spreadsheet's data), by its name. @since 2.12 */
+  /** Only saved, never shown (a type the page does not show: a spreadsheet's data), by its name. */
   download?: boolean;
   /** Its size in bytes, where it is known before it is sent. */
   size?: number;
 }
 
-/** A service's name (0196 §5): lowercase words, each joined by a dot or a dash (`references`, `library.cite`). @since 2.11 */
+/** A service's name (0196 §5): lowercase words, each joined by a dot or a dash (`references`, `library.cite`). */
 export const SERVICE_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 
 export interface FeatureRoute {
@@ -584,7 +595,7 @@ export interface FeatureRoute {
 }
 
 /**
- * A folder compiled into one document to render (FeatureSession.compileFolder,
+ * A folder compiled into one document to render (COMPILE_FOLDER,
  * 0126): its text, pandoc's Markdown; the workspace's folders where what it
  * refers to is found (its documents' images, say); and workspace files to put
  * beside it by a name its text gives them (a Word template, a cover: 0106).
@@ -614,62 +625,31 @@ export interface RenderOf {
 /** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
 export type ResolvedLinks = { [href: string]: { to: string | null; text: string | null } };
 
-/** What a feature's person part is given (0298, step 1). */
-export interface PersonContext {
-  /**
-   * A service its manifest names (0403), the core's of the person: `references` and `devices` (the person's reference libraries and
-   * devices, as the run contract types them); null where the core has none here now. A member that is a workspace's
-   * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws: no workspace is the person part's.
-   * Throws for a service its manifest does not name.
-   */
-  service<T extends object = object>(name: string): T | null;
+/** What a feature's person part is given (0298, step 1): the base, and what the person's formats read. */
+export interface PersonContext extends BaseContext {
   /** The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is. */
   shownType(name: string): ShownType | undefined;
-  log(message: string): void;
-  /** Its own folder in this computer's cache, as `FeatureContext.cacheDir` gives it. */
-  cacheDir(): string;
-  /**
-   * A file it keeps beside the person's keys and pairings (0414: a service's key of theirs), by a name of lowercase
-   * words, digits and dashes (in up to two folders): readable by this computer's person alone, never in a workspace,
-   * a commit, a log or a page; read whole (null where there is none) and written whole. Throws for a name that is not
-   * one. @since 4.20
-   */
-  kept(name: string): { read(): Promise<string | null>; write(text: string): Promise<void>; remove(): Promise<void> };
-  /**
-   * What the device may spend now (0389), as `FeatureContext.budget` gives it: from what the
-   * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
-   * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
-   * (`roundDue`), none offline. @since 4.13
-   */
-  budget(): Budget;
-  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.13 */
-  onBudget(fn: (budget: Budget) => void): () => void;
-  /**
-   * Told when the device says its memory is short (0401): `low`, or `critical` (the system may end the app soon). Let
-   * go of what can be made again (a model, an index kept on the disk, a cache); never what is not yet saved. Until the
-   * host closes; returns how to stop. Not told on a device that does not say. @since 4.15
-   */
-  onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
-  /**
-   * Tell its client halves in every page of the person's, on every host that manages them here, a document open or
-   * not (FeatureClientContext.onMessage, with no path): a device that synced, say.
-   */
-  tell(message: Json): void;
 }
 
-/** A feature's person part, as started (0298, step 1). */
-export interface PersonSession {
-  /** Its routes, served at `/api/features/<id>/<route>` on every host that manages its person, before a session's. */
+/** A feature's person part, as made (0298, step 1). */
+export interface PersonPart {
+  /** Its routes, served at `/api/features/<id>/<route>` on every host that manages its person, before a workspace part's. */
   routes?: FeatureRoute[];
   close?(): void | Promise<void>;
 }
 
-/** A feature opened for one workspace. */
-export interface FeatureSession {
+/** A feature's part for one workspace, as made (0417 §4): its routes, services, contributions, and how it closes. */
+export interface WorkspacePart {
   routes?: FeatureRoute[];
   /**
+   * Services it provides to other features' parts for this workspace, each by a name under its feature's id
+   * (`library.cite`) that its manifest provides (0403): what a feature whose manifest names it has from
+   * `ctx.service(name)`, while both are on.
+   */
+  services?: { [name: string]: object };
+  /**
    * What it brings to points, made for this workspace (0417 §5): the core's own (`contribute(COMPILE_FOLDER, …)`,
-   * `NEW_DOCUMENT`, `SEND_BACK`, `DRAFT_TEXT`, `RENDER_LINKS`, `OUTSIDE_LINKS`), sharing what the session keeps. Its
+   * `NEW_DOCUMENT`, `SEND_BACK`, `DRAFT_TEXT`, `RENDER_LINKS`, `OUTSIDE_LINKS`), sharing what the part keeps. Its
    * manifest names each point it contributes to (`uses`, 0403), or it is not asked.
    */
   contributes?: Contribution[];
@@ -678,10 +658,10 @@ export interface FeatureSession {
 
 /**
  * The core's own points (0417 §5, 0418 §2): what the core asks of the features in use, each a point a feature
- * contributes to as to any other, its manifest naming it (`"uses": { "kuraa.compile-folder": "1.0" }`). A session's
- * contributions are made for its workspace (`FeatureSession.contributes`); `FOLDER_TEXT`, which reads nothing of one, is
- * the feature's own (`HostFeature.contributes`). Where the core takes one answer, it takes the first feature in use's,
- * in the order components are listed; where it asks all, each in turn.
+ * contributes to as to any other, its manifest naming it (`"uses": { "kuraa.compile-folder": "1.0" }`). A workspace
+ * part's contributions are made for its workspace (`WorkspacePart.contributes`); `FOLDER_TEXT` and `COMMIT_LINE`, which
+ * read nothing of one, are the feature's own (`HostFeature.contributes`). Where the core takes one answer, it takes
+ * the first feature in use's, in the order components are listed; where it asks all, each in turn.
  */
 
 /**
@@ -758,7 +738,17 @@ export interface FolderText {
 }
 export const FOLDER_TEXT = extensionPoint<FolderText>('kuraa.folder-text', 1);
 
-/** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). @since 2.13 */
+/**
+ * A line for an automatic commit that changed one of its files (its companions, or a file by one of its `names`): "2
+ * marks added"; null to say nothing (the core says what changed). Asked of the feature whose file it is; quick, and
+ * never throwing.
+ */
+export interface CommitLine {
+  line(change: { path: string; before: string | null; after: string | null }): string | null;
+}
+export const COMMIT_LINE = extensionPoint<CommitLine>('kuraa.commit-line', 1);
+
+/** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
 export interface OutsideLinks {
   statuses(): Promise<OutsideLinkView[]>;
   sync(): Promise<void>;
@@ -767,12 +757,12 @@ export interface OutsideLinks {
    * A link kept in step by another computer (`elsewhere`), kept in step by this one instead: whether it was one of its
    * own (false: not). Rejects, with words to show, where it cannot be (another person's link; the document and what
    * it is linked to differ, so nothing tells which side changed). Without it, its links are not taken over from the
-   * banner. @since 4.0
+   * banner.
    */
   takeOver?(path: string, by: Person | null): Promise<boolean>;
 }
 
-/** A person's own file beside an import, to go back to the document it was imported from (0415, step 3). @since 4.21 */
+/** A person's own file beside an import, to go back to the document it was imported from (0415, step 3). */
 export interface SendBack {
   /** Whose file it is (their identity ID). */
   person: string;
@@ -782,7 +772,7 @@ export interface SendBack {
   document: string;
 }
 
-/** A link, and how it stands, as the banner above its document shows it (0191). @since 2.13 */
+/** A link, and how it stands, as the banner above its document shows it (0191). */
 export interface OutsideLinkView {
   path: string;
   /** The header field naming what it is linked to. */
@@ -792,7 +782,7 @@ export interface OutsideLinkView {
   /**
    * What it is linked to, in the feature's own words (0329): the banner's few (`Linked to Zotero`, `Linked to your
    * reMarkable`), and in full on hovering (`A note in Zotero (My Library)`). How it is kept in step (both ways, or
-   * read only here) the core says after it. @since 4.3 (before it, `what: 'note' | 'notebook'`, worded by the core)
+   * read only here) the core says after it.
    */
   label: string;
   about: string;
@@ -816,7 +806,7 @@ export interface OutsideLinkView {
   at?: string;
   /**
    * Where it is, as a page of the feature's own (the Library's item a note is on), for the banner's link to it: the
-   * page's id, what it is shown with, and the link's words; none where it has no such page. @since 2.16
+   * page's id, what it is shown with, and the link's words; none where it has no such page.
    */
   shownAt?: { page: string; arg: Json; label: string };
 }
@@ -824,10 +814,10 @@ export interface OutsideLinkView {
 /**
  * The core's `linked-documents` service (0191, 0196 step 10): the workspace's Markdown documents whose header names a
  * link of one of `fields` (each by its name now or before 0207, `kuraa-` before it or not): each one's path, the field,
- * what it names, and its header's fields; each header read again only when its file changes. @since 2.13
+ * what it names, and its header's fields; each header read again only when its file changes.
  */
 export const LINKED_DOCUMENTS_SERVICE = 'linked-documents';
-/** The core's `linked-documents` service (LINKED_DOCUMENTS_SERVICE). @since 2.13 */
+/** The core's `linked-documents` service (LINKED_DOCUMENTS_SERVICE). */
 export interface LinkedDocumentsService {
   find(fields: string[]): Promise<{ path: string; field: string; value: string; fields: Record<string, unknown> }[]>;
 }
@@ -836,11 +826,11 @@ export interface LinkedDocumentsService {
  * The core's `workspace-index` service (0196 §7, step 14): the shared index of the workspace, each document's title,
  * id, header fields, headings and links (out, each resolved to a workspace path or a document's id; and in), kept as
  * its text changes (its file's, or its room's where it is open), so that no component parses every document for
- * itself. Every document of a type with a title that this device holds, parsed by its own type. @since 2.14
+ * itself. Every document of a type with a title that this device holds, parsed by its own type.
  */
 export const WORKSPACE_INDEX_SERVICE = 'workspace-index';
 
-/** A document as the workspace's index has it (WorkspaceIndexService). @since 2.14 */
+/** A document as the workspace's index has it (WorkspaceIndexService). */
 export interface IndexedDocument {
   path: string;
   /** Its title, as its type reads it; null where it has none. */
@@ -855,7 +845,7 @@ export interface IndexedDocument {
   links: { href: string; id: string | null; path: string | null }[];
 }
 
-/** The core's `workspace-index` service (WORKSPACE_INDEX_SERVICE). @since 2.14 */
+/** The core's `workspace-index` service (WORKSPACE_INDEX_SERVICE). */
 export interface WorkspaceIndexService {
   /** Every document indexed, as it is now. */
   documents(): Promise<IndexedDocument[]>;
@@ -865,10 +855,10 @@ export interface WorkspaceIndexService {
   linksTo(path: string): Promise<IndexedDocument[]>;
 }
 
-/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). @since 2.7 */
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
-/** A feature's host half, its type checked: it stamps nothing (0403), the manifest says its version. */
-export function defineFeature(feature: HostFeature): HostFeature {
+/** A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. */
+export function defineHost(feature: HostFeature): HostFeature {
   return feature;
 }

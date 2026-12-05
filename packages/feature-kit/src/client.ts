@@ -659,7 +659,7 @@ export interface FeatureClientContext {
    * what is kept with them (a library switched on, a device's pages written). Returns how to stop.
    */
   onCredentialsChange(fn: () => void): () => void;
-  /** Be told what its host half tells (FeatureContext.tell): with the path it was about, if any. Returns how to stop. */
+  /** Be told what its host half tells (WorkspaceContext.tell): with the path it was about, if any. Returns how to stop. */
   onMessage(fn: (message: Json, path: string | null) => void): () => void;
   /** Open a file at a match (0089): a line, where on it, and the words, found again in an open document as it has been typed since. */
   openMatch(path: string, target: MatchTarget): void;
@@ -1155,7 +1155,7 @@ export interface RenderService {
    * Render a document (as you, for the record); a render that cannot start says
    * why, as a failed one. A folder (its path ending in `/`, the top level `/`)
    * is joined into one document by the feature that compiles folders (0093,
-   * 0126: its FeatureSession.compileFolder), as `compile` asks: what that holds
+   * 0126: its COMPILE_FOLDER), as `compile` asks: what that holds
    * is that feature's to say. A document's Word render may put in comments, as
    * Word's own, each on the words it quotes (0216; `o.comments` @since 2.8).
    */

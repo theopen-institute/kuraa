@@ -6,7 +6,7 @@
 // It tells its client halves when a document there is saved, or files move.
 //
 //   its routes   GET cards?folder=
-import { defineFeature, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type WorkspaceContext, type Json } from '@kuraa/feature-kit/host';
 import { detailsOfText } from '@kuraa/details/contract';
 import { proseWords, targetOf } from '@kuraa/kernel';
 
@@ -27,7 +27,7 @@ export interface FolderCard {
 }
 
 /** What a folder's cards show ('' the top level): its documents', and its folders'. */
-export async function cards(ctx: FeatureContext, folder: string): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
+export async function cards(ctx: WorkspaceContext, folder: string): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
   const prefix = folder ? `${folder}/` : '';
   const documents: Record<string, DocumentCard> = {};
   const folders: Record<string, FolderCard> = {};
@@ -66,9 +66,9 @@ export async function cards(ctx: FeatureContext, folder: string): Promise<{ docu
   return { documents, folders };
 }
 
-export const corkboardFeature = defineFeature({
+export const corkboardFeature = defineHost({
   id: 'corkboard',
-  open(ctx) {
+  workspace(ctx) {
     // Told again: a document saved (its synopsis, its words), files moved or brought in.
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));

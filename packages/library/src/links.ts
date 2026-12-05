@@ -26,7 +26,7 @@
 // shown in the editor and never sent.
 import { createHash } from 'node:crypto';
 import { roundDue } from '@kuraa/feature-kit';
-import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, type FeatureContext, type FeatureResponse, type FeatureRoute, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
+import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, type WorkspaceContext, type FeatureResponse, type FeatureRoute, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
 import { byView, countMarkers, fieldNames, linkerFields, linkerOf, othersLink, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type DocumentType, type Linker, type MergeResult, type MergeSide } from '@kuraa/kernel';
 import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa/run-kit';
 import { entriesText, makeKey, readEntries, withItem } from './cite.js';
@@ -180,7 +180,7 @@ function docPath(given: string): string {
  * Documents linked to notes, for one workspace: their routes, the banner's view of them (`outside`), and their being
  * kept in step while the host runs (`stop` ends it).
  */
-export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: FeatureRoute[]; outside: OutsideLinks; stop(): void } {
+export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: FeatureRoute[]; outside: OutsideLinks; stop(): void } {
   const { service, personal, findItem, citedIn } = a;
   const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
   /** What this computer keeps of the links, beside the person's key: none on a host that is not theirs. */

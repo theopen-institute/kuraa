@@ -7,14 +7,14 @@
 //   its routes   GET documents
 //   it writes    nothing: details are set in the open document, as any edit
 //   its settings statuses: the statuses offered (a draft's usual stages, where none)
-import { defineFeature, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type WorkspaceContext, type Json } from '@kuraa/feature-kit/host';
 import { detailsOfText, hasDetails, isEmpty, type Details } from './details.js';
 
 export { detailsOfText, type Details } from './details.js';
 
-export const detailsFeature = defineFeature({
+export const detailsFeature = defineHost({
   id: 'details',
-  open(ctx: FeatureContext) {
+  workspace(ctx: WorkspaceContext) {
     /** What is known of each document's details, by path: only those with any. */
     let known: Map<string, Details> | null = null;
     const readAll = async () => {

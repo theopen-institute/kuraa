@@ -10,7 +10,7 @@
 // one with a `host` or `client` has the host's rights.
 //
 // Its `host` module's default export is a run component (defineRunComponent), a feature's host half
-// (defineFeature), a format (defineFormat), or a list of them: each what its manifest's `brings` says, and together
+// (defineHost), a format (defineFormat), or a list of them: each what its manifest's `brings` says, and together
 // all it says, or it is not loaded. A component from elsewhere (a package not published as @kuraa/…) has ids with its
 // publisher's word (acme.cloud, acme.backup), the manifest's: Kuraa's own ids, with no dot, are not for it to take.
 // Its `page` half is the page's to load (0196, step 7: served at /components/<id>/<version>/, the page told by
@@ -130,7 +130,7 @@ const RUN_KINDS = ['engines', 'environments', 'tools', 'syncs', 'renderers', 're
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** A run component (defineRunComponent: a name, and what it brings) or a feature's host half (defineFeature: an id). */
+/** A run component (defineRunComponent: a name, and what it brings) or a feature's host half (defineHost: an id). */
 const isRun = (v: Record<string, unknown>) => typeof v.name === 'string' && !('id' in v);
 
 /** The folder of a package named by its name, found as Node finds it from where the host is run; null if none. */
@@ -473,7 +473,7 @@ function take(item: unknown, from: string, out: LoadedComponents): void {
     out.features.push(item as unknown as HostFeature);
     return;
   }
-  throw new Error(`${from} gives something that is not a component: a run component (defineRunComponent), a feature (defineFeature) or a format (defineFormat).`);
+  throw new Error(`${from} gives something that is not a component: a run component (defineRunComponent), a feature (defineHost) or a format (defineFormat).`);
 }
 
 /**

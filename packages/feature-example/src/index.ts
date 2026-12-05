@@ -12,7 +12,7 @@
 //
 // markLengthsFeature, below, is a second example: a component that builds on
 // this one, contributing a note to each mark (its length), and nothing else.
-import { contribute, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { COMMIT_LINE, contribute, defineHost, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { createTextType } from '@kuraa/text-type';
 import { MARK_NOTES } from './contract.js';
 import { OWN_NAME } from '@kuraa/feature-kit/host';
@@ -34,10 +34,8 @@ const marksType = {
   conflicts: () => 0,
 };
 
-export const marksFeature = defineFeature({
+export const marksFeature = defineHost({
   id: 'marks',
-  label: 'Marks (example)',
-  description: 'Mark passages in a document, kept beside it in a file of their own.',
   types: [marksType],
   companions: [SUFFIX],
   room: {
@@ -82,10 +80,10 @@ export const marksFeature = defineFeature({
       return writeMarks([...marks.values()]);
     },
   },
-  describe: ({ before, after }) => describeMarks(before, after),
-  open(ctx) {
+  contributes: [contribute(COMMIT_LINE, { line: ({ before, after }) => describeMarks(before, after) })],
+  workspace(ctx) {
     ctx.on('rename', ({ from, to }) => ctx.log(`${from} is now ${to}; its marks went with it`));
-    ctx.on('settings', ({ settings }) => ctx.log(`settings are now ${JSON.stringify(settings)}`));
+    ctx.onSettings((settings) => ctx.log(`settings are now ${JSON.stringify(settings)}`));
     return {
       routes: [
         {
@@ -133,10 +131,8 @@ export const marksFeature = defineFeature({
  * how many characters it holds, through `marks.notes`. It requires nothing:
  * with marks off, its contribution is simply not asked for.
  */
-export const markLengthsFeature = defineFeature({
+export const markLengthsFeature = defineHost({
   id: 'mark-lengths',
-  label: 'Mark lengths (example)',
-  description: 'Adds how long each mark is to the marks example.',
   contributes: [contribute(MARK_NOTES, { note: (m) => `${[...m.quote].length} characters` })],
 });
 

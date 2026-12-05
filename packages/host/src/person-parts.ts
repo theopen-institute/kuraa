@@ -9,13 +9,14 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { FeatureRoute, HostFeature, PersonContext, PersonSession } from '@kuraa/feature-kit/host';
+import type { FeatureRoute, HostFeature, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
 import { shownTypeFor } from '@kuraa/kernel';
 import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa/run-kit';
 import type { Host } from './host.js';
 import { personDevicesService } from './devices-service.js';
 import { personReferencesService } from './references-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
+import { keptAs } from './features.js';
 import { featureCacheDir } from './computer-cache.js';
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
@@ -31,6 +32,7 @@ const SERVICES: Record<string, (host: Host) => object> = {
 function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[]): PersonContext {
   const seat = !host.options.managePerson;
   return {
+    id: f.id,
     service: <T extends object>(name: string): T | null => {
       // Only those its manifest names (0403), each the core's point (`kuraa.references`).
       const p = host.features.pointsOf(f.id);
@@ -42,7 +44,9 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
-    kept: (name) => keptFile(folder, join('features', f.id), 'what a feature keeps', name, null),
+    kept: (name) => keptAs(keptFile(folder, join('features', f.id), 'what a feature keeps', name, null)),
+    // Of no workspace: a click opens Kuraa where the host it is said through has it.
+    notice: ({ path: _path, ...n }) => host.notice(n),
     budget: () => host.budget.budget(),
     onBudget: (fn) => host.onBudget(fn),
     onMemoryLow: (fn) => host.onMemoryLow(fn),
@@ -73,7 +77,7 @@ class PersonParts {
   /** The host the parts were started through, while they run. */
   private through: Host | null = null;
   /** The parts running, by feature id. */
-  private readonly running = new Map<string, PersonSession>();
+  private readonly running = new Map<string, PersonPart>();
   /** Starting and closing, one at a time. */
   private turn: Promise<void> = Promise.resolve();
 

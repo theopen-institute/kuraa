@@ -1551,7 +1551,7 @@ export class Host {
     return this.edits.changeText(path, change);
   }
 
-  /** A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit), and committed. */
+  /** A workspace file changed as this host's person may change it (0196, step 10: WorkspaceContext.edit), and committed. */
   editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
     return this.edits.editFile(path, change, o);
   }
@@ -1646,7 +1646,7 @@ export class Host {
 
   /**
    * The documents open in rooms here, on the branch checked out, that people
-   * have changed since their last commit (0125: FeatureContext.edited): as
+   * have changed since their last commit (0125: WorkspaceContext.edited): as
    * they were at the branch's head and as their rooms have them now, and who
    * changed them.
    */

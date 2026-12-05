@@ -4,7 +4,7 @@
 // Outputs are never written into a document (0011), and each device caches the
 // latest run of each chunk in .git/kuraa/outputs (the core's runner). To let the
 // other devices see them, each device publishes its cache on this component's
-// shelf of its device data (FeatureContext.deviceData, 0319:
+// shelf of its device data (WorkspaceContext.deviceData, 0319:
 // `refs/kuraa/data/code/<device key>`, signed, no parent, the newest of each
 // device's taken), and shows the others' beside its own, through the core's
 // `runs` service (RunsService.share).
@@ -29,7 +29,7 @@
 // for a device that was not connected, or did not have the document open.
 import { createHash } from 'node:crypto';
 import { checkMadeFrom, type ChunkOutput, type ChunkRef, type RunRecord } from '@kuraa/run-kit';
-import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, FeatureStore, PublishedData as Published } from '@kuraa/feature-kit/host';
+import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, Kept, PublishedData as Published } from '@kuraa/feature-kit/host';
 
 /** The shelf run outputs are kept on: the code component's. */
 export const OUTPUTS_SHELF = 'code';
@@ -121,10 +121,10 @@ interface Prepared {
 }
 
 export interface SharedOutputsDeps {
-  /** Where each device's are kept and shared (FeatureContext.deviceData). */
+  /** Where each device's are kept and shared (WorkspaceContext.deviceData). */
   shelf: Shelf;
-  /** What it keeps on this device (FeatureContext.store): the other devices' runs cleared here. */
-  store: FeatureStore;
+  /** What it keeps on this device (WorkspaceContext.store): the other devices' runs cleared here. */
+  kept: (name: string) => Kept;
   /** This device's cached runs, by document (RunsService.cached). */
   cached: () => Promise<{ path: string; runs: RunRecord[] }[]>;
   /** This device's runs of a document waiting or under way (RunsService.pending). */
@@ -617,7 +617,7 @@ export class SharedOutputs {
         .map((r) => r.id);
       if (!ids.length) return [];
       const own = [...(await this.ownHidden()), ...ids].slice(-MAX_HIDDEN);
-      await this.d.store.set(HIDDEN, { ids: own });
+      await this.d.kept(HIDDEN).setJson({ ids: own });
       this.ownHiddenNow = new Set(own);
       this.d.shelf.send({ meta: { op: 'hide', ids }, data: [] }, null);
       this.publish();
@@ -628,7 +628,7 @@ export class SharedOutputs {
   /** The runs of other devices cleared on this one, oldest first. */
   private async ownHidden(): Promise<string[]> {
     try {
-      const ids = ((await this.d.store.get(HIDDEN)) as { ids?: unknown } | null)?.ids;
+      const ids = ((await this.d.kept(HIDDEN).json()) as { ids?: unknown } | null)?.ids;
       const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string' && ID.test(x)) : [];
       this.ownHiddenNow = new Set(list);
       return list;
@@ -663,7 +663,7 @@ export function liveRun(run: RunRecord): LiveFrame | null {
 
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 const base64 = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('base64');
-/** What its store keeps the other devices' runs cleared here under. */
+/** The file it keeps (kept) the other devices' runs cleared here in. */
 const HIDDEN = 'outputs-hidden';
 
 /** The id git gives a blob of these bytes (sha1, or sha256 in a repository that uses it: by the length of its ids). */

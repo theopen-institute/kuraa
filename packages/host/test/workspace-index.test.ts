@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineFeature, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
+import { defineHost, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 
@@ -32,11 +32,11 @@ describe('the workspace’s index (0196, step 14)', () => {
     git('commit', '-q', '-m', 'Initial');
     // As a feature has it: the core's service, by its name, declared.
     let svc: WorkspaceIndexService | null = null;
-    const reader = defineFeature({ id: 'reader', label: 'Reader', onByDefault: true, open: (ctx) => {
+    const reader = defineHost({ id: 'reader', workspace: (ctx) => {
       svc = ctx.service<WorkspaceIndexService>('workspace-index');
       return {};
     } });
-    running = await startHost({ dir, features: [reader], manifests: [manifestOf('reader', { uses: { 'kuraa.workspace-index': '1.0' } })], run: { engines: [], components: [] } });
+    running = await startHost({ dir, features: [reader], manifests: [manifestOf('reader', { uses: { 'kuraa.workspace-index': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
     index = svc!;
   });
   afterEach(async () => {

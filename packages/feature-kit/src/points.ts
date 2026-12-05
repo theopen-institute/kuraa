@@ -13,8 +13,11 @@ export type PointVersion = `${number}.${number}`;
 
 /** feature-kit's points, by id. */
 export const POINTS = Object.freeze({
-  // The feature contract: a feature's host half and its page half (feature 5.0 splits it by place).
+  // The feature contract's page half (feature 5.0's step 4 replaces it by the page's points).
   'kuraa.feature': '4.22',
+  // A feature's host part (0417 §4): its data and its parts, for a workspace and for its person (defineHost). Its
+  // members are marked `@since host 5.1` from its first minor on.
+  'kuraa.host': '5.0',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.7',
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
@@ -43,6 +46,7 @@ export const POINTS = Object.freeze({
   'kuraa.render-links': '1.0',
   'kuraa.outside-links': '1.0',
   'kuraa.folder-text': '1.0',
+  'kuraa.commit-line': '1.0',
   // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
   'platform.spelling': '1.0',
   'platform.speech': '1.0',

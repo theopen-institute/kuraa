@@ -15,9 +15,11 @@
       "features": ["compile"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.4"
     },
     "uses": {
+      "kuraa.commit-line": "1.0",
       "kuraa.compile-folder": "1.0",
       "kuraa.renders": "1.0",
       "devices.devices": "1.0",

@@ -5,7 +5,7 @@
 // its page half says which of what is dropped or chosen is a vault (./client,
 // SOURCES); this, its host half, plans the folder from what is sent (PLANS),
 // which Import writes and adds at once. Nothing without Import.
-import { contribute, defineFeature } from '@kuraa/feature-kit/host';
+import { contribute, defineHost } from '@kuraa/feature-kit/host';
 import { PLANS } from '@kuraa/import/contract';
 import { planVault } from './plan.js';
 
@@ -13,7 +13,7 @@ export { planVault, splitProperties } from './plan.js';
 export { convertNote, callouts } from './markdown.js';
 export { Vault } from './vault.js';
 
-export const obsidianImportFeature = defineFeature({
+export const obsidianImportFeature = defineHost({
   id: 'import-obsidian',
   contributes: [contribute(PLANS, { plan: (input) => planVault(input) })],
 });

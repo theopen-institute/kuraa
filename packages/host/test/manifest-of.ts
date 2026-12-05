@@ -4,17 +4,18 @@
 type Points = { [point: string]: string };
 
 /** The manifest of a component bringing these features, its points as given (each `major.minor`). */
-export function manifestOf(features: string | string[], points: { requires?: Points; uses?: Points; provides?: Points; may?: string[]; onByDefault?: boolean } = {}) {
+export function manifestOf(features: string | string[], points: { requires?: Points; uses?: Points; provides?: Points; may?: string[]; onByDefault?: boolean; label?: string } = {}) {
   const ids = typeof features === 'string' ? [features] : features;
   return {
     id: ids[0]!,
     host: './host.js',
     brings: { features: ids },
-    requires: { 'kuraa.feature': '4.0', ...points.requires },
+    requires: { 'kuraa.host': '5.0', ...points.requires },
     ...(points.uses ? { uses: points.uses } : {}),
     ...(points.provides ? { provides: points.provides } : {}),
     ...(points.may ? { may: points.may } : {}),
-    // What people see of the feature is its manifest's (0417 §4): on by default, where the test's feature is.
+    // What people see of the feature is its manifest's (0417 §4): its name, and on by default, where the test's feature is.
+    ...(points.label !== undefined ? { label: points.label } : {}),
     ...(points.onByDefault !== undefined ? { onByDefault: points.onByDefault } : {}),
   };
 }

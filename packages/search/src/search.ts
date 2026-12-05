@@ -5,7 +5,7 @@
 // feature's companions, its own files) and the app's own files in folders are not searched. Searching by words, from
 // an index, is workspace.ts's. Files shown as they are (0198) are searched by the text their format reads (0213: a
 // PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
-import type { FeatureContext } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa/feature-kit/host';
 import { pageOf } from '@kuraa/kernel';
 import type { Condition } from './keys.js';
 
@@ -155,7 +155,7 @@ const appFile = (path: string) => path.startsWith('.kuraa/') || path.slice(path.
 const dataFile = (path: string) => /\.csv$/i.test(path);
 
 /** The files searched: those this device holds, not the app's own, tables of data, nor what is kept beside a document. */
-export async function searchable(ctx: FeatureContext): Promise<string[]> {
+export async function searchable(ctx: WorkspaceContext): Promise<string[]> {
   return (await ctx.list()).filter((p) => !appFile(p) && !dataFile(p) && ctx.belongsTo(p) === null).sort();
 }
 
@@ -171,7 +171,7 @@ export interface FileText {
  * a file shown as it is (0213: a PDF's), unless `shown` is false (it may take a while the first time). Null where it
  * has none.
  */
-export async function textOf(ctx: FeatureContext, path: string, room = true, shown = true): Promise<FileText | null> {
+export async function textOf(ctx: WorkspaceContext, path: string, room = true, shown = true): Promise<FileText | null> {
   const live = room ? await ctx.live(path) : null;
   const text = live ?? (await ctx.read(path, { maxBytes: MAX_FILE }));
   // Not text: binary files git would not search either; a PDF, by the text its format reads.
@@ -183,7 +183,7 @@ export async function textOf(ctx: FeatureContext, path: string, room = true, sho
 }
 
 /** A file's type and title, as the result lists it. */
-export function described(ctx: FeatureContext, path: string, text: string): Pick<SearchFile, 'type' | 'title'> {
+export function described(ctx: WorkspaceContext, path: string, text: string): Pick<SearchFile, 'type' | 'title'> {
   const type = ctx.typeOf(path);
   return { type: type?.id ?? null, ...(type?.title ? { title: type.title.read(text) } : {}) };
 }
@@ -193,7 +193,7 @@ export function described(ctx: FeatureContext, path: string, text: string): Pick
  * shown as they are (0213: PDFs) only where `shownRead` says their text has been read already (by the index, in the
  * background), so that a search never waits for a PDF to be read.
  */
-export async function searchExact(ctx: FeatureContext, query: string, shownRead: (path: string) => boolean = () => false): Promise<SearchResult> {
+export async function searchExact(ctx: WorkspaceContext, query: string, shownRead: (path: string) => boolean = () => false): Promise<SearchResult> {
   const paths = await searchable(ctx);
   const files: SearchFile[] = [];
   let total = 0;

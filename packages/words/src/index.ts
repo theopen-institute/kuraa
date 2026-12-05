@@ -7,14 +7,14 @@
 //
 //   its routes   GET days?since=YYYY-MM-DD
 //   it writes    nothing; it keeps its counts in its store
-import { defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { WordLog } from './wordlog.js';
 
 export type { WordsDay } from './wordlog.js';
 
-export const wordsFeature = defineFeature({
+export const wordsFeature = defineHost({
   id: 'words',
-  open(ctx) {
+  workspace(ctx) {
     const log = new WordLog(ctx);
     return {
       routes: [{

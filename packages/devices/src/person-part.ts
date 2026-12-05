@@ -9,14 +9,14 @@
 //
 // And while it runs, each page of the person's is told when a device says it changed (`{ type: 'changed', device }`):
 // what shows its marks or a document of its library asks again.
-import type { FeatureResponse, Json, PersonContext, PersonSession } from '@kuraa/feature-kit/host';
+import type { FeatureResponse, Json, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
 import { DEVICES_SERVICE, type DevicesService } from '@kuraa/run-kit';
 import { pdfLinksPart } from './pdf-link-part.js';
 
 const fail = (status: number, error: string): FeatureResponse => ({ status, body: { error } });
 
 /** The part, as the person's Kuraa starts it. */
-export function devicesPart(ctx: PersonContext): PersonSession {
+export function devicesPart(ctx: PersonContext): PersonPart {
   const devices = ctx.service<DevicesService>(DEVICES_SERVICE);
   const links = pdfLinksPart(ctx);
   if (!devices) return links;

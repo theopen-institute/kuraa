@@ -15,9 +15,11 @@
       "features": ["sets"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.7"
     },
     "uses": {
+      "kuraa.commit-line": "1.0",
       "kuraa.documents": "1.0",
       "inspector.sections": "1.0"
     }

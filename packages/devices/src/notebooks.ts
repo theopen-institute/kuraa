@@ -14,7 +14,7 @@
 // step and the notebook's text then, each character with its id) is beside the person's pairings (`devices/links/`:
 // the `devices` service's `kept`), never in the workspace.
 import { roundDue } from '@kuraa/feature-kit';
-import { LINKED_DOCUMENTS_SERVICE, type FeatureContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
+import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
 import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
 import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa/run-kit';
 import { readBody, textEdit, type Base, type Style } from './notebookText.js';
@@ -71,7 +71,7 @@ const othersNotebook = (by: Linker, label: string) => [`Kept in step by ${by.nam
 const credited = (by: { name: string; email: string } | undefined): Person | null => (by?.email ? { name: by.name, email: by.email, color: '' } : null);
 
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
-export function notebooks(ctx: FeatureContext, devices: () => DevicesService | null) {
+export function notebooks(ctx: WorkspaceContext, devices: () => DevicesService | null) {
   const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
   const store = () => devices()?.kept('links', { workspace: true }) ?? null;
   const readStore = async (): Promise<Record<string, Kept>> => {

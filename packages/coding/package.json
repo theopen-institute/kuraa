@@ -15,6 +15,7 @@
       "formats": ["codebook"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.3",
       "annotations.kinds": "1.0"
     },

@@ -1,5 +1,5 @@
 // Words written, by day and by person, from the workspace's history (0094),
-// read through the feature contract (0125: FeatureContext.history, edited and
+// read through the feature contract (0125: WorkspaceContext.history, edited and
 // store).
 //
 // Each commit that is not a merge is counted on its own: for each document it
@@ -21,7 +21,7 @@
 // commit is written again (0136: all of them, ever, were one value, read whole
 // and written whole at every new commit, though seven days are asked for).
 import { wordChange } from '@kuraa/kernel';
-import type { CommitPerson, FeatureContext, FileAt, HistoryCommit, Json } from '@kuraa/feature-kit/host';
+import type { CommitPerson, WorkspaceContext, FileAt, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 
 /**
  * What it keeps its counts under: a day's, under `commits-YYYY-MM-DD`. 4: by day (0136); 3: kept in the feature's
@@ -65,7 +65,7 @@ export class WordLog {
   private readonly cache = new Map<string, DayCache>();
   private cleared = false;
 
-  constructor(private readonly ctx: FeatureContext) {}
+  constructor(private readonly ctx: WorkspaceContext) {}
 
   /** What a reader reads of a file's text, by its type (0123); null for one that is not a document of prose, or is kept beside one. */
   private proseOf(path: string): ((text: string) => string) | null {
@@ -78,7 +78,7 @@ export class WordLog {
   private async load(day: string): Promise<DayCache> {
     let kept = this.cache.get(day);
     if (kept) return kept;
-    const v = (await this.ctx.store.get(cacheOf(day)).catch(() => null)) as { version?: number; commits?: DayCache } | null;
+    const v = (await this.ctx.kept(cacheOf(day)).json().catch(() => null)) as { version?: number; commits?: DayCache } | null;
     // (Read meanwhile by another asking: that one's is kept.)
     kept = this.cache.get(day) ?? (v?.version === CACHE_VERSION && v.commits ? v.commits : {});
     this.cache.set(day, kept);
@@ -86,7 +86,7 @@ export class WordLog {
   }
 
   private async save(day: string): Promise<void> {
-    await this.ctx.store.set(cacheOf(day), { version: CACHE_VERSION, commits: this.cache.get(day) ?? {} } as unknown as Json);
+    await this.ctx.kept(cacheOf(day)).setJson({ version: CACHE_VERSION, commits: this.cache.get(day) ?? {} } as unknown as Json);
   }
 
   /** What the commits not counted yet wrote, counted and kept; then what each of them wrote (none: it changed no document). */
@@ -94,7 +94,7 @@ export class WordLog {
     // What an earlier version kept, all in one: let go of (once; its days asked for are counted again).
     if (!this.cleared) {
       this.cleared = true;
-      await this.ctx.store.set(CACHE, null).catch(() => undefined);
+      await this.ctx.kept(CACHE).remove().catch(() => undefined);
     }
     const days = new Map<string, DayCache>();
     for (const day of new Set(commits.map((c) => c.date))) days.set(day, await this.load(day));

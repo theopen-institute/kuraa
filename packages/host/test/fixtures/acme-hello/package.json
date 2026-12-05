@@ -4,12 +4,16 @@
   "type": "module",
   "kuraa": {
     "id": "acme.hello",
+    "label": "Hello",
+    "description": "Says hello in the page.",
+    "onByDefault": true,
     "host": "./host.mjs",
     "page": "./page/client.mjs",
     "brings": {
       "features": ["acme.hello"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.0"
     }
   }

@@ -10,7 +10,7 @@
 //
 //   its routes   GET folders, files, contents; POST include, settings, heading, titles, target
 //   it writes    files named .kuraa-compile.yml (`names`), in their folders
-import { COMPILE_FOLDER, contribute, defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type FeatureRoute, type Json, type Person } from '@kuraa/feature-kit/host';
+import { COMMIT_LINE, COMPILE_FOLDER, contribute, defineHost, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type FeatureRoute, type Json, type Person } from '@kuraa/feature-kit/host';
 import { bookContents, compileFolder as compileFolderBook } from './compiling.js';
 import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, FORMATS, isBookDocument, isCoverImage, isTemplate, NUMBERINGS, readCompile, withIncluded, writeCompile, type CompileFormat, type FolderCompile, type Numbering } from './settings.js';
 
@@ -18,7 +18,7 @@ export { COMPILE_FILE, emptyCompile, readCompile, writeCompile, type FolderCompi
 export type { BookContent, CompileRequest } from './compiling.js';
 
 /** What Compile knows of each folder that says anything, by folder. */
-async function folders(ctx: FeatureContext): Promise<Map<string, FolderCompile>> {
+async function folders(ctx: WorkspaceContext): Promise<Map<string, FolderCompile>> {
   const out = new Map<string, FolderCompile>();
   for (const p of (await ctx.list()).sort()) {
     const folder = compileFolder(p);
@@ -47,10 +47,10 @@ const answer = async (fn: () => Promise<Json>): Promise<FeatureResponse> => {
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-export const compileFeature = defineFeature({
+export const compileFeature = defineHost({
   id: 'compile',
   names: [COMPILE_FILE],
-  describe: ({ path, before, after }) => {
+  contributes: [contribute(COMMIT_LINE, { line: ({ path, before, after }) => {
     const folder = compileFolder(path);
     if (folder === null) return null;
     const where = folder ? `${folder}/` : 'the top level';
@@ -64,8 +64,8 @@ export const compileFeature = defineFeature({
     if (was.target !== now.target && !out.length && !back.length) return now.target ? `A target of ${now.target.toLocaleString('en')} words for ${where}` : `No target for ${where}`;
     if (was.titles !== now.titles && !out.length && !back.length) return now.titles ? `Titles for the documents in ${where} in Compile` : `No titles for the documents in ${where} in Compile`;
     return `Compile settings for ${where}`;
-  },
-  open(ctx) {
+  } })],
+  workspace(ctx) {
     // Into the file as it is (0136): what else it says, and its comments, are kept.
     const save = async (c: FolderCompile, by?: Person | null) => {
       const file = compileFileOf(c.folder);

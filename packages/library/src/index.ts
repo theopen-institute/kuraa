@@ -5,7 +5,7 @@
 // your own key); this, its host half, says what it is and that it is on by
 // default, and keeps which reference each PDF of the workspace is (0215: Quote,
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
-import { contribute, defineFeature, OUTSIDE_LINKS, WORKSPACE_BIBLIOGRAPHY, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineHost, OUTSIDE_LINKS, WORKSPACE_BIBLIOGRAPHY, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { libraryAccess, NOT_HERE, referenceRoutes } from './references.js';
 import { noteLinks } from './links.js';
 import { libraryPart } from './person-part.js';
@@ -80,13 +80,13 @@ export function bibliographyEntries(text: string | null): BibliographyEntry[] {
 /** A PDF named for a key (`sources/smith2020.pdf`): that key; else null. */
 export const keyOfName = (path: string) => /^(.+)\.pdf$/i.exec(path.slice(path.lastIndexOf('/') + 1))?.[1] ?? null;
 
-export const libraryFeature = defineFeature({
+export const libraryFeature = defineHost({
   id: 'library',
   // The person's libraries (0196, step 10: the core's service), and the bibliographies citing changes.
   // The person's libraries as their settings have them (0298): theirs, not a workspace's.
   person: libraryPart,
   files: () => [SOURCES],
-  open(ctx) {
+  workspace(ctx) {
     // Changes to the links, one at a time: each reads what the last wrote.
     let queue: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {

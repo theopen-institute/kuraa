@@ -7,7 +7,7 @@
 //
 //   its routes   GET notes?document=   whether the document's notes (or, with none, the workspace's) are there
 //                POST notes            { document? }: the file made, empty, where there is none
-import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { notesOf, PROJECT_NOTES } from './contract.js';
 
 export { notesOf, PROJECT_NOTES } from './contract.js';
@@ -28,7 +28,7 @@ const answer = async (fn: () => Promise<Json>): Promise<FeatureResponse> => {
 };
 
 /** The notes a request names: a document's (`document`, one the workspace has, with a header), or the workspace's. */
-async function notesFor(ctx: FeatureContext, document: unknown): Promise<{ path: string; of: string | null }> {
+async function notesFor(ctx: WorkspaceContext, document: unknown): Promise<{ path: string; of: string | null }> {
   if (document === undefined || document === null || document === '') return { path: PROJECT_NOTES, of: null };
   if (typeof document !== 'string' || document.split('/').some((s) => s === '..' || s === '.' || s === '')) throw new Refused(400, 'document: a document of the workspace');
   if (!(await ctx.list()).includes(document) || ctx.belongsTo(document) !== null) throw new Refused(404, `There is no document ${document}`);
@@ -36,9 +36,9 @@ async function notesFor(ctx: FeatureContext, document: unknown): Promise<{ path:
   return { path: notesOf(document), of: document };
 }
 
-export const inspectorFeature = defineFeature({
+export const inspectorFeature = defineHost({
   id: 'inspector',
-  open(ctx: FeatureContext) {
+  workspace(ctx: WorkspaceContext) {
     return {
       routes: [
         {

@@ -63,7 +63,7 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * `paths`, 0301); a feature's `acknowledges`. 4.1: a file named in its row (`NavigationContext.renameInPlace`, 0310).
  * 4.2: find's and the link bubble's (0313, 0316): `FeatureEditor.over` and `atCursor`, `FeatureEditorContext.openLink` and
  * `format`, and an `editor` command's keys pressed elsewhere done in the open document's editor (released in 0.22.1).
- * 4.3: device data (0319), `HostFeature.deviceData` and `FeatureContext.deviceData`, a shelf of each device's own data
+ * 4.3: device data (0319), `HostFeature.deviceData` and `WorkspaceContext.deviceData`, a shelf of each device's own data
  * shared with the others; a code chunk's run controls and output drawn by a component (0320, 0322):
  * `CodeService.drawChunks` and `CODE_RUN_KEYS`; History's (0317): `DocumentVersion.subject`,
  * `DocumentService.saveVersion` and `onHistory`, `FeaturePanel.versions`, `FeaturePanelContext.showVersion` and
@@ -80,9 +80,9 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * System pop-up menus), `ClientFeature.popupMenus`. 4.11: moments a person may feel (0369, step 4: haptics),
  * `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`). 4.12: the open workspace's id to a navigation
  * view (0379), `NavigationContext.workspaceId`. 4.13: what the device may spend now (0389), `FeatureClientContext.budget`
- * and `onBudget` (`Budget`), and the host's halves' (`FeatureContext`, `PersonContext`), with `roundDue` for a round on
- * a clock. 4.14: what the system's notifications tell the person (0391), `FeatureContext.notice` (`Notice`, `NoticeKind`).
- * 4.15: memory short on the device (0401), `FeatureContext.onMemoryLow` and `PersonContext.onMemoryLow` (`MemoryLevel`).
+ * and `onBudget` (`Budget`), and the host's halves' (`WorkspaceContext`, `PersonContext`), with `roundDue` for a round on
+ * a clock. 4.14: what the system's notifications tell the person (0391), `WorkspaceContext.notice` (`Notice`, `NoticeKind`).
+ * 4.15: memory short on the device (0401), `WorkspaceContext.onMemoryLow` and `PersonContext.onMemoryLow` (`MemoryLevel`).
  * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
  * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
  * `FeatureStatus.points` (`FeaturePoints`). 4.18: a theme an editor made, forgotten when it is back where it started
@@ -91,7 +91,7 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * 4.20: a document's icon in the file list (0413), `NavigationFile.icon`; the band over a document's title (0414),
  * `ClientFeature.overTitle` (`OverTitle`, `OverTitleContext`); a file a person part keeps beside the person's keys
  * (0414), `PersonContext.kept`. 4.21: a person's own files beside an import sent back to the document it is from
- * (0415, step 3), `FeatureSession.sendBack` (`SendBack`). 4.22: the window's primitives (0417 §3, feature 5.0's step 3),
+ * (0415, step 3), `WorkspacePart.sendBack` (`SendBack`). 4.22: the window's primitives (0417 §3, feature 5.0's step 3),
  * `FeatureClientContext.window` (`FeatureWindow`: `menu`, `choose`, `popover`, `dialog`, `ask`, `confirm`,
  * `chooseImages`), `ui` and `LayoutContext.menu` deprecated for it.
  */

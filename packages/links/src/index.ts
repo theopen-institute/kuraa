@@ -14,7 +14,7 @@
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
-import { contribute, defineFeature, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, WORKSPACE_INDEX_SERVICE, type FeatureContext, type FeatureResponse, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
+import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type FeatureResponse, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa/kernel';
 import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -37,7 +37,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const looksLikeFolder = (p: string) => !nameOf(p).includes('.');
 
 /** The id and title a document's header gives it now (its room's text, else its file's); null for no id, or what has no header. */
-async function carriedBy(ctx: FeatureContext, path: string, text?: string): Promise<Carried | null> {
+async function carriedBy(ctx: WorkspaceContext, path: string, text?: string): Promise<Carried | null> {
   const type = ctx.typeOf(path);
   if (!type?.header || ctx.belongsTo(path) !== null) return null;
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
@@ -46,7 +46,7 @@ async function carriedBy(ctx: FeatureContext, path: string, text?: string): Prom
 }
 
 /** A document as a link may go to it: what its header carries (its id, its title), its headings, read from its text as it is now, and where it was imported from (0415). */
-async function readDoc(ctx: FeatureContext, path: string, text?: string): Promise<{ carried: Carried | null; headings: Heading[] | null; imported?: Imported | null }> {
+async function readDoc(ctx: WorkspaceContext, path: string, text?: string): Promise<{ carried: Carried | null; headings: Heading[] | null; imported?: Imported | null }> {
   const type = ctx.typeOf(path);
   if (!type?.header || ctx.belongsTo(path) !== null) return { carried: null, headings: null };
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
@@ -107,18 +107,18 @@ export function resolvedLinks(of: RenderOf, lookup: Pick<IdLookup, 'ids' | 'titl
   return out;
 }
 
-export const linksFeature = defineFeature({
+export const linksFeature = defineHost({
   id: 'links',
   // The workspace's index (0196, step 14): what links to a document, read once for every component.
   // The workspace's bookmarks (0210), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],
-  open(ctx) {
+  workspace(ctx) {
     const ids = new DocumentIds();
     /** Documents imported from other workspaces (0415), by path: where each is from, for its banner. */
     const imports = new Map<string, Imported>();
     /** Linked documents' headings, and what they were renamed from, as this device saw them (the aliases kept on it). */
     let book = new HeadingBook();
-    const loaded = ctx.store.get('aliases').then((saved) => void (book = new HeadingBook(saved)), () => undefined);
+    const loaded = ctx.kept('aliases').json().then((saved) => void (book = new HeadingBook(saved)), () => undefined);
     /** Where each id is, each such document's title, headings and what they were renamed from. */
     const lookup = (): IdLookup => {
       const l = ids.lookup(firstOwn);
@@ -137,7 +137,7 @@ export const linksFeature = defineFeature({
       ids.set(path, r.carried);
       if (r.imported) imports.set(path, r.imported);
       else imports.delete(path);
-      if (book.note(path, r.carried ? r.headings : null)) void ctx.store.set('aliases', book.saved()).catch(() => undefined);
+      if (book.note(path, r.carried ? r.headings : null)) void ctx.kept('aliases').setJson(book.saved()).catch(() => undefined);
     };
     let sent = '';
     /** Its client halves told, where any id has moved, come or gone, or a linked document's headings changed. */
@@ -243,13 +243,13 @@ export const linksFeature = defineFeature({
           if (isImportPath(now)) imports.set(now, i);
         }
         book.move(from, to, folder);
-        void ctx.store.set('aliases', book.saved()).catch(() => undefined);
+        void ctx.kept('aliases').setJson(book.saved()).catch(() => undefined);
       })),
       ctx.on('delete', ({ path, folder }) => then(async () => {
         ids.remove(path, folder);
         for (const p of [...imports.keys()]) if (p === path || (folder && p.startsWith(`${path}/`))) imports.delete(p);
         book.remove(path, folder);
-        void ctx.store.set('aliases', book.saved()).catch(() => undefined);
+        void ctx.kept('aliases').setJson(book.saved()).catch(() => undefined);
       })),
       ctx.on('disk', ({ paths, all }) => (all ? readAll() : copiesOnDisk(paths))),
     ];

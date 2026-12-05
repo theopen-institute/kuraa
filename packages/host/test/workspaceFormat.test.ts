@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineFeature } from '@kuraa/feature-kit/host';
+import { defineHost } from '@kuraa/feature-kit/host';
 import { startHost, type RunningHost } from '../src/index.js';
 import { checkFeatures } from '../src/features.js';
 import { FORMAT_FILE, formatPause, formatText, mergeFormatFile, requiredBy } from '../src/workspaceFormat.js';
@@ -54,10 +54,8 @@ describe('the file', () => {
 });
 
 describe('a feature’s names', () => {
-  it('begin with its id', () => {
-    const f = (workspaceFormat: string[]) => defineFeature({ id: 'cards', label: 'Cards', workspaceFormat });
-    expect(checkFeatures([f(['cards:decks'])])).toHaveLength(1);
-    for (const bad of [['decks'], ['other:decks'], ['cards:Decks'], ['kuraa-fields']]) expect(() => checkFeatures([f(bad)])).toThrow(/workspaceFormat/);
+  it('are no more: what a feature keeps has a format of its own (0417 §4)', () => {
+    expect(() => checkFeatures([defineHost({ id: 'cards', workspaceFormat: ['cards:decks'] } as never)])).toThrow(/its "workspaceFormat" is gone/);
   });
 });
 
@@ -99,25 +97,6 @@ describe('on a host', () => {
     await running.close();
     running = await startHost({ dir, timings: FAST });
     expect(git(dir, 'rev-list', '--count', 'HEAD')).toBe(commits);
-  });
-
-  it('adds the names of the features on, keeping those it finds', async () => {
-    repo({ [FORMAT_FILE]: '{ "requires": ["kuraa-fields"] }\n' });
-    const cards = defineFeature({ id: 'cards', label: 'Cards', onByDefault: true, workspaceFormat: ['cards:decks'] });
-    const off = defineFeature({ id: 'tiles', label: 'Tiles', workspaceFormat: ['tiles:grid'] });
-    running = await startHost({ dir, timings: FAST, features: [cards, off] });
-    expect(requiredBy(format())).toEqual(['cards:decks', 'kuraa-fields']);
-    // Turned on: its names too.
-    const r = await api('/api/features/tiles', { method: 'PATCH', body: JSON.stringify({ on: true, by: { name: 'Ana', email: 'ana@example.org', color: '#d33' } }) });
-    expect(r.status).toBe(200);
-    expect(requiredBy(format())).toEqual(['cards:decks', 'kuraa-fields', 'tiles:grid']);
-  });
-
-  it('knows the names of a feature it has, on or off: saving goes on', async () => {
-    repo({ [FORMAT_FILE]: '{ "requires": ["kuraa-fields", "tiles:grid"] }\n' });
-    const off = defineFeature({ id: 'tiles', label: 'Tiles', workspaceFormat: ['tiles:grid'] });
-    running = await startHost({ dir, timings: FAST, features: [off] });
-    expect((await make('a.md')).status).toBe(201);
   });
 
   it('pauses saving where the workspace requires what it does not know, and saves again once that is mended', async () => {

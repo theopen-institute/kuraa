@@ -15,6 +15,7 @@
       "features": ["comments"]
     },
     "requires": {
+      "kuraa.host": "5.0",
       "kuraa.feature": "4.22",
       "annotations.kinds": "1.0"
     },

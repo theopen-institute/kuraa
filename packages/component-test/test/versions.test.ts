@@ -17,16 +17,16 @@ describe('the versions its sources use', () => {
     const m = (JSON.parse(readFileSync(join(FIXTURE, 'package.json'), 'utf8')) as { kuraa: object }).kuraa;
     const problems = checkSources(FIXTURE, m);
     expect(problems).toEqual([
-      expect.stringMatching(/uses onMemoryLow \(kuraa\.feature 4\.15, .*src\/host\.ts:10\), but its manifest's "requires" says kuraa\.feature 4\.3: say "4\.15"/),
+      expect.stringMatching(/uses window \(kuraa\.feature 4\.22, .*src\/client\.ts:\d+\), but its manifest's "requires" says kuraa\.feature 4\.3: say "4\.22"/),
       // In a .vue file's script, at its line in the file.
       expect.stringMatching(/uses clear \(platform\.notify 1\.1, .*src\/Panel\.vue:8\), but its manifest's "requires" says platform\.notify 1\.0: say "1\.1"/),
-      expect.stringMatching(/asks for the service kuraa\.runs \(.*src\/host\.ts:10\), but its manifest names no kuraa\.runs/),
+      expect.stringMatching(/asks for the service kuraa\.runs \(.*src\/host\.ts:9\), but its manifest names no kuraa\.runs/),
       'its manifest names the service platform.haptics, but its code never asks for it: leave it out',
     ]);
   });
 
   it('is content with a manifest that says what its code uses', () => {
-    const m = { requires: { 'kuraa.feature': '4.15', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' } };
+    const m = { requires: { 'kuraa.host': '5.0', 'kuraa.feature': '4.22', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' } };
     expect(checkSources(FIXTURE, m)).toEqual([]);
   });
 
@@ -66,7 +66,7 @@ describe('what its built halves import', () => {
 
   it('takes what is shared, its own files and dependencies, and Node’s modules', () => {
     const dir = built({
-      'dist/host.js': "import { defineFeature } from '@kuraa/feature-kit/host';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
+      'dist/host.js': "import { defineHost } from '@kuraa/feature-kit/host';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
       'dist/chunk.js': "import { EditorState } from 'prosemirror-state';\n",
       'dist/client.js': "import { ref } from 'vue';\nimport { defineClientFeature } from '@kuraa/feature-kit/client';\n",
     });
@@ -77,7 +77,7 @@ describe('what its built halves import', () => {
   it('says what a page would not have, what Bare would not give, and peers missing or of other versions', () => {
     const dir = built({
       'dist/host.js': "import vm from 'node:vm';\nimport { x } from 'prosemirror-state/dist/x.js';\nimport y from 'not-mine';\n",
-      'dist/client.js': "import lodash from 'lodash';\nimport { defineFeature } from '@kuraa/feature-kit/host';\nconst later = () => import('prosemirror-model');\n",
+      'dist/client.js': "import lodash from 'lodash';\nimport { defineHost } from '@kuraa/feature-kit/host';\nconst later = () => import('prosemirror-model');\n",
     });
     const pkg = { peerDependencies: { 'prosemirror-model': '^2.0.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['bare'] }, pkg)).toEqual([

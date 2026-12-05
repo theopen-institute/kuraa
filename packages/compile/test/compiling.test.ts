@@ -1,11 +1,11 @@
 // A folder compiled in Compile's host half (0126), through the feature contract
 // alone: here a contract of a few files in memory.
 import { describe, expect, it } from 'vitest';
-import type { FeatureContext } from '@kuraa/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa/feature-kit/host';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { bookContents, compileFolder, optionsOf } from '../src/compiling.js';
 
-function fakeContext(files: Record<string, string>, live: Record<string, string> = {}): FeatureContext {
+function fakeContext(files: Record<string, string>, live: Record<string, string> = {}): WorkspaceContext {
   return {
     list: async () => Object.keys(files).sort(),
     read: async (p: string) => files[p] ?? null,
@@ -14,7 +14,7 @@ function fakeContext(files: Record<string, string>, live: Record<string, string>
     belongsTo: (p: string) => (p.includes('.md.files/') ? p.slice(0, p.indexOf('.md.files/') + 3) : null),
     // No feature in use says a folder has text of its own.
     folderText: () => null,
-  } as unknown as FeatureContext;
+  } as unknown as WorkspaceContext;
 }
 
 const files = {
@@ -73,9 +73,9 @@ describe('a folder compiled through the contract (0126)', () => {
   it('reads the folder’s own documents, each once, and none of the rest of the workspace (0136)', async () => {
     const all = { ...files, 'essays/one.md': '---\ntitle: One\n---\n\nAn essay.\n', 'essays/.kuraa-order': 'one.md\n', 'readme.md': 'About.\n', 'novella/x.md': 'Not in novel/.\n' };
     const read: string[] = [];
-    const counting = (): FeatureContext => {
+    const counting = (): WorkspaceContext => {
       const ctx = fakeContext(all);
-      return { ...ctx, live: async (p: string) => (read.push(p), null) } as unknown as FeatureContext;
+      return { ...ctx, live: async (p: string) => (read.push(p), null) } as unknown as WorkspaceContext;
     };
     const book = await compileFolder(counting(), 'novel', {}, 'html');
     if (typeof book === 'string') throw new Error(book);

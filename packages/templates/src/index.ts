@@ -15,7 +15,7 @@
 //                POST default {folder, template|null}   the template a folder's new documents begin with ('' the top level), or none
 //                POST save {path}                       a document copied into a templates folder (one made if none)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
-import { contribute, defineFeature, DRAFT_TEXT, orderFileOf, parseOrder, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
+import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, type WorkspaceContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
 import { inOrder } from '@kuraa/files/contract';
 import { pathForTitle } from '@kuraa/kernel';
 import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
@@ -64,10 +64,10 @@ function folderParam(v: string | null, top: boolean): string {
 }
 
 /** A document as it is now: its open room's text, else its file's. */
-const textNow = async (ctx: FeatureContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
+const textNow = async (ctx: WorkspaceContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
 /** What each folder's file says, by folder ('' the top level). */
-export async function templatesFiles(ctx: FeatureContext, paths?: readonly string[]): Promise<Map<string, TemplatesFile>> {
+export async function templatesFiles(ctx: WorkspaceContext, paths?: readonly string[]): Promise<Map<string, TemplatesFile>> {
   const out = new Map<string, TemplatesFile>();
   for (const p of paths ?? (await ctx.list())) {
     const folder = settingsFolderOf(p);
@@ -77,7 +77,7 @@ export async function templatesFiles(ctx: FeatureContext, paths?: readonly strin
 }
 
 /** The templates folders, by their files (never the top level). */
-export async function templatesFolders(ctx: FeatureContext, paths?: readonly string[]): Promise<string[]> {
+export async function templatesFolders(ctx: WorkspaceContext, paths?: readonly string[]): Promise<string[]> {
   return [...(await templatesFiles(ctx, paths))].filter(([f, t]) => f && t.templates).map(([f]) => f).sort((a, b) => a.localeCompare(b));
 }
 
@@ -87,7 +87,7 @@ export async function templatesFolders(ctx: FeatureContext, paths?: readonly str
  * those of the folders inside it after; not what is kept beside a document,
  * nor the app's own files.
  */
-export async function templatesIn(ctx: FeatureContext, folders: readonly string[], paths: readonly string[]): Promise<Template[]> {
+export async function templatesIn(ctx: WorkspaceContext, folders: readonly string[], paths: readonly string[]): Promise<Template[]> {
   const byFolder = new Map<string, { name: string; path: string; title: string }[]>();
   for (const p of paths) {
     if (inTemplates(p, folders) === null || ctx.belongsTo(p) !== null || nameOf(p).startsWith('.')) continue;
@@ -106,10 +106,10 @@ export async function templatesIn(ctx: FeatureContext, folders: readonly string[
   return out;
 }
 
-export const templatesFeature = defineFeature({
+export const templatesFeature = defineHost({
   id: 'templates',
   names: [TEMPLATES_FILE],
-  open(ctx) {
+  workspace(ctx) {
     // Its client halves know which folders are templates folders: told again when files change.
     const changed = () => ctx.tell({ changed: true });
 

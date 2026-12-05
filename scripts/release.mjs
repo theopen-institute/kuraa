@@ -207,9 +207,20 @@ function problems(runs, s) {
   }
   return out;
 }
+// Asked with a token where there is one (GITHUB_TOKEN, GH_TOKEN, or gh's own): unauthenticated, GitHub allows 60
+// requests an hour to this computer's address, all its chats' together, and answers 403 once they are spent.
+const token = (() => {
+  if (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) return process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  try {
+    return execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+})();
 async function runs(query) {
   try {
-    const res = await globalThis.fetch(`${API}/repos/${repo}/actions/runs?${query}&event=push&per_page=100`, { headers: { accept: 'application/vnd.github+json' } });
+    const headers = { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) };
+    const res = await globalThis.fetch(`${API}/repos/${repo}/actions/runs?${query}&event=push&per_page=100`, { headers });
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
     return (await res.json()).workflow_runs;
   } catch (e) {

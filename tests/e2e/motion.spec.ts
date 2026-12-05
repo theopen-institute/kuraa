@@ -11,13 +11,13 @@ const api = (path: string, body: object) =>
 /** The folder's rows, top to bottom, as the tree shows them. */
 const rowsIn = (page: Page, folder: string) => async () =>
   (await page.locator(`.tree [role="treeitem"][data-path^="${folder}/"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
-/** The rows animated since last asked, by name. */
-const glided = (page: Page) => page.evaluate(() => {
+/** The rows animated since last cleared, by name, each once: polled without clearing, as two rows' glides may start
+ * in different frames, and a poll that took the first would leave the next nothing but the second. */
+const glided = (page: Page) => () => page.evaluate(() => {
   const w = window as unknown as { glided: string[] };
-  const said = w.glided.map((p) => p.slice(p.lastIndexOf('/') + 1)).sort().join(' ');
-  w.glided = [];
-  return said;
+  return [...new Set(w.glided.map((p) => p.slice(p.lastIndexOf('/') + 1)))].sort().join(' ');
 });
+const clearGlided = (page: Page) => page.evaluate(() => void ((window as unknown as { glided: string[] }).glided = []));
 
 test('a row moved in the tree glides, with those it passed; a side panel comes in; neither where motion is reduced', async ({ page }) => {
   const folder = `motion-${Date.now().toString(36)}`;
@@ -40,14 +40,15 @@ test('a row moved in the tree glides, with those it passed; a side panel comes i
   await page.locator(`[role="treeitem"][data-path="${folder}/a.md"]`).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(rowsIn(page, folder)).toBe('b.md a.md c.md');
-  await expect.poll(() => glided(page)).toBe('a.md b.md');
+  await expect.poll(glided(page)).toBe('a.md b.md');
+  await clearGlided(page);
 
   // Reduced: moved at once.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator(`[role="treeitem"][data-path="${folder}/a.md"]`).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(rowsIn(page, folder)).toBe('b.md c.md a.md');
-  expect(await glided(page)).toBe('');
+  expect(await glided(page)()).toBe('');
 
   // A side panel (Export): it comes in, as it opens; where motion is reduced, it is simply there.
   await page.emulateMedia({ reducedMotion: 'no-preference' });

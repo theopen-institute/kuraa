@@ -686,7 +686,9 @@ async function pinch(at: Locator, from: number, to: number, steps = 8) {
 test('a sheet drawn down by its head closes (0345); a short draw puts it back; a dialog is above the keyboard', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `sheet-${id}.md`;
+  const other = `sheet-other-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Sheet ${id}\n---\n\nUnder the sheet.\n` }) })).status).toBe(201);
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: other, content: `---\ntitle: Other ${id}\n---\n\nBeside the sheet.\n` }) })).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
   await page.getByTestId('show-navigation').tap();
   await page.getByTestId(`file:${path}`).tap();
@@ -715,7 +717,12 @@ test('a sheet drawn down by its head closes (0345); a short draw puts it back; a
   await swipe(page, [x, y], [x, y + tall * 0.6]);
   await expect(sheet).toHaveCount(0);
 
-  // A dialog with the keyboard up: in what the keyboard leaves seen (the tabs' ＋ held, 0352).
+  // A dialog with the keyboard up: in what the keyboard leaves seen (the tabs' ＋ held, 0352). The tabs, and their ＋,
+  // are shown once there are two (0406): a second from a file's menu.
+  await page.getByTestId('show-navigation').tap();
+  await press(page, page.getByTestId(`file:${other}`), 700);
+  await page.getByTestId('context-menu').getByTestId('context:open-in-tab').tap();
+  await expect(page.locator('.pane-group.active [role="tab"]')).toHaveCount(2);
   await press(page, page.locator('.pane-group.active').getByTestId('tab-new'), 700);
   const dialog = page.getByTestId('files-list');
   await expect(dialog).toBeVisible();

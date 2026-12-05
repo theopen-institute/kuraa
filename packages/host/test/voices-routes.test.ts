@@ -7,6 +7,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineRunComponent, type RendererDownload, type VoiceSource } from '@kuraa/run-kit';
+import { standardManifests } from '@kuraa/features';
 import { readAloudFeature } from '@kuraa/read-aloud';
 import { startHost, type RunningHost } from '../src/index.js';
 
@@ -52,7 +53,7 @@ describe('the reader’s voices on a host', () => {
   const post = (path: string, body: object) => api(path, { method: 'POST', body: JSON.stringify({ body }) });
   const start = async (managePerson: boolean) => {
     voices = testVoices();
-    running = await startHost({ dir, timings: FAST, managePerson, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-voices', voices: [voices.source] })] } });
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-voices', voices: [voices.source] })] } });
   };
 
   beforeEach(() => {
@@ -125,7 +126,7 @@ describe('the reader’s voices on a host', () => {
         return { sampleRate: 24_000, pcm: Int16Array.from([1, 2]), marks: [{ from: 0, to: 5, at: 0, kind: 'word' }] };
       },
     };
-    running = await startHost({ dir, timings: FAST, managePerson: true, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-cloud', voices: [cloud] })] } });
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: true, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-cloud', voices: [cloud] })] } });
 
     // Settings › Components › Voices: no key yet; a key refused, in the service's words; then one kept (0298: as every
     // credential is, by its name).

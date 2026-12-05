@@ -7,7 +7,7 @@ import { computed, onMounted, ref } from 'vue';
 import type { FeaturePanelContext, OverTitleContext } from '@kuraa/feature-kit/client';
 import type { ImageToAdd } from '@kuraa/editor-kit';
 import { relativeTarget } from '@kuraa/kernel';
-import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, UNSPLASH_PAGE } from './cover.js';
+import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, IMAGE, UNSPLASH_PAGE } from './cover.js';
 import type { Photo } from './unsplash.js';
 import { S } from './strings.js';
 
@@ -60,7 +60,6 @@ async function uploaded(e: Event) {
 }
 
 // In the workspace: its pictures, by name.
-const IMAGE = /\.(png|jpe?g|gif|webp|avif)$/i;
 const findImage = ref('');
 const images = computed(() => {
   const words = findImage.value.toLowerCase().trim();

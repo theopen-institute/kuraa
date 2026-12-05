@@ -6,7 +6,7 @@
 //   served from there to every page that shows it, offline too.
 import { defineFeature, type FeatureResponse, type Json, type PersonContext } from '@kuraa/feature-kit/host';
 import { CoverCache } from './cache.js';
-import { check, search, used, UnsplashError } from './unsplash.js';
+import { check, random, search, used, UnsplashError } from './unsplash.js';
 
 export { coverOf, positionOf, COVER, COVER_POSITION, COVER_BY, COVER_BY_LINK, NO_COVER, type CoverSource } from './cover.js';
 export type { Photo } from './unsplash.js';
@@ -83,6 +83,20 @@ export const coverFeature = defineFeature({
             try {
               const found = await search(key, q, Number(req.query.get('page') ?? 1) || 1);
               return { body: found as unknown as Json };
+            } catch (e) {
+              return refused(e);
+            }
+          },
+        },
+        {
+          // A photo by chance (0419), for Add cover: not yet told to Unsplash, which `unsplash/used` does once it is set.
+          method: 'GET',
+          path: 'unsplash/random',
+          handle: async (): Promise<FeatureResponse> => {
+            const key = await keyOf(ctx);
+            if (!key) return NO_KEY;
+            try {
+              return { body: (await random(key)) as unknown as Json };
             } catch (e) {
               return refused(e);
             }

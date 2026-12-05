@@ -68,7 +68,7 @@ import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
-import { connectionInfo, navigationContext, navigationEvents, Prefetcher, type NavigationApp } from './navigation.js';
+import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { featureWindow } from './featureWindow.js';
@@ -428,7 +428,7 @@ const navApp: NavigationApp = {
     label: view.label,
     icon: view.icon,
     keys: fh.commands.value.find((c) => c.feature === active.feature.id && c.view === view.id)?.keys,
-    mount: (el: HTMLElement) => view.mount(el, navigationContext(active.ctx, navApp, navEvents)),
+    mount: (el: HTMLElement) => view.mount(el, viewNavigation(navApp, navEvents)),
   })),
   workspaceName: () => workspace.value?.name ?? S.app.files,
   // With a new document's row before it has a file (0378).

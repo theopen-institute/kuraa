@@ -37,7 +37,7 @@ describe('features’ commands (0091)', () => {
     expect(commandHelp(list)).toEqual([{ group: 'Finding your way', does: 'Search every file', keys: ['Mod-Shift-f'] }]);
   });
 
-  it('include one for each navigation view, whose keys show it (0176), listed on the sheet where it has keys', () => {
+  it('include one for each navigation view (its contributions to sidebar.views), whose keys show it (0176), listed on the sheet where it has keys', () => {
     const tree = defineClientFeature({
       id: 'tree',
       views: [
@@ -47,7 +47,7 @@ describe('features’ commands (0091)', () => {
       // A command of its own may not pass for a view's.
       commands: [{ id: 'view:files', label: 'Not a view' }],
     });
-    const list = commandsOf(tree, 'Files');
+    const list = commandsOf(tree, 'Files', undefined, undefined, [], tree.views);
     expect(list.map((c) => [c.id, c.keys ?? null, c.view ?? null, c.help])).toEqual([
       ['view:files', 'Mod-Shift-e', 'files', 'Show the files'],
       ['view:plain', null, 'plain', 'Show Plain'],

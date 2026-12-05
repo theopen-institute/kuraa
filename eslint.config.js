@@ -22,7 +22,8 @@ const FEATURES = [
   ...Object.keys(pkg('features').dependencies).filter((n) => n.startsWith('@kuraa/') && n !== '@kuraa/feature-kit').map((n) => n.slice('@kuraa/'.length)),
   'feature-example',
 ];
-const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'features'];
+// The editor's contract (0417 §1, 0418 §3: @kuraa/editor, its points' types and tokens) is the core's, as the kits are.
+const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'features', 'editor'];
 for (const dir of readdirSync(new URL('./packages', import.meta.url))) {
   let deps;
   try { deps = pkg(dir).dependencies ?? {}; } catch { continue; }
@@ -42,7 +43,10 @@ const featureClient = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/sessio
 const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.ts'] };
 // The core imports no feature: whoever starts it passes them, as run components. Their contract
 // (@kuraa/feature-kit) and what they draw with (@kuraa/feature-ui) it may.
-const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
+// Of a component's own points, those the shell gathers for whichever surface offers them (0417 §1: the sidebar's views,
+// whose keys the shell keeps), the core reads by their /contract: their types and tokens, nothing else of theirs.
+const CORE_READS_CONTRACT = ['sidebar'];
+const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(?!(?:${CORE_READS_CONTRACT.join('|')})/contract$)(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
 
 // What the host core may not import (its blocks below).
 // What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
@@ -203,6 +207,12 @@ export default tseslint.config(
     files: [`packages/${f}/src/contract.ts`],
     rules: merge(restrict(['vue', 'node:*', '@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, contractOnly(f)),
   })),
+  {
+    // The editor's points (0417 §1, 0418 §3): types and tokens, used by components' halves and by the client. The
+    // editor's code stays in the client.
+    files: ['packages/editor/src/**'],
+    rules: merge(restrict(['vue', 'node:*', '@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*'], "The editor's contract is types and tokens: no framework, no Node, no core (0418 §3)."), noYjs, noFeatures),
+  },
   {
     // What components draw with: the kernel's types, the DOM, and Vue for its components.
     files: ['packages/feature-ui/src/**'],

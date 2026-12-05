@@ -1,18 +1,19 @@
 <script setup lang="ts">
-// Over a document's title: the band across the top of the page (0414), each feature's part of it (its header art),
-// one above another in the order components are listed, hidden while every part is empty; and the row just above
-// the title (0413), in the element the format's editor puts there (EditorContext.overTitle): the document's icon, and
+// Over a document's title: the band across the top of the page (0414), each feature's part of it (its header art: its
+// contributions to `editor.overTitle`, 0417 §1), one above another in the order components are listed, hidden while
+// every part is empty; and the row just above the title (0413), in the element the format's editor puts there (EditorContext.overTitle): the document's icon, and
 // while the pointer is over the title's area, Add icon and what features offer there (Add cover). Add icon sets an icon
 // by chance (0419), and the icon, clicked, opens the picker for one chosen. Where the document may not be changed,
 // the icon is shown and nothing is offered.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import type { OverTitle, OverTitleContext } from '@kuraa/feature-kit/client';
+import { EDITOR_OVER_TITLE, type OverTitleDocument, type OverTitlePart } from '@kuraa/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec, ImageToAdd, WorkspaceFiles } from '@kuraa/editor-kit';
+import type { HeaderSpec, WorkspaceFiles } from '@kuraa/editor-kit';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa/kernel';
 import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
 import type { ActiveFeature } from './features.js';
 import FeatureMount from './FeatureMount.vue';
+import { contributedTo } from './pointsInUse.js';
 import IconPicker from './IconPicker.vue';
 import { randomIcon } from './randomIcon.js';
 import { S } from './strings.js';
@@ -26,8 +27,6 @@ const props = defineProps<{
   /** Goes up whenever the document is edited, or its editor drawn anew. */
   tick: number;
   files: WorkspaceFiles | null;
-  /** The dialog images are added through (0108), for a part's `ui`. */
-  chooseImages?: (images: ImageToAdd[]) => Promise<ImageToAdd[] | null>;
   /** The row above the title, which the format's editor puts there. */
   row: HTMLElement;
 }>();
@@ -67,7 +66,7 @@ const offers = reactive(new Map<string, { label: string; run(from: HTMLElement):
 const offered = computed(() => (props.readOnly ? [] : [...offers.entries()].map(([key, o]) => ({ key, ...o }))));
 
 /** Whether a part is drawn for this document: a part whose `shows` fails is not. */
-function shows(active: ActiveFeature, part: OverTitle): boolean {
+function shows(active: ActiveFeature, part: OverTitlePart): boolean {
   try {
     return part.shows?.(props.path) ?? true;
   } catch (e) {
@@ -77,11 +76,9 @@ function shows(active: ActiveFeature, part: OverTitle): boolean {
 }
 
 /** Each part drawn in the band, with how to draw it: drawn again only for another document, or as features change. */
-const parts = computed(() => props.features.flatMap((active) => (active.feature.overTitle ?? []).filter((part) => shows(active, part)).map((part) => {
+const parts = computed(() => contributedTo(props.features, EDITOR_OVER_TITLE).filter(({ active, value }) => shows(active, value)).map(({ active, value: part }) => {
   const key = `${active.feature.id}:${part.id}`;
-  const ctx: OverTitleContext = {
-    ...active.ctx,
-    ui: { ...active.ctx.ui, ...(props.chooseImages ? { chooseImages: props.chooseImages } : {}) },
+  const ctx: OverTitleDocument = {
     path: () => props.path,
     view: () => props.view(),
     header,
@@ -106,7 +103,7 @@ const parts = computed(() => props.features.flatMap((active) => (active.feature.
       };
     },
   };
-})));
+}));
 </script>
 
 <template>

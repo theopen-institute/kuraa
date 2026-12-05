@@ -1,0 +1,25 @@
+{
+  "name": "@kuraa/editor",
+  "version": "1.0.0",
+  "description": "The editor's points (0417 §1, 0418 §3): what a component contributes to the editor of text documents, and to the views of shown files. Types and tokens only: the editor's code is the client's.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contract": "./src/contract.ts"
+  },
+  "dependencies": {
+    "@kuraa/editor-kit": "workspace:*",
+    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/kernel": "workspace:*"
+  },
+  "peerDependencies": {
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  },
+  "devDependencies": {
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  }
+}

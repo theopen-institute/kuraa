@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // The line under a document's title (0375): each feature's part of it (a set's
-// fields), side by side in the order components are listed, drawn for the
-// document opened. The element it is drawn in is put under the title by the
+// fields: its contributions to `editor.underTitle`, 0417 §1), side by side in the
+// order components are listed, drawn for the document opened. The element it is drawn in is put under the title by the
 // format's editor (EditorContext.underTitle), and hidden while every part is empty.
 // What a part is told of the document (it was edited, whether it may be changed)
 // goes to whoever it asked to be told.
 import { computed, onBeforeUnmount, watch } from 'vue';
-import type { UnderTitle, UnderTitleContext } from '@kuraa/feature-kit/client';
+import { EDITOR_UNDER_TITLE, type TitleDocument, type UnderTitlePart } from '@kuraa/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa/editor-kit';
 import type { ActiveFeature } from './features.js';
 import FeatureMount from './FeatureMount.vue';
+import { contributedTo } from './pointsInUse.js';
 
 const props = defineProps<{
   features: ActiveFeature[];
@@ -35,7 +36,7 @@ watch(() => [props.tick, props.readOnly], () => {
 onBeforeUnmount(() => listeners.clear());
 
 /** Whether a part is drawn for this document: a part whose `shows` fails is not. */
-function shows(active: ActiveFeature, part: UnderTitle): boolean {
+function shows(active: ActiveFeature, part: UnderTitlePart): boolean {
   try {
     return part.shows?.(props.path) ?? true;
   } catch (e) {
@@ -45,9 +46,8 @@ function shows(active: ActiveFeature, part: UnderTitle): boolean {
 }
 
 /** Each part drawn here, with how to draw it: drawn again only for another document, or as features change. */
-const parts = computed(() => props.features.flatMap((active) => (active.feature.underTitle ?? []).filter((part) => shows(active, part)).map((part) => {
-  const ctx: UnderTitleContext = {
-    ...active.ctx,
+const parts = computed(() => contributedTo(props.features, EDITOR_UNDER_TITLE).filter(({ active, value }) => shows(active, value)).map(({ active, value: part }) => {
+  const ctx: TitleDocument = {
     path: () => props.path,
     view: () => props.view(),
     header: () => {
@@ -61,7 +61,7 @@ const parts = computed(() => props.features.flatMap((active) => (active.feature.
     },
   };
   return { key: `${active.feature.id}:${part.id}`, mount: (el: HTMLElement) => part.mount(el, ctx) };
-})));
+}));
 </script>
 
 <template>

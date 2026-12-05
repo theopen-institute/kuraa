@@ -3,7 +3,9 @@
 //
 // Each member a kit adds within a major is marked `@since`: `@since platform.notify 1.1`, `@since run.devices 1.1`
 // (a point named, `kuraa.` left out where it is the core's), or a bare `@since 4.13`, which is the kit's own point
-// (feature-kit's kuraa.feature, editor-kit's kuraa.format; run-kit's bare tags are its base's, no point). A tag of an
+// (feature-kit's kuraa.feature, editor-kit's kuraa.format; run-kit's bare tags are its base's, no point). The editor's
+// contract (@kuraa/editor) marks its points' members so too, and so may a component's /contract, its own points'
+// (`@since sidebar.views 1.0`), at the version its manifest provides. A tag of an
 // older major than the point's is all there in its .0, and asks for nothing. The code's use of a member is any name
 // that is the member (a function called, a type written, a property read) or that gives it (a property of an object
 // written where a kit's type is asked for: a feature's `person`).
@@ -29,6 +31,8 @@ const BARE_SINCE: { readonly [kit: string]: string | null } = {
   '@kuraa/feature-kit': 'kuraa.feature',
   '@kuraa/editor-kit': 'kuraa.format',
   '@kuraa/run-kit': null,
+  // The editor's points (0417 §1), their versions in feature-kit's table.
+  '@kuraa/editor': null,
 };
 
 /**
@@ -80,53 +84,66 @@ function secondArgument(checker: ts.TypeChecker, node: ts.Node): 'null' | 'maybe
   return nullable(type) || (type.isUnion() && type.types.some(nullable)) ? 'maybe' : 'not';
 }
 
-/** A point named by a tag: itself, or the core's (`run.devices` → `kuraa.run.devices`). */
-function pointNamed(name: string): string | null {
-  if (POINTS[name]) return name;
-  if (POINTS[`kuraa.${name}`]) return `kuraa.${name}`;
+/** A point named by a tag, among those known (`points`): itself, or the core's (`run.devices` → `kuraa.run.devices`). */
+function pointNamed(name: string, points: { readonly [point: string]: PointVersion }): string | null {
+  if (points[name]) return name;
+  if (points[`kuraa.${name}`]) return `kuraa.${name}`;
   return null;
 }
 
-/** The package a file is of (the nearest package.json's name), each folder read once. */
-function packageOf(cache: Map<string, string | null>, file: string): string | null {
+/** A package as these checks read it: its name, and the points its manifest provides (a component's own). */
+interface PackageRead {
+  name: string | null;
+  provides: { readonly [point: string]: PointVersion };
+}
+
+const NO_PACKAGE: PackageRead = { name: null, provides: {} };
+
+/** The package a file is of (the nearest package.json), each folder read once. */
+function packageOf(cache: Map<string, PackageRead>, file: string): PackageRead {
   const seen: string[] = [];
   let dir = dirname(file);
-  let name: string | null | undefined;
+  let read: PackageRead | undefined;
   for (;;) {
-    name = cache.get(dir);
-    if (name !== undefined) break;
+    read = cache.get(dir);
+    if (read !== undefined) break;
     seen.push(dir);
     const pkg = join(dir, 'package.json');
     if (existsSync(pkg)) {
       try {
-        name = (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: string }).name ?? null;
+        const json = JSON.parse(readFileSync(pkg, 'utf8')) as { name?: string; kuraa?: { provides?: { [point: string]: string } } };
+        const provides = Object.fromEntries(Object.entries(json.kuraa?.provides ?? {}).filter(([, v]) => /^\d+\.\d+$/.test(v))) as { [point: string]: PointVersion };
+        read = { name: json.name ?? null, provides };
       } catch {
-        name = null;
+        read = NO_PACKAGE;
       }
       break;
     }
     const up = dirname(dir);
     if (up === dir) {
-      name = null;
+      read = NO_PACKAGE;
       break;
     }
     dir = up;
   }
-  for (const d of seen) cache.set(d, name);
-  return name;
+  for (const d of seen) cache.set(d, read);
+  return read;
 }
 
-/** The point and version a declaration's `@since` asks for, if it asks for one this Kuraa has in the same major. */
-function sinceOf(decl: ts.Declaration, kit: string): { point: string; version: PointVersion } | null {
+/**
+ * The point and version a declaration's `@since` asks for, if it asks for one known in the same major: a kit's
+ * (`kit`, for its bare tags), or one of `points` (the kits', and a component's own where the declaration is its).
+ */
+function sinceOf(decl: ts.Declaration, kit: string | null, points: { readonly [point: string]: PointVersion }): { point: string; version: PointVersion } | null {
   let found: { point: string; version: PointVersion } | null = null;
   for (const tag of ts.getJSDocTags(decl)) {
     if (tag.tagName.text !== 'since') continue;
     const text = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
     const said = /^\s*(?:([A-Za-z][\w.-]*)\s+)?(\d+)\.(\d+)/.exec(text);
     if (!said) continue;
-    const point = said[1] ? pointNamed(said[1]) : BARE_SINCE[kit] ?? null;
+    const point = said[1] ? pointNamed(said[1], points) : kit ? BARE_SINCE[kit] ?? null : null;
     if (!point) continue;
-    const now = versionParts(POINTS[point]!);
+    const now = versionParts(points[point]!);
     // An older major's members are all in the point's .0.
     if (Number(said[2]) !== now.major) continue;
     const version = `${said[2]}.${said[3]}` as PointVersion;
@@ -153,7 +170,7 @@ const servicePoint = (name: string) => (name.includes('.') ? name : `kuraa.${nam
  */
 export function pointsUsed(program: ts.Program, files: readonly string[]): PointsUsed {
   const checker = program.getTypeChecker();
-  const packages = new Map<string, string | null>();
+  const packages = new Map<string, PackageRead>();
   const used: PointsUsed = { since: {}, asked: {}, askedUnknown: false, may: {} };
   const where = (node: ts.Node) => {
     const sf = node.getSourceFile();
@@ -162,23 +179,29 @@ export function pointsUsed(program: ts.Program, files: readonly string[]): Point
   };
   /** A kit's declaration (its package's name), or null. */
   const kitOf = (decl: ts.Declaration): string | null => {
-    const name = packageOf(packages, decl.getSourceFile().fileName);
+    const { name } = packageOf(packages, decl.getSourceFile().fileName);
     return name && name in BARE_SINCE ? name : null;
+  };
+  /** A component's own points, where a declaration is of a component's package that provides some (its /contract). */
+  const ownPoints = (decl: ts.Declaration): { readonly [point: string]: PointVersion } | null => {
+    const { provides } = packageOf(packages, decl.getSourceFile().fileName);
+    return Object.keys(provides).length ? provides : null;
   };
   const note = (symbol: ts.Symbol | undefined, node: ts.Node) => {
     if (!symbol) return;
     if (symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
     for (const decl of symbol.declarations ?? []) {
       const kit = kitOf(decl);
-      if (!kit) continue;
-      const may = mayOf(decl);
+      const own = kit ? null : ownPoints(decl);
+      if (!kit && !own) continue;
+      const may = kit ? mayOf(decl) : null;
       if (may) {
         // Null deletes; what may be null both writes and deletes.
         const second = may.withNull ? secondArgument(checker, node) : 'not';
         const entries = second === 'null' ? [may.withNull!] : second === 'maybe' ? [may.entry, may.withNull!] : [may.entry];
         for (const entry of entries) used.may[entry] ??= { member: symbol.name, at: where(node) };
       }
-      const since = sinceOf(decl, kit);
+      const since = sinceOf(decl, kit, own ? { ...POINTS, ...own } : POINTS);
       if (!since) continue;
       const had = used.since[since.point];
       if (!had || versionParts(since.version).minor > versionParts(had.version).minor) {

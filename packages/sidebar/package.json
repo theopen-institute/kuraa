@@ -15,11 +15,15 @@
     "requires": {
       "kuraa.feature": "4.22",
       "shell.surfaces": "1.0"
+    },
+    "provides": {
+      "sidebar.views": "1.0"
     }
   },
   "exports": {
     "./package.json": "./package.json",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",

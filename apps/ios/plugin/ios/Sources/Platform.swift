@@ -5,7 +5,7 @@
 // packages/feature-kit/src/platform.ts, and each service's methods here are the ones it names.
 //
 // Only the page's own frame, at the host's own address, is answered: nothing else is shown in this web view, as links
-// elsewhere open in their own apps (Page's PageDelegate).
+// elsewhere open in their own apps (the crate's on_navigation, KuraaPlugin's NewWindows).
 //
 // The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
 // as the desktop app's bridge has it, called from here by `window.__kuraaPlatformTell`.
@@ -39,7 +39,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "searchIndex": 1,
     // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side.
     "keyStore": 1,
-    // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
+    // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
+    // KuraaPlugin's shareFile, not here.
   ]
 
   /** The report as JSON, for the host (0391: KURAA_PLATFORM), which takes the services its side has. */
@@ -426,6 +427,7 @@ final class Links {
   func arrived(_ url: URL) {
     guard url.scheme?.lowercased() == "kuraa", waiting.count < 20 else { return }
     waiting.append(url.absoluteString)
+    appLog.info("a link to Kuraa: \(url.host ?? "?", privacy: .public), \(self.listeners.isEmpty ? "kept for the page" : "the page told", privacy: .public)")
     for fn in listeners.values { fn() }
   }
 
@@ -448,7 +450,8 @@ final class Links {
  * first time one would be shown; none while Kuraa is in front (the system shows none for the app in front unless asked,
  * and this never asks), so `show` says false then. What a click opens goes with the notification (its userInfo): told
  * to the page as it listens (`notify`'s `open`), or kept for the page to come, when the click started the app. Its
- * delegate is set as the app starts (KuraaApp), as the system tells a click only to a delegate set by then.
+ * delegate is set as the plugin is made (KuraaPlugin, before the app has finished launching), as the system tells a
+ * click only to a delegate set by then.
  */
 final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
   static let shared = SystemNotifications()

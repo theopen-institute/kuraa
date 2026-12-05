@@ -543,6 +543,10 @@ jobs:
         run: |
           node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios
           node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
+      # The app is the Tauri crate's iOS entry (0399), built by apps/ios/build.mjs for an iPhone.
+      - name: Rust for iOS
+        if: env.IOS_SKIP != '1'
+        run: rustup target add aarch64-apple-ios
 
       # The Apple Distribution certificate, in a keychain of the job's own that codesign may use without asking, and
       # the App Store profile where Xcode looks for profiles: its name and team for the build.

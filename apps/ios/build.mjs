@@ -1,5 +1,5 @@
-// node apps/ios/build.mjs [--device | --check | --archive [--upload]]: Kuraa for iOS (0221's step 8, 0275, 0291), into
-// apps/ios/build/:
+// node apps/ios/build.mjs [--device | --check | --archive [--upload]]: Kuraa for iOS (0221's step 8, 0275, 0291; a
+// Tauri app, 0399), into apps/ios/build/:
 //
 //   1. the host for iOS (packages/host-bare/build.mjs --ios): the phone's hub and libgit2's thread as Bare bundles, and
 //      every native addon they load made a framework (bare-link);
@@ -7,9 +7,14 @@
 //   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon, and render/: pandoc, Typst and
 //      its fonts (scripts/fetch-render-tools.mjs, each checked), which the app's render page runs (0300), as an iPhone
 //      app may download no code to run;
-//   4. the Xcode project written (XcodeGen, a pinned release, its checksum checked), the app's Swift and privacy
-//      manifest (App/), BareKit (bare-kit-swift, a Swift package) and the addons' frameworks in it;
-//   5. built (xcodebuild), as asked:
+//   4. the app's crate (apps/tauri/src-tauri, the desktop app's) built as a static library for the phone or the
+//      Simulator: its iOS entry (src/mobile.rs) and its plugin, the app's Swift (plugin/: the host, what the app offers
+//      its page), which cargo builds with swift-rs; and BareKit's framework (bare-kit-swift's release, pinned, its
+//      checksum checked), which the plugin's Swift calls;
+//   5. the Xcode project written (XcodeGen, a pinned release, its checksum checked): the app's own sources (App/: its
+//      start, main.m, which calls the crate's; its Shortcuts actions; its privacy manifest), the crate's library, and
+//      BareKit's and the addons' frameworks;
+//   6. built (xcodebuild), as asked:
 //      (nothing)  for the iOS Simulator: build/derived/Build/Products/Debug-iphonesimulator/Kuraa.app
 //      --device   for an iPhone, signed with your Apple team, then installed and started on the iPhone paired with
 //                 this Mac (KURAA_IOS_DEVICE names one, if several; --no-install only builds it)
@@ -34,8 +39,10 @@
 //   KURAA_IOS_GRANTED  what Apple has granted the app on request, beyond GRANTED below, to try before it is written
 //                      there: multicast (0324)
 //
-// Needs Xcode (with an iOS Simulator runtime) and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
-// --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then --xcframework).
+// Needs Xcode (with an iOS Simulator runtime), Rust with its targets for iOS (rustup target add aarch64-apple-ios
+// aarch64-apple-ios-sim; on a Mac with Apple silicon, an arm64 cargo first on PATH), and libgit2 built for iOS (node
+// packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then
+// --xcframework).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -93,8 +100,19 @@ for (const g of (env.KURAA_IOS_GRANTED ?? '').split(',').filter(Boolean)) {
 
 // XcodeGen, pinned: its release and the checksum of its download.
 const XCODEGEN = { version: '2.47.0', sha256: '6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd' };
-// BareKit's Swift package (bare-kit-swift), pinned: the version whose Bare the addons are built for (Bare 1.39).
-const BAREKIT = '2.5.1';
+// The oldest iOS the app runs on: Xcode's and Rust's builds for it alike.
+const DEPLOYMENT_TARGET = '17.0';
+// BareKit (bare-kit-swift), pinned: the version whose Bare the addons are built for (Bare 1.39). Its Swift is the
+// plugin's Swift package's (plugin/ios/Package.swift, which pins the same version); its framework, the app's, is the
+// release's (V8's), as that package names it, with its checksum.
+const BAREKIT = { version: '2.5.1', sha256: 'c29733de3f41fedf95e3b70bc2c09e77f1ebec8540aac10708ab1b872b1d3e6f' };
+if (!readFileSync(join(HERE, 'plugin/ios/Package.swift'), 'utf8').includes(`exact: "${BAREKIT.version}"`)) {
+  throw new Error(`plugin/ios/Package.swift does not pin bare-kit-swift ${BAREKIT.version}, as this build does`);
+}
+// What the crate's library calls of the system, which a static library leaves to the app to link: the frameworks
+// `cargo rustc --lib --crate-type staticlib --target aarch64-apple-ios -- --print native-static-libs` names (its
+// Swift's are linked as the Swift names them).
+const NATIVE = ['WebKit', 'UIKit', 'UserNotifications', 'CoreData', 'CoreLocation', 'CoreText', 'CoreImage', 'CloudKit', 'QuartzCore', 'CoreGraphics', 'Foundation', 'CoreFoundation'];
 
 for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
   if (!existsSync(join(ROOT, 'packages/git-native/prebuilds', host, 'kuraa__git-native.bare'))) {
@@ -130,6 +148,39 @@ const frameworks = join(OUT, 'Frameworks');
 rmSync(frameworks, { recursive: true, force: true });
 cpSync(join(ios, 'addons'), frameworks, { recursive: true });
 
+say('the app’s crate, for iOS');
+// For an iPhone or the Simulator (an Apple silicon Mac's), as it is debugged or released, as Xcode's build is.
+const rust = { triple: mode === 'simulator' ? 'aarch64-apple-ios-sim' : 'aarch64-apple-ios', profile: mode === 'archive' ? 'release' : 'debug' };
+const crate = join(ROOT, 'apps/tauri/src-tauri');
+// A static library alone (the crate names no crate-type, so a computer's build makes none): Xcode's app links it,
+// with BareKit's framework, which a dynamic library could not link without.
+run('cargo', ['rustc', '--lib', '--locked', '--crate-type', 'staticlib', '--target', rust.triple, ...(rust.profile === 'release' ? ['--release'] : [])], {
+  cwd: crate,
+  env: { ...env, IPHONEOS_DEPLOYMENT_TARGET: DEPLOYMENT_TARGET },
+});
+const rustOut = join(OUT, 'Rust');
+rmSync(rustOut, { recursive: true, force: true });
+mkdirSync(rustOut, { recursive: true });
+cpSync(join(crate, 'target', rust.triple, rust.profile, 'libkuraa_lib.a'), join(rustOut, 'libkuraa_lib.a'));
+const bareKit = fetchBareKit();
+
+/** BareKit's framework, its release's, fetched once into build/ and checked. */
+function fetchBareKit() {
+  const dir = join(OUT, `barekit-${BAREKIT.version}`);
+  const framework = join(dir, 'BareKit.xcframework');
+  if (existsSync(framework)) return framework;
+  say(`fetching BareKit ${BAREKIT.version}`);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const zip = join(dir, 'BareKit.xcframework.zip');
+  run('curl', ['-fsSL', '-o', zip, `https://github.com/holepunchto/bare-kit-swift/releases/download/v${BAREKIT.version}/BareKit.xcframework.zip`]);
+  const got = createHash('sha256').update(readFileSync(zip)).digest('hex');
+  if (got !== BAREKIT.sha256) throw new Error(`BareKit's download is not the one pinned (sha256 ${got})`);
+  run('unzip', ['-q', '-o', zip, '-d', dir]);
+  if (!existsSync(framework)) throw new Error(`BareKit's download has no BareKit.xcframework: ${readdirSync(dir).join(', ')}`);
+  return framework;
+}
+
 /** XcodeGen, fetched once into build/ and checked. */
 function xcodegen() {
   const dir = join(OUT, `xcodegen-${XCODEGEN.version}`);
@@ -151,17 +202,18 @@ const project = [
   'name: Kuraa',
   'options:',
   '  bundleIdPrefix: org.kuraa',
-  'packages:',
-  '  BareKit:',
-  '    url: https://github.com/holepunchto/bare-kit-swift',
-  `    exactVersion: ${BAREKIT}`,
   'targets:',
   '  Kuraa:',
   '    type: application',
   '    platform: iOS',
-  '    deploymentTarget: "17.0"',
+  `    deploymentTarget: "${DEPLOYMENT_TARGET}"`,
   '    settings:',
   '      base:',
+  '        # Apple silicon alone: the crate is built for arm64 (an iPhone, or the Simulator on an Apple silicon Mac).',
+  '        ARCHS: arm64',
+  '        # Where the crate\'s library is (linked by its name, as XcodeGen links a library).',
+  `        LIBRARY_SEARCH_PATHS: "$(inherited) ${rustOut}"`,
+  `        OTHER_LDFLAGS: "$(inherited) ${NATIVE.map((f) => `-framework ${f}`).join(' ')} -liconv"`,
   '        PRODUCT_BUNDLE_IDENTIFIER: org.kuraa.ios',
   '        PRODUCT_NAME: Kuraa',
   '        SWIFT_VERSION: "5.0"',
@@ -188,6 +240,8 @@ const project = [
   '        CFBundleShortVersionString: $(MARKETING_VERSION)',
   '        CFBundleVersion: $(CURRENT_PROJECT_VERSION)',
   '        UILaunchScreen: {}',
+  '        # One window, on the scene lifecycle, as UIKit is to require (Tauri\'s tao takes it where this asks for it).',
+  '        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }',
   '        # Every way round on an iPad, as its multitasking asks.',
   '        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]',
   '        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]',
@@ -195,7 +249,7 @@ const project = [
   '        UIFileSharingEnabled: true',
   '        LSSupportsOpeningDocumentsInPlace: true',
   '        NSLocalNetworkUsageDescription: Kuraa syncs with your other devices nearby.',
-  '        # Woken now and then in the background to sync (0327): the task KuraaApp.swift asks for, by its name.',
+  '        # Woken now and then in the background to sync (0327): the task the plugin asks for (Host.swift).',
   '        UIBackgroundModes: [fetch]',
   '        # Links to Kuraa from other apps (0391, step 2): kuraa://open, new, add, command.',
   '        CFBundleURLTypes: [{ CFBundleURLName: org.kuraa.links, CFBundleURLSchemes: [kuraa] }]',
@@ -219,7 +273,10 @@ const project = [
   '        type: folder',
   '        buildPhase: resources',
   '    dependencies:',
-  '      - package: BareKit',
+  `      - framework: ${join(rustOut, 'libkuraa_lib.a')}`,
+  '        embed: false',
+  `      - framework: ${bareKit}`,
+  '        embed: true',
   ...addons.flatMap((f) => [`      - framework: ${join(frameworks, f)}`, '        embed: true']),
   '',
 ].join('\n');

@@ -19,10 +19,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*"
   },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": "^5.0.0"
+  },
   "devDependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/render-pandoc": "workspace:*"
   }
 }

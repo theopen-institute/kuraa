@@ -8,6 +8,7 @@ import type { EditorReferences } from '@kuraa-writer/editor-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
 import type { Anchor, Json } from './index.js';
+import type { Room } from './rooms.js';
 export * from './index.js';
 export * from './storage.js';
 /**
@@ -20,9 +21,10 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 /** What a file shown as it is names places in it by (0202), for a `shown.places` contribution. */
 export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa-writer/editor-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
-export { definePage, isPage, type FileDrag, type FileDropTarget, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
+export { definePage, isPage, type DocumentFiles, type EditorCommand, type FileDrag, type FileDropTarget, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
+export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlocksService, type FormatsService } from './formats.js';
 export { KURAA_ROOMS, type ProseMirrorRoom, type Room, type RoomPeer, type RoomStanding, type RoomsService } from './rooms.js';
 export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, type DocumentMenuContext, type FolderTab, type FolderTabFrame, type NavigationView, type PageTab, type PageTabFrame, type ProviderSlot, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation, type ViewNavigation } from './shell.js';
 
@@ -470,6 +472,70 @@ export interface CodeService {
    * Returns how to stop drawing.
    */
   drawChunks(draw: (chunk: CodeChunkView) => () => void): () => void;
+  /**
+   * A document's runner, for the editor that finds and draws its chunks (0423 §4): its room's (`kuraa.rooms`), made by
+   * the core with the room, told what the host runs and where (0368) and the runs it reports. Null where the room is not
+   * open here, or its document's type runs no code.
+   * @since kuraa.code 1.1
+   */
+  runner(room: Room): DocumentRunner | null;
+}
+
+/**
+ * A runnable code chunk as an editor finds it in its document (by its type's hints), for its runner
+ * (`DocumentRunner.setChunks`). Its code's hash is the runner's to make.
+ * @since kuraa.code 1.1
+ */
+export interface CodeChunkFound {
+  /** Where it is in the document (its node's position). */
+  pos: number;
+  /** Its place among the document's runnable chunks. */
+  index: number;
+  /** The engine its header names (`r`), its label where it has one, and its header as written. */
+  engine: string;
+  label: string | null;
+  header: string;
+  code: string;
+}
+
+/** What draws code chunks' run controls and output (`CodeService.drawChunks`' function). @since kuraa.code 1.1 */
+export type CodeChunkDrawer = (chunk: CodeChunkView) => () => void;
+
+/**
+ * A document's runner (`CodeService.runner`, 0423 §4): which run is which chunk's, how each stands, running them. The
+ * editor tells it the chunks it finds, a moment after each edit, and draws each through the component that draws chunks
+ * (`drawer`); what the host runs, where, and the outputs kept with the document are the core's.
+ * @since kuraa.code 1.1
+ */
+export interface DocumentRunner {
+  /** The document's chunks, as the editor finds them now: the runs the host reported matched to them again. */
+  setChunks(chunks: readonly CodeChunkFound[]): void;
+  /** The place among the runnable chunks of the chunk at a position, as last set; undefined where none was there. */
+  indexAt(pos: number): number | undefined;
+  /** Whether chunks of an engine (`r`) run at all, here or on another device for this one (0368), available now or not. */
+  canRun(engine: string): boolean;
+  /** Why code cannot run now, though an engine would run it, in words; null where it can. */
+  unavailable(): string | null;
+  /**
+   * How the chunk at a position stands, but for what its drawing was refused (`CodeChunkRun.error`, its drawer's): null
+   * where it cannot run here. `found`: the chunk there as the editor reads it now, asked only where it is not among those
+   * last set (one just made).
+   */
+  stands(pos: number, found?: () => CodeChunkFound | null): Omit<CodeChunkRun, 'error'> | null;
+  /** Run a chunk, or part of it (a line, a selection). Rejects, saying why, where the host refuses. */
+  run(chunk: CodeChunkFound, part?: string): Promise<void>;
+  /** Run the chunks above the one at a position with these places (`CodeChunkKey.index`), in order. */
+  runFirst(pos: number, chunks: number[]): Promise<void>;
+  /** Interrupt the document's session on this device, and drop the runs queued there. */
+  interrupt(): Promise<unknown>;
+  /** Clear the output of the chunk at a position, for everyone. */
+  clear(pos: number): Promise<void>;
+  /** Be told when how its chunks stand may have changed. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /** What draws chunks' run controls and output now (the first component's to say it does), or none. */
+  drawer(): CodeChunkDrawer | null;
+  /** Be told when what draws chunks may be another. Returns how to stop. */
+  onDrawer(fn: () => void): () => void;
 }
 
 /**

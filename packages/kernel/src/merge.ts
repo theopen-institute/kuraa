@@ -11,7 +11,7 @@
 // otherwise, and kept conflicts in five files this merged cleanly, two of them
 // as the people who merged them did.
 
-/** A stretch of the merged sequence: settled, or the two versions of a conflict (and their base). */
+/** A stretch of the merged sequence: settled, or the two versions of a conflict (and their base). @since feature-kit 5.0 */
 export type MergeChunk<T> = { ok: T[] } | { conflict: { base: T[]; a: T[]; b: T[] } };
 
 /**
@@ -102,7 +102,7 @@ function myers(n: number, m: number, eq: (i: number, j: number) => boolean, matc
   }
 }
 
-/** How a merge tells items apart: by a key (a string or number), equal keys the same item. */
+/** How a merge tells items apart: by a key (a string or number), equal keys the same item. @since feature-kit 5.0 */
 export type MergeKey<T> = (x: T) => unknown;
 const itself = <T>(x: T): unknown => x;
 
@@ -111,10 +111,10 @@ export function matchesBy<T>(base: readonly T[], other: readonly T[], key: Merge
   return Int32Array.from(matches(base.map(key), other.map(key), Object.is));
 }
 
-/** A stretch of `base` that `other` replaced: where in each it starts, and how long it is in each. */
+/** A stretch of `base` that `other` replaced: where in each it starts, and how long it is in each. @since feature-kit 5.0 */
 export interface MergeHunk { base: [start: number, length: number]; other: [start: number, length: number] }
 
-/** The stretches `other` changed of `base`, in order, by the merge's matching (`matchesBy`). */
+/** The stretches `other` changed of `base`, in order, by the merge's matching (`matchesBy`). @since feature-kit 5.0 */
 export function hunksBy<T>(base: readonly T[], other: readonly T[], key: MergeKey<T> = itself): MergeHunk[] {
   const m = matchesBy(base, other, key);
   const out: MergeHunk[] = [];
@@ -175,6 +175,7 @@ function settled<T>(o: readonly T[], x: readonly T[], y: readonly T[], key: Merg
  * `key`. Changes that touch, with nothing unchanged between them, are one
  * conflict, as git has them; a conflict where both sides came to the same is
  * no conflict.
+ * @since feature-kit 5.0
  */
 export function diff3<T>(base: readonly T[], a: readonly T[], b: readonly T[], key: MergeKey<T> = itself): MergeChunk<T>[] {
   const out: MergeChunk<T>[] = [];
@@ -225,6 +226,7 @@ export const ORIGINAL = 'original';
  * Merge text line by line, as git does: a conflict keeps both versions between
  * markers, for files people read as code, and what both started from between
  * them, as git's diff3 style has it (<<<<<<< ||||||| ======= >>>>>>>).
+ * @since feature-kit 5.0
  */
 export function mergeLines(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): MergeResult {
   let conflicts = 0;
@@ -253,7 +255,7 @@ export function mergeLines(base: string, a: string, b: string, sides: [MergeSide
   return { text, conflicts };
 }
 
-/** How many conflicts git-style markers mark in a text. */
+/** How many conflicts git-style markers mark in a text. @since feature-kit 5.0 */
 export const countMarkers = (text: string): number => (text.match(/^<<<<<<< /gm) ?? []).length;
 
 /**

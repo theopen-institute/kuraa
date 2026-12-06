@@ -87,13 +87,13 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
 </script>
 
 <template>
-  <div class="saved-page" data-testid="saved-page">
-    <header class="saved-head">
+  <div class="search-saved-page" data-testid="saved-page">
+    <header class="search-saved-head">
       <h2 data-testid="saved-name">{{ name }}</h2>
-      <code class="saved-query" data-testid="saved-query">{{ query }}</code>
-      <span v-if="result" class="saved-count" data-testid="saved-count">{{ result.files.length ? S.listFound(result.files.length, result.truncated) : S.listNothing }}</span>
-      <span v-else-if="loading" class="saved-count">{{ S.searching }}</span>
-      <button type="button" class="saved-refresh" :disabled="loading" data-testid="saved-refresh" @click="load">{{ S.refresh }}</button>
+      <code class="search-saved-query" data-testid="saved-query">{{ query }}</code>
+      <span v-if="result" class="search-saved-count" data-testid="saved-count">{{ result.files.length ? S.listFound(result.files.length, result.truncated) : S.listNothing }}</span>
+      <span v-else-if="loading" class="search-saved-count">{{ S.searching }}</span>
+      <button type="button" class="search-saved-refresh" :disabled="loading" data-testid="saved-refresh" @click="load">{{ S.refresh }}</button>
     </header>
     <div v-if="error" class="banner warn" role="alert" data-testid="error">
       <span>{{ error.text }}</span>
@@ -102,7 +102,7 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
         <pre>{{ error.details }}</pre>
       </details>
     </div>
-    <table v-if="result && result.files.length" class="saved-list" data-testid="saved-list">
+    <table v-if="result && result.files.length" class="search-saved-list" data-testid="saved-list">
       <thead>
         <tr>
           <th v-for="c in columns" :key="c.by" scope="col" :aria-sort="ariaSort(c.by)">
@@ -114,28 +114,11 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
       </thead>
       <tbody>
         <tr v-for="r in sorted" :key="r.path" :data-testid="`saved-row:${r.path}`">
-          <td><button type="button" class="saved-open" :title="r.path" data-testid="saved-open" @click="tab.navigation.open(r.path, { in: openIn($event) })">{{ r.title }}</button></td>
-          <td class="saved-muted">{{ r.folder || S.topLevel }}</td>
+          <td><button type="button" class="search-saved-open" :title="r.path" data-testid="saved-open" @click="tab.navigation.open(r.path, { in: openIn($event) })">{{ r.title }}</button></td>
+          <td class="muted">{{ r.folder || S.topLevel }}</td>
           <td v-for="k in keys" :key="k" :data-testid="`saved-value:${k}`">{{ r.values.get(k) ?? '' }}</td>
         </tr>
       </tbody>
     </table>
   </div>
 </template>
-
-<style>
-.saved-page { padding: var(--sp-14) var(--sp-20) var(--sp-30); font-size: var(--fs-13); overflow: auto; height: 100%; box-sizing: border-box; }
-.saved-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 10px; }
-.saved-head h2 { margin: 0; font-size: var(--fs-18); }
-.saved-query { font-family: var(--mono); font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; }
-.saved-count { font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; }
-.saved-refresh { margin-left: auto; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
-.saved-list { border-collapse: collapse; width: 100%; }
-.saved-list th { text-align: left; font-size: var(--fs-11); font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); padding: 0; }
-.saved-list th button { border: 0; background: none; padding: var(--sp-4) var(--sp-6); font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
-.saved-list th button:hover { color: var(--text); }
-.saved-list td { padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); vertical-align: baseline; }
-.saved-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.saved-open:hover { color: var(--accent); text-decoration: underline; }
-.saved-muted { color: var(--muted); }
-</style>

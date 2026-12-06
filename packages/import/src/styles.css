@@ -1,0 +1,21 @@
+/* Import (0116): its dialog, what is dropped or chosen, and what a device made, brought in. */
+.import-dialog { display: grid; gap: var(--sp-10); padding: var(--sp-14) var(--sp-16); width: min(460px, 90vw); }
+.import-heading { margin: 0; font-size: var(--fs-15); }
+.import-note { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.import-drop { display: grid; gap: var(--sp-8); justify-items: center; text-align: center; padding: var(--sp-18) var(--sp-12); border: 1.5px dashed var(--border); border-radius: var(--r-8); }
+.import-drop-over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.import-drop > p { margin: 0; }
+.import-actions { display: flex; gap: var(--sp-8); flex-wrap: wrap; }
+.import-chosen { margin: 0; }
+.import-chosen .import-link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.import-field { display: grid; gap: var(--sp-3); }
+.import-field > span { color: var(--muted); font-size: var(--fs-12); }
+.import-status { margin: 0; font-size: var(--fs-13); }
+.import-made { margin: 0; }
+.import-left { margin: 0; padding-left: var(--sp-18); font-size: var(--fs-13); }
+.import-warn { margin: 0; color: var(--warn); font-size: var(--fs-13); }
+.import-device { display: grid; gap: var(--sp-6); border-top: 1px solid var(--border); padding-top: var(--sp-10); }
+.import-device h4 { margin: 0; font-size: var(--fs-13); }
+.import-captures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-4); }
+.import-captures li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-13); }
+.import-made .import-link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }

@@ -97,7 +97,7 @@ Lines are the component's source, both halves.
 | format-rmarkdown | 152 | both | format | builds on format-pandoc's package (`createPandocType`, `createPandocEditor`: 0003), which is not published |
 | format-image | 319 | both | format | kernel types; 1 SFC |
 | format-pdf | 1727 | both | format | kernel types; 2 SFC; `PdfView` shared but unpublished; pdf.js's stylesheet is the one that styled `.sidebar` |
-| office | 2558 | both | format | kernel types; 1 SFC; run-components imports `office/component` |
+| office (now format-office) | 2558 | both | format | kernel types; 1 SFC; run-components imports `office/component` |
 | format-pandoc | 8873 | both | format | 22 kernel values (merging, ids, links, words, widths); the client styles some 80 of its editor's classes (tasks, notes, citations, images, tables, columns, conflict blocks); its node views' look is the client's (`nodeviews.ts`); a format has no `styles` (H5) |
 
 ### Components with a host half alone
@@ -1082,6 +1082,114 @@ navigation, pdf-links, pdf-quote and references (web, 23 passed), and pdf-links,
 passed). code: its suite, component-test's classes and bundled tests (for the check), feature-hooks and run (web: 5
 passed; run.spec's two skipped, as this computer has no Podman, and the Packages panel needs the network), and
 feature-hooks' Running code test in WebKit. No stale spec was met.
+
+## H5, as built
+
+A format's look its own (0428 §5): `FormatPage.styles`, one stylesheet for everything a format draws, on the page while
+the format is in use. The member was in `kuraa.format` 4.0 already (0428 step 3 made it, with the page half's other
+neutral members), so H5 needed no minor: what was left was format-pandoc's look, about 80 rules in the client's
+`style.css` and some in the editor's `styles.css`, each moved by 0418 §7 to the format that draws it. On its own
+branch (`worktree-formats-h5`), from `main`:
+
+- **Every class format-pandoc draws is `format-pandoc-…`**: its editor module's node views and plugins (notes,
+  citations and the picker `[@` opens, images and their bar, columns, conflict blocks, a task's box, the table's menu),
+  its schema's `toDOM` (a task's item, a footnote, a fenced div, front matter, raw and math blocks, bracketed spans, its
+  atoms; `parseDOM` in step, so the clipboard's HTML reads back) and the Source view's marks (`format-pandoc-tok-mark`,
+  `-tok-url`, `-tok-code`, `-hung`). The bare ones are prefixed too: `atom` `format-pandoc-atom`, a note's block
+  `format-pandoc-note` (its unused label `format-pandoc-note-unused`), the picker's active option
+  `format-pandoc-citation-active`; the table's menu is no longer the client's `context-menu`, it is
+  `format-pandoc-table-menu` with its own divider and its own look, the coarse pointer's sizes included.
+- **Its rules are its `styles.css`**, returned as its page half's `styles`. Where a rule was the document's as a whole
+  under the editor's `editor-prose` (cells selected together, a task's item, a note's block, an image alone on its
+  line), it is under `format-pandoc-doc`, a class a plugin of the editor module puts on the editor's view of a Pandoc
+  document, at the specificity it had. The editor's bullet marker no longer names a task (`li:not(.task)`): the format's
+  marker rule wins for its own items.
+- **R Markdown's documents take the same look**: they are drawn by the same editor module (`createPandocEditor`), so by
+  the same classes, styled by format-pandoc's `styles` (the annotations' kit is the precedent: the provider's classes,
+  drawn by a contract's code).
+- Specs read the new names (notes, click, cues, images, image-layout, polish, typography); test ids stay.
+
+Tests: `vitest related` on its files with `component-classes.test.ts` (host-bare's bare.test failed, as in a fresh
+worktree); citations, click, conflicts, cues, image-layout, images, notes, polish, references, source, tables and
+typography (web, 52 passed), the eight whose look moved in WebKit (29 passed).
+
+## Step 6 (formats), as built
+
+Each format a branch, made from `main` (format-pandoc's on H5's, links' on format-pandoc's, as each needs the one
+before): `worktree-seal-format-text`, `-format-image`, `-format-pdf`, `-format-office`, `-format-pandoc`, and
+`worktree-seal-links`. What each needed:
+
+- **format-text**: the mark gone, a label (Text files), its type's `DocumentType` from format-kit, the kernel a dev
+  dependency (its tests').
+- **format-image**: its `<style>` blocks one `styles.css`, given as its page half's `styles`; its classes
+  `format-image-…` (the file's view, its bar, title and zoom, the fitted and unsized states); image-files.spec reads
+  the title's class.
+- **format-pdf**: its classes `format-pdf-…` (the view, its bar, find's row, the pages, a page, its marks and the
+  caller's layer; the file's view; `active` `format-pdf-active`); test ids stay, the dynamic `pdf-page:` and `pdf-mark:`
+  ones too. **pdf.js's viewer stylesheet is scoped to the view**: it was imported whole (`pdfjs-dist/web/pdf_viewer.css`,
+  every selector bare, `:root` variables among them). `scripts/viewer-css.mjs` writes it again from the pdfjs-dist
+  installed with every top-level selector under `.format-pdf-view` (`:root` the class itself; a nested rule, CSS
+  nesting, left as it is, since its selector is relative to its parent's), as `src/view/pdf-viewer.css`, given with the
+  format's own look as its `styles`; a test keeps the file equal to what the script writes, so a pdfjs-dist update
+  says to run it. `pdfViewer`, pdf.js's own class for the box its pages go in, is set by the code. Its own rules over
+  pdf.js's elements are under `.format-pdf-view` too, keeping the cascade they had. Devices' document page and the
+  specs (paired-devices, pdf, pdf-reading, touch) read the new names. H9 (merged meanwhile) and the seal met in
+  PdfView: the layer's rule is the format's, over the text.
+- **office becomes format-office**: the package `@kuraa-writer/format-office` in `packages/format-office`, its component
+  id `format-office`, its label Office documents; **the type id stays `office`**. Renamed in the formats list, the
+  LibreOffice build and its workflow, `.gitignore`, the lint's blocks, own-components.test, office.spec and the wiki's
+  package table. **A person's settings need nothing moved**: what names an office format names the type (`editorsOff`,
+  a workspace's types, the services' routes `/api/formats/office/…`), not the component, and no setting is keyed by a
+  format component's id. Its classes `format-office-…` (its bare `current`, `sheet` and the document's kind prefixed),
+  its `<style>` blocks its `styles.css`.
+- **format-pandoc** (after H5): the mark gone, a label (Pandoc Markdown). Its kernel imports are format-kit's: the kit's
+  main entry gives `relativeTarget` and `workspacePath` too (`@since` 4.0, as no release carries it), and format-pandoc's
+  re-export of `DOCUMENT_ID` and `HEADING_ANCHOR`, which nothing read from it, went. The header's form draws
+  `format-pandoc-header-…` (its mode switch `-segmented` with `-mode-active`, its spacer `-spacer`), and its rules,
+  a narrow screen's too, moved from the client's `style.css` into its `styles.css`; the client keeps `.segmented` for
+  Add workspace and Invite. Its Source view's look takes CodeMirror as the page shares it, as the editor's Source view
+  does (a lint block of its own). `@lezer/common`, `@lezer/lr` and `prosemirror-transform`, which its page half
+  imports as the page shares them, are its dependencies; the kernel a dev dependency.
+- **links**, with the semantics members it read Pandoc's names for (`kuraa.format` 4.0, which no release carries, so
+  not a minor): `link(mark)`, a link written over words, its address (its extent the words the mark is on);
+  `headingId(node)`, a heading's own identifier; `make.link(href, text)`, words linked by a path or an address; and
+  `make.linkMark(href)`, to put over words already there. format-pandoc answers them, R Markdown through it. links reads
+  only those: `[words](doc:…)`'s decorations and the bubble's link by `link`, a heading's anchor by `headingId`, a link
+  by path by `make.link` (`[[`, Link to document…, a document dropped) and over selected words by `make.linkMark`. Its
+  classes `links-…` (the link drawn `links-doc-link…`, the picker's and chooser's `links-…`, Linked from's
+  `links-linked-…`, the bookmarks' `links-bookmarks-…`, its quiet line `links-quiet`, the inspector's own no longer),
+  its STYLES string and the bookmarks' `<style>` one `styles.css`.
+
+Where the checks were corrected:
+
+- **A host half's optional dependency**: pdf.js's legacy build, which format-pdf's host half carries, requires
+  `@napi-rs/canvas` in Node where it is there. `importProblems` takes `optionalDependencies` as it takes
+  `dependencies`, and format-pdf names it there.
+- **CSS nesting**: the styles check reads a nested rule as under its parent's selector (pdf.js's stylesheet nests).
+- **A page module that asks for the document as it loads**: the Markdown parser format-pandoc's page half carries
+  (decode-named-character-reference's build for the browser) makes an element as it loads. The check runs a page
+  half's modules with a stand-in `document` where Node has none, so its `styles` are read.
+
+What did not fit:
+
+- **format-rmarkdown is not sealed.** Its page half takes the header's form and the Source view's look from
+  format-pandoc's `/page` (a Vue component and CodeMirror's), which the page does not share; bundled into R Markdown it
+  would draw `format-pandoc-header-…` classes outside its prefix, which the check refuses, and its own copy of the form.
+  Sealing it wants those through format-pandoc's contract: a page service of format-pandoc's that mounts the form for a
+  type's fields and gives the Source view's look, or format-kit letting a format's page half name another format's
+  page members. Either is a decision of its own. Its `code-chunk` class (in code's prefix, styled by no one) goes to
+  `format-rmarkdown-…` with that seal.
+
+Tests: for each, `sealed.test.ts -t <component>`, `component-classes.test.ts`, its own suite, and the specs `pnpm
+e2e-for` names in Chromium, then WebKit for each look that moved. format-text: sealed. format-image: sealed;
+image-files (web and WebKit, 10 passed). format-pdf: sealed and the checks' tests; its suite (20); pdf, pdf-reading,
+pdf-annotations, pdf-links, paired-devices, search-pdf, references and read-aloud (web, 39 passed), pdf, pdf-reading
+and paired-devices (WebKit, 20 passed); after H9's merge, paired-devices, pdf-links and pdf (web, 19) and
+paired-devices (WebKit, 14). format-office: sealed, its suite and own-components (17); office (web and WebKit, 6
+passed, 2 skipped). format-pandoc: sealed; component-test's bundled and classes tests, format-pandoc's and
+format-rmarkdown's suites (445); header, find, links, app, components, image-files, navigation, panes and preferences
+(web, 45 passed), header (WebKit, 5). links: sealed; `vitest related` (host-bare's bare.test failed, as in a fresh
+worktree); inspector, links and header (web, 13 passed), the same in WebKit (8). At the end, on links' branch (H5, format-pandoc and links together), touch in the phone project: 14 passed, and a finger's targets failed in Settings › Components (`.component-check` hidden), as it does on `main`.
 
 ## What it costs
 

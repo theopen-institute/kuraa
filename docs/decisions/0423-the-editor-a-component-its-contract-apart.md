@@ -1,11 +1,15 @@
 # 0423 · The editor a component of its own, its contract apart
 
-**Status: proposed.** For the owner to decide: the questions at the end.
+**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end), with
+one caveat on the third: *keep the possibility of other editors open*. So "the editor" is ProseMirror's text editor;
+another engine is another kind of document surface, with its own name and points, in the same slot (Q7); and what
+every editor would share is engine-neutral at its base: the room (§4) and the open document's common reads (§3). Built
+after 0424, in the steps below, from the room.
 
 It builds [0418](0418-the-core-the-shell-and-surfaces.md) §3 and §7, the third of its "What follows" (the editor's code
 moved out of the client into a component of its own, behind the points it already offers), on
 [0417](0417-feature-5-shell-and-surfaces.md)'s contract, which named the editor's points and left its code in the
-client. It does for the editor what 0422 does for the sidebar (being built: `sidebar.views` becomes the shell's
+client. It does for the editor what 0424 does for the sidebar (`sidebar.views` becomes the shell's
 `shell.views`, the sidebar a plain navigation surface, sealed by a test that bundles it as a third party would). It
 revises:
 
@@ -100,7 +104,7 @@ Three homes, by who reads what:
   to it) provides the same points without depending on Kuraa's editor, and a component contributing to them names
   `@kuraa/editor` among its peers, as `check` asks today. It is never the component: `@kuraa/editor` stays "nothing
   else", as 0417's reading has it.
-- **What the core reads moves to the shell**, as 0422 moves `sidebar.views` there: the core then imports nothing of
+- **What the core reads moves to the shell**, as 0424 moves `sidebar.views` there: the core then imports nothing of
   the editor's, and `editor` leaves the lint's `CORE_USES_CONTRACT`. Unlike the sidebar, the editor keeps a contract of
   its own: its points are what is drawn in a document's text, which a format's own view or a folder's view does not
   take, so they are not the shell's.
@@ -158,13 +162,20 @@ cursor at the start of its text) is held by the shell and given once the surface
 `jumpToConflict` and `focusText` props and their answering events go.
 
 **The open document** (`OpenDocument`, feature-kit's), which the editor gives the shell: the one object behind
-`SurfaceDocument`, the ⋯ menu's `DocumentMenuContext`, Document settings, versions and the core's commands.
+`SurfaceDocument`, the ⋯ menu's `DocumentMenuContext`, Document settings, versions and the core's commands. **Its
+common reads are any editor's** (the owner's caveat on Q3): the document's path, type, header, text and selection as
+positions in its source text, and what to reveal, which the outline, words, read aloud's text and the inspector need
+and a document surface of another engine gives as well. **ProseMirror's view is one member beside them**, `view()`,
+null in a surface that is not ProseMirror's; a reader that needs it (find, comments' marks, composition) says so by the
+point it contributes to (`editor.plugins`) or by asking `view()`, and is not shown where there is none.
 
 ```ts
 interface OpenDocument {
   readonly path: string;
   readonly type: DocumentType;
-  view(): EditorView | null;            // ProseMirror's, while it is ready (§7)
+  // Any editor's: the common reads.
+  selection(): { from: number; to: number } | null;   // in the source text's positions, as the source map gives them
+  view(): EditorView | null;            // ProseMirror's, while it is ready (§7); null in another engine's surface
   source(): boolean;                    // the Source view shown
   header(): DocumentHeader | null;
   state(feature: string): FeatureState | null;
@@ -191,12 +202,19 @@ interface OpenDocument {
 
 Each named and versioned, a page part's (0417 §3), in the editor's manifest's `uses`:
 
-- **`kuraa.rooms` 1.0, new: a document's live state, over the session.**
+- **`kuraa.rooms` 1.0, new: a document's live state, over the session.** **Its base is any editor's** (the owner's
+  caveat on Q3): opening the room, its readiness, who is here and where (awareness, in source positions), its standing,
+  carrying what was typed, the file's text, a component's state, and being replaced, with nothing of ProseMirror in
+  it. **The ProseMirror binding is one adapter over it**, `room.prosemirror({ schema })`, giving the plugins, undo and
+  snapshots below; another engine's surface would bring its own binding to the same shared state (the session's, so
+  Yjs stays the session's alone: an adapter is the core's, not the surface's), and edit the same room with everyone
+  else.
   ```ts
-  const room = ctx.service('kuraa.rooms').open(path, { schema: type.schema, draft });
+  const room = ctx.service('kuraa.rooms').open(path, { draft });
   await room.ready;              // the host's content, with what was typed and never had carried in (0136)
-  room.plugins();                // the binding, the others' cursors, undo: y-prosemirror's, the core's one copy
-  room.undo; room.redo; room.isRemote(tr); room.snapshot();
+  const pm = room.prosemirror({ schema: type.schema });   // ProseMirror's binding, the core's one copy of y-prosemirror
+  pm.plugins();                  // the binding, the others' cursors, undo
+  pm.undo; pm.redo; pm.isRemote(tr); pm.snapshot();
   room.state(feature);           // a component's state in the room (0082), or null; room.onSeeded(fn)
   room.mayChange(); room.onMayChange(fn);   // who may change it (0066), as the gate says
   room.fileText(); room.companions(suffix); // the file as on disk (the preview, the Source view's base); 0082's
@@ -231,7 +249,7 @@ Each named and versioned, a page part's (0417 §3), in the editor's manifest's `
   - `ctx.files.of(path)`: the workspace's files as a document reaches them (editor-kit's `WorkspaceFiles`: its
     images, its bibliography, images pasted or dropped, who made a commit), today's `workspaceFiles.ts`, which the
     editor gives its format and the parts over its title (`OverTitleDocument.documentFiles`);
-  - `ctx.files.dropTarget(el, fn)`, 0422's, for a file dropped with ⌥ (0209);
+  - `ctx.files.dropTarget(el, fn)`, 0424's, for a file dropped with ⌥ (0209);
   - `ctx.window.overEditor(element, view)` (§3);
   - `ctx.window.openLink(href, from)`: a link followed, by the `openLink` slot's provider, else the core's (a web
     address, a file), as ⌘-click does;
@@ -285,6 +303,16 @@ bar, held keys (0307), the document's language shown (0274), highlighting.
 
 ### 7. ProseMirror, one copy
 
+**"The editor" is ProseMirror's, and the door to another stays open** (the owner, on Q3). Its points (`editor.plugins`,
+the bands, `editor.embed`) are ProseMirror's and say so; no interface over editors is made, as what contributes to an
+editor (plugins, the formats' editor modules, find's search, the room's binding) is ProseMirror itself, and an
+interface would either be ProseMirror under another name or too little for them. Another engine (a code editor, a
+sheet, another engine of rich text) would be **another kind of document surface**, named for itself, with points of its
+own, offered by the slot that chooses which surface opens a document (Q7; or by type, format 4.0), each format giving
+it a module of its kind. What every editor shares is kept engine-neutral, so that one needs no rewriting: the room's
+base (§4), the open document's common reads (§3), facts about documents (file marks, sync state, comments as data:
+0418 §6), and the shell's side (the document tab, the ⋯ menu, Document settings).
+
 **The editor of text documents is a ProseMirror editor** (Q3). The room's binding is y-prosemirror's, the formats'
 editor modules are ProseMirror plugins and node views (editor-kit), and seven components read the view. A second editor
 would be another ProseMirror editor (a screenplay's, a typewriter's), not another engine.
@@ -301,7 +329,7 @@ would be another ProseMirror editor (a screenplay's, a typewriter's), not anothe
 
 ### 8. The seal and its test
 
-As 0422's for the sidebar:
+As 0424's for the sidebar:
 
 - **The editor's page module bundled as a third party's build is** (the template's `build.mjs` rule:
   `shared-modules.json`'s page modules left out), its imports only shared modules and its own dependencies, and
@@ -316,7 +344,7 @@ As 0422's for the sidebar:
 
 ## How it would be built
 
-After 0422 (its drag hooks and its sealing test are used here). Each step a merge; the first three inside the client,
+After 0424 (its drag hooks and its sealing test are used here). Each step a merge; the first three inside the client,
 so that the move itself is mechanical. Nothing is published between them.
 
 1. **The room the core's** (§4: `kuraa.rooms` 1.0). The core's room registry, its standings read by the shell; the
@@ -385,7 +413,9 @@ so that the move itself is mechanical. Nothing is published between them.
 3. **ProseMirror in the contract** (§7): every editor of text documents is a ProseMirror editor, and the open document
    is its view; or an editor interface of Kuraa's own, which the seven readers would be rewritten against. *Recommended:
    ProseMirror. The room's binding, the formats' modules and the readers are ProseMirror's already, and an interface
-   over it would buy an engine nobody has asked for.*
+   over it would buy an engine nobody has asked for.* **Decided so, with the owner's caveat**: keep other editors
+   possible, as another kind of document surface in the same slot, the room's base and the open document's common
+   reads engine-neutral (§3, §4, §7).
 4. **The room the core's** (§4, §6), carrying what was typed, rooms replaced and renames, its standings the shell's,
    opened through `kuraa.rooms`, gated by `workspace.live`. *Recommended: it is a fundamental, and the editor holding
    it is why the core's view of a document's live state depends on an editor today.*
@@ -404,5 +434,5 @@ so that the move itself is mechanical. Nothing is published between them.
 10. **Names**: the component `@kuraa/text-editor`, its feature `editor` (Settings › Components: *Editor*), so its
     services (`editor.embed`) are under its own id by 0417's rule; a second editor offering them waits for a rule that a
     part may offer the services of a point it provides. *Recommended.*
-11. **The order of the steps**, after 0422, the room first and the move last. *Recommended: steps 1–3 inside the
+11. **The order of the steps**, after 0424, the room first and the move last. *Recommended: steps 1–3 inside the
     client leave the move mechanical, and each step is worth having alone.*

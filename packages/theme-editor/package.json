@@ -14,7 +14,8 @@
       "features": ["theme-editor"]
     },
     "requires": {
-      "kuraa.page": "5.0",
+      "kuraa.drag": "1.0",
+      "kuraa.page": "6.0",
       "shell.theme-editor": "1.0"
     },
     "uses": {

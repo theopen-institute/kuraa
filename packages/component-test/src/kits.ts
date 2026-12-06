@@ -1,7 +1,7 @@
 // The kits whose points a component meets (0403; eight since 0434), each with its table (`POINTS`): which kit
 // describes each point, and every point at the version this Kuraa has. Read by the check of a component's peers
 // (index.ts) and of its sources' versions (sources.ts).
-import { pointsServed, retiredInto, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
+import type { AnyTranslation, PointVersion, ServedPoints } from '@kuraa-writer/feature-kit';
 import { POINTS as HOST_POINTS, SERVED as HOST_SERVED, TRANSLATIONS as HOST_TRANSLATIONS } from '@kuraa-writer/host-kit';
 import { POINTS as PAGE_POINTS, SERVED as PAGE_SERVED, TRANSLATIONS as PAGE_TRANSLATIONS } from '@kuraa-writer/page-kit';
 import { POINTS as THEME_POINTS, SERVED as THEME_SERVED, TRANSLATIONS as THEME_TRANSLATIONS } from '@kuraa-writer/theme-kit';
@@ -55,14 +55,8 @@ export const KIT_RETIRED: { readonly [kit: string]: ServedPoints } = Object.from
   } as { [kit: string]: ServedPoints }).map(([kit, served]) => [kit, Object.fromEntries(Object.entries(served).filter(([p]) => !(p in KITS_POINTS)))]),
 );
 
-const TABLES = pointsServed([
-  { POINTS: KITS_POINTS, SERVED: KITS_SERVED, TRANSLATIONS: [...HOST_TRANSLATIONS, ...PAGE_TRANSLATIONS, ...THEME_TRANSLATIONS, ...LANGUAGE_TRANSLATIONS, ...PLATFORM_TRANSLATIONS, ...FORMAT_TRANSLATIONS, ...PROSEMIRROR_TRANSLATIONS, ...RUN_TRANSLATIONS] },
-]);
-
-/** The points each retired point went into (0434 §5): `shell.providers` into `shell.popup-menus`, `shell.citing`, …. */
-export const KITS_RETIRED: { readonly [point: string]: readonly string[] } = Object.fromEntries(
-  Object.keys(KITS_SERVED).flatMap((p) => {
-    const into = retiredInto(TABLES, p);
-    return into ? [[p, into]] : [];
-  }),
-);
+/**
+ * The kits' translations (0434 §4), for what a manifest naming an older major names as the newest reads it (0434 §5:
+ * `kuraa.page` 5 names `kuraa.drag`, which its context gave then).
+ */
+export const KITS_TRANSLATIONS: readonly AnyTranslation[] = [HOST_TRANSLATIONS, PAGE_TRANSLATIONS, THEME_TRANSLATIONS, LANGUAGE_TRANSLATIONS, PLATFORM_TRANSLATIONS, FORMAT_TRANSLATIONS, PROSEMIRROR_TRANSLATIONS, RUN_TRANSLATIONS].flat();

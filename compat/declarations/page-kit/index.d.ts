@@ -1199,7 +1199,8 @@ interface SyncStateService {
 
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.page': "5.0";
+    readonly 'kuraa.page': "6.0";
+    readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "1.2";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
@@ -1231,15 +1232,21 @@ declare const POINTS: Readonly<{
  * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  *
+ * `kuraa.page` 5.0: the context before `ctx.drag` left it (0434 §5), the shape v0.24.0 shipped.
+ *
  * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
  * served for a component built against it, whose contribution is read as one to each point it gives to (its
  * retirement, src/translate/shell-providers-1.ts).
  */
 declare const SERVED: Readonly<{
+    readonly 'kuraa.page': readonly ["5.0"];
     readonly 'shell.providers': readonly ["1.0"];
 }>;
 
-/** Every step of page-kit's translations. */
+/**
+ * Every step of page-kit's translations: `kuraa.page` 5 → 6 (0434 §5, `kuraa.drag` split out), and `shell.providers` 1
+ * retired (0434 §5, a point per provider).
+ */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 /**
@@ -1613,14 +1620,21 @@ interface FileDropTarget {
     /** Dropped on it. */
     drop(drag: FileDrag): void;
 }
-/** A side of an element a drop lands by: a `vertical` hitbox's top or bottom, a `horizontal` one's left or right. */
+/**
+ * A side of an element a drop lands by: a `vertical` hitbox's top or bottom, a `horizontal` one's left or right.
+ * @since kuraa.drag 1.0
+ */
 type DragEdge = 'top' | 'bottom' | 'left' | 'right';
-/** How a tree's row lies (Pragmatic's tree-item hitbox): an open folder's (`expanded`), the last in its folder's, or any other. */
+/**
+ * How a tree's row lies (Pragmatic's tree-item hitbox): an open folder's (`expanded`), the last in its folder's, or any other.
+ * @since kuraa.drag 1.0
+ */
 type TreeItemMode = 'standard' | 'expanded' | 'last-in-group';
 /**
  * Where on a tree's row a drop lands (Pragmatic's tree-item hitbox, as its instructions are): above it, below it, into
  * it, out of its folder to `desiredLevel` (the last row in a folder, dragged left of its indent), or what was wanted
  * where it is blocked.
+ * @since kuraa.drag 1.0
  */
 type TreeInstruction = {
     type: 'reorder-above';
@@ -1649,6 +1663,7 @@ type TreeInstruction = {
  * How a drop target says where on it a drop lands: by its nearer edge, top or bottom (`vertical`, a list's rows) or
  * left or right (`horizontal`, cards in a row), or by a tree's instruction, from the row's level, the indent per level
  * and how the row lies.
+ * @since kuraa.drag 1.0
  */
 type DragHitbox = 'vertical' | 'horizontal' | {
     tree: {
@@ -1657,12 +1672,18 @@ type DragHitbox = 'vertical' | 'horizontal' | {
         mode: TreeItemMode;
     };
 };
-/** Where on a drop target a drop lands, as its hitbox says: an edge, or a tree's instruction; neither, for one with no hitbox. */
+/**
+ * Where on a drop target a drop lands, as its hitbox says: an edge, or a tree's instruction; neither, for one with no hitbox.
+ * @since kuraa.drag 1.0
+ */
 interface DropPlace {
     readonly edge: DragEdge | null;
     readonly instruction: TreeInstruction | null;
 }
-/** Something dragged, as a drop target and `onDrag` are told of it. */
+/**
+ * Something dragged, as a drop target and `onDrag` are told of it.
+ * @since kuraa.drag 1.0
+ */
 interface Dragged {
     /**
      * What an item of this component's own carries (`item`'s `data`); undefined for any other's, whose data is kept
@@ -1684,7 +1705,10 @@ interface Dragged {
     readonly x: number;
     readonly y: number;
 }
-/** What an element made an item to drag carries (`PageDrag.item`). */
+/**
+ * What an element made an item to drag carries (`PageDrag.item`).
+ * @since kuraa.drag 1.0
+ */
 interface DragItem {
     /**
      * Its component's own data, which only its own targets read (a function is asked as the drag starts). Kept in the
@@ -1697,7 +1721,10 @@ interface DragItem {
      */
     file?: string | (() => string | null);
 }
-/** What an element that takes drags does with them (`PageDrag.target`). */
+/**
+ * What an element that takes drags does with them (`PageDrag.target`).
+ * @since kuraa.drag 1.0
+ */
 interface DragTarget {
     /**
      * Whether it takes this drag here now, asked again as it moves (and ⌥ is pressed): where not said, its own items, a
@@ -1723,7 +1750,10 @@ interface DragTarget {
     /** Dropped on it, as the innermost target taking it (one inside another taking it too leaves it be). */
     drop(dragged: Dragged, where: DropPlace): void;
 }
-/** A drag of the page, as `onDrag` is told of it: begun, moved, ended (dropped on a target that took it, or not). */
+/**
+ * A drag of the page, as `onDrag` is told of it: begun, moved, ended (dropped on a target that took it, or not).
+ * @since kuraa.drag 1.0
+ */
 interface DragProgress {
     readonly phase: 'start' | 'move' | 'end';
     readonly dragged: Dragged;
@@ -1734,6 +1764,7 @@ interface DragProgress {
  * Drags (0426 H4), with the page's one copy of what drags: a component's rows dragged and dropped, by edges or a tree's
  * instructions, lists scrolled near their edges, and the computer's files. Each returns how to stop, and is undone as
  * the part stops.
+ * @since kuraa.drag 1.0
  */
 interface PageDrag {
     /** An element made an item to drag: its own data, a workspace file's drag, or both. Not dragged while it carries neither. */
@@ -1910,9 +1941,20 @@ interface PageContext {
     files: PageFiles;
     /** The window. */
     window: PageWindow;
-    /** Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. */
+    /**
+     * Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. Only
+     * where its manifest names `kuraa.drag` (0434 §5): each refuses, saying so, where it does not.
+     * @since kuraa.drag 1.0
+     */
     drag: PageDrag;
 }
+/**
+ * A page part's context in `kuraa.page` 5 (0434 §2, §5): the same shape as 6's, but `drag` given whatever its manifest
+ * names, where 6 gives it only to a part naming `kuraa.drag`. What a part whose manifest names `kuraa.page` 5 is given,
+ * through its translation (translate/kuraa-page-5.ts).
+ * @since kuraa.page 5.0
+ */
+type PageContext5 = PageContext;
 /** What a page part gives, as it starts: its contributions, its services, its styles, and how to stop. */
 interface PagePart {
     /**
@@ -1960,7 +2002,7 @@ interface Page {
  * context, called as the feature comes into use, which returns its contributions, its services, its styles and how to
  * stop; with `{ navigation: true }` where it draws navigation or what navigation shows. A page module's default export
  * (or a list of them).
- * @since kuraa.page 5.0
+ * @since kuraa.page 6.0
  */
 declare function definePage(id: string, page: PageFunction, options?: PageOptions): Page;
 /** Whether a page module's export is a page part (`definePage`). */
@@ -3091,4 +3133,4 @@ declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
 declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
 
 export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BLOCKS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_ROOMS, KURAA_SYNC_STATE, POINTS, SERVED, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProseMirrorRoom, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellProviders, ShellSearch, Surface, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProseMirrorRoom, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellProviders, ShellSearch, Surface, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

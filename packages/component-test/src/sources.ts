@@ -22,9 +22,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
-import { serves, versionParts, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
+import { namedAs, retiredInto, serves, versionParts, type AnyTranslation, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_OWN_POINTS } from '@kuraa-writer/editor/contract';
-import { KITS, KITS_POINTS, KITS_RETIRED, KITS_SERVED } from './kits.js';
+import { KITS, KITS_POINTS, KITS_SERVED, KITS_TRANSLATIONS } from './kits.js';
 
 /**
  * Every point the kits describe, at the version this Kuraa has; and the editor component's own (0423 step 4:
@@ -42,10 +42,10 @@ const SERVED: ServedPoints = KITS_SERVED;
 export interface PointTables {
   points: { readonly [point: string]: PointVersion };
   served: ServedPoints;
-  /** The points each retired point went into (0434 §5): the kits' (KITS_RETIRED) where not given. */
-  retired?: { readonly [point: string]: readonly string[] };
+  /** The translations, for the points an older major named left members to (0434 §5): none where unsaid. */
+  translations?: readonly AnyTranslation[];
 }
-const TABLES: PointTables = { points: POINTS, served: SERVED };
+const TABLES: PointTables = { points: POINTS, served: SERVED, translations: KITS_TRANSLATIONS };
 
 /**
  * The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. Every kit's
@@ -345,7 +345,11 @@ export interface NamedPoints {
  */
 export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointTables = TABLES): string[] {
   const problems: string[] = [];
-  const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point];
+  // As the page reads it: an older major named names the points its members left for (0434 §5, `kuraa.page` 5 names
+  // `kuraa.drag`), as the page gives them.
+  const served = { offered: tables.points, served: tables.served, translations: tables.translations ?? [] };
+  const implied = namedAs(served, { ...m.uses, ...m.requires });
+  const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point] ?? implied[point];
   const majorOf = (version: string) => Number(/^(\d+)\./.exec(version)?.[1] ?? NaN);
   // What its code uses of each major: a member of a major its manifest does not name is no member of what the host
   // gives it (0434 §2: the old declarations beside the new, each served in its own major).
@@ -371,7 +375,7 @@ export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointT
       problems.push(`its manifest names ${point} ${said}, a major this Kuraa serves only through a translation: build it against ${point} ${newest}, the newest`);
     }
     // A retired point (0434 §5): it runs, its contributions read as given to the points it went into.
-    const into = newest === undefined ? (tables.retired ?? KITS_RETIRED)[point] : undefined;
+    const into = newest === undefined ? retiredInto(served, point) : null;
     if (into && /^\d+\.\d+$/.test(said) && (tables.served[point] ?? []).some((v) => serves(v, said))) {
       problems.push(`its manifest names ${point} ${said}, a point this Kuraa serves only through a translation, split into ${into.join(', ')}: build it against those it gives to`);
     }

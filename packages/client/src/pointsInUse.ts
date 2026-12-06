@@ -10,11 +10,11 @@
 // The providers are slots (§7, step 5b): one contribution at a time, the feature chosen in Settings (the workspace's, or
 // this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first). A component
 // built against `shell.providers` 1 (retired, 0434 §5) has its contribution read as one to each point it gives to
-// (pointsServed.ts), and its manifest naming `shell.providers` names those points (`namedThrough`).
+// (pointsServed.ts), and its manifest naming `shell.providers` names those points (namesPoint, through its retirement's
+// `names`).
 import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentTab, type ExtensionPoint, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
-import { namedThrough } from './pointsServed.js';
 import type { Refusal } from './surfaces.js';
 
 /** A contribution in use: the feature in use whose it is, and what it gives. */
@@ -55,7 +55,7 @@ export function refusal(active: ActiveFeature, point: ExtensionPoint): string | 
   const own = active.feature.contributes.filter((c) => c.point.id === point.id);
   if (!own.length) return null;
   const points = active.status.points;
-  if (points && !namesPoint(points, point.id) && !namedThrough(points, point.id)) return `its contributions to ${point.id} are not used: its manifest does not name it ("${point.id.startsWith('shell.') ? 'requires' : 'uses'}": { "${point.id}": "${point.version}.0" })`;
+  if (points && !namesPoint(points, point.id)) return `its contributions to ${point.id} are not used: its manifest does not name it ("${point.id.startsWith('shell.') ? 'requires' : 'uses'}": { "${point.id}": "${point.version}.0" })`;
   const other = own.find((c) => c.point.version !== point.version);
   if (other) return `a contribution written for ${pointKey(other.point)}, which this Kuraa does not offer (it offers ${pointKey(point)}): not used`;
   return null;

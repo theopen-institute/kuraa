@@ -10,8 +10,13 @@ import type { PointVersion } from '@kuraa-writer/feature-kit';
 /** page-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A feature's page part (0417 §3): its base context, `files`, `window` and `styles` (definePage). Its members are marked
-  // `@since page 5.1` from its first minor on.
-  'kuraa.page': '5.0',
+  // `@since page 6.1` from its first minor on. 6.0: without `ctx.drag`, now `kuraa.drag`'s (0434 §5); 5.0 served (SERVED),
+  // a component naming it given `ctx.drag` as before (src/translate/kuraa-page-5.ts).
+  'kuraa.page': '6.0',
+  // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
+  // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
+  // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
+  'kuraa.drag': '1.0',
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 1.n`.
   // shell.surfaces 1.1: navigation told of a workspace chosen from the core's menu of them (`workspaceMenu`'s
@@ -69,10 +74,13 @@ export const POINTS = Object.freeze({
  * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  *
+ * `kuraa.page` 5.0: the context before `ctx.drag` left it (0434 §5), the shape v0.24.0 shipped.
+ *
  * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
  * served for a component built against it, whose contribution is read as one to each point it gives to (its
  * retirement, src/translate/shell-providers-1.ts).
  */
 export const SERVED = Object.freeze({
+  'kuraa.page': ['5.0'],
   'shell.providers': ['1.0'],
 } as const satisfies { readonly [id: string]: readonly PointVersion[] });

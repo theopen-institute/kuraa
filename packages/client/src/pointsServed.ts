@@ -2,7 +2,7 @@
 // serves, and the translations that serve them. The page speaks the newest inside; a page half whose manifest names an
 // older major is given its context and the services it asks for in that major's shape, and its contributions are
 // wrapped into the newest's contracts, as the host does for host halves (packages/host/src/features.ts).
-import { contributionsAsNewest, givenAs, pointsServed, retiredInto, servedBy, versionParts, type FeaturePoints, type PointsServed } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, givenAs, pointsServed, servedBy, versionParts, type PointsServed } from '@kuraa-writer/feature-kit';
 import * as formatKit from '@kuraa-writer/format-kit';
 import * as languageKit from '@kuraa-writer/language-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -32,14 +32,6 @@ const namesOlder = (named: { readonly [point: string]: string }, served: PointsS
     if (newest === undefined) return p in served.served;
     return !!at && Number(at[1]) < versionParts(newest).major;
   });
-
-/**
- * Whether a manifest names a point through a retired one (0434 §5): one naming `shell.providers` 1.0 names each point its
- * slots went into (`shell.citing`, …), so that what it gave, read as given to them, is used.
- */
-export function namedThrough(points: FeaturePoints, point: string, served: PointsServed = PAGE_SERVED): boolean {
-  return [...Object.keys(points.requires), ...Object.keys(points.uses)].some((p) => retiredInto(served, p)?.includes(point));
-}
 
 /**
  * A page half as this page runs it (0434 §4): as it is where its manifest names only the newest majors; else its context

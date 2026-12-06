@@ -4,14 +4,14 @@
 // (0417 §10). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, browserStorage, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
-import { unservedOnPage } from './pointsServed.js';
+import { POINTS, browserStorage, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PagePart, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
+import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { type FeatureSettings } from '@kuraa-writer/feature-kit';
+import { namedAs, type FeatureSettings } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -31,9 +31,12 @@ export type ShellWindow = Omit<FeatureWindow, 'open' | 'close'> & {
 
 const HIDDEN_KEY = 'kuraa:features-hidden';
 
-/** Whether a feature's manifest names a point (0403): one it requires, uses or provides. */
+/**
+ * Whether a feature's manifest names a point (0403): one it requires, uses or provides; or one an older major it names
+ * left members to (0434 §5: `kuraa.page` 5 names `kuraa.drag`, as `ctx.drag` was 5's), which it is given as before.
+ */
 export const namesPoint = (points: FeaturePoints | undefined, point: string): boolean =>
-  !!points && (point in points.requires || point in points.uses || point in points.provides);
+  !!points && (point in points.provides || point in namedAs(PAGE_SERVED, { ...points.uses, ...points.requires }));
 
 /** Whether a feature's manifest provides an extension point in its token's major (0403): `files.rows` 1 as 1.n. */
 export const providesPoint = (points: FeaturePoints | undefined, point: { id: string; version: number }): boolean => {
@@ -416,7 +419,8 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     return run(...args);
   };
   const settings = () => status().settings ?? {};
-  // Its drags (0426 H4), its own items' data kept apart by its id: the page's one copy of what drags.
+  // Its drags (0426 H4), its own items' data kept apart by its id: the page's one copy of what drags. Its file drags
+  // (`files`, kuraa.page's) are made with them whatever its manifest names; `ctx.drag` only where it names kuraa.drag.
   const drag = pageDrag(id);
   return {
     person: () => app.person(),
@@ -546,9 +550,27 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       onEditorCommandsChange: (fn) => app.onEditorCommandsChange?.(fn) ?? (() => undefined),
       modalOpen: () => dialogOpen(),
     },
-    drag,
+    drag: gatedDrag(id, drag, () => status().points),
   };
 }
+
+/**
+ * A part's drags as its context gives them (0434 §5): each refused, saying so, where its manifest does not name
+ * `kuraa.drag` (or names `kuraa.page` 5, which gave them: namesPoint). Asked as each is used, not as the context is
+ * made, and given where the host has not said its manifest yet: a navigation part draws (its rows made items and
+ * targets) before the host has said how features stand (`PageOptions.navigation`), as its own services are given then.
+ */
+function gatedDrag(id: string, drag: PageDrag, points: () => FeaturePoints | undefined): PageDrag {
+  const gate = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A): R => {
+    const p = points();
+    if (p && !namesPoint(p, KURAA_DRAG)) throw new Error(`The feature ${id} drags without its manifest saying so ("requires": { "${KURAA_DRAG}": "${POINTS[KURAA_DRAG]}" }).`);
+    return run(...args);
+  };
+  return { item: gate(drag.item), target: gate(drag.target), scroll: gate(drag.scroll), onDrag: gate(drag.onDrag) };
+}
+
+/** The page's drags' point (0434 §5). */
+const KURAA_DRAG = 'kuraa.drag';
 
 /** The window's primitives a feature is given: not what is the shell's alone (closing every transient). */
 function withoutShell(w: ShellWindow): Omit<FeatureWindow, 'open' | 'close'> {

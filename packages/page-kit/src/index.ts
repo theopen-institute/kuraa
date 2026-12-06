@@ -1,4 +1,4 @@
-// What a feature's page part reaches beyond its context (0417 §3, `kuraa.page` 5.0): the types its contributions are
+// What a feature's page part reaches beyond its context (0417 §3, `kuraa.page` 6.0): the types its contributions are
 // drawn and asked with (the shell's points, surfaces, the editor's points in @kuraa-writer/editor/contract), the core's
 // services to pages (`kuraa.documents`, `kuraa.renders`, …), the window's primitives, and the helpers every page part
 // may use (what was dropped from the computer, a file dragged within the page). Framework free, as editor modules are
@@ -11,7 +11,7 @@ import type { Room } from './rooms.js';
 export * from '@kuraa-writer/feature-kit';
 export * from '@kuraa-writer/feature-kit/storage';
 export * from './sync.js';
-/** The points this kit describes, each at its version (0403, 0434): `kuraa.page`, the shell's, the page's services. */
+/** The points this kit describes, each at its version (0403, 0434): `kuraa.page`, `kuraa.drag`, the shell's, the page's services. */
 export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
 /**
@@ -24,7 +24,7 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 /** What a file shown as it is names places in it by (0202), for a `shown.places` contribution. */
 export type { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '@kuraa-writer/format-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
-export { definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
+export { definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageContext5, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
 export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlocksService, type FormatsService } from './formats.js';

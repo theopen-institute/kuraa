@@ -2,7 +2,7 @@
 // asked for, the steps composed in each direction, a contribution wrapped into the newest's contract, and what is wrong
 // with a kit's tables. Over a test point, `test.example`, at three majors.
 import { describe, expect, it } from 'vitest';
-import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, pointsServed, retiredInto, retirement, servedBy, servedProblems, translation, type Contribution, type PointsServed } from '../src/index.js';
+import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, namedAs, pointsServed, retiredInto, retirement, servedBy, servedProblems, translation, type Contribution, type PointsServed } from '../src/index.js';
 
 // What the host gives at each major (a service), and what a provider gives (its contract).
 interface Given1 { greet(name: string): string }
@@ -86,6 +86,32 @@ describe('what a component gives, wrapped into the newest’s contract (0434 §4
   });
 });
 
+describe('what a manifest names, as the newest reads it (0434 §5, a point split)', () => {
+  // test.page 3 left members to test.drag (at 2 → 3) and test.files (at 1 → 2): a component naming test.page 1 is taken
+  // to name both, one naming 2 test.drag alone, one naming 3 neither.
+  const split: PointsServed = pointsServed([{
+    POINTS: { 'test.page': '3.0', 'test.drag': '1.2', 'test.files': '1.0' },
+    SERVED: { 'test.page': ['2.1', '1.0'] },
+    TRANSLATIONS: [
+      translation<object, object>('test.page', 1, { given: (x) => x, names: { 'test.files': '1.0' } }),
+      translation<object, object>('test.page', 2, { given: (x) => x, names: { 'test.drag': '1.0' } }),
+    ],
+  }]);
+
+  it('adds the points each step from the major named up says its members left for, where it does not name them', () => {
+    expect(namedAs(split, { 'test.page': '1.0', 'acme.other': '1.0' })).toEqual({ 'test.page': '1.0', 'acme.other': '1.0', 'test.files': '1.0', 'test.drag': '1.0' });
+    expect(namedAs(split, { 'test.page': '2.1' })).toEqual({ 'test.page': '2.1', 'test.drag': '1.0' });
+    expect(namedAs(split, { 'test.page': '3.0' })).toEqual({ 'test.page': '3.0' });
+    expect(namedAs(split, { 'test.page': '2.0', 'test.drag': '1.2' })).toEqual({ 'test.page': '2.0', 'test.drag': '1.2' });
+  });
+
+  it('is a problem where a step names a point no kit offers', () => {
+    expect(servedProblems(split)).toEqual([]);
+    const gone = pointsServed([{ POINTS: { 'test.page': '2.0' }, SERVED: { 'test.page': ['1.0'] }, TRANSLATIONS: [translation<object, object>('test.page', 1, { given: (x) => x, names: { 'test.gone': '1.0' } })] }]);
+    expect(servedProblems(gone)).toEqual(['a translation of test.page (from 1) names test.gone, which no kit offers (POINTS)']);
+  });
+});
+
 describe('what is wrong with a kit’s tables (0434 §2)', () => {
   it('is nothing where each older major has its steps to the newest', () => {
     expect(servedProblems(served)).toEqual([]);
@@ -139,6 +165,9 @@ describe('a retired point, split into points of its own (0434 §5)', () => {
     expect(servedBy(tables.offered['test.bundle'], tables.served['test.bundle'], '3.0')).toBeNull();
     expect(retiredInto(tables, 'test.bundle')).toEqual(['test.words', 'test.count']);
     expect(retiredInto(tables, 'test.words')).toBeNull();
+    // A manifest naming it, at a major served, names those too (namedAs), as a split's step does.
+    expect(namedAs(tables, { 'test.bundle': '1.0' })).toEqual({ 'test.bundle': '1.0', 'test.words': '1.0', 'test.count': '1.0' });
+    expect(namedAs(tables, { 'test.bundle': '2.0', 'test.count': '1.2' })).toEqual({ 'test.bundle': '2.0', 'test.count': '1.2', 'test.words': '1.0' });
   });
 
   it('has a contribution to it read as contributions to each point it gives to, the same list each time', () => {
@@ -162,9 +191,9 @@ describe('a retired point, split into points of its own (0434 §5)', () => {
   it('names what is wrong: a point it went into no kit offers, a retirement from no major served, one of a point still offered', () => {
     const bad = pointsServed([{ POINTS: { 'test.words': '1.0', 'test.lone': '1.0' }, SERVED: { 'test.bundle': ['1.0'] }, TRANSLATIONS: [RETIRED, retirement('test.lone', 1, [WORDS], () => [])] }]);
     expect(servedProblems(bad)).toEqual([
-      'test.bundle went into test.count, which no kit offers (POINTS)',
       'test.bundle retires from 2, which is not a major served (SERVED: 1.0)',
       "test.bundle 1.0 is served, but there is no translation from test.bundle 1 to 2 (its kit's TRANSLATIONS)",
+      'a translation of test.bundle (from 2) names test.count, which no kit offers (POINTS)',
       'test.lone is retired (from 1), but a kit still offers it (POINTS)',
     ]);
     expect(() => retirement('test.bundle', 1, [], () => [])).toThrow('names no point its members went into');

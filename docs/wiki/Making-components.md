@@ -70,7 +70,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 |---|---|---|
 | `@kuraa-writer/feature-kit` | the base both halves share: `extensionPoint`, `contribute`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
 | `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), credentials and downloads; it re-exports feature-kit | `kuraa.host` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
-| `@kuraa-writer/page-kit` | a page part: `definePage`, its context, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
+| `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
 | `@kuraa-writer/platform-kit` | the device's services (`ctx.platform`) | `platform.*` |
@@ -239,7 +239,10 @@ gives the files the page loads them from, which the hub serves it.
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
   pasted into it kept beside it, who made a commit), until you `close()` it.
 - `ctx.drag`: dragging and dropping, with the page's one copy of what drags (never a drag-and-drop library of your
-  own: its drags would not meet the page's, nor the phone's touch drags). `item(element, { data, file })` makes an
+  own: its drags would not meet the page's, nor the phone's touch drags). It is a point of its own, `kuraa.drag`, as
+  its shapes are a drag-and-drop library's (Pragmatic drag and drop's), whose break would otherwise take all of
+  `kuraa.page` to a new major: name it in your manifest (`"requires": { "kuraa.drag": "1.0" }`), or each of its
+  members refuses, saying so. A file dragged with `ctx.files` needs no `kuraa.drag`. `item(element, { data, file })` makes an
   element something to drag: your own `data`, which only your own targets read, and a workspace `file`, which the
   panes, the editor and the file tree take as they take the tree's rows. `target(element, { accepts, hitbox, outside,
   sticky, over, drop })` makes one take drags, told where a drop would land as the pointer moves (`over`) and of the
@@ -505,6 +508,9 @@ Once the kits are published, a point's new major is an addition, not a replaceme
   major is given its context and the services it asks for in the old shape, made from the new; what it contributes is
   wrapped into the new contract, with defaults where the new one wants more. Translations chain (1 → 2 → 3). It needs
   no change, and no rebuild.
+- **A point split keeps what it moved.** Where a new major moves members to a point of their own (`kuraa.page` 6 left
+  `ctx.drag` to `kuraa.drag` 1.0), a component naming the old major is given them as if its manifest named the new
+  point too: a component built against `kuraa.page` 5 drags as it did.
 - **Your manifest decides.** Name the major you built against (`"shell.tabs": "1.2"`): a Kuraa serving it, newest or
   older, runs your component; one serving neither refuses it, saying what it offers. `check` reads your code against the
   major you name: it says where you use a member of a major your manifest does not name (an old `SHELL_TABS` while you

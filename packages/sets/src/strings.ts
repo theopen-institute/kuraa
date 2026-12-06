@@ -46,7 +46,7 @@ export const S = {
   fresh: 'Just added: kept here until the list is sorted, filtered or arranged again',
   open: (title: string) => `Open ${title}`,
   bodyOpen: 'Open the document',
-  noBody: 'Nothing written yet',
+  noBody: '-',
   imputed: (name: string) => `${name}: the set’s default (not written in the document)`,
   clear: (name: string, d: string) => (d ? `Clear ${name}: the set’s default (${d}) again` : `Clear ${name}`),
   saveFailed: (why: string) => `Not saved: ${why}`,

@@ -136,7 +136,7 @@ const short = (k: string) => `${k.slice(0, 8)}…`;
         <h4>{{ S.person.fromAnother }}</h4>
         <p class="menu-facts">{{ S.person.second }}</p>
         <div class="person-row">
-          <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" :aria-label="S.person.lineLabel" data-testid="person-line">
+          <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line">
           <button type="submit" :disabled="!line.trim() || importing" data-testid="person-import">{{ S.person.import }}</button>
         </div>
       </form>
@@ -165,7 +165,7 @@ const short = (k: string) => `${k.slice(0, 8)}…`;
         <h4>{{ S.person.recoverHeading }}</h4>
         <p class="menu-facts">{{ S.person.recoverTitle }}</p>
         <div class="person-row">
-          <input v-model="recoveryLine" :placeholder="S.person.recoverPlaceholder" spellcheck="false" :aria-label="S.person.recoverLabel" data-testid="recover-line" @input="recovering = null">
+          <input v-model="recoveryLine" :placeholder="S.person.recoverPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.recoverLabel" data-testid="recover-line" @input="recovering = null">
           <button type="submit" :disabled="!recoveryLine.trim()" data-testid="recover-check">{{ S.person.recoverCheck }}</button>
         </div>
         <div v-if="recovering" data-testid="recover-confirm">

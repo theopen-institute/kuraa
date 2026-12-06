@@ -69,6 +69,7 @@ import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
 import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
+import type { OpaqueRunner } from './peers/pairing.js';
 import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
@@ -409,6 +410,14 @@ export class Hub {
   private readonly gate: RequestGate;
   /** Where its renders' programs run, where they run in the app's render page (0300). */
   readonly renderPage: RenderPage | null;
+  /**
+   * Where pairing words' OPAQUE steps run (0171): in the render page for a host with no WebAssembly (an iPhone's, where
+   * @serenity-kit/opaque cannot run); here otherwise.
+   */
+  private get opaque(): OpaqueRunner | undefined {
+    const page = this.renderPage;
+    return page && typeof WebAssembly === 'undefined' ? (step, input) => page.opaque(step, input) : undefined;
+  }
 
   constructor(readonly o: HubOptions) {
     if (o.root && o.folder) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder), not both');
@@ -982,7 +991,7 @@ export class Hub {
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
-    const base = { ...this.o.hosts, budget: this.budget, memory: this.memory, ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
+    const base = { ...this.o.hosts, budget: this.budget, memory: this.memory, ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1263,7 +1272,7 @@ export class Hub {
     if (isPairCode(invitation)) {
       tell({ step: 'pairing', slowNetwork: false });
       try {
-        invitation = await redeemed({ bootstrap: this.peerOptions().bootstrap }, invitation, 'invite');
+        invitation = await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, invitation, 'invite');
       } catch (e) {
         if (progress) this.joins.delete(progress);
         throw e;
@@ -2571,7 +2580,7 @@ export class Hub {
         const gone = new Set(away.revoked.map((r) => r.key));
         await recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
       } else {
-        const line = isPairCode(typed) ? await redeemed({ bootstrap: this.peerOptions().bootstrap }, typed, 'identity') : typed;
+        const line = isPairCode(typed) ? await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'identity') : typed;
         theirs(readIdentityLine(line));
         await importPerson(line);
         const you = youOfLine(line);

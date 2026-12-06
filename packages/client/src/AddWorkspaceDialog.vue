@@ -132,6 +132,8 @@ async function submit() {
           name="invitation"
           rows="3"
           spellcheck="false"
+          autocapitalize="off"
+          autocorrect="off"
           :placeholder="S.addWorkspace.linkPlaceholder"
           data-testid="add-workspace-invitation"
           :disabled="busy"

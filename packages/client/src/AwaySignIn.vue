@@ -57,6 +57,8 @@ async function notThem() {
           :placeholder="S.onDevice.signInAsLabel"
           :disabled="busy"
           spellcheck="false"
+          autocapitalize="off"
+          autocorrect="off"
           autocomplete="off"
           data-testid="away-line"
         >

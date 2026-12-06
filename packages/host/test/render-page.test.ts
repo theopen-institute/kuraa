@@ -104,6 +104,26 @@ describe('the render page, as the hub has it (0300)', () => {
     expect(page.programs).toEqual(['pandoc']);
   });
 
+  it('has the page run OPAQUE’s steps (pairing words, 0171), and says when it cannot', async () => {
+    await expect(page.opaque('client.startLogin', { password: 'p' })).rejects.toThrow(/not open/);
+    const p = await connect();
+    await until(() => page.connected);
+    const asked = () => p.said.filter((s): s is { type: 'opaque'; id: number; step: string; input: unknown } => (s as { type: string }).type === 'opaque');
+    const started = page.opaque('client.startLogin', { password: 'p' });
+    const finished = page.opaque('client.finishLogin', { password: 'wrong' });
+    const failing = page.opaque('server.startLogin', {});
+    await until(() => asked().length === 3);
+    const [a, b, c] = asked();
+    expect(a).toMatchObject({ step: 'client.startLogin', input: { password: 'p' } });
+    p.ws.send(JSON.stringify({ type: 'answer', id: a!.id, output: { startLoginRequest: 'r' } }));
+    // No output: what the client's finish gives for wrong words.
+    p.ws.send(JSON.stringify({ type: 'answer', id: b!.id }));
+    p.ws.send(JSON.stringify({ type: 'failed', id: c!.id, message: 'no OPAQUE here' }));
+    expect(await started).toEqual({ startLoginRequest: 'r' });
+    expect(await finished).toBeUndefined();
+    await expect(failing).rejects.toThrow('no OPAQUE here');
+  });
+
   it('answers a job a page failed to run', async () => {
     const p = await connect();
     await until(() => page.connected);

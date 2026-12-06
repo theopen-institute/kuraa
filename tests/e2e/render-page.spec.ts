@@ -1,13 +1,15 @@
 // The render page (0300): a hub that hands its renders' programs to the page, as an iPhone's does, and the page itself
 // (render.html) opened as the app opens it, hidden, with the access code. It is served pandoc and Typst by the hub,
 // compiles them, and runs each job in a worker under its own policy: HTML, Word and a PDF rendered, an image in each.
-// Skipped where the programs have not been fetched (scripts/fetch-render-tools.mjs).
+// It runs OPAQUE's steps for pairing words too (0171), which an iPhone's host cannot. Skipped where the programs have
+// not been fetched (scripts/fetch-render-tools.mjs).
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
+import { localOpaque } from '../../packages/host/src/peers/pairing.js';
 import { pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.js';
 import { standardRunComponents } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
@@ -89,6 +91,34 @@ test('the render page runs the renders’ programs: HTML, Word and a PDF, under 
   // The hub sends the page and its worker with the page's policy.
   const served = await fetch(`${hub.url}/render.html`);
   expect(served.headers.get('content-security-policy')).toContain("script-src 'self' 'wasm-unsafe-eval'");
+});
+
+test('the render page runs OPAQUE’s steps for pairing words: a login against this host’s, and wrong words', async ({ page }) => {
+  test.setTimeout(120_000);
+  const refused = await openRenderPage(page);
+  await expect(page).toHaveTitle(/Kuraa renders: ready/, { timeout: 30_000 });
+  const inPage = hub.hub.renderPage!;
+  type Strings = Record<string, string>;
+  const password = 'kuraa-pair/1\0maple\0guitar sunset';
+  const stretch = 'memory-constrained';
+  // The offering side's record, made in the page; the joining side's login here, then in the page.
+  const serverSetup = (await inPage.opaque('server.createSetup', undefined)) as string;
+  const reg = (await localOpaque('client.startRegistration', { password })) as Strings;
+  const { registrationResponse } = (await inPage.opaque('server.createRegistrationResponse', { serverSetup, userIdentifier: 'u', registrationRequest: reg.registrationRequest })) as Strings;
+  const { registrationRecord } = (await localOpaque('client.finishRegistration', { password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: stretch })) as Strings;
+  const login = async (typed: string) => {
+    const start = (await inPage.opaque('client.startLogin', { password: typed })) as Strings;
+    const server = (await localOpaque('server.startLogin', { serverSetup, registrationRecord, startLoginRequest: start.startLoginRequest, userIdentifier: 'u' })) as Strings;
+    const finish = (await inPage.opaque('client.finishLogin', { clientLoginState: start.clientLoginState, loginResponse: server.loginResponse, password: typed, keyStretching: stretch })) as Strings | undefined;
+    return { server, finish };
+  };
+  const right = await login(password);
+  const { sessionKey } = (await localOpaque('server.finishLogin', { serverLoginState: right.server.serverLoginState, finishLoginRequest: right.finish!.finishLoginRequest })) as Strings;
+  expect(right.finish!.sessionKey).toBe(sessionKey);
+  // Wrong words: the page's finish gives nothing.
+  expect((await login('kuraa-pair/1\0maple\0guitar sunrise')).finish).toBeUndefined();
+  await expect(inPage.opaque('server.notAStep' as 'server.startLogin', {})).rejects.toThrow(/no OPAQUE step/);
+  expect(refused).toEqual([]);
 });
 
 test('the render page is refused without the access code, and a render fails once it has gone', async ({ page }) => {

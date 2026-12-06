@@ -1890,9 +1890,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/run-kit':
-        specifier: workspace:*
-        version: link:../run-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1911,6 +1908,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
 
   packages/references:
     dependencies:
@@ -2181,9 +2182,6 @@ importers:
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/onetext':
         specifier: workspace:*
         version: link:../onetext
@@ -2267,21 +2265,35 @@ importers:
 
   packages/voice-cloud:
     dependencies:
-      '@kuraa-writer/run-kit':
+      '@kuraa-writer/feature-kit':
         specifier: workspace:*
-        version: link:../run-kit
+        version: link:../feature-kit
+      '@kuraa-writer/read-aloud':
+        specifier: workspace:*
+        version: link:../read-aloud
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
 
   packages/voice-kokoro:
     dependencies:
-      '@kuraa-writer/run-kit':
+      '@kuraa-writer/feature-kit':
         specifier: workspace:*
-        version: link:../run-kit
+        version: link:../feature-kit
+      '@kuraa-writer/read-aloud':
+        specifier: workspace:*
+        version: link:../read-aloud
       misaki-js:
         specifier: 0.2.0
         version: 0.2.0
       onnxruntime-node:
         specifier: 1.31.1
         version: 1.31.1
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
 
   packages/words:
     dependencies:

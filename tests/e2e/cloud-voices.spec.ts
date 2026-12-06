@@ -1,18 +1,18 @@
-// Cloud voices (docs/decisions/0254-read-aloud-and-voices.md, step 4): a service's key added under Settings ›
-// Components › Voices (refused in its words, then kept, never shown again), its voices then offered by the reader,
-// and the workspace's text sent to it only once the person says yes there, with what the service says it does with
-// it. The service is a provider of the tests' own, through the same generic layer every service goes through
-// (cloudVoices: chunks, timings to marks, audio), on a host that is its person's own; it answers with a quiet tone
-// and the words it heard (no offsets), as some services do.
+// Cloud voices (docs/decisions/0254-read-aloud-and-voices.md, step 4; a provider of read aloud's since 0427 §4): a
+// service's key added under Settings › Components › You, in its feature's row (refused in its words, then kept, never
+// shown again), its voices then offered by the reader, and the workspace's text sent to it only once the person says
+// yes there, with what the service says it does with it. The service is one of the tests' own, in a provider feature
+// of the tests' own made as Cloud voices is (cloudFeature: the same generic layer every service goes through, chunks,
+// timings to marks, audio), on a host that is its person's own; it answers with a quiet tone and the words it heard
+// (no offsets), as some services do.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { cloudVoices, defineProvider } from '../../packages/voice-cloud/src/index.js';
+import { cloudFeature, defineProvider } from '../../packages/voice-cloud/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
 
@@ -25,6 +25,7 @@ const acme = defineProvider({
   description: 'Voices of the tests’ own.',
   privacy: 'Acme Voices keeps what it is sent for thirty days.',
   key: { label: 'API key', placeholder: 'ak_…', help: 'Make one at acme.example.' },
+  hosts: ['acme.example'],
   maxChars: 400,
   async account(_h, key) {
     if (key !== 'ak_good') throw new Error('Acme Voices did not accept your key.');
@@ -41,6 +42,11 @@ const acme = defineProvider({
   },
 });
 
+/** The provider feature, a person's, its key `features.test-cloud-voices/acme`. */
+const FEATURE = cloudFeature('test-cloud-voices', [acme]);
+const MANIFEST = { id: 'test-cloud-voices', label: 'Test cloud voices', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-cloud-voices'] }, requires: { 'kuraa.host': '5.0', 'read-aloud.voices': '1.0' } };
+const KEY_NAME = 'features.test-cloud-voices/acme';
+
 test.beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-cloud-voices-'));
   const git = (...a: string[]) => execFileSync('git', a, { cwd: dir });
@@ -54,15 +60,15 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    features: standardFeatures, manifests: standardManifests,
-    run: { engines: [], components: [defineRunComponent({ name: 'test-cloud-voices', voices: [cloudVoices(acme)] })] },
+    features: [...standardFeatures, FEATURE], manifests: [...standardManifests, MANIFEST],
+    run: { engines: [] },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });
 });
 
 test.afterAll(async () => {
-  await fetch(`${host.url}/api/credentials?name=voices%2Facme`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
 });
 
@@ -102,11 +108,12 @@ test('a cloud voice: its key added under Components, then its text sent only onc
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › Components › Voices: what the service says it does with what it is sent; a key refused, then kept.
-  await openComponents(page, 'voices', 'you');
-  await expect(page.getByTestId('component-voices:acme')).toContainText('Not added yet.');
-  await page.getByTestId('voices-settings:acme').click();
-  const sub = page.getByTestId('subpanel-voices:acme');
+  // Settings › Components › You, in its feature's row: what the service says it does with what it is sent; a key
+  // refused, then kept (the provider's own credential: read aloud never holds it).
+  await openComponents(page, 'features', 'you');
+  await expect(page.getByTestId(`feature-key-${KEY_NAME}`)).toContainText('Not added yet.');
+  await page.getByTestId(`open-feature-key-${KEY_NAME}`).click();
+  const sub = page.getByTestId(`subpanel-feature-key:${KEY_NAME}`);
   await expect(sub.getByTestId('credential-reach')).toContainText('Acme Voices keeps what it is sent for thirty days.');
   await sub.getByTestId('credential-secret').fill('ak_bad');
   await sub.getByTestId('credential-keep').click();

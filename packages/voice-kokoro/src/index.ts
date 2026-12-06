@@ -7,7 +7,16 @@
 //   fetched on its own besides the model, and run in a process of its own (espeak.ts).
 //
 // In the desktop app ONNX Runtime itself is fetched too, with the model (0271): not carried by every copy of the app.
-import { defineRunComponent, type VoiceInfo, type VoiceSource } from '@kuraa-writer/run-kit';
+//
+// A provider of read aloud (0427 §4): a person's feature whose person part contributes both sources to its point
+// (`read-aloud.voices`). What they fetch are the feature's own downloads, declared on its `defineHost` and fetched by the
+// core, once per computer, listed with the tools; each source names them as its part has them (`ctx.download(id)`). The
+// part hears memory short on its own (`onMemoryLow`), and lets go of the model where it is not speaking.
+//
+// Sealed (0426 §3): it imports only what the host shares, its own files and its dependencies (ONNX Runtime, misaki). It
+// runs under Node only (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/run-components).
+import { contribute, defineHost, type GivenDownload, type PersonContext, type PersonPart } from '@kuraa-writer/feature-kit/host';
+import { saying, VOICES, type VoiceInfo, type VoiceSource } from '@kuraa-writer/read-aloud/contract';
 import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION, runtimeDir, runtimeDownloads, runtimeFetched } from './download.js';
 import { LANGUAGES } from './espeak.js';
 import { letGo, onnxRuntime, speak } from './speak.js';
@@ -64,45 +73,62 @@ async function unusable(): Promise<string | null> {
   }
 }
 
+/** Its English voices as a source, without its downloads (its part names them: kokoroPart). */
 export const kokoroVoices: VoiceSource = {
   id: 'kokoro',
   label: 'Kokoro',
   description: 'Natural voices that read aloud on this computer: nothing is sent away.',
   version: KOKORO_VERSION,
-  // ONNX Runtime first where it is fetched, then the model.
-  downloads: [...runtimeDownloads(), kokoroDownload],
   unusable,
   voices: () => ENGLISH,
-  say(voice, text, o) {
-    const dir = kokoroDir();
-    if (!dir) return Promise.reject(new Error('Kokoro is not on this computer yet: download it first.'));
-    if (!ENGLISH.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
-    return speak(dir, voice, text, o?.signal, languagesDir());
-  },
-  letGo,
+  say: (voice, text, o) =>
+    saying(() => {
+      const dir = kokoroDir();
+      if (!dir) return Promise.reject(new Error('Kokoro is not on this computer yet: download it first.'));
+      if (!ENGLISH.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
+      return speak(dir, voice, text, o?.signal, languagesDir());
+    }),
 };
 
+/** Its other languages' voices as a source, without its downloads (its part names them: kokoroPart). */
 export const kokoroLanguages: VoiceSource = {
   id: 'kokoro-languages',
   label: 'Kokoro',
   description: 'Kokoro’s voices in French, Spanish, Italian, Brazilian Portuguese and Hindi, on this computer, pronounced by espeak-ng (GPL-3.0, fetched on its own).',
   version: LANGUAGES_VERSION,
-  // ONNX Runtime where it is fetched, its model, then its other languages.
-  downloads: [...runtimeDownloads(), kokoroDownload, languagesDownload],
   unusable,
   voices: () => OTHERS,
-  say(voice, text, o) {
-    const dir = kokoroDir();
-    const langs = languagesDir();
-    if (!dir || !langs) return Promise.reject(new Error('Kokoro’s other languages are not on this computer yet: download them first.'));
-    if (!OTHERS.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
-    return speak(dir, voice, text, o?.signal, langs);
-  },
-  letGo,
+  say: (voice, text, o) =>
+    saying(() => {
+      const dir = kokoroDir();
+      const langs = languagesDir();
+      if (!dir || !langs) return Promise.reject(new Error('Kokoro’s other languages are not on this computer yet: download them first.'));
+      if (!OTHERS.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
+      return speak(dir, voice, text, o?.signal, langs);
+    }),
 };
 
-export default defineRunComponent({
-  name: '@kuraa-writer/voice-kokoro',
-  voices: [kokoroVoices, kokoroLanguages],
+/** What it fetches, the feature's own downloads: ONNX Runtime first where it is fetched, the model, its other languages. */
+const DOWNLOADS = [...runtimeDownloads(), kokoroDownload, languagesDownload];
+
+/** Its person part: both sources contributed to read aloud, each naming what it needs fetched; the model let go of on memory short. */
+export function kokoroPart(ctx: PersonContext): PersonPart {
+  const given = (...ids: string[]): GivenDownload[] => ids.map((id) => ctx.download(id));
+  const runtime = runtimeDownloads().map((d) => d.id);
+  ctx.onMemoryLow(() => letGo());
+  return {
+    contributes: [
+      contribute(VOICES, { ...kokoroVoices, downloads: given(...runtime, kokoroDownload.id) }),
+      contribute(VOICES, { ...kokoroLanguages, downloads: given(...runtime, kokoroDownload.id, languagesDownload.id) }),
+    ],
+  };
+}
+
+export const kokoroFeature = defineHost({
+  id: 'voice-kokoro',
+  downloads: DOWNLOADS,
   acknowledges: [{ name: 'Kokoro', licence: 'Apache-2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', about: 'The voice that reads aloud on your own computer, run by ONNX Runtime (MIT), with misaki (Apache-2.0) for pronunciation.', group: 'documents' }],
+  person: (ctx) => kokoroPart(ctx),
 });
+
+export default kokoroFeature;

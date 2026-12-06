@@ -1,8 +1,10 @@
-// Any cloud voice service as a voice source (0254, step 4): what is the same for all of them, done once. The person's
-// key comes with each call (the host keeps it); a passage longer than the service takes at once is said in chunks,
-// split at sentences, each told the text around it; the chunks' audio is decoded and joined, and their timings
-// become a mark at every word of the passage.
-import type { SaidPassage, VoiceInfo, VoiceSource } from '@kuraa-writer/run-kit';
+// Any cloud voice service as a voice source (0254, step 4; read aloud's `read-aloud.voices`, 0427 §4): what is the same
+// for all of them, done once. The person's key is the feature's own credential, one for each service (declared by
+// `cloudCredential`, read as each call needs it); a passage longer than the service takes at once is said in chunks,
+// split at sentences, each told the text around it; the chunks' audio is decoded and joined, and their timings become a
+// mark at every word of the passage.
+import type { FeatureCredential } from '@kuraa-writer/feature-kit/host';
+import { saying, type SaidPassage, type VoiceInfo, type VoiceSource } from '@kuraa-writer/read-aloud/contract';
 import { joinPcm, toPcm, type Pcm } from './audio.js';
 import { http, VoiceServiceError } from './http.js';
 import type { CloudProvider } from './provider.js';
@@ -46,11 +48,43 @@ const keyOf = (key: string) => {
 /** Voices listed a while, by key: the player asks often. */
 const LIST_FOR_MS = 15 * 60_000;
 
-export function cloudVoices(provider: CloudProvider, o: { fetchImpl?: typeof fetch } = {}): VoiceSource {
+/** A service's key, as the feature keeps it: what was entered, and whose account it reaches. */
+export interface CloudKey {
+  secret: string;
+  account: { name: string };
+}
+
+/**
+ * A service's credential, as the feature declares it (`defineHost`'s `credentials`), named by the service's id: checked
+ * against the service, at its hosts alone. `fetchImpl` stands in for the network where the check is given none (tests).
+ */
+export function cloudCredential(provider: CloudProvider, o: { fetchImpl?: typeof fetch } = {}): FeatureCredential {
+  return {
+    name: provider.id,
+    ...provider.key,
+    // Named with its service: one feature asks for a key for each ('API key for ElevenLabs').
+    label: `${provider.key.label} for ${provider.label}`,
+    reach: `Reading with ${provider.label} sends the passages read to ${provider.label}, from a workspace only once you say yes there. ${provider.privacy}`,
+    ...(provider.travels !== undefined ? { travels: provider.travels } : {}),
+    hosts: provider.hosts,
+    check: async ({ secret }, c) => {
+      const f = (c.fetch as typeof fetch | undefined) ?? o.fetchImpl;
+      return { credential: secret.trim(), account: { name: await provider.account(http(provider.label, f ? { fetchImpl: f } : {}), secret.trim()) } };
+    },
+  };
+}
+
+/**
+ * A service as a voice source, its key read as each call needs it (`key`: the feature's credential, as its part has
+ * it), the service reached with `fetchImpl` (the part's `fetch`, to the hosts its credential declares).
+ */
+export function cloudVoices(provider: CloudProvider, o: { key: () => Promise<CloudKey | null>; fetchImpl?: typeof fetch }): VoiceSource {
   const lists = new Map<string, { at: number; voices: Promise<VoiceInfo[]> }>();
-  const need = (credential: string | null | undefined): string => {
-    if (!credential) throw new VoiceServiceError(`${provider.label} needs your ${provider.key.label}: add it in Settings › Components › Voices.`, 401);
-    return credential;
+  const net = o.fetchImpl ? { fetchImpl: o.fetchImpl } : {};
+  const need = async (): Promise<string> => {
+    const key = (await o.key())?.secret.trim();
+    if (!key) throw new VoiceServiceError(`${provider.label} needs your ${provider.key.label}: add it in Settings › Components › You.`, 409);
+    return key;
   };
   return {
     id: provider.id,
@@ -60,25 +94,21 @@ export function cloudVoices(provider: CloudProvider, o: { fetchImpl?: typeof fet
     version: 'cloud',
     sendsTo: provider.label,
     privacy: provider.privacy,
-    credential: {
-      ...provider.key,
-      reach: `Reading with ${provider.label} sends the passages read to ${provider.label}, from a workspace only once you say yes there. ${provider.privacy}`,
-      ...(provider.travels !== undefined ? { travels: provider.travels } : {}),
-      check: async ({ secret }) => ({ credential: secret.trim(), account: { name: await provider.account(http(provider.label, o), secret.trim()) } }),
-    },
-    voices(v) {
-      if (!v?.credential) return [];
-      const k = keyOf(v.credential);
+    account: async () => (await o.key())?.account ?? null,
+    async voices() {
+      const key = (await o.key())?.secret.trim();
+      if (!key) return [];
+      const k = keyOf(key);
       const had = lists.get(k);
       if (had && Date.now() - had.at < LIST_FOR_MS) return had.voices;
-      const voices = provider.voices(http(provider.label, o), v.credential);
+      const voices = provider.voices(http(provider.label, net), key);
       voices.catch(() => lists.delete(k));
       lists.set(k, { at: Date.now(), voices });
       return voices;
     },
-    async say(voice, text, opts): Promise<SaidPassage> {
-      const key = need(opts?.credential);
-      const h = http(provider.label, { ...o, ...(opts?.signal ? { signal: opts.signal } : {}) });
+    say: (voice, text, opts) => saying(async (): Promise<SaidPassage> => {
+      const key = await need();
+      const h = http(provider.label, { ...net, ...(opts?.signal ? { signal: opts.signal } : {}) });
       const chunks = chunksOf(text, provider.maxChars);
       const parts: Pcm[] = [];
       const marks: Mark[] = [];
@@ -96,6 +126,6 @@ export function cloudVoices(provider: CloudProvider, o: { fetchImpl?: typeof fet
       }
       const all = joinPcm(parts);
       return { sampleRate: all.sampleRate, pcm: all.pcm, marks };
-    },
+    }),
   };
 }

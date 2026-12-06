@@ -389,7 +389,9 @@ function keptIn(files: Map<string, string>, name: string): Kept {
 function fakeDownloads(id: string, feature: HostFeature | undefined, given: { [id: string]: Partial<DownloadState> } = {}) {
   const states = new Map(Object.entries(given));
   const fetched: string[] = [];
-  const stateOf = (d: string): DownloadState => ({ state: 'absent', progress: null, error: null, unavailable: null, ...states.get(d) });
+  // Its size as the feature declares it (`downloadBytes`), unless the test says.
+  const bytesOf = (d: string) => feature?.downloads?.find((x) => x.id === d)?.downloadBytes ?? 0;
+  const stateOf = (d: string): DownloadState => ({ state: 'absent', progress: null, error: null, unavailable: null, bytes: bytesOf(d), ...states.get(d) });
   return {
     fetched,
     set: (d: string, state: Partial<DownloadState>) => void states.set(d, state),

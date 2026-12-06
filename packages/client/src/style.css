@@ -1487,10 +1487,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .foot-panels { display: flex; justify-content: center; gap: var(--sp-16); padding: var(--sp-4) var(--sp-12) var(--sp-6); color: var(--muted); font-size: var(--fs-12); }
 .app.page-alone .foot-panels { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--surface) 40%); padding-top: var(--sp-14); }
 
-/* Reading aloud (0254): the sentence being said shaded, the word being said marked in it. */
-.read-aloud-sentence { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.read-aloud-word { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-2); }
-
 /* The page's scale (0196, step 13; scripts/theme-scale.mjs writes it): each size its number times the theme's factor,
    --ui-text for the interface's text, --radius for its corners, --density for its inner spacing. */
 :root {

@@ -32,7 +32,7 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     // Not tolerant: one that is not what its manifest says stops it, saying which and why.
     const loaded = await loadComponents(components);
     expect(loaded.components.filter((c) => c.problem)).toEqual([]);
-    // The features that run under Node alone come with the run components (references-zotero, 0427), beside the rest.
+    // The features for every host, and those that run under Node alone (run-components' nodeFeatures: Zotero, Kokoro, Cloud voices).
     expect(loaded.features.map((f) => f.id).sort()).toEqual([...standardFeatures, ...nodeFeatures].map((f) => f.id).sort());
     const run = loaded.run.filter((r): r is RunComponent => typeof r !== 'string');
     expect(run.map((r) => r.name).sort()).toEqual(standardRunComponents.map((r) => r.name).sort());

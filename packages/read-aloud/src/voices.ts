@@ -317,7 +317,7 @@ export function mixedSource(parts: { prefix: string; source: VoiceSource }[]): V
 
 // ——— The host's (0254: Kokoro, on this computer) ———
 
-/** A voice source of the host's, as the reader shows it (run-kit's VoiceSourceState). */
+/** A voice source of the person's, as the reader shows it (the contract's VoiceSourceState). */
 export interface HostVoiceSource {
   id: string;
   label: string;
@@ -326,8 +326,7 @@ export interface HostVoiceSource {
   /** What the service says it does with what it is sent; whether the person said yes to it for this workspace. */
   privacy?: string;
   consented?: boolean;
-  /** What is entered to use it, and whose, once entered. */
-  credential?: { label: string; placeholder?: string; help?: string };
+  /** For one that needs your key: whose account it reaches, or null where none is entered. */
   account?: { name: string } | null;
   /** The languages its voices speak (BCP 47). */
   languages: string[];

@@ -109,11 +109,12 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
    Contextual alternates are not turned off here (0274): Kuraa's faces have none (cut out by scripts/fonts.mjs), and the
    system's fonts for Arabic or Indic scripts may need theirs to join letters rightly. */
 .editor-prose { font: var(--doc-size)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
-/* A document's language (0274, step 3), the editor's lang: words hyphenated in it, a long word broken only well inside
-   it (six letters at least, three each side), never in headings or code; a space's width between Chinese or Japanese
-   and Latin letters or digits; Japanese broken between phrases. Where its language is not known (lang=""), nothing is
-   hyphenated. */
-.editor-prose { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 6 3 3; text-autospace: normal; }
+/* A document's language (0274, step 3), the editor's lang: a space's width between Chinese or Japanese and Latin
+   letters or digits; Japanese broken between phrases. No hyphenation on screen (0450): a word broken by it while one
+   typed sent its first part back up to the line before; a soft hyphen typed in a word is still a place it may break,
+   and justified text (text-justify) hyphenates, as it needs to, a word only well inside it (six letters, three each
+   side). */
+.editor-prose { hyphens: manual; -webkit-hyphens: manual; hyphenate-limit-chars: 6 3 3; text-autospace: normal; }
 /* A space where a line breaks hangs past its end, as set text has it, not carried to the next line's start, which
    ProseMirror's break-spaces does wherever a line fills the column exactly: often in a monospaced face (0274). */
 .editor-prose { white-space: pre-wrap; }

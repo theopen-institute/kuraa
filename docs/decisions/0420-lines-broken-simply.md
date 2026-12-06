@@ -23,6 +23,6 @@ read-only views alike, so a document breaks the same way wherever it is shown at
 
 Hyphenation (`hyphens: auto`) is kept, as 0274 has it. It can still move part of the word being typed: a long word
 that went down to the next line may, once it has six letters, be broken and its first part go back up to the line
-before. Only that word, and only once; turning hyphenation off while writing is a choice left to the owner.
+before. Only that word, and only once; turning hyphenation off while writing is a choice left to the owner. They made it: [0450](0450-no-hyphenation-on-screen.md), no hyphenation on screen.
 
 The rest of 0274's step 3 stands.

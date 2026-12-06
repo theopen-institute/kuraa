@@ -56,6 +56,17 @@ describe('the versions its sources use', () => {
     expect(checkSources(past, { ...m, may: ['network'] })).toEqual([]);
   });
 
+  it('reads a broker on the core’s hooks for it (0427 §5): kuraa.host 5.0’s, and kuraa.rendered a service of the core’s', () => {
+    const dir = join(import.meta.dirname, 'fixtures/acme-broker');
+    const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: { requires: { [p: string]: string }; uses: { [p: string]: string } } }).kuraa;
+    // A person part's services and contributions, a seat's credential, a download, a file kept beside the person's
+    // keys: all kuraa.host 5.0, nothing more to say.
+    expect(checkSources(dir, m)).toEqual([]);
+    // The core's service asked for by name, and named, as any of the host's.
+    expect(checkSources(dir, { ...m, uses: {} })).toEqual([expect.stringMatching(/asks for the service kuraa\.rendered \(.*src\/host\.ts:\d+\), but its manifest names no kuraa\.rendered/)]);
+    expect(versionProblems({ uses: { 'kuraa.rendered': '1.0' } }, { since: {}, asked: {}, askedUnknown: false, may: {} })).toEqual(['its manifest names the service kuraa.rendered, but its code never asks for it: leave it out']);
+  });
+
   it('asks nothing of an older major’s members, nor of a newer minor than it uses', () => {
     const used = { since: { 'kuraa.format': { version: '3.1' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
     expect(versionProblems({ requires: { 'kuraa.format': '3.3' } }, used)).toEqual([]);

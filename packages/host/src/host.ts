@@ -8,8 +8,8 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { standardTypes } from '@kuraa-writer/formats';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
 import type { Budget, Notice } from '@kuraa-writer/feature-kit';
-import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/feature-kit/host';
-import { HostFeatures } from './features.js';
+import { LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/feature-kit/host';
+import { HostFeatures, keptAs } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -34,7 +34,8 @@ import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
 import { devicesService } from './devices-service.js';
-import { personFolderOf } from './kept-files.js';
+import { keptFile, personFolderOf } from './kept-files.js';
+import { renderedService } from './rendered-service.js';
 import { voicesService } from './voices-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
@@ -257,12 +258,13 @@ export interface HostOptions {
   /** The person's settings, where their backups are kept (0422): the hub's; none where it keeps none of theirs. */
   yourBackups?: () => BackupStore | null;
   /**
-   * A seat's (0385): its person's devices (a reMarkable), paired in the seat as on a computer of theirs, the pairing
-   * and what the device's component remembers kept in `folder` (the seat's own, beside its backups' tokens), never with
-   * the server's own person's or another seat's; with what the Devices feature keeps for them, and its part for them
-   * while the seat runs. No reference library's key or voice's is kept there.
+   * A seat's (0385, 0427 §5): the credentials its person may keep there, entered in the seat as on a computer of theirs
+   * and kept in `folder` (the seat's own, beside its backups' tokens), never with the server's own person's or another
+   * seat's: their devices' pairings (a reMarkable), with what the device's component remembers, and each feature's
+   * credential that says `seat: true`; with what the features keep for them (`kept`), and their parts for them while
+   * the seat runs. No reference library's key or voice's is kept there. Absent: `--no-seat-credentials`.
    */
-  seatDevices?: { folder: string };
+  seatCredentials?: { folder: string };
   /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one
@@ -498,6 +500,9 @@ export class Host {
   private leavePersonParts: (() => Promise<void>) | undefined;
   /** A feature's person part's routes here, once person parts have been joined. */
   private personRoutes: ((id: string) => readonly import('@kuraa-writer/feature-kit/host').PartRoute[] | undefined) | undefined;
+  /** A person part's service, and what one contributes (0427 §5), once person parts have been joined. */
+  private personService: ((name: string, from: readonly string[]) => object | undefined) | undefined;
+  private personContributes: ((id: string) => readonly import('@kuraa-writer/feature-kit/host').Contribution[]) | undefined;
   /** Your settings changed (0205): the features' parts for you told, each of its own (0417 §4), once they are joined. */
   yourSettingsChanged: (() => void) | undefined;
 
@@ -601,6 +606,9 @@ export class Host {
     this.coreServices.set(WORKSPACE_INDEX_SERVICE, () => this.workspaceIndex.service());
     // This device's runs, for the component that shares them with the other devices (0319).
     this.coreServices.set(RUNS_SERVICE, () => this.runs.service());
+    // What the core renders, as a feature sends it on, and the workspace as a PDF's origin names it (0427 §5): on every
+    // host, as rendering is.
+    this.coreServices.set(RENDERED_SERVICE, () => renderedService(this));
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
@@ -674,6 +682,8 @@ export class Host {
       log: (m) => this.log(m),
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
+      // What the features loaded here fetch when first needed (0427 §5), on or off, listed with the tools.
+      featureDownloads: () => [...this.features.loaded.values()].flatMap((f) => f.downloads ?? []),
     });
     this.runs.attach(this.runner);
     // A run that took long enough to leave, done or failed, told while Kuraa is not in front (0391); one run on
@@ -786,8 +796,10 @@ export class Host {
     if (personFolderOf(this) !== null) {
       // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
       // a seat that keeps its person's devices, theirs (0385).
-      const { joinPersonParts, personRoutesOf, yourSettingsChanged } = await import('./person-parts.js');
+      const { joinPersonParts, personContributesOf, personRoutesOf, personServiceOf, yourSettingsChanged } = await import('./person-parts.js');
       this.personRoutes = (id) => personRoutesOf(this, id);
+      this.personService = (name, from) => personServiceOf(this, name, from);
+      this.personContributes = (id) => personContributesOf(this, id);
       this.yourSettingsChanged = () => void yourSettingsChanged(this).catch((e: Error) => this.log(`your settings, for the parts for you: ${e.message}`));
       this.leavePersonParts = await joinPersonParts(this);
     }
@@ -1817,6 +1829,14 @@ export class Host {
       onMemoryLow: (fn) => this.onMemoryLow(fn),
       notice: (n) => this.notice(n),
       personRoutes: (id) => this.personRoutes?.(id),
+      personService: (name, from) => this.personService?.(name, from),
+      personContributes: (id) => this.personContributes?.(id) ?? [],
+      // Beside the person's keys, for this workspace (0427 §5): where this host keeps its person's things (theirs, or
+      // its seat's, 0385), by the workspace's folder.
+      keptYours: (feature, name) => {
+        const folder = personFolderOf(this);
+        return folder === null ? null : keptAs(keptFile(folder, join('features', feature), 'what a feature keeps', name, this.dir));
+      },
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),

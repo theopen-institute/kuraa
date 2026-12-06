@@ -2,8 +2,8 @@
 // budget and the clock the test's. Its part is made from it as the host makes one (`feature.workspace(ctx)`), and
 // asked by its routes with `callRoute`. What the host checks beyond `may` (which files are a feature's own, who may
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
-import { documentOf, hostListed, ownFile, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
-import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/feature-kit/host';
+import { documentOf, hostListed, ownFile, SPEND, type Budget, type Contributed, type DownloadState, type ExtensionPoint, type FeatureSettings, type GivenDownload, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
+import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/feature-kit/host';
 import { KEPT_NAME } from '@kuraa-writer/feature-kit/host';
 import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal, settingsBySchema } from './base.js';
 
@@ -30,6 +30,11 @@ export interface FakeBaseOptions {
   hosts?: readonly string[];
   /** The network, as the test answers it: each request `fetch` lets through (none given: refused, as offline). */
   network?(url: URL, init?: RequestInit): Response | Promise<Response>;
+  /**
+   * How each of its downloads stands, by id (0427 §5, `download(id)`): absent where unsaid. A fetch makes one ready
+   * and is recorded, nothing fetched; one `unavailable` is refused, saying why.
+   */
+  downloads?: { [id: string]: Partial<DownloadState> };
 }
 
 /** What a test reads of, and does to, a fake base context. */
@@ -56,6 +61,10 @@ export interface FakeBase {
   tick(): Promise<void>;
   /** The part closed as the host closes one: its rounds stopped, its `close` awaited, its queues closed. */
   close(part?: WorkspacePart | PersonPart | void): Promise<void>;
+  /** The downloads it fetched (`download(id).fetch()`), by id, in order (0427 §5). */
+  readonly fetchedDownloads: string[];
+  /** A download's state changed, as the computer's would (fetched from Settings, removed). */
+  setDownload(id: string, state: Partial<DownloadState>): void;
 }
 
 /** The base context and what the test does to it (shared by the workspace's fake and the person's). */
@@ -67,22 +76,8 @@ function fakeBase(o: FakeBaseOptions) {
   const clock = clockOf(b.budget, (m) => logs.push(m));
   const memory = listeners<['low' | 'critical']>();
   const keptFiles = new Map(Object.entries(o.kept ?? {}));
-  const kept = (name: string): Kept => {
-    if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name a part keeps a file under`);
-    return {
-      read: async () => keptFiles.get(name) ?? null,
-      write: async (text) => void keptFiles.set(name, text),
-      json: async () => {
-        try {
-          return keptFiles.has(name) ? (JSON.parse(keptFiles.get(name)!) as Json) : null;
-        } catch {
-          return null;
-        }
-      },
-      setJson: async (value) => void keptFiles.set(name, JSON.stringify(value)),
-      remove: async () => void keptFiles.delete(name),
-    };
-  };
+  const kept = (name: string): Kept => keptIn(keptFiles, name);
+  const downloads = fakeDownloads(id, o.feature, o.downloads);
   const check = (entry: string, doing: string) => {
     if (!may.includes(entry)) throw refusal(id, entry, doing);
   };
@@ -110,6 +105,8 @@ function fakeBase(o: FakeBaseOptions) {
       clock.close();
       await part?.close?.();
     },
+    fetchedDownloads: downloads.fetched,
+    setDownload: downloads.set,
   };
   const base: BaseContext = {
     id,
@@ -135,6 +132,7 @@ function fakeBase(o: FakeBaseOptions) {
       return credentials.get(name) ?? null;
     },
     onCredentialsChange: credentialsTold.add,
+    download: downloads.download,
     fetch: async (input, init) => {
       check('network', 'reaches the network');
       const url = new URL(String(input));
@@ -171,6 +169,11 @@ export interface FakeHostOptions extends FakeBaseOptions {
   deviceData?: DeviceDataShelf | null;
   convert?(name: string, bytes: Uint8Array, o?: { comments?: boolean }): ConvertedFile | Promise<ConvertedFile>;
   folderText?(folder: string, names: readonly string[]): string | null;
+  /**
+   * What it keeps for the workspace beside the person's keys (0427 §5, `kept(name, { yours: true })`), by name, as
+   * text: none where unsaid; null for a host that keeps nobody's (`kept` then gives null).
+   */
+  yours?: { [name: string]: string } | null;
 }
 
 /** A commit a fake host part made: its paths, its message, and who it was credited to. */
@@ -184,6 +187,8 @@ export interface FakeCommit {
 export interface FakeHostContext extends WorkspaceContext, FakeBase {
   /** The workspace's files, as text, as the part has left them. */
   readonly files: Map<string, string>;
+  /** What it keeps for the workspace beside the person's keys, by name (0427 §5); null for a host that keeps nobody's. */
+  readonly yoursFiles: Map<string, string> | null;
   /** Its commits: writes, header fields set, moves, files made, edits. */
   readonly commits: FakeCommit[];
   /** Something happened: each handler the part has for it told, and awaited. */
@@ -211,8 +216,10 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   let settings = settingsBySchema(id, f?.settings, o.settings ?? {});
   const commit = (paths: string[], message: string, by?: Person | null) => void commits.push({ paths, message, by: by ?? null });
   const me = o.me === undefined ? FAKE_ME : o.me;
+  const yours = fakeYours(base.kept, o.yours);
   const ctx: WorkspaceContext = {
     ...base,
+    kept: yours.kept,
     settings: () => settings,
     onSettings: (fn) => (settingsTold.add(fn), () => void settingsTold.delete(fn)),
     tell: (message, path) => void fake.told.push({ message, path: path ?? null }),
@@ -291,6 +298,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   };
   return Object.assign(ctx, fake, {
     files,
+    yoursFiles: yours.files,
     commits,
     async emit<E extends keyof FeatureEvents>(event: E, payload: FeatureEvents[E]) {
       for (const fn of [...(on.get(event) ?? [])]) {
@@ -315,12 +323,16 @@ export interface FakePersonOptions extends FakeBaseOptions {
   shownType?(name: string): ShownType | undefined;
   /** Its settings for the person (0205, part 4): none where unsaid. */
   settings?: FeatureSettings;
+  /** What the features in use for the person contribute to its own points (0427 §5), by the point's id. */
+  contributions?: { [point: string]: Contributed<unknown>[] };
 }
 
 /** A fake person context, and what the test reads of it and does to it. */
 export interface FakePersonContext extends PersonContext, FakeBase {
   /** Its settings for the person changed (here, or on another computer of theirs): the part told. */
   setSettings(settings: FeatureSettings): Promise<void>;
+  /** What is contributed to one of its points changed (a provider's part started or stopped): the part told (0427 §5). */
+  setContributions(point: string, contributed: Contributed<unknown>[]): void;
 }
 
 /**
@@ -331,16 +343,130 @@ export function fakePersonContext(o: FakePersonOptions = {}): FakePersonContext 
   const { base, fake } = fakeBase({ ...o, id: o.id ?? o.feature?.id });
   let settings = o.settings ?? {};
   const settingsTold = new Set<(s: FeatureSettings) => void | Promise<void>>();
+  const contributed = fakeContributions(o.contributions);
   const ctx: PersonContext = {
     ...base,
     shownType: (name) => o.shownType?.(name),
     settings: () => settings,
     onSettings: (fn) => (settingsTold.add(fn), () => void settingsTold.delete(fn)),
+    contributions: contributed.contributions,
+    onContributions: contributed.onContributions,
   };
   return Object.assign(ctx, fake, {
     async setSettings(s: FeatureSettings) {
       settings = s;
       for (const fn of [...settingsTold]) await fn(s);
     },
+    setContributions: contributed.set,
   });
+}
+
+/** A file kept by a name, in a map of them, as text (`kept`). */
+function keptIn(files: Map<string, string>, name: string): Kept {
+  if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name a part keeps a file under`);
+  return {
+    read: async () => files.get(name) ?? null,
+    write: async (text) => void files.set(name, text),
+    json: async () => {
+      try {
+        return files.has(name) ? (JSON.parse(files.get(name)!) as Json) : null;
+      } catch {
+        return null;
+      }
+    },
+    setJson: async (value) => void files.set(name, JSON.stringify(value)),
+    remove: async () => void files.delete(name),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The hooks brokers stand on (0427 §5, H8a): a part's downloads, what a workspace part keeps beside the person's keys,
+// what is contributed to a person part's points, and the core's `kuraa.rendered`. A person part's services and its
+// contributions are what its part returns (`services`, `contributes`): a test reads them there, and gives another
+// feature's services to a fake context by name (`services`).
+
+/** A part's downloads (`download(id)`), as the test says they stand: nothing fetched, a fetch recorded. */
+function fakeDownloads(id: string, feature: HostFeature | undefined, given: { [id: string]: Partial<DownloadState> } = {}) {
+  const states = new Map(Object.entries(given));
+  const fetched: string[] = [];
+  const stateOf = (d: string): DownloadState => ({ state: 'absent', progress: null, error: null, unavailable: null, ...states.get(d) });
+  return {
+    fetched,
+    set: (d: string, state: Partial<DownloadState>) => void states.set(d, state),
+    download(d: string): GivenDownload {
+      if (feature && !(feature.downloads ?? []).some((x) => x.id === d)) throw new Error(`The feature ${id} asks for a download "${d}" it does not declare (downloads: [{ id: "${d}", … }]).`);
+      return {
+        id: d,
+        state: async () => stateOf(d),
+        fetch: async () => {
+          const now = stateOf(d);
+          if (now.unavailable) throw new Error(now.unavailable);
+          fetched.push(d);
+          states.set(d, { state: 'ready' });
+        },
+      };
+    },
+  };
+}
+
+/** What a workspace part keeps beside the person's keys (`kept(name, { yours: true })`), in memory; null: kept by nobody. */
+function fakeYours(own: (name: string) => Kept, given: { [name: string]: string } | null | undefined) {
+  const files = given === null ? null : new Map(Object.entries(given ?? {}));
+  const kept = ((name: string, o?: { yours?: boolean }) => {
+    if (!o?.yours) return own(name);
+    if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name a part keeps a file under`);
+    return files ? keptIn(files, name) : null;
+  }) as WorkspaceContext['kept'];
+  return { files, kept };
+}
+
+/** What is contributed to a person part's points, as the test says, and its listeners told as that changes. */
+function fakeContributions(given: { [point: string]: Contributed<unknown>[] } = {}) {
+  const now = { ...given };
+  const told = new Set<() => void>();
+  return {
+    contributions: <T>(point: ExtensionPoint<T>) => (now[point.id] ?? []) as Contributed<T>[],
+    onContributions: (fn: () => void) => (told.add(fn), () => void told.delete(fn)),
+    set(point: string, contributed: Contributed<unknown>[]) {
+      now[point] = contributed;
+      for (const fn of [...told]) fn();
+    },
+  };
+}
+
+/** What a fake `kuraa.rendered` is told. */
+export interface FakeRenderedOptions {
+  /** Each document's latest render as a PDF, by its path: its bytes, and its title (its path's name where unsaid). */
+  pdfs?: { [path: string]: { pdf: Uint8Array; title?: string; commit?: string | null } };
+  /** The workspace as a PDF's origin names it (its first commit): `fake-workspace` where unsaid; null before any. */
+  workspace?: string | null;
+  /** The workspace's name: `Workspace` where unsaid. */
+  name?: string;
+}
+
+/** A fake `kuraa.rendered`, and what the test reads of it. */
+export interface FakeRendered extends RenderedService {
+  /** The paths asked for (`pdf`), in order. */
+  readonly asked: string[];
+}
+
+/**
+ * The core's `kuraa.rendered` (0427 §5), in memory: each document's PDF as the test gives it, refused as the host
+ * refuses one not rendered yet. Given to a fake context by name (`services: { rendered: fakeRendered() }`).
+ */
+export function fakeRendered(o: FakeRenderedOptions = {}): FakeRendered {
+  const asked: string[] = [];
+  const workspace = o.workspace === undefined ? 'fake-workspace' : o.workspace;
+  const name = o.name ?? 'Workspace';
+  return {
+    asked,
+    pdf: async (path): Promise<RenderedPdf> => {
+      asked.push(path);
+      const r = o.pdfs?.[path];
+      if (!r) throw new Error('Render it as a PDF first.');
+      const title = r.title ?? path.replace(/\/$/, '').split('/').pop()!.replace(/\.[^.]*$/, '');
+      return { pdf: r.pdf, title, workspace: name, origin: { workspace: workspace ?? '', name, path, commit: r.commit ?? null, sent: new Date().toISOString() } };
+    },
+    workspace: async () => workspace,
+  };
 }

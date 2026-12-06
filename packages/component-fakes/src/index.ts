@@ -7,7 +7,9 @@
 //   fakeHostContext       a host part's context for a workspace: files in memory, commits, notices and what it tells
 //                         its pages captured, events emitted by the test, the budget settable, the clock the test's,
 //                         its settings as its feature's schema makes them (refused where it does not take them)
-//   fakePersonContext     a host part's context for its person: the base, faked the same way, and its settings for them
+//   fakePersonContext     a host part's context for its person: the base, faked the same way, its settings for them,
+//                         and what is contributed to its points (0427 §5)
+//   fakeRendered          the core's `kuraa.rendered` (0427 §5): each document's PDF as the test gives it
 //   fakePageContext       a page part's context: files and their marks in memory, notify, the window and the routes
 //                         asked recorded, settings in memory (checked by a schema given), routes answered by the
 //                         handlers given, `may` refused, how the workspace syncs (`kuraa.sync-state`, fakeSyncState),
@@ -27,7 +29,7 @@
 //   fakeBlocks            the blocks drawn by renderers (`kuraa.blocks`): what was drawn and kept recorded
 //   fakeCode              code chunks' runners and drawers (`kuraa.code` 1.1): a runner for each room, runs recorded
 export { EVERY_MAY, FAKE_ME, FAKE_PERSON } from './base.js';
-export { fakeHostContext, fakePersonContext, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions } from './host.js';
+export { fakeHostContext, fakePersonContext, fakeRendered, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions, type FakeRendered, type FakeRenderedOptions } from './host.js';
 export { contributionsOf, fakePageContext, fakeSyncState, type FakePageContext, type FakePageOptions, type FakeTransient } from './page.js';
 export type { FakeDragFrom, FakeDragOptions, FakeDrags } from './drags.js';
 export { fakeDocumentTabFrame, fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeOpenDocument, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeDocumentTabFrame, type FakeDocumentTabFrameOptions, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeOpenDocument, type FakeOpenDocumentOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';

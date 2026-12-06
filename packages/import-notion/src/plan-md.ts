@@ -12,8 +12,7 @@
 //
 // A page's text needs no conversion (it is Markdown): its links and files are
 // made Kuraa's (./md.ts).
-import { slugify } from '@kuraa-writer/feature-kit/workspace';
-import { ID_FIELD, docHref, newDocumentId } from '@kuraa-writer/links/contract';
+import { DOCUMENT_ID_FIELD, documentHref, newDocumentId, slugify } from '@kuraa-writer/feature-kit/workspace';
 import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, notionId, stripId, withoutExportRoot } from './export.js';
 import { cellValue, guessType, linksIn, pageText, readCsv, splitPage } from './md.js';
@@ -98,7 +97,7 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       link: (t) => {
         if ('path' in t && t.path === page) return null;
         const to = pageAt(t);
-        if (to) return docHref(docIds.get(to)!);
+        if (to) return documentHref(docIds.get(to)!);
         return 'url' in t ? t.url : null;
       },
       file: (t) => ('path' in t && files.has(t.path) && !isMdPage(t.path) && !isCsv(t.path) ? fileIn(page, t.path) : null),
@@ -111,7 +110,7 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
     return {
       kind: 'document',
       title: parsed.get(page)!.title,
-      header: { [ID_FIELD]: docIds.get(page), ...header },
+      header: { [DOCUMENT_ID_FIELD]: docIds.get(page), ...header },
       body: texts.get(page) ?? '',
       media: mine ? [...mine].map(([path, name]) => ({ name, bytes: files.get(path)! })) : [],
     };
@@ -164,7 +163,7 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       const page = take(rowTitle);
       const planned: Planned = page
         ? planPage(page, headerOf(row))
-        : { kind: 'document', title: rowTitle, header: { [ID_FIELD]: newId(), ...headerOf(row) }, body: '', media: [] };
+        : { kind: 'document', title: rowTitle, header: { [DOCUMENT_ID_FIELD]: newId(), ...headerOf(row) }, body: '', media: [] };
       if (planned.kind === 'folder') nested++;
       items.push(planned);
     }

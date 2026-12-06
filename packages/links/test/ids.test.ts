@@ -1,7 +1,8 @@
 // Which document carries which id (0182): kept as documents are written, moved and deleted, and the same
 // answer on every device that holds the same files, even where a copy carries its original's id.
 import { describe, expect, it } from 'vitest';
-import { DOCUMENT_ID, DocumentIds, idFields, idInHeader, newDocumentId } from '../src/index.js';
+import { DOCUMENT_ID, documentIdFields, documentIdIn, newDocumentId } from '@kuraa-writer/feature-kit/workspace';
+import { DocumentIds } from '../src/index.js';
 import { documentIdOf } from '@kuraa-writer/format-pandoc';
 
 describe('ids', () => {
@@ -16,20 +17,20 @@ describe('ids', () => {
   });
 
   it('are read from a header, as a link could name them', () => {
-    expect(idInHeader({ 'kuraa-document-id': 'k7f3q2' })).toBe('k7f3q2');
-    expect(idInHeader({ 'kuraa-document-id': ' k7f3q2 ' })).toBe('k7f3q2');
+    expect(documentIdIn({ 'kuraa-document-id': 'k7f3q2' })).toBe('k7f3q2');
+    expect(documentIdIn({ 'kuraa-document-id': ' k7f3q2 ' })).toBe('k7f3q2');
     // YAML reads an id of digits as a number.
-    expect(idInHeader({ 'kuraa-document-id': 20231130 })).toBe('20231130');
+    expect(documentIdIn({ 'kuraa-document-id': 20231130 })).toBe('20231130');
     for (const fields of [null, {}, { id: 'k7f3q2' }, { 'kuraa-document-id': '' }, { 'kuraa-document-id': 'a b' }, { 'kuraa-document-id': ['k7f3q2'] }, { 'kuraa-document-id': 1.5 }]) {
-      expect(idInHeader(fields)).toBeNull();
+      expect(documentIdIn(fields)).toBeNull();
     }
   });
 
   it('are read by the name before 0207 where a header has none by the name now, and written by the name now', () => {
-    expect(idInHeader({ 'document-id': 'k7f3q2' })).toBe('k7f3q2');
-    expect(idInHeader({ 'document-id': 'old1', 'kuraa-document-id': 'new1' })).toBe('new1');
-    expect(idInHeader({ 'document-id': 'old1', 'kuraa-document-id': '' })).toBeNull();
-    expect(idFields('k7f3q2')).toEqual({ 'document-id': null, 'kuraa-document-id': 'k7f3q2' });
+    expect(documentIdIn({ 'document-id': 'k7f3q2' })).toBe('k7f3q2');
+    expect(documentIdIn({ 'document-id': 'old1', 'kuraa-document-id': 'new1' })).toBe('new1');
+    expect(documentIdIn({ 'document-id': 'old1', 'kuraa-document-id': '' })).toBeNull();
+    expect(documentIdFields('k7f3q2')).toEqual({ 'document-id': null, 'kuraa-document-id': 'k7f3q2' });
   });
 
   it('the agreement the Pandoc format and the contract have on what an id is', () => {

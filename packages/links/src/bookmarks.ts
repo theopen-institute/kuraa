@@ -5,7 +5,7 @@
 // breaks as it is moved or renamed and never needs writing again; one that may
 // not be given an id, by its path. Pure: read on the host and in the page.
 import { parse, stringify } from 'yaml';
-import { DOC_SCHEME, DOCUMENT_ID } from './contract.js';
+import { DOC_SCHEME, DOCUMENT_ID } from '@kuraa-writer/feature-kit/workspace';
 
 /** The header field a document's bookmarks are kept in: Kuraa's own (0207), so a writer's own `bookmarks` is never taken for it. */
 export const BOOKMARKS_FIELD = 'kuraa-bookmarks';

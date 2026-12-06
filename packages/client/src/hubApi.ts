@@ -30,6 +30,8 @@ export interface YourWorkspace {
   name: string;
   /** The computers of yours that hold it, by name, the latest to say so first. */
   on: string[];
+  /** Where your personal backups of it are (0445): what it is copied from where none of those answers, or none holds it. */
+  backups?: string[];
 }
 
 /** A pairing code shown (0171): waiting for the other computer, or how it ended. */
@@ -295,8 +297,10 @@ export class HubApi extends HostApi {
     }
   }
   /** One of them copied to this computer (0376), from a computer of yours that holds it: answers once it is here. */
-  async openYours(id: string): Promise<HubWorkspace> {
-    return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' })).workspace;
+  /** One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445). */
+  async openYours(id: string): Promise<HubWorkspace & { backup?: string }> {
+    const r = await this.json<{ workspace: HubWorkspace; backup?: string }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' });
+    return r.backup ? { ...r.workspace, backup: r.backup } : r.workspace;
   }
   /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
   changeYou(change: YouSettings, fill = false) {

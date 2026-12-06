@@ -24,7 +24,7 @@ onMounted(async () => {
     <p v-if="!yours.length" class="muted" data-testid="settings-yours-none">{{ S.settings.yoursNone }}</p>
     <div v-else class="workspace-keys">
       <template v-for="w in yours" :key="w.id">
-        <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on) }}</span></span>
+        <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on, w.backups) }}</span></span>
         <button type="button" :data-testid="`settings-yours:${w.id}`" @click="emit('copy', w)">{{ S.settings.yoursCopy }}</button>
       </template>
     </div>

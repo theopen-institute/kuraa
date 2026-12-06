@@ -4,9 +4,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { callRoute } from '@kuraa/feature-kit/host';
-import { SHELL_MENUS, type FeatureMenuItem } from '@kuraa/feature-kit/client';
+import { SHELL_MENUS, SHELL_VIEWS, type FeatureMenuItem } from '@kuraa/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
-import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakeRoomState, FAKE_ME } from '@kuraa/component-fakes';
 import { markLengthsFeature, marksFeature, writeMarks } from '../src/index.js';
 import { marksClient } from '../src/client.js';
@@ -64,7 +63,7 @@ describe('the marks example’s page part', () => {
   it('offers its hello in navigation’s ＋, which says hello', () => {
     const ctx = fakePageContext({ id: 'marks' });
     const part = ctx.start(marksClient);
-    const [view] = contributionsOf(part, SIDEBAR_VIEWS);
+    const [view] = contributionsOf(part, SHELL_VIEWS);
     expect(view!.newItems!(fakeNavigation())).toEqual([{ command: 'hello', testid: 'context:example-hello' }]);
     contributionsOf(part, SHELL_MENUS)[0]!.commands!.find((c) => c.id === 'hello')!.run!();
     expect(ctx.notified.map((n) => n.text)).toEqual(['Hello from marks.']);

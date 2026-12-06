@@ -1,4 +1,5 @@
-// The shell's points beside its surfaces (0417 §1, step 4): its menus, its settings, its tabs and its providers. Each
+// The shell's points beside its surfaces (0417 §1, step 4): its menus, its settings, its tabs, its views (0424) and its
+// providers. Each
 // is a point of the shell's, at a version of its own (`shell.menus` 1.0, …), which a feature contributes to as to any
 // point (`contribute(SHELL_MENUS, { … })`); the manifest of a feature contributing to one names it
 // (`"requires": { "shell.menus": "1.0" }`), as one contributing a surface names `shell.surfaces`.
@@ -118,7 +119,7 @@ export const SHELL_SETTINGS = extensionPoint<SettingsPanel>('shell.settings', 1)
 
 /**
  * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
- * moving and showing them. A navigation view is given it too (`sidebar.views`), so it is no one point's to tag.
+ * moving and showing them. A navigation view is given it too (`shell.views`), so it is no one point's to tag.
  */
 export interface TabNavigation {
   /** The open workspace's name. */
@@ -273,6 +274,45 @@ export type Tab = FolderTab | PageTab;
 
 /** The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. @since shell.tabs 1.0 */
 export const SHELL_TABS = extensionPoint<Tab>('shell.tabs', 1);
+
+// ── shell.views: the ways of seeing the workspace's files, in whichever surface is in the navigation region (0424).
+
+/**
+ * What navigation gives a view, beside its own component's context: the workspace's files as navigation shows them,
+ * the open file, what is done to files there, and the folder views to show them in, as a tab has them (`shell.tabs`).
+ * It says five things the page's context says too its own way: `files` (with a new document's row before it has a
+ * file), `place` and `newFile` (shown at once, the new document opened with the cursor in it), `order` and
+ * `showFolder`.
+ * @since shell.views 1.0
+ */
+export type ViewNavigation = TabNavigation;
+
+/**
+ * A way of seeing the workspace's files (0087, 0424): the file tree, the Library, Devices. It shows them; what is done to
+ * them is the core's. The shell gathers the views, keeps their keys, and gives them, ready to draw, to whichever surface
+ * is in the navigation region (`SurfaceFrame.navigation.views()`): the sidebar, or another. @since shell.views 1.0
+ */
+export interface NavigationView {
+  /** Its id among its component's views. */
+  id: string;
+  label: string;
+  /** Its icon, drawn as a file's is (thin strokes on a 16 by 16 grid), where navigation offers views as icons. */
+  icon?: FileIcon;
+  /**
+   * Keys that show it, as key bindings write them ('Mod-Shift-e'): a command of its own (`view:<id>`), bound while its
+   * component is in use, refused where something else has them, and listed on the shortcuts sheet.
+   */
+  keys?: string;
+  /** What the shortcuts sheet says its keys do: "Show <label>", if not said. */
+  help?: string;
+  /** Drawn into `element` where navigation gives it room; returns how to take it down. */
+  mount(element: HTMLElement, navigation: ViewNavigation): () => void;
+  /** What it adds to the ＋ menu, after the core's New file and New folder (a manuscript's New chapter). */
+  newItems?(navigation: ViewNavigation): FeatureMenuEntry[];
+}
+
+/** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
+export const SHELL_VIEWS = extensionPoint<NavigationView>('shell.views', 1);
 
 // ── shell.providers: the page's slots, one contribution at a time (0417 §7).
 

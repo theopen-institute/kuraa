@@ -238,6 +238,7 @@ const linkEditor = (ctx: PageContext, document: EditorDocument): LinkEditor => (
   setHeader: setHeader(ctx),
   notify: (text, kind) => ctx.notify(text, kind),
   window: ctx.window,
+  dropTarget: (element, target) => ctx.files.dropTarget(element, target),
 });
 
 /** What links do in an open document: draw them, `[[`, a document dropped with ⌥, Link to document…, the bubble. */

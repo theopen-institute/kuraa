@@ -18,7 +18,8 @@
       "kuraa.host": "5.0",
       "kuraa.page": "5.0",
       "shell.settings": "1.0",
-      "shell.tabs": "1.0"
+      "shell.tabs": "1.0",
+      "shell.views": "1.0"
     },
     "uses": {
       "kuraa.outside-links": "1.0",
@@ -26,8 +27,7 @@
       "kuraa.run.devices": "1.1",
       "kuraa.references": "1.0",
       "kuraa.linked-documents": "1.0",
-      "platform.save": "1.0",
-      "sidebar.views": "1.0"
+      "platform.save": "1.0"
     },
     "provides": {
       "devices.devices": "1.0",
@@ -46,7 +46,6 @@
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
-    "@kuraa/sidebar": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   },

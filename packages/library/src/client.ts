@@ -1,13 +1,12 @@
-// The Library's page part (0177, step 2; 0417 §3): a navigation view (`sidebar.views`), drawn where navigation puts
+// The Library's page part (0177, step 2; 0417 §3): a navigation view (`shell.views`), drawn where navigation puts
 // views (the sidebar: in the workspaces' menu, 0190; its icon for a navigation that offers views as icons). It offers
 // the person's reference libraries, reached with their own key, to other features' page parts as a service (0298:
 // `library.references`, its contract's), uses it itself, and gives the editors their citing (`shell.providers`: what @
 // searches, where a cited item goes). Its view is drawn by navigation, so it is started before the host has said how
 // features stand (`navigation: true`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa/feature-kit/client';
 import { SHOWN_PLACES } from '@kuraa/editor/contract';
-import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import LibraryView from './LibraryView.vue';
 import LibrarySettings from './LibrarySettings.vue';
 import NoteEditor from './NoteEditor.vue';
@@ -47,7 +46,7 @@ export const libraryClient = definePage('library', (ctx) => {
         mount: (element, panel) => drawn(LibrarySettings, { ctx, ...(panel.beside ? { only: panel.beside.component } : {}) })(element),
       }),
       // The view's icon is read by a navigation that offers views as icons (0176); the sidebar offers them by name (0190).
-      contribute(SIDEBAR_VIEWS, { id: 'library', label: S.title, icon: ICON, mount: (element, nav) => drawn(LibraryView, { ctx, nav })(element) }),
+      contribute(SHELL_VIEWS, { id: 'library', label: S.title, icon: ICON, mount: (element, nav) => drawn(LibraryView, { ctx, nav })(element) }),
       // A PDF of the workspace (0215): Quote, in the bar above a passage selected in it.
       contribute(SHOWN_PLACES, { open: (file) => quoteIn(ctx, file) }),
       // A note edited in place (0177, step 3): in a window over the page, the core's editor of text that is not a file.

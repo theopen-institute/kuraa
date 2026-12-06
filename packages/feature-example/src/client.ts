@@ -1,18 +1,17 @@
 // The example feature's page part (./index has its host half; 0417 §3): marks shown in the document and its margin,
 // Mark beside a selection (`editor.plugins`), a surface beside the document listing them (`shell.surfaces`), an item in
 // the document's menu and in a file's, and a line on the shortcuts sheet (`shell.menus`), its settings for the workspace
-// (`shell.settings`), a navigation view (`sidebar.views`) and a navigation surface of its own that is not the
+// (`shell.settings`), a navigation view (`shell.views`) and a navigation surface of its own that is not the
 // workspace's navigation (a bar of the views). Drawn with the DOM alone: a feature does not depend on the client's
 // framework.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type FeatureState, type Json, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa/feature-kit/client';
 import { SUFFIX, findQuote, readMarks } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
-// The editor's point and the sidebar's, from their contracts: published, and the page's own copies (0417, after its build).
+// The editor's point, from its contract: published, and the page's own copy (0417, after its build).
 import { EDITOR_PLUGINS, type EditorDocument } from '@kuraa/editor/contract';
-import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import type { RoomMark } from './index.js';
 
 /** A mark as shown: where it is in the document now, and whose. */
@@ -244,7 +243,7 @@ export const marksClient = definePage('marks', (ctx) => ({
       },
     }),
     // A navigation view (0087): the workspace's documents, as a plain list, drawn wherever the navigation in use puts views.
-    contribute(SIDEBAR_VIEWS, {
+    contribute(SHELL_VIEWS, {
       id: 'marked',
       label: 'Documents (example)',
       // Its icon in the sidebar's strip (0176): a list.

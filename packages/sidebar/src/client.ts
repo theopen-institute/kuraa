@@ -3,10 +3,16 @@
 // at its foot: 0190). Put away, it is gone, and the core's quiet button at its lower left brings it back (0168,
 // 0190); on a phone's width it is a drawer over the page (0294). It draws navigation, so it is started before the host
 // has said how features stand (`navigation: true`).
+//
+// Sealed (0424), a component like any other: it imports only what the page shares with every component (the kits,
+// feature-ui, Vue) and its own files, and reaches the app only through its frame (the core's navigation, the views of
+// `shell.views` among it) and its context (`ctx.files.dropTarget` for files dragged onto it). Its look is its own
+// (`styles`); packages/component-test/test/sidebar.test.ts builds it as a component from elsewhere is built, and checks it so.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_SURFACES } from '@kuraa/feature-kit/client';
 import SidebarLayout from './SidebarLayout.vue';
 import { S } from './strings.js';
+import { STYLES } from './styles.js';
 
 export const sidebarClient = definePage('sidebar', (ctx) => ({
   contributes: [contribute(SHELL_SURFACES, {
@@ -22,6 +28,7 @@ export const sidebarClient = definePage('sidebar', (ctx) => ({
       return () => app.unmount();
     },
   })],
+  styles: STYLES,
 }), { navigation: true });
 
 // Its manifest's page module (0333): the feature's page part.

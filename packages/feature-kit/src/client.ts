@@ -20,10 +20,10 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 /** What a file shown as it is names places in it by (0202), for a `shown.places` contribution. */
 export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa/editor-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
-export { definePage, isPage, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
+export { definePage, isPage, type FileDrag, type FileDropTarget, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
-export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, type DocumentMenuContext, type FolderTab, type FolderTabFrame, type PageTab, type PageTabFrame, type ProviderSlot, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation } from './shell.js';
+export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, type DocumentMenuContext, type FolderTab, type FolderTabFrame, type NavigationView, type PageTab, type PageTabFrame, type ProviderSlot, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation, type ViewNavigation } from './shell.js';
 
 /** How the open document (or, with none open, the host) is connected, in words, and who else is here. */
 export interface ConnectionInfo {
@@ -746,7 +746,8 @@ export interface ThemeEditorContext {
 /**
  * What a drag of a workspace file within the page carries (0161, 0178): `{ kind: FILE_DRAG, path }`, as Pragmatic
  * drag and drop's data, kept in the page. A navigation view's rows carry it; the main area's panes take it (a file
- * dropped on a pane opens there, or in a new pane beside it), as the sidebar's header does (to the top level).
+ * dropped on a pane opens there, or in a new pane beside it). A component that drags no rows of its own makes and takes
+ * one with `ctx.files.dragFile` and `ctx.files.dropTarget` (0424), as the sidebar's header does (to the top level).
  */
 export const FILE_DRAG = 'kuraa-path';
 

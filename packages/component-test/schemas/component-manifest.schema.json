@@ -187,8 +187,17 @@
         "pattern": "^(\\d+)\\.(\\d+)$"
       },
       "not": {
-        "required": [
-          "kuraa.feature"
+        "anyOf": [
+          {
+            "required": [
+              "kuraa.feature"
+            ]
+          },
+          {
+            "required": [
+              "sidebar.views"
+            ]
+          }
         ]
       },
       "examples": [
@@ -209,8 +218,17 @@
         "pattern": "^(\\d+)\\.(\\d+)$"
       },
       "not": {
-        "required": [
-          "kuraa.feature"
+        "anyOf": [
+          {
+            "required": [
+              "kuraa.feature"
+            ]
+          },
+          {
+            "required": [
+              "sidebar.views"
+            ]
+          }
         ]
       }
     },
@@ -224,6 +242,15 @@
       "additionalProperties": {
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "sidebar.views"
+            ]
+          }
+        ]
       }
     },
     "may": {

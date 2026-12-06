@@ -5,7 +5,7 @@
 // (a point named, `kuraa.` left out where it is the core's), or a bare `@since 4.13`, which is the kit's own point
 // (editor-kit's kuraa.format; feature-kit's name their point, and run-kit's are its base's, no point). The editor's
 // contract (@kuraa/editor) marks its points' members so too, and so may a component's /contract, its own points'
-// (`@since sidebar.views 1.0`), at the version its manifest provides. A tag of an
+// (`@since acme.shapes 1.0`), at the version its manifest provides. A tag of an
 // older major than the point's is all there in its .0, and asks for nothing. The code's use of a member is any name
 // that is the member (a function called, a type written, a property read) or that gives it (a property of an object
 // written where a kit's type is asked for: a feature's `person`).

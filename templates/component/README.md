@@ -44,7 +44,7 @@ the newest whose additions (`@since`) it
 uses, and a host older than that refuses it. `uses` names points it uses where they are there (another component's
 `files.rows`, a device's `platform.save`), `provides` its own, `may` what it may do (`workspace.edit`). Its
 `peerDependencies` name the kits of its points (`"@kuraa/feature-kit": "^5.0.0"`; `"@kuraa/editor": "^1.0.0"` for
-the editor's, `"@kuraa/sidebar"` for the sidebar's views), so that npm installs it only
+the editor's), so that npm installs it only
 against a Kuraa of that major. A theme, a style or a language pack is data and names no package.
 
 ## Building
@@ -89,7 +89,7 @@ host and no page (nothing of Node's in them: they run in a test with a page too)
   …)`), set the budget, and move its clock (`host.advance(ms)`, `host.tick()`) for its `every` rounds. Ask its routes
   with `callRoute(part.routes, HELLO)` from `@kuraa/feature-kit/host`.
 - One for each point's own context: `fakeSurfaceFrame` (and `fakeSurfaceDocument`, the document beside it),
-  `fakeNavigation` (a view of `sidebar.views`), `fakeFooterDocument` (the ⋯ menu's document, `editor.footer`), and
+  `fakeNavigation` (a view of `shell.views`), `fakeFooterDocument` (the ⋯ menu's document, `editor.footer`), and
   `fakeEditorDocument` (an open document for `editor.plugins`, with a view over a few paragraphs: `open` your
   contribution in it; `fakeRoomState` is its room's).
 - `fakePlatform(o)`: the device's services, each call recorded; give one of your own, or leave one out (`lacks`) to
@@ -109,8 +109,9 @@ A component can read every document and act as whoever uses the app: only its ow
 What a component should do, so that people can trust it and it keeps working as Kuraa changes:
 
 - **Reach Kuraa only through the contracts** (`@kuraa/feature-kit`, `@kuraa/run-kit`, `@kuraa/editor-kit`,
-  `@kuraa/feature-ui`, and the editor's and the sidebar's points, `@kuraa/editor/contract` and
-  `@kuraa/sidebar/contract`): never Kuraa's own modules, nor the page's or the host's insides. What a contract lacks is
+  `@kuraa/feature-ui`, and the editor's points, `@kuraa/editor/contract`): never Kuraa's own modules, nor the page's
+  or the host's insides, nor a library the page has a copy of that it does not share (a file dragged within the page
+  goes through `ctx.files.dragFile` and `dropTarget`). What a contract lacks is
   asked for as an extension point or a service, not reached around.
 - **Say what you use.** A page part lists the host's services it uses (`uses`); it is given only those.
 - **Take keys only where they are free.** The app's own, the browser's and other components' come first; one taken

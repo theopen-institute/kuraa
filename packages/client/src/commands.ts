@@ -2,9 +2,8 @@
 // From them the core binds keys (refusing keys something else already has),
 // fills menu items that name a command, and lists the keys on the Markdown and
 // shortcuts sheet. Pure: featureHost.ts and Editor.vue use these.
-import type { FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, ShellMenus, ShellSearch, Surface } from '@kuraa/feature-kit/client';
+import type { FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, NavigationView, ShellMenus, ShellSearch, Surface } from '@kuraa/feature-kit/client';
 import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
-import type { SidebarView } from '@kuraa/sidebar/contract';
 import { APP_KEYS, RESERVED_KEYS, WORKSPACE_NUMBERS } from './keys.js';
 import { surfaceCommand } from './surfaces.js';
 
@@ -31,7 +30,7 @@ export interface BoundCommand {
   run?(): void;
 }
 
-/** Where a feature's commands come from: the shell's points it contributes to, and the sidebar's views. */
+/** Where a feature's commands come from: the shell's points it contributes to, its views among them. */
 export interface CommandSources {
   /** Its contributions to `shell.menus` (0417 §1): their commands, done as each says. */
   menus?: readonly ShellMenus[];
@@ -41,13 +40,13 @@ export interface CommandSources {
   surfaces?: readonly Surface[];
   /** The open document's path, while one is shown: given to a `document` command (0317). */
   documentPath?: () => string | null;
-  /** Its contributions to `sidebar.views` (0417 §1): one command for each, showing it. */
-  views?: readonly SidebarView[];
+  /** Its contributions to `shell.views` (0424): one command for each, showing it. */
+  views?: readonly NavigationView[];
 }
 
 /**
  * A feature's commands: its own (`shell.menus`), one for each of its navigation views (`view:<id>`, 0176: showing it;
- * `sidebar.views`), its search's (`search`, 0156: to its field), and one for each of its surfaces that has keys (0417
+ * `shell.views`), its search's (`search`, 0156: to its field), and one for each of its surfaces that has keys (0417
  * §2: by `opens.command`). `group`: the sheet's heading for them. A `document` one is done with the open document
  * (`documentPath`, 0317).
  */

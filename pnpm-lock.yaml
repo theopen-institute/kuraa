@@ -400,9 +400,6 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
       '@kuraa/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -592,9 +589,6 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -635,15 +629,15 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
       '@kuraa/text-type':
         specifier: workspace:*
         version: link:../text-type
       '@types/semver':
         specifier: 7.8.0
         version: 7.8.0
+      '@vitejs/plugin-vue':
+        specifier: ^6.0.11
+        version: 6.0.11(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -659,6 +653,9 @@ importers:
       semver:
         specifier: 7.8.6
         version: 7.8.6
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -801,9 +798,6 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -890,9 +884,6 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
       '@kuraa/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -1091,9 +1082,6 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1753,9 +1741,6 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1765,9 +1750,6 @@ importers:
 
   packages/links:
     dependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
       '@kuraa/editor':
         specifier: workspace:*
         version: link:../editor
@@ -2184,19 +2166,13 @@ importers:
         version: link:../format-pandoc
 
   packages/sidebar:
-    devDependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
+    dependencies:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

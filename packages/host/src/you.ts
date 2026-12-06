@@ -234,25 +234,34 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
  */
 export const CREDENTIAL_NAME = /^(references|devices|voices|online|features\.[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9._-]{0,63}$/;
 const CREDENTIAL_PREFIX = 'credential:';
-/** Whether a credential may travel where its component lets it only where you allow it (0206: reMarkable's pairing): `travel:<name>`. */
+/**
+ * Whether you let a credential be on all your computers, where you said (`travel:<name>`): where you did not, its
+ * component's word, yes for one that travels and no for one that asks first (0206: reMarkable's pairing; 0439).
+ */
 const TRAVEL_PREFIX = 'travel:';
 /** The most a sealed credential may take. */
 const MOST_SEALED = 64 * 1024;
 
-/** The credentials sealed in the store, by name (none taken out), and those you allow to travel. */
-export function readSealed(textOf: string): { sealed: Record<string, string>; travel: Record<string, boolean> } {
+/**
+ * The credentials sealed in the store, by name (none taken out); those taken out (`out`: the store held them once, so
+ * none given before 0439 is put there again by itself); and whether you let each travel (`travel`), where you said.
+ */
+export function readSealed(textOf: string): { sealed: Record<string, string>; travel: Record<string, boolean>; out: string[] } {
   const sealed: Record<string, string> = {};
   const travel: Record<string, boolean> = {};
+  const out: string[] = [];
   for (const [k, x] of Object.entries(entries(textOf))) {
     if (k.startsWith(CREDENTIAL_PREFIX)) {
       const name = k.slice(CREDENTIAL_PREFIX.length);
-      if (CREDENTIAL_NAME.test(name) && typeof x.value === 'string' && x.value.length <= MOST_SEALED) sealed[name] = x.value;
+      if (!CREDENTIAL_NAME.test(name)) continue;
+      if (typeof x.value === 'string' && x.value.length <= MOST_SEALED) sealed[name] = x.value;
+      else if (x.value === null) out.push(name);
     } else if (k.startsWith(TRAVEL_PREFIX)) {
       const name = k.slice(TRAVEL_PREFIX.length);
       if (CREDENTIAL_NAME.test(name) && typeof x.value === 'boolean') travel[name] = x.value;
     }
   }
-  return { sealed, travel };
+  return { sealed, travel, out };
 }
 
 /** The file with credentials sealed (a value) or taken out (null), and travel allowed or not, at `at`. */

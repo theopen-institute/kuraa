@@ -115,7 +115,7 @@ until something else is chosen, and where only one feature offers, there is noth
 (0417 §7).
 Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
-on your computer with your other keys and pairings, never in a workspace, and on all your computers if you choose; a
+on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0439](../decisions/0439-credentials-on-all-your-computers-by-default.md)); a
 feature reaches only the sites its component names (0417, the credentials step).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only

@@ -75,6 +75,11 @@ describe('credentials on all your computers (0206)', () => {
     a = computer();
     b = computer();
   });
+  /** Another computer of another person's, with a store of its own. */
+  const fresh = () => {
+    const st = store();
+    return { a: computer(), store: st, host: () => host({ store: st }) };
+  };
   afterAll(() => {
     process.env.KURAA_PERSON = before;
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -96,19 +101,18 @@ describe('credentials on all your computers (0206)', () => {
 
   it('keeps what is sealed apart from your settings, merged as they are, never given to a page', () => {
     const text = changeSealed('', { sealed: { 'features.test-voices/refs': 'v1.x.y.z', 'nothing/else': 'no' }, travel: { 'features.test-tablet/pairing': true } }, 1000);
-    expect(readSealed(text)).toEqual({ sealed: { 'features.test-voices/refs': 'v1.x.y.z' }, travel: { 'features.test-tablet/pairing': true } });
+    expect(readSealed(text)).toEqual({ sealed: { 'features.test-voices/refs': 'v1.x.y.z' }, travel: { 'features.test-tablet/pairing': true }, out: [] });
     expect(readYou(text)).toEqual({});
-    // Taken out: kept as such, so that the later of sealing and taking out wins.
-    expect(readSealed(changeSealed(text, { sealed: { 'features.test-voices/refs': null } }, 2000)).sealed).toEqual({});
+    // Taken out: kept as such, so that the later of sealing and taking out wins, and said (0439).
+    expect(readSealed(changeSealed(text, { sealed: { 'features.test-voices/refs': null } }, 2000))).toMatchObject({ sealed: {}, out: ['features.test-voices/refs'] });
   });
 
-  it('is shared from one computer, taken by another of yours once it has the key, and follows it', async () => {
-    // Computer A: a key given, put on all your computers.
+  it('is shared from one computer as it is given, taken by another of yours once it has the key, and follows it', async () => {
+    // Computer A: a key given, as the routes keep it: on all your computers unless you say otherwise (0439).
     on(a);
     await give('features.test-voices/refs', 'key-1');
-    expect(await sharingOf(host(), credentialNamed(host(), 'features.test-voices/refs'))).toEqual({ travels: true, allowed: false, shared: false, why: null });
-    await setShared(host(), credentialNamed(host(), 'features.test-voices/refs'), true);
-    expect((await sharingOf(host(), credentialNamed(host(), 'features.test-voices/refs'))).shared).toBe(true);
+    await keptChanged(host(), named('features.test-voices/refs'));
+    expect(await sharingOf(host(), credentialNamed(host(), 'features.test-voices/refs'))).toEqual({ travels: true, allowed: true, shared: true, why: null });
     const sealKey = (await readSealKey())!.toString('hex');
 
     // Computer B, without the key yet: nothing taken, and it says how to have it.
@@ -138,17 +142,35 @@ describe('credentials on all your computers (0206)', () => {
     expect(await read('features.test-voices/refs')).toBeNull();
     on(a);
     expect((await read('features.test-voices/refs'))?.credential).toBe('key-2');
+    // Off stays off, for you: a key given anew on A stays on A, and opening a workspace there does not share it.
+    await give('features.test-voices/refs', 'key-3');
+    await keptChanged(host(), named('features.test-voices/refs'));
+    await takeShared(host());
+    expect(await sharingOf(host(), credentialNamed(host(), 'features.test-voices/refs'))).toMatchObject({ allowed: false, shared: false });
+    // On again: sealed as it is now, and B takes it.
+    await setShared(host(), credentialNamed(host(), 'features.test-voices/refs'), true);
+    on(b);
+    await takeShared(host());
+    expect((await read('features.test-voices/refs'))?.credential).toBe('key-3');
   });
 
   it('takes a pairing that asks to be allowed only once it is, and none whose component keeps it on one computer', async () => {
     on(a);
     await give('features.test-tablet/pairing', 'one');
+    await keptChanged(host(), named('features.test-tablet/pairing'));
     await give('features.test-tablet/kept', 'two');
+    await keptChanged(host(), named('features.test-tablet/kept'));
+    // Given, but not shared: its component asks you first.
     expect(await sharingOf(host(), credentialNamed(host(), 'features.test-tablet/pairing'))).toMatchObject({ travels: 'if-allowed', allowed: false, shared: false });
-    await expect(setShared(host(), credentialNamed(host(), 'features.test-tablet/pairing'), true)).rejects.toThrow(/Allow it on all your computers first/);
     await expect(setShared(host(), credentialNamed(host(), 'features.test-tablet/kept'), true)).rejects.toThrow(/stays on the computer it was given to/);
+    await takeShared(host());
+    on(b);
+    await takeShared(host());
+    expect(await read('features.test-tablet/pairing')).toBeNull();
+    // Allowed: its one switch, which shares it as it is.
+    on(a);
     await setAllowed(host(), credentialNamed(host(), 'features.test-tablet/pairing'), true);
-    await setShared(host(), credentialNamed(host(), 'features.test-tablet/pairing'), true);
+    expect(await sharingOf(host(), credentialNamed(host(), 'features.test-tablet/pairing'))).toMatchObject({ allowed: true, shared: true });
     on(b);
     await takeShared(host());
     expect(await read('features.test-tablet/pairing')).toMatchObject({ credential: 'token-one', fromStore: true });
@@ -159,6 +181,29 @@ describe('credentials on all your computers (0206)', () => {
     on(b);
     await takeShared(host());
     expect(await read('features.test-tablet/pairing')).toBeNull();
+  });
+
+  it('shares one given before 0439 as its computer opens a workspace, once, unless the store held it once', async () => {
+    // Given on a computer and kept there alone, as before sharing was on by default: no word from the routes.
+    const c = fresh();
+    const refs = 'features.test-voices/refs';
+    on(c.a);
+    await give(refs, 'key-old');
+    expect((await sharingOf(c.host(), named(refs))).shared).toBe(false);
+    // Several workspaces opening at once: one key made, the credential sealed once.
+    await Promise.all([takeShared(c.host()), takeShared(c.host()), takeShared(c.host())]);
+    expect((await sharingOf(c.host(), named(refs))).shared).toBe(true);
+    const key = (await readSealKey())!;
+    expect(unseal(key, (await c.store.sealed())!.sealed[refs]!, refs)).toMatchObject({ credential: 'key-old' });
+
+    // Taken out (its key removed on another computer of yours): not put back by itself from where it is still kept.
+    await c.store.changeSealed({ sealed: { [refs]: null } });
+    await takeShared(c.host());
+    expect((await sharingOf(c.host(), named(refs))).shared).toBe(false);
+    // Given anew: it goes.
+    await give(refs, 'key-new');
+    await keptChanged(c.host(), named(refs));
+    expect((await sharingOf(c.host(), named(refs))).shared).toBe(true);
   });
 
   it('offers nothing where your settings are not kept', async () => {

@@ -16,7 +16,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { featureCredential, featureFolder, onCredentialChanged, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, featureFolder, onCredentialChanged, siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
@@ -363,6 +363,7 @@ export class Host {
   /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
   private onlineClock: Paced | undefined;
   private stopOnlineBudget: (() => void) | undefined;
+  private stopTokenWatch: (() => void) | undefined;
   /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
   backups: Backups | null = null;
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
@@ -652,6 +653,11 @@ export class Host {
       });
       this.backups = backups;
       this.onRefsChanged(() => backups.changed());
+      // A site's token given here, or taken from your other computers (0439): each backup there that it may let in
+      // tried again at once, not at the next round.
+      this.stopTokenWatch = onCredentialChanged((name) => {
+        if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
+      });
       // Those kept in git config before 0422 moved into the person's settings (where they are open yet: else once they
       // are, `youChanged`), before anything asks for them; then all read.
       await backups.moveFromConfig().catch((e: Error) => this.log(`backups: could not move them into your settings: ${e.message}`));
@@ -877,6 +883,7 @@ export class Host {
       pushed.then(async () => {
         this.onlineClock?.stop();
         this.stopOnlineBudget?.();
+        this.stopTokenWatch?.();
         this.backups?.close();
         await this.features.close();
       }),

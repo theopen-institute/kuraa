@@ -63,27 +63,18 @@ async function remove() {
       <template v-if="shown.account">
         <p data-testid="credential-account">{{ S.credentials.kept(shown.account.name) }}<template v-if="shown.account.limits"> {{ shown.account.limits }}</template></p>
         <button type="button" :disabled="!!busy" data-testid="credential-remove" @click="remove">{{ S.credentials.remove(shown.credential.label) }}</button>
-        <!-- On all your computers (0206): sealed in your settings for your own computers alone. -->
+        <!-- On all your computers (0206): sealed in your settings for your own computers alone. One switch (0439): on
+             unless you turn it off, or where its component asks first, off until you allow it. -->
         <template v-if="shown.sharing?.travels">
-          <label v-if="shown.sharing.travels === 'if-allowed'" class="pref-check">
+          <label class="pref-check">
             <input
               type="checkbox"
               :checked="shown.sharing.allowed"
               :disabled="!!busy || !!shown.sharing.why"
-              data-testid="credential-allow"
-              @change="act('allow', () => api.shareCredential(shown.name, { allow: ($event.target as HTMLInputElement).checked }))"
-            >
-            <span>{{ S.sharing.allow(shown.componentLabel) }}</span>
-          </label>
-          <label v-if="shown.sharing.travels === true || shown.sharing.allowed" class="pref-check">
-            <input
-              type="checkbox"
-              :checked="shown.sharing.shared"
-              :disabled="!!busy || !!shown.sharing.why"
               data-testid="credential-share"
               @change="act('share', () => api.shareCredential(shown.name, { on: ($event.target as HTMLInputElement).checked }))"
             >
-            <span>{{ S.sharing.onAll }}</span>
+            <span>{{ shown.sharing.travels === 'if-allowed' ? S.sharing.allow(shown.componentLabel) : S.sharing.onAll }}</span>
           </label>
           <p class="muted components-note" data-testid="credential-share-about">{{ shown.sharing.why ?? (shown.sharing.travels === 'if-allowed' ? S.sharing.allowAbout(shown.componentLabel) : S.sharing.about) }}</p>
         </template>

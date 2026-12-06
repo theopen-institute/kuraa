@@ -374,20 +374,22 @@ test('a set moved into another folder is still a set', async ({ page }) => {
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('set-title')).toHaveText(folder);
 
-  // Dragged onto the other folder in the tree, in steps, and let go only once the tree shows it is over that folder
-  // (files-drop-target): WebKit on Linux, let go before a dragover has said where, drops nowhere (as the row dragged
-  // out of a set, below). Each try nudges the pointer, as only a move sends a dragover.
-  const grip = (await page.getByTestId(`folder:${folder}`).boundingBox())!;
-  const into = (await page.getByTestId(`folder:${home}`).boundingBox())!;
-  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2, { steps: 8 });
-  let nudge = 0;
+  // Dragged onto the other folder in the tree, in steps, the pointer kept over it a moment, and dragged again while the
+  // set has not moved: WebKit on Linux, let go before a dragover has said where, drops nowhere, and shows no drop target
+  // to wait for first (as the row dragged out of a set, below). A drop that landed nowhere moved nothing, so a second try
+  // is safe; the set moved is what the test waits on.
+  const moved = () => page.getByTestId(`folder:${home}/${folder}`).count();
   await expect.poll(async () => {
-    await page.mouse.move(into.x + into.width / 2 + (++nudge % 2 ? 2 : -2), into.y + into.height / 2);
-    return page.locator(`li[data-path="${home}"]`).evaluate((li) => li.classList.contains('files-drop-target'));
-  }).toBe(true);
-  await page.mouse.up();
+    if (await moved()) return true;
+    const grip = (await page.getByTestId(`folder:${folder}`).boundingBox())!;
+    const into = (await page.getByTestId(`folder:${home}`).boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2, { steps: 8 });
+    await page.mouse.move(into.x + into.width / 2 + 2, into.y + into.height / 2);
+    await page.mouse.up();
+    return (await moved()) > 0 || (await page.waitForTimeout(500), (await moved()) > 0);
+  }, { timeout: 20_000, intervals: [0] }).toBe(true);
   await expect(page.getByTestId(`folder:${folder}`)).toHaveCount(0);
   await expect(page.getByTestId(`folder:${home}/${folder}`)).toBeVisible();
   await expect(page.getByTestId(`mark:set:${home}/${folder}`)).toBeVisible();

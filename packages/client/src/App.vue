@@ -925,7 +925,9 @@ const { renaming, settleCutOff, followGone, filesApi } = useRenames({
 const rooms = useRooms({
   api: () => api.value,
   settings: () => settings.value,
-  typeOf: (p) => typeAt(p),
+  // A file's type as the whole list says it, not only the files it shows: a document's own files (0109) and the app's
+  // (`.kuraa-notes.md`) open in an editor inside a component's view (the inspector's notes, 0210), held by no pane.
+  typeOf: (p) => typeAt(p) ?? registry.value.get(files.value.find((f) => f.path === p)?.type ?? ''),
   run: () => workspace.value?.run ?? null,
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,

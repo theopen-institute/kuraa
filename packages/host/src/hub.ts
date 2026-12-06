@@ -56,7 +56,7 @@ import { body, checked, opaque, personOf } from './input.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
-import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
+import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { FEATURE_ID, NOTIFICATIONS_FEATURE, isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa-writer/feature-kit';
 import { Notices } from './notices.js';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
@@ -82,7 +82,7 @@ import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type HeldHere, type Offered } from './yourWorkspaces.js';
-import { importPerson, keepRevoked, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine } from './peers/person.js';
+import { importPerson, keepRevoked, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { takeShared } from './shared-credentials.js';
 import { readEveryKept } from './credentialed.js';
@@ -162,7 +162,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -1073,6 +1073,9 @@ export class Hub {
       managePerson: true,
       personChanged: () => this.personChanged(),
       knownKeys: (id) => this.knownKeys(id),
+      keysSeen: (id) => this.keysSeen(id),
+      secretsAnew: (key, except) => this.secretsAnew(key, except),
+      comeBack: () => this.comeBack(),
       youSource: async () => (await this.you?.source()) ?? null,
       youJoin: async (src) => this.you?.join(src),
       peers: this.peerOptions(),
@@ -1085,6 +1088,29 @@ export class Hub {
     const all = await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map(async (h) =>
       (await h.host.peers?.node.identity.people().catch(() => []) ?? []).find((p) => p.key === id)?.keys ?? []));
     return [...new Set(all.flat())];
+  }
+
+  /** The running hosts that may sync: every workspace's, and your settings' store's. */
+  private allHosts(): Host[] {
+    return [...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host);
+  }
+
+  /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
+  private async keysSeen(id: string): Promise<KeysKnown> {
+    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(() => null)) ?? { keys: [], cut: [] })));
+  }
+
+  /**
+   * The secret made anew in each workspace where a device that signs with `key` is (0433: one removed that may be in
+   * someone else's hands), and in your settings' store; `except`, one that made it already.
+   */
+  private async secretsAnew(key: string, except?: Host): Promise<void> {
+    await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
+  }
+
+  /** Every workspace's syncing started again, and your settings' store's, as this device now signs (0433: signed in again). */
+  private async comeBack(): Promise<void> {
+    await Promise.all(this.allHosts().map((h) => h.comeBack().catch((e: Error) => this.log(`syncing again: ${e.message}`))));
   }
 
   /**
@@ -1138,6 +1164,9 @@ export class Hub {
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
+        keysSeen: (id) => this.keysSeen(id),
+        secretsAnew: (key, except) => this.secretsAnew(key, except),
+        comeBack: () => this.comeBack(),
         youSource: async () => (await this.you?.source()) ?? null,
         youJoin: async (src) => this.you?.join(src),
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.

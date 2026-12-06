@@ -8,7 +8,7 @@
 // A click elsewhere closes it, unless something is typed in it and not yet
 // saved (that stays until saved, or Esc). Esc closes it, wherever the focus is. Enter saves,
 // Shift+Enter is a new line.
-import type { FeatureWindow, WindowClosing } from '@kuraa-writer/feature-kit/client';
+import type { FeatureWindow, WindowClosing } from '@kuraa-writer/page-kit';
 import type { ScreenBox } from '@kuraa-writer/annotations/contract';
 
 export interface CardOptions {

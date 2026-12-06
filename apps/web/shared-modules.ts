@@ -1,5 +1,5 @@
 // What the page shares with components' client halves (docs/decisions/0196-components-from-elsewhere.md, step 6; the
-// table of them, packages/feature-kit/shared-modules.json, 0403):
+// table of them, packages/host/shared-modules.json, 0403, 0434):
 // one copy of each module whose copies must be the same (ProseMirror's, whose nodes and plugin keys are compared by
 // identity; Yjs, which breaks with two; Vue, whose components and reactivity are one runtime's), the contracts, and
 // the look (feature-ui), and the PDF viewer (format-pdf's, 0334). A component built elsewhere leaves them out and imports them by name; the page says where
@@ -16,14 +16,14 @@ import { join, resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { build, normalizePath, type Plugin } from 'vite';
 
-/** The table of what is shared (0403): feature-kit's, every list of them made from it. */
-const TABLE = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../packages/feature-kit/shared-modules.json'), 'utf8')) as { modules: { name: string; page?: boolean }[] };
+/** The table of what is shared (0403): the host's (0434), every list of them made from it. */
+const TABLE = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../packages/host/shared-modules.json'), 'utf8')) as { modules: { name: string; page?: boolean }[] };
 
 /** The modules shared, by the name a component imports each by; `default` where it has a default export (a Vue component's file). */
 export const SHARED: { name: string; default?: true }[] = TABLE.modules.filter((m) => m.page).map((m) => (m.name.endsWith('.vue') ? { name: m.name, default: true } : { name: m.name }));
 const NAMES = new Set(SHARED.map((s) => s.name));
 
-/** A shared module's file in shared/: its name made a file's ('@kuraa-writer/feature-kit/client' → kuraa__feature-kit__client.js). */
+/** A shared module's file in shared/: its name made a file's ('@kuraa-writer/page-kit' → kuraa__page-kit.js). */
 export const fileOf = (name: string) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.js`;
 
 /** The import map: each shared module's file, relative to the page (built with `base: './'`). */

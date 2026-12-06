@@ -17,7 +17,7 @@ import { Plugin } from 'prosemirror-state';
 import { getSearchState } from 'prosemirror-search';
 import type { EditorView } from 'prosemirror-view';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type Surface } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type Surface } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
 import FindBar from './FindBar.vue';
 import { codeIn, findPlugin, step } from './find.js';

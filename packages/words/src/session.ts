@@ -5,7 +5,7 @@
 // A target for a day is yours: kept with your settings (ctx.you, 0205), so it follows you to your other computers;
 // one this browser kept before is taken there the first time.
 import { ref, shallowRef } from 'vue';
-import { browserStorage, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { browserStorage, type PageContext } from '@kuraa-writer/page-kit';
 import type { WordsDay } from './wordlog.js';
 import { DAYS_WRITTEN } from './routes.js';
 

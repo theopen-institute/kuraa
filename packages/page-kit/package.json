@@ -1,0 +1,46 @@
+{
+  "name": "@kuraa-writer/page-kit",
+  "version": "1.0.0",
+  "description": "The kit a Kuraa component's page half is written against: its context (definePage, kuraa.page), the shell's points (surfaces, tabs, menus, settings, views, providers), the page's services, drags and the window.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs page-kit"
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/format-kit": ">=5.0.0",
+    "@kuraa-writer/platform-kit": ">=1.0.0",
+    "@kuraa-writer/prosemirror-kit": ">=1.0.0",
+    "@kuraa-writer/theme-kit": ">=1.0.0",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  },
+  "devDependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/platform-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
+    "@kuraa-writer/theme-kit": "workspace:*",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  }
+}

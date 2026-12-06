@@ -1,0 +1,31 @@
+{
+  "name": "@kuraa-writer/platform-kit",
+  "version": "1.0.0",
+  "description": "The kit for what the device a Kuraa page runs on offers: each service a point (platform.*), and the catalog made from an app's report.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs platform-kit"
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": ">=6.0.0"
+  },
+  "devDependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*"
+  }
+}

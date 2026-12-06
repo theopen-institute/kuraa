@@ -9,8 +9,8 @@
 // feature-ui's common classes (`pref-check`, `pref-hint`), so it brings no styles. packages/component-test/test/sealed.test.ts
 // checks it as a component from elsewhere.
 import { NOTICE_KINDS, noticeKindOn, type FeatureSettings } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/feature-kit/client';
-import type { SystemNotification } from '@kuraa-writer/feature-kit/platform';
+import { contribute, definePage, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/page-kit';
+import type { SystemNotification } from '@kuraa-writer/platform-kit';
 import { S } from './strings.js';
 
 /** A notification the host told the pages to show: `{ notification }`, or null. */

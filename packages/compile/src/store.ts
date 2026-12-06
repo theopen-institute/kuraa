@@ -2,7 +2,7 @@
 // settings, asked of its host half as it comes into use and again whenever
 // that says one changed; and the folder the panel is to compile.
 import { ref, shallowRef } from 'vue';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import { FOLDERS } from './routes.js';
 import type { FolderCompile } from './settings.js';
 

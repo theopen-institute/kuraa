@@ -14,7 +14,7 @@
 //
 // What a shelf holds goes to every device of the workspace, whatever spaces each may read (0066): nothing of a space's
 // documents belongs in it.
-import { FEATURE_ID, type DataMessage, type DeviceDataFile, type DeviceDataShelf, type PublishedData } from '@kuraa-writer/feature-kit/host';
+import { FEATURE_ID, type DataMessage, type DeviceDataFile, type DeviceDataShelf, type PublishedData } from '@kuraa-writer/host-kit';
 import type { Repository } from '../repository.js';
 import type { KeyPair } from '../keys.js';
 import { signCommitObject, splitSignature, sshSigner } from '../signing.js';

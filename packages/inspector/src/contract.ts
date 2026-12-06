@@ -4,7 +4,7 @@
 // and details, its words, its bookmarks); and where notes are kept. Types,
 // a token and pure functions: no framework and no state.
 import { extensionPoint } from '@kuraa-writer/feature-kit';
-import type { DocumentHeader, SurfaceDocument } from '@kuraa-writer/feature-kit/client';
+import type { DocumentHeader, SurfaceDocument } from '@kuraa-writer/page-kit';
 import { filesFolderOf } from '@kuraa-writer/feature-kit/workspace';
 
 /**

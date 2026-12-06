@@ -7,7 +7,7 @@
 //
 // `createPandocEditor` is the extension point, as `createPandocType` is for the
 // format: R Markdown adds its chunks through it (format-pandoc's contract, `format-pandoc.extension`).
-import type { EditorContext, FormatEditor, HelpItem, NodeLook } from '@kuraa-writer/format-kit/prosemirror';
+import type { EditorContext, FormatEditor, HelpItem, NodeLook } from '@kuraa-writer/prosemirror-kit';
 import { smartPunctuation } from './smartPunctuation.js';
 import type { Attrs, Mark, MarkType, NodeType, Schema } from 'prosemirror-model';
 import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state';

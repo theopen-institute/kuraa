@@ -30,7 +30,7 @@ import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import { Rooms } from './rooms.js';
 import { DeviceData, dataRefs } from './deviceData.js';
-import type { Person, Vouched } from './person.js';
+import type { KeysKnown, Person, Vouched } from './person.js';
 import type { PresentOptions } from './present.js';
 import { PUBLISHING_RULES, WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
 import type { ClashInfo } from './clashes.js';
@@ -44,7 +44,7 @@ import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js
 import { WaitingRuns } from './waiting.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/session/server';
-import type { Publications } from '@kuraa-writer/feature-kit/client';
+import type { Publications } from '@kuraa-writer/page-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../budget.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -234,6 +234,11 @@ export interface PeersStatus {
    * workspace of its own with this person its owner (startAfresh).
    */
   mayStartAfresh: boolean;
+  /**
+   * Removed only because its own signing key was revoked by its own person, whose identity is kept here (0433): signing
+   * in again on this device (a new signing key, POST /api/person/again) brings this copy back in.
+   */
+  mayComeBack: boolean;
   /**
    * Since when (ms since 1970) no other device has been connected here: the last
    * time one was, or when syncing started here if later. Null while one is
@@ -1308,9 +1313,11 @@ export class Peers {
    * identity: in every workspace) or dropped here (0072), with the commits this
    * device has; what it signs from now on counts for nothing. The workspace's
    * secret is made anew, so the device, which knew the old one, can no longer
-   * find the others (0050).
+   * find the others (0050). One's own whose key is revoked, not where `secret`
+   * is false (0433): it may then come back by signing in again on it. Whether
+   * its key was revoked, and the key it signed with.
    */
-  async removeDevice(key: string): Promise<{ revoked: boolean }> {
+  async removeDevice(key: string, o: { secret?: boolean } = {}): Promise<{ revoked: boolean; key: string | null }> {
     if (key === this.node.myKey) throw new Error('This is this device: another device removes it');
     if (!(await this.node.identity.members()).some((m) => m.key === key)) throw new Error('No such device in this workspace');
     // A server's device (0099): removing it would drop the whole server's key, for good. A server is taken out as one.
@@ -1324,12 +1331,12 @@ export class Peers {
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
     const revoked = await this.revokeOwn(key);
     if (!revoked && target) await this.node.identity.dropKey(target, await this.node.branchTips(), await this.node.signingKeyNow());
-    await this.node.newSecret();
+    if (!revoked || o.secret !== false) await this.node.newSecret();
     // Told first, with the others (it stops syncing once it takes the record); then let go of, in any case.
     const link = this.node.links.get(key);
     await this.node.membersChanged();
     if (link) setTimeout(() => link.close(), 1000).unref();
-    return { revoked };
+    return { revoked, key: target };
   }
 
   /**
@@ -1934,6 +1941,46 @@ export class Peers {
   }
 
   /**
+   * Whether this copy would be in again with a new signing key (0433): out only because its own person, whose identity
+   * is kept here, revoked the key it signs with.
+   */
+  async mayComeBack(): Promise<boolean> {
+    const person = await this.node.person();
+    return !!person && (await this.node.identity.mayComeBackHere(person.id));
+  }
+
+  /**
+   * A person's signing keys as this workspace knows them (0433: your devices in Account), each with the names of the
+   * devices signing with it, whether a server holds it, and when one of them was last seen here (now, if connected);
+   * and their keys cut (revoked, or left behind).
+   */
+  async keysOf(person: string): Promise<KeysKnown> {
+    const { keys, cut } = await this.node.identity.keysOf(person);
+    return {
+      keys: keys.map((k) => {
+        const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
+        return { key: k.key, names: [...new Set(k.devices.map((d) => d.name).filter(Boolean))], held: k.held, seen: seen.length ? Math.max(...seen) : null };
+      }),
+      cut,
+    };
+  }
+
+  /**
+   * Make the workspace's secret anew where a device that signs with `key` is (0433: a device removed that may be in
+   * someone else's hands), so that it can no longer find the others; told to the members. Whether it was made. Not
+   * for this device's own key: the others would go on finding it by the new one.
+   */
+  async secretAnewFor(key: string): Promise<boolean> {
+    // Its revocation said here first (syncPerson), so the device is out, and never sent the new secret.
+    if (key === (await this.node.signingKey()).publicKey.toString('hex')) return false;
+    // In or out by now (its key revoked a moment ago, say): a device that last said it signs with it.
+    if (!(await this.node.identity.devicesSigningWith(key)).some((d) => d !== this.node.myKey)) return false;
+    await this.node.newSecret();
+    await this.node.membersChanged();
+    return true;
+  }
+
+  /**
    * Start this copy afresh (0138): a workspace of its own, this person its
    * owner (identity.ts, startAfresh). This device's syncing stops first; the
    * host starts it again after, as a new workspace's (Host, startAfresh).
@@ -1977,6 +2024,7 @@ export class Peers {
       devices,
       removed,
       mayStartAfresh: removed && (await this.mayStartAfresh()),
+      mayComeBack: removed && (await this.mayComeBack()),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),

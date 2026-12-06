@@ -1,6 +1,6 @@
 // The inspector's own sections (0210): the document's notes, its history, and the workspace's notes.
 import { createApp, type Component } from 'vue';
-import type { PageContext, SurfaceDocument } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SurfaceDocument } from '@kuraa-writer/page-kit';
 import type { InspectorHere, InspectorSection } from './contract.js';
 import HistorySection from './HistorySection.vue';
 import NotesSection from './NotesSection.vue';

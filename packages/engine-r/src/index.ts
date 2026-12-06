@@ -21,7 +21,7 @@
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import {
   ENGINES,
   type ChunkOutput, type Engine, type EngineContext, type EngineSession, type RunRequest, type RunResult, type SandboxProcess,

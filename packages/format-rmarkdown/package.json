@@ -13,7 +13,8 @@
       "formats": ["rmarkdown"]
     },
     "requires": {
-      "kuraa.format": "4.0"
+      "kuraa.format": "4.0",
+      "kuraa.prosemirror": "1.0"
     },
     "uses": {
       "format-pandoc.extension": "1.0",
@@ -30,6 +31,7 @@
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/library": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "prosemirror-model": "^1.25.13"
   },
   "devDependencies": {

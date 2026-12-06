@@ -6,7 +6,7 @@
 // editor. What the core asks of a document before it is open (a search match, a range of its text, its first conflict,
 // the cursor at the start of its text) is held here and given once its surface says it is open.
 import { reactive, shallowReactive, watch, type ShallowRef } from 'vue';
-import type { DocumentTab, DocumentTabFrame, DocumentVersionFrame, Json, OpenDocument, Reveal } from '@kuraa-writer/feature-kit/client';
+import type { DocumentTab, DocumentTabFrame, DocumentVersionFrame, Json, OpenDocument, Reveal } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type * as L from './layout.js';
 

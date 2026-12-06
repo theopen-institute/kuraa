@@ -9,7 +9,7 @@ import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
 import { documentIdIn, documentIdOf, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
-import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
+import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/host-kit';
 import type { Host } from './host.js';
 
 /** The most of a document read for the index: larger ones are listed by their path alone. */

@@ -2,7 +2,7 @@
 // and offers one service; its credential is kept in a seat too; it declares a download; its workspace part keeps a file
 // beside the person's keys and asks for the core's `kuraa.rendered`. Each member is in kuraa.host 5.0, so its manifest
 // needs no minor; the service it asks for by name, its manifest names.
-import { defineHost, extensionPoint, RENDERED_SERVICE, type RenderedService } from '@kuraa-writer/feature-kit/host';
+import { defineHost, extensionPoint, RENDERED_SERVICE, type RenderedService } from '@kuraa-writer/host-kit';
 
 interface Kind {
   id: string;

@@ -36,7 +36,7 @@
 //                   new version and the ids of the strokes and highlights added; refused while the person has not
 //                   allowed it
 import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
-import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
 import { DEVICE_CONNECTIONS, type DeviceConnections, type PageEdit } from './contract.js';
 import { CAPTURES, DOCUMENT, EDIT, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
 import { served as servedAs } from './served.js';

@@ -154,6 +154,8 @@ export type PeersInfo =
       removed?: boolean;
       /** Removed, with no way back in (0138): this copy may start afresh, a workspace of its own. */
       mayStartAfresh?: boolean;
+      /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
+      mayComeBack?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
@@ -189,7 +191,7 @@ export interface PermissionsInfo {
 }
 
 /** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
-export type { Publications as PublicationsInfo } from '@kuraa-writer/feature-kit/client';
+export type { Publications as PublicationsInfo } from '@kuraa-writer/page-kit';
 
 /** The workspace's write rules and groups (0066). */
 export interface RulesInfo {
@@ -296,7 +298,7 @@ export interface CredentialsInfo {
 }
 
 /** Your personal backups of this workspace (0422, `/api/backups`): the kinds offered, and how each backup stands. */
-export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/feature-kit/client';
+export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/page-kit';
 
 /** How a personal backup of this workspace stands (0422; an online copy's git server before it, 0059): what the warning reads. */
 export interface SyncTargetInfo {

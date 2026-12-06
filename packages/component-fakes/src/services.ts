@@ -1,7 +1,7 @@
 // The editor's other services, faked (0423 §4, step 2): what a document's format does in an editor (`kuraa.formats`),
 // the blocks drawn in it (`kuraa.blocks`), and code chunks' runners (`kuraa.code` 1.1), each in memory, what the part
 // asks of them recorded, changes told when the test says. Given to `fakePageContext` by name (`services`).
-import type { BlockClaim, BlockDrawn, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, FormatsService, Room } from '@kuraa-writer/feature-kit/client';
+import type { BlockClaim, BlockDrawn, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, FormatsService, Room } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
 
 type FormatEditor = NonNullable<ReturnType<FormatsService['editor']>>;

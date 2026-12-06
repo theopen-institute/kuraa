@@ -5,7 +5,7 @@
 // history; nothing in Zotero changes), or A new note, made from the document,
 // which the document is then linked to. Either way the two are kept in step.
 import { onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceNoteView, ReferenceService } from './contract.js';

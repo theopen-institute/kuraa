@@ -12,7 +12,7 @@
 // is, and linked: what is marked on it there written to the library as its
 // annotations (0251), how each link stands shown under its file.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/feature-kit/client';
+import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa-writer/devices/contract';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';

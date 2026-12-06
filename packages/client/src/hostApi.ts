@@ -3,14 +3,14 @@ import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
-import type { NamedStyle, NamedTheme } from '@kuraa-writer/feature-kit/theme';
-import type { LanguagePack } from '@kuraa-writer/feature-kit/language';
+import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
+import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
-import type { SentComment } from '@kuraa-writer/feature-kit/client';
+import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
 
@@ -188,7 +188,8 @@ export class HostApi {
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
   removeServer(key: string, forGood = false) { return this.json<PeopleInfo>(`/api/peers/servers/${encodeURIComponent(key)}${forGood ? '?for-good=1' : ''}`, { method: 'DELETE' }); }
-  removeDevice(key: string) { return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE' }); }
+  /** A device removed from the workspace; one of your own (0433): `secret`, it may be in someone else's hands, so the workspaces it is in get new secrets. */
+  removeDevice(key: string, secret?: boolean) { return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE', ...(secret === undefined ? {} : { body: JSON.stringify({ secret }) }) }); }
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, you its owner. */
   startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }
@@ -224,7 +225,8 @@ export class HostApi {
   }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   person() { return this.json<{ person: PersonInfo }>('/api/person').then((r) => r.person); }
-  revokeKey(key: string) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key }) }); }
+  revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
+  personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }

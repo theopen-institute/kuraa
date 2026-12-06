@@ -21,7 +21,7 @@ export interface BlockRenderOptions {
   /** The scheme it is drawn for: the person's in the editor, `light` for what the host keeps for renders. */
   scheme: 'light' | 'dark';
   /**
-   * The theme's colours and fonts, by their names in a theme (`@kuraa-writer/feature-kit/theme`'s THEME_COLOURS and
+   * The theme's colours and fonts, by their names in a theme (`@kuraa-writer/theme-kit`'s THEME_COLOURS and
    * THEME_FONTS: `accent`: `#3b6ea8`, `font`: `system-ui, sans-serif`): for the editor, the person's theme in their
    * scheme; for what is kept, Kuraa's own light theme, the same for everyone.
    */

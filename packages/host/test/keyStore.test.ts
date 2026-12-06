@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { KeyStoreService } from '@kuraa-writer/feature-kit/platform';
+import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { credentialsIn, forgetCredentials, keyStoreName, keyStorePrefix, plainKeeper, useKeyStore } from '../src/credentials.js';
 
 let dir = '';

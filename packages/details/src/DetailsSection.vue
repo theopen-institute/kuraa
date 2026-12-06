@@ -6,7 +6,7 @@
 // choice, else always the same one for its name), added and taken away at once.
 // Suggestions: the labels and keywords the workspace already uses, and its statuses.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { COLOURS, detailsOf, keywordColourOf, type Details } from './details.js';

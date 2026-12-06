@@ -3,7 +3,7 @@
 // the PDF is: as linked (`.kuraa/sources.json`, kept by the host half, following the PDF as it moves), else as its name
 // says (`smith2020.pdf` where the workspace's bibliography has `smith2020`), else asked, once, and linked.
 import { createApp, h } from 'vue';
-import type { FileSelection, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { FileSelection, PageContext } from '@kuraa-writer/page-kit';
 import type { ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
 import ChooseReference from './ChooseReference.vue';
 import type { SourceLink } from './index.js';

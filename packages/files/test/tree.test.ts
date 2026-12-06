@@ -1,7 +1,7 @@
 // The file tree's own (0087, 0150): its rows for the keyboard, and rows chosen together. The order it shows them in
 // is the workspace's (the kernel's order.test.ts).
 import { describe, expect, it } from 'vitest';
-import type { NavigationFile as TreeFile } from '@kuraa-writer/feature-kit/client';
+import type { NavigationFile as TreeFile } from '@kuraa-writer/page-kit';
 import { buildTree } from '@kuraa-writer/feature-kit/workspace';
 import { choose, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 

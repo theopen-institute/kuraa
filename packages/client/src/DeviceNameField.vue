@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// This device's name (0332), in Settings › You where this device runs the host: what your other devices, and everyone
+// This device's name (0332), in Settings › You where this device runs the host (telling You's keys, 0433): what your other devices, and everyone
 // in your workspaces, call it. Saved as it is changed, in every workspace at once. Not yet chosen, it shows what the
 // workspaces call it now (the computer's name), with a suggestion from your name to take instead.
 import { computed, onMounted, ref, useId } from 'vue';
@@ -8,6 +8,8 @@ import { suggestDeviceName } from './deviceName.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ hub: HubApi; yourName: string }>();
+/** Its name, as known and as changed: for the line naming where you are signed in (0433). */
+const emit = defineEmits<{ named: [name: string] }>();
 const id = useId();
 
 /** What it is called now, and whether its person chose it; null until known, or where this page may not name it. */
@@ -16,7 +18,10 @@ const value = ref('');
 const error = ref('');
 onMounted(async () => {
   device.value = await props.hub.device().catch(() => null);
-  if (device.value) value.value = device.value.name;
+  if (device.value) {
+    value.value = device.value.name;
+    emit('named', device.value.name);
+  }
 });
 
 const suggestion = computed(() => suggestDeviceName(props.yourName));
@@ -35,6 +40,7 @@ async function save(name = value.value) {
   try {
     device.value = await props.hub.setDeviceName(given);
     value.value = device.value.name;
+    emit('named', device.value.name);
   } catch (e) {
     error.value = S.device.failed((e as Error).message);
   }

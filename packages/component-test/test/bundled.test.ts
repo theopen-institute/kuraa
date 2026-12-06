@@ -43,9 +43,9 @@ afterAll(() => {
 
 describe('imports read as the page and the host load them (0426)', () => {
   it('reads a module’s ES imports, static and dynamic by a literal string, and in a host half its requires by name', () => {
-    const text = `import { a } from "vue";\nexport * from "@kuraa-writer/feature-kit/client";\nconst b = await import("./chunk.js");\nconst c = await import(name);\nconsole.log(import.meta.url);\n${LIBRARY}\nvar d = __require("left-pad");`;
-    expect(importsOf(text)).toEqual(['vue', '@kuraa-writer/feature-kit/client', './chunk.js']);
-    expect(importsOf(text, { require: true })).toEqual(['vue', '@kuraa-writer/feature-kit/client', './chunk.js', 'util', 'web-worker', './elk-worker.min.js', 'left-pad']);
+    const text = `import { a } from "vue";\nexport * from "@kuraa-writer/page-kit";\nconst b = await import("./chunk.js");\nconst c = await import(name);\nconsole.log(import.meta.url);\n${LIBRARY}\nvar d = __require("left-pad");`;
+    expect(importsOf(text)).toEqual(['vue', '@kuraa-writer/page-kit', './chunk.js']);
+    expect(importsOf(text, { require: true })).toEqual(['vue', '@kuraa-writer/page-kit', './chunk.js', 'util', 'web-worker', './elk-worker.min.js', 'left-pad']);
   });
 
   it('passes a page half whose bundled library has guarded requires and an AMD wrapper', () => {
@@ -99,7 +99,7 @@ function render(_ctx) {
 
   it('reads the styles of a page half whose bundled library asks the page’s document for something as it loads', async () => {
     const at = folder('classes-document', {
-      'dist/client.js': `import { definePage } from "@kuraa-writer/feature-kit/client";\nvar element = document.createElement("i");\nexport default definePage("acme.x", () => ({ styles: ".acme-x-panel { color: red } .panel { color: blue }" }));`,
+      'dist/client.js': `import { definePage } from "@kuraa-writer/page-kit";\nvar element = document.createElement("i");\nexport default definePage("acme.x", () => ({ styles: ".acme-x-panel { color: red } .panel { color: blue }" }));`,
     });
     expect(await classProblems(at, { id: 'acme.x', page: './dist/client.js' })).toEqual([expect.stringMatching(/selector "\.panel" names none of its own classes/)]);
   });

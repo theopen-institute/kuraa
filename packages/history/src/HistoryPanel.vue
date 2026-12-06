@@ -4,7 +4,7 @@
 // save; named versions and merges stand on their own. It stays open while a version is shown, and lists again as the
 // history has a version more.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { DocumentVersion, PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { DocumentVersion, PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { groupHistory, partsOf, peopleOf } from './history.js';
 import { S, when } from './strings.js';
 

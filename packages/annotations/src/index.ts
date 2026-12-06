@@ -10,7 +10,7 @@
 import { createTextType } from '@kuraa-writer/text-type';
 import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { routeError } from '@kuraa-writer/feature-kit';
-import { COMMIT_LINE, contribute, defineHost, OWN_NAME, route, SEND_BACK, type Json } from '@kuraa-writer/feature-kit/host';
+import { COMMIT_LINE, contribute, defineHost, OWN_NAME, route, SEND_BACK, type Json } from '@kuraa-writer/host-kit';
 import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
 import { HOST_KINDS } from './host-kinds.js';
 import { SHOWN } from './routes.js';

@@ -13,7 +13,7 @@
 // together in the main area (`showFiles`), as one text. A click opens a row in
 // place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192).
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { droppedFiles, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/feature-kit/client';
+import { droppedFiles, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
 import { choose, folderOf, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';

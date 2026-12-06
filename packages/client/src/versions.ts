@@ -8,7 +8,7 @@ import { askConfirm } from './ask.js';
 import { keepingFields } from './docActions.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
-import type { OpenDocument } from '@kuraa-writer/feature-kit/client';
+import type { OpenDocument } from '@kuraa-writer/page-kit';
 
 /** What is shown in place of a live document: a past version from the history, or the copy of an outside edit the host kept beside the file (`outside`, its path), each comparable with now and restorable. */
 export type Viewing = { commit: CommitInfo | null; outside?: string; text: string; compare?: boolean };

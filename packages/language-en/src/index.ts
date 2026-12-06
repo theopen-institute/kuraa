@@ -6,7 +6,7 @@
 // keeps the two the same. The page needs no pack for English: what it falls back to is that same English, in its code.
 // The host offers it so that English is listed as the languages are, and a translator starts from it: a copy, its
 // `locale` and `label` changed, each message put in their language.
-import type { LanguagePack, NamedLanguagePack } from '@kuraa-writer/feature-kit/language';
+import type { LanguagePack, NamedLanguagePack } from '@kuraa-writer/language-kit';
 import pack from '../en.json' with { type: 'json' };
 
 /** Its id, as a component's. */

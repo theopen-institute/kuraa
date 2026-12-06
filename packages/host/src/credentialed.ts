@@ -10,8 +10,8 @@
 // that says `seat: true` (0427 §5: a tablet's pairing) is kept in a seat too, in the seat's own folder, where the
 // server lets its seats keep credentials (`--no-seat-credentials`, 0385).
 import { dirname, join } from 'node:path';
-import type { CredentialDeclaration } from '@kuraa-writer/feature-kit';
-import type { FeatureCredential } from '@kuraa-writer/feature-kit/host';
+import type { CredentialDeclaration } from '@kuraa-writer/host-kit';
+import type { FeatureCredential } from '@kuraa-writer/host-kit';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
 import type { Host } from './host.js';
 import { personFile } from './peers/person.js';

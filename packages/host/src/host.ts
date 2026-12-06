@@ -10,7 +10,7 @@ import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
 import type { Budget, Notice } from '@kuraa-writer/feature-kit';
-import { FORMATS_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/feature-kit/host';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
 import { HostFeatures, keptAs } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
@@ -306,6 +306,18 @@ export interface HostOptions {
   yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean> } | null>;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
+  /**
+   * What the workspaces know of this identity's keys (0433: your devices, by name, in Account): a hub's, all of its
+   * workspaces' together (person.ts, keysTogether); else this workspace's.
+   */
+  keysSeen?: (id: string) => Promise<import('./peers/person.js').KeysKnown>;
+  /**
+   * Make the secret anew in every workspace where a device that signs with `key` is (0433: a device removed that may
+   * be in someone else's hands): a hub's, each of its workspaces and your settings' store; else this one.
+   */
+  secretsAnew?: (key: string, except?: Host) => Promise<void>;
+  /** Start every workspace's syncing again, as this device now signs (0433: signed in again, Host.comeBack): a hub's, all; else this one. */
+  comeBack?: () => Promise<void>;
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }
@@ -505,10 +517,10 @@ export class Host {
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   private leavePersonParts: (() => Promise<void>) | undefined;
   /** A feature's person part's routes here, once person parts have been joined. */
-  private personRoutes: ((id: string) => readonly import('@kuraa-writer/feature-kit/host').PartRoute[] | undefined) | undefined;
+  private personRoutes: ((id: string) => readonly import('@kuraa-writer/host-kit').PartRoute[] | undefined) | undefined;
   /** A person part's service, and what one contributes (0427 §5), once person parts have been joined. */
   private personService: ((name: string, from: readonly string[]) => object | undefined) | undefined;
-  private personContributes: ((id: string) => readonly import('@kuraa-writer/feature-kit/host').Contribution[]) | undefined;
+  private personContributes: ((id: string) => readonly import('@kuraa-writer/host-kit').Contribution[]) | undefined;
   /** Your settings changed (0205): the features' parts for you told, each of its own (0417 §4), once they are joined. */
   yourSettingsChanged: (() => void) | undefined;
 
@@ -602,7 +614,7 @@ export class Host {
     // host, as rendering is.
     this.coreServices.set(RENDERED_SERVICE, () => renderedService(this));
     // A document type by its id (0426 H6), for a part that reads or writes text in it without importing its format.
-    this.coreServices.set(FORMATS_SERVICE, () => formatsService(this));
+    this.coreServices.set(DOCUMENT_TYPES_SERVICE, () => formatsService(this));
     await this.features.refresh();
     const run = this.options.run;
     // What runs code (0427 §6): what the features on for the device contribute to the core's points for it.
@@ -1277,6 +1289,22 @@ export class Host {
       await this.startPeers(this.peerOptions);
     }
     this.log('started afresh: this copy is a workspace of its own now, with you its owner (0138)');
+  }
+
+  /**
+   * Start syncing again, as this device signs now (0433: signed in again on a device removed, with a new signing key):
+   * a copy that took itself out starts again, says its new key and its person's vouch in its hello, and the others
+   * take it back where it was out only for its old key. Nothing where this copy does not sync.
+   */
+  async comeBack(): Promise<void> {
+    const peers = this.peers;
+    if (!peers) return;
+    this.peers = null;
+    try {
+      await peers.close();
+    } finally {
+      await this.startPeers(this.peerOptions);
+    }
   }
 
   /** The workspace's devices, syncing, for making an invitation from the app; refused unless the operator allows it. */

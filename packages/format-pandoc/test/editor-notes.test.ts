@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
-import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
+import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import { arrangeNotes, createPandocEditor, pandocKeys } from '../src/editor/index.js';
 import { noteLabel, noteText } from '../src/editor/notes.js';

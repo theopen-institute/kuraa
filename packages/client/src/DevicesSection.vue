@@ -20,7 +20,8 @@ import HelpTip from './HelpTip.vue';
 import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, NO_CONTACT_MS, others, releaseOf, serverHolds, type Info, type Member, type Who } from './peopleView.js';
 
 const props = defineProps<{ api: HostApi }>();
-const emit = defineEmits<{ invite: []; open: [who: Who] }>();
+/** `you`: Settings › You, to sign in again on a device removed from another of yours (0433). */
+const emit = defineEmits<{ invite: []; open: [who: Who]; you: [] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
 const { info, load } = usePeers(() => props.api);
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
@@ -83,7 +84,11 @@ const noContact = (i: Info) =>
   </section>
   <section v-if="info?.enabled" class="menu-section" data-testid="devices">
     <h3>{{ S.people.title }}</h3>
-    <p v-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
+    <template v-if="info.removed && info.mayComeBack">
+      <p class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removedComeBack }}</p>
+      <div class="menu-actions"><button type="button" class="primary" data-testid="come-back" @click="emit('you')">{{ S.devices.comeBack }}</button></div>
+    </template>
+    <p v-else-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
     <template v-if="info.removed && info.mayStartAfresh">
       <p class="menu-facts" data-testid="afresh-about">{{ S.devices.startAfreshAbout }}</p>
       <div class="menu-actions"><button type="button" :disabled="busy" data-testid="start-afresh" @click="startAfresh">{{ S.devices.startAfresh }}</button></div>

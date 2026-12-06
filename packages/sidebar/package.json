@@ -22,8 +22,8 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "vue": "^3.5.45"
   }
 }

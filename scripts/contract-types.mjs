@@ -17,7 +17,7 @@ import { dts } from 'rollup-plugin-dts';
 import { kits } from './shared-table.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-// The kits and their modules, from the table of what is shared (packages/feature-kit/shared-modules.json, 0403): the
+// The kits and their modules, from the table of what is shared (packages/host/shared-modules.json, 0403, 0434): the
 // contracts, the type of lines (text-type, 0245) and the look (feature-ui, its Vue components' declarations written
 // by vue-tsc). And the test kit (step 11), not shared: its own API alone (the host it carries is built in).
 const TABLE = kits();

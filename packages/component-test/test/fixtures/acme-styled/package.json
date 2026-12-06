@@ -16,7 +16,7 @@
     }
   },
   "peerDependencies": {
-    "@kuraa-writer/feature-kit": "^5.0.0",
+    "@kuraa-writer/page-kit": ">=1.0.0",
     "vue": "^3.5.45"
   }
 }

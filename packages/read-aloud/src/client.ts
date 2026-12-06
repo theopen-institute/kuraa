@@ -6,7 +6,7 @@
 // Sealed (0426): it imports only the page's kit, the editor's contract and ProseMirror, and its own files; its look is
 // its own (`styles`, from styles.css, every class it draws starting "read-aloud-").
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type DocumentHeader } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type DocumentHeader } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import Player from './Player.vue';

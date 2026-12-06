@@ -11,7 +11,7 @@ import { extensionPoint, type Json } from '@kuraa-writer/feature-kit';
 import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import type { EditorDocument, MarginItem, ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
 import type { About, Item } from './format.js';
 

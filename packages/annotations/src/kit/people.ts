@@ -2,7 +2,7 @@
 // as by whose own file it is in, by the name the workspace knows them by, asked of the core (one per feature context,
 // as the codebook is) and kept; asked again where someone is not known (one just joined, another workspace opened), at
 // most every so often.
-import type { Json, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { Json, PageContext } from '@kuraa-writer/page-kit';
 import { authorOf, type Item } from '../format.js';
 import { S } from './strings.js';
 

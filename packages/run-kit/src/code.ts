@@ -4,7 +4,7 @@
 // raises all four.
 import type { Readable, Writable } from 'node:stream';
 import { commentMarks, drawingText, type PackageResult, type SentComment } from '@kuraa-writer/kernel';
-import type { Download } from '@kuraa-writer/feature-kit';
+import type { Download } from '@kuraa-writer/host-kit';
 
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 export type ChunkOutput =

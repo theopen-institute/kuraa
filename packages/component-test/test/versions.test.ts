@@ -103,18 +103,18 @@ describe('what its built halves import', () => {
 
   it('takes what is shared, its own files and dependencies, and Node’s modules', () => {
     const dir = built({
-      'dist/host.js': "import { defineHost } from '@kuraa-writer/feature-kit/host';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
+      'dist/host.js': "import { defineHost } from '@kuraa-writer/host-kit';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
       'dist/chunk.js': "import { EditorState } from 'prosemirror-state';\n",
-      'dist/client.js': "import { ref } from 'vue';\nimport { definePage } from '@kuraa-writer/feature-kit/client';\n",
+      'dist/client.js': "import { ref } from 'vue';\nimport { definePage } from '@kuraa-writer/page-kit';\n",
     });
-    const pkg = { dependencies: { 'left-pad': '1.0.0' }, peerDependencies: { '@kuraa-writer/feature-kit': '^5.0.0', 'prosemirror-state': '^1.4.0', vue: '^3.5.0' } };
+    const pkg = { dependencies: { 'left-pad': '1.0.0' }, peerDependencies: { '@kuraa-writer/host-kit': '>=1.0.0', '@kuraa-writer/page-kit': '>=1.0.0', 'prosemirror-state': '^1.4.0', vue: '^3.5.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['node', 'bare'] }, pkg)).toEqual([]);
   });
 
   it('says what a page would not have, what Bare would not give, and peers missing or of other versions', () => {
     const dir = built({
       'dist/host.js': "import vm from 'node:vm';\nimport { x } from 'prosemirror-state/dist/x.js';\nimport y from 'not-mine';\n",
-      'dist/client.js': "import lodash from 'lodash';\nimport { defineHost } from '@kuraa-writer/feature-kit/host';\nconst later = () => import('prosemirror-model');\n",
+      'dist/client.js': "import lodash from 'lodash';\nimport { defineHost } from '@kuraa-writer/host-kit';\nconst later = () => import('prosemirror-model');\n",
     });
     const pkg = { peerDependencies: { 'prosemirror-model': '^2.0.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['bare'] }, pkg)).toEqual([
@@ -122,7 +122,7 @@ describe('what its built halves import', () => {
       expect.stringMatching(/imports prosemirror-state\/dist\/x\.js, which the host does not share, though it shares prosemirror-state's prosemirror-state/),
       expect.stringMatching(/imports not-mine, neither shared nor among its "dependencies"/),
       expect.stringMatching(/page half \(dist\/client\.js\) imports lodash, which the page does not share: bundle it/),
-      expect.stringMatching(/imports @kuraa-writer\/feature-kit\/host, which the host shares but the page does not/),
+      expect.stringMatching(/imports @kuraa-writer\/host-kit, which the host shares but the page does not/),
       expect.stringMatching(/its "peerDependencies" name prosemirror-model "\^2\.0\.0", and this Kuraa shares prosemirror-model \^1\./),
     ]);
   });
@@ -150,16 +150,22 @@ describe('the packages its points are declared in (0426, H3)', () => {
 
   it('asks for a point’s contract by its id, a published one’s package among the peers, and a kit’s by its points', async () => {
     expect((await check({})).sort()).toEqual([
-      'it names files.rows 1.0, but no "@kuraa-writer/files" in its peerDependencies',
-      'it names inspector.sections 1.0, but no "@kuraa-writer/inspector" in its peerDependencies',
-      'it names kuraa.page 5.0, but no "@kuraa-writer/feature-kit" in its peerDependencies ("^5.0.0")',
+      'it names files.rows 1.0, but no "@kuraa-writer/files" in its peerDependencies (">=" the major it is built with)',
+      'it names inspector.sections 1.0, but no "@kuraa-writer/inspector" in its peerDependencies (">=" the major it is built with)',
+      'it names kuraa.page 5.0, but no "@kuraa-writer/page-kit" in its peerDependencies (">=" the major it is built with)',
       // The views of shown files' points, declared in the editor's contract: named once for both.
-      'it names shown.places 1.0, but no "@kuraa-writer/editor" in its peerDependencies',
+      'it names shown.places 1.0, but no "@kuraa-writer/editor" in its peerDependencies (">=" the major it is built with)',
     ]);
   });
 
   it('is content with those packages among its peers, and asks nothing for a point of a component from elsewhere', async () => {
-    expect(await check({ '@kuraa-writer/feature-kit': '^5.0.0', '@kuraa-writer/inspector': '^0.1.0', '@kuraa-writer/editor': '^1.0.0', '@kuraa-writer/files': '^0.1.0' })).toEqual([]);
+    expect(await check({ '@kuraa-writer/page-kit': '>=1.0.0', '@kuraa-writer/inspector': '^0.1.0', '@kuraa-writer/editor': '^1.0.0', '@kuraa-writer/files': '^0.1.0' })).toEqual([]);
+  });
+
+  it('says where a kit’s peer range has an upper bound, as its points and not its major say where it runs (0434 §3)', async () => {
+    expect(await check({ '@kuraa-writer/page-kit': '^1.0.0', '@kuraa-writer/inspector': '^0.1.0', '@kuraa-writer/editor': '^1.0.0', '@kuraa-writer/files': '^0.1.0' })).toEqual([
+      expect.stringMatching(/its peerDependencies' "@kuraa-writer\/page-kit": "\^1\.0\.0" has an upper bound.*say ">=1\.0\.0"/),
+    ]);
   });
 });
 

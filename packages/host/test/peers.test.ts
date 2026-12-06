@@ -19,7 +19,7 @@ import { searchFeature } from '@kuraa-writer/search';
 import { codeFeature, outputTimings } from '@kuraa-writer/code';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { commitSigner } from '../src/signing.js';
-import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
+import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
 import { ANOTHER_COPY_HERE, type PeerOptions } from '../src/peers/peers.js';
@@ -39,7 +39,7 @@ import type { JoinProgress } from '../src/peers/join.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ThreadedRepository } from '../src/repositoryThreaded.js';
 import { libgit } from '@kuraa-writer/git-native';
-import type { HostFeature } from '@kuraa-writer/feature-kit/host';
+import type { HostFeature } from '@kuraa-writer/host-kit';
 import { marksFeature, readMarks } from '@kuraa-writer/feature-example';
 import { withBackups } from './backupStore.js';
 import { GitProgram } from '../src/gitProgram.js';
@@ -1094,6 +1094,66 @@ describe('equal members, and forks', () => {
     await laptop.host.peers!.removeDevice(deskKey);
     await until(async () => (await a.host.peers!.node.identity.removed()).includes(deskKey), 20_000, 'Ada’s device took the removal');
     await until(async () => (await desk.host.peers!.status()).removed, 20_000, 'the desk knows');
+  });
+
+  describe('a device of yours removed, signing in again (0433)', () => {
+    /** Ada on two computers in one workspace: her laptop (the first) and her phone, each with a signing key of its own. */
+    async function adaTwice() {
+      const home = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+      dirs.push(home);
+      const ada = await createPerson('Ada', join(home, 'ada', 'person.json'));
+      const dirA = repo();
+      const a = await start(dirA, { person: ada });
+      const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+      dirs.push(parent);
+      const dirB = join(parent, 'notes');
+      await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: ada });
+      const b = await start(dirB, { person: ada });
+      const phone = b.host.peers!.node.myKey;
+      await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online), 20_000, 'the phone online on the laptop');
+      // Removed on the laptop, as Account's Remove… does: the phone's key revoked by Ada's identity (in tests the
+      // identity is given, so Peers.revokeOwn, which reads it from its file, is done here by hand).
+      const old = signingKeyFor(dirB).publicKey.toString('hex');
+      const node = a.host.peers!.node;
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey).toString('hex'), await node.branchTips());
+      await node.membersChanged();
+      await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
+      return { ada, a, b, dirA, dirB, phone, old };
+    }
+
+    /** The phone signed in again: a new signing key, and its copy started again (as Host.comeBack does). */
+    async function signInAgain(b: RunningHost, dirB: string, ada: Person): Promise<RunningHost> {
+      signingKeys.set(dirB, crypto.keyPair());
+      await b.close();
+      hosts.splice(hosts.indexOf(b), 1);
+      return start(dirB, { person: ada });
+    }
+
+    it('takes it back once it signs with a new key, and what it changes reaches the others', async () => {
+      const { ada, a, b, dirA, dirB, phone, old } = await adaTwice();
+      expect(await b.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true, mayStartAfresh: false });
+      expect((await a.host.peers!.status()).devices.some((d) => d.key === phone)).toBe(false);
+      const again = await signInAgain(b, dirB, ada);
+      expect(signingKeyFor(dirB).publicKey.toString('hex')).not.toBe(old);
+      expect((await again.host.peers!.status()).removed).toBe(false);
+      await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online), 30_000, 'the laptop takes the phone back');
+      expect(await a.host.peers!.node.identity.removed()).not.toContain(phone);
+      // Its old key stays revoked on the laptop.
+      expect((await a.host.peers!.node.identity.cutKeys()).has(old)).toBe(true);
+      expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'back.md', content: '# Back\n' }) })).status).toBe(201);
+      await until(() => existsSync(join(dirA, 'back.md')), 30_000, 'the phone’s new document on the laptop');
+    });
+
+    it('never takes it back that way once its workspace has a new secret (It may be in someone else’s hands)', async () => {
+      const { ada, a, b, dirB, phone, old } = await adaTwice();
+      expect(await a.host.peers!.secretAnewFor(old)).toBe(true);
+      const again = await signInAgain(b, dirB, ada);
+      // It starts, signing with a new key, and looks for the laptop by the secret it knew: the laptop turns it away.
+      expect((await again.host.peers!.status()).removed).toBe(false);
+      await new Promise((r) => setTimeout(r, 8000 * SLOW));
+      expect((await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online)).toBe(false);
+      expect(await a.host.peers!.node.identity.removed()).toContain(phone);
+    });
   });
 
   it('never let one copy on a computer block the other; a copy blocked so starts afresh, a workspace of its own (0138)', async () => {

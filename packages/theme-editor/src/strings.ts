@@ -1,6 +1,6 @@
 // The theme editor's words (0212), in English: the language chosen in Settings › You where a pack gives them (0269).
-import { message, messages, type Template } from '@kuraa-writer/feature-kit/language';
-import type { FaceKind, ThemeColour, ThemeFont, ThemeSize } from '@kuraa-writer/feature-kit/theme';
+import { message, messages, type Template } from '@kuraa-writer/language-kit';
+import type { FaceKind, ThemeColour, ThemeFont, ThemeSize } from '@kuraa-writer/theme-kit';
 
 export const S = messages('theme-editor', {
   label: 'Theme editor',

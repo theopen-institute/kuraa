@@ -11,7 +11,7 @@
 // are headings) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { PageContext, RenderInfo, RenderState, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, RenderInfo, RenderState, SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { BookContent, CompileRequest } from './compiling.js';
 import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
 import { CONTENTS, FILES, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';

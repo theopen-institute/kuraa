@@ -1366,6 +1366,13 @@ interface FormatsService {
      */
     format(type: string): FormatPage | null;
     /**
+     * How a type's text looks as text (its page half's `source`, given the page's context, so that a format may draw it
+     * by another's service: R Markdown's by format-pandoc's `format-pandoc.page`, 0426 step 6); null where it gives none,
+     * or the page has no format of that id.
+     * @since kuraa.formats 1.1
+     */
+    source(type: string): unknown;
+    /**
      * A document type the page has, by its id (`pandoc-markdown`): its schema, parse and serialize, for text that is no
      * workspace file (0177: `editor.embed`'s `text`); null where the page has none of that id. A file's is
      * `ctx.files.typeOf(path)`.

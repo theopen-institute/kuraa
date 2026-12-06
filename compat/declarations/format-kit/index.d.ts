@@ -831,8 +831,20 @@ interface OpenDocumentHeader {
     /** The block's text written whole (null takes the header away). */
     write(text: string | null): void;
 }
-/** What a header form is given (`Format.headerForm`). */
-interface HeaderFormContext {
+/**
+ * What the page gives a format's page half's members as they are used (`headerForm`'s context, `source`'s), as it gives
+ * an editor module its `EditorContext`. @since 4.0 (0426 step 6, no release carrying 4.0)
+ */
+interface FormatPageContext {
+    /**
+     * A service by name, as a feature's part asks one: another format's page half's (`FormatPage.services`, under that
+     * format's component's id: format-pandoc's `format-pandoc.page`), one the format's manifest names in `uses`; null
+     * where no format here offers it. Asked each time it is wanted.
+     */
+    service<T = unknown>(name: string): T | null;
+}
+/** What a header form is given (`Format.headerForm`): the page's context, and the open document's header. */
+interface HeaderFormContext extends FormatPageContext {
     /** The document's path in the workspace. */
     path: string;
     /**
@@ -1047,9 +1059,19 @@ interface FormatPage {
      * How its text looks as text, in the Source view or any code view of it (and a past version's source): its language
      * and look, as CodeMirror 6 extensions (an `Extension`), made with the page's CodeMirror, which the page shares with
      * components as it shares ProseMirror (`@codemirror/state`, `view`, `language`; `@lezer/common`, `lr`, `highlight`).
-     * Tokens are coloured by the client's highlighter, as everywhere. Without it, the source is plain text.
+     * Tokens are coloured by the client's highlighter, as everywhere. Without it, the source is plain text. Given the
+     * page's context (`ctx.service`).
      */
-    source?(): unknown;
+    source?(ctx: FormatPageContext): unknown;
+    /**
+     * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which draws R
+     * Markdown's header form and gives its Source view's look), each by a name under its component's id that its manifest
+     * provides, its type published from its contract. Another format has one with its context's `service(name)`, naming
+     * it in its manifest's `uses`. @since 4.0 (no release carrying 4.0)
+     */
+    services?: {
+        readonly [name: string]: object;
+    };
     /**
      * Its look (0428 §5, 0426 H5): one stylesheet for everything it draws, its editor module's node views, its plugins'
      * decorations, its schema's `toDOM` and its shown view alike, put on the page while the format is in use and taken
@@ -1079,4 +1101,4 @@ declare function defineFormat<F extends Format>(format: F): F;
 declare function isFormat(v: unknown): v is Format;
 
 export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, ICON_FIELD, IMAGE_MIME, MAX_IMAGE_BYTES, ORIGINAL, POINTS, SERVED, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, diff3, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, hunksBy, iconValue, isBlockRenderer, isFormat, matches, matchesBy, mergeWords, relativeTarget, sourceMapOf, untitledName, versionParts, wordTokens, workspacePath };
-export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockRenderOptions, BlockRenderer, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileIcon, FilePlaces, FileSelection, Format, FormatPage, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, MergeResult, MergeSide, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };
+export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockRenderOptions, BlockRenderer, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileIcon, FilePlaces, FileSelection, Format, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, MergeResult, MergeSide, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };

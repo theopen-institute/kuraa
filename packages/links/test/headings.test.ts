@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { anchorNow, headingsOf, pandocIdentifier, reworded } from '../src/headings.js';
 
-const of = (text: string) => headingsOf(md.parse(text).doc, text);
+const of = (text: string) => headingsOf(md.parse(text).doc, text, md);
 
 describe('headings a link may go to', () => {
   it('are named as pandoc names them', () => {

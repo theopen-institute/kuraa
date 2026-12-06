@@ -51,7 +51,7 @@ export const wordsClient = definePage('words', (ctx) => {
           if (!view) return null;
           // Asked again, for the next time the menu opens.
           void load(ctx);
-          return { text: S.footer(liveWords(view.state.doc), yours(ctx, day()).net), testid: 'words-footer', title: S.footerTitle, run: () => ctx.window.open(SURFACE) };
+          return { text: S.footer(liveWords(view.state.doc, document.type), yours(ctx, day()).net), testid: 'words-footer', title: S.footerTitle, run: () => ctx.window.open(SURFACE) };
         },
       }),
     ],

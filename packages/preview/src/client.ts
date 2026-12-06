@@ -37,7 +37,7 @@ export const previewPage = definePage('preview', (ctx) => ({
           ctx.window.open(SURFACE);
         },
       }],
-      documentMenu: (document) => (document.type.editor?.layout ? [] : [{ command: 'export', testid: 'menu-export' }]),
+      documentMenu: (document) => (document.type.lines ? [] : [{ command: 'export', testid: 'menu-export' }]),
     }),
   ],
 }));

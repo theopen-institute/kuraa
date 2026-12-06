@@ -111,9 +111,6 @@ const key = new PluginKey('kuraa-annotations');
 // The band under the title (0082, revision): each type's action, shown while the title is pointed at, then each type's
 // section, in their order.
 
-/** The header block a document's format draws as its title (the Pandoc format's front matter), first in the document. */
-const HEADER_NODE = 'front_matter';
-
 interface TopBand {
   element: HTMLElement;
   actions: HTMLElement;
@@ -246,7 +243,8 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
           const view = store.view;
           if (safely('draw what is on the document', false, () => drawTop(store, parts, view, state.doc))) {
             const first = state.doc.firstChild;
-            const at = first?.type.name === HEADER_NODE ? first.nodeSize : 0;
+            // After the header block its format draws as its title (0428 §2: its type's `header.block`), first in it.
+            const at = first && ctx.type.header?.block?.is(first) ? first.nodeSize : 0;
             decos.push(Decoration.widget(at, () => store.top!.element, { side: at ? -1 : 1, key: 'document-top', ignoreSelection: true, stopEvent: () => true }));
           }
         }

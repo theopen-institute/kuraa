@@ -16,7 +16,7 @@ import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
 import { fieldsFor, type SetItem } from './values.js';
-import { readerStart, shorten } from './reading.js';
+import { readerStart, readsStart, shorten } from './reading.js';
 import { ADD_ITEM, SAVE_SET, SET, SETS, UNSET } from './routes.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
@@ -53,7 +53,7 @@ export async function itemsOf(ctx: WorkspaceContext, folder: string): Promise<Se
       title: typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : null,
       // As JSON has them (a date YAML read as one, as its text).
       fields: JSON.parse(JSON.stringify(fields)) as SetItem['fields'],
-      body: type.markdown ? readerStart(type, text, BODY_CHARS) : shorten(type.prose?.(text) ?? '', BODY_CHARS),
+      body: readsStart(type) ? readerStart(type, text, BODY_CHARS) : shorten(type.prose?.(text) ?? '', BODY_CHARS),
     });
   }
   return items;

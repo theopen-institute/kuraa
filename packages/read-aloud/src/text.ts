@@ -5,8 +5,14 @@
 // block, text is said as it stands (inline code too: it is part of the sentence); an image by its description; a
 // line break as a space. Maths, citations, footnote marks, notes, raw text and links to documents are left out for
 // now: what each should say is the reader's to decide later, and saying their source would be worse than nothing.
+// Code, the header, images and line breaks are as the document's type reads its nodes (0428 §3: `semantics.code`,
+// `image`, `lineBreak`; §2: `header.block`), so another format's documents are read as its nodes say.
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Mapping } from 'prosemirror-transform';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
+
+/** What reading reads of a document's type: what its nodes mean, its header's block, and whether it is lines. */
+export type SpokenType = Pick<DocumentType, 'semantics' | 'header' | 'lines'>;
 
 /**
  * A stretch of the speech text and where it came from: speech [s, s + n) from the document's [from, to). Copied
@@ -32,8 +38,9 @@ export interface Span {
   to: number;
 }
 
-/** The document's prose as words to say. Each block ends in a line break, which voices take as a pause. */
-export function speechText(doc: PMNode): SpeechText {
+/** The document's prose as words to say, as its `type` reads it. Each block ends in a line break, which voices take as a pause. */
+export function speechText(doc: PMNode, type: SpokenType | undefined): SpeechText {
+  const meaning = type?.semantics;
   let text = '';
   const runs: Run[] = [];
   const add = (said: string, from: number, to: number) => {
@@ -42,21 +49,21 @@ export function speechText(doc: PMNode): SpeechText {
     text += said;
   };
   doc.descendants((node, pos) => {
-    // Code blocks, the header (its YAML), raw blocks and display maths: not prose.
-    if (node.type.spec.code) return false;
+    // Code blocks, the header (its YAML), raw blocks and display maths, a file's lines: not prose.
+    if (meaning?.code?.(node) || type?.header?.block?.is(node) || (type?.lines && node.type.name === type.lines.line)) return false;
     if (!node.isTextblock) return true;
     const start = text.length;
     node.forEach((child, offset) => {
       const at = pos + 1 + offset;
       if (child.isText) add(child.text ?? '', at, at + child.nodeSize);
-      else if (child.type.name === 'image') {
-        const alt = String(child.attrs.alt ?? '').trim();
+      else if (meaning?.image?.(child)) {
+        const alt = meaning.image(child)!.alt.trim();
         if (alt) {
           if (text.length > start && !/\s$/.test(text)) text += ' ';
           add(alt, at, at + child.nodeSize);
           text += ' ';
         }
-      } else if (child.type.name === 'hard_break' || child.isLeaf) {
+      } else if (meaning?.lineBreak?.(child) || child.isLeaf) {
         // A line break, or something left out: words on either side stay apart.
         if (text.length > start && !/\s$/.test(text)) text += ' ';
       }

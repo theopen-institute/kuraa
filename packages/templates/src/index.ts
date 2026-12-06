@@ -74,9 +74,9 @@ export async function templatesIn(ctx: WorkspaceContext, folders: readonly strin
   const byFolder = new Map<string, { name: string; path: string; title: string }[]>();
   for (const p of paths) {
     if (inTemplates(p, folders) === null || ctx.belongsTo(p) !== null || nameOf(p).startsWith('.')) continue;
-    const type = ctx.typeOf(p);
-    if (!type?.title) continue;
-    const title = type.title.read((await textNow(ctx, p)) ?? '') ?? nameOf(p);
+    const titled = ctx.typeOf(p)?.header?.title;
+    if (!titled) continue;
+    const title = titled.read((await textNow(ctx, p)) ?? '') ?? nameOf(p);
     byFolder.set(folderOf(p), [...(byFolder.get(folderOf(p)) ?? []), { name: nameOf(p), path: p, title }]);
   }
   const out: Template[] = [];
@@ -167,15 +167,15 @@ export const templatesFeature = defineHost({
     /** A document copied into a templates folder (the first; one named Templates made where there is none): its path and folder. */
     async function save(from: string, by: Person | null): Promise<{ path: string; folder: string; title: string }> {
       const paths = await ctx.list();
-      const type = ctx.typeOf(from);
-      if (bad(from) || !paths.includes(from) || !type?.title) throw routeError('bad-request', 'path: a document of the workspace');
+      const titled = ctx.typeOf(from)?.header?.title;
+      if (bad(from) || !paths.includes(from) || !titled) throw routeError('bad-request', 'path: a document of the workspace');
       const files = await templatesFiles(ctx, paths);
       const folders = await templatesFolders(ctx, paths);
       if (inTemplates(from, folders) !== null) throw routeError('conflict', S.notTemplate(from));
       const text = await textNow(ctx, from);
       if (text === null) throw routeError('not-found', `No ${from} here`);
       const folder = folders[0] ?? S.defaultFolder;
-      const title = type.title.read(text) ?? nameOf(from);
+      const title = titled.read(text) ?? nameOf(from);
       const path = pathForTitle(title, extensionOf(from), `${folder}/`, paths);
       // No templates folder yet: the folder it goes into made one, in the same commit (or, where that folder has a file
       // already, naming a template for its new documents, that file written to say so too).

@@ -76,8 +76,9 @@ export function inTemplates(path: string, folders: readonly string[]): string | 
  * synopsis) are the template's: what the template is for. An id the template
  * carries (0182) is given the copy afresh by Links, as a copy's is.
  */
-export function fromTemplate(type: Pick<DocumentType, 'title'>, template: string, newTitle: string): string {
-  return type.title ? type.title.write(template, newTitle) : template;
+export function fromTemplate(type: Pick<DocumentType, 'header'>, template: string, newTitle: string): string {
+  const titled = type.header?.title;
+  return titled ? titled.write(template, newTitle) : template;
 }
 
 /**

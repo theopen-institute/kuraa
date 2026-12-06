@@ -23,7 +23,7 @@ function toggle(ctx: PageContext): void {
 }
 
 /** The count at the page's foot: its words, and of its target (target-words in its header) how far. */
-function mountCount(el: HTMLElement, doc: SurfaceDocument): () => void {
+function mountCount(el: HTMLElement, doc: SurfaceDocument, typeOf: PageContext['files']['typeOf']): () => void {
   el.classList.add('composition-count');
   el.dataset.testid = 'composition-count';
   const draw = () => {
@@ -32,7 +32,9 @@ function mountCount(el: HTMLElement, doc: SurfaceDocument): () => void {
       el.textContent = '';
       return;
     }
-    const words = liveWords(view.state.doc);
+    const path = doc.path();
+    // Its code and header as its type says (0428 §3).
+    const words = liveWords(view.state.doc, path ? typeOf(path) : undefined);
     const target = targetOf(doc.header()?.get('target-words'));
     el.textContent = S.count(words, target);
   };
@@ -93,7 +95,7 @@ export const compositionPage = definePage('composition', (ctx) => {
         label: S.countLabel,
         place: { region: 'foot' },
         about: 'document',
-        mount: (element, surface) => mountCount(element, surface.document!),
+        mount: (element, surface) => mountCount(element, surface.document!, (path) => ctx.files.typeOf(path)),
       }),
       contribute(SHELL_SETTINGS, { place: 'you', label: S.label, inline: true, mount: mountSettings }),
     ],

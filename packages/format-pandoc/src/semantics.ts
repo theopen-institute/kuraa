@@ -1,7 +1,7 @@
 // What a Pandoc document's nodes mean (0428 §3, format 3.4: `DocumentType.semantics`), for what reads documents of
 // any type without knowing Pandoc's node names: its headings, links, links to documents, images, footnotes, code and
-// line breaks, and the nodes made in its schema. Read from the same nodes the outline, the links and the hints read
-// today (`pandocOutline`, `pandocLinks`, `pandocNodeViews`); nothing reads them from here yet (0428 step 2).
+// line breaks, and the nodes made in its schema. Read from the same nodes as `pandocOutline`, `pandocLinks` and the
+// hints (`pandocNodeViews`), which no reader outside the format asks for meaning since 0428 step 2.
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { DocumentSemantics } from '@kuraa-writer/kernel';
 

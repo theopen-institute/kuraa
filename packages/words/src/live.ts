@@ -22,7 +22,8 @@ export function useLiveWords(page: PageContext, ctx: Counted) {
       words.value = null;
       return;
     }
-    const n = liveWords(view.state.doc);
+    // Its code and header as its type says (0428 §3).
+    const n = liveWords(view.state.doc, page.files.typeOf(path));
     words.value = n;
     askAgainSoon(page);
     const header = ctx.header();

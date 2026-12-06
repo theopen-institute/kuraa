@@ -8,6 +8,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { cleanImage, filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
+import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { present, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';
@@ -56,7 +57,7 @@ export class FileMaking {
       const space = this.host.peers ? await this.host.peers.spaceForNew(f.path) : null;
       bySpace.set(space, [...(bySpace.get(space) ?? []), f.path]);
     }
-    const by = o.by && o.by.email ? [o.by] : [];
+    const by = creditFor(o.by);
     await this.host.serial(async () => {
       await this.host.requireWritable();
       await this.host.makeFiles(ready, async (committed) => {

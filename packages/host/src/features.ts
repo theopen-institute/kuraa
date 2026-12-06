@@ -33,6 +33,7 @@ import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCU
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
+import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
@@ -845,7 +846,7 @@ export class HostFeatures {
       else delete raw[SLOTS_KEY];
       await this.port.writeAtomic(this.port.resolvePath(FEATURES_FILE), stable(raw));
       const label = feature === null ? 'Kuraa’s own' : this.loaded.get(feature)?.label ?? feature;
-      await this.port.commitPaths([FEATURES_FILE], `Choose ${label} for ${SLOT_WORDS[slot]}`, by && by.email ? [by] : []);
+      await this.port.commitPaths([FEATURES_FILE], `Choose ${label} for ${SLOT_WORDS[slot]}`, creditFor(by));
     });
     await this.refresh();
     return this.slotChoices();
@@ -989,7 +990,7 @@ export class HostFeatures {
         paths.push(COMPANIONS_FILE);
       }
       const what = change.on === undefined ? `Change the settings of ${f.label}` : `${change.on ? 'Turn on' : 'Turn off'} ${f.label}`;
-      await this.port.commitPaths(paths, what, by && by.email ? [by] : []);
+      await this.port.commitPaths(paths, what, creditFor(by));
     });
     await this.refresh();
     // A feature turned on may write what its versions from before would misread (0208).
@@ -1452,7 +1453,7 @@ export class HostFeatures {
           const abs = this.port.resolvePath(path);
           const before = await readPlain(abs);
           if (before === text) return;
-          const by = o?.by && o.by.email ? [o.by] : [];
+          const by = creditFor(o?.by);
           const message = this.describe([{ path, before, after: text }])[0] ?? `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`;
           if (text === null) await this.removeOwn(path);
           else await this.port.writeAtomic(abs, text);
@@ -1471,7 +1472,7 @@ export class HostFeatures {
         await this.port.serial(async () => {
           await this.port.requireWritable();
           if (!(await this.port.setHeader(path, fields))) return;
-          const by = o?.by && o.by.email ? [o.by] : [];
+          const by = creditFor(o?.by);
           await this.port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
         });
       },

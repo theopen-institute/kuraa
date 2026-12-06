@@ -7,6 +7,7 @@ import { lift, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { Selection, type Command, type EditorState } from 'prosemirror-state';
 import { cellAt, insertTable } from './tables.js';
+import { ALIGN_ICONS, alignAt, colourAt, openAlignMenu, openColourMenu } from './looks.js';
 
 /** Whether a mark is on where the cursor is (what will be typed), or over all of what is selected. */
 function markOn(state: EditorState, type: MarkType): boolean {
@@ -99,6 +100,16 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
     m.link ? {
       id: 'link', label: 'Link', keys: 'Mod-k', run: keys['Mod-k']!, active: (s) => markOn(s, m.link!),
       glyph: icon('M6.5 9.5a3 3 0 0 0 4.24 0l2.5-2.5a3 3 0 0 0-4.24-4.24l-.75.75', 'M9.5 6.5a3 3 0 0 0-4.24 0l-2.5 2.5a3 3 0 0 0 4.24 4.24l.75-.75'),
+    } : null,
+    // Colour and alignment (0439): each a small menu at the selection, as a table's.
+    m.span ? {
+      id: 'colour', label: 'Colour', divided: true, run: openColourMenu,
+      active: (s) => colourAt(s, 'text') !== null || colourAt(s, 'background') !== null,
+      glyph: icon('M4.5 10.5 8 2.5l3.5 8', 'M5.8 7.5h4.4', 'M3 13.5h10'),
+    } : null,
+    n.fenced_div ? {
+      id: 'align', label: 'Alignment', run: openAlignMenu, active: (s) => alignAt(s) !== null,
+      glyph: icon(...ALIGN_ICONS.center),
     } : null,
     // A heading, a level smaller at each tap: 1, 2, 3, then a paragraph again.
     n.heading && n.paragraph ? {

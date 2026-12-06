@@ -341,6 +341,11 @@ test('a document added under filters takes what they set; a default stands as a 
   await note.press('Enter');
   await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('note: two litres\n');
   expect(readIn(`${folder}/water-the-plants.md`)).not.toContain('note');
+  // The default itself put in the field (as picking it from the list does): chosen, so written.
+  const plantsNote = page.getByTestId(`set-field:${folder}/water-the-plants.md:note`);
+  await plantsNote.fill('none');
+  await plantsNote.press('Enter');
+  await expect.poll(() => readIn(`${folder}/water-the-plants.md`)).toContain('note: none\n');
 
   // The title takes the room the other columns leave, each of them only as wide as it needs.
   const width = (id: string) => page.getByTestId(id).evaluate((e) => e.closest('[role="columnheader"]')!.getBoundingClientRect().width);

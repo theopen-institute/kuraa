@@ -2,12 +2,14 @@
 import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa-writer/theme-kit';
 
 /** The page's colours as people think of them, each in one group. A test keeps every colour in exactly one. */
-export const GROUPS: { id: 'page' | 'text' | 'accent' | 'warnings' | 'code'; colours: ThemeColour[] }[] = [
+export const GROUPS: { id: 'page' | 'text' | 'accent' | 'warnings' | 'code' | 'marked'; colours: ThemeColour[] }[] = [
   { id: 'page', colours: ['bg', 'panel', 'surface', 'border', 'selected'] },
   { id: 'text', colours: ['text', 'muted'] },
   { id: 'accent', colours: ['accent', 'accent-soft'] },
   { id: 'warnings', colours: ['warn', 'warn-soft'] },
   { id: 'code', colours: ['code-bg', ...THEME_COLOURS.filter((c) => c.startsWith('tok-'))] },
+  // A document's text colours and backgrounds (0439): `[words]{.red}`, `{.red-background}`.
+  { id: 'marked', colours: THEME_COLOURS.filter((c) => c.startsWith('text-') || c.startsWith('bg-')) },
 ];
 
 /** A theme being made: every part present, empty where the theme says nothing (Kuraa's own shown there). */

@@ -33,7 +33,7 @@ let loaded: { module: Libgit | null; error: string | null } | undefined;
 
 /** libgit2, loaded once; null where it is not here or does not load (`libgitError` says why). */
 export function libgit(): Libgit | null {
-  // Under Bare, this package's own addon (prebuilds/<platform>-<arch>/kuraa__git-native: the build puts it there), asked
+  // Under Bare, this package's own addon (prebuilds/<platform>-<arch>/kuraa-writer__git-native: the build puts it there), asked
   // for by name, as Bare's packer finds addons: so a bundle carries it, and a sealed one (a worker's) may load it (0266).
   if (!loaded && isBare() && !process.env.KURAA_GIT_NATIVE) {
     try {

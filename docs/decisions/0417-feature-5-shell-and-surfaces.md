@@ -1,6 +1,6 @@
 # 0417 · Feature 5.0: the feature contract on the shell and its surfaces
 
-**Status: decided (2026-12-05), not yet built.** The owner, of its six questions and 0418's: *"Yes to all twelve."* Each step's merge says so here.
+**Status: decided (2026-12-05), built (2026-12-06); out with the next release, a whole-app update.** The owner, of its six questions and 0418's: *"Yes to all twelve."* Each step's merge says so here.
 Step 1a (a feature's name, description and on-by-default in its manifest; a feature with a page half alone known by
 its manifest; the 11 name-only host halves gone) merged (0896bd93). Step 1b (the core's seven one-implementor hooks
 as its own points, `COMPILE_FOLDER` … `FOLDER_TEXT` in feature-kit, contributed from a session's `contributes` or the
@@ -28,9 +28,13 @@ merged with this, and finishes step 4. Step 5a (§10: `scope`, Settings › This
 person's feature on `definePage`) merged (a0de1794). Step 5b (the slots' chooser, §7; `kuraa.sync-state` 1.0, §6; a
 settings schema on `defineHost`; a person part's `settings`) merged with this, and finishes step 5. Step 7's fakes
 (`@kuraa/component-test/fakes`, §12; used by the template's test, the feature example's and four of Kuraa's own)
-merged (aef5afe3). The credentials step (`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`, `network`
-and `hosts`; Header art's key moved)
-merged (a140cab8).
+merged (aef5afe3), after the template's page part on `definePage` (78e44490); the wiki's page for a component's
+author, *Making components*, merged (bc764f52); the manifest's JSON Schema, written by `pnpm schemas`, followed each
+step. That finishes step 7. The credentials step (`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`,
+`network` and `hosts`; Header art's key moved) merged (a140cab8). **Left after the build**: `@kuraa/editor` and
+`@kuraa/sidebar`'s contracts are not yet published or shared with pages from elsewhere (one from elsewhere makes its own
+token for their points, `extensionPoint('editor.plugins', 1)`), nor are the kits on npm; `network` is enforced for a
+feature's `ctx.fetch` only, a run component's declared until their own record (0418 §9).
 
 Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
 `shell.surfaces` 1.0 (merged before any release, so no minor), so:

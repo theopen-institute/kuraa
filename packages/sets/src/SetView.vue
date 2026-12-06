@@ -518,7 +518,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
       </div>
       <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" />
       <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" />
-      <SetColumns v-if="showColumns" :set="set" :items="items" @update="updateColumns" />
+      <SetColumns v-if="showColumns" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" />
 
       <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
         <div class="sets-row sets-rows-head" role="row" data-testid="set-head">

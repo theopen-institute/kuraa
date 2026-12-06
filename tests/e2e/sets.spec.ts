@@ -100,14 +100,23 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   // checked by Writer here. Kept by key alone; taken away again, gone from the set's file.
   // The box's change committed first (a moment after the last edit): until then, milk's history is its making's.
   await expect.poll(() => lastBy(`${folder}/milk.md`), { timeout: 15_000 }).toBe('Writer');
+  // The columns box (0437): Done's settings shown since it was added; back to the list, then to adding.
+  await page.getByTestId('set-columns-back').click();
+  await expect(page.getByTestId('set-column-open:done')).toBeFocused();
+  await page.getByTestId('set-column-add-open').click();
   await page.getByTestId('set-innate-add:file.modified').click();
   await page.getByTestId('set-innate-add:file.modified-by').click();
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: file.modified\n  - key: file.modified-by\n');
   await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified-by`)).toContainText('Writer');
   await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified`)).not.toBeEmpty();
   await expect(page.getByTestId('set-innate-add:file.modified')).toHaveCount(0);
+  // Each taken away from its settings, which a row of the list opens; the box back at the list after.
+  await page.getByTestId('set-columns-back').click();
+  await page.getByTestId('set-column-open:file.modified').click();
   await page.getByTestId('set-column-remove:file.modified').click();
+  await page.getByTestId('set-column-open:file.modified-by').click();
   await page.getByTestId('set-column-remove:file.modified-by').click();
+  await expect(page.getByTestId('set-column:file.modified-by')).toHaveCount(0);
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('file.modified');
   await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified-by`)).toHaveCount(0);
 
@@ -120,13 +129,23 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId('set-new')).toHaveValue('');
 
   // A column added from the fields the documents have: Due, a date, its values shown.
+  await page.getByTestId('set-column-add-open').click();
   await page.getByTestId('set-found:due').click();
   await expect(page.getByTestId(`set-field:${folder}/milk.md:due`)).toHaveValue('2026-12-02');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: due\n    name: Due\n    type: date\n');
 
-  // Done moved before the title (0144): the headings and every row in that order, kept in the set's file.
-  await page.getByTestId('set-column-up:done').click();
-  await expect.poll(() => page.locator('[data-testid="set-head"] [data-testid^="set-head:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice(9)).join(' '))).toBe('done title due');
+  // Done moved before the title (0144), by Alt+↑ on its row: the headings and every row in that order, kept in the
+  // set's file. Due dragged by its grip above Done (0437), and back below the title by the keyboard.
+  const heads = () => page.locator('[data-testid="set-head"] [data-testid^="set-head:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice(9)).join(' '));
+  await page.getByTestId('set-columns-back').click();
+  await page.getByTestId('set-column-open:done').press('Alt+ArrowUp');
+  await expect.poll(heads).toBe('done title due');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    titleAt: 1\n');
+  await page.getByTestId('set-column:due').dragTo(page.getByTestId('set-column:done'), { sourcePosition: { x: 6, y: 6 }, targetPosition: { x: 6, y: 2 } });
+  await expect.poll(heads).toBe('due done title');
+  await page.getByTestId('set-column-open:due').press('Alt+ArrowDown');
+  await page.getByTestId('set-column-open:due').press('Alt+ArrowDown');
+  await expect.poll(heads).toBe('done title due');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    titleAt: 1\n');
   // One grid: each column's cells start where its heading does, row after row.
   const lefts = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Math.round(e.closest('[role="columnheader"], [role="cell"]')!.getBoundingClientRect().left)));
@@ -172,6 +191,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
 
   // Due taken away: the column gone, every document's field as it was.
+  await page.getByTestId('set-column-open:due').click();
   await page.getByTestId('set-column-remove:due').click();
   await expect(page.getByTestId(`set-field:${folder}/milk.md:due`)).toHaveCount(0);
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('key: due');

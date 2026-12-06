@@ -15,9 +15,15 @@
 // render/ folder, or the cache). Not there, they are fetched when first needed
 // (0135, fetch.ts): a render answers with what it needs downloaded, which people
 // are offered, and rendered again once it is here.
+//
+// Sealed (0426): its host half imports only run-kit, which the host shares, feature-kit's /workspace (a quoted
+// passage found as the workspace finds it), its own dependencies and Node's own modules; what the host's render page
+// runs for it is its renderer's `page` (page-tools.ts, run.code 1.1, H7), so the host imports it no more.
+// packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it.
 import { defineRunComponent, type Renderer, type RendererDownload, type RenderFormat, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { convertToMarkdown, READERS } from './convert.js';
 import { fetched, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';
+import { pandocPage } from './page-tools.js';
 import { programsHere, programsThere } from './programs.js';
 import { latexAsked, renderMarkdown } from './render.js';
 import { pandocWasm, typstParts } from './where.js';
@@ -26,7 +32,7 @@ export { PANDOC_VERSION, TYPST_VERSION, cacheDir, pandocWasm, typstParts } from 
 export { fetchPandoc, fetchTypst, fetchTypstCompiler, fetchFonts, untar, sources } from './fetch.js';
 export { sealGlue } from './typst.js';
 export { pandocJob, typstJob, type TypstGlue } from './jobs.js';
-export { renderPagePrograms, renderPageTool, type RenderPageTool } from './page-tools.js';
+export { renderPagePrograms, renderPageTool } from './page-tools.js';
 export { headerOf, headerOptions } from './header.js';
 
 const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
@@ -119,6 +125,8 @@ export const pandocRenderer: Renderer = {
     return convertToMarkdown(ctx, req, programsHere(wasm, null));
   },
   downloads: pandocDownloads,
+  // What a host's render page runs for it, and the files it loads them from (0300, 0426 H7).
+  page: pandocPage,
 };
 
 export default defineRunComponent({

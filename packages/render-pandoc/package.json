@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "render-pandoc",
+    "label": "Pandoc",
     "host": "./src/index.ts",
     "runtimes": ["node", "bare"],
     "brings": {
@@ -18,8 +18,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./jobs": "./src/jobs.ts",
-    "./wire": "./src/wire.ts"
+    "./jobs": "./src/jobs.ts"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",

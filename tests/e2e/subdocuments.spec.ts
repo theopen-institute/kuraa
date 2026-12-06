@@ -37,7 +37,7 @@ test('a folder with text of its own is one row, its text’s title; New document
   await part.click();
   await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Part One');
   await expect(page.getByTestId('editor')).toContainText('It began at sea.');
-  await expect(page.locator(`[role="treeitem"][data-path="${folder}/part"]`)).toHaveClass(/\bselected\b/);
+  await expect(page.locator(`[role="treeitem"][data-path="${folder}/part"]`)).toHaveClass(/\bfiles-selected\b/);
 
   // New document inside: the scene becomes its folder's text, in its place, and a new document is begun in it.
   await page.getByTestId(`file:${folder}/scene.md`).click({ button: 'right' });

@@ -3,7 +3,7 @@
 // workspace's (@kuraa-writer/feature-kit/workspace, 0426 H2), as every view of
 // them has them; this module adds what only the tree's own view uses.
 import type { InjectionKey, Ref } from 'vue';
-import type { FileIcon } from '@kuraa-writer/kernel';
+import type { FileIcon } from '@kuraa-writer/feature-kit';
 import type { FileMark, NavigationFile, OpenIn } from '@kuraa-writer/feature-kit/client';
 import type { Folder as WorkspaceFolder } from '@kuraa-writer/feature-kit/workspace';
 

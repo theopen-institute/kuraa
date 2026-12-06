@@ -53,7 +53,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
   // Its list icon in place of the folder's (0149), and never opened in the tree: its documents are in its list.
   await expect(page.getByTestId(`fold:${folder}`)).toHaveCount(0);
-  await expect(page.getByTestId(`folder:${folder}`).locator('.tree-fold')).toHaveAttribute('data-testid', `mark:set:${folder}`);
+  await expect(page.getByTestId(`folder:${folder}`).locator('.files-tree-fold')).toHaveAttribute('data-testid', `mark:set:${folder}`);
   await expect(page.getByTestId(`file:${folder}/milk.md`)).toHaveCount(0);
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).not.toHaveAttribute('aria-expanded');
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');

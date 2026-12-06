@@ -1,0 +1,80 @@
+/* The file tree's look (0087; sealed, 0426 §3): every class starting "files-". */
+.files-tree-scroll { flex: 1; overflow: auto; min-height: 0; display: flex; flex-direction: column; }
+.files-tree-space { flex: 1 0 48px; }
+.files-tree, .files-tree ul { list-style: none; margin: 0; padding: 0; }
+.files-tree li { position: relative; }
+.files-tree-row {
+  display: flex; width: 100%; gap: var(--sp-6); text-align: left; border: 0; border-radius: 0;
+  padding: var(--sp-3) var(--sp-8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.files-tree [role='treeitem'] { outline: none; }
+.files-tree [role='treeitem']:focus-visible > .files-tree-row, .files-tree [role='treeitem']:focus-visible > .files-tree-dir-row { outline: 2px solid var(--accent); outline-offset: -2px; }
+.files-tree-file > .files-tree-row:hover, .files-tree-dir-row:hover { background: color-mix(in srgb, var(--selected) 60%, transparent); }
+.files-tree-icon { width: 12px; color: var(--muted); flex: none; }
+/* A document's own icon (0413): an emoji, as wide as an icon, in its own colours. */
+.files-tree-icon.doc-icon-text { width: 14px; margin-left: -1px; align-self: center; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: var(--emoji-font, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif); }
+.files-tree-file.files-selected .file-icon { color: var(--text); }
+.files-tree-folder { color: var(--muted); }
+.files-tree-file.files-selected > .files-tree-row { background: var(--selected); font-weight: 600; }
+/* A folder with text of its own (0147): its text open, marked as the open file is; untitled, as a file is. */
+.files-tree-dir.files-with-text.files-selected > .files-tree-dir-row { background: var(--selected); }
+.files-tree-dir.files-with-text.files-selected > .files-tree-dir-row .files-tree-folder { color: var(--text); font-weight: 600; }
+.files-tree-dir.files-with-text > .files-tree-dir-row .files-tree-folder { color: var(--text); }
+.files-tree-dir.files-with-text.files-untitled > .files-tree-dir-row .files-tree-name { color: var(--muted); font-style: italic; }
+/* Rows chosen together (0150): marked as the open file is, without its weight. */
+.files-tree-file.files-chosen > .files-tree-row, .files-tree-dir.files-chosen > .files-tree-dir-row { background: var(--selected); }
+.files-tree-file.files-chosen > .files-tree-row .files-tree-name, .files-tree-dir.files-chosen > .files-tree-dir-row .files-tree-name { color: var(--text); }
+/* A folder that is one thing (0149: a document set): drawn as a document is, by its mark's icon, never opened;
+   marked as the open file is while one of its documents is open. */
+.files-tree-dir.files-whole > .files-tree-dir-row .files-tree-folder { color: var(--text); }
+.files-tree-dir.files-whole.files-selected > .files-tree-dir-row { background: var(--selected); }
+.files-tree-dir.files-whole.files-selected > .files-tree-dir-row .files-tree-folder { font-weight: 600; }
+.files-tree-dir.files-whole .files-tree-fold:hover { background: none; }
+/* A document's row a component would take a drop onto (0146). */
+.files-tree-file.files-drop-onto > .files-tree-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+/* The folder shown in the main area (0096): marked as the open file is; its icon opens and closes it. */
+.files-tree-dir.files-shown > .files-tree-dir-row { background: var(--selected); }
+.files-tree-dir.files-shown > .files-tree-dir-row .files-tree-folder { color: var(--text); font-weight: 600; }
+.files-tree-fold { display: inline-flex; align-items: center; border-radius: var(--r-3); }
+.files-tree-fold:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.files-tree-file.files-untyped > .files-tree-row { color: var(--muted); }
+.files-tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A name typed in its row (0310): where the name was, as tall as the row. */
+.files-tree-naming {
+  flex: 1; min-width: 0; margin: -2px 0; padding: var(--sp-1) var(--sp-4); font: inherit; font-weight: normal; color: var(--text);
+  background: var(--bg); border: 1px solid var(--accent); border-radius: var(--r-2); outline: none; cursor: text;
+}
+.files-tree-file.files-untitled .files-tree-name { color: var(--muted); font-style: italic; }
+.files-tree-dir-row { position: relative; }
+.files-tree-dir.files-drop-target > .files-tree-dir-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.files-tree-dir.files-drop-target > ul { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.files-tree-scroll.files-drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
+.files-tree .files-dragging { opacity: 0.45; }
+/* Where a dragged row would land (0093): a line at the row's edge, from its indent. */
+.files-tree li.files-drop-before::before, .files-tree li.files-drop-after::after {
+  content: ''; position: absolute; left: var(--drop-indent, 8px); right: 4px; height: 2px; border-radius: var(--r-1);
+  background: var(--accent); pointer-events: none; z-index: 1;
+}
+.files-tree li.files-drop-before::before { top: -1px; }
+.files-tree li.files-drop-after::after { bottom: -1px; }
+/* Features' marks (0093): a small icon by the name; a file left out of something, faded. */
+.files-tree-mark { flex: none; display: inline-flex; align-items: center; color: var(--muted); }
+.files-tree-mark .file-icon { margin: 0; }
+.files-tree-mark-dot { width: 7px; height: 7px; border-radius: 50%; margin: 0 2px; }
+.files-tree-file.muted > .files-tree-row .files-tree-name, .files-tree-dir.muted > .files-tree-dir-row .files-tree-name { opacity: 0.5; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.files-tree [draggable='true'] { cursor: grab; }
+/* Only a folder's row has buttons; a file is renamed and deleted from its right-click menu, F2 and Delete (0119). */
+.files-tree-conflict { margin-left: 4px; color: var(--warn); font-size: var(--fs-11); cursor: pointer; text-decoration: underline dotted; }
+.files-tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }
+/* A file changed here and not synced (0373: larger than 50 MB, say): its tip says why. */
+.files-tree-not-synced { color: var(--warn); }
+/* A touch screen (0318): each row a finger's height, 44px; a folder's fold as wide as a finger, the row's height. */
+@media (pointer: coarse) {
+  .files-tree-row, .files-tree-dir-row { min-height: 44px; align-items: center; }
+  .files-tree-fold { align-self: stretch; justify-content: center; min-width: 32px; }
+}
+/* A touch screen (0347): the rows and the space below them keep no long press's callout, and select no words, as the
+   page's navigation does (the client's rule for its own frame, by role); a field typed in, its own. */
+@media (hover: none) {
+  .files-tree-file, .files-tree-dir-row, .files-tree-space { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}

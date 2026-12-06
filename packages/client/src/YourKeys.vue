@@ -6,8 +6,9 @@
 // - on a device removed from another of yours: that it was, and Sign in again (the words, your identity or your
 //   recovery key), which gives it a new key and brings its workspaces back;
 // - your devices, by name, this one first, each other with when it was last seen and Remove… (RemoveDeviceDialog: one
-//   act, asked, named; no key shown outside Keys); Add a device… (your identity copied or shown as words, 0171) and
-//   Approve a browser… (0170), each a subpanel with a way back, the rest of You hidden meanwhile (`sub`);
+//   act, asked, named; no key shown outside Keys); Add a device…, a subpanel with a way back, the rest of You hidden
+//   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
+//   0171), or a browser on a server (its sign-in approved here, 0170);
 // - Sign out of this device… (0402), where the device keeps people;
 // - folded: recovering your identity (what it costs said first), signing in here as you from another device (asked
 //   once more where it would replace an identity here), and the keys themselves.
@@ -62,12 +63,19 @@ onMounted(async () => {
   if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 });
 
-/** A subpanel of your keys, if one is open: Add a device…, Approve a browser…. */
-const sub = ref<'add' | 'server' | null>(null);
-const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : sub.value === 'server' ? S.account.approve.replace(/…$/, '') : ''));
+/** A subpanel of your keys, if one is open: Add a device…. */
+const sub = ref<'add' | null>(null);
+const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : ''));
+/** In Add a device…, where (0435): another computer or phone, the usual, or a browser on a server. */
+const addKind = ref<'device' | 'browser'>('device');
+watch(addKind, () => {
+  message.value = null;
+  words.value = false;
+});
 watch(sub, (open) => {
   message.value = null;
   words.value = false;
+  addKind.value = 'device';
   emit('sub', !!open);
 });
 
@@ -207,8 +215,20 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
     </div>
 
-    <!-- Add a device… (0171): your identity, for the other device to take. -->
-    <section v-if="sub === 'add' && person && me?.identity" class="settings-part" data-testid="subpanel-add">
+    <!-- Add a device… (0435): where first; then for a computer or phone your identity, for it to take (0171), or for a
+         browser a server's sign-in, approved here (0170). -->
+    <fieldset v-if="sub === 'add' && person" class="settings-part add-kind" data-testid="add-kind">
+      <legend class="menu-facts">{{ S.account.addKind }}</legend>
+      <label class="check">
+        <input v-model="addKind" type="radio" value="device" :disabled="!me?.identity" data-testid="add-kind-device">
+        <span>{{ S.account.addDevice }}<span class="menu-facts add-kind-about">{{ S.account.addDeviceAbout }}</span></span>
+      </label>
+      <label class="check">
+        <input v-model="addKind" type="radio" value="browser" data-testid="add-kind-browser">
+        <span>{{ S.account.addBrowser }}<span class="menu-facts add-kind-about">{{ S.account.addBrowserAbout }}</span></span>
+      </label>
+    </fieldset>
+    <section v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add">
       <p class="menu-facts">{{ S.person.toUseAnother }}</p>
       <div class="menu-actions">
         <button type="button" class="primary" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button>
@@ -216,8 +236,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </div>
       <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" />
     </section>
-    <!-- Approve a browser… (0170): a server's sign-in, approved here. -->
-    <section v-if="sub === 'server' && person" class="settings-part" data-testid="subpanel-server">
+    <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
       <SignInOnServer :person="person" />
     </section>
 
@@ -283,7 +302,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             </li>
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
-          <SubpanelLink :title="S.account.approve" testid="open-server-sign-in" @open="sub = 'server'" />
         </section>
       </template>
 
@@ -355,6 +373,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
 <style scoped>
 .account-head { margin-top: 0; }
+.add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.add-kind legend { padding: 0; margin-bottom: 4px; }
+.add-kind-about { display: block; margin: 2px 0 0; }
 .account-devices { list-style: none; margin: 8px 0 12px; padding: 0; }
 .account-devices li { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .account-devices li:last-child { border-bottom: none; }

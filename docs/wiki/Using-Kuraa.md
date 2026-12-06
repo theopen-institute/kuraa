@@ -89,7 +89,9 @@ follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-colu
 shows all of the picture with a box to drag by its edges and corners (Enter keeps it, Esc leaves it as it was, Reset
 shows all of it); the picture file is kept whole and the crop written beside its width (`crop="10% 0% 25% 5%"`: top,
 right, bottom, left), so it can be changed or taken away later, and every export shows it cropped (Word by its own
-crop, so it can be uncropped there too) ([decision 0448](../decisions/0448-images-cropped-the-picture-kept-whole.md)). The formatting bar's
+crop, so it can be uncropped there too) ([decision 0448](../decisions/0448-images-cropped-the-picture-kept-whole.md)).
+**Rotate** turns it a quarter clockwise each time (`rotate=90`), its crop turning with it, the picture file again kept
+as it is ([decision 0449](../decisions/0449-images-turned-a-quarter-at-a-time.md)). The formatting bar's
 **Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
 paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
 (`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light

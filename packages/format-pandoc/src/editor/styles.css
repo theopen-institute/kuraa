@@ -59,9 +59,12 @@
 .format-pandoc-image.format-pandoc-image-sized img { width: 100%; }
 .format-pandoc-image-frame { display: block; position: relative; line-height: 0; }
 .format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-frame { outline: 2px solid var(--accent); }
-/* Cropped: the frame as tall as what shows (its padding), the picture whole inside it, the rest hidden. */
-.format-pandoc-image-frame.format-pandoc-image-cropped { overflow: hidden; }
-.format-pandoc-image .format-pandoc-image-frame.format-pandoc-image-cropped img { position: absolute; max-width: none; }
+/* Cropped or turned (0448, 0449): the frame as tall as what shows (its padding), the picture as shown inside it (the
+   turn), the rest hidden; the picture itself turned about the turn's middle. */
+.format-pandoc-image-turn { display: block; }
+.format-pandoc-image-frame.format-pandoc-image-shaped { overflow: hidden; }
+.format-pandoc-image-shaped .format-pandoc-image-turn { position: absolute; }
+.format-pandoc-image .format-pandoc-image-frame.format-pandoc-image-shaped img { position: absolute; left: 50%; top: 50%; max-width: none; }
 /* Being cropped: all of it, what is cut dimmed around the crop's box, its edges and corners dragged. */
 .format-pandoc-image-cropping .format-pandoc-image-handle { display: none !important; }
 .format-pandoc-image-crop-shade { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }

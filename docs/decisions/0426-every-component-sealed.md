@@ -701,6 +701,79 @@ What did not fit:
 - **0428 step 2 switches readers in composition and words too** (their counts' `liveWords`, the kernel's): it is built
   apart, against these seals.
 
+## Step 5 (drags), as built
+
+The corkboard, files and sets, sealed on `ctx.drag` (H4): each a branch of its own (`worktree-seal-<component>`), made
+from `main` and merged alone, with this note after. The corkboard and files are §4's step 4; sets waited for step 5,
+for its band under the title (`editor.underTitle`), which 0423's steps 1–3 left in the editor's contract, shared, so it
+was sealed with them.
+Each lost its own Pragmatic drag and drop (its three `@atlaskit/pragmatic-drag-and-drop*` dependencies), and with it
+the last copies of Pragmatic outside the client. What each needed:
+
+- **corkboard**: its `<style>` became `styles.css`; `cork-…` became `corkboard-…`, the root `corkboard-view`, and
+  `dragging`, `drop-before`, `drop-after` and `num` prefixed (its test ids, `cork-…`, and its lists' element ids stay).
+  Each card or row is an item carrying the board's own data (a symbol per board, so the other view of the folder, in
+  another tab, takes none of it) and a sticky target whose hitbox is `horizontal` for cards and `vertical` for rows,
+  asked as the mode changes; the cards or rows together a target holding them, so a card keeps the drop while the
+  pointer is between two; `onDrag` fades the card dragged. Where a drop lands is the target's own `drop(dragged,
+  where)`, in place of a monitor reading the innermost target's edge. Its host half reads a document's details and
+  target by its type's header (`header.read`, through details' contract) and counts by its type (`proseWords`); it never
+  read a format's nodes. Its `files` dependency went, which nothing had imported since H2.
+- **files**: its `<style>` became `styles.css`; `tree-…` became `files-tree-…`, the root `files-tree`, and the rows'
+  states (`selected`, `chosen`, `with-text`, `untitled`, `whole`, `shown`, `untyped`, `drop-onto`, `drop-target`,
+  `dragging`, `drop-before`, `drop-after`) prefixed; `muted` stays the common class, whose colour the faded rows had.
+  The client's touch rule for its rows (`.tree-file`, `.tree-dir-row`, `.tree-space`) moved into its styles. The
+  files list (the core's dialog, `FilesList.vue`) drew `files-list…`, in the tree's prefix: it is the core's `file-list…`
+  now, and both its exceptions in `component-classes.test.ts` went. Its kernel dependency went too (`FileIcon`'s type
+  from feature-kit). Drags:
+  - each row an item carrying its file's drag (`file`, the folder's path as before, with no `/`), so the panes, the
+    editor's ⌥-drop and the sidebar's header take it as they took `{ kind: FILE_DRAG, path }`; and a
+    target with a `tree` hitbox, asked as the pointer moves (a folder's mode changes as it opens, a row's as it becomes
+    the last); a folder's open contents and the space below the rows targets with no hitbox (into that folder, the
+    top level);
+  - **the computer's files** are taken by every one of those targets (`outside`), into the folder it is (a folder's
+    row: itself; a file's: its folder). The tree had one external target, its scroller, and found the folder under the
+    pointer by `elementFromPoint` and the row's class; the innermost target taking the drag now says it;
+  - **where a drop lands is worked out again as the pointer moves within a row.** `over` is told as the hitbox's place
+    changes, but a document's middle (`make-child`, where no component takes the drop, `files.rows`) lands above or
+    below it by halves, which the hitbox does not tell apart: the tree keeps the target it was last told of and asks
+    again on `onDrag`'s `move`, with the pointer it gives (`dragged.y`);
+  - `scroll` on its list, which now scrolls for any drag of the page and the computer's files (it scrolled for its own
+    rows' alone); `onDrag` fades the row dragged and ends the drag (`end`), as its monitor did.
+  Specs that located it by class renamed (newfile, sets, touch, corkboard, subdocuments).
+- **sets**: its three `<style>` blocks (the list's, shared by its filters, sort and columns; the band under the title's;
+  the inspector section's) became one `styles.css`; `set-…` became `sets-…` (its test ids, `set-…`, stay), the root
+  `sets-view`, and its states prefixed, two of them renamed where a class already had the name: a finished row is
+  `sets-row-finished` (the count below is `sets-finished`), and the band unfolded `sets-page-open` (a row's ↗ is
+  `sets-open`). Its inspector section drew the inspector's `inspector-field`, `-quiet` and `-link`, which a sealed
+  component may not: its own `sets-section-field`, `-quiet` and `-link` now, with the inspector's rules, as words' are.
+  The client's touch rule for `.set-row` moved into its styles. Its kernel dependency went (`DocumentType` from
+  feature-kit), and its `files` one, which nothing imported. Each row is an item carrying the list's own data and its
+  file's drag (`file`), so the tree and the panes take a row dragged out of the set as before, and a sticky `vertical`
+  target taking only its own list's rows while no sort is chosen; the rows together a target; `onDrag` fades the row
+  dragged wherever it is taken. A document's start (the line under a row) is read by its type's meaning (`semantics`,
+  `header.body`, switched in 0428 step 2), never Pandoc's node names.
+
+What did not fit:
+
+- **A target is told where on it, not where the pointer is, as the pointer moves.** `over` is told again only when the
+  place its hitbox gives changes. That is enough for an edge, but not where a component divides a place further (the
+  tree's halves of a document's middle). The tree asks again on `onDrag`'s `move`, keeping the target it was last told
+  of; a target told of every move (or `over` given the pointer each time) would save that, if a second component needs it.
+- **The computer's files are told only to targets.** `onDrag` hears no drag from outside the page, so the tree's rows
+  take the computer's files as targets themselves, and the folder shown follows the innermost one, not the pointer
+  between rows, which no target holds (the folder's space between two rows is its contents', so it lands in it).
+
+Tests: for each, `sealed.test.ts -t <component>`, `component-classes.test.ts`, `vitest related` on its files, and the specs
+`pnpm e2e-for` names with the drag specs (corkboard, files-added, image-files, panes, newfile, sets), in Chromium and
+then WebKit; and touch.spec in the phone project once, on the three merged together on a branch thrown away after (its
+row dragged by a finger, :798, passes). A component's own code read its renamed classes too, and a first run caught
+sets' (its band's fields measured by `.set-page-field`, the ↑ from the new row's field by `.set-rows`):
+a seal's renames reach `querySelector`, `closest` and `classList` too. Failing apart from these seals: touch.spec:268
+(known on main); touch.spec:577 failed once with the three together (a folder's text in one text found two
+`.editor-mount`s, its preview's and the live one's, as the editor swapped them) and passed alone; sets.spec:41 failed
+once (who last changed a row, the shared host's name for the writer's) and passed alone, as it is known to.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

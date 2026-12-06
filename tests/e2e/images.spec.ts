@@ -161,7 +161,7 @@ test('a photo is kept without where it was taken, at a smaller size if chosen; c
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(editor.getByTestId('image')).toHaveCount(0);
-  await expect(editor.locator('.image-uploading')).toHaveCount(0);
+  await expect(editor.locator('.format-pandoc-image-uploading')).toHaveCount(0);
 
   await paste();
   await expect(dialog.getByTestId('add-image-removed')).toContainText('where it was taken');

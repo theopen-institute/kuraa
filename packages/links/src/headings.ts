@@ -56,7 +56,7 @@ export function headingsOf(doc: PMNode, text: string, type: Pick<DocumentType, '
   doc.descendants((node) => {
     const level = heading(node);
     if (level === null) return true;
-    const own = /(?:^|[\s{])#([^\s}]+)/.exec(String(node.attrs.attrs ?? ''))?.[1];
+    const own = type?.semantics?.headingId?.(node) ?? undefined;
     const words = node.textContent.trim();
     let anchor = own ?? pandocIdentifier(words);
     if (!own) {

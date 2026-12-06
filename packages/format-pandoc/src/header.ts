@@ -6,7 +6,7 @@
 // document after it stay as they were.
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField } from '@kuraa-writer/kernel';
+import { formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField } from '@kuraa-writer/format-kit';
 import { pandocTitle, withTitle } from './title.js';
 
 const HEADER = /^(\uFEFF?)---[ \t]*\r?\n([\s\S]*?)(\r?\n)(---|\.\.\.)([ \t]*)(?:\r?\n|$)/;

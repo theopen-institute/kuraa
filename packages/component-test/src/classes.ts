@@ -198,7 +198,9 @@ const pageImports = (text: string, file: string) => {
 /**
  * A built page half's module, run in Node: what the page shares given as this check's own feature-kit (the fakes'), or
  * as whatever Node finds by that name, and a stand-in for what it cannot load. Not the page: what it draws is not drawn,
- * only its module's top level and its part's function run.
+ * only its module's top level and its part's function run. Where Node has no `document`, its modules find a stand-in
+ * that answers anything and does nothing, as a library it carries may ask the page's as it loads (format-pandoc's
+ * Markdown parser makes an element to read named characters with).
  */
 async function loadPageModule(file: string): Promise<{ default?: unknown }> {
   const files: string[] = [];
@@ -239,9 +241,9 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
       fileName: f,
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
-    const run = runInThisContext(`(function (require, module, exports, __kuraa_import_meta) {${code}\n})`, { filename: f }) as (...a: unknown[]) => void;
+    const run = runInThisContext(`(function (require, module, exports, __kuraa_import_meta, document) {${code}\n})`, { filename: f }) as (...a: unknown[]) => void;
     const require = (spec: string) => (spec.startsWith('.') || spec.startsWith('/') ? load(resolve(dirname(f), spec)) : (modules.get(spec) ?? STUB_MODULE));
-    run(require, module, module.exports, { url: pathToFileURL(f).href });
+    run(require, module, module.exports, { url: pathToFileURL(f).href }, (globalThis as { document?: unknown }).document ?? STUB);
     return module.exports;
   };
   return load(file) as { default?: unknown };

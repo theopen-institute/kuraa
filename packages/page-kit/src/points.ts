@@ -15,8 +15,8 @@ export const POINTS = Object.freeze({
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 1.n`.
   // shell.surfaces 1.1: navigation told of a workspace chosen from the core's menu of them (`workspaceMenu`'s
-  // `o.chosen`), and each view's `scope` in `views()` (0429).
-  'shell.surfaces': '1.1',
+  // `o.chosen`), and each view's `scope` in `views()` (0429). 1.2: that menu with the workspaces alone (`o.workspacesOnly`).
+  'shell.surfaces': '1.2',
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,

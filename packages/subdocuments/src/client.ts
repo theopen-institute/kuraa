@@ -9,9 +9,15 @@
 // Its parts are contributions (0417 §3): its group, commands and a file's menu to `shell.menus`, a folder's text to
 // `shell.providers`, what it does in each live document to `editor.plugins`, and the tree's rows and the Text view's
 // seams to their points, each closing over its context.
+//
+// Sealed (0426): it imports only what the page shares (the kit, the editor's, the tree's and the Text view's contracts,
+// ProseMirror) and its own files, and draws nothing of its own, so it brings no styles. packages/component-test/test/
+// sealed.test.ts builds and checks it as a component from elsewhere. It reads a document by its type's meaning (its
+// notes, headings and header's block: `semantics`, `header`, in split.ts), never Pandoc's node names, and works in
+// ProseMirror's view, which its plugin is given (`editor.plugins`): a split and a merge are changes made there.
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
-import type { DocumentType } from '@kuraa-writer/kernel';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { ROWS } from '@kuraa-writer/files/contract';

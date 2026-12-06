@@ -138,19 +138,3 @@ function colour(k: string, c: string) {
     </div>
   </div>
 </template>
-
-<style>
-.details-settings { display: grid; gap: var(--sp-16); }
-.details-setting { display: grid; gap: var(--sp-4); }
-.details-setting > span:first-child { font-size: var(--fs-12); }
-.details-setting-about { color: var(--muted); font-size: var(--fs-12); margin: 0; }
-.details-field-row { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) auto; gap: var(--sp-4); align-items: center; }
-.details-field-row:has(> input:nth-of-type(3)) { grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr) minmax(0, 1fr) auto; }
-.details-field-row input, .details-field-row select { font: inherit; min-width: 0; }
-.details-field-check { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); color: var(--muted); }
-.details-field-add { display: flex; gap: var(--sp-4); }
-.details-field-add input { flex: 1; min-width: 0; font: inherit; }
-.details-keyword-row { display: flex; align-items: center; gap: var(--sp-6); }
-.details-keyword-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.details-keyword-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-</style>

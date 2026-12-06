@@ -2,6 +2,8 @@
 
 *Since [0304](0304-the-sidebars-settings-open-at-you.md):* ⚙ opens Settings at You, whether a workspace is open or not.
 
+*Since [0429](0429-yours-beside-the-workspaces.md):* the Library and Devices are the person's places, in the header's menu below the workspaces and checked there when shown, the header naming them; Settings is at that menu's foot, no longer at the sidebar's.
+
 **Status: built; the other views moved from the workspaces' menu to a menu under the files' name in the bar by [0232](0232-the-views-under-the-files-name.md).** The strip of icons down the sidebar's left is gone. The files fill the sidebar
 below its header, with a quiet bar above them: their name, and a magnifier for Search. The other views
 (the Library, Devices) are in the workspaces' menu, below the workspaces. The sidebar's foot has the

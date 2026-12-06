@@ -24,6 +24,3 @@ function go() {
   </p>
 </template>
 
-<style>
-.library-settings-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-</style>

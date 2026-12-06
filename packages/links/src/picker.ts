@@ -6,7 +6,7 @@
 // shell at the `[[` and kept there as the page scrolls; focus stays in the text, whose keys move in it.
 import type { Elsewhere, FeatureWindow, NavigationFile, PageFiles, WindowTransient } from '@kuraa-writer/feature-kit/client';
 import { documentIdFields, isImportPath, newDocumentId, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
-import type { Node as PMNode } from 'prosemirror-model';
+import type { Mark, Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -75,14 +75,14 @@ export function optionsFor(files: readonly NavigationFile[], query: string, here
 /** An option drawn in a list: its title (a heading's after its document's), and where it is. */
 export function optionElement(o: Option): HTMLElement {
   const el = document.createElement('div');
-  el.className = 'kuraa-link-option';
+  el.className = 'links-option';
   el.setAttribute('role', 'option');
   el.dataset.testid = `link-option:${o.file.path}${o.heading ? `#${o.heading.anchor}` : ''}`;
   const title = document.createElement('span');
-  title.className = 'kuraa-link-option-title';
+  title.className = 'links-option-title';
   title.textContent = o.heading ? `${'  '.repeat(Math.max(0, o.heading.level - 1))}${o.heading.text}` : titleOf(o.file);
   const where = document.createElement('span');
-  where.className = 'kuraa-link-option-path';
+  where.className = 'links-option-path';
   // An import (0415) by where it is from, not by its place in .kuraa/imports.
   where.textContent = o.heading ? `${titleOf(o.file)} #${o.heading.anchor}` : isImportPath(o.file.path) ? S.imported : o.file.path;
   el.append(title, where);
@@ -207,6 +207,10 @@ export interface LinkEditor {
   dropTarget: PageFiles['dropTarget'];
   /** A link to a document by its id (and a heading in it), made in the open document's schema; null where its type has none (0428 §3). */
   docLink(id: string, anchor: string): PMNode | null;
+  /** Words linked by a path, made as the open document's type makes a link (`semantics.make.link`, 0426 step 6); null where it has none. */
+  pathLink(href: string, text: string): PMNode | null;
+  /** The open document's type's link to an address, to put over words there (`semantics.make.linkMark`); null where it has none. */
+  linkMark(href: string): Mark | null;
 }
 
 /** What a document is shown as in a list: its title, else its filename. */
@@ -307,7 +311,7 @@ class PickerView {
     const pop = this.ctx.window.popover(() => this.at(), (el) => {
       el.append(this.dom);
     }, {
-      label: S.pickerLabel, testid: 'link-picker', className: 'kuraa-link-picker', role: 'presentation', focus: false,
+      label: S.pickerLabel, testid: 'link-picker', className: 'links-picker', role: 'presentation', focus: false,
       // A press in the text is the text's: the cursor moved there shows the list or not, as the `[[` says.
       owner: () => this.view.dom,
     });
@@ -352,7 +356,7 @@ class PickerView {
     this.dom.replaceChildren();
     if (!options.length) {
       const el = document.createElement('div');
-      el.className = 'kuraa-link-none';
+      el.className = 'links-none';
       el.textContent = none;
       this.dom.append(el);
       return;
@@ -369,7 +373,7 @@ class PickerView {
   private highlight(i: number): void {
     this.active = i;
     [...this.dom.children].forEach((el, j) => {
-      el.classList.toggle('active', j === i);
+      el.classList.toggle('links-option-active', j === i);
       el.setAttribute('aria-selected', String(j === i));
     });
     (this.dom.children[i] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' });
@@ -414,7 +418,6 @@ class PickerView {
     if (!option || !open) return;
     const file = option.file;
     const title = titleOf(file);
-    const { link } = this.view.state.schema.marks;
     // What was typed goes; where the link goes is kept (through what is typed meanwhile: the id may take a moment).
     this.view.dispatch(this.view.state.tr.delete(open.from, open.to).setMeta(key, { dismiss: null }));
     const tokens = keep(this.view, [open.from]);
@@ -425,7 +428,7 @@ class PickerView {
       this.view.dispatch(state.tr.insert(Math.min(at?.from ?? state.selection.from, state.doc.content.size), make(state)));
     };
     const anchor = option.heading?.anchor ?? '';
-    const byPath = () => put((state) => state.schema.text(title, link ? [link.create({ href: relativeTarget(this.ctx.path, file.path) + (anchor ? `#${anchor}` : '') })] : []));
+    const byPath = () => put((state) => this.ctx.pathLink(relativeTarget(this.ctx.path, file.path) + (anchor ? `#${anchor}` : ''), title) ?? state.schema.text(title));
     const linksById = !!this.ctx.docLink('', '');
     const id = linksById ? await idFor(this.ctx, this.deps, file) : null;
     const made = id ? this.ctx.docLink(id, anchor) : null;

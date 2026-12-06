@@ -4,10 +4,10 @@
 // it draws (a bare `button {}`, or `.ProseMirror p` not under a class of its own, would restyle the app). The theme's
 // variables and feature-ui's common classes (COMMON_CLASSES, 0426 H1) are free to use.
 //
-// Read from what it built: its page part is started with the fakes (fakePageContext), as the page starts it, and its
-// `styles` parsed with PostCSS's selector parser; the class names its bundle draws are read from Vue's compiled
-// templates (their static `class` strings, and the strings and keys given to `normalizeClass`). A name made at run time
-// (`${kind}-row`) is left to review.
+// Read from what it built: its page part is started with the fakes (fakePageContext), as the page starts it, given the
+// services its manifest names (the core's faked, any other none), and its `styles` parsed with PostCSS's selector
+// parser; the class names its bundle draws are read from Vue's compiled templates (their static `class` strings, and
+// the strings and keys given to `normalizeClass`). A name made at run time (`${kind}-row`) is left to review.
 //
 // Vue's compiled templates are told apart in the bundle by the calls they make: Vue is shared, so a bundle imports it
 // by name (`import { createElementVNode, normalizeClass } from "vue"`), and only what is given to those functions is a
@@ -24,7 +24,7 @@ import ts from 'typescript';
 import * as kit from '@kuraa-writer/feature-kit';
 import * as kitClient from '@kuraa-writer/feature-kit/client';
 import { isFormat } from '@kuraa-writer/format-kit';
-import { fakePageContext } from '@kuraa-writer/component-fakes';
+import { fakeBlocks, fakeCode, fakeFormats, fakePageContext } from '@kuraa-writer/component-fakes';
 // The page's common classes (0426 H1), which any component may draw and use without its prefix: feature-ui's list, as
 // the page's stylesheet has them.
 import { COMMON_CLASSES } from '@kuraa-writer/feature-ui';
@@ -197,7 +197,9 @@ const pageImports = (text: string, file: string) => {
 /**
  * A built page half's module, run in Node: what the page shares given as this check's own feature-kit (the fakes'), or
  * as whatever Node finds by that name, and a stand-in for what it cannot load. Not the page: what it draws is not drawn,
- * only its module's top level and its part's function run.
+ * only its module's top level and its part's function run. Where Node has no `document`, its modules find a stand-in
+ * that answers anything and does nothing, as a library it carries may ask the page's as it loads (format-pandoc's
+ * Markdown parser makes an element to read named characters with).
  */
 async function loadPageModule(file: string): Promise<{ default?: unknown }> {
   const files: string[] = [];
@@ -238,9 +240,9 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
       fileName: f,
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
-    const run = runInThisContext(`(function (require, module, exports, __kuraa_import_meta) {${code}\n})`, { filename: f }) as (...a: unknown[]) => void;
+    const run = runInThisContext(`(function (require, module, exports, __kuraa_import_meta, document) {${code}\n})`, { filename: f }) as (...a: unknown[]) => void;
     const require = (spec: string) => (spec.startsWith('.') || spec.startsWith('/') ? load(resolve(dirname(f), spec)) : (modules.get(spec) ?? STUB_MODULE));
-    run(require, module, module.exports, { url: pathToFileURL(f).href });
+    run(require, module, module.exports, { url: pathToFileURL(f).href }, (globalThis as { document?: unknown }).document ?? STUB);
     return module.exports;
   };
   return load(file) as { default?: unknown };
@@ -252,7 +254,21 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
  * that names none of its own. Its page part is started with the fakes for its `styles`; a format's page half
  * (format-kit's `defineFormat`, 0428 §5) gives its `styles` as a member, read as they are.
  */
-export async function classProblems(dir: string, m: { id: string; page?: string; brings?: { features?: readonly string[] } }): Promise<string[]> {
+/** The core's services a part may ask for as it starts, faked as the check's fakes fake them (0426 §3). */
+const CORE_FAKES: { [name: string]: () => object } = { 'kuraa.formats': fakeFormats, 'kuraa.blocks': fakeBlocks, 'kuraa.code': fakeCode };
+
+/**
+ * The services a page part is started with, read from what its manifest names (`requires`, `uses`): the core's faked,
+ * any other none here now (null), as a part using what may be absent has to take. A name that is a point, not a
+ * service, is never asked for.
+ */
+function namedServices(m: { requires?: { [name: string]: string }; uses?: { [name: string]: string } }): { [name: string]: object | null } {
+  const out: { [name: string]: object | null } = {};
+  for (const name of [...Object.keys(m.requires ?? {}), ...Object.keys(m.uses ?? {})]) out[name] = CORE_FAKES[name]?.() ?? null;
+  return out;
+}
+
+export async function classProblems(dir: string, m: { id: string; page?: string; brings?: { features?: readonly string[] }; requires?: { [name: string]: string }; uses?: { [name: string]: string } }): Promise<string[]> {
   if (!m.page) return [];
   const at = resolve(dir);
   const entry = resolve(at, m.page);
@@ -287,7 +303,7 @@ export async function classProblems(dir: string, m: { id: string; page?: string;
   }
   const pages = (Array.isArray(mod.default) ? mod.default : [mod.default]).filter(kitClient.isPage);
   for (const page of pages) {
-    const ctx = fakePageContext({ id: page.id });
+    const ctx = fakePageContext({ id: page.id, services: namedServices(m) });
     let styles: unknown;
     try {
       styles = ctx.start(page)?.styles;

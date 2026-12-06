@@ -1,0 +1,118 @@
+/* The Library's look (0426 §3): its page part's `styles`, every class it draws starting "library-", beside feature-ui's
+   common ones (`muted`, `primary`, `warn`). What it styles of others' it styles under its own (the editor's title and
+   text in a note's window, the shown file's view in a file's tab). */
+
+/* ── The view: a library browsed (LibraryView.vue) ─────────────────────────────────────────────────────────────── */
+.library-view { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: var(--fs-13); }
+.library-note { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
+.library-note.warn { color: var(--warn, #b45309); }
+.library-head { display: grid; gap: var(--sp-6); padding: var(--sp-8) var(--sp-10) var(--sp-4); }
+.library-choose, .library-search { width: 100%; min-width: 0; font-size: var(--fs-12); }
+.library-collections { padding: 0 var(--sp-6); }
+.library-tree-toggle { display: flex; align-items: center; gap: var(--sp-4); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-5); font-size: var(--fs-12); font-weight: 600; }
+.library-caret { display: inline-block; width: 12px; color: var(--muted); transition: transform 0.1s; }
+.library-caret.library-caret-open { transform: rotate(90deg); }
+.library-tree { list-style: none; margin: 0 0 4px; padding: 0; max-height: 40vh; overflow: auto; }
+.library-tree-line { display: flex; align-items: center; }
+.library-tree-caret { flex: none; width: 16px; border: 0; background: none; padding: 0; }
+.library-tree-row { flex: 1; display: flex; gap: var(--sp-6); justify-content: space-between; min-width: 0; text-align: left; border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-12); }
+.library-tree > li > .library-tree-row { padding-left: var(--sp-22); width: 100%; }
+.library-tree-row.library-tree-row-active { background: var(--selected); }
+.library-tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.library-bar { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-4) var(--sp-12); border-bottom: 1px solid var(--border); font-size: var(--fs-12); color: var(--muted); }
+.library-sort { display: flex; align-items: baseline; gap: var(--sp-4); white-space: nowrap; }
+.library-sort select { font-size: var(--fs-12); }
+.library-items { list-style: none; margin: 0; padding: var(--sp-4) var(--sp-6) var(--sp-12); overflow: auto; flex: 1; }
+.library-row { display: grid; grid-template-columns: 1fr auto; column-gap: var(--sp-6); width: 100%; text-align: left; border: 0; border-radius: var(--r-5); padding: var(--sp-3) var(--sp-6); background: none; }
+.library-row:hover, .library-row:focus-visible, .library-item.library-item-open > .library-row { background: var(--selected); }
+.library-who { font-weight: 600; font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-title { grid-column: 1; font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-cited { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: var(--fs-11); color: var(--accent); }
+.library-link { border: 0; background: none; padding: 0; color: var(--accent); font-size: var(--fs-12); cursor: pointer; }
+.library-more { width: 100%; font-size: var(--fs-12); padding: var(--sp-4) var(--sp-6); margin-top: 4px; }
+.library-state-not-sent, .library-state-conflict, .library-state-gone, .library-state-problem { color: var(--warn, #b45309); }
+.library-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-top: 1px solid var(--border); font-size: var(--fs-12); }
+
+/* Where the key is added, or the libraries switched on: a link in the sentence (SettingsNote.vue). */
+.library-settings-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Notes, an item's or a library's own (NoteList.vue): as an item's files are listed, a row each, its title, then what
+   can be done with it; wrapping where narrow. */
+.library-notes { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: var(--sp-2); }
+.library-note-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); font-size: var(--fs-13); }
+.library-note-row:hover { background: var(--selected); }
+.library-note-name { flex: 1 1 12em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-note-do { flex: none; display: flex; gap: var(--sp-10); margin-left: auto; }
+.library-note-linked { flex-basis: 100%; font-size: var(--fs-11); overflow-wrap: anywhere; }
+
+/* ── An item's page (ItemPage.vue) ─────────────────────────────────────────────────────────────────────────────── */
+.library-item-page { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; height: 100%; min-height: 0; overflow: auto; }
+.library-item-main { padding: var(--sp-28) var(--sp-32) var(--sp-40); overflow: auto; min-height: 0; }
+.library-item-source { margin: 0 0 6px; font-size: var(--fs-12); }
+.library-item-title { margin: 0 0 6px; font-size: var(--fs-24); line-height: 1.25; }
+.library-item-authors { margin: 0 0 14px; font-size: var(--fs-15); }
+.library-item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); margin: 0 0 12px; }
+.library-item-section { margin-top: 22px; }
+.library-item-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-10); margin: 0 0 8px; }
+.library-item-section-head h2 { margin: 0; }
+.library-item-section h2 { margin: 0 0 8px; font-size: var(--fs-13); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.library-item-fields { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-14); margin: 0; font-size: var(--fs-13); }
+.library-item-fields dt { color: var(--muted); }
+.library-item-fields dd { margin: 0; overflow-wrap: anywhere; }
+.library-item-abstract { margin: 0; line-height: 1.55; white-space: pre-wrap; }
+.library-item-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.library-item-files li { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); font-size: var(--fs-13); }
+.library-item-file-type { grid-column: 1; font-size: var(--fs-11); }
+.library-item-file-do { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: var(--sp-10); }
+.library-item-pdf-link { grid-column: 1 / span 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-10); margin-top: var(--sp-4); font-size: var(--fs-12); }
+.library-item-pdf-stopped { color: var(--warn); }
+.library-item-pdf-link-do { display: flex; gap: var(--sp-10); }
+.library-item-pdf-link-more { flex-basis: 100%; font-size: var(--fs-11); }
+
+/* ── One of its files, in a tab of its own (FilePage.vue) ──────────────────────────────────────────────────────── */
+.library-file-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.library-file-page > .library-file-shown { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.library-file-shown > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.library-file-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
+.library-file-coming p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.library-file-coming-title { font-weight: 600; }
+.library-file-progress { width: 100%; margin: 14px 0 6px; }
+.library-item-image { flex: 1; overflow: auto; padding: var(--sp-16); text-align: center; }
+.library-item-image img { max-width: 100%; }
+
+/* ── Quote: the reference a PDF's passage is quoted from, chosen (ChooseReference.vue, in the layer's dialog) ───── */
+.library-dialog { border: 1px solid var(--border); border-radius: var(--r-10); background: var(--surface); color: var(--text); padding: var(--sp-16); box-shadow: 0 8px 30px rgb(0 0 0 / 0.2); }
+.library-choose-reference { width: min(520px, 90vw); max-height: 70vh; display: flex; flex-direction: column; gap: var(--sp-8); }
+.library-choose-reference h3 { margin: 0; font-size: var(--fs-15); }
+.library-choose-reference h4 { margin: 6px 0 0; font-size: var(--fs-12); color: var(--muted); }
+.library-choose-reference p { margin: 0; font-size: var(--fs-12); }
+.library-choose-reference input { width: 100%; box-sizing: border-box; }
+.library-choose-reference-list { list-style: none; margin: 0; padding: 0; overflow: auto; }
+.library-choose-reference-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; font-size: var(--fs-13); }
+.library-choose-reference-list button:hover, .library-choose-reference-list button:focus-visible { background: var(--accent-soft); }
+.library-choose-reference-title { font-weight: 600; }
+.library-choose-reference-actions { display: flex; justify-content: flex-end; }
+
+/* ── A note edited in place (NoteEditor.vue), and a document linked to a note (LinkDialog.vue): windows over the page ── */
+/* No title line (0239): a note has no header for it to be written to; its first line is its title, as in Zotero. */
+.library-note-body .editor-title-block { display: none; }
+.library-note-body .editor-prose > .editor-title-block + * { margin-top: 0; }
+.library-note-window { display: flex; flex-direction: column; width: min(760px, 92vw); height: min(80vh, 900px); }
+.library-note-head { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-14) var(--sp-18) var(--sp-8); border-bottom: 1px solid var(--border); }
+.library-note-title { flex: 1; min-width: 0; }
+.library-note-title h2 { margin: 0; font-size: var(--fs-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-note-title p { margin: 2px 0 0; font-size: var(--fs-12); color: var(--muted); }
+.library-note-in { color: var(--accent); }
+.library-note-state { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; padding-top: var(--sp-3); }
+.library-note-state-conflict, .library-note-state-not-sent { color: var(--warn, #b45309); }
+.library-note-close { border: 0; background: none; font-size: var(--fs-20); line-height: 1; padding: 0 var(--sp-2); color: var(--muted); }
+.library-note-warn { margin: 6px 18px 0; font-size: var(--fs-12); color: var(--warn, #b45309); }
+.library-note-said { margin: var(--sp-6) var(--sp-18) 0; font-size: var(--fs-12); }
+.library-note-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-8) var(--sp-18); }
+.library-note-body .editor-prose { min-height: 100%; outline: none; }
+.library-note-foot { display: flex; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-8) var(--sp-18) var(--sp-12); border-top: 1px solid var(--border); }
+.library-link-window { display: flex; flex-direction: column; width: min(520px, 92vw); max-height: min(70vh, 640px); }
+.library-link-body { padding: var(--sp-10) var(--sp-18) var(--sp-16); overflow: auto; display: grid; gap: var(--sp-8); }
+.library-link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.library-link-item-title { margin: 0; font-weight: 600; font-size: var(--fs-13); }

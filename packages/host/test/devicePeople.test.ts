@@ -263,9 +263,9 @@ describe('one hub on a device', () => {
     const people = new DevicePeople(join(root, 'people.json'), [data]);
     const ada = await createPerson('Ada', people.personFileOf(FIRST));
     // A credential kept here alone, and one Ada's other devices share (0206).
-    mkdirSync(join(root, 'devices'), { recursive: true });
-    writeFileSync(join(root, 'devices', 'remarkable.json'), JSON.stringify({ credential: 'k1', account: { name: 'ada@remarkable', libraries: [] } }));
-    writeFileSync(join(root, 'devices', 'other.json'), JSON.stringify({ credential: 'k2', account: { name: 'ada@other' }, fromStore: true }));
+    mkdirSync(join(root, 'features.device-remarkable'), { recursive: true });
+    writeFileSync(join(root, 'features.device-remarkable', 'pairing.json'), JSON.stringify({ credential: 'k1', account: { name: 'ada@remarkable', libraries: [] } }));
+    writeFileSync(join(root, 'features.device-remarkable', 'other.json'), JSON.stringify({ credential: 'k2', account: { name: 'ada@other' }, fromStore: true }));
     let port = 0;
     const device = new DeviceHub({
       people,
@@ -284,14 +284,14 @@ describe('one hub on a device', () => {
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Field notes' })).json()) as { workspace: { id: string; path: string } };
 
       // What it costs: the recovery key here only, no other device known, Zotero's key kept here alone.
-      expect(await (await api('/hub/api/people/keys')).json()).toEqual({ identity: true, recovery: 'here', others: 0, credentials: [{ name: 'devices/remarkable', account: 'ada@remarkable' }] });
+      expect(await (await api('/hub/api/people/keys')).json()).toEqual({ identity: true, recovery: 'here', others: 0, credentials: [{ name: 'features.device-remarkable/pairing', account: 'ada@remarkable' }] });
       const recovery = ((await (await api('/hub/api/people/recovery')).json()) as { line: string }).line;
       expect(recovery).toBe(await recoveryLine(people.personFileOf(FIRST)));
       const before = (await signingKey(signingFile(people.personFileOf(FIRST)))).publicKey.toString('hex');
 
       expect((await api('/hub/api/people/switch', { folder: null, deleteKeys: true })).status).toBe(202);
       await vi.waitFor(() => expect(device.current && device.current !== first).toBe(true), { timeout: 15_000 });
-      for (const f of ['person.json', 'recovery.json', 'signing.json', 'revoked.json', 'devices/remarkable.json', 'devices/other.json']) expect(existsSync(join(root, f)), f).toBe(false);
+      for (const f of ['person.json', 'recovery.json', 'signing.json', 'revoked.json', 'features.device-remarkable/pairing.json', 'features.device-remarkable/other.json']) expect(existsSync(join(root, f)), f).toBe(false);
       // Her workspace kept, her name too, with the revocation of this device's key for her return.
       expect(existsSync(made.workspace.path)).toBe(true);
       expect(people.awayOf(FIRST)).toMatchObject({ name: 'Ada', id: ada.id, revoked: [{ key: before }] });

@@ -2,32 +2,28 @@
 // started once for them while a host that manages its person runs, whichever workspaces are open. One set for each
 // person (by their settings' folder, as their keys and pairings are), so that two people in one process never share
 // one. A host that manages its person joins as it starts and leaves as it closes: the parts are started through the
-// first to join, reaching the person's devices and formats through it, and started again through another
-// when that one leaves while others run; closed with the last. Their routes are served on every host that joined.
-// A seat that keeps its person's devices (0385) is such a host too, its person folder its own: there the parts reach
-// the person's devices through it.
+// first to join, reaching the person's formats through it, and started again through another when that one leaves
+// while others run; closed with the last. Their routes are served on every host that joined. A seat that keeps its
+// person's credentials (0385) is such a host too, its person folder its own: there the parts are given them.
 //
 // A part may provide services and contribute to points (0427 §5: a broker's service, a provider's contribution to its
 // point), as a workspace part does: a service is asked for as it is used, from any part of a feature naming it (the
 // workspace parts of every host joined, and the person parts), and what they contribute is read by the person parts and
 // workspace parts of the features providing the point. Each is told (`onContributions`) once every part has started,
 // and again as they close.
-import { existsSync } from 'node:fs';
-import { mkdir, rename } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { contributionsTo, versionParts, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
 import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
-import { DEVICES_SERVICE } from '@kuraa-writer/run-kit';
 import { FORMATS_SERVICE } from '@kuraa-writer/feature-kit/host';
 import type { Host } from './host.js';
-import { personDevicesService } from './devices-service.js';
 import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { keptAs, strayServices } from './features.js';
 import { givenDownload } from './render-downloads.js';
 import { featureCacheDir } from './computer-cache.js';
+import { moveDevicesOnce } from './devices-moved.js';
 import { moveReferencesOnce } from './references-moved.js';
 import { moveVoicesOnce } from './voices-moved.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
@@ -50,13 +46,12 @@ interface PartSettings {
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
   [FORMATS_SERVICE]: formatsService,
-  [DEVICES_SERVICE]: personDevicesService,
 };
 
 /**
  * What a person part is given, through one host; `parts`, the person's (every host that manages them here now, the other
- * parts' services and contributions). A core service only where the host gives it (a seat its devices, 0385), and
- * in a seat its own cache, in its folder.
+ * parts' services and contributions). A core service only where the host gives it, and in a seat its own cache, in its
+ * folder.
  */
 function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
   const seat = !host.options.managePerson;
@@ -72,7 +67,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       return stop;
     },
     service: <T extends object>(name: string): T | null => {
-      // Only those its manifest names (0403), each a point: the core's (`kuraa.devices`, `kuraa.formats`), else a feature's whose
+      // Only those its manifest names (0403), each a point: the core's (`kuraa.formats`), else a feature's whose
       // person part provides it (0427 §5: `references.libraries`), its own among them; never a workspace's.
       const p = host.features.pointsOf(f.id);
       const point = name.includes('.') ? name : `kuraa.${name}`;
@@ -130,21 +125,6 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       for (const h of parts.joinedHosts()) h.changes?.feature(f.id, message);
     },
   };
-}
-
-/**
- * What the core kept for a part before it was one, moved once to where the part keeps it now: 0251's PDF links, the
- * core's then, are the Devices feature's (`devices.kept('pdf-links')`). Nothing is moved over a file already there.
- */
-async function moveKeptBefore(folder: string, log: (m: string) => void): Promise<void> {
-  const [from, to] = [join(folder, 'pdf-links.json'), join(folder, 'devices', 'pdf-links.json')];
-  if (!existsSync(from) || existsSync(to)) return;
-  try {
-    await mkdir(dirname(to), { recursive: true });
-    await rename(from, to);
-  } catch (e) {
-    log(`could not move your PDF links to the Devices feature's file: ${(e as Error).message}`);
-  }
 }
 
 class PersonParts {
@@ -258,7 +238,9 @@ class PersonParts {
 
   private async start(host: Host): Promise<void> {
     this.through = host;
-    await moveKeptBefore(this.folder, (m) => host.log(m));
+    // Devices, the core's before 0427 §4: a tablet's pairing moved to its provider's credential, what was kept with it to
+    // Devices' own files and the provider's cache; in a seat too, in its folder.
+    await moveDevicesOnce(host, this.folder);
     // Reference libraries and voices, the core's before 0427: their keys and what was kept with them moved to the features'.
     if (host.options.managePerson) {
       await moveReferencesOnce(host, this.folder);

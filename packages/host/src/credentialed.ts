@@ -1,28 +1,26 @@
 // The components that ask the person for a credential (0298, step 3), as the core keeps them: each declares what it
 // asks for (`CredentialDeclaration`); the core keeps it beside the person's key, by a name (`features.references-zotero/key`,
-// `devices/remarkable`, `features.voice-cloud/elevenlabs`, `online/github.com` for a personal backup's token by site, 0422), shares it among their
+// `features.device-remarkable/pairing`, `features.voice-cloud/elevenlabs`, `online/github.com` for a personal backup's token by site, 0422), shares it among their
 // computers where they say so (shared-credentials.ts, by that name alone), and shows one row for it in Settings
-// (credential-routes.ts). What a kind keeps beside a credential, and what it opens with one, is its keeper's
-// (devices.ts); the rest keep nothing more (`plainKeeper`).
+// (credential-routes.ts). Beside a credential each keeps only whose account it reaches (`plainKeeper`).
 //
 // A feature's host part declares its credentials the same way (0417's credentials step: `HostFeature.credentials`),
 // each by a name of its own, kept in a folder for the feature (`features.cover/unsplash`) and given to its parts by
 // `credential(name)` (featureCredential); what checks one reaches the network only as the feature's parts may. One
 // that says `seat: true` (0427 §5: a tablet's pairing) is kept in a seat too, in the seat's own folder, where the
-// server lets its seats keep credentials (`--no-seat-credentials`), as a device's pairing is (0385).
+// server lets its seats keep credentials (`--no-seat-credentials`, 0385).
 import { dirname, join } from 'node:path';
 import type { CredentialDeclaration } from '@kuraa-writer/feature-kit';
 import type { FeatureCredential } from '@kuraa-writer/feature-kit/host';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
 import type { Host } from './host.js';
 import { personFile } from './peers/person.js';
-import { personDevices } from './devices.js';
 import { checkedFetch } from './network.js';
 
 /** A component asking for a credential. */
 export interface Asker {
   /** The kind of component, as Settings › Components lists it: a feature's under its feature. */
-  kind: 'devices' | 'backups' | 'features';
+  kind: 'backups' | 'features';
   /** The folder its credentials are kept in beside the person's key: the first part of their names. */
   folder: string;
   /** The component's id; a feature's credential's, its name among the feature's. */
@@ -33,7 +31,7 @@ export interface Asker {
   description: string;
   declared: CredentialDeclaration;
   keeper: CredentialKeeper;
-  /** The network, as what checks its credential reaches it: a feature's as its parts may (0417 §9), a device's the platform's. */
+  /** The network, as what checks its credential reaches it: a feature's as its parts may (0417 §9), a backup's the platform's. */
   fetch: (input: string | URL, init?: RequestInit) => Promise<Response>;
 }
 
@@ -57,9 +55,9 @@ export function plainAt(folder: string): CredentialKeeper {
   return k;
 }
 
-/** The keeper of a seat's tokens for its backups (0382): in the seat's own folder, apart from every other seat's. */
+/** The keeper of a seat's credentials (0382, 0385): in the seat's own folder, apart from every other seat's. */
 const seatKeepers = new Map<string, CredentialKeeper>();
-function seatKeeper(dir: string): CredentialKeeper {
+export function seatKeeper(dir: string): CredentialKeeper {
   let k = seatKeepers.get(dir);
   if (!k) seatKeepers.set(dir, (k = plainKeeper(dir)));
   return k;
@@ -67,11 +65,11 @@ function seatKeeper(dir: string): CredentialKeeper {
 
 /**
  * Whether a credential is given and used here: where the host manages its person (the desktop app, the command line's
- * own host), every one; in a seat, its backups' tokens (0382), its devices' pairings (0385) and the features'
- * credentials that say `seat: true` (0427 §5), where it keeps them. Elsewhere none: nobody uses its owner's key.
+ * own host), every one; in a seat, its backups' tokens (0382) and the features' credentials that say `seat: true` (0385,
+ * 0427 §5: a tablet's pairing), where it keeps them. Elsewhere none: nobody uses its owner's key.
  */
 export const keepsHere = (host: Host, a: Asker): boolean =>
-  !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'backups') || (!!host.options.seatCredentials && (a.kind === 'devices' || seatKept(a)));
+  !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'backups') || (!!host.options.seatCredentials && seatKept(a));
 
 /** A feature's credential that a seat may keep (0427 §5: `seat: true`). */
 const seatKept = (a: Asker): boolean => a.kind === 'features' && (a.declared as FeatureCredential).seat === true;
@@ -79,7 +77,7 @@ const seatKept = (a: Asker): boolean => a.kind === 'features' && (a.declared as 
 /** Whether this host is a seat, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
 export const inSeat = (host: Host): boolean => !host.options.managePerson && !!(host.options.seatBackups || host.options.seatCredentials);
 
-/** The platform's own network, for what checks a device's credential (until its own record, 0418 §9). */
+/** The platform's own network, for what checks a backup's token (until its own record, 0418 §9). */
 const platformFetch = (input: string | URL, init?: RequestInit): Promise<Response> => globalThis.fetch(input, init);
 
 /** The folder a feature's credentials are kept in, beside the person's key (`features.cover`). */
@@ -105,14 +103,9 @@ function featureAskers(host: Host, seat?: string): Asker[] {
 
 /**
  * Every component here that asks for a credential, in the order Settings lists them, the features' last. In a seat,
- * its devices' (0385), its backups' (0382) and the features' that say `seat: true` (0427 §5), where it keeps each: no
- * other feature's.
+ * its backups' (0382) and the features' that say `seat: true` (0385, 0427 §5), where it keeps each: no other feature's.
  */
 export function askers(host: Host): Asker[] {
-  const log = (m: string) => host.log(m);
-  const devices = (folder: string): Asker[] => [...host.devices.values()].map((d) => ({
-    kind: 'devices' as const, folder: 'devices', id: d.id, label: d.label, description: d.description ?? '', declared: d.credential, keeper: personDevices(folder, log, () => host.shown).keeper(d), fetch: platformFetch,
-  }));
   // The kinds of personal backup the features here describe (0422), each by its key, their tokens one for each site
   // (`online/<site>`, a site's token serving every backup there, whichever kind).
   const backups = (keeper: CredentialKeeper): Asker[] => (host.features?.backupKinds() ?? []).filter((k) => k.kind.credential).map((k) => ({
@@ -120,10 +113,9 @@ export function askers(host: Host): Asker[] {
   }));
   if (inSeat(host)) {
     const { seatBackups: kept, seatCredentials: paired } = host.options;
-    return [...(paired ? devices(paired.folder) : []), ...(kept ? backups(seatKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
+    return [...(kept ? backups(seatKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
   }
-  const out: Asker[] = [...devices(personDir())];
-  out.push(...backups(plainAt(BACKUP_TOKENS)));
+  const out: Asker[] = [...backups(plainAt(BACKUP_TOKENS))];
   out.push(...featureAskers(host));
   return out;
 }

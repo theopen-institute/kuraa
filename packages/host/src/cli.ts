@@ -50,7 +50,7 @@
 //   --render-for nobody|own|members    whom it renders for without running code (0368; default own: its person's devices)
 
 import { parseArgs } from 'node:util';
-import { nodeFeatures, nodeManifests, standardDevices } from '@kuraa-writer/run-components';
+import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
@@ -221,7 +221,7 @@ const hub = await startHub({
     languages: standardLanguages,
     run: {
       ...(values.engine ? { engines: values.engine } : {}),
-      components: [...standardDevices, ...(values.component ?? [])],
+      components: values.component ?? [],
       allowUnsandboxed: values['allow-unsandboxed'],
       ...(maxSessions !== undefined ? { maxSessions } : {}),
       ...(maxRun !== undefined ? { maxRunMs: maxRun * 60_000 } : {}),

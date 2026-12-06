@@ -303,6 +303,9 @@ importers:
       '@noble/ed25519':
         specifier: ^3.2.0
         version: 3.2.0
+      '@serenity-kit/opaque':
+        specifier: ^1.1.0
+        version: 1.1.0
       '@simplewebauthn/browser':
         specifier: ^14.0.0
         version: 14.0.0
@@ -737,9 +740,12 @@ importers:
 
   packages/device-remarkable:
     dependencies:
-      '@kuraa-writer/run-kit':
+      '@kuraa-writer/devices':
         specifier: workspace:*
-        version: link:../run-kit
+        version: link:../devices
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
       '@pdf-lib/fontkit':
         specifier: 1.1.1
         version: 1.1.1
@@ -750,33 +756,24 @@ importers:
         specifier: 15.0.0
         version: 15.0.0
     devDependencies:
-      '@kuraa-writer/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@kuraa-writer/format-pdf':
         specifier: workspace:*
         version: link:../format-pdf
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
 
   packages/devices:
     dependencies:
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
-      '@kuraa-writer/run-kit':
-        specifier: workspace:*
-        version: link:../run-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1128,15 +1125,18 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/library':
         specifier: workspace:*
         version: link:../library
+      '@lezer/common':
+        specifier: ^1.5.5
+        version: 1.5.5
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@lezer/lr':
+        specifier: ^1.4.12
+        version: 1.4.12
       '@types/mdast':
         specifier: ^4.0.4
         version: 4.0.4
@@ -1200,6 +1200,9 @@ importers:
       prosemirror-tables:
         specifier: 1.8.5
         version: 1.8.5
+      prosemirror-transform:
+        specifier: ^1.12.5
+        version: 1.12.5
       prosemirror-view:
         specifier: ^1.42.9
         version: 1.42.9
@@ -1210,9 +1213,9 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
     devDependencies:
-      prosemirror-transform:
-        specifier: ^1.12.5
-        version: 1.12.5
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/format-pdf:
     dependencies:
@@ -1705,12 +1708,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/feature-ui':
-        specifier: workspace:*
-        version: link:../feature-ui
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
@@ -1897,9 +1894,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/run-kit':
-        specifier: workspace:*
-        version: link:../run-kit
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1928,9 +1922,6 @@ importers:
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
-      '@kuraa-writer/run-kit':
-        specifier: workspace:*
-        version: link:../run-kit
       linkedom:
         specifier: ^0.18.15
         version: 0.18.15
@@ -1984,9 +1975,6 @@ importers:
       '@kuraa-writer/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc
-      '@kuraa-writer/run-kit':
-        specifier: workspace:*
-        version: link:../run-kit
       '@kuraa-writer/tool-tinytex':
         specifier: workspace:*
         version: link:../tool-tinytex

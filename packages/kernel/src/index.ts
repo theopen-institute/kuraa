@@ -1,7 +1,7 @@
 // The kernel knows nothing about any file format. It holds the contract for
 // document types and their registry, three-way merging, and lifecycle hooks, and
 // runs without a DOM or Node.
-import type { Node, Schema } from 'prosemirror-model';
+import type { Mark, Node, Schema } from 'prosemirror-model';
 import type { MergeResult, MergeSide } from './merge.js';
 
 export { countMarkers, diff3, hunksBy, matches, matchesBy, mergeLines, mergeWords, ORIGINAL, wordTokens, type MergeChunk, type MergeHunk, type MergeKey, type MergeResult, type MergeSide, type WordMergeOptions } from './merge.js';
@@ -14,7 +14,7 @@ export { arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, place
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, HEADING_ANCHOR, newDocumentId } from './doc-links.js';
 export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from './readable.js';
-export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from './linked.js';
+export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, UNLINKED, whose, type Linker } from './linked.js';
 export { importFields, importOf, isImportPath, IMPORTED_AT, IMPORTED_BY, IMPORTED_BY_ID, IMPORTED_COMMIT, IMPORTED_FROM, IMPORTED_PATH, IMPORTED_WORKSPACE, IMPORTS_FOLDER, type Imported } from './imported.js';
 export { commentMarks, drawingText, type PackageResult, type SentComment } from './shared.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
@@ -53,10 +53,20 @@ export interface DocumentLines {
 export interface DocumentSemantics {
   /** A heading's level, 1 the highest. */
   heading?(node: Node): number | null;
+  /**
+   * A heading's own identifier, as written (`# Harbour {#harbour}`: `harbour`), where it gives one; a link names the
+   * heading by it, else by its words (0426 step 6, format 4.0).
+   */
+  headingId?(node: Node): string | null;
   /** What a node links to, as written (`doc:k7f3q2`, a path, an address): by itself or by its marks. */
   links?(node: Node): string[];
   /** A link to a document by its id (0182), and the heading in it, where it names one. */
   docLink?(node: Node): { id: string; heading?: string } | null;
+  /**
+   * A link written over words (`[words](address)`): the address as written, where `mark` is the type's link. Its extent
+   * is the words that carry it, the text nodes the mark is on (0426 step 6, format 4.0).
+   */
+  link?(mark: Mark): string | null;
   /** An image: its address as written, and its description. */
   image?(node: Node): { src: string; alt: string } | null;
   /** A footnote: its mark in the text (`part: 'mark'`), or its text (`part: 'text'`), by its label. */
@@ -74,6 +84,10 @@ export interface DocumentSemantics {
     heading?(level: number, text: string): Node | null;
     paragraph?(text: string): Node | null;
     docLink?(id: string, heading?: string): Node | null;
+    /** Words linked by a path or an address (`[text](href)`): the text with the type's link on it (0426 step 6, format 4.0). */
+    link?(href: string, text: string): Node | null;
+    /** The type's link to an address, to put over words already there (0426 step 6, format 4.0). */
+    linkMark?(href: string): Mark | null;
   };
 }
 

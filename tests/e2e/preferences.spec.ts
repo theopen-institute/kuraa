@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
-import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
 import { openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
@@ -24,7 +24,7 @@ async function yourWorkspaces(): Promise<{ hub: RunningHub; app: string }> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests], timings: TIMINGS, run: { components: standardDevices } },
+    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests], timings: TIMINGS },
   });
   const w = await hub.hub.create('Notes');
   writeFileSync(join(w.path, 'analysis.Rmd'), '# Chunks\n\n```{r}\n1 + 1\n```\n');

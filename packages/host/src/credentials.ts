@@ -7,7 +7,7 @@
 // say so: shared-credentials.ts.
 //
 // Where the device's app offers the system's key store (0391, step 4: the platform's `keyStore`), the credential itself
-// is kept there, by its file's path from the person's folder (`devices/remarkable`), and its file keeps the rest, saying
+// is kept there, by its file's path from the person's folder (`features.device-remarkable/pairing`), and its file keeps the rest, saying
 // so (`inKeyStore`): another program the person runs reads files, not the store. One kept in its file before is moved
 // over as it is first read. Where the store cannot take it, the file keeps it, as it did. Where there is no app (a
 // server, the command line's host), files alone: a credential in the store is not read there.
@@ -47,7 +47,8 @@ export function keyStoreName(file: string): string {
 /** What is kept for a credential: it, whose account it reaches, and whether it came from the person's other computers. */
 export interface KeptCredential {
   credential: string;
-  account: { name: string };
+  /** Whose account it reaches, and what its plan keeps from what Kuraa does there (`limits`), where that matters. */
+  account: { name: string; limits?: string };
   /** Taken from the person's settings' store (0206): forgotten here when it is taken out there. */
   fromStore?: boolean;
 }
@@ -59,7 +60,7 @@ export interface KeptCredential {
 export interface CredentialKeeper {
   read(id: string): Promise<KeptCredential | null>;
   /** Kept as checked (or as taken from the store, `fromStore`), what the kind keeps beside it staying as it was. */
-  keep(id: string, checked: { credential: string; account: { name: string } }, o?: { fromStore?: boolean }): Promise<void>;
+  keep(id: string, checked: { credential: string; account: { name: string; limits?: string } }, o?: { fromStore?: boolean }): Promise<void>;
   remove(id: string): Promise<void>;
   /** The ids something is kept for here. */
   ids(): Promise<string[]>;
@@ -161,12 +162,12 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
   }
 }
 
-/** A keeper that keeps nothing beside the credential (a voice's key, a site's token). */
+/** A keeper that keeps nothing beside the credential (a voice's key, a site's token) but whose account it is, and what it says of it (`limits`). */
 export function plainKeeper(dir: string): CredentialKeeper {
   const store = new PersonCredentials<KeptCredential>(dir, (v) => !!v.account && typeof v.account.name === 'string');
   return {
     read: (id) => store.read(id),
-    keep: (id, c, o) => store.keep(id, { credential: c.credential, account: { name: c.account.name }, ...(o?.fromStore ? { fromStore: true } : {}) }),
+    keep: (id, c, o) => store.keep(id, { credential: c.credential, account: { name: c.account.name, ...(typeof c.account.limits === 'string' ? { limits: c.account.limits } : {}) }, ...(o?.fromStore ? { fromStore: true } : {}) }),
     remove: (id) => store.remove(id),
     ids: () => store.ids(),
     cacheDir: (id) => store.cacheDir(id),
@@ -175,7 +176,7 @@ export function plainKeeper(dir: string): CredentialKeeper {
 
 /** A credential kept in a person's folder, found by its file (0402: listed and forgotten as their keys are deleted). */
 export interface CredentialHere {
-  /** Its folder and id (`devices/remarkable`, `features.references-zotero/key`, `<sync>/<site>`). */
+  /** Its folder and id (`features.device-remarkable/pairing`, `features.references-zotero/key`, `<sync>/<site>`). */
   name: string;
   /** Whose account it reaches, where it says. */
   account: string | null;

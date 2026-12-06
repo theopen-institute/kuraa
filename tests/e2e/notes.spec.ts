@@ -42,41 +42,41 @@ test('footnotes display, link both ways, and can be made by typing', async ({ pa
 
   // Display.
   // Numbers in reading order, counting inline notes: [^cores] is 1, the inline note 2.
-  const ref = editor.locator('.footnote-ref');
+  const ref = editor.locator('.format-pandoc-footnote-ref');
   await expect(ref).toHaveText('1');
   await ref.hover();
   await expect(ref).toHaveAttribute('title', /Cores were 25 cm deep\.[\s\S]*\[\^cores\]/);
-  await expect(editor.locator('.inline-note')).toHaveText('2Weather permitting.');
-  const note = editor.locator('aside.note');
-  await expect(note.locator('.note-label')).toHaveText('1');
-  await expect(note.locator('.note-label')).toHaveAttribute('title', /\[\^cores\]/);
-  await expect(note.locator('.note-body')).toHaveText('Cores were 25 cm deep.');
+  await expect(editor.locator('.format-pandoc-inline-note')).toHaveText('2Weather permitting.');
+  const note = editor.locator('aside.format-pandoc-note');
+  await expect(note.locator('.format-pandoc-note-label')).toHaveText('1');
+  await expect(note.locator('.format-pandoc-note-label')).toHaveAttribute('title', /\[\^cores\]/);
+  await expect(note.locator('.format-pandoc-note-body')).toHaveText('Cores were 25 cm deep.');
 
   // ⌘-click a reference: the cursor goes to its note.
   await ref.click({ modifiers: [MAC ? 'Meta' : 'Control'] });
   await page.keyboard.press(MAC ? 'Meta+ArrowRight' : 'End');
   await page.keyboard.type(' With an auger.');
-  await expect(note.locator('.note-body')).toHaveText('Cores were 25 cm deep. With an auger.');
+  await expect(note.locator('.format-pandoc-note-body')).toHaveText('Cores were 25 cm deep. With an auger.');
 
   // Typing [^label] makes a reference and an empty note at the end, with the cursor in it.
   await endOf(page, 'More text.');
   await page.keyboard.type(' Depth varied.[^depth]', { delay: 10 });
   await page.keyboard.type('Measured at low water.');
-  await expect(editor.locator('aside.note')).toHaveCount(2);
-  await expect(editor.locator('aside.note').nth(1).locator('.note-body')).toHaveText('Measured at low water.');
+  await expect(editor.locator('aside.format-pandoc-note')).toHaveCount(2);
+  await expect(editor.locator('aside.format-pandoc-note').nth(1).locator('.format-pandoc-note-body')).toHaveText('Measured at low water.');
 
   // The note's label leads back, just after the reference.
-  await editor.locator('aside.note').nth(1).locator('.note-label').click();
+  await editor.locator('aside.format-pandoc-note').nth(1).locator('.format-pandoc-note-label').click();
   await page.keyboard.type(' So did salinity.');
   await expect(editor.locator('p', { hasText: 'More text.' })).toHaveText('More text. Depth varied.3 So did salinity.');
 
   // ^[text] makes an inline note; ⌥⌘F a numbered footnote.
   await page.keyboard.type(' ^[Quick aside]', { delay: 10 });
-  await expect(editor.locator('.inline-note').nth(1)).toHaveText('4Quick aside');
+  await expect(editor.locator('.format-pandoc-inline-note').nth(1)).toHaveText('4Quick aside');
   await page.keyboard.press(MAC ? 'Meta+Alt+KeyF' : 'Control+Alt+KeyF');
   await page.keyboard.type('First numbered note.');
   // Labelled [^1] in the file (no numeric labels yet), shown as 5: the fifth note in reading order.
-  await expect(editor.locator('aside.note').nth(2).locator('.note-label')).toHaveText('5');
+  await expect(editor.locator('aside.format-pandoc-note').nth(2).locator('.format-pandoc-note-label')).toHaveText('5');
 
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('First numbered note.');
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(
@@ -94,8 +94,8 @@ test('footnotes display, link both ways, and can be made by typing', async ({ pa
   await page.keyboard.press(KEYS.docStart);
   await page.keyboard.type('Early[^early]', { delay: 10 });
   await page.keyboard.type('An early note.');
-  await expect(editor.locator('aside.note .note-label')).toHaveText(['1', '2', '4', '6']);
-  await expect(editor.locator('aside.note').first().locator('.note-body')).toHaveText('An early note.');
+  await expect(editor.locator('aside.format-pandoc-note .format-pandoc-note-label')).toHaveText(['1', '2', '4', '6']);
+  await expect(editor.locator('aside.format-pandoc-note').first().locator('.format-pandoc-note-body')).toHaveText('An early note.');
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('[^early]: An early note.\n\n[^cores]:');
   await expect(page.getByRole('button', { name: 'Renumber notes' })).toHaveCount(0);
 });
@@ -130,10 +130,10 @@ test('with two people, notes stay in order and are never duplicated', async ({ b
 
   for (const page of [ada, bo]) {
     // (Containment, not equality: the other person's cursor label may sit inside a note.)
-    const bodies = page.getByTestId('editor').locator('aside.note .note-body');
+    const bodies = page.getByTestId('editor').locator('aside.format-pandoc-note .format-pandoc-note-body');
     await expect(bodies).toHaveCount(3);
     for (const [i, text] of ['Note Z.', 'Note A.', 'Note B.'].entries()) await expect(bodies.nth(i)).toContainText(text);
-    await expect(page.getByTestId('editor').locator('aside.note .note-label')).toHaveText(['1', '2', '3']);
+    await expect(page.getByTestId('editor').locator('aside.format-pandoc-note .format-pandoc-note-label')).toHaveText(['1', '2', '3']);
   }
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(
     'Zero.[^z]First point.[^a]\n\nSecond point.[^b]\n\n[^z]: Note Z.\n\n[^a]: Note A.\n\n[^b]: Note B.\n',

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import type { SentComment } from '@kuraa-writer/run-kit';
+import type { SentComment } from '@kuraa-writer/devices/contract';
 import { drawable, withComments as drawn } from '../src/comments.js';
 import { lineText } from '../src/place.js';
 

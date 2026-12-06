@@ -1,7 +1,12 @@
 // The Devices feature's contract (0146): what other components may rely on. Its page part offers the person's PDF
 // links (0251, the core's until 0298) as a service in the page (`PagePart.services`): a feature that says it uses
 // it (`uses: [PDF_LINKS_SERVICE]`) has it, while the Devices feature is in use, from `ctx.service(PDF_LINKS_SERVICE)`.
-import type { SentComment } from '@kuraa-writer/feature-kit/client';
+//
+// On the host, since 0427 §4, it is Devices' provider contract too (`devices.kinds` 1.0: a kind of device, a provider's)
+// and the service of its person part (`devices.connections` 1.0), in ./kinds.ts: shared by the host and the page.
+import type { SentComment } from '@kuraa-writer/feature-kit';
+
+export * from './kinds.js';
 
 /** The PDF links, by name, as a feature asks for them (`ctx.service<PdfLinkService>(PDF_LINKS_SERVICE)`). */
 export const PDF_LINKS_SERVICE = 'devices.pdf-links';

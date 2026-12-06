@@ -244,14 +244,14 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
 
   // Markdown's own characters dimmed: the muted colour, not the text's.
   const colours = await source.evaluate((e) => {
-    const strongMark = [...e.querySelectorAll('.tok-mark')].find((m) => m.textContent === '**')!;
+    const strongMark = [...e.querySelectorAll('.format-pandoc-tok-mark')].find((m) => m.textContent === '**')!;
     return { mark: getComputedStyle(strongMark).color, text: getComputedStyle(e).color };
   });
   expect(colours.mark).not.toBe(colours.text);
 
   // A heading's #s, a list's - and a quotation's > hung: each ends at the edge where its line's text begins.
   const hung = await source.evaluate((e) => [...e.querySelectorAll('.cm-line')].flatMap((line) => {
-    const marker = line.querySelector('.cm-hung');
+    const marker = line.querySelector('.format-pandoc-hung');
     if (!marker) return [];
     const edge = line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft);
     return [{ marker: marker.textContent, right: marker.getBoundingClientRect().right - edge, left: marker.getBoundingClientRect().left - edge }];
@@ -267,7 +267,7 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
   await page.keyboard.press('Home');
   await page.keyboard.type('X');
   await expect(source.locator('.cm-line', { hasText: 'The year 1888' })).toHaveText('X## The year 1888');
-  await expect(source.locator('.cm-hung')).toHaveCount(3);
+  await expect(source.locator('.format-pandoc-hung')).toHaveCount(3);
 });
 
 test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the page’s CSS around what they make; still the same text', async ({ page }) => {

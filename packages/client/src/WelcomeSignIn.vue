@@ -107,6 +107,8 @@ function start() {
           :aria-label="S.person.lineLabel"
           :disabled="importing"
           spellcheck="false"
+          autocapitalize="off"
+          autocorrect="off"
           autocomplete="off"
           data-testid="welcome-line"
         >

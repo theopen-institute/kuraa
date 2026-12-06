@@ -1,5 +1,5 @@
 import type { Mark, Node as PMNode } from 'prosemirror-model';
-import { matches, type ParsedDocument } from '@kuraa-writer/kernel';
+import { matches, type ParsedDocument } from '@kuraa-writer/format-kit';
 import { writeGrid } from './grid.js';
 
 /** In a table, or not: a pipe table's cell is one line (`true`); a grid table's may have several. */

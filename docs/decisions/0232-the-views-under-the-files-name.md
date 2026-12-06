@@ -1,5 +1,7 @@
 # 0232 · The sidebar's views under the files' name
 
+*Since [0429](0429-yours-beside-the-workspaces.md):* the bar's menu lists the workspace's views alone; the Library and Devices, the person's, are in the header's menu beside the workspaces.
+
 **Status: built; ‹ gone from the other views, peers of the files, by [0276](0276-the-sidebars-views-as-peers.md).** The word *Files* in the quiet bar above the files is a menu: every view of the
 sidebar, the files first, then the Library, Devices and what other components add, the one shown
 checked. The views are no longer in the workspaces' menu, which has the workspaces alone. This revises

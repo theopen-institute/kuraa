@@ -109,7 +109,7 @@ async function buildShared(root: string, outDir: string, mode: string): Promise<
       outDir: join(outDir, 'shared'),
       emptyOutDir: true,
       copyPublicDir: false,
-      // Not a library build, which would put pdf.js's worker (format-pdf's PdfView) into its module as a data: URL,
+      // Not a library build, which would put pdf.js's worker (format-pdf's view) into its module as a data: URL,
       // a script the page's policy does not let run: a file of its own, as in the app's build.
       assetsInlineLimit: 0,
       // Their styles one file, which each page links (withImportMap).
@@ -170,7 +170,7 @@ export function sharedModules(): Plugin {
       root = c.root;
       outDir = resolve(c.root, c.build.outDir);
     },
-    // A shared module imported from within its own package (format-pdf's view and its PdfView, 0334): the shared one
+    // A shared module imported from within its own package (a contract's own component, 0426 H3): the shared one
     // too, by its name, as in the shared modules' build; else the app would carry a copy of its own (and of pdf.js).
     // Before Vite's own resolver, which would take a relative import first.
     resolveId: {

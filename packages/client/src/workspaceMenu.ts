@@ -5,9 +5,9 @@
 // something keeping it from syncing as it should has a warning at the right of
 // its row, saying what when pointed at. Workspace settings are not here but at the foot of ＋'s menu (0156).
 // Apart below them, where the host allows it, Add a workspace… (a new one, one
-// joined from an invite link, or a folder opened); with none open, Settings….
-// A layout's own items (`more`, 0190) are added below these, apart, where it is
-// opened (App.vue); the sidebar's views are no longer among them (0232).
+// joined from an invite link, or a folder opened). Where a layout opens it
+// (workspaceSync.ts), its own items (`more`: the person's views, 0429) below these,
+// apart, and Settings… at its foot (0429, in place of the sidebar's ⚙).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
 // Apart below the workspaces, those you are in that another computer of yours holds and this one does not (0376),
@@ -29,13 +29,13 @@ export interface WorkspaceMenuState {
   elsewhere?: YourWorkspace[];
   /** A workspace's key (0394), where it was given one. */
   keyOf?: (w: HubWorkspace) => string | null;
+  /** The open workspace not checked: the layout shows a place of its own, checked among its items (0429). */
+  unchecked?: boolean;
 }
 
 export interface WorkspaceMenuActions {
   switch(id: string): void;
   add(): void;
-  /** Settings, with none open (at You). */
-  settings(): void;
   /** A workspace's warning, pressed: for the open one, its trouble seen to (as its light's); another is opened. */
   trouble(id: string): void;
   /** Copy a workspace on another computer of yours here (0376), by its own id. */
@@ -63,7 +63,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       const keys = s.keyOf?.(w);
       return {
         label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
-        checked: w.id === s.current,
+        checked: !s.unchecked && w.id === s.current,
         run: () => act.switch(w.id),
         testid: `workspace:${w.id}`,
         ...(icons.length ? { icons } : {}),
@@ -78,7 +78,5 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       divided: i === 0 && s.workspaces.length > 0,
     })) : []),
     ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', divided: s.workspaces.length > 0 }] : []),
-    // With none open, Settings (at You) has no row of its own to sit on.
-    ...(s.current === null ? [{ label: S.workspaceSwitcher.allSettings, run: () => act.settings(), testid: 'workspace-settings', divided: s.workspaces.length > 0 && !s.canAdd }] : []),
   ];
 }

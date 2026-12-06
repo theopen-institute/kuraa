@@ -4,7 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/src/index.js';
-import { nodeFeatures, nodeManifests, standardDevices } from '../../packages/run-components/src/index.js';
+import { nodeFeatures, nodeManifests } from '../../packages/run-components/src/index.js';
 import { markLengthsFeature, marksFeature } from '../../packages/feature-example/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { standardLanguages } from '../../packages/language-en/src/index.js';
@@ -32,7 +32,7 @@ const running = await startHost({
   port: E2E.port,
   host: '127.0.0.1',
   token: E2E.token,
-  run: { engines: ['r'], components: standardDevices, allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
+  run: { engines: ['r'], allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
   // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on for the workspace.
   features: [...standardFeatures, ...nodeFeatures, marksFeature, markLengthsFeature],
   // Their manifests (0403), the example's as its author would write them: their names, its point, and the other's

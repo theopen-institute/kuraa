@@ -1,7 +1,7 @@
 // What is done to the panes and their tabs (0178, 0192, App.vue's): something opened in them, a tab shown, closed,
 // gone back or forward in, the pane beside opened or closed, a tab's menu, a split resized, and drops on the panes.
 import type { Ref, ShallowRef } from 'vue';
-import type { OpenIn } from '@kuraa-writer/feature-kit/client';
+import type { OpenIn } from '@kuraa-writer/page-kit';
 import type { TreeFile } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import * as L from './layout.js';

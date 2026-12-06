@@ -10,7 +10,7 @@
 // them, whichever workspace is open, and the view drawn again on a switch starts
 // as it was (viewMemory.ts) while it looks again.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { openIn, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { openIn, type PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import type { DeviceLibraryEntry, DeviceOverview, DeviceService, PdfLinkService } from './contract.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';

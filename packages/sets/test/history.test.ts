@@ -1,7 +1,7 @@
 // A set's documents' histories (0166): made and last changed, and by whom, from
 // the commits newest first, renames followed, what is not committed yet over it.
 import { describe, expect, it } from 'vitest';
-import type { FileChange, HistoryCommit } from '@kuraa-writer/feature-kit/host';
+import type { FileChange, HistoryCommit } from '@kuraa-writer/host-kit';
 import { historiesFrom, withEdited } from '../src/history.js';
 
 const ana = { name: 'Ana', email: 'ana@example.org' };

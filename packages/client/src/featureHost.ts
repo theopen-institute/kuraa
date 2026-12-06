@@ -9,9 +9,10 @@ import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from 
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/feature-kit/client';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { type SyncStateService } from '@kuraa-writer/page-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
@@ -29,13 +30,17 @@ import { pageBackups } from './backupService.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
-import type { PopupMenu } from '@kuraa-writer/feature-kit/platform';
-import { POINTS as FEATURE_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa-writer/feature-kit/client';
+import type { PopupMenu } from '@kuraa-writer/platform-kit';
+import { POINTS as PAGE_KIT_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa-writer/page-kit';
+import { POINTS as THEME_POINTS } from '@kuraa-writer/theme-kit';
+import { POINTS as LANGUAGE_POINTS } from '@kuraa-writer/language-kit';
+import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
 
-/** The core's points this page offers (0403), the device's apart (the app says those): what a component's page half may require. */
-const PAGE_POINTS: { readonly [point: string]: PointVersion } = Object.fromEntries(
-  Object.entries({ ...FEATURE_POINTS, ...EDITOR_POINTS }).filter(([p]) => !p.startsWith('platform.')),
-);
+/**
+ * The core's points this page offers (0403), each kit's table (0434), the device's apart (the app says those): what a
+ * component's page half may require.
+ */
+const PAGE_POINTS: { readonly [point: string]: PointVersion } = { ...PAGE_KIT_POINTS, ...THEME_POINTS, ...LANGUAGE_POINTS, ...EDITOR_POINTS, ...PROSEMIRROR_POINTS };
 
 /** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
 const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };

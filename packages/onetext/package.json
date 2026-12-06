@@ -48,6 +48,7 @@
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "vue": "^3.5.45"
   }
 }

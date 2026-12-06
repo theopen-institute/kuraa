@@ -4,8 +4,8 @@
 // for the next round; what keeps a workspace from syncing as it should, warned of on the light and in the menu, and
 // pressed, synced again and seen to in Settings. The others' are asked as the menu opens, for their warnings.
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/feature-kit/client';
-import type { SyncState, SyncStateService } from '@kuraa-writer/feature-kit';
+import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
+import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
 import type { HostApi, HubApi, HubWorkspace, YourWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import { loadWorkspaceLink } from './navigation.js';

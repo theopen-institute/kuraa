@@ -1,7 +1,7 @@
 // How features stand, asked of the host: no answer is not "no features" (0189).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_PROVIDERS, SHELL_SURFACES, type FeatureStatus } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_PROVIDERS, SHELL_SURFACES, type FeatureStatus } from '@kuraa-writer/page-kit';
 import { offeredSlots, useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 

@@ -9,7 +9,7 @@
 // read one at a time, in the background, never waited for by a search, which finds what has been read so far and
 // says how many are still being read. A file found to have no text at all is not read again until it changes.
 import { createHash } from 'node:crypto';
-import type { WorkspaceContext, FileChange, HistoryCommit, Json } from '@kuraa-writer/feature-kit/host';
+import type { WorkspaceContext, FileChange, HistoryCommit, Json } from '@kuraa-writer/host-kit';
 import type { AsPlainObject } from 'minisearch';
 import { proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa-writer/sets/contract';

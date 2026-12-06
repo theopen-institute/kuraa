@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contribute, defineHost, type PersonContext } from '../../packages/feature-kit/src/host.js';
+import { contribute, defineHost, type PersonContext } from '../../packages/host-kit/src/index.js';
 import { REFERENCE_SOURCES, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { pandocMarkdown } from '../../packages/format-pandoc/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';

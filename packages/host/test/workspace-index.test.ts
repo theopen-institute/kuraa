@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineHost, type WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
+import { defineHost, type WorkspaceIndexService } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 

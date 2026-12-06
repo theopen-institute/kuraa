@@ -1,6 +1,6 @@
 // The history as people read it: runs of the host's own saves grouped into
 // editing sessions, with named versions and merges standing out between them.
-import type { DocumentVersion } from '@kuraa-writer/feature-kit/client';
+import type { DocumentVersion } from '@kuraa-writer/page-kit';
 
 /** Saves this far apart or more start a new session. */
 const SESSION_GAP_MS = 2 * 60 * 60 * 1000;

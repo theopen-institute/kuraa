@@ -3,7 +3,7 @@
 // credentials' `hosts`), only where its manifest's `may` has `network`. What this can see is what goes through it: a
 // part that calls the platform's `fetch` itself, or opens a socket, is not seen here (`kuraa-component check` says so
 // of the global `fetch` in its sources).
-import { hostListed } from '@kuraa-writer/feature-kit';
+import { hostListed } from '@kuraa-writer/host-kit';
 import { NotAllowed } from './errors.js';
 
 /** What a feature's `fetch` is checked against, read as it is called (its manifest may be read after its part is made). */

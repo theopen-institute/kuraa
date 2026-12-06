@@ -3,7 +3,7 @@
 // pasted or dropped into it, and who made a commit. Everything goes through the
 // host, with the token in a header, never in an address: images are fetched and
 // shown from addresses made for this page (object URLs), let go when it closes.
-import type { DocumentFiles } from '@kuraa-writer/feature-kit/client';
+import type { DocumentFiles } from '@kuraa-writer/page-kit';
 import { ApiError, type HostApi } from './api.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);

@@ -2,7 +2,7 @@
 // what it keeps of a workspace is read afresh as each is opened (its page part started again).
 import { describe, expect, it } from 'vitest';
 import { fakePageContext } from '@kuraa-writer/component-fakes';
-import { route } from '@kuraa-writer/feature-kit/host';
+import { route } from '@kuraa-writer/host-kit';
 import { codingPage, codesOf } from '../src/client.js';
 import { CODEBOOK_NOW } from '../src/routes.js';
 

@@ -3,14 +3,14 @@ import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
-import type { NamedStyle, NamedTheme } from '@kuraa-writer/feature-kit/theme';
-import type { LanguagePack } from '@kuraa-writer/feature-kit/language';
+import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
+import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
-import type { SentComment } from '@kuraa-writer/feature-kit/client';
+import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
 

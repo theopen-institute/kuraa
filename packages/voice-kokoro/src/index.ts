@@ -15,7 +15,7 @@
 //
 // Sealed (0426 §3): it imports only what the host shares, its own files and its dependencies (ONNX Runtime, misaki). It
 // runs under Node only (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/run-components).
-import { contribute, defineHost, type GivenDownload, type PersonContext, type PersonPart } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, type GivenDownload, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { saying, VOICES, type VoiceInfo, type VoiceSource } from '@kuraa-writer/read-aloud/contract';
 import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION, runtimeDir, runtimeDownloads, runtimeFetched } from './download.js';
 import { LANGUAGES } from './espeak.js';

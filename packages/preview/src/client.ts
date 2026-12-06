@@ -9,7 +9,7 @@
 // text: the host renders the document as its file has it, and the panel follows where it is written
 // (`SurfaceDocument.sync()`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
 import PreviewPanel from './PreviewPanel.vue';
 import { KEYS, S } from './strings.js';
 import { askExport } from './exporting.js';

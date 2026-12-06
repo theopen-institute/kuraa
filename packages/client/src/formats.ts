@@ -6,8 +6,8 @@
 import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import type { FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
-import type { EditorFormat, FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import type { FormatsService } from '@kuraa-writer/feature-kit/client';
+import type { EditorFormat, FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import type { FormatsService } from '@kuraa-writer/page-kit';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { loadEditorsOff } from './editor-choices.js';
 

@@ -9,7 +9,7 @@
 import { hashText } from '@kuraa-writer/kernel';
 import type { ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/model';
 import type { HostApi, RunInfo } from './api.js';
-import type { CodeChunkFound, CodeChunkState, DocumentRunner } from '@kuraa-writer/feature-kit/client';
+import type { CodeChunkFound, CodeChunkState, DocumentRunner } from '@kuraa-writer/page-kit';
 import { chunkDrawer, onChunkDrawers } from './code.js';
 import { S } from './strings.js';
 

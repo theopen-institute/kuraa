@@ -1,6 +1,6 @@
 // Reading aloud's settings (0254): the speed, and the voice chosen for each language. Kept in this browser, as
 // composition mode's are (0120): the voices one computer has are not another's.
-import { browserStorage } from '@kuraa-writer/feature-kit/client';
+import { browserStorage } from '@kuraa-writer/page-kit';
 
 export interface ReadAloudPrefs {
   /** 1 is the voice's own pace. */

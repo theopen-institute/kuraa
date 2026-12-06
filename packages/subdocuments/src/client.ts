@@ -16,7 +16,7 @@
 // notes, headings and header's block: `semantics`, `header`, in split.ts), never Pandoc's node names, and works in
 // ProseMirror's view, which its plugin is given (`editor.plugins`): a split and a merge are changes made there.
 import type { DocumentType } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

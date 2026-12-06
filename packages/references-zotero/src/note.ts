@@ -6,7 +6,7 @@
 // highlights and underlines, colours), on a DOM made by linkedom, and written
 // out by the format's serializer. Going back, the format's parse is written as
 // the HTML Zotero's editor saves. Nothing here parses HTML or Markdown itself. The type is the host's own
-// (`ctx.service('formats').type('pandoc-markdown')`, 0426 H6), given to each function: this imports no format.
+// (`ctx.service('document-types').type('pandoc-markdown')`, 0426 H6, 0434 §5), given to each function: this imports no format.
 //
 // What one side cannot hold as the other does is said, in words, never written
 // as the nearest thing: `lost` (a note's, reading it) and `cannot` (a

@@ -66,6 +66,8 @@
     "@kuraa-writer/devices": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "@kuraa-writer/references": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"

@@ -16,7 +16,7 @@
 // (none, or a format's that keeps it elsewhere) has none of this.
 import { untitledName, type DocumentHeader, type DocumentHeaderBlock, type DocumentType } from '@kuraa-writer/format-kit';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
-import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/format-kit/prosemirror';
+import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view';

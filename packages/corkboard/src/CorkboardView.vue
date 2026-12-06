@@ -8,7 +8,7 @@
 // label, a status and a target are edited in place, into the document's
 // header, open or not.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
-import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa-writer/details/contract';

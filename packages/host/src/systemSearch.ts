@@ -10,7 +10,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
-import type { SearchIndexService, SearchItem } from '@kuraa-writer/feature-kit/platform';
+import type { SearchIndexService, SearchItem } from '@kuraa-writer/platform-kit';
 import { hashing } from './crypto.js';
 import { writeAtomic } from './files.js';
 import type { Host } from './host.js';

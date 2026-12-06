@@ -2,7 +2,7 @@
 // (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.providers`), the shell's views, the editor's and file marks,
 // where its manifest names the point; one not named, or of another major, refused and said.
 import { describe, expect, it } from 'vitest';
-import { contribute, extensionPoint, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/feature-kit/client';
+import { contribute, extensionPoint, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
 import { contributedTo, contributes, ownTo, pointRefusals, providersFor, settingsOf, tabsOf } from '../src/pointsInUse.js';
 import type { ActiveFeature } from '../src/features.js';

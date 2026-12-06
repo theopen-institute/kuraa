@@ -26,7 +26,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import type { Json } from '@kuraa-writer/feature-kit/host';
+import type { Json } from '@kuraa-writer/host-kit';
 
 /** Where the feed is, on the host's address (under /w/<id> on a hub). */
 export const CHANGES_PATH = '/changes';

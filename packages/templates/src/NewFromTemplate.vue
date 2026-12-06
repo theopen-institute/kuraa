@@ -6,7 +6,7 @@
 // blank document) first, the one the folder names chosen; saved in the folder's
 // file.
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
-import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { DEFAULT, NEW, TEMPLATES } from './routes.js';
 import { into, load, mode } from './store.js';

@@ -4,7 +4,8 @@
 // commit. What it says is kept by its workspace part (kept-passages.ts).
 import { describe, expect, it } from 'vitest';
 import { fakePersonContext } from '@kuraa-writer/component-fakes';
-import type { Contributed, DownloadState, GivenDownload } from '@kuraa-writer/feature-kit';
+import type { Contributed } from '@kuraa-writer/feature-kit';
+import type { DownloadState, GivenDownload } from '@kuraa-writer/host-kit';
 import { readAloudFeature } from '../src/index.js';
 import { consentName } from '../src/part.js';
 import { saying, SPEECH, type SaidPassage, type Speech, type VoiceSource } from '../src/contract.js';

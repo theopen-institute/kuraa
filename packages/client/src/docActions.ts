@@ -3,7 +3,7 @@
 // match in its own document, and puts a version in its place, itself (@kuraa-writer/text-editor's docActions.ts, 0423
 // step 4); how a match is found in a text is the page's one copy, feature-kit's (`matchInText`, 0423 step 5).
 import { fieldIn, formerFieldName, writingFields, type DocumentType } from '@kuraa-writer/kernel';
-import { matchInText, type MatchTarget } from '@kuraa-writer/feature-kit/client';
+import { matchInText, type MatchTarget } from '@kuraa-writer/page-kit';
 
 export type { MatchTarget };
 

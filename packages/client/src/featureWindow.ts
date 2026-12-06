@@ -8,7 +8,7 @@
 // elsewhere put it there), Escape closing it, one at a time (another opened closes the one before, but for a menu
 // opened from inside a popover or a dialog), and a popover's narrow form, a sheet at the window's foot, on a phone's
 // width (0294).
-import type { DialogOptions, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/feature-kit/client';
+import type { DialogOptions, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/page-kit';
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import type { ContextItem } from './ContextMenu.vue';
 import { focusables, focusBack, focusPlace, openModal } from './focus.js';

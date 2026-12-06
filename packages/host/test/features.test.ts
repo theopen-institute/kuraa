@@ -12,7 +12,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { z } from 'zod';
-import { contribute, contributeOpened, defineHost, extensionPoint, route, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa-writer/feature-kit/host';
+import { contribute, contributeOpened, defineHost, extensionPoint, route, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa-writer/host-kit';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa-writer/feature-example';
 import { MARK_NOTES } from '@kuraa-writer/feature-example/contract';
 import { ASKED_BY, defineRoute } from '@kuraa-writer/feature-kit';

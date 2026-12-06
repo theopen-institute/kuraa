@@ -21,6 +21,7 @@
       "shell.settings": "1.0"
     },
     "uses": {
+      "kuraa.backup-kinds": "1.0",
       "kuraa.backups": "1.0"
     }
   },
@@ -30,6 +31,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@kuraa-writer/feature-kit": "workspace:*"
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*"
   }
 }

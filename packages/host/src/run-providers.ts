@@ -5,7 +5,7 @@
 // is a device's feature (engine-r, env-podman, tool-tinytex, render-pandoc), on where it is loaded and on for the
 // device: what may run code is the operator's, who says which features the host has (the programs that start it pass
 // them, with --component for more) and turns running on.
-import type { HostFeature } from '@kuraa-writer/feature-kit/host';
+import type { HostFeature } from '@kuraa-writer/host-kit';
 import { CODE_POINTS, POINTS as RUN_POINTS, RUN_ID, type Engine, type Environment, type Renderer, type Tool } from '@kuraa-writer/run-kit';
 import { manifestSchema, serves } from './manifest-schema.js';
 

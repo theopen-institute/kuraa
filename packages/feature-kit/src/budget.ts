@@ -6,7 +6,23 @@
 // Saving battery is fewer wake-ups (longer between rounds); saving data is fewer bytes (no large downloads, no
 // prefetching). Being on battery alone saves nothing: only Low Power Mode or battery saver, the system's word for
 // every app (0389, *Decided* 2).
-import type { DeviceFacts } from './platform.js';
+
+/**
+ * What the budget is made from of the device's facts (platform-kit's `DeviceFacts`, which satisfies it), so that this
+ * kit, which both halves share, names no other kit (0434 §1).
+ */
+export interface BudgetFacts {
+  /** The system asked every app to save battery. */
+  lowPower?: boolean;
+  /** Running on its battery: said, never counted (0389, *Decided* 2). */
+  onBattery?: boolean;
+  /** The network costs. */
+  expensive?: boolean;
+  /** The person asked every app to save data. */
+  constrained?: boolean;
+  /** A network at all. */
+  online?: boolean;
+}
 
 /** Spend as usual, or save. */
 export type Spend = 'spend' | 'save';
@@ -36,7 +52,7 @@ export const SPEND: Budget = Object.freeze({ battery: 'spend', data: 'spend', on
 const choose = (choice: SaveChoice, asked: boolean): Spend => (choice === 'always' || (choice === 'system' && asked) ? 'save' : 'spend');
 
 /** The budget from the facts and the person's choices. */
-export function budgetOf(facts: DeviceFacts, choices: SaveChoices = DEFAULT_SAVE_CHOICES): Budget {
+export function budgetOf(facts: BudgetFacts, choices: SaveChoices = DEFAULT_SAVE_CHOICES): Budget {
   return {
     battery: choose(choices.saveBattery, facts.lowPower === true),
     data: choose(choices.saveData, facts.expensive === true || facts.constrained === true),

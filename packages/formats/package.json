@@ -16,6 +16,7 @@
     "@kuraa-writer/format-pdf": "workspace:*",
     "@kuraa-writer/format-rmarkdown": "workspace:*",
     "@kuraa-writer/format-text": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*"
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*"
   }
 }

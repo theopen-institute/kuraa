@@ -3,7 +3,7 @@
 // Greek, Cyrillic, IBM's Pi), so every file a face has is asked for; then each file is listed with whether it loaded.
 // Not built into the app.
 import '@kuraa-writer/client/style.css';
-import { BUNDLED_FACES, BUNDLED_FONTS } from '@kuraa-writer/feature-kit/theme';
+import { BUNDLED_FACES, BUNDLED_FONTS } from '@kuraa-writer/theme-kit';
 
 const STYLES = [
   { label: 'Regular', weight: '400', style: 'normal' },

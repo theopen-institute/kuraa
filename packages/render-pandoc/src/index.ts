@@ -21,8 +21,8 @@
 // /workspace (a quoted passage found as the workspace finds it), its own dependencies and Node's own modules; what the
 // host's render page runs for it is its renderer's `page` (page-tools.ts, H7), so the host imports it no more.
 // packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it.
-import type { Download } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import type { Download } from '@kuraa-writer/host-kit';
+import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { RENDERERS, type Renderer, type RenderFormat, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { convertToMarkdown, READERS } from './convert.js';
 import { fetched, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';

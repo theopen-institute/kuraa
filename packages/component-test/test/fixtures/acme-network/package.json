@@ -16,6 +16,6 @@
     "hosts": ["api.example.org"]
   },
   "peerDependencies": {
-    "@kuraa-writer/feature-kit": "^5.0.0"
+    "@kuraa-writer/host-kit": ">=1.0.0"
   }
 }

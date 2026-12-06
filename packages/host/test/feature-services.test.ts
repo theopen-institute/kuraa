@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { BYTES, defineRoute, ASKED_BY } from '@kuraa-writer/feature-kit';
-import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 
@@ -140,15 +140,15 @@ describe('the core’s services, as a feature opens', () => {
     const early = defineHost({
       id: 'early',
       workspace: (ctx) => {
-        for (const name of ['formats', 'rendered', 'linked-documents']) seen[name] = ctx.service(name) !== null;
+        for (const name of ['document-types', 'rendered', 'linked-documents']) seen[name] = ctx.service(name) !== null;
         return {};
       },
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.formats': '1.0', 'kuraa.rendered': '1.0', 'kuraa.linked-documents': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
+      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.document-types': '1.0', 'kuraa.rendered': '1.0', 'kuraa.linked-documents': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
       await host.close();
-      expect(seen).toEqual({ formats: true, rendered: true, 'linked-documents': true });
+      expect(seen).toEqual({ 'document-types': true, rendered: true, 'linked-documents': true });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -192,9 +192,9 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     try {
       for (const d of dirs) execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: d });
       // Two of the person's own, and one that is not theirs (a host open to others: no part, no route).
-      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.formats': '1.0' } })], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.formats': '1.0' } })], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.formats': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
       const which = async (h: RunningHost) => {
         const r = await fetch(`${h.url}/api/features/theirs/which`, { headers: { authorization: `Bearer ${h.token}` } });
         return r.ok ? ((await r.json()) as { part: string }).part : r.status;

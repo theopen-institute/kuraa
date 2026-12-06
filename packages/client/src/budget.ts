@@ -4,8 +4,8 @@
 // less often, no prefetching, panes' rules asked less often), features through `ctx.budget()`, Settings › This
 // computer changes the choices through it. A page that is not its hub's owner's (a joined host's) follows the system.
 import { computed, inject, shallowRef, watch, type InjectionKey } from 'vue';
-import { budgetOf, DEFAULT_SAVE_CHOICES, sameBudget, SPEND, type Budget, type DeviceFacts, type SaveChoices } from '@kuraa-writer/feature-kit/client';
-import type { Platform } from '@kuraa-writer/feature-kit/platform';
+import { budgetOf, DEFAULT_SAVE_CHOICES, sameBudget, SPEND, type Budget, type DeviceFacts, type SaveChoices } from '@kuraa-writer/page-kit';
+import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HubApi } from './hubApi.js';
 
 export interface DeviceBudget {

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { HostFeature } from '@kuraa-writer/feature-kit/host';
+import type { HostFeature } from '@kuraa-writer/host-kit';
 import type { Host } from '../src/host.js';
 import { changeSealed, readSealed, readYou } from '../src/you.js';
 import { keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';

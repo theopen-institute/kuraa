@@ -7,7 +7,7 @@
 // fontkit); fonts dropped on it come through the page's drags (`ctx.drag`, 0426 H4); its look is its own (`styles`, from styles.css, every class it draws starting "theme-editor-").
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_PROVIDERS, type PickedFile, type PlatformFile } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_PROVIDERS, type PickedFile, type PlatformFile } from '@kuraa-writer/page-kit';
 import ThemeEditor from './ThemeEditor.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';

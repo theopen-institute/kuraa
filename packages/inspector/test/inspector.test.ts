@@ -1,7 +1,7 @@
 // The inspector (0210): which sections it shows and in what order, and its host half making notes files.
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { callRoute } from '@kuraa-writer/feature-kit/host';
+import { callRoute } from '@kuraa-writer/host-kit';
 import { fakeHostContext } from '@kuraa-writer/component-fakes';
 import { notesOf, PROJECT_NOTES, type InspectorSection } from '../src/contract.js';
 import { inspectorFeature } from '../src/index.js';

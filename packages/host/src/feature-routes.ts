@@ -17,7 +17,7 @@ import {
   type Person,
   type RouteFailure,
 } from '@kuraa-writer/feature-kit';
-import type { HostRoute, PartRoute } from '@kuraa-writer/feature-kit/host';
+import type { HostRoute, PartRoute } from '@kuraa-writer/host-kit';
 import { HttpError, NotAllowed } from './errors.js';
 import { personOf } from './input.js';
 

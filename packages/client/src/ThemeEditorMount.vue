@@ -5,8 +5,8 @@
 // closed, the page shows the theme chosen. The editor saves as the theme changes (0405), as it is left too: a save
 // may come as it is disposed, and is kept still. A theme it made, forgotten when it is back where it started (0409).
 import { onMounted, onUnmounted, useTemplateRef } from 'vue';
-import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa-writer/feature-kit/client';
-import type { Theme } from '@kuraa-writer/feature-kit/theme';
+import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa-writer/page-kit';
+import type { Theme } from '@kuraa-writer/theme-kit';
 import { chooseTheme, chosenTheme, fontsOf, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
 
 const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();

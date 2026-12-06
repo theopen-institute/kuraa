@@ -4,7 +4,7 @@
 import { shallowRef, type ShallowRef } from 'vue';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { FILE_DRAG } from '@kuraa-writer/feature-kit/client';
+import { FILE_DRAG } from '@kuraa-writer/page-kit';
 import type { Side } from './layout.js';
 
 /** What a tab's drag carries, kept in the page. */

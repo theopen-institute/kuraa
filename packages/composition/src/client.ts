@@ -9,7 +9,7 @@
 // elsewhere. It reads the open document's common reads (`OpenDocument`: its header, its type and text); ProseMirror's
 // view only where it is ProseMirror's (its plugins, and the words counted from the view's document as it is typed,
 // without writing the text out at every change).
-import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type OpenDocument, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type OpenDocument, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { liveWords, proseWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 import { fade, refresh, typewriter } from './plugins.js';

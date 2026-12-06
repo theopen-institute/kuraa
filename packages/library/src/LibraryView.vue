@@ -12,8 +12,8 @@
 // whichever workspace is open, and the view drawn again on a switch starts as it
 // was (store.ts: lastShown) while it looks again.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, openIn } from '@kuraa-writer/feature-kit/client';
-import type { PageContext, ViewNavigation } from '@kuraa-writer/feature-kit/client';
+import { browserStorage, openIn } from '@kuraa-writer/page-kit';
+import type { PageContext, ViewNavigation } from '@kuraa-writer/page-kit';
 import { REFERENCE_DRAG_TYPE } from './contract.js';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';

@@ -3,7 +3,7 @@
 // `cloudCredential`, read as each call needs it); a passage longer than the service takes at once is said in chunks,
 // split at sentences, each told the text around it; the chunks' audio is decoded and joined, and their timings become a
 // mark at every word of the passage.
-import type { FeatureCredential } from '@kuraa-writer/feature-kit/host';
+import type { FeatureCredential } from '@kuraa-writer/host-kit';
 import { saying, type SaidPassage, type VoiceInfo, type VoiceSource } from '@kuraa-writer/read-aloud/contract';
 import { joinPcm, toPcm, type Pcm } from './audio.js';
 import { http, VoiceServiceError } from './http.js';

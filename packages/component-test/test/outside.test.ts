@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 const ROOT = join(import.meta.dirname, '../../..');
 // format-pandoc's contracts too: the host's standard types take R Markdown's from them (0428 §7), so the kit leaves them
 // out, as it does the kits.
-const PACKED = ['format-kit', 'feature-kit', 'run-kit', 'text-type', 'format-pandoc', 'component-test'];
+const PACKED = ['format-kit', 'prosemirror-kit', 'feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'run-kit', 'text-type', 'format-pandoc', 'component-test'];
 /** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and Vite (with Vue's plugin) to build. */
 const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'vite', '@vitejs/plugin-vue', 'vue', 'typescript', 'zod'];
 
@@ -22,7 +22,7 @@ let work: string;
 function installed(name: string): string {
   // Found from a package of the repository's that depends on it.
   let dir: string | null = null;
-  for (const from of ['component-test', 'host', 'run-kit', 'feature-kit']) {
+  for (const from of ['component-test', 'host', 'run-kit', 'feature-kit', 'language-kit', 'page-kit']) {
     try {
       dir = dirname(realpathSync(createRequire(join(ROOT, 'packages', from, 'package.json')).resolve(name)));
       break;

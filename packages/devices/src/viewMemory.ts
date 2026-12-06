@@ -2,7 +2,7 @@
 // (the filter, the folders open, the devices listed already, how far down) is kept for them in this browser (0173: their
 // own storage); what it showed, while the page lives, so the view drawn again when the open workspace changes starts as
 // it was, looking again meanwhile.
-import { browserStorage } from '@kuraa-writer/feature-kit/client';
+import { browserStorage } from '@kuraa-writer/page-kit';
 import type { DeviceLibraryEntry, DeviceOverview } from './contract.js';
 
 const KEPT = 'kuraa:devices-view';

@@ -11,7 +11,7 @@
 // entries, the picker offers the reference libraries of whoever types (0177:
 // Zotero, with their own key), whose entries are copied into the bibliography when taken.
 import { CITING_SERVICE, REFERENCE_DRAG_TYPE, type EditorReferences, type Quotation, type ReferenceMatch } from '@kuraa-writer/library/contract';
-import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/format-kit/prosemirror';
+import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { writeQuotation } from './quotation.js';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';

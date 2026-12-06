@@ -5,7 +5,7 @@
 //
 // What saving does is the core's (the owner's lists, 0389): here are its paces, read where each thing is paced.
 import { budgetOf, sameBudget, DEFAULT_SAVE_CHOICES, type Budget, type SaveChoices } from '@kuraa-writer/feature-kit';
-import { deviceFacts, type DeviceFacts } from '@kuraa-writer/feature-kit/platform';
+import { deviceFacts, type DeviceFacts } from '@kuraa-writer/platform-kit';
 
 export class DeviceBudget {
   private told: DeviceFacts = {};

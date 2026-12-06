@@ -6,7 +6,7 @@
 //
 // Sealed from its first commit (0426 §3): it imports only what the host and the page share, and its own files and
 // dependencies. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
-import { defineHost } from '@kuraa-writer/feature-kit/host';
+import { defineHost } from '@kuraa-writer/host-kit';
 import { referencesPart } from './part.js';
 
 export { PLACE, referencesPart } from './part.js';

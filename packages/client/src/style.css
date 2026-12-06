@@ -511,76 +511,11 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100% - 16px); }
 
 
-/* The header, in Document settings: a label column, the value, and a button to remove the field. */
-.header-form { display: grid; gap: var(--sp-10); }
-.header-form > * { min-width: 0; }
-.header-top { display: flex; align-items: flex-start; gap: var(--sp-12); }
-.header-heading { flex: 1; min-width: 0; }
-.header-heading p { margin: 0; font-size: var(--fs-12_5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A choice of two or three, side by side (Add workspace, Invite); the header's form in Document settings is
+   format-pandoc's look (0426 step 6). */
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-7); padding: var(--sp-2); gap: var(--sp-2); flex: none; }
 .segmented button { border: 0; padding: var(--sp-3) var(--sp-12); font-size: var(--fs-13); border-radius: var(--r-5); }
 .segmented button.active { background: var(--accent-soft); color: var(--text); }
-.header-note { margin: 0; font-size: var(--fs-12_5); padding: var(--sp-6) var(--sp-10); border-radius: var(--r-6); background: var(--accent-soft); }
-.header-body { overflow: auto; min-height: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: var(--sp-4) var(--sp-2); }
-.header-empty { padding: var(--sp-28) var(--sp-12); text-align: center; }
-.header-empty p { margin: 0 0 4px; }
-.header-row {
-  display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: var(--sp-4) var(--sp-14); align-items: start;
-  padding: var(--sp-10) 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-}
-.header-row:last-child { border-bottom: 0; }
-.header-label { display: grid; gap: var(--sp-1); padding-top: var(--sp-6); min-width: 0; }
-.header-label-name { font-weight: 500; overflow-wrap: anywhere; }
-.header-label code { font-size: var(--fs-11_5); color: var(--muted); overflow-wrap: anywhere; }
-.header-value { display: grid; gap: var(--sp-4); min-width: 0; }
-.header-value input:not([type='checkbox']), .header-value textarea, .header-search {
-  width: 100%; font: 14px var(--font); color: var(--text); background: var(--bg);
-  border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8);
-}
-.header-value textarea { resize: vertical; line-height: 1.45; field-sizing: content; min-height: 3.6em; max-height: 16em; }
-.header-value input:focus, .header-value textarea:focus, .header-search:focus, .header-yaml-all:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -1px; border-color: var(--accent); }
-.header-value .header-number { width: 120px; }
-.header-yaml { font: 13px/1.5 var(--mono) !important; tab-size: 2; }
-.header-inline { display: flex; gap: var(--sp-6); align-items: center; }
-.header-inline input { flex: 1; min-width: 0; }
-.header-switch { display: inline-flex; align-items: center; gap: var(--sp-8); padding-top: var(--sp-6); cursor: pointer; }
-.header-switch input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.header-help { margin: 0; font-size: var(--fs-12); color: var(--muted); }
-.header-error { margin: 0; font-size: var(--fs-12_5); color: var(--warn); }
-.header-remove { border: 0; color: var(--muted); padding: var(--sp-4) var(--sp-6); margin-top: 3px; font-size: var(--fs-12); }
-.header-remove:hover { color: var(--warn); }
-.header-remove-placeholder { width: 24px; }
-.header-list { display: grid; gap: var(--sp-5); }
-.header-list-remove { border: 0; color: var(--muted); padding: var(--sp-2) var(--sp-7); }
-.header-list-add { justify-self: start; border: 0; color: var(--accent); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-13); }
-.header-actions { margin-top: 0; align-items: center; }
-.header-pending { color: var(--muted); font-size: var(--fs-12_5); }
-.header-add { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); font-weight: 500; padding: var(--sp-4) var(--sp-12); }
-.header-add:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, var(--accent-soft)); }
-.header-yaml-body { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--sp-6); padding: var(--sp-8) 0; border: 0; }
-.header-yaml-all {
-  width: 100%; min-height: 16em; resize: vertical; color: var(--text); background: var(--code-bg);
-  border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-10) var(--sp-12);
-}
-/* Adding a field: a search box, and the fields in boxes of their own, plainly apart from the panel. */
-.header-picker { display: grid; gap: var(--sp-8); align-content: start; padding-top: var(--sp-8); }
-.header-search {
-  font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border);
-  border-radius: var(--r-6); padding: var(--sp-6) var(--sp-10); width: 100%; box-sizing: border-box;
-}
-.header-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.header-group { border: 1px solid var(--border); border-radius: var(--r-8); background: var(--surface); padding: var(--sp-2) var(--sp-4) var(--sp-4); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
-.header-group h3 { margin: 8px 8px 2px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.header-option { display: grid; gap: var(--sp-1); width: 100%; text-align: left; border: 0; padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); }
-.header-option:hover:not(:disabled), .header-option:focus-visible { background: var(--selected); outline: none; }
-.header-picker > .header-option { border: 1px dashed var(--border); }
-.header-option-name { font-weight: 500; }
-.header-option-name code { font-weight: 400; font-size: var(--fs-11_5); color: var(--muted); margin-left: 4px; }
-.header-option-about { font-size: var(--fs-12_5); color: var(--muted); }
-@media (max-width: 560px) {
-  .header-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .header-label { grid-column: 1 / -1; padding-top: 0; }
-}
 
 /* New file and Rename: the title, and the filename made from it. */
 .modal.naming { width: min(460px, 92vw); }

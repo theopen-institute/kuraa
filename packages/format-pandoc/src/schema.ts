@@ -1,6 +1,6 @@
 import type { MarkSpec, NodeSpec } from 'prosemirror-model';
 import { attrValue, cssLength } from './attributes.js';
-import { DOC_SCHEME, documentIdOf } from '@kuraa-writer/kernel';
+import { DOC_SCHEME, documentIdOf } from '@kuraa-writer/format-kit';
 
 // Schema fragments for Pandoc markdown. Exported as plain objects so that other
 // document types (R Markdown) can compose them through createPandocType.
@@ -221,7 +221,7 @@ function atom(className: string, attr: string): NodeSpec {
 }
 
 // A link to a document by its id (0182): the kernel's, as every format reads one alike.
-export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from '@kuraa-writer/kernel';
+export { DOC_SCHEME, documentIdOf, documentLinkOf } from '@kuraa-writer/format-kit';
 
 /**
  * A document's addresses are shown as written, but only these reach the page:

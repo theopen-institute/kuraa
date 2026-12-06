@@ -272,6 +272,12 @@ export default tseslint.config(
     ...(host.length ? [{ files: host, rules: merge(featureCore, noYjs, noPragmatic, sealedTo('host')) }] : []),
     { files: [`packages/${dir}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, ...contract.map(sealedTo)) },
   ]),
+  // format-pandoc's Source view look (0428 §1, FormatPage.source), sealed (0426 step 6): CodeMirror's language, tags and
+  // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them.
+  {
+    files: ['packages/format-pandoc/src/editor/source.ts'],
+    rules: merge(restrict(['node:*'], 'The Source view’s look runs in the browser.'), noYjs, noPragmatic, sealedTo('page')),
+  },
   // The editor of text documents (0423 steps 4 and 5, §7, §8), sealed: its page part is all of it, with a sealed page
   // half's rules, after its blocks above, and CodeMirror its own (its Source view, code blocks, past versions' source)
   // as no other component's (the page shares it, @codemirror/* in feature-kit's table).

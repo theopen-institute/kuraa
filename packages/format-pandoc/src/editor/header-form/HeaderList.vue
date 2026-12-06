@@ -48,8 +48,8 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
-  <div class="header-list">
-    <div v-for="(item, i) in modelValue" :key="i" class="header-inline">
+  <div class="format-pandoc-header-list">
+    <div v-for="(item, i) in modelValue" :key="i" class="format-pandoc-header-inline">
       <input
         :id="i === 0 ? idBase : undefined"
         :ref="setInput(i)"
@@ -59,11 +59,11 @@ function onKey(e: KeyboardEvent, i: number) {
         @input="set(i, ($event.target as HTMLInputElement).value)"
         @keydown="onKey($event, i)"
       >
-      <button type="button" class="header-list-remove" :title="S.removeOne" :aria-label="S.removeItem(label, i + 1)" @click="remove(i)">−</button>
+      <button type="button" class="format-pandoc-header-list-remove" :title="S.removeOne" :aria-label="S.removeItem(label, i + 1)" @click="remove(i)">−</button>
     </div>
     <datalist v-if="choices" :id="`${idBase}-choices`">
       <option v-for="c in choices" :key="c" :value="c" />
     </datalist>
-    <button type="button" class="header-list-add" @click="insert(modelValue.length)">{{ S.another }}</button>
+    <button type="button" class="format-pandoc-header-list-add" @click="insert(modelValue.length)">{{ S.another }}</button>
   </div>
 </template>

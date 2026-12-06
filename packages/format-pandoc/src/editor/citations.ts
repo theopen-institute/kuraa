@@ -21,7 +21,7 @@ import { parse as parseYaml } from 'yaml';
 import { CITATION_KEY, citeKey, readCitation } from '../citations.js';
 import { bibliographyPaths, entryLabel, headerReferences, headerWithBibliography, readBibliography, type BibEntry } from '../bibliography.js';
 import { relativeTarget, workspacePath } from './paths.js';
-import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
+import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/format-kit';
 
 const CITE = 'citation';
 

@@ -3,8 +3,7 @@
 // services to pages (`kuraa.documents`, `kuraa.renders`, …), the window's primitives, and the helpers every page part
 // may use (what was dropped from the computer, a file dragged within the page). Framework free, as editor modules are
 // (0016). A page part is `definePage`'s (page.ts); this entry gives it all, with what both halves share (./index).
-import type { FileIcon, PackageResult, SentComment } from '@kuraa-writer/kernel';
-import type { EditorView } from 'prosemirror-view';
+import type { PackageResult, SentComment } from '@kuraa-writer/kernel';
 import type { Theme } from './theme.js';
 import type { Anchor, Json } from './index.js';
 import type { Room } from './rooms.js';
@@ -25,7 +24,7 @@ export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type 
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
 export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlocksService, type FormatsService } from './formats.js';
 export { KURAA_ROOMS, type ProseMirrorRoom, type Room, type RoomPeer, type RoomStanding, type RoomsService } from './rooms.js';
-export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, type DocumentMenuContext, type DocumentTab, type DocumentTabFrame, type FolderTab, type FolderTabFrame, type NavigationView, type OpenDocument, type PageTab, type PageTabFrame, type ProviderSlot, type Reveal, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation, type ViewNavigation } from './shell.js';
+export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, type DocumentMenuContext, type DocumentTab, type DocumentTabFrame, type DocumentVersionCommit, type DocumentVersionFrame, type FolderTab, type FolderTabFrame, type NavigationView, type OpenDocument, type PageTab, type PageTabFrame, type ProviderSlot, type Reveal, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation, type ViewNavigation } from './shell.js';
 
 /** How the open document (or, with none open, the host) is connected, in words, and who else is here. */
 export interface ConnectionInfo {
@@ -130,51 +129,6 @@ export type SettingsPlace =
 
 /** The system's voices and what they say (0254), now the platform contract's (0369). */
 export type { SpeechService as SystemSpeech, SpokenPassage, SystemVoice } from './platform.js';
-
-/** How a document's live editor is drawn in a component's element (`editor.embed`'s `document`). */
-export interface EmbedOptions {
-  /** It was renamed (to this path) or deleted (null): its room is closed. */
-  onGone?(to: string | null): void;
-  /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). */
-  compact?: boolean;
-}
-
-/** What an editor of text that is not a file is given (`editor.embed`'s `text`, 0177). */
-export interface TextEditorOptions {
-  /** The document type whose editor it is ('pandoc-markdown'). */
-  type: string;
-  text: string;
-  readOnly?: boolean;
-  /**
-   * Citing from reference libraries, as a document's editor does (`@`), where the text cites: the Library's contract's
-   * `EditorReferences` (0428 §1: citing's types are its provider's), handed to the type's editor module as its
-   * `CITING_SERVICE`.
-   */
-  references?: object;
-  /** The text, as the type writes it, after each change. */
-  onChange(text: string): void;
-}
-
-/** An editor of text that is not a file. */
-export interface TextEditorHandle {
-  /** The text as it is now, as the type writes it. */
-  text(): string;
-  /** Its text replaced (a merge come back): its undo begins again. */
-  setText(text: string): void;
-  setReadOnly(on: boolean): void;
-  focus(): void;
-  destroy(): void;
-}
-
-/** A document's editor drawn by a component (`editor.embed`'s `document`, 0148). */
-export interface EmbeddedEditor {
-  /** Its view, once the document is open; null until then (and after it is taken down). */
-  view(): EditorView | null;
-  /** The cursor put in it: at its start (its title, where it shows one) or its end. Once it is open, if it is not yet. */
-  focus(at?: 'start' | 'end'): void;
-  /** Taken down: its room left, its element emptied. */
-  destroy(): void;
-}
 
 /** The open document's header fields (0094), as YAML has them. */
 export interface DocumentHeader {
@@ -728,53 +682,6 @@ export interface FeatureState {
   anchorAt(pos: number, assoc?: -1 | 1): Anchor;
   /** Where an anchor is now, or null if what it was at is gone. */
   positionOf(anchor: Anchor): number | null;
-}
-
-/** What a feature shows beside the cursor (`EditorParts.atCursor`): a few words, then what can be done. */
-export interface FeatureAtCursor {
-  /** The place in the document it is beside. */
-  pos: number;
-  /** What it is, for those who cannot see it (its toolbar's label): 'Link'. */
-  label: string;
-  /** What it says, cut short where it is long: where the link goes. */
-  text: string;
-  /** Its words in full, when pointed at. */
-  title?: string;
-  /** What can be done there. */
-  items: FeatureMenuItem[];
-  testid?: string;
-  /** Its words' test id. */
-  textTestid?: string;
-}
-
-/** A mark in the margin, beside the line its place is on. The client keeps marks clear of each other. */
-export interface MarginItem {
-  /** Stable while it stays, so it is drawn once. */
-  key: string;
-  /** Its place in the document. */
-  pos: number;
-  /** What it says: a few characters, or for a tag a short name. */
-  label: string;
-  /**
-   * A mark drawn as line art in place of its label (0129): strokes in a 16×16
-   * box, as a file's icon is, in its `color` (the text's where it has none).
-   */
-  icon?: FileIcon;
-  /** What it says when pointed at. */
-  title?: string;
-  color?: string;
-  /**
-   * How it is drawn: a mark (a few characters: the default), or a tag (a short
-   * name, as a code's, as wide as it needs up to the room beside the text, cut
-   * short there, its title saying it in full).
-   */
-  kind?: 'mark' | 'tag';
-  /** Drawn as pointed at: what it is about is pointed at in the text, say. */
-  active?: boolean;
-  /** Pointed at, and then no longer: to show what it is about. */
-  hover?(on: boolean): void;
-  /** Clicked: given the mark as drawn, to open something beside it. */
-  run?(element: HTMLElement): void;
 }
 
 export interface FeatureMenuItem {

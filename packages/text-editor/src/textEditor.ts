@@ -8,11 +8,12 @@ import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/format-kit';
 import type { EditorUi } from '@kuraa-writer/format-kit';
 import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import type { BlocksService, TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
-import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor } from './editing.js';
+import type { BlocksService } from '@kuraa-writer/feature-kit/client';
+import type { TextEditorHandle, TextEditorOptions } from '@kuraa-writer/editor/contract';
+import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, type Questions } from './editing.js';
 import { headerPlugins } from './docHeader.js';
 import { placeholderPlugin } from './placeholder.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
@@ -23,17 +24,17 @@ export function mountTextEditor(
   type: DocumentType,
   formatEditor: FormatEditor | undefined,
   o: TextEditorOptions,
-  ui: { notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; blocks?: BlocksService | null } = {},
+  ui: { questions: Questions; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; blocks?: BlocksService | null },
 ): TextEditorHandle {
   let readOnly = !!o.readOnly;
   const steps = { undo, redo };
-  const ctx = editorContext(type, { history: steps, isRemote: () => false, language: () => language, services: o.references ? { [CITING_SERVICE]: o.references } : {}, notify: ui.notify, spelling: ui.spelling });
+  const ctx = editorContext(type, ui.questions, { history: steps, isRemote: () => false, language: () => language, services: o.references ? { [CITING_SERVICE]: o.references } : {}, notify: ui.notify, spelling: ui.spelling });
   // The header's block (0428 §2), which the placeholder does not count.
   const headerBlock = type.header?.block;
   const stateOf = (text: string) => EditorState.create({
     schema: type.schema,
     doc: type.parse(text).doc,
-    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...headerPlugins(type, ctx), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
+    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...headerPlugins(type, ctx), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
   });
   // Its language (0274): told once from the text it opens with, unknown until then.
   let language: string | null = null;

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // A document's icon chosen (0413): an emoji (emoji-picker-element, its data in the app, so it works offline), one of
 // the app's icons (Lucide's, searched by name), or none. Says what was chosen, as the header writes it, or null for
-// none; closing it says nothing.
+// none; closing it says nothing. Drawn in a dialog of the window's (`ctx.window.dialog`, 0423 step 4: its box the
+// `.modal.icon-picker`), which OverTitle.vue opens, closed by Escape, a press around it, or Close.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import emojiData from 'emoji-picker-element-data/en/emojibase/data.json?url';
 import { icons, loadIcons, type NamedIcon } from '@kuraa-writer/feature-ui/icons';
-import ModalDialog from './ModalDialog.vue';
 import { S } from './strings.js';
 
 defineProps<{ has: boolean }>();
@@ -53,8 +53,6 @@ const more = computed(() => {
 </script>
 
 <template>
-  <ModalDialog labelledby="icon-picker-title" @escape="emit('close')" @backdrop="emit('close')">
-    <div class="modal icon-picker" data-testid="icon-picker">
       <div class="icon-picker-head">
         <h2 id="icon-picker-title">{{ S.overTitle.pickerTitle }}</h2>
         <div class="icon-picker-tabs" role="tablist">
@@ -82,6 +80,4 @@ const more = computed(() => {
       <div class="modal-actions">
         <button type="button" @click="emit('close')">{{ S.common.close }}</button>
       </div>
-    </div>
-  </ModalDialog>
 </template>

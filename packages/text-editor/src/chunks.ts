@@ -2,7 +2,7 @@
 // `kuraa.code` 1.1): each as its type reads it (0428 §3: `semantics.code`, a block that runs, its engine, label and
 // header as its format reads them), its code as it reads now. Their hashes, which runs name them by, are the runner's
 // to make.
-import type { DocumentSemantics } from '@kuraa-writer/kernel';
+import type { DocumentSemantics } from '@kuraa-writer/format-kit';
 import type { CodeChunkFound } from '@kuraa-writer/feature-kit/client';
 import type { Node as PMNode } from 'prosemirror-model';
 

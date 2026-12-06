@@ -16,6 +16,8 @@ export interface FakeFormatsOptions {
   formats?: { [type: string]: FormatPage };
   /** The languages the formats give to highlight in, by name. */
   languages?: Languages;
+  /** The document types the page has, by id (`kuraa.formats` 1.1). */
+  types?: { [id: string]: NonNullable<ReturnType<FormatsService['type']>> };
 }
 
 /** Fake formats, and what the test does to them. */
@@ -35,6 +37,7 @@ export function fakeFormats(o: FakeFormatsOptions = {}): FakeFormats {
   return {
     editor: (type) => editors[type] ?? null,
     format: (type) => formats[type] ?? null,
+    type: (id) => o.types?.[id] ?? null,
     languages: () => languages,
     onChange: (fn) => told.add(fn),
     setEditor(type, editor) {

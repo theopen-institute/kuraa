@@ -6,7 +6,7 @@
 // modules this person turned off (Settings › Components), the block renderers and the check of what they draw
 // (`@kuraa-writer/drawing-check`). An editor asks them as it opens a document and as they change; the node view that
 // draws a block, and the editor module's plugins, are the editor's.
-import type { FormatPage, HighlightLanguage } from '@kuraa-writer/format-kit';
+import type { DocumentType, FormatPage, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 
 /** The formats' service, a point of the core's (POINTS). @since kuraa.formats 1.0 */
@@ -27,6 +27,13 @@ export interface FormatsService {
    * @since kuraa.formats 1.1
    */
   format(type: string): FormatPage | null;
+  /**
+   * A document type the page has, by its id (`pandoc-markdown`): its schema, parse and serialize, for text that is no
+   * workspace file (0177: `editor.embed`'s `text`); null where the page has none of that id. A file's is
+   * `ctx.files.typeOf(path)`.
+   * @since kuraa.formats 1.1
+   */
+  type(id: string): DocumentType | null;
   /**
    * The languages the formats give to highlight in (0298: BibTeX, a format's own), by name, whether or not their editing
    * is on: the first format's where two give one name.

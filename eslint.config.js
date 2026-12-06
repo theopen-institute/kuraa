@@ -250,6 +250,13 @@ export default tseslint.config(
     files: ['client.ts', 'client/**', '**/*.vue', ...(CLIENT_EXTRA[f] ?? [])].map((g) => `packages/${f}/src/${g}`),
     rules: merge(featureClient, noYjs, contractOnly(f)),
   })),
+  // The editor of text documents (0423 step 4, §7, §8): a component whose page part is all of it, in the browser, with a
+  // feature's page rules, and CodeMirror its own (its Source view, code blocks, past versions' source), as no other
+  // component's.
+  {
+    files: ['packages/text-editor/src/**'],
+    rules: merge(restrict(['@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', 'node:*'], 'The editor’s page part runs in the browser, and reaches the client only through @kuraa-writer/feature-kit/client (CodeMirror its own: 0423 §7).'), noYjs, contractOnly('text-editor')),
+  },
   // A component's contract (0146) is used by other components' halves, in the browser and on the host:
   // plain data and pure functions, no framework, no Node, no core.
   ...FEATURES.map((f) => ({

@@ -8,20 +8,17 @@
 import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa-writer/format-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
-import { sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, contributionsTo, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type PageContext, type Room } from '@kuraa-writer/feature-kit/client';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/feature-kit/client';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
-import type { Node as PMNode } from 'prosemirror-model';
-import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { CommitInfo, HostApi } from './api.js';
-import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, refusal, tabsOf } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageContext, providesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
-import { EDITOR_PART, EDITOR_STATUS } from './editorPart.js';
+import type { HostApi } from './api.js';
+import { EDITOR_FOOTER, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
+import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, tabsOf } from './pointsInUse.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type Refusal, type SurfacePanel } from './surfaces.js';
@@ -29,7 +26,6 @@ import { editorLayer, editorLayers, layerFor } from './editorLayer.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
 import { pageBackups } from './backupService.js';
-import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
@@ -47,6 +43,12 @@ const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pd
 export interface FeatureHostOptions {
   /** The page parts the shell passed (definePage), by their features' ids. */
   clients: () => Record<string, Page>;
+  /**
+   * The manifests of the page parts passed (each package's `kuraa`, 0403), Kuraa's own: what each requires, uses,
+   * provides and may do, for those started before the host has said (`navigation: true`: the editor's, 0423 step 4),
+   * whose context gives only what its manifest names. Absent: started so with none (navigation draws without services).
+   */
+  manifests?: () => readonly { readonly id: string }[];
   /** Each feature's settings for you (0205, part 4: ctx.you): yours, kept where your settings are; else none kept. */
   you?: {
     get(feature: string): FeatureSettings;
@@ -127,10 +129,6 @@ export interface FeatureHostOptions {
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile?(folder?: string): Promise<string | null>;
   deleteFile?(path: string): Promise<void>;
-  /** A document's editor drawn by a component (0148). */
-  mountEditor?(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
-  /** Text that is not a file edited (0177: a note in place). */
-  mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
   /** A file shown by its format's view inside a contribution (0417 §3: `shown.view`). */
   shownView?(): ShownView | null;
   /** What this device offers (0369): the shell's services, and the browser's. */
@@ -430,7 +428,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     changed: () => void load(),
     // Components' own points (0146): what the page parts in use bring, each guarded.
     // Only where its manifest provides the point, and from those whose manifests name it (0403).
-    contributions: (feature, point) => contributionsFor(feature, statusNow.value.find((s) => s.id === feature.id)?.points, point, features.value, (from, e) => {
+    contributions: (feature, point) => contributionsFor(feature, statusNow.value.find((s) => s.id === feature.id)?.points ?? ownPoints(feature.id), point, features.value, (from, e) => {
       console.error(`[kuraa] ${from}: its contribution to ${point.id} failed; taken as saying nothing`, e);
     }),
     onContributions: (feature, fn) => {
@@ -460,14 +458,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
     deleteFile: async (path) => {
       if (!o.deleteFile) throw new Error('Files cannot be deleted from here.');
       await o.deleteFile(path);
-    },
-    mountEditor: (element, path, opts) => {
-      if (!o.mountEditor) throw new Error('Documents cannot be edited from here.');
-      return o.mountEditor(element, path, opts);
-    },
-    mountTextEditor: (element, opts) => {
-      if (!o.mountTextEditor) throw new Error('Text cannot be edited from here.');
-      return o.mountTextEditor(element, opts);
     },
     shownView: () => o.shownView?.() ?? null,
     platform: () => o.platform?.() ?? NO_PLATFORM,
@@ -517,15 +507,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const r of refusals.value) out.get(r.feature)?.refused.push(r.text);
     return out;
   });
-  // The page parts in use changed, or what one contributes (made as it starts: 0417 §3): those that listen are told, as
-  // what is contributed to their points may have.
+  // The page parts in use changed, or what one contributes (made as it starts: 0417 §3), or one's settings (what it
+  // draws in a document may follow them: the editor read its points so as the client's, 0423 step 2): those that listen
+  // are told, as what is contributed to their points may have.
   const contributionsSeen = new WeakMap<object, number>();
   let contributionsMade = 0;
   const contributionsKey = (f: ActiveFeature): string => {
     const list = f.feature.contributes;
     let n = contributionsSeen.get(list);
     if (n === undefined) contributionsSeen.set(list, (n = ++contributionsMade));
-    return `${f.feature.id}#${n}`;
+    return `${f.feature.id}#${n}#${JSON.stringify(f.status.settings ?? {})}`;
   };
   watch(() => features.value.map(contributionsKey).join(' '), () => {
     const inUse = new Set(features.value.map((f) => f.feature.id));
@@ -879,31 +870,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** The `editor` commands (0091), each by its feature and id: an editor binds those with keys while it has the focus. */
   const editorCommandList = computed((): EditorCommand[] => commands.value.filter((c) => c.about === 'editor').map((c) => ({ feature: c.feature, id: c.id, label: c.label, ...(c.keys ? { keys: c.keys } : {}) })));
 
-  /**
-   * The editor's context, as a page part's would be (0423 step 2): made here, from its manifest as its component will
-   * say it (editorPart.ts), until it is one (step 4). It reads its own points from the components in use, as a part
-   * reads the points it provides, and is told as the features in use change at all (their settings: what they draw
-   * beside the text may say otherwise). `rooms`: the service as its rooms are held (by its pane, or by none inside a
-   * component's view); `notify`: whether its notes about the document are said (inside a component's view, none are).
-   */
-  function editorContext(e: { rooms: RoomsService; notify: boolean }): PageContext {
-    const editorApp: FeatureApp = {
-      ...app,
-      rooms: () => e.rooms,
-      notify: e.notify ? app.notify : () => undefined,
-      // Its points as the client read them for it before (pointsInUse.ts' `refusal`): a feature the host has said no
-      // manifest for yet contributes too (a part's points are read only from features whose manifests name them).
-      contributions: (_feature, point) => {
-        if (!providesPoint(EDITOR_STATUS.points, point)) throw new Error(`The editor reads ${point.id}, which its manifest does not provide.`);
-        const from = features.value.filter((f) => !refusal(f, point)).map((f) => f.feature);
-        return contributionsTo({ id: EDITOR_PART.id, provides: [point] }, point, from, (id, err) => {
-          console.error(`[kuraa] ${id}: its contribution to ${point.id} failed; taken as saying nothing`, err);
-        });
-      },
-      onContributions: (_feature, fn) => watch(features, () => fn()),
-    };
-    return pageContext(EDITOR_PART, () => EDITOR_STATUS, editorApp, messages, (name) => contexts.service(name, EDITOR_PART.id));
-  }
   function runCommand(c: BoundCommand) {
     if (c.surface) openSurface(c.surface);
     else if (c.search) askSearch();
@@ -1179,46 +1145,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
     };
   }
 
-  /** What features show on a past version of a document, with what was kept beside it then. */
-  function pastEditors(path: string, type: DocumentType, commit: CommitInfo): ((doc: PMNode) => { plugins: Plugin[]; destroy(): void }) | undefined {
-    const list = contributedTo(features.value, EDITOR_PLUGINS);
-    if (!list.length) return undefined;
-    const at = commit.path || path;
-    const host = api.value;
-    return () => {
-      const made = list.flatMap(({ active, value }) => {
-        try {
-          return [{ id: active.feature.id, editor: value.open({
-            path: at, type, schema: type.schema, readOnly: true, state: null,
-            companions: async (suffix) => (await host.companions(at, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
-            sourceMap: (d) => sourceMapOf(type, d, type.parse(type.serialize(d))),
-            redraw: () => undefined,
-            format: {},
-          }) }];
-        } catch (e) {
-          console.error(`[kuraa] the feature ${active.feature.id} could not show a past version`, e);
-          return [];
-        }
-      });
-      // Each feature's plugins guarded (0189), and each taken down on its own: one that fails never blanks the version, or keeps another from stopping.
-      const plugins = made.flatMap(({ id, editor }) => {
-        try {
-          return (editor.plugins?.() ?? []).map((plugin) => guardPlugin(plugin, (e, where) => console.error(`[kuraa] the feature ${id}'s plugin failed (${where}) on a past version`, e)));
-        } catch (e) {
-          console.error(`[kuraa] the feature ${id} has no plugins for a past version`, e);
-          return [];
-        }
-      });
-      const destroy = () => made.forEach(({ id, editor }) => {
-        try {
-          editor.destroy?.();
-        } catch (e) {
-          console.error(`[kuraa] the feature ${id} did not close a past version cleanly`, e);
-        }
-      });
-      return { plugins, destroy };
-    };
-  }
+  /** A page part's points as its manifest passed with it says them (Kuraa's own), for before the host has said. */
+  const manifestPoints = computed(() => {
+    const out = new Map<string, FeaturePoints>();
+    for (const m of (o.manifests?.() ?? []) as readonly ManifestPoints[]) {
+      const points: FeaturePoints = { requires: { ...m.requires }, uses: { ...m.uses }, provides: { ...m.provides }, may: [...(m.may ?? [])] };
+      for (const id of m.brings?.features ?? []) out.set(id, points);
+    }
+    return out;
+  });
+  const ownPoints = (id: string): FeaturePoints | undefined => manifestPoints.value.get(id);
 
   // Navigation (0087; 0417 §2): a surface in the navigation region places it, views show the files. Until the host has
   // said how features stand for the workspace (and with none open), the page parts that draw navigation or what it
@@ -1227,7 +1163,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (settled.value) return features.value;
     const assumed: FeatureStatus[] = Object.values(clients())
       .filter((f) => f.navigation)
-      .map((f) => ({ id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null }));
+      .map((f) => {
+        const points = ownPoints(f.id);
+        return { id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null, ...(points ? { points } : {}) };
+      });
     return activeFeatures(clients(), assumed, hidden.value, contexts);
   });
   /**
@@ -1344,13 +1283,21 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
 
   /** What the features in use open in tabs (0417 §1: `shell.tabs`). */
-  const tabs = computed(() => (ready.value ? tabsOf(features.value) : { folders: [], pages: [], documents: [] }));
+  // A document's surface from what is started (0423 §2: the editor's part runs before the host has said, so a document
+  // restored over a reload is drawn at once); folders' views and pages from what is in use.
+  const tabs = computed(() => {
+    if (!ready.value) return { folders: [], pages: [], documents: [] };
+    const inUse = tabsOf(features.value);
+    return settled.value ? inUse : { ...inUse, documents: tabsOf(startable.value).documents };
+  });
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
   const folderViews = computed(() => tabs.value.folders);
   /** The pages features show in the main area (0179), each by its feature's id and its own. */
   const pages = computed(() => tabs.value.pages);
   /** The surfaces features give to open documents in a tab (0423 §2: `shows: 'document'`), after Kuraa's own editor. */
   const documentTabs = computed(() => tabs.value.documents.map((d) => d.tab));
+  /** The features whose surfaces open documents: the only one may not be turned off (0423 §2). */
+  const documentSurfaceOwners = computed(() => [...new Set(tabs.value.documents.map((d) => d.active.feature.id))]);
 
   return {
     status, known, hidden, setHidden, personChosen, setPersonChoices, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
@@ -1358,11 +1305,20 @@ export function useFeatureHost(o: FeatureHostOptions) {
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
-    commands, editorContext, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
-    navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs,
+    commands, commandKey, menuItems, menuLines, runCommand,
+    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, openLink, restoreKeeps, ownHeaderFields,
+    navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
   };
+}
+
+/** What a manifest passed with the page parts says of a feature's points (0403). */
+interface ManifestPoints {
+  brings?: { features?: readonly string[] };
+  requires?: { readonly [point: string]: string };
+  uses?: { readonly [point: string]: string };
+  provides?: { readonly [point: string]: string };
+  may?: readonly string[];
 }
 
 /** What gives navigation (0417 §2): a surface in the navigation region. */

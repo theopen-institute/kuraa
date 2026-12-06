@@ -4,7 +4,7 @@
 // (0417 §10). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/feature-kit/client';
+import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/feature-kit/platform';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
@@ -15,7 +15,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
 import type { EditorView } from 'prosemirror-view';
-import { EDITOR_EMBED, SHOWN_VIEW, type EditorEmbed, type ShownView } from '@kuraa-writer/editor/contract';
+import { SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
 import { shallowRef, watch } from 'vue';
 
 /**
@@ -142,9 +142,6 @@ export interface FeatureApp {
   place(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile(folder?: string): Promise<string | null>;
   deleteFile(path: string): Promise<void>;
-  /** A document's editor drawn by a component (0148), and text that is not a file edited (0177): `editor.embed`. */
-  mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
-  mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
   /** A file shown by its format's view inside a contribution (`shown.view`); none where the page has none. */
   shownView?(): ShownView | null;
   /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given. */
@@ -376,7 +373,7 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     // A contribution to the core's own points, the shell's or the editor's (0417 §5, §2, §1) is the core's to take, not
     // a component's.
     const passed = [...passedOver(hostParts), ...passedOver(pageParts)]
-      .filter((x) => x.from === s.id && !/^(kuraa|shell|editor|shown|platform)\./.test(x.point))
+      .filter((x) => x.from === s.id && !(x.point in POINTS) && !/^(kuraa|shell|shown|platform)\./.test(x.point))
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const part = parts[s.id];
     // Each as people read it; one the device has at an older version, with the version needed (0403).
@@ -408,8 +405,6 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     return service && device.serves(service, asked) ? device.get(service) : null;
   };
   const host = servicesFor(feature, () => status().points, app.host, app.api);
-  // The editor inside a contribution, and a file shown by its format's view (`editor.embed`, `shown.view`).
-  const embed: EditorEmbed = { document: (element, path, o) => app.mountEditor(element, path, o), text: (element, o) => app.mountTextEditor(element, o) };
   const may = (entry: string, doing: string) => {
     if (!status().points?.may.includes(entry)) throw new Error(`The feature ${id} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
   };
@@ -458,9 +453,11 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     service: ((name: string) => {
       const kuraa = name.startsWith('kuraa.') ? name.slice('kuraa.'.length) : null;
       if (kuraa && kuraa in host) return host[kuraa as CoreService];
-      if (name === EDITOR_EMBED || name === SHOWN_VIEW) {
+      // A file shown by its format's view (`shown.view`). The editor inside a contribution (`editor.embed`) is the editor
+      // component's service (0423 step 4), as any part's.
+      if (name === SHOWN_VIEW) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
-        return name === EDITOR_EMBED ? embed : app.shownView?.() ?? null;
+        return app.shownView?.() ?? null;
       }
       // How the workspace syncs (0417 §6), only where its manifest names it: one that never says, where the app gives none.
       if (name === KURAA_SYNC_STATE) {
@@ -581,7 +578,7 @@ export async function forThisWorkspace<A, T>(current: () => A, ask: (api: A) => 
 const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChange: () => () => undefined });
 
 /** Formats and block renderers where the app gives none (a test's page): no editor module, no language, nothing drawn. */
-const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, format: () => null, languages: () => ({}), onChange: () => () => undefined });
+const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, format: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined });
 const NO_BLOCKS: BlocksService = Object.freeze({ claims: () => null, draw: async () => ({ error: 'Nothing draws blocks here.' }), keep: () => undefined, onChange: () => () => undefined });
 
 /** A service whose calls answer only for the workspace they were asked of (forThisWorkspace). */

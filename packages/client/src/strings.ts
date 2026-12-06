@@ -223,6 +223,11 @@ export const S = {
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
     versionMismatch: (label: string) => `This app and the host read ${label} documents differently, as one of them is newer. Update the app, or ask whoever runs the host to update it, before editing.`,
     versionMismatchDetails: (label: string, mine: number, theirs: number) => `${label}: version ${mine} here, ${theirs} on the host.`,
+    /** A document's tab with no surface in use that opens it (0423 §2, step 4): the editor turned off, say. */
+    noEditor: (label: string) => `No editor in use opens ${label} documents here.`,
+    noEditorVersion: 'No editor in use shows past versions of this document here.',
+    noEditorSettings: 'Choose an editor in Settings',
+    noEditorSettingsTip: 'Turn an editor on in Settings › Components',
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
     removeWorkspace: (name: string, path?: string) => `Remove this device from ${quote(name)}? This computer stops syncing it and takes it off its workspaces. Nothing is deleted: the folder stays as it is${path ? ` (${path})` : ''}, and you can add it again. No one else is told, and you stay in the workspace; they see this computer as offline. To leave the workspace, use Leave this workspace instead.`,
@@ -444,30 +449,12 @@ export const S = {
     redo: 'Redo',
     /** Where no text is typed, ⌘Z undoes a change to files (0397). */
     undoNote: 'in text; elsewhere, the last change to files',
-    /** What an empty document says: little (the cues and keys are in Markdown and shortcuts, ⌘/). */
-    placeholder: 'Start writing…',
   },
 
-  /** Over a document's title (0413): its icon, and the picker. */
-  overTitle: {
-    addIcon: 'Add icon',
-    changeIcon: 'Change the icon',
-    pickerTitle: 'Icon',
-    emoji: 'Emoji',
-    icons: 'Icons',
-    searchIcons: 'Find an icon',
-    loading: 'Loading the icons…',
-    noIcons: 'No icon has that name.',
-    moreIcons: (n: number) => `${count(n, 'more icon', 'more icons')}: type to find one.`,
-  },
   editor: {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
-    /** The formatting bar on a touch screen (0315). */
-    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away', style: 'Text style', noStyle: 'Style' },
-    opening: (name: string) => `Opening ${name}…`,
-    couldNotOpen: (name: string) => `Could not open ${name}.`,
     outsideMerged: 'A change made outside the app was combined with this document.',
     outsideApplied: 'A change made outside the app is now in this document.',
     outsideConflict: (name: string) => `Someone changed this file outside the app while it was being edited here. Their version was kept beside it, as ${name}; the document here is unchanged.`,
@@ -476,33 +463,6 @@ export const S = {
     yourEdits: 'Your edits',
     joinedSide: 'Another device',
     outputsFailed: 'Could not load the outputs of the code chunks.',
-  },
-
-  outside: {
-    title: (name: string) => `The outside edit, kept as ${name}`,
-    notFound: (name: string) => `${name} is not there any more.`,
-  },
-
-  past: {
-    readOnly: '· read only',
-    comparedWithNow: '· compared with now',
-    comparedWith: '· compared with the document now',
-    version: (hash: string) => `Version ${hash}`,
-    then: (path: string) => ` · then ${path}`,
-    source: 'Source',
-    rendered: 'Rendered',
-    compare: 'Compare with now',
-    showVersion: 'Show this version',
-    restore: 'Restore this version…',
-    restoreTitle: 'Make the document read as this version again',
-    back: 'Back to live',
-    notOpen: 'The document is not open, so there is nothing to compare with.',
-    same: 'This version reads the same as the document now.',
-    differ: (n: number) => `${count(n, 'part differs', 'parts differ')}.`,
-    onlyThen: 'Only in this version',
-    onlyNow: 'Only now',
-    folded: (n: number) => count(n, 'unchanged part', 'unchanged parts'),
-    notKept: 'Not kept: whoever made these changes could not change this document. They are kept here, in its history, to read, and for someone who can change it to take up.',
   },
 
   tree: {
@@ -1183,6 +1143,7 @@ export const S = {
     editorTitle: (label: string, about: string) => (about ? `${label}: ${about}` : label),
     noWorkspace: 'Open a workspace to switch components for it.',
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
+    onlyEditor: 'The only editor in use: documents would have nothing to open them. Turn another on first.',
     shownWhenOn: 'Shown or hidden for you once it is on for this workspace.',
     /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
@@ -1310,8 +1271,6 @@ export const S = {
     /** Turned on or off for the workspace (Settings › Components, 0095). */
     turnedOn: (label: string) => `${label} is on for this workspace.`,
     turnedOff: (label: string) => `${label} is off for this workspace. What it made is kept.`,
-    /** Beside a selection. */
-    selection: 'What to do with the selection',
     closePanel: (label: string) => `Close ${label}`,
     failed: (label: string, why: string) => `${label}: ${why}`,
     /** Keys refused (0417 §2: the one keyboard map), as Settings › Components says them. */

@@ -3,8 +3,8 @@
 // state for its feature (`kuraa.rooms`' `state`), where the room was started with it; opened again once a feature's
 // state is seeded later; their plugins, each guarded (0189); and stopping them all as the document closes, one that
 // fails never keeping the others from it.
-import type { DocumentType } from '@kuraa-writer/kernel';
-import { sourceMapOf } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/format-kit';
+import { sourceMapOf } from '@kuraa-writer/format-kit';
 import type { Contributed, FeatureState, Room } from '@kuraa-writer/feature-kit/client';
 import type { EditorParts, EditorPlugins } from '@kuraa-writer/editor/contract';
 import type { FormatCommands } from '@kuraa-writer/format-kit/prosemirror';

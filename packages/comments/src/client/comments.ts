@@ -25,8 +25,8 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type SentComment, type FeatureState, type Json, type MarginItem, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
-import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa-writer/devices/contract';
 import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';

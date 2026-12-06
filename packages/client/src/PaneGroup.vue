@@ -2,13 +2,11 @@
 // One of the main area's panes (0178, App.vue's): where the layout places it, its tabs along its top, and what its tab
 // shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.tabs`' `shows: 'document'`, Kuraa's
 // editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
-// page). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
+// page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
-import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
+import type { FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
-import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import type { FormatPage } from '@kuraa-writer/format-kit';
-import type { BlocksService, OpenDocument, OpenIn } from '@kuraa-writer/feature-kit/client';
+import type { OpenDocument, OpenIn } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { FeatureHost } from './featureHost.js';
@@ -25,7 +23,7 @@ import FeatureMount from './FeatureMount.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import AccessBar from './AccessBar.vue';
 import LinkBar from './LinkBar.vue';
-import PastVersion from './PastVersion.vue';
+import NoDocumentSurface from './NoDocumentSurface.vue';
 import TabStrip from './TabStrip.vue';
 import OpenElsewhere from './OpenElsewhere.vue';
 
@@ -43,6 +41,11 @@ export interface PaneView {
   documentMount: Mount | null;
   /** What its document's drawing is kept by: another, drawn anew. */
   documentKey: string;
+  /** No surface in use opens its document (0423 §2: the editor off), once the host has said which are. */
+  noSurface: boolean;
+  /** A past version shown in its document's place, drawn by its surface (`DocumentTab.version`); null where none does. */
+  versionMount: Mount | null;
+  versionKey: string;
   pane: Pane;
   active: boolean;
   known: boolean;
@@ -73,7 +76,6 @@ export interface PaneGroupApp {
   readonly path: string | null;
   /** The open document as panels follow it: when it was last written, edits not yet at the host. */
   readonly openSync: { path: string; writtenAt: string | null; unsynced: number } | null;
-  readonly pastFeatures: ReturnType<FeatureHost['pastEditors']>;
   readonly drops: PaneDrops;
   /** One pane seen at a time (0343: too narrow for two side by side). */
   readonly narrow: boolean;
@@ -102,21 +104,14 @@ export interface PaneGroupApp {
   linkAct: (p: string, what: 'take-over' | 'unlink' | 'update') => Promise<void>;
   showPage: (feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }) => boolean;
   fileAt: (p: string | null) => TreeFile | null;
-  editorFor: (typeId: string) => FormatEditor | undefined;
-  /** A format's page half (0428 §1: its Source view's look), whether or not its editing is on. */
-  formatPage: (typeId: string) => FormatPage | null;
   /** A pane's open document (0423 §3: `OpenDocument`), once its surface has said it is open. */
   documentOf: (group: string) => OpenDocument | null;
   /** Goes up as a pane's document changes: what follows it is told. */
   documentTick: (group: string) => number;
   /** A pane's document's view, while it is open and ready: what goes over it is drawn then. */
   documentView: (group: string) => unknown;
-  /** Block renderers (`kuraa.blocks`), for a past version shown as the live editor draws its blocks. */
-  blocks: BlocksService;
-  readOnlyIn: (group: string) => boolean;
-  paneText: (group: string) => string | null;
-  view: (commit: CommitInfo | null, group: string) => void;
-  restoreVersion: () => void;
+  /** Settings › Components opened at the editor (0423 §2: a document's tab with none in use). */
+  editorSettings: () => void;
 }
 
 defineProps<{
@@ -257,7 +252,8 @@ defineProps<{
                 @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
               />
             </template>
-            <FeatureMount v-if="v.documentMount" :key="v.documentKey" class="document-mount" :mount="v.documentMount" />
+            <NoDocumentSurface v-if="v.noSurface" :text="S.app.noEditor(v.type.label)" :api="app.api" :path="v.path" :opens-files="!!app.workspace?.opensFiles" :platform="app.shell.platform ?? NO_PLATFORM" @settings="app.editorSettings" />
+            <FeatureMount v-else-if="v.documentMount" :key="v.documentKey" class="document-mount" :mount="v.documentMount" />
           </div>
           <!-- At the page's foot (0120): a count, a status: the active pane's. -->
           <div v-if="v.active && app.footPanels.length" class="foot-panels">
@@ -275,24 +271,11 @@ defineProps<{
             />
           </div>
         </div>
-        <PastVersion
-          v-if="v.pane.viewing"
-          :key="v.pane.viewing.outside ?? v.pane.viewing.commit?.hash"
-          :commit="v.pane.viewing.commit"
-          :outside="v.pane.viewing.outside"
-          :start-comparing="v.pane.viewing.compare"
-          :text="v.pane.viewing.text"
-          :type="v.type"
-          :path="v.pane.viewing.commit?.path || v.path"
-          :format-editor="app.editorFor(v.type.id)"
-          :format-page="app.formatPage(v.type.id)"
-          :now="() => app.paneText(v.id)"
-          :can-restore="!app.readOnlyIn(v.id)"
-          :blocks="app.blocks"
-          :extend="v.active ? app.pastFeatures : undefined"
-          @back="app.view(null, v.id)"
-          @restore="app.restoreVersion"
-        />
+        <template v-if="v.pane.viewing">
+          <!-- A past version in the document's place, drawn by its surface (0423 §5: read-only views are the editor's). -->
+          <FeatureMount v-if="v.versionMount" :key="v.versionKey" class="document-mount" :mount="v.versionMount" />
+          <NoDocumentSurface v-else :text="S.app.noEditorVersion" :api="app.api" :path="v.path" :opens-files="!!app.workspace?.opensFiles" :platform="app.shell.platform ?? NO_PLATFORM" @settings="app.editorSettings" />
+        </template>
       </div>
     </div>
   </section>

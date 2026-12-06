@@ -9,8 +9,8 @@
 // seam between one document and the next, what components offer to do there
 // (`onetext.seams`, 0192: Join), shown as it is pointed at.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type EmbeddedEditor, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
-import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
+import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_EMBED, type EditorEmbed, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { SEAMS, type SeamAction } from './contract.js';
 import { chosenSections, nextDocument, sections, type Section } from './sections.js';
 import { S } from './strings.js';

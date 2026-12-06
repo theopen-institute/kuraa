@@ -366,6 +366,13 @@ export {
   MAX_IMAGE_BYTES, mergeWords, ORIGINAL, WORKSPACE_BIBLIOGRAPHY,
 } from '@kuraa-writer/kernel';
 
+/**
+ * And what every editor of a document reads of it (0423 §7, Q9: the kernel through format-kit): places in a document and
+ * in its text (`sourceMapOf`), its icon as its header says it (`documentIcon`, `iconValue`, `ICON_FIELD`, 0413), a
+ * version's words to compare (`wordTokens`, with `matches`), and the name of a document with no title (`untitledName`).
+ */
+export { documentIcon, iconValue, ICON_FIELD, sourceMapOf, untitledName, wordTokens, type DocumentIcon } from '@kuraa-writer/kernel';
+
 // Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
 /** The points this kit describes, each at its version (0403): `kuraa.format`, `kuraa.block`. */
 export { POINTS, versionParts, type PointVersion } from './points.js';

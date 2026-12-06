@@ -199,3 +199,55 @@ describe('a retired point, split into points of its own (0434 §5)', () => {
     expect(() => retirement('test.bundle', 1, [], () => [])).toThrow('names no point its members went into');
   });
 });
+
+describe('a point split in part (0434 §5: shell.tabs 2 without a document’s surface)', () => {
+  // 1 takes folders' views and documents' surfaces; 2 folders' views alone (with an order, a default from 1), 3 the same;
+  // a surface is now test.surface's.
+  type View1 = { shows: 'folder' | 'document'; id: string };
+  type View2 = { shows: 'folder'; id: string; order: number };
+  type Surface = { id: string };
+  const TABS_1 = extensionPoint<View1>('test.tabs', 1);
+  const TABS_2 = extensionPoint<View2>('test.tabs', 2);
+  const TABS_3 = extensionPoint<View2>('test.tabs', 3);
+  const SURFACE = extensionPoint<Surface>('test.surface', 1);
+  const SPLIT = translation<View2, View1>('test.tabs', 1, {
+    contributed: (o) => ({ shows: 'folder', id: o.id, order: 0 }),
+    split: (o) => (o.shows === 'document' ? [contribute(SURFACE, { id: o.id })] : []),
+    names: { 'test.surface': '1.0' },
+  });
+  const UP = translation<View2, View2>('test.tabs', 2, { contributed: (o) => ({ ...o, order: o.order + 1 }) });
+  const tables: PointsServed = pointsServed([{ POINTS: { 'test.tabs': '3.0', 'test.surface': '1.0' }, SERVED: { 'test.tabs': ['2.0', '1.0'] }, TRANSLATIONS: [SPLIT, UP] }]);
+
+  it('is no fault, and a manifest naming the older major names the point the rest went into', () => {
+    expect(servedProblems(tables)).toEqual([]);
+    expect(namedAs(tables, { 'test.tabs': '1.0' })).toEqual({ 'test.tabs': '1.0', 'test.surface': '1.0' });
+    expect(namedAs(tables, { 'test.tabs': '2.0' })).toEqual({ 'test.tabs': '2.0' });
+  });
+
+  it('moves a contribution the newer major no longer takes to the point it went into, and steps up the rest', () => {
+    const doc = contribute(TABS_1, { shows: 'document', id: 'd' });
+    const folder = contribute(TABS_1, { shows: 'folder', id: 'f' });
+    const read = contributionsAsNewest(tables, [doc, folder, contribute(TABS_2, { shows: 'folder', id: 'g', order: 5 }), contribute(TABS_3, { shows: 'folder', id: 'h', order: 9 })]);
+    expect(read.map((c) => [c.point, c.contribution])).toEqual([
+      [SURFACE, { id: 'd' }],
+      [{ id: 'test.tabs', version: 3 }, { shows: 'folder', id: 'f', order: 1 }],
+      [{ id: 'test.tabs', version: 3 }, { shows: 'folder', id: 'g', order: 6 }],
+      [TABS_3, { shows: 'folder', id: 'h', order: 9 }],
+    ]);
+    // The same each time, so that what is made from it is made once.
+    expect(contributionsAsNewest(tables, [doc])[0]).toBe(read[0]);
+    expect(contributionsAsNewest(tables, [folder])[0]).toBe(read[1]);
+  });
+
+  it('leaves one made from a context to be stepped up, as what it is is known only once made', () => {
+    const opened = contributeOpened(TABS_1, () => ({ shows: 'folder', id: 'o' }));
+    const [read] = contributionsAsNewest(tables, [opened]);
+    expect(read!.point).toEqual({ id: 'test.tabs', version: 3 });
+    expect(read!.opened!({} as never)).toEqual({ shows: 'folder', id: 'o', order: 1 });
+  });
+
+  it('says how the rest are wrapped and where the moved went, or is refused', () => {
+    expect(() => translation<View2, View1>('test.tabs', 1, { given: (n) => n as never, split: () => [] })).toThrow('does not say how those that stay are wrapped');
+    expect(() => translation<View2, View1>('test.tabs', 1, { contributed: (o) => o as never, split: () => [] })).toThrow('which points the rest went into');
+  });
+});

@@ -49,7 +49,14 @@ export const POINTS = Object.freeze({
   // offered), split from `shell.providers` 1 (retired: SERVED, below).
   'shell.menus': '1.0',
   'shell.settings': '1.0',
-  'shell.tabs': '1.0',
+  // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
+  // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts).
+  'shell.tabs': '2.0',
+  // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
+  // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
+  // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
+  // component whose manifest names it.
+  'shell.document-surface': '1.0',
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429).
   'shell.views': '1.1',
   'shell.popup-menus': '1.0',
@@ -91,6 +98,10 @@ export const POINTS = Object.freeze({
  * `kuraa.page` 5.0: the context before `ctx.drag`, `ctx.files` and `ctx.window` left it (0434 §5), the shape v0.24.0
  * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6).
  *
+ * `shell.tabs` 1.0: a folder's view, a page and a document's surface through the one point, before the surface was
+ * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
+ * (src/translate/shell-tabs-1.ts).
+ *
  * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
  * served for a component built against it, whose contribution is read as one to each point it gives to (its
  * retirement, src/translate/shell-providers-1.ts).
@@ -100,4 +111,5 @@ export const SERVED = Object.freeze({
   'kuraa.rooms': ['1.0'],
   'kuraa.formats': ['1.1'],
   'shell.providers': ['1.0'],
+  'shell.tabs': ['1.0'],
 } as const satisfies { readonly [id: string]: readonly PointVersion[] });

@@ -648,7 +648,7 @@ interface TabNavigation {
     /** A file's icon, as its type defines it (0023). */
     icon(file: NavigationFile): FileIcon | undefined;
 }
-/** What a folder's tab is given (0096): the folder it shows, or the files chosen, and the other views. @since shell.tabs 1.0 */
+/** What a folder's tab is given (0096): the folder it shows, or the files chosen, and the other views. @since shell.tabs 2.0 */
 interface FolderTabFrame {
     /** The folder shown ('' the top level); '' too where it shows a selection. */
     folder(): string;
@@ -663,14 +663,14 @@ interface FolderTabFrame {
     viewKey(): string;
     readonly navigation: TabNavigation;
 }
-/** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 1.0 */
+/** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 2.0 */
 interface PageTabFrame {
     arg(): Json;
     readonly navigation: TabNavigation;
 }
 /**
  * A view of a folder in the main area (0096: a corkboard, an outline), offered on a folder's menu, shown in place of
- * the open document until a document is opened. @since shell.tabs 1.0
+ * the open document until a document is opened. @since shell.tabs 2.0
  */
 interface FolderTab {
     shows: 'folder';
@@ -690,7 +690,7 @@ interface FolderTab {
 /**
  * A page of a feature's own in the main area, in a document's place (0179: an item of a reference library, whole),
  * asked for by `showPage(id, arg)`, drawn anew for another `arg`, named by `arg.title` where it has one, else by its
- * label. @since shell.tabs 1.0
+ * label. @since shell.tabs 2.0
  */
 interface PageTab {
     shows: 'page';
@@ -699,12 +699,33 @@ interface PageTab {
     label: string;
     mount(element: HTMLElement, tab: PageTabFrame): () => void;
 }
+/** What opens in a tab beside documents (0417 §1, §2; 0423 §2): a folder's view, or a page. @since shell.tabs 2.0 */
+type Tab2 = FolderTab | PageTab;
+/** The shell's tabs (0417 §1), version 2: `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
+declare const SHELL_TABS_2: _kuraa_writer_feature_kit.ExtensionPoint<Tab2>;
+/**
+ * shell.tabs 1's document tab: a document's surface, contributed to `shell.tabs` with `shows: 'document'`; since 2, a
+ * contribution to `shell.document-surface` (`DocumentSurface`). Served: a component naming `shell.tabs` 1 has its
+ * document tabs read as surfaces (0434 §5).
+ * @since shell.tabs 1.0
+ */
+interface DocumentTab extends DocumentSurface {
+    shows: 'document';
+}
+/** What opens in a tab in shell.tabs 1: a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
+type Tab = FolderTab | PageTab | DocumentTab;
+/**
+ * The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. Served, through its
+ * translation (0434 §4); new code contributes to `SHELL_TABS_2` and `SHELL_DOCUMENT_SURFACE`.
+ * @since shell.tabs 1.0
+ */
+declare const SHELL_TABS: _kuraa_writer_feature_kit.ExtensionPoint<Tab>;
 /**
  * What the shell asks an open document to show (0423 §3): a search match (0089), a range of its text (offsets in its
  * source text, as a component's `openFile` gives them, 0082), its first conflict (0192: its count clicked), or the
  * start of its text, below its title (0303: a new document, the cursor put there). Asked before the document is open,
  * it is held by the shell and given once its surface says it is (`DocumentTabFrame.opened`).
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 type Reveal = {
     kind: 'match';
@@ -725,7 +746,7 @@ type Reveal = {
  * question): its path, type, header, text, selection in its source text, what to reveal. ProseMirror's view is one
  * member beside them, `view()`, null in a surface that is not ProseMirror's: a reader that needs it says so by asking
  * for it, and does without where there is none.
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 interface OpenDocument {
     readonly path: string;
@@ -735,7 +756,11 @@ interface OpenDocument {
         from: number;
         to: number;
     } | null;
-    /** ProseMirror's view, while it is ready; null while it opens (again), and in another engine's surface. */
+    /**
+     * ProseMirror's view, while it is ready; null while it opens (again), and in another engine's surface. ProseMirror's
+     * shape (0434 §6), so `kuraa.prosemirror`'s: a surface giving it, or a reader asking it, names that point.
+     * @since kuraa.prosemirror 1.2
+     */
     view(): EditorView | null;
     /** The Source view is shown, not the rich one. */
     source(): boolean;
@@ -770,7 +795,7 @@ interface OpenDocument {
  * bar), and what the surface tells the shell back (the document open, its title and conflicts ahead of the host). Who
  * may change the document is its room's (`Room.mayChange`). The shell keeps the rest around it: the crumbs, the ⋯
  * button and menu, the access, link and conflicts bars, the layer over it, the pane's foot.
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 interface DocumentTabFrame {
     readonly path: string;
@@ -812,11 +837,10 @@ interface DocumentTabFrame {
 /**
  * A surface opening documents in a tab (0423 §2): the editor, or another kind of document surface. The shell draws a
  * document's tab by the first that opens its type (Kuraa's own editor first), keeps the frame around it, and is given
- * the open document back (`DocumentTabFrame.opened`).
- * @since shell.tabs 1.0
+ * the open document back (`DocumentTabFrame.opened`): `contribute(SHELL_DOCUMENT_SURFACE, { id, label, mount })`.
+ * @since shell.document-surface 1.0
  */
-interface DocumentTab {
-    shows: 'document';
+interface DocumentSurface {
     id: string;
     /** What it is called, for people: 'Editor'. */
     label: string;
@@ -830,7 +854,7 @@ interface DocumentTab {
      */
     version?(element: HTMLElement, version: DocumentVersionFrame): () => void;
 }
-/** A version from a document's history, as the shell gives a surface to draw it (`DocumentTab.version`). @since shell.tabs 1.0 */
+/** A version from a document's history, as the shell gives a surface to draw it (`DocumentSurface.version`). @since shell.document-surface 1.0 */
 interface DocumentVersionCommit {
     hash: string;
     author: string;
@@ -845,9 +869,9 @@ interface DocumentVersionCommit {
     kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 /**
- * What the shell gives a document's surface to draw a past version with (`DocumentTab.version`): the version, fetched,
+ * What the shell gives a document's surface to draw a past version with (`DocumentSurface.version`): the version, fetched,
  * and what is done with it, the shell's (going back, restoring it as an edit to the live document).
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 interface DocumentVersionFrame {
     /** The document's path now. */
@@ -877,10 +901,12 @@ interface DocumentVersionFrame {
     /** The document made to read as this version (asked first), as an edit to the live document. */
     restore(): void;
 }
-/** What opens in a tab (0417 §1, §2; 0423 §2): a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
-type Tab = FolderTab | PageTab | DocumentTab;
-/** The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. @since shell.tabs 1.0 */
-declare const SHELL_TABS: _kuraa_writer_feature_kit.ExtensionPoint<Tab>;
+/**
+ * A document's surface (0434 §5: split out of `shell.tabs`), version 1: `contribute(SHELL_DOCUMENT_SURFACE, { id, label,
+ * mount })`. The page reads it only where its component's manifest names the point.
+ * @since shell.document-surface 1.0
+ */
+declare const SHELL_DOCUMENT_SURFACE: _kuraa_writer_feature_kit.ExtensionPoint<DocumentSurface>;
 /**
  * What navigation gives a view, beside its own component's context: the workspace's files as navigation shows them,
  * the open file, what is done to files there, and the folder views to show them in, as a tab has them (`shell.tabs`).
@@ -1204,7 +1230,8 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.file-marks': "1.0";
     readonly 'shell.menus': "1.0";
     readonly 'shell.settings': "1.0";
-    readonly 'shell.tabs': "1.0";
+    readonly 'shell.tabs': "2.0";
+    readonly 'shell.document-surface': "1.0";
     readonly 'shell.views': "1.1";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
@@ -1231,6 +1258,10 @@ declare const POINTS: Readonly<{
  * `kuraa.page` 5.0: the context before `ctx.drag`, `ctx.files` and `ctx.window` left it (0434 §5), the shape v0.24.0
  * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6).
  *
+ * `shell.tabs` 1.0: a folder's view, a page and a document's surface through the one point, before the surface was
+ * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
+ * (src/translate/shell-tabs-1.ts).
+ *
  * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
  * served for a component built against it, whose contribution is read as one to each point it gives to (its
  * retirement, src/translate/shell-providers-1.ts).
@@ -1240,12 +1271,14 @@ declare const SERVED: Readonly<{
     readonly 'kuraa.rooms': readonly ["1.0"];
     readonly 'kuraa.formats': readonly ["1.1"];
     readonly 'shell.providers': readonly ["1.0"];
+    readonly 'shell.tabs': readonly ["1.0"];
 }>;
 
 /**
  * Every step of page-kit's translations: `kuraa.page` 5 → 6 (0434 §5: `kuraa.drag`, `kuraa.page.files` and
  * `kuraa.page.window` split out), `kuraa.rooms` 1 → 2 and `kuraa.formats` 1 → 2 (0434 §6: their ProseMirror members
- * now `kuraa.prosemirror`'s), and `shell.providers` 1 retired (0434 §5, a point per provider).
+ * now `kuraa.prosemirror`'s), `shell.providers` 1 retired (0434 §5, a point per provider), and `shell.tabs` 1 → 2
+ * (0434 §5: a document's surface split out, `shell.document-surface`).
  */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
@@ -3206,5 +3239,5 @@ declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
  */
 declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
 
-export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BLOCKS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_ROOMS, KURAA_SYNC_STATE, POINTS, SERVED, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellProviders, ShellSearch, Surface, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BLOCKS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_ROOMS, KURAA_SYNC_STATE, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellProviders, ShellSearch, Surface, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

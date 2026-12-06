@@ -24,7 +24,6 @@ import { pdfjsLib } from './pdfjs.js';
 // The viewer's module touches the page as it loads: loaded as a PDF is shown, so a module importing this one loads
 // without a page (a test under Node), and the viewer comes in its own chunk.
 import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
-import 'pdfjs-dist/web/pdf_viewer.css';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
 import { pdfSpeechOf, type PdfSpeech, type SpeechPage } from './pdfSpeech.js';
@@ -124,7 +123,7 @@ const topOf = (slot: HTMLElement) => slot.getBoundingClientRect().top - box.valu
 function placeNow(): PdfPlace | null {
   if (!box.value || !pdf) return null;
   const top = box.value.scrollTop;
-  const slots = [...box.value.querySelectorAll<HTMLElement>('.pdf-page')];
+  const slots = [...box.value.querySelectorAll<HTMLElement>('.format-pdf-page')];
   const slot = slots.filter((s) => topOf(s) <= top + 1).pop() ?? slots[0];
   if (!slot) return null;
   const at = Math.min(1, Math.max(0, (top - topOf(slot)) / Math.max(1, slot.offsetHeight)));
@@ -155,7 +154,7 @@ const sayWaiting = () => {
   if (saying !== undefined) sayPlace();
 };
 
-const slotOf = (n: number) => box.value?.querySelector<HTMLElement>(`.pdf-page[data-page="${n}"]`) ?? null;
+const slotOf = (n: number) => box.value?.querySelector<HTMLElement>(`.format-pdf-page[data-page="${n}"]`) ?? null;
 
 /** The zoom asked for, as the viewer takes it: a scale, or to the width. */
 const scaleValue = (z: number | null) => (z ? String(z) : 'page-width');
@@ -167,16 +166,16 @@ function layersOf(n: number): { marks: HTMLElement; over: HTMLElement } | null {
   const slot = slotOf(n);
   const text = slot?.querySelector<HTMLElement>(':scope > .textLayer');
   if (!slot || !text) return null;
-  let marks = slot.querySelector<HTMLElement>(':scope > .pdf-marks');
-  let over = slot.querySelector<HTMLElement>(':scope > .pdf-overlay');
+  let marks = slot.querySelector<HTMLElement>(':scope > .format-pdf-marks');
+  let over = slot.querySelector<HTMLElement>(':scope > .format-pdf-overlay');
   if (!marks) {
     marks = document.createElement('div');
-    marks.className = 'pdf-marks';
+    marks.className = 'format-pdf-marks';
     slot.insertBefore(marks, text);
   }
   if (!over) {
     over = document.createElement('div');
-    over.className = 'pdf-overlay';
+    over.className = 'format-pdf-overlay';
     slot.insertBefore(over, text);
   }
   return { marks, over };
@@ -236,7 +235,7 @@ function onPages() {
   for (let i = 0; i < pdf.numPages; i++) {
     const div = (viewer.getPageView(i) as PageView | undefined)?.div;
     if (!div) continue;
-    div.classList.add('pdf-page');
+    div.classList.add('format-pdf-page');
     div.dataset.page = String(i + 1);
     div.dataset.testid = `pdf-page:${i + 1}`;
   }
@@ -333,7 +332,7 @@ function drawMarks(n: number) {
       for (const r of range.getClientRects()) {
         if (!r.width || !r.height) continue;
         const el = document.createElement('div');
-        el.className = `pdf-mark${m.kind === 'comment' ? ' pdf-mark-comment' : ''}`;
+        el.className = `format-pdf-mark${m.kind === 'comment' ? ' format-pdf-mark-comment' : ''}`;
         el.dataset.mark = m.id;
         el.dataset.testid = `pdf-mark:${m.id}`;
         el.style.left = `${r.left - origin.left}px`;
@@ -349,7 +348,7 @@ function drawMarks(n: number) {
 }
 
 /** The pages whose text is drawn now. */
-const shownPages = () => [...(box.value?.querySelectorAll<HTMLElement>('.pdf-page') ?? [])].filter((s) => s.querySelector('.textLayer span')).map((s) => Number(s.dataset.page));
+const shownPages = () => [...(box.value?.querySelectorAll<HTMLElement>('.format-pdf-page') ?? [])].filter((s) => s.querySelector('.textLayer span')).map((s) => Number(s.dataset.page));
 watch(() => props.marks, () => {
   for (const n of shownPages()) drawMarks(n);
 });
@@ -396,7 +395,7 @@ function selected(e: Event) {
     if (!point || !box.value) return;
     const o = offsetAt(point.x, point.y);
     if (o !== null) emit('point', o);
-    const hit = [...box.value.querySelectorAll<HTMLElement>('.pdf-mark')].find((el) => {
+    const hit = [...box.value.querySelectorAll<HTMLElement>('.format-pdf-mark')].find((el) => {
       const b = el.getBoundingClientRect();
       return point.x >= b.left && point.x <= b.right && point.y >= b.top && point.y <= b.bottom;
     });
@@ -548,7 +547,7 @@ function clearSelection() {
 
 /** Where a mark is on the screen (its first line), while it is drawn; else null. */
 function markRect(id: string): DOMRect | null {
-  const el = [...(box.value?.querySelectorAll<HTMLElement>('.pdf-mark') ?? [])].find((m) => m.dataset.mark === id);
+  const el = [...(box.value?.querySelectorAll<HTMLElement>('.format-pdf-mark') ?? [])].find((m) => m.dataset.mark === id);
   return el ? el.getBoundingClientRect() : null;
 }
 
@@ -582,6 +581,9 @@ onMounted(async () => {
     if (!box.value || !inner.value) return;
     const { EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } = await import('pdfjs-dist/web/pdf_viewer.mjs');
     if (gone || !box.value || !inner.value) return;
+    // pdf.js's own class for the box its pages go in, which its stylesheet (pdf-viewer.css, the format's) styles: its
+    // name, not the view's, so put there as the viewer is made rather than drawn with the view's classes.
+    inner.value.classList.add('pdfViewer');
     const eventBus = new EventBus();
     bus = eventBus;
     links = new PDFLinkService({ eventBus, externalLinkTarget: LinkTarget.BLANK, externalLinkRel: 'noopener noreferrer nofollow' });
@@ -676,30 +678,30 @@ const step = (by: number) => {
 </script>
 
 <template>
-  <div class="pdf-view" data-testid="pdf-view" @keydown="viewKey">
-    <div class="pdf-bar">
-      <span class="pdf-title" :title="title">{{ title }}</span>
+  <div class="format-pdf-view" data-testid="pdf-view" @keydown="viewKey">
+    <div class="format-pdf-bar">
+      <span class="format-pdf-title" :title="title">{{ title }}</span>
       <span class="muted" data-testid="pdf-pages">{{ pages ? S.pdfPages(pages) : S.loading }}</span>
       <button type="button" :aria-label="S.zoomOut" @click="step(-0.25)">−</button>
       <button type="button" :aria-label="S.zoomIn" @click="step(0.25)">+</button>
       <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
       <button type="button" :aria-expanded="finding" :title="`${S.findIn} (${SAID.find})`" data-testid="pdf-find" :disabled="!pages" @click="openFind">{{ S.find }}</button>
     </div>
-    <div v-if="finding" class="pdf-bar pdf-find" role="search" :aria-label="S.findIn" data-testid="pdf-find-bar" @mousedown="keepFocus">
+    <div v-if="finding" class="format-pdf-bar format-pdf-find" role="search" :aria-label="S.findIn" data-testid="pdf-find-bar" @mousedown="keepFocus">
       <input ref="findInput" v-model="query" data-testid="pdf-find-input" :placeholder="S.findIn" :aria-label="S.findIn" spellcheck="false">
-      <span class="pdf-find-count" data-testid="pdf-find-count" aria-live="polite">{{ !query ? '' : found.total ? S.of(found.current || '–', found.total) : found.pending ? '…' : S.none }}</span>
-      <button type="button" :class="{ active: caseSensitive }" :aria-pressed="caseSensitive" :title="S.matchCase" data-testid="pdf-find-case" @click="caseSensitive = !caseSensitive">Aa</button>
+      <span class="format-pdf-find-count" data-testid="pdf-find-count" aria-live="polite">{{ !query ? '' : found.total ? S.of(found.current || '–', found.total) : found.pending ? '…' : S.none }}</span>
+      <button type="button" :class="{ 'format-pdf-active': caseSensitive }" :aria-pressed="caseSensitive" :title="S.matchCase" data-testid="pdf-find-case" @click="caseSensitive = !caseSensitive">Aa</button>
       <button type="button" :title="`${S.previous} (${SAID.shiftEnter})`" :aria-label="S.previous" data-testid="pdf-find-previous" :disabled="!found.total" @click="go(-1)">↑</button>
       <button type="button" :title="`${S.next} (${SAID.enter})`" :aria-label="S.next" data-testid="pdf-find-next" :disabled="!found.total" @click="go(1)">↓</button>
       <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="pdf-find-close" @click="closeFind">✕</button>
     </div>
-    <p v-if="failed" class="pdf-failed" role="alert">{{ S.pdfFailed(failed) }}</p>
+    <p v-if="failed" class="format-pdf-failed" role="alert">{{ S.pdfFailed(failed) }}</p>
     <!-- pdf.js's viewer scrolls a box placed absolutely (as it asks), in one that takes the room there is. -->
-    <div class="pdf-scroll">
+    <div class="format-pdf-scroll">
       <div
         ref="box"
-        class="pdf-pages"
-        :class="{ 'pdf-overlay-active': overlayActive }"
+        class="format-pdf-pages"
+        :class="{ 'format-pdf-overlay-active': overlayActive }"
         tabindex="0"
         @pointerup="selected"
         @keyup="selected"
@@ -707,38 +709,8 @@ const step = (by: number) => {
         @click="clicked"
         @auxclick="clicked"
       >
-        <div ref="inner" class="pdfViewer" />
+        <div ref="inner" />
       </div>
     </div>
   </div>
 </template>
-
-<style>
-.pdf-view { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--panel); }
-.pdf-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
-.pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.pdf-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
-/* Find's row (0359), under the bar, as long as it is open. */
-.pdf-find input { flex: 1; min-width: 6rem; max-width: 20rem; font: inherit; padding: var(--sp-3) var(--sp-6); }
-.pdf-find button.active { background: var(--accent-soft); }
-.pdf-find-count { min-width: 4.5em; color: var(--muted); }
-/* The pages take the focus (a click there, or Tab), so ⌘F finds in them: a ring only for the keyboard's. */
-.pdf-pages:focus:not(:focus-visible) { outline: none; }
-/* What is found: pdf.js's highlights, in find's colours in a document (0160), the one gone to darker. */
-.pdf-pages .textLayer .highlight { --highlight-bg-color: rgb(250 204 21 / 0.45); --highlight-selected-bg-color: rgb(250 160 21 / 0.75); }
-.pdf-failed { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--warn, #b45309); font-size: var(--fs-12); }
-.pdf-scroll { position: relative; flex: 1; min-height: 0; }
-/* A pinch is the view's own (0345): the page is not zoomed by one here, only moved by a finger. */
-.pdf-pages { position: absolute; inset: 0; overflow: auto; padding: var(--sp-16) 0; touch-action: pan-x pan-y; }
-.pdf-pages .pdf-page { box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-/* Marks over the page (0202): under its text, so the text is still selected over them; each line of a passage a box in its maker's colour. */
-.pdf-page .pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-.pdf-page .pdf-mark { position: absolute; border-radius: var(--r-2); background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
-.pdf-page .pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
-/* The caller's layer over each page (0252: a device's ink): over its marks, under its text, so the text is still selected. */
-.pdf-page .pdf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-/* Drawn on: over the text, and over the links, which do not take the pointer meanwhile. */
-.pdf-overlay-active .pdf-page .pdf-overlay { z-index: 2; }
-.pdf-overlay-active .pdf-page .annotationLayer { pointer-events: none; }
-.pdf-overlay-active .pdf-page .annotationLayer * { pointer-events: none; }
-</style>

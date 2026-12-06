@@ -307,7 +307,7 @@ function highlightSelection() {
     if (!sel || !sel.rangeCount || sel.isCollapsed) return;
     const range = sel.getRangeAt(0);
     const k = d.dpi / 72;
-    for (const slot of root.value.querySelectorAll<HTMLElement>('.pdf-page')) {
+    for (const slot of root.value.querySelectorAll<HTMLElement>('.format-pdf-page')) {
       const text = slot.querySelector<HTMLElement>('.textLayer');
       const n = Number(slot.dataset.page);
       const size = pdfSizes.get(n);
@@ -468,7 +468,7 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 <style>
 .device-doc { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .device-pdf-link-said { margin: 0; padding: var(--sp-4) var(--sp-16); font-size: var(--fs-12); }
-.device-doc > .pdf-view { flex: 1; }
+.device-doc > .format-pdf-view { flex: 1; }
 .device-doc-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
 .device-doc-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .device-doc-title { font-weight: 600; }

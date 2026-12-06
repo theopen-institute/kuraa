@@ -771,14 +771,14 @@ test('a pinch zooms an image and a PDF, each its own (0345); the page itself is 
   const view = page.getByTestId('pdf-view');
   const fit = view.getByRole('button', { name: 'Fit width' });
   await expect(fit).toHaveAttribute('aria-pressed', 'true');
-  const canvas = view.locator('.pdf-page canvas').first();
+  const canvas = view.locator('.format-pdf-page canvas').first();
   await expect(canvas).toBeVisible();
   const before = (await canvas.boundingBox())!.width;
-  await pinch(view.locator('.pdf-pages'), 80, 160);
+  await pinch(view.locator('.format-pdf-pages'), 80, 160);
   await expect(fit).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(async () => (await view.locator('.pdf-page canvas').first().boundingBox())?.width ?? 0).toBeGreaterThan(before * 1.6);
+  await expect.poll(async () => (await view.locator('.format-pdf-page canvas').first().boundingBox())?.width ?? 0).toBeGreaterThan(before * 1.6);
   // Its pages no longer scaled for the pinch, but drawn again.
-  expect(await view.locator('.pdf-pages').evaluate((el) => el.style.transform)).toBe('');
+  expect(await view.locator('.format-pdf-pages').evaluate((el) => el.style.transform)).toBe('');
 });
 
 /** A finger held on `from` till its menu opens, drawn to (x, y) in `steps` moves, and let go there (or the touch cancelled). */

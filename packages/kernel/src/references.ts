@@ -26,6 +26,12 @@ export interface Reference {
    * which has nothing after to keep in place, is left as it is.
    */
   column?: { at: number; fill: string; room?: number }[];
+  /**
+   * The target written again for a new path (relative to the document, `/` between folders), as the format writes it:
+   * what goes in `from`–`to`, its place in the file (`#…`) kept (0428, F2: Markdown's angle brackets and percent
+   * escapes are its format's, not the kernel's). Absent: written as Markdown writes it. @since 3.4 (the format contract)
+   */
+  write?(path: string): string;
 }
 
 /** The folder of a document's own files (0109): `report.md` → `report.md.files`, beside it. */

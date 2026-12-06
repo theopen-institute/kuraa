@@ -47,11 +47,10 @@ async function writes(id: string, on: boolean) {
   error.value = null;
   try {
     await props.ctx.route(PAIRED_WRITES, { body: { device: id, on } });
-    // In your settings too, so on every computer of yours (your settings win where they say).
+    // In your settings too, so on every computer of yours (each keeps it as they say, as they change).
     const mine: FeatureSettings = props.ctx.you.get();
     const now = { ...((mine.writes && typeof mine.writes === 'object' && !Array.isArray(mine.writes) ? mine.writes : {}) as { [d: string]: Json }) };
-    if (on) now[id] = true;
-    else delete now[id];
+    now[id] = on;
     props.ctx.you.set({ ...mine, writes: now });
   } catch (e) {
     error.value = { id, text: e instanceof Error ? e.message : String(e) };

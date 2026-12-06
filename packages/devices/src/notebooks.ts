@@ -346,38 +346,36 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   // reached. Each round first tells whoever asked (`onRound`): the devices are listened to as they are first seen.
   // The rounds are the host's (ctx.every, 0417 §4): at their resting pace while the device saves its battery, and none
   // offline (0389); on the clock, none while they rest after failing (0287), though news of a change still starts one.
+  // Whether this host is the person's own is asked at each round, not as the part starts: Devices' service is its
+  // person part's (0427 §4), which may start after this part does.
   const rounds = new Set<() => void>();
-  const here = !!devices();
   /** Whether the round coming was asked for by news of a change, not by the clock. */
   let news = false;
-  const round = here
-    ? ctx.every({
-        ms: NOTEBOOK_SYNC_MS,
-        first: 5000,
-        due: async () => {
-          const asked = news;
-          news = false;
-          if (!asked && Date.now() < restUntil) return;
-          for (const fn of rounds) fn();
-          await sync().catch((e: Error) => ctx.log(`could not keep linked notebooks in step: ${e.message}`));
-        },
-      })
-    : null;
+  const round = ctx.every({
+    ms: NOTEBOOK_SYNC_MS,
+    first: 5000,
+    due: async () => {
+      const asked = news;
+      news = false;
+      if (!devices()) return;
+      if (!asked && Date.now() < restUntil) return;
+      for (const fn of rounds) fn();
+      await sync().catch((e: Error) => ctx.log(`could not keep linked notebooks in step: ${e.message}`));
+    },
+  });
   const nudge = () => {
     news = true;
-    round?.nudge();
+    round.nudge();
   };
   // A linked notebook's document committed (typed in here: 0252, step 5): kept in step a moment after.
-  const offCommit = here
-    ? ctx.on('commit', async ({ paths }) => {
-        if (!paths.length) return;
-        const docs = await linkedNotebooks().catch(() => []);
-        if (docs.some((d) => paths.includes(d.path))) nudge();
-      })
-    : null;
+  const offCommit = ctx.on('commit', async ({ paths }) => {
+    if (!paths.length || !devices()) return;
+    const docs = await linkedNotebooks().catch(() => []);
+    if (docs.some((d) => paths.includes(d.path))) nudge();
+  });
   const stop = () => {
-    round?.stop();
-    offCommit?.();
+    round.stop();
+    offCommit();
   };
 
   const outside: OutsideLinks = { statuses: views, sync, unlink };

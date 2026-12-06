@@ -283,8 +283,10 @@ write switch (its settings).
 - **The broker** (`broker.ts`, in Devices' person part) reads the kinds contributed, opens each device once for the
   person and every workspace, forgets a connection as its provider says its account changed, fans each change out,
   and gives a device without `pages.edit`, `library.makeFolder` and `library.trash` while changing it from Kuraa is off.
-  The switch is Devices' setting for the person (`writes`, on every computer of theirs), which wins where it says; else
-  what is kept on this computer (`kept('writes')`, where the move puts the old one). Devices' panel writes both.
+  The switch is kept on this computer (`kept('writes')`, where the move puts the old one) and carried to every computer
+  of the person's by Devices' setting for them (`writes`, `{ <device>: true | false }`): Devices' panel writes both,
+  and where the setting says of a device, what is kept follows it as the part starts and as the setting changes. (A
+  setting that won outright, as first built, left a switch made by the route alone, on this computer, overruled.)
 - **What the core kept** is Devices' own: `kept('pdf-links')`, the notebooks linked `kept('links', { yours: true })`,
   and `kept('writes')`. The PDF a document is sent as, and the workspace an origin names, are `kuraa.rendered`'s.
 - **device-remarkable** is a person's feature (`scope: "person"`, `runtimes` node, `onByDefault`), requiring

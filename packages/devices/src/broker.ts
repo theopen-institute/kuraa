@@ -7,10 +7,11 @@
 //   changes (the provider's `onAccount`) and as the part closes;
 // - what a device says of a change (a tablet synced) fanned out to whoever listens, one subscription to it however
 //   many listen;
-// - the person's switch for changing a device from Kuraa (0252, 0390): Devices' setting for them, in their settings
-//   (`writes`, so on every computer of theirs) where those say, else as kept on this computer (`kept('writes')`, where
-//   the move put what the core kept beside the pairing); off until switched on. While it is off, a device is given
-//   without what changes it.
+// - the person's switch for changing a device from Kuraa (0252, 0390), off until switched on: kept on this computer
+//   (`kept('writes')`, where the move put what the core kept beside the pairing), and carried to every computer of
+//   theirs by Devices' setting for them (`writes`, `{ <device>: true | false }`, which their panel writes beside it):
+//   where the setting says, as the part starts and as it changes, what is kept follows it. While it is off, a device is
+//   given without what changes it.
 import type { Json, PersonContext } from '@kuraa-writer/feature-kit/host';
 import { DEVICE_KINDS, type DeviceConnection, type DeviceConnections, type DeviceKind } from './contract.js';
 
@@ -99,11 +100,29 @@ export function deviceBroker(ctx: PersonContext): DeviceConnections & { close():
     hearing.set(id, c.changes(() => tell(id)));
   };
 
-  const writesNow = async (): Promise<{ [device: string]: boolean }> => {
-    const s = ctx.settings();
-    if (s.writes !== undefined) return writesIn(s.writes);
-    return writesIn(((await kept.json().catch(() => null)) as { devices?: Json } | null)?.devices);
+  const writesNow = async (): Promise<{ [device: string]: boolean }> =>
+    writesIn(((await kept.json().catch(() => null)) as { devices?: Json } | null)?.devices);
+  /** What is kept set as the person's setting says, for each device it says of (a computer of theirs switched it). */
+  const keepWrites = (said: { [device: string]: boolean }) => inTurn(async () => {
+    const now = await writesNow();
+    const next = { ...now };
+    for (const [id, on] of Object.entries(said)) {
+      if (on) next[id] = true;
+      else delete next[id];
+    }
+    if (Object.keys(next).length !== Object.keys(now).length || Object.keys(next).some((id) => !now[id])) await kept.setJson({ devices: next });
+  });
+  const settingsSaid = (s: { writes?: Json }): { [device: string]: boolean } => {
+    const v = s.writes;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter(([, on]) => typeof on === 'boolean')) as { [device: string]: boolean };
   };
+  const followSettings = (s: { writes?: Json }) => {
+    const said = settingsSaid(s);
+    if (Object.keys(said).length) void keepWrites(said).catch((e: unknown) => ctx.log(`Changing devices from Kuraa, as your settings say, not kept: ${(e as Error).message}`));
+  };
+  const stopSettings = ctx.onSettings(followSettings);
+  followSettings(ctx.settings());
   const paired = async (id: string) => {
     const a = (await kindOf(id)?.value.account()) ?? null;
     return a ? { account: a.name, ...(a.limits ? { limits: a.limits } : {}) } : null;
@@ -155,6 +174,7 @@ export function deviceBroker(ctx: PersonContext): DeviceConnections & { close():
     close() {
       closed = true;
       stopFollowing();
+      stopSettings();
       for (const stop of accounts.values()) stop();
       accounts.clear();
       for (const id of new Set([...open.keys(), ...hearing.keys()])) forget(id);

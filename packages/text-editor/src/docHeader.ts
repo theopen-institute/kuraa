@@ -163,7 +163,7 @@ function focusEnd(el: HTMLElement): void {
  * notes have it, 0210, and a reference note, 0239), where the caret put in it would take what is typed out of sight.
  */
 const shownTitle = (view: EditorView) => {
-  const h1 = view.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]');
+  const h1 = view.dom.querySelector<HTMLElement>('.editor-title[contenteditable="true"]');
   return h1 && h1.getClientRects().length ? h1 : null;
 };
 
@@ -180,10 +180,10 @@ function toText(view: EditorView, block: DocumentHeaderBlock): void {
  */
 function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: boolean, initial: string | null, placeholder: string, rows: TitleRows) {
   const dom = document.createElement('div');
-  dom.className = 'doc-title-block';
+  dom.className = 'editor-title-block';
   dom.contentEditable = 'false';
   const h1 = document.createElement('h1');
-  h1.className = 'doc-title';
+  h1.className = 'editor-title';
   h1.dataset.placeholder = placeholder;
   h1.textContent = initial ?? '';
   h1.contentEditable = editable ? 'true' : 'false';

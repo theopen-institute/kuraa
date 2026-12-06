@@ -35,7 +35,7 @@ test('a folder with text of its own is one row, its text’s title; New document
   await expect(page.getByTestId(`file:${folder}/part/arrival.md`)).toBeVisible();
   await expect(page.getByTestId(`file:${folder}/part/index.md`)).toHaveCount(0);
   await part.click();
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Part One');
+  await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('Part One');
   await expect(page.getByTestId('editor')).toContainText('It began at sea.');
   await expect(page.locator(`[role="treeitem"][data-path="${folder}/part"]`)).toHaveClass(/\bfiles-selected\b/);
 
@@ -45,7 +45,7 @@ test('a folder with text of its own is one row, its text’s title; New document
   await expect.poll(() => on(`${folder}/scene/index.md`)).toBe(true);
   expect(on(`${folder}/scene.md`)).toBe(false);
   await expect(page.getByTestId(`folder-text:${folder}/scene`)).toHaveText('Scene');
-  const title = page.getByTestId('editor').locator('h1.doc-title');
+  const title = page.getByTestId('editor').locator('h1.editor-title');
   // The cursor in its text (0303): written first, then the title.
   await expect(page.getByTestId('editor')).toBeFocused();
   await page.keyboard.type('Words inside.');

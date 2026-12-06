@@ -10,7 +10,7 @@ import { type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/co
 import type { EditorView } from 'prosemirror-view';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { Contributed } from '@kuraa-writer/feature-kit/client';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 
 const props = defineProps<{
   /** What the components in use contribute here, as the editor reads its point (`ctx.contributions`), each guarded. */
@@ -64,5 +64,5 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
 </script>
 
 <template>
-  <FeatureMount v-for="p in parts" :key="`${path}|${p.key}`" class="under-title-part" :testid="`under-title:${p.key}`" :mount="p.mount" />
+  <FeatureMount v-for="p in parts" :key="`${path}|${p.key}`" class="editor-under-title-part" :testid="`under-title:${p.key}`" :mount="p.mount" />
 </template>

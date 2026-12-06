@@ -35,5 +35,5 @@ onBeforeUnmount(() => view?.destroy());
 </script>
 
 <template>
-  <div ref="mount" class="source-view" :data-testid="testId" />
+  <div ref="mount" class="editor-source" :data-testid="testId" />
 </template>

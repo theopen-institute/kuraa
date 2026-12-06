@@ -303,6 +303,9 @@ importers:
       '@noble/ed25519':
         specifier: ^3.2.0
         version: 3.2.0
+      '@serenity-kit/opaque':
+        specifier: ^1.1.0
+        version: 1.1.0
       '@simplewebauthn/browser':
         specifier: ^14.0.0
         version: 14.0.0
@@ -1699,12 +1702,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/feature-ui':
-        specifier: workspace:*
-        version: link:../feature-ui
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
@@ -1787,9 +1784,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2229,6 +2223,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@lezer/lr':
+        specifier: ^1.4.12
+        version: 1.4.12
       emoji-picker-element:
         specifier: ^1.30.0
         version: 1.30.0

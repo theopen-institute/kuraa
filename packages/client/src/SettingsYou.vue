@@ -33,7 +33,6 @@ import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/feature-kit/client';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
-import { keepSmartPunctuation, smartPunctuationOn } from './smartPunctuation.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -59,12 +58,6 @@ function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: EditS
 function themeDone() {
   editing.value = null;
   chooserKey.value++;
-}
-/** Smart punctuation (0274), kept as it is changed. */
-const smart = ref(smartPunctuationOn());
-function setSmart(on: boolean) {
-  smart.value = on;
-  keepSmartPunctuation(on);
 }
 
 /** Your settings changed: those given (the host and access code, or your name, email and colour), the rest as they are. */
@@ -126,17 +119,6 @@ defineExpose({ pending });
       <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
       <!-- A style the host's owner added (0212, step 4), where it offers one: CSS, full access. -->
       <StyleChooser :api="api" />
-    </section>
-    <!-- Smart punctuation (0274, step 4): on unless turned off, for this person in this browser. -->
-    <section v-show="!sub" class="settings-part">
-      <fieldset class="pref-group" data-testid="settings-typing">
-        <legend>{{ S.smart.legend }}</legend>
-        <label class="check">
-          <input type="checkbox" :checked="smart" data-testid="smart-punctuation" @change="setSmart(($event.target as HTMLInputElement).checked)" />
-          <span>{{ S.smart.label }}</span>
-          <HelpTip :text="S.smart.about" :about="S.smart.label" />
-        </label>
-      </fieldset>
     </section>
     <!-- Workspace keys (0394): none until given here. -->
     <section v-show="!sub" class="settings-part">

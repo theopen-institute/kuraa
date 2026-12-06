@@ -79,7 +79,10 @@ names are one namespace, shared with the app and every other component, so:
   not count;
 - the theme's CSS variables (`--text`, `--muted`, `--accent`, `--sp-8`, …) and the page's common classes, which
   `@kuraa-writer/feature-ui` lists (`COMMON_CLASSES`: `muted`, `primary`, `banner`, `field`, `dot`, `sr-only`, …), are free
-  to draw and to use under a class of its own.
+  to draw and to use under a class of its own;
+- **what it draws in a document's text** (an `editor.plugins` decoration, a mark in the margin) is its own classes too.
+  The editor's are `editor-…` (`editor-prose` its text, `editor-title` the title): name one only beside one of yours,
+  `.editor-prose .acme-wordcount-mark`. Kuraa's editor is sealed as yours is, its look in its own `styles.css`.
 
 `checkComponent` checks both: it reads the classes your built page half draws (Vue's compiled templates: a `class`
 attribute's names, and the static names in a `:class`), and it starts your page part with the fakes to read its

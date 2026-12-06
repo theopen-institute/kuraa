@@ -47,7 +47,7 @@ offers your libraries too (*From Zotero*; switch off any you do not cite from in
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
 any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
 ([decision 0195](../decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the workspace's menu) browses them (collections;
+with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the menu of the sidebar's header, beside the workspaces: it is yours, the same in every workspace) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](../decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
@@ -65,7 +65,7 @@ reMarkable*), and so is what you write by hand, its drawing beside the words it 
 **Keep** makes one a highlight, or a comment with the drawing, of yours, which others see. The Comments
 panel's **Send to reMarkable with comments** sends the document with its comments drawn in, and
 **Import…** brings in a notebook you put in the Kuraa folder on the tablet, as a document. **Devices**, in
-the workspace's menu, shows what was sent from the workspace with the marks not kept yet, the notebooks to
+the menu of the sidebar's header beside the Library, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
 ([decision 0181](../decisions/0181-devices.md)). Changing the tablet from Kuraa (writing on its pages, making
@@ -269,12 +269,16 @@ every condition holds for, and a column's heading sorts by it. The set is kept i
 
 ## The sidebar and files
 
-The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
-another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md)). The workspace's name opens
-the menu of workspaces, and below them the other views: the Library and Devices, and what other components add. Below
-the header are the files (⇧⌘E), with a quiet bar above them and a magnifier at its right for Search (⇧⌘F); ‹ in the bar
-goes back to the files from Search or another view. At the sidebar's foot, the button at its left puts it away (as ⌘\
-does), and brings it back from the same corner; ⚙ at its right opens Settings
+The sidebar's header names the place shown, the open workspace or one of yours, and has, at its right, **＋**, with ▾
+beside it for a new file of another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md)).
+The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
+components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. At one of yours, the bar
+above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,
+and you stay where you are. Choosing a workspace in the header's menu shows its files. Which of yours you were at is kept
+for you, not for each workspace ([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are
+the files (⇧⌘E), with a quiet bar above them, their name (a menu of the workspace's views, where a component adds one) and
+a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. At the
+sidebar's foot, the button at its left puts it away (as ⌘\ does), and brings it back from the same corner
 ([0190](../decisions/0190-the-sidebar-without-its-strip.md)).
 Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,

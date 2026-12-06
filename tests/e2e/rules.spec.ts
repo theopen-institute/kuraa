@@ -112,8 +112,8 @@ test('an admin says who can change a document; to someone else it is read only, 
     // Nor is anything offered that would change it (0136). Its code, which could be typed in when it was first
     // shown, cannot now, nor the language above it; a click below the last block adds no paragraph to type in;
     // and the menu (0192: about the document as a whole) opens as for anyone.
-    await expect(bo.locator('.code-node .cm-content')).toHaveAttribute('contenteditable', 'false');
-    await expect(bo.locator('.code-node-attr')).toHaveJSProperty('readOnly', true);
+    await expect(bo.locator('.editor-code-node .cm-content')).toHaveAttribute('contenteditable', 'false');
+    await expect(bo.locator('.editor-code-node-attr')).toHaveJSProperty('readOnly', true);
     const scroll = (await bo.locator('.editor-scroll').boundingBox())!;
     await bo.mouse.click(scroll.x + scroll.width / 2, scroll.y + scroll.height - 12);
     await bo.waitForTimeout(200);
@@ -131,8 +131,8 @@ test('an admin says who can change a document; to someone else it is read only, 
     await expect(bo.getByTestId('words-panel')).toBeHidden();
     await bo.getByTestId('document-menu-button').click();
     await bo.getByTestId('toggle-source').click();
-    await expect(bo.locator('.source-view')).toContainText('title: Field notes');
-    await expect(bo.locator('.source-view')).not.toContainText('target-words');
+    await expect(bo.locator('.editor-source')).toContainText('title: Field notes');
+    await expect(bo.locator('.editor-source')).not.toContainText('target-words');
     await bo.getByTestId('document-menu-button').click();
     await bo.getByTestId('toggle-source').click();
     await expect(bo.getByTestId('editor')).toBeVisible();
@@ -144,7 +144,7 @@ test('an admin says who can change a document; to someone else it is read only, 
     await bo.getByTestId('file:notes.md').click();
     await expect(bo.getByTestId('read-only')).toContainText('Only Ada can change this document');
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
-    await expect(bo.locator('.code-node .cm-content')).toHaveAttribute('contenteditable', 'false');
+    await expect(bo.locator('.editor-code-node .cm-content')).toHaveAttribute('contenteditable', 'false');
 
     // Ada edits it.
     await ada.getByTestId('editor').getByText('The tide was out.').click();

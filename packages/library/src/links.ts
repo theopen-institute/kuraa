@@ -25,7 +25,7 @@
 // it, and sent only from the version it was read at: changed meanwhile, merged against the text last read, a conflict
 // shown in the editor and never sent.
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type LinkedDocumentsService, type MergeResult, type MergeSide, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
-import { othersLink, type DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { byView, countMarkers, fieldNames, linkerFields, linkerOf, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { CslItem, OpenedLibrary } from '@kuraa-writer/references/contract';
 import { DRAFTS_SERVICE, type LibraryDrafts } from './person-part.js';
@@ -154,6 +154,9 @@ interface Draft {
 }
 
 /** Why a link this person may keep is not kept in step here: another computer keeps it. */
+/** Why another person's link is not kept in step here (0191): their Kuraa keeps it, and what changes here goes with theirs. */
+const othersLink = (by: Linker, source: string) => [`Kept in step by ${by.name}’s Kuraa: changes made here reach ${source} when theirs next does.`];
+
 function elsewhereWhy(me: string | null, linker: Linker | null): string[] {
   return [whose(me, linker) === 'you'
     ? 'Kept in step from your other computer, where you linked it. Keep it in step here instead, and that one stops.'

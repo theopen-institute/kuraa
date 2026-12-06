@@ -1454,12 +1454,6 @@ export const S = {
     scheme: 'Appearance',
     schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
   }, 'theme'),
-  /** Settings › You › Typing (0274, step 4): smart punctuation, for this person in this browser. */
-  smart: messages('core', {
-    legend: 'Typing',
-    label: 'Smart punctuation',
-    about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. In this browser, for you alone.',
-  }, 'smart'),
   /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
   workspaceKeys: messages('core', {
     legend: 'Workspace keys',

@@ -191,6 +191,8 @@ export interface HostOptions {
    * renderers run it themselves.
    */
   webAssembly?: WebAssemblyJobs;
+  /** Where pairing words' OPAQUE steps run, for a host with no WebAssembly (the app's render page); absent, here. */
+  opaque?: import('./peers/pairing.js').OpaqueRunner;
   /**
    * Features (0082): their host halves, passed by whoever starts the host (the
    * standard list is @kuraa-writer/features). None by default: the host imports none.

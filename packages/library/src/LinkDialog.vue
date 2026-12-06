@@ -85,19 +85,19 @@ async function newNote() {
 </script>
 
 <template>
-  <div class="link-window" data-testid="link-window">
-    <header class="note-head">
-      <div class="note-title">
+  <div class="library-link-window" data-testid="link-window">
+    <header class="library-note-head">
+      <div class="library-note-title">
         <h2>{{ S.linkWindow }}</h2>
         <p class="muted">{{ path }}</p>
       </div>
-      <button type="button" class="note-close" :aria-label="S.close" data-testid="link-close" @click="surface.close()">×</button>
+      <button type="button" class="library-note-close" :aria-label="S.close" data-testid="link-close" @click="surface.close()">×</button>
     </header>
-    <p v-if="failed" class="note-warn" role="alert">{{ failed }}</p>
-    <div class="link-body">
+    <p v-if="failed" class="library-note-warn" role="alert">{{ failed }}</p>
+    <div class="library-link-body">
       <template v-if="!chosen">
         <input ref="field" v-model="text" type="search" class="library-search" :placeholder="S.linkFind" :aria-label="S.linkFind" data-testid="link-find" @input="find">
-        <ul class="link-list">
+        <ul class="library-link-list">
           <li v-for="it in items" :key="it.id">
             <button type="button" class="library-row" :data-testid="`link-item:${it.id}`" @click="choose(it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
@@ -108,9 +108,9 @@ async function newNote() {
       </template>
       <template v-else>
         <button type="button" class="library-link" @click="chosen = null">{{ S.linkBack }}</button>
-        <p class="link-item-title">{{ chosen.title || S.untitled }}</p>
+        <p class="library-link-item-title">{{ chosen.title || S.untitled }}</p>
         <p v-if="notes === null" class="muted">{{ S.loading }}</p>
-        <ul v-else class="link-list">
+        <ul v-else class="library-link-list">
           <li v-for="n in notes" :key="n.id">
             <button type="button" class="library-row" :disabled="busy" :data-testid="`link-note:${n.id}`" @click="link(n)">
               <span class="library-title">{{ n.title || S.untitledNote }}</span>
@@ -125,9 +125,3 @@ async function newNote() {
   </div>
 </template>
 
-<style>
-.link-window { display: flex; flex-direction: column; width: min(520px, 92vw); max-height: min(70vh, 640px); }
-.link-body { padding: var(--sp-10) var(--sp-18) var(--sp-16); overflow: auto; display: grid; gap: var(--sp-8); }
-.link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
-.link-item-title { margin: 0; font-weight: 600; font-size: var(--fs-13); }
-</style>

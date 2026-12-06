@@ -56,7 +56,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import ContextMenu from './ContextMenu.vue';
 import HelpSheet from './HelpSheet.vue';
 import ReleaseNotesDialog from './ReleaseNotesDialog.vue';
@@ -443,7 +443,7 @@ const connection = computed(() => connectionInfo(status.value, !!path.value && !
 const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
-  workspaceMenu: (at, more) => openWorkspaceMenu(at, more),
+  workspaceMenu: (at, more, o) => openWorkspaceMenu(at, more, o),
   // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
   settings: () => openSettings('you'),
   syncTrouble: () => showTrouble(),
@@ -471,6 +471,8 @@ const navApp: NavigationApp = {
     label: view.label,
     icon: view.icon,
     keys: fh.commands.value.find((c) => c.feature === active.feature.id && c.view === view.id)?.keys,
+    // Whose it is (0429): the person's places (the Library, Devices) beside the workspaces; else the workspace's.
+    scope: view.scope === 'person' ? 'person' as const : 'workspace' as const,
     mount: (el: HTMLElement) => view.mount(el, viewNavigation(navApp, navEvents)),
   })),
   workspaceName: () => workspace.value?.name ?? S.app.files,

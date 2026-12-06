@@ -505,7 +505,7 @@ test('a new note started from an item’s page (0239): empty in Zotero, opened i
     const editor = win.getByTestId('text-editor');
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     // No title line: a note has no header to write one to; its first line is its title, as Zotero names it.
-    await expect(win.locator('.doc-title-block')).toBeHidden();
+    await expect(win.locator('.editor-title-block')).toBeHidden();
     await page.keyboard.type('Fleeting thoughts');
     await expect(win.getByRole('heading', { level: 2 })).toHaveText('Fleeting thoughts');
     // ↑ from the first line goes nowhere hidden: what is typed next is in the note, at its start. Where on the line ↑

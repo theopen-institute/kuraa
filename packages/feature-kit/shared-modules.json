@@ -164,6 +164,14 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/feature-ui/ErrorBanner.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/FeatureMount.vue",
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/feature-ui/icons",
       "page": true
     },

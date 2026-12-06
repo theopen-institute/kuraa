@@ -2,10 +2,17 @@
 // (`shell.tabs`): its documents as one text, each written in where it stands, by the core's editor (`editor.embed`).
 // Offered for files and folders chosen together in the file tree too (0150). Its seams, between one document and the
 // next, take what other components offer to do there (`onetext.seams`, 0192).
+//
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`'s order, the editor's contract, Vue) and
+// its own files; its look is its own (`styles`, from styles.css, every class it draws starting "onetext-").
+// packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
+// header by its type's meaning (`header.block`), and ProseMirror's view of each embedded editor only for the arrow keys
+// that go on from one document into the next (where its text ends, a view's own question).
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
 import OneTextView from './OneTextView.vue';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 export const oneTextClient = definePage('onetext', (ctx) => ({
   contributes: [contribute(SHELL_TABS, {
@@ -19,6 +26,7 @@ export const oneTextClient = definePage('onetext', (ctx) => ({
       return () => app.unmount();
     },
   })],
+  styles: STYLES,
 }));
 
 // Its manifest's page module (0333): the feature's page part.

@@ -52,7 +52,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     // This host has no R Markdown: the file opens as a Text file.
     await page.getByTestId('file:analysis.Rmd').click();
-    await expect(page.getByTestId('editor')).toHaveClass(/lines-doc/);
+    await expect(page.getByTestId('editor')).toHaveClass(/editor-lines/);
     await expect(page.getByTestId('editor')).toContainText('```{r}');
 
     // Host: how the host itself works, not this page's to change; its components a section of their own (0084, 0095).

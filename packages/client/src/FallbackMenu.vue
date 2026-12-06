@@ -27,8 +27,8 @@ function show() {
       { label: S.fallback.newFile, run: () => emit('newFile'), testid: 'fallback-new-file' },
       { label: S.fallback.filesEllipsis, run: () => emit('files'), testid: 'fallback-files' },
     ] : []),
-    // Settings, unless the workspaces' own items have it (with none open).
-    ...(listed.some((i) => i.testid === 'workspace-settings') ? [] : [{ label: S.fallback.settings, run: () => emit('settings'), testid: 'fallback-settings' }]),
+    // Settings (the workspaces' items have none of their own: a layout's menu puts it at its foot, 0429).
+    { label: S.fallback.settings, run: () => emit('settings'), testid: 'fallback-settings' },
   ];
   menu.value = { x: box.left, y: box.bottom + 4, items: [...listed, ...own.map((i, n) => ({ ...i, divided: n === 0 && listed.length > 0 }))] };
 }

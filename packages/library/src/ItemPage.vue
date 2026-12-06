@@ -300,15 +300,15 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
 </script>
 
 <template>
-  <div class="item-page" data-testid="item-page">
-    <article class="item-main">
+  <div class="library-item-page" data-testid="item-page">
+    <article class="library-item-main">
       <p v-if="failed" class="library-note warn" role="alert">{{ failed }}</p>
       <template v-if="item">
-        <p class="item-library muted">{{ item.library.name }} · {{ item.source.label }}</p>
-        <h1 class="item-title">{{ item.title || S.untitled }}</h1>
-        <p v-if="people('author')" class="item-authors">{{ people('author') }}</p>
+        <p class="library-item-source muted">{{ item.library.name }} · {{ item.source.label }}</p>
+        <h1 class="library-item-title">{{ item.title || S.untitled }}</h1>
+        <p v-if="people('author')" class="library-item-authors">{{ people('author') }}</p>
 
-        <div class="item-actions">
+        <div class="library-item-actions">
           <button v-if="firstPdf" type="button" :title="firstPdf.title" data-testid="item-open-pdf" @click="open(firstPdf, $event)">{{ S.openPdf }}</button>
           <button v-for="d in firstPdf ? sendable(firstPdf) : []" :key="d.id" type="button" :disabled="!!sendingTo" :title="S.pdfLink.sendTitle(d.label, item.source.label)" :data-testid="`item-send:${d.id}`" @click="sendTo(d, firstPdf!)">{{ sendingTo === d.id ? S.pdfLink.sending : S.pdfLink.sendTo(d.label) }}</button>
           <button type="button" class="primary" :disabled="busy || !lastDocument" :title="lastDocument ? S.citeIn(docName!) : S.noDocument" data-testid="item-cite" @click="cite">{{ lastDocument ? S.citeIn(docName!) : S.cite }}</button>
@@ -322,9 +322,9 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
             <button type="button" class="library-link" :disabled="updating" data-testid="item-update" @click="update(c.file, c.key)">{{ S.update }}</button></template>
         </p>
 
-        <section class="item-section">
+        <section class="library-item-section">
           <h2>{{ S.details }}</h2>
-          <dl class="item-fields" data-testid="item-fields">
+          <dl class="library-item-fields" data-testid="item-fields">
             <template v-for="[name, value] in fields" :key="name">
               <dt>{{ name }}</dt>
               <dd>{{ value }}</dd>
@@ -340,13 +340,13 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
           </dl>
         </section>
 
-        <section v-if="item.csl.abstract" class="item-section">
+        <section v-if="item.csl.abstract" class="library-item-section">
           <h2>{{ S.abstract }}</h2>
-          <p class="item-abstract" data-testid="item-abstract">{{ item.csl.abstract }}</p>
+          <p class="library-item-abstract" data-testid="item-abstract">{{ item.csl.abstract }}</p>
         </section>
 
-        <section class="item-section">
-          <div class="item-section-head">
+        <section class="library-item-section">
+          <div class="library-item-section-head">
             <h2>{{ S.notesHeading(notes.length) }}</h2>
             <button v-if="refs" type="button" class="library-link" :disabled="starting" :title="S.startNoteTitle(item.source.label)" data-testid="item-start-note" @click="startNote">{{ starting ? S.starting : S.startNote }}</button>
           </div>
@@ -354,13 +354,13 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
           <p v-else class="muted">{{ S.noNotes }}</p>
         </section>
 
-        <section class="item-section">
+        <section class="library-item-section">
           <h2>{{ S.filesHeading(item.files.length) }}</h2>
-          <ul v-if="item.files.length" class="item-files" data-testid="item-files">
+          <ul v-if="item.files.length" class="library-item-files" data-testid="item-files">
             <li v-for="f in item.files" :key="f.key" :data-testid="`item-file:${f.key}`">
-              <span class="item-file-name">{{ f.title }}</span>
-              <span class="muted item-file-type">{{ f.kind === 'link' ? S.fileLink : f.kind === 'linked' ? S.fileLinked : (f.type || S.fileUnknown) }}</span>
-              <span class="item-file-do">
+              <span class="library-item-file-name">{{ f.title }}</span>
+              <span class="muted library-item-file-type">{{ f.kind === 'link' ? S.fileLink : f.kind === 'linked' ? S.fileLinked : (f.type || S.fileUnknown) }}</span>
+              <span class="library-item-file-do">
                 <a v-if="f.kind === 'link' && f.url" :href="f.url" target="_blank" rel="noopener noreferrer">{{ S.openLink }}</a>
                 <template v-else-if="f.kind === 'stored'">
                   <button v-if="isPdf(f) || isImage(f)" type="button" class="library-link" :data-testid="`item-show:${f.key}`" @click="open(f)">{{ S.openFile }}</button>
@@ -369,18 +369,18 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
                 </template>
               </span>
               <!-- On the person's devices (0251): how each link stands, and what can be done with it. -->
-              <div v-for="l in f.kind === 'stored' ? linksOf(f) : []" :key="l.id" class="item-pdf-link" :data-testid="`item-pdf-link:${l.device.id}`">
-                <span :class="{ 'item-pdf-stopped': l.state === 'stopped' }">
+              <div v-for="l in f.kind === 'stored' ? linksOf(f) : []" :key="l.id" class="library-item-pdf-link" :data-testid="`item-pdf-link:${l.device.id}`">
+                <span :class="{ 'library-item-pdf-stopped': l.state === 'stopped' }">
                   {{ S.pdfLink.on(l.device.label) }} ·
                   <template v-if="l.state === 'stopped'">{{ S.pdfLink.stopped }}: {{ l.why.join(' ') }}</template>
                   <template v-else>{{ S.pdfLink.marks(l.marks.written, l.source.label) }} · <span :title="l.at ? new Date(l.at).toLocaleString() : ''">{{ l.at ? S.pdfLink.inStep(when(l.at)) : S.pdfLink.notYet }}</span></template>
                   <span v-if="l.notWritten.length" class="muted" :title="l.notWritten.join(' ')" data-testid="item-pdf-not-written"> · {{ S.pdfLink.notWritten(l.notWritten.length) }}</span>
                 </span>
-                <span class="item-pdf-link-do">
+                <span class="library-item-pdf-link-do">
                   <button type="button" class="library-link" :disabled="linkBusy === l.id" :title="S.pdfLink.copyNowTitle(l.device.label)" :data-testid="`item-pdf-keep:${l.device.id}`" @click="keepNow(l)">{{ S.pdfLink.copyNow }}</button>
                   <button type="button" class="library-link" :disabled="linkBusy === l.id" :title="S.pdfLink.unlinkTitle(l.source.label)" :data-testid="`item-pdf-unlink:${l.device.id}`" @click="unlinkPdf(l)">{{ S.pdfLink.unlink }}</button>
                 </span>
-                <span v-for="d in linkDetails(l)" :key="d" class="muted item-pdf-link-more">{{ d }}</span>
+                <span v-for="d in linkDetails(l)" :key="d" class="muted library-item-pdf-link-more">{{ d }}</span>
               </div>
             </li>
           </ul>
@@ -392,27 +392,3 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
   </div>
 </template>
 
-<style>
-.item-page { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; height: 100%; min-height: 0; overflow: auto; }
-.item-main { padding: var(--sp-28) var(--sp-32) var(--sp-40); overflow: auto; min-height: 0; }
-.item-library { margin: 0 0 6px; font-size: var(--fs-12); }
-.item-title { margin: 0 0 6px; font-size: var(--fs-24); line-height: 1.25; }
-.item-authors { margin: 0 0 14px; font-size: var(--fs-15); }
-.item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); margin: 0 0 12px; }
-.item-section { margin-top: 22px; }
-.item-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-10); margin: 0 0 8px; }
-.item-section-head h2 { margin: 0; }
-.item-section h2 { margin: 0 0 8px; font-size: var(--fs-13); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.item-fields { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-14); margin: 0; font-size: var(--fs-13); }
-.item-fields dt { color: var(--muted); }
-.item-fields dd { margin: 0; overflow-wrap: anywhere; }
-.item-abstract { margin: 0; line-height: 1.55; white-space: pre-wrap; }
-.item-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
-.item-files li { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); font-size: var(--fs-13); }
-.item-file-type { grid-column: 1; font-size: var(--fs-11); }
-.item-file-do { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: var(--sp-10); }
-.item-pdf-link { grid-column: 1 / span 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-10); margin-top: var(--sp-4); font-size: var(--fs-12); }
-.item-pdf-stopped { color: var(--warn); }
-.item-pdf-link-do { display: flex; gap: var(--sp-10); }
-.item-pdf-link-more { flex-basis: 100%; font-size: var(--fs-11); }
-</style>

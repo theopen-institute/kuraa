@@ -37,7 +37,7 @@ A contribution to a point the manifest does not name is refused.
 | `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | feature-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
-| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree, the Library), shown by whichever surface is in navigation (the sidebar, or another) |
+| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
@@ -134,6 +134,13 @@ its page part returns, started with the fakes. A class name made as it runs is c
 other way, the app's own stylesheet styles, and its own templates draw, no class with a component's prefix (a test in
 the client keeps it so).
 
+What you draw in a document's text (an `editor.plugins` decoration, a mark in the margin, what is shown at the cursor)
+is styled the same way, by your classes. The editor's own classes are `editor-…` (its text `editor-prose`, a source
+file's lines `editor-lines`, the title `editor-title`): yours may name them beside one of your own
+(`.editor-prose .acme-wordcount-mark`), never alone. A document surface of yours that puts a bar in the band over the
+text (its frame's `top()`) keeps clear of the pane's Back and Forward by `--format-bar-start`, which the band sets, as
+Kuraa's editor does.
+
 ## The workspace's conventions
 
 What two components must do alike, or one workspace breaks, is Kuraa's own code, given to both parts by
@@ -144,6 +151,7 @@ functions over data, so a test runs them as they are, with no fake:
 | What | Members |
 |---|---|
 | Names and paths | `slugify`, `pathForTitle`, `folderName`, `untitledName`; a document's own files (`filesFolderOf`, `isOwnFileName`); a path written in a document (`relativeTarget`, `workspacePath`) |
+| The bibliography | `isFormerLibraryChoice` (what `.kuraa/references.json` held before it was the workspace's bibliography, read as none yet); its path is `WORKSPACE_BIBLIOGRAPHY`, from the kit's `/host` and `/client` |
 | The header's fields | `KURAA_FIELD_PREFIX`, `kuraaField`, `formerFieldName`, `fieldNames`, `fieldIn`, `writingFields` |
 | A document's id and links to it | `DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf` |
 | Imports and linkers | `IMPORTED_FROM`, `isImportPath`, `importOf`; `linkerOf`, `linkerFields`, `UNLINKED`, `whose`, `byView` |
@@ -251,7 +259,8 @@ the surfaces about the document and the ⋯ menu read it from there (`SurfaceDoc
 `DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
-the shell's. Kuraa's own editor is the first such surface, a component's contribution like any other, started before
+the shell's. Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
+settings its own; [decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md), step 5), started before
 the host has said which components are in use (`definePage(…, { navigation: true })`), so a document reopened over a
 reload is drawn at once. With no surface in use for a document (the editor turned off), its tab says so, with *Open
 elsewhere* and the way to Settings › Components; the only one cannot be turned off

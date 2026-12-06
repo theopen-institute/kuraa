@@ -941,6 +941,148 @@ import-obsidian ran no spec: the mark is read only by the lint and the two tests
 branches from `main`; import.spec, which imports a Notion export both ways and an Obsidian vault, passed on import's
 branch in both engines.
 
+## Step 5 (fourth batch), as built
+
+Four of the editor's readers, against its contract as 0423 step 4 left it (the editor `@kuraa-writer/text-editor`, its
+points versioned in `@kuraa-writer/editor/contract`) and Format 4.0: one text, the annotations, comments and coding,
+each a branch of its own (`worktree-seal-<component>`), with this note after. One text and the annotations were made
+from `main`; comments was made from the annotations' branch, and coding from comments', as both draw the annotations'
+kit, whose classes the annotations' branch renames: they merge in that order. Where a reader reads the document, it
+reads the format's meaning (`header.block`) or ProseMirror's view it is given, never format-pandoc's node names. What
+each needed:
+
+- **onetext**: its `<style>` became `styles.css`; the root `onetext` became `onetext-view` (a class that is the id alone
+  is not prefixed; its other classes were `onetext-…` already). Its embedded editors were made as they came near the
+  core's `.folder-view`, found by its class: now near the view's nearest ancestor that scrolls, found by its look, as
+  composition finds its scroller. Its dependency on the file tree went, which nothing imported since H2 (the order is
+  `/workspace`'s). It reads a document's header by `header.block`, and each embedded editor's view (`EmbeddedEditor.view()`)
+  only for the arrow keys that go on into the next document, where the text ends being the view's question. It still
+  finds the title the editor draws by the editor's class (`.doc-title`, `closest` and `querySelector`), a read the checks
+  do not see: the editor's contract says nothing of where its title is.
+- **annotations**: its look became `styles.css`: the band under the title, and the kit the types draw with (their
+  contract's `el`, `button`, `viewLink`, `topAction`, `lineIcon` and the classes the types put on their panels), which
+  the types also put on the page themselves with the contract's `useStyle('annotations', KIT_CSS)`. The kit's classes
+  were `kuraa-…`: they are the annotations' own now, `annotations-…`, the panel `annotations-panel` (was
+  `kuraa-comments`) and the box at the text `annotations-box` (was `kuraa-codebox`), renamed where comments and coding
+  draw them and in two specs (comments, pdf-reading). A line icon gets its strokes from the kit's `annotations-icon`,
+  which `lineIcon` adds beside the type's class for its size, so `LINE_ICON_CSS` and `KIT_CSS` left the contract. Its
+  point's two halves were one module (`kinds.ts`), reached by both halves, whose type imports of the page's and the
+  host's kits the lint refused there: the host's half is `host-kinds.ts` (`HostKind`, `HOST_KINDS`, `annotationsDocOf`,
+  `annotationsOf`), the contract giving both as before, and the host's module no longer re-exports the page's `KINDS`.
+  It reads the header by `header.block` and works in the view `editor.plugins` gives it (anchors and decorations are
+  the view's).
+- **comments**: its three strings of CSS (its own, the inline threads', a shown file's), which it put on the page with
+  `useStyle` as it first drew, became one `styles.css`; its classes `kuraa-…` became `comments-…` (cards, threads,
+  inline threads, the marks in the text, a shown file's list and chip), renamed in comments, inline-comments and
+  paired-devices specs (block-renderers' `img.kuraa-drawing` is a rendered document's, render-pandoc's, and stays).
+  A thread is drawn after the table its passage is in by prosemirror-tables' `tableRole`, no longer also by the node's
+  name `table` (format-pandoc's table has the role). What is code it still asks of ProseMirror's `spec.code`, the
+  schema's own flag (0428 step 2's note).
+- **coding**: its CSS likewise became `styles.css`, its classes `coding-…`, and the code box's bare row states
+  `coding-selected` and `coding-codebox-new`; coding.spec renamed. With no type left using it, `useStyle` left the
+  annotations' contract on this branch.
+
+The annotations' kit is drawn by other components (comments, coding, and a kind from elsewhere) under the annotations'
+prefix, not theirs: it is the annotations' contract's, as H3 kept it ("a comment kind's"), styled by the base, which
+each type requires (`annotations.kinds`), so it is on the page wherever a type draws it. The check reads only Vue's
+compiled classes, and these three draw with the DOM, so the prefix is kept by review here, as for any DOM code; each
+type's `styles` passes the selector check (every selector names one of its own classes).
+
+What did not fit:
+
+- **code waits for the editor's seal** (0423 step 5, `worktree-423-seal`). Its prefix's exceptions in
+  `component-classes.test.ts` (`code-node`, `code-node-attr`, `-header`, `-tools`, `code-drawing`) are not code's: they
+  are the editor's node views' (text-editor's `nodeviews.ts`), styled by the client's style.css, which that branch is
+  moving to the editor's own styles. Sealing code means renaming those, under the editor's seal, in the files it moves.
+  Once the editor's classes are its own, code's seal is near: its chunk controls' classes (`chunk-…`, `out-…`) prefixed,
+  the client's `.chunk-button` and `.out-error` rules moved, and its own style put in with `useStyle` (`data-kuraa-code`)
+  returned as `styles`. It also toggles `pending` and `stale` on the output element the editor's node view gives it.
+- **library is a batch of its own**, as §4 has it among the large ones: 4,400 lines and eight `<style>` blocks; kernel
+  values H2 left out for its step (`othersLink`, `isFormerLibraryChoice`, `WORKSPACE_BIBLIOGRAPHY` from the kernel in
+  `cite.ts` and `links.ts`, `DocumentType`'s type); and the client's `.citation…` and `.note-body` rules to sort between
+  it, the editor and format-pandoc.
+- **The brief had onetext provide `editor.embed`**: it uses it (its manifest's `uses`); the editor provides it since 0423
+  step 4. Nothing to move.
+
+Tests: for each, `sealed.test.ts -t <component>`, `component-classes.test.ts`, `vitest related` on its changed files,
+and the specs `pnpm e2e-for` names, in Chromium and then WebKit: onetext with onetext.spec (both) and touch.spec's
+one-text tests (:422, :577, phone); annotations with coding, comments, inline-comments, paired-devices, pdf-annotations,
+pdf-reading, pdf and rules (web), and coding, comments, inline-comments and pdf-annotations (WebKit); comments with the
+same less coding (web; WebKit with pdf-reading) and touch.spec:577 (phone); coding with coding.spec (both). All passed.
+In the annotations' `vitest related` run (36 files, the host's among them), peers.test:646 (a chunk run on another
+device) and server.test:237 (a server's port taken from its first workspace) timed out under the machine's load and
+passed run alone. No stale spec was met.
+
+## Step 5 (fifth batch), as built
+
+The two the fourth batch left: the Library, a batch of its own, and code, which waited for the editor's seal (0423 step
+5, merged at 4b6a90bf). Each a branch of its own (`worktree-seal-library`, `worktree-seal-code`), made from `main` and
+merged alone, with this note after. Neither needed splitting by halves. What each needed:
+
+- **library**: its eight `<style>` blocks became one `styles.css`. Its classes were mostly `library-…` already; the rest
+  are prefixed: the root `library` is `library-view`, an item's page `item-…` is `library-item-…` (the line naming its
+  library `library-item-source`), a file's tab `file-…` `library-file-…` (its image `library-item-image`), Quote's
+  chooser `choose-reference…` `library-choose-reference…`, the note's window `note-…` `library-note-…` and the link's
+  `link-…` `library-link-…`; its bare states `open` and `active` are `library-caret-open`, `library-tree-row-active` and
+  `library-item-open`. Its test ids stay; no spec read its classes. Four rules styled what nothing drew since an item
+  became a page of its own (0179: `library-details`, `-detail-title`, `-abstract`, `-actions`) and went. What it styles
+  of others' it styles under its own: the editor's title and text in the note's window (`.library-note-body
+  .editor-title-block`), the shown file's view in a file's tab. Its kernel and feature-ui dependencies went (nothing
+  imported feature-ui). The kernel values H2 left for this step:
+  - **`isFormerLibraryChoice` is the workspace's**, so `/workspace` gives it (`@since feature-kit 5.0`, as no release has
+    carried 5.0): what `.kuraa/references.json` held before it was the bibliography (0177's library chosen) is read as no
+    bibliography yet by the core's renders and publications and by the Library's citing alike, and the three disagreeing
+    would break a workspace. `WORKSPACE_BIBLIOGRAPHY`, its path, stays where H2 found it, in `/host` and `/client`, which
+    the Library's host half imports it from.
+  - **`othersLink` is the Library's own**: the banner's words for a note's link kept in step by another person's Kuraa,
+    which no one else used (Devices words its notebooks' its own way, the host only re-exported it). It is in `links.ts`,
+    beside the Library's other words for a link kept elsewhere, and left the kernel and the host's re-export.
+  - **`DocumentType`'s type** from the kit's main entry, as sets' and details' are.
+- **code**: its look was two strings, the chunks' CSS it put on the page itself as it first drew one (`useStyle`, a
+  `<style data-kuraa-code>`), and the Packages dialog's `<style>` block; both are one `styles.css`, returned as its part's
+  `styles`. Every class it draws is `code-…` or common: a chunk's controls and output `code-chunk-…` and `code-out-…`
+  (the buttons' `run`, `stop`, `rebuild` and `clear` `code-chunk-run`, `-stop`, `-rebuild`, `-clear`; the output's
+  `pending` and `stale` `code-chunk-pending` and `code-chunk-out-of-date`, as `code-chunk-stale` is the line saying the
+  code changed; a table's `rowname` and `na` `code-out-rowname` and `-na`), the dialog's `packages…` and `pkg-…`
+  `code-packages…` and `code-pkg-…`, and the session's line it gives the document's menu (`r-state`, `r-<state>`,
+  `unsandboxed`, `unavailable`, `run-unavailable`) `code-state`, `code-state-<state>`, `code-unsandboxed`,
+  `code-unavailable` and `code-run-unavailable`. run.spec and feature-hooks.spec read the new names; the test ids stay.
+
+Where the code said otherwise than the brief:
+
+- **The client's `.citation…` and `.note-body` rules are none of the Library's.** The chip (`.atom.citation`,
+  `.citation-unknown`), the picker @ opens (`.citation-picker`, `.citation-option…`) and a note's body (`.note-body >
+  :last-child`) are drawn by format-pandoc's editor module (`citations.ts`, `notes.ts`); the Library only gives them
+  citing (`library.citing`). By 0418 §7 a format's node views and its plugins' drawing are its own look (format-kit's
+  `styles`, H5), so they are format-pandoc's, and are left in `style.css` for the formats' merge (H5), as 0423 step 5
+  left `.atom` and `.footnote-ref`. Nothing of them is the editor's: it styles its own chips (`.editor-atom.citation`).
+  What the Library did share was a name: its note window's box was `note-body` too, so the client's rule for Pandoc's
+  notes reached it; it is `library-note-body` now.
+- **The client's `.chunk-button` and `.out-error` rules were gone already**: 0423 step 5 moved the editor's look and gave
+  its own buttons `editor-chunk-button`. The chunks' look was all code's own, in its `useStyle` string.
+- **No `code-node*` or `code-drawing` exception was left**: step 5 renamed them `editor-code-node…` and
+  `editor-code-drawing`, in the editor's look, and `component-classes.test.ts` has no exception.
+- **format-rmarkdown draws `code-chunk`** (its schema's `toDOM`, `pre.code-chunk`), in code's prefix. Nothing styles it,
+  and none of code's classes is that name; it goes with format-rmarkdown's own seal (step 6), as a format's class
+  `format-rmarkdown-…`.
+
+What did not fit:
+
+- **The styles check started a part with no services.** `checkComponent` starts each page part with the fakes to read
+  its `styles`, and gave it none: code asks for `kuraa.code` as it starts (to draw the chunks), and the fake threw ("uses
+  the service kuraa.code without its manifest saying so"), so its styles could not be read. The check now gives the
+  part the services its manifest names (`requires`, `uses`): the core's faked as component-fakes fakes them
+  (`kuraa.code`, `kuraa.blocks`, `kuraa.formats`), any other none here now (null), as a part using what may be absent
+  has to take (`component-test/src/classes.ts`, on code's branch).
+
+Tests: `sealed.test.ts -t <component>`, `component-classes.test.ts`, and for each, its own suite and `vitest related`
+on its changed files; the specs `pnpm e2e-for` names, in Chromium and then WebKit. library: `vitest related` on its
+files with the host's `references.test.ts` (89 files; host-bare's bare.test failed, as it does in a fresh worktree),
+navigation, pdf-links, pdf-quote and references (web, 23 passed), and pdf-links, pdf-quote and references (WebKit, 15
+passed). code: its suite, component-test's classes and bundled tests (for the check), feature-hooks and run (web: 5
+passed; run.spec's two skipped, as this computer has no Podman, and the Packages panel needs the network), and
+feature-hooks' Running code test in WebKit. No stale spec was met.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

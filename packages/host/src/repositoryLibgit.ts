@@ -128,6 +128,9 @@ export function hasGitProgram(repo: Repository): boolean {
  */
 const PACK_BOUNDS = { 'pack.windowMemory': '64m', 'pack.deltaCacheSize': '16m', 'core.bigFileThreshold': '16m' } as const;
 
+/** Calls made of each repository opened (`repo()`), by whoever holds it: one for merging shares its repository's. */
+const callsOf = new WeakMap<EsRepository, number>();
+
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
   /** The object database of the repository opened, asked for once (odbOf). */
@@ -151,8 +154,23 @@ export class LibgitRepository implements Repository {
     this.who = { AUTHOR: named('AUTHOR'), COMMITTER: named('COMMITTER') };
   }
 
-  /** The repository, opened once it is one. */
+  /**
+   * How many calls a repository opened answers before it is opened again (0446). Each es-git wrapper made from it (a
+   * tree, an index, a reference, a walk…) leaves napi-rs a link in a chain that is run, one stack frame a link, only
+   * when the repository is collected: some 150,000 overflowed a thread's stack, and the host died (signal 4). Opened
+   * again, the old one goes with a chain this short. A call may make a few wrappers; tests lower it.
+   */
+  static reopenAfter = 10_000;
+
+  /** The repository, opened once it is one, and again after `reopenAfter` calls of it. */
   private async repo(): Promise<EsRepository> {
+    if (this.opened) {
+      const n = (callsOf.get(this.opened) ?? 0) + 1;
+      if (n > LibgitRepository.reopenAfter) {
+        this.opened = null;
+        this.kept = null;
+      } else callsOf.set(this.opened, n);
+    }
     if (!this.opened) this.opened = await this.lg.openRepository(this.dir);
     return this.opened;
   }

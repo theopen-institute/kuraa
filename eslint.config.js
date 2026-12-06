@@ -42,11 +42,13 @@ const featureClient = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/sessio
 // Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
 const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.ts'] };
 // The core imports no feature: whoever starts it passes them, as run components. Their contract
-// (@kuraa/feature-kit) and what they draw with (@kuraa/feature-ui) it may.
-// Of a component's own points, those the shell gathers for whichever surface offers them (0417 §1: the sidebar's views,
-// whose keys the shell keeps), the core reads by their /contract: their types and tokens, nothing else of theirs.
-const CORE_READS_CONTRACT = ['sidebar'];
-const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(?!(?:${CORE_READS_CONTRACT.join('|')})/contract$)(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
+// (@kuraa/feature-kit) and what they draw with (@kuraa/feature-ui) it may. A point the shell gathers (its views, 0424)
+// is the shell's, in feature-kit: no component's contract is the core's to read.
+const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
+// The sidebar, sealed (0424): of Kuraa's, only what the page shares with every component (feature-kit's table,
+// shared-modules.json: the kits, feature-ui, Vue), as one from elsewhere has; its look its own, its drags through
+// ctx.files. Its test (packages/sidebar/test/sealed.test.ts) builds it as a third party would and checks the bundle.
+const sealed = { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa/(?!feature-kit(/(?!host$)[a-z]+)?$|feature-ui(/[A-Za-z]+\\.vue|/icons)?$)', message: 'The sidebar is sealed (0424): of Kuraa, it imports only what the page shares with every component (@kuraa/feature-kit’s page modules, @kuraa/feature-ui), and reaches the rest through its frame and ctx.' }, { group: ['@atlaskit/pragmatic-drag-and-drop*'], message: 'The sidebar drags and takes files through ctx.files.dragFile and ctx.files.dropTarget (0424), the page’s one copy of what drags.' }] }] };
 
 // What the host core may not import (its blocks below).
 // What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
@@ -201,6 +203,10 @@ export default tseslint.config(
     files: ['client.ts', 'client/**', '**/*.vue', ...(CLIENT_EXTRA[f] ?? [])].map((g) => `packages/${f}/src/${g}`),
     rules: merge(featureClient, noYjs, contractOnly(f)),
   })),
+  {
+    files: ['packages/sidebar/src/**'],
+    rules: merge(featureClient, noYjs, sealed),
+  },
   // A component's contract (0146) is used by other components' halves, in the browser and on the host:
   // plain data and pure functions, no framework, no Node, no core.
   ...FEATURES.map((f) => ({

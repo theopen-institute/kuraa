@@ -14,10 +14,8 @@
     },
     "requires": {
       "kuraa.page": "5.0",
-      "shell.menus": "1.0"
-    },
-    "uses": {
-      "sidebar.views": "1.0"
+      "shell.menus": "1.0",
+      "shell.views": "1.0"
     },
     "provides": {
       "files.rows": "1.0"
@@ -35,7 +33,6 @@
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/kernel": "workspace:*",
-    "@kuraa/sidebar": "workspace:*",
     "vue": "^3.5.45"
   }
 }

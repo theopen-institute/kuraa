@@ -7,6 +7,7 @@
 import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
+import { dragFile, fileDropTarget } from './fileDrags.js';
 import { KURAA_SYNC_STATE, type FeatureSettings, type SyncStateService } from '@kuraa/feature-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -484,6 +485,9 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       changed: () => app.filesChanged(),
       marksChanged: () => app.marksChanged(),
       marks: (path) => app.marks?.(path) ?? [],
+      // A file dragged within the page (0424), with the page's one copy of what drags.
+      dragFile: (element, path) => dragFile(element, path),
+      dropTarget: (element, target) => fileDropTarget(element, target),
     },
     // The window's primitives, surfaces opened and closed by their id (0417 §2), and what the main area shows.
     window: {
@@ -575,7 +579,8 @@ export function servicesFor(feature: { id: string }, points: () => FeaturePoints
 
 /**
  * A page part's context as it is started (0189), whose subscriptions (to messages, its settings, moments, the files,
- * contributions, the page alone, the budget, and the core's and other features' services' `on…`) and the popovers and
+ * contributions, the page alone, the budget, and the core's and other features' services' `on…`), its file drags'
+ * handles and targets (0424), and the popovers and
  * dialogs it opens are all undone by `undo`, after the part's own `close`: one it forgot is not carried into the next
  * workspace, nor made twice by a part started again. Everything else is the context's own, the same functions.
  */
@@ -610,7 +615,7 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
       onMessage: track(ctx.onMessage),
       onCredentialsChange: track(ctx.onCredentialsChange),
       onContributions: track(ctx.onContributions),
-      files: overlay(ctx.files, { onChange: track(ctx.files.onChange) }),
+      files: overlay(ctx.files, { onChange: track(ctx.files.onChange), dragFile: track(ctx.files.dragFile), dropTarget: track(ctx.files.dropTarget) }),
       // Its popovers and dialogs (0417): closed with it, as what it heard is stopped.
       window: overlay(trackedWindow(ctx.window, stops), { onPageAlone: track(ctx.window.onPageAlone), onCommandListChange: track(ctx.window.onCommandListChange) }),
     }),

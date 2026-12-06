@@ -27,7 +27,6 @@
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/session": "workspace:*",
-    "@kuraa/sidebar": "workspace:*",
     "@kuraa/text-type": "workspace:*",
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",

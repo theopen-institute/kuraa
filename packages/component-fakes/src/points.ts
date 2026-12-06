@@ -5,9 +5,8 @@ import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Json } from '@kuraa/feature-kit';
-import type { DocumentHeader, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, SurfaceDocument, SurfaceFrame } from '@kuraa/feature-kit/client';
+import type { DocumentHeader, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa/feature-kit/client';
 import type { EditorDocument, EditorParts, EditorPlugins, FooterDocument } from '@kuraa/editor/contract';
-import type { ViewNavigation } from '@kuraa/sidebar/contract';
 import { FAKE_ME, listeners } from './base.js';
 
 type DocumentType = EditorDocument['type'];
@@ -131,7 +130,7 @@ export interface FakeNavigation extends ViewNavigation {
 }
 
 /**
- * What navigation gives a view of `sidebar.views` (0417 §1), in memory: its files, the open file and folders' order;
+ * What navigation gives a view of `shell.views` (0424), in memory: its files, the open file and folders' order;
  * what the view does to files (open, make, rename, move, show) recorded in `calls`, and done to the list where it
  * changes it.
  */

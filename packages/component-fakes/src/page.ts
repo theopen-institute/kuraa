@@ -4,7 +4,7 @@
 // its contributions read with `contributionsOf`.
 import { isBytes, KURAA_SYNC_STATE, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1, type SyncState, type SyncStateService } from '@kuraa/feature-kit';
 import { callRoute, type PartRoute } from '@kuraa/feature-kit/host';
-import type { DialogOptions, Elsewhere, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa/feature-kit/client';
+import type { DialogOptions, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa/feature-kit/client';
 import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal, settingsBySchema } from './base.js';
 
 type DocumentType = NonNullable<ReturnType<PageContext['files']['typeOf']>>;
@@ -86,6 +86,13 @@ export interface FakePageContext extends PageContext {
   readonly moments: Moment[];
   /** Its `files.changed()` and `files.marksChanged()`, in order. */
   readonly changes: ('files' | 'marks')[];
+  /** The file an element made a handle by `files.dragFile` drags now, if it is one and has one to drag; else null. */
+  dragged(element: HTMLElement): string | null;
+  /**
+   * A workspace file dropped on an element made a target by `files.dropTarget` (⌥ held, and where, as said): whether it
+   * took it (it accepts it, is told it is over it, then of the drop).
+   */
+  dropFile(element: HTMLElement, path: string, o?: { altKey?: boolean; x?: number; y?: number }): boolean;
   /** Its host part told it something. */
   tell(message: Json, path?: string | null): void;
   /** Its settings for the workspace changed (here or by anyone in it). */
@@ -152,6 +159,9 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     told.files.tell();
     return r;
   };
+  // Its file drags' handles and targets (`files.dragFile`, `files.dropTarget`), by element.
+  const handles = new Map<HTMLElement, string | (() => string | null)>();
+  const targets = new Map<HTMLElement, FileDropTarget>();
   const under = (path: string, from: string) => path === from || path.startsWith(`${from.replace(/\/$/, '')}/`);
   const rec = {
     notified: [] as FakePageContext['notified'][number][],
@@ -277,6 +287,14 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       },
       marksChanged: () => void rec.changes.push('marks'),
       marks: (path) => o.marks?.[path] ?? [],
+      dragFile: (el, path) => {
+        handles.set(el, path);
+        return sub(() => handles.delete(el));
+      },
+      dropTarget: (el, target) => {
+        targets.set(el, target);
+        return sub(() => targets.delete(el));
+      },
     },
     window: {
       menu: async (at, items) => {
@@ -316,6 +334,19 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     },
     credentialsChanged: () => told.credentials.tell(),
     contributionsChanged: () => told.contributions.tell(),
+    dragged: (el: HTMLElement) => {
+      const path = handles.get(el);
+      return path === undefined ? null : typeof path === 'function' ? path() : path;
+    },
+    dropFile: (el: HTMLElement, path: string, w: { altKey?: boolean; x?: number; y?: number } = {}) => {
+      const target = targets.get(el);
+      const drag: FileDrag = { path, altKey: w.altKey ?? false, x: w.x ?? 0, y: w.y ?? 0 };
+      if (!target || !(target.accepts?.(drag) ?? true)) return false;
+      target.over?.(true);
+      target.over?.(false);
+      target.drop(drag);
+      return true;
+    },
     start(page: Page) {
       return (part = page.page(ctx) ?? {});
     },

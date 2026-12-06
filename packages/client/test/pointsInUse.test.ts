@@ -1,5 +1,5 @@
 // The page's points the core reads (0417 §1, step 4): what a feature's page part contributes to the shell's points
-// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.providers`), the editor's, the sidebar's views and file marks,
+// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.providers`), the shell's views, the editor's and file marks,
 // where its manifest names the point; one not named, or of another major, refused and said.
 import { describe, expect, it } from 'vitest';
 import { contribute, extensionPoint, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa/feature-kit/client';

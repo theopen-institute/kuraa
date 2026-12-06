@@ -12,7 +12,7 @@
 //                         asked recorded, settings in memory (checked by a schema given), routes answered by the
 //                         handlers given, `may` refused, how the workspace syncs (`kuraa.sync-state`, fakeSyncState)
 //   fakeSurfaceFrame      a surface's frame (with fakeSurfaceDocument, the open document beside it)
-//   fakeNavigation        what navigation gives a view of `sidebar.views`
+//   fakeNavigation        what navigation gives a view of `shell.views`
 //   fakeFooterDocument    the open document, as the foot of its ⋯ menu is made for it (`editor.footer`)
 //   fakeEditorDocument    an open document as `editor.plugins` gives it, with a view (and fakeRoomState, its room's)
 //   fakePlatform          the device's services, each recorded, each removable

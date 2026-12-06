@@ -183,8 +183,8 @@ export interface NavigationRegion {
   /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
   onSearchAsked(fn: () => void): () => void;
   /**
-   * The navigation views that are on, from every feature, each to draw where navigation chooses; `keys`: those
-   * that show it, where it has any it was given (0176).
+   * The navigation views that are on, from every feature (their contributions to `shell.views`, 0424), each to draw
+   * where navigation chooses; `keys`: those that show it, where it has any it was given (0176).
    */
   views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
   /**

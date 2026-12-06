@@ -16,7 +16,6 @@
   "devDependencies": {
     "@kuraa/editor": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/sidebar": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9"

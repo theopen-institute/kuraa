@@ -12,7 +12,7 @@ import { build } from 'esbuild';
 
 const ROOT = join(import.meta.dirname, '../../..');
 // The contracts, and the type of lines the example feature makes its files' type with (0245): published as they are.
-const CONTRACTS = ['editor', 'editor-kit', 'feature-kit', 'run-kit', 'sidebar', 'text-type'];
+const CONTRACTS = ['editor', 'editor-kit', 'feature-kit', 'run-kit', 'text-type'];
 const PROSEMIRROR = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view'];
 
 let work: string;

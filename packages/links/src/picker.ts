@@ -4,7 +4,7 @@
 // the core, as a change of its own), where the person may change it; where they
 // may not, the link is a relative path to it, as before. The list is a popover of the window's (0417), placed by the
 // shell at the `[[` and kept there as the page scrolls; focus stays in the text, whose keys move in it.
-import type { Elsewhere, FeatureWindow, NavigationFile, WindowTransient } from '@kuraa/feature-kit/client';
+import type { Elsewhere, FeatureWindow, NavigationFile, PageFiles, WindowTransient } from '@kuraa/feature-kit/client';
 import { isImportPath, relativeTarget } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
@@ -204,6 +204,8 @@ export interface LinkEditor {
   setHeader(path: string, fields: { [key: string]: unknown }): Promise<void>;
   notify(text: string, kind?: 'info' | 'warn'): void;
   window: Pick<FeatureWindow, 'popover'>;
+  /** An element made a target for workspace files dragged within the page (`ctx.files.dropTarget`, 0424). */
+  dropTarget: PageFiles['dropTarget'];
 }
 
 /** What a document is shown as in a list: its title, else its filename. */

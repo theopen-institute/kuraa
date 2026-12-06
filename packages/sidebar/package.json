@@ -10,46 +10,25 @@
     "onByDefault": true,
     "page": "./src/client.ts",
     "brings": {
-      "features": [
-        "sidebar"
-      ]
+      "features": ["sidebar"]
     },
     "requires": {
       "kuraa.page": "5.0",
       "shell.surfaces": "1.0"
-    },
-    "provides": {
-      "sidebar.views": "1.0"
     }
   },
   "exports": {
     "./package.json": "./package.json",
-    "./client": "./src/client.ts",
-    "./contract": "./src/contract.ts"
+    "./client": "./src/client.ts"
   },
-  "files": [
-    "dist"
-  ],
-  "publishConfig": {
-    "access": "public",
-    "exports": {
-      "./contract": {
-        "types": "./dist/contract.d.ts",
-        "import": "./dist/contract.js"
-      }
-    }
-  },
-  "scripts": {
-    "build": "tsup && node ../../scripts/contract-types.mjs sidebar"
-  },
-  "peerDependencies": {
-    "@kuraa/feature-kit": "^5.0.0"
-  },
-  "devDependencies": {
-    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
+  "dependencies": {
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
     "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@kuraa/component-test": "workspace:*",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "vite": "^8.3.8"
   }
 }

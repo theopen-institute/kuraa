@@ -91,8 +91,18 @@ async function openNotes(app: Launched): Promise<void> {
 
 /** Settings, at You: at the foot of the sidebar's header menu (0429). */
 async function openSettings(app: Launched): Promise<void> {
-  await click(app, 'workspace-switcher');
-  await click(app, 'workspace-settings');
+  // The menu opened again while Settings is not in it yet: on a busy Windows runner a first click can come before the
+  // header listens, or the menu close again as the page settles, and Settings then never shows.
+  for (let tries = 1; ; tries++) {
+    await click(app, 'workspace-switcher');
+    try {
+      await click(app, 'workspace-settings', 5_000);
+      return;
+    } catch (e) {
+      if (tries >= 4) throw e;
+      await app.evaluate(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), true`);
+    }
+  }
 }
 
 /** Type at the end of the paragraph that has `paragraph` in it, as the system would put typed text in. */

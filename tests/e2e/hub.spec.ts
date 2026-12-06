@@ -11,6 +11,7 @@ import createTestnet from 'hyperdht/testnet.js';
 import { startHost, startHub } from '../../packages/host/src/index.js';
 import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { openSettings } from './settings.js';
+import { openYourSettings } from './sidebar.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -312,7 +313,7 @@ test('a workspace given a key in Settings › You opens by it; none has one at f
     await page.keyboard.press('Control+Meta+2');
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
 
-    await page.getByTestId('sidebar-settings').click();
+    await openYourSettings(page);
     const fieldwork = page.getByTestId('workspace-key:fieldwork');
     const thesis = page.getByTestId('workspace-key:thesis');
     await expect(fieldwork).toHaveValue('0');

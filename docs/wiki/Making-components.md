@@ -35,7 +35,7 @@ A contribution to a point the manifest does not name is refused.
 | `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | feature-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
-| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree, the Library), shown by whichever surface is in navigation (the sidebar, or another) |
+| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |

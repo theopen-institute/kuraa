@@ -156,18 +156,24 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from its magnifier, every view from the menu of the shown one\'s name, none in the workspaces\' menu, the workspace still named; no ‹ above a view, peers (0276); kept on reload', async ({ page }) => {
+test('the sidebar\'s places (0429): the header names the place, its menu the workspaces and yours apart below them, one ✓, Settings at its foot; at one of yours, Into ▾ with the workspace\'s light, a workspace chosen there staying; one chosen in the header\'s menu leaving yours; Search over either (0276); kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `views-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `# Views ${id}\n` }) })).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
-  await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
+  await page.evaluate(() => {
+    localStorage.removeItem('kuraa:navigation-hidden');
+    localStorage.removeItem('kuraa:sidebar-yours');
+  });
+  await page.reload();
   const tree = page.getByTestId(`file:${path}`);
   const bar = page.getByTestId('sidebar-bar');
   const magnifier = page.getByTestId('sidebar-search');
   const back = page.getByTestId('sidebar-back');
   const name = page.getByTestId('workspace-name');
+  const menu = page.getByTestId('context-menu');
+  const light = page.getByTestId('connection-light');
   // The files: above them, their name and the magnifier, at the bar's right.
   await expect(tree).toBeVisible();
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
@@ -177,7 +183,8 @@ test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from
   const magBox = (await magnifier.boundingBox())!;
   expect(barBox.x + barBox.width - (magBox.x + magBox.width)).toBeLessThan(16);
   await expect(back).toHaveCount(0);
-  const workspace = await name.textContent();
+  const workspace = ((await name.textContent()) ?? '').trim();
+  const openWorkspace = menu.locator('[data-testid^="workspace:"]').filter({ hasText: workspace }).first();
 
   // The magnifier: Search in the files' place, the cursor in its field; ‹ back to the files.
   await magnifier.click();
@@ -187,42 +194,56 @@ test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from
   await expect(tree).toBeVisible();
   await expect(page.getByTestId('search-input')).toHaveCount(0);
 
-  // The workspaces' menu: the workspaces alone, no views (0232).
-  const menu = page.getByTestId('context-menu');
+  // The header's menu: the workspaces, the open one checked; yours apart below them (the Library, 0177; Devices,
+  // 0181), not the files; Settings at its foot.
   await page.getByTestId('workspace-switcher').click();
-  await expect(menu.getByTestId(/^workspace:/).first()).toBeVisible();
-  await expect(menu.getByTestId(/^sidebar-view:/)).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
-
-  // The files' name in the bar: a menu of every view, the files first and checked (the Library, 0177; Devices, 0181).
-  const views = page.getByTestId('sidebar-views');
-  await expect(views).toContainText('Files');
-  await views.click();
   const library = menu.getByTestId('sidebar-view:library:library');
   const devices = menu.getByTestId('sidebar-view:devices:devices');
   await expect(library).toHaveText('Library');
   await expect(devices).toHaveText('Devices');
-  const items = await menu.locator('[data-testid^="sidebar-view:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid ?? ''));
-  expect(items[0]).toBe('sidebar-view:files:files');
-  await expect(menu.getByTestId('sidebar-view:files:files')).toContainText('✓');
+  await expect(menu.getByTestId('sidebar-view:files:files')).toHaveCount(0);
+  const ids = await menu.locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid ?? ''));
+  const lastWorkspace = ids.map((t) => t.startsWith('workspace:')).lastIndexOf(true);
+  expect(lastWorkspace).toBeGreaterThanOrEqual(0);
+  expect(ids.indexOf('sidebar-view:library:library')).toBeGreaterThan(lastWorkspace);
+  expect(ids.at(-1)).toBe('workspace-settings');
+  await expect(openWorkspace).toContainText('✓');
   await expect(menu.getByText('✓')).toHaveCount(1);
   await library.click();
   await expect(page.getByTestId('library-view')).toBeVisible();
   await expect(tree).toBeHidden();
-  // Which view, in the bar; which workspace, still in the header.
-  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Library');
-  await expect(name).toHaveText(workspace!);
-  // A peer of the files (0276): no ‹ to them, the magnifier as above them; Search from here, and ‹ back to the Library.
+
+  // The header names it; the bar says where what is done there goes: Into, the workspace's light and name.
+  await expect(name).toHaveText('Library');
+  await expect(page.getByTestId('sidebar-into-name')).toHaveText(workspace);
+  await expect(light).toHaveCount(1);
+  await expect(page.getByTestId('sidebar-into').getByTestId('connection-light')).toHaveCount(1);
+  await expect(page.getByTestId('sidebar-views')).toHaveCount(0);
   await expect(back).toHaveCount(0);
+  // In the header's menu, the Library checked, not the workspace.
+  await page.getByTestId('workspace-switcher').click();
+  await expect(library).toContainText('✓');
+  await expect(menu.getByText('✓')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  // Into ▾: the workspaces, not yours; the open one chosen there, the Library stays.
+  await page.getByTestId('sidebar-into-switcher').click();
+  await expect(menu.getByTestId(/^sidebar-view:/)).toHaveCount(0);
+  await expect(openWorkspace).toContainText('✓');
+  await openWorkspace.click();
+  await expect(page.getByTestId('library-view')).toBeVisible();
+  await expect(name).toHaveText('Library');
+
+  // Search from here, and ‹ back to the Library; the light in the header meanwhile.
   await magnifier.click();
   await expect(page.getByTestId('search-input')).toBeFocused();
   await expect(back).toHaveAttribute('title', /^Back to Library$/);
+  await expect(light).toHaveCount(1);
   await back.click();
   await expect(page.getByTestId('library-view')).toBeVisible();
   await expect(page.getByTestId('search-input')).toHaveCount(0);
 
-  // Kept for this workspace on reload.
+  // Kept on reload.
   // The file list slow to come after the reload (a busy computer): ⇧⌘E below, before it comes, still puts the focus in the files.
   await page.route('**/api/tree', async (r) => {
     await new Promise((ok) => setTimeout(ok, 700));
@@ -230,43 +251,35 @@ test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from
   });
   await page.reload();
   await expect(page.getByTestId('library-view')).toBeVisible();
-  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Library');
+  await expect(name).toHaveText('Library');
 
-  // The files' keys: ⇧⌘E (Ctrl+Shift+E), the focus in them.
+  // The files' keys: ⇧⌘E (Ctrl+Shift+E), the focus in them, leaving yours.
   await page.getByTestId('editor').click();
   await page.keyboard.press(`${MOD}+Shift+E`);
   await expect(tree).toBeVisible();
   await expect(page.locator('.sidebar-files [role="treeitem"][tabindex="0"]')).toBeFocused();
+  await expect(name).toHaveText(workspace);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
-  // Devices from the menu; from there, the menu has Devices checked, and the files from it.
-  await views.click();
-  await page.getByTestId('sidebar-view:devices:devices').click();
+  // Devices from the header's menu, checked there; the open workspace chosen there leaves it for the files.
+  await page.getByTestId('workspace-switcher').click();
+  await devices.click();
   await expect(page.getByTestId('devices-view')).toBeVisible();
-  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Devices');
-  await views.click();
-  await expect(menu.getByTestId('sidebar-view:devices:devices')).toContainText('✓');
-  await expect(back).toHaveCount(0);
-  await menu.getByTestId('sidebar-view:files:files').click();
+  await expect(name).toHaveText('Devices');
+  await page.getByTestId('workspace-switcher').click();
+  await expect(devices).toContainText('✓');
+  await openWorkspace.click();
   await expect(tree).toBeVisible();
+  await expect(name).toHaveText(workspace);
+  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
 });
 
-test('Settings at the sidebar\'s foot, at its right, not in ＋\'s menu (0186, 0190): opened at You (0304)', async ({ page }) => {
+test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the foot the button that hides the sidebar alone', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();
-  const nav = page.getByTestId('sidebar');
-  const settings = page.getByTestId('sidebar-settings');
-  await expect(settings).toBeVisible();
-  await expect(settings).toHaveAccessibleName('Settings');
-  // At the foot, to the right of the button that puts the sidebar away.
-  const box = (await settings.boundingBox())!;
-  const hide = (await page.getByTestId('sidebar-hide').boundingBox())!;
-  const navBox = (await nav.boundingBox())!;
-  expect(Math.abs(box.y - hide.y)).toBeLessThan(2);
-  expect(box.x).toBeGreaterThan(hide.x + 100);
-  expect(navBox.x + navBox.width - (box.x + box.width)).toBeLessThan(16);
-  expect(navBox.y + navBox.height - (box.y + box.height)).toBeLessThan(16);
+  await expect(page.getByTestId('sidebar-hide')).toBeVisible();
+  await expect(page.getByTestId('sidebar-settings')).toHaveCount(0);
 
   // ＋'s menu is for making: no Settings in it.
   await page.getByTestId('new-menu-more').click();
@@ -275,6 +288,9 @@ test('Settings at the sidebar\'s foot, at its right, not in ＋\'s menu (0186, 0
   await page.keyboard.press('Escape');
 
   // At You (0304), with a workspace open.
+  await page.getByTestId('workspace-switcher').click();
+  const settings = page.getByTestId('context-menu').getByTestId('workspace-settings');
+  await expect(settings).toHaveText('Settings…');
   await settings.click();
   await expect(page.getByTestId('settings-window')).toBeVisible();
   await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');

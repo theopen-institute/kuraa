@@ -2,7 +2,7 @@
 // feature that cites, browses and reads notes with them (the Library). Apart from the routes (reference-routes.ts),
 // which the host's HTTP table holds: the host makes this service as it starts, before that table is there.
 import { dirname, join } from 'node:path';
-import type { ReferencesService } from '@kuraa/run-kit';
+import type { ReferencesService } from '@kuraa-writer/run-kit';
 import type { Host } from './host.js';
 import { keptFile } from './kept-files.js';
 import { personFile } from './peers/person.js';

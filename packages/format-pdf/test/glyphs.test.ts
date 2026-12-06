@@ -3,7 +3,7 @@
 // highlighted; its numbers below are those Zotero gave a highlight made in it on "described the same sequence:".
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { ShownGlyph } from '@kuraa/kernel';
+import type { ShownGlyph } from '@kuraa-writer/kernel';
 import { pdfFile } from '../src/index.js';
 import { tinyPdf } from '../../../tests/e2e/pdfs.js';
 

@@ -5,16 +5,16 @@
 // devices (what people send documents to, by their own pairing: decision 0181) and
 // format services (what the host does for a shown type beyond serving its bytes: 0219) and
 // voice sources (what reads aloud, its words timed: 0254),
-// separate components that meet only through @kuraa/run-kit. The host imports
+// separate components that meet only through @kuraa-writer/run-kit. The host imports
 // none: whoever starts it passes them (the command line, the desktop app and
-// `pnpm dev` pass @kuraa/run-components, plus any named with --component). A component
+// `pnpm dev` pass @kuraa-writer/run-components, plus any named with --component). A component
 // runs inside the host process with the host's rights, so only the operator
 // names components, never a workspace or a person using the app.
 import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { acknowledgmentProblem, type Acknowledgment } from '@kuraa/kernel';
-import { RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Tool, type VoiceSource } from '@kuraa/run-kit';
+import { acknowledgmentProblem, type Acknowledgment } from '@kuraa-writer/kernel';
+import { RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Tool, type VoiceSource } from '@kuraa-writer/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;

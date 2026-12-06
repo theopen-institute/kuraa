@@ -38,10 +38,10 @@ import { createServer, request, type IncomingMessage, type Server, type ServerRe
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { standardTypes } from '@kuraa/formats';
+import { standardTypes } from '@kuraa-writer/formats';
 import { HostFeatures, knownFeatures } from './features.js';
-import { acknowledgmentsOf, type Acknowledgment } from '@kuraa/kernel';
-import { DEFAULT_POLICY } from '@kuraa/run-kit';
+import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
+import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
@@ -52,11 +52,11 @@ import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
 import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, type ImportedHere, type ImportStanding } from './imports.js';
 import { body, checked, opaque, personOf } from './input.js';
-import type { PresenceUser } from '@kuraa/session/server';
+import type { PresenceUser } from '@kuraa-writer/session/server';
 import { z } from 'zod';
-import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
-import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { FEATURE_ID, NOTIFICATIONS_FEATURE, isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa/feature-kit';
+import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
+import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
+import { FEATURE_ID, NOTIFICATIONS_FEATURE, isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa-writer/feature-kit';
 import { Notices } from './notices.js';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
@@ -68,7 +68,7 @@ import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
 import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
-import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa/render-pandoc/wire';
+import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa-writer/render-pandoc/wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
@@ -168,7 +168,7 @@ export interface HubOptions {
   /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
   peers?: PeerOptions;
   /**
-   * A server (0099; @kuraa/server runs one, and gives its part: 0311): every workspace's host has no person, its
+   * A server (0099; @kuraa-writer/server runs one, and gives its part: 0311): every workspace's host has no person, its
    * devices in as the server's; workspaces come by links for a server, and none is made here. Headless: no app, no
    * workspace's API, no rooms; only its own routes (`server list`, `status`, its metrics …) and joining.
    */
@@ -232,7 +232,7 @@ export interface DeviceSource {
 }
 
 /**
- * What a server's part (@kuraa/server's hub-server.ts, 0311) is given of the hub it runs in: the workspaces it holds,
+ * What a server's part (@kuraa-writer/server's hub-server.ts, 0311) is given of the hub it runs in: the workspaces it holds,
  * each one's peers, and letting one go.
  */
 export interface ServerHub {
@@ -251,7 +251,7 @@ export interface ServerHub {
   log(m: string): void;
 }
 
-/** A server's part (0311: @kuraa/server's): its own routes, and what it does each minute. */
+/** A server's part (0311: @kuraa-writer/server's): its own routes, and what it does each minute. */
 export interface ServerRole {
   /** Given what it needs of the hub, as the hub starts, before anything else. */
   attach(hub: ServerHub): void;
@@ -630,7 +630,7 @@ export class Hub {
       this.entries = await this.readRegistry();
       // A server (0099): a join cut short (stopped, or the computer off) left a folder the list does not name; and
       // git, stopped mid-write, its locks. Taken up or taken away; let go of (no other process holds this folder:
-      // @kuraa/server holds a lock on it).
+      // @kuraa-writer/server holds a lock on it).
       if (this.o.server) await this.recoverServer();
       // Each workspace opens on its own (a host, git, perhaps the peer network): all at once, and the hub
       // answers meanwhile (0103), so one slow to open keeps no one from the others. A server, which no one
@@ -1932,7 +1932,7 @@ export class Hub {
 
   /**
    * A server's API (0099), all it answers: its part's own routes (the workspaces it holds and how each stands, its
-   * status and metrics, its key given up: @kuraa/server's), joining one by a link for a server (POST
+   * status and metrics, its key given up: @kuraa-writer/server's), joining one by a link for a server (POST
    * /hub/api/workspaces, kind join), how a join is going, and letting one go. No workspace's files, history or
    * people: whoever has the access code runs the server, and sees what it holds only by `kuraa-server list`.
    */

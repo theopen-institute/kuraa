@@ -92,18 +92,18 @@ describe('what its built halves import', () => {
 
   it('takes what is shared, its own files and dependencies, and Node’s modules', () => {
     const dir = built({
-      'dist/host.js': "import { defineHost } from '@kuraa/feature-kit/host';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
+      'dist/host.js': "import { defineHost } from '@kuraa-writer/feature-kit/host';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
       'dist/chunk.js': "import { EditorState } from 'prosemirror-state';\n",
-      'dist/client.js': "import { ref } from 'vue';\nimport { definePage } from '@kuraa/feature-kit/client';\n",
+      'dist/client.js': "import { ref } from 'vue';\nimport { definePage } from '@kuraa-writer/feature-kit/client';\n",
     });
-    const pkg = { dependencies: { 'left-pad': '1.0.0' }, peerDependencies: { '@kuraa/feature-kit': '^5.0.0', 'prosemirror-state': '^1.4.0', vue: '^3.5.0' } };
+    const pkg = { dependencies: { 'left-pad': '1.0.0' }, peerDependencies: { '@kuraa-writer/feature-kit': '^5.0.0', 'prosemirror-state': '^1.4.0', vue: '^3.5.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['node', 'bare'] }, pkg)).toEqual([]);
   });
 
   it('says what a page would not have, what Bare would not give, and peers missing or of other versions', () => {
     const dir = built({
       'dist/host.js': "import vm from 'node:vm';\nimport { x } from 'prosemirror-state/dist/x.js';\nimport y from 'not-mine';\n",
-      'dist/client.js': "import lodash from 'lodash';\nimport { defineHost } from '@kuraa/feature-kit/host';\nconst later = () => import('prosemirror-model');\n",
+      'dist/client.js': "import lodash from 'lodash';\nimport { defineHost } from '@kuraa-writer/feature-kit/host';\nconst later = () => import('prosemirror-model');\n",
     });
     const pkg = { peerDependencies: { 'prosemirror-model': '^2.0.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['bare'] }, pkg)).toEqual([
@@ -111,7 +111,7 @@ describe('what its built halves import', () => {
       expect.stringMatching(/imports prosemirror-state\/dist\/x\.js, which the host does not share, though it shares prosemirror-state's prosemirror-state/),
       expect.stringMatching(/imports not-mine, neither shared nor among its "dependencies"/),
       expect.stringMatching(/page half \(dist\/client\.js\) imports lodash, which the page does not share: bundle it/),
-      expect.stringMatching(/imports @kuraa\/feature-kit\/host, which the host shares but the page does not/),
+      expect.stringMatching(/imports @kuraa-writer\/feature-kit\/host, which the host shares but the page does not/),
       expect.stringMatching(/its "peerDependencies" name prosemirror-model "\^2\.0\.0", and this Kuraa shares prosemirror-model \^1\./),
     ]);
   });

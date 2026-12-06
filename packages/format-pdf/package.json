@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/format-pdf",
+  "name": "@kuraa-writer/format-pdf",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -21,8 +21,8 @@
     "./PdfView.vue": "./src/view/PdfView.vue"
   },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "@pdf-lib/standard-fonts": "1.0.0",
     "@use-gesture/vanilla": "10.3.1",
     "pdf-lib": "1.17.1",

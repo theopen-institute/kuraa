@@ -2,7 +2,7 @@
 // text given shown as its drawing, an image in a paragraph of its own, where pandoc has the block. Pandoc reads a
 // block written as a chunk (```{mermaid}, Quarto's) as no block at all, so those of a language drawn are first written
 // as a class (```{.mermaid}).
-import { renderDrawingText, type RenderDrawing } from '@kuraa/run-kit';
+import { renderDrawingText, type RenderDrawing } from '@kuraa-writer/run-kit';
 
 /** A document's text with its blocks written as chunks of the languages drawn (```{mermaid …}) written as classes (```{.mermaid}). */
 export function chunksAsClasses(text: string, drawings: RenderDrawing[] | undefined): string {

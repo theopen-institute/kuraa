@@ -1,8 +1,8 @@
 // A room as the host keeps it (host.ts): one session of a file (0077), its file as last written or seen, its edits
 // and waits; and the table of the rooms open here, by file and branch and by their names in the relay.
 import { randomBytes } from './crypto.js';
-import type { DocumentType, ParsedDocument } from '@kuraa/kernel';
-import { covers, type PresenceUser } from '@kuraa/session/server';
+import type { DocumentType, ParsedDocument } from '@kuraa-writer/kernel';
+import { covers, type PresenceUser } from '@kuraa-writer/session/server';
 import type { Mine } from './features.js';
 import { blobId } from './git.js';
 

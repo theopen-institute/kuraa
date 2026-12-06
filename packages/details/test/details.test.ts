@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import { COLOURS, detailsOfText, hasDetails, isEmpty, keywordColourOf, keywordsOf, labelColour, readKeywordColours } from '../src/details.js';
 
 /** A type whose header is a line of `key=value` pairs (0123: any type's header will do). */

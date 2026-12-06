@@ -4,13 +4,13 @@
 // and format kept; what is left out following renames, moves and deletions;
 // a folder's render refused where rendering is off, as a document's is.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileFeature, emptyCompile, type FolderCompile } from '@kuraa/compile';
-import { ASKED_BY } from '@kuraa/feature-kit';
+import { compileFeature, emptyCompile, type FolderCompile } from '@kuraa-writer/compile';
+import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };

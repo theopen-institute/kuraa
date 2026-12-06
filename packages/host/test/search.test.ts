@@ -1,4 +1,4 @@
-// Searching the workspace (@kuraa/search's host half, 0124, 0154): tracked and
+// Searching the workspace (@kuraa-writer/search's host half, 0124, 0154): tracked and
 // untracked text files as .gitignore leaves them, never through links, not
 // binary or large files; open documents as they are being edited; by words,
 // from an index kept as files change, or for exact text.
@@ -8,15 +8,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
-import { ASKED_BY } from '@kuraa/feature-kit';
-import { searchFeature, type PropertyList, type SearchResult } from '@kuraa/search';
-import { annotationsFeature, writePage, type Item } from '@kuraa/annotations';
-import { commentsFeature } from '@kuraa/comments';
-import { codingFeature, writeCodebook } from '@kuraa/coding';
-import { standardManifests } from '@kuraa/features';
+import { ASKED_BY } from '@kuraa-writer/feature-kit';
+import { searchFeature, type PropertyList, type SearchResult } from '@kuraa-writer/search';
+import { annotationsFeature, writePage, type Item } from '@kuraa-writer/annotations';
+import { commentsFeature } from '@kuraa-writer/comments';
+import { codingFeature, writeCodebook } from '@kuraa-writer/coding';
+import { standardManifests } from '@kuraa-writer/features';
 import { manifestOf } from './manifest-of.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -268,8 +268,8 @@ describe('search', () => {
   });
 
   it('passes over another component’s properties that are not keys, or are taken, and does not wait for one that is slow (0218)', async () => {
-    const { contribute, defineHost } = await import('@kuraa/feature-kit/host');
-    const { PROPERTIES } = await import('@kuraa/search/contract');
+    const { contribute, defineHost } = await import('@kuraa-writer/feature-kit/host');
+    const { PROPERTIES } = await import('@kuraa-writer/search/contract');
     const bad = defineHost({
       id: 'bad-props',
       contributes: [contribute(PROPERTIES, {

@@ -5,8 +5,8 @@
 // PDF drawn by pdf.js, an image as it is. Its tab closed while it comes, the
 // fetch is stopped.
 import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { PageContext, PageTabFrame } from '@kuraa/feature-kit/client';
-import { SHOWN_VIEW, type ShownView } from '@kuraa/editor/contract';
+import type { PageContext, PageTabFrame } from '@kuraa-writer/feature-kit/client';
+import { SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
 import { isPdf, sizeOf } from './files.js';
 import { S } from './strings.js';
 import type { ReferenceService } from './contract.js';

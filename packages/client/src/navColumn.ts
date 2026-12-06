@@ -1,7 +1,7 @@
 // Navigation's column (App.vue's): put away and shown again (0168), and how wide it is drawn (0186), each kept for you
 // in this browser.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { browserStorage } from '@kuraa/feature-kit/client';
+import { browserStorage } from '@kuraa-writer/feature-kit/client';
 
 export interface NavColumnContext {
   /** Whether a surface draws navigation: with none, the column is not there to be styled. */

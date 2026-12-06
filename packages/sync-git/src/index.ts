@@ -4,7 +4,7 @@
 // own work. This feature describes the kind (`kuraa.backups`): what people call it, how to get an address, and the
 // token it signs in to a site with. Which backups there are is the person's settings, by workspace, kept on each of
 // their computers; it is a person's feature (`"scope": "person"`), on for them everywhere unless they turn it off.
-import { BACKUPS, contribute, defineHost } from '@kuraa/feature-kit/host';
+import { BACKUPS, contribute, defineHost } from '@kuraa-writer/feature-kit/host';
 
 /**
  * The user name a site takes with a token where none is given: most hosts take any name with a token, and some (GitLab)

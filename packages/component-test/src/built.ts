@@ -7,7 +7,7 @@ import { builtinModules } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import semver from 'semver';
 import ts from 'typescript';
-import table from '@kuraa/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
 
 interface SharedModule {
   name: string;

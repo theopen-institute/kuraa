@@ -2,7 +2,7 @@
 // workspace's backups of each kind it offers (one today, a git address), how each stands, an address to add, and the
 // core's row for the token each https address's site signs in with. All through the page's service
 // (`kuraa.backups`): the backups are your settings, copied to by the core; this part only draws them.
-import { contribute, definePage, SHELL_SETTINGS, type BackupKindView, type Backups, type BackupView, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_SETTINGS, type BackupKindView, type Backups, type BackupView, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {

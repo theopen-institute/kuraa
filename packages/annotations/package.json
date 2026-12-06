@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/annotations",
+  "name": "@kuraa-writer/annotations",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -36,10 +36,10 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/text-type": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",

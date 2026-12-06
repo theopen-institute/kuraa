@@ -2,7 +2,7 @@
 // one node per line (see packages/format-text). Highlighting runs CodeMirror's
 // parsers over the document text, outside any CodeMirror editor, and shows the
 // result as decorations, so remote cursors and presence work as in prose.
-import type { LayoutHint } from '@kuraa/kernel';
+import type { LayoutHint } from '@kuraa-writer/kernel';
 import type { Node as PMNode, NodeType, Schema, Slice } from 'prosemirror-model';
 import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';

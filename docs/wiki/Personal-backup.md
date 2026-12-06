@@ -1,7 +1,7 @@
 # A personal backup
 
 You can keep your own copy of a workspace on a git server: GitHub, GitLab, any git host, or a
-folder. It is a feature of yours, **Personal backup** (`@kuraa/sync-git`, on unless you turn it
+folder. It is a feature of yours, **Personal backup** (`@kuraa-writer/sync-git`, on unless you turn it
 off; [decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)). In **Settings ›
 Components › You**, open **Personal backup ›** in its row and, for the open workspace, add the address
 of an empty repository, such as `https://github.com/you/notes-backup.git`, then give the token it

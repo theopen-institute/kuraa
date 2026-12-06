@@ -1,11 +1,11 @@
 // Block renderers (0196, §8, step 12): a fenced block whose language a component claims (```mermaid) shown as what it
 // describes, a diagram, a chart, a tune, drawn from its text alone. A renderer is the page's: it is given the block's
 // text and answers with SVG, or with what is wrong with the block. What it draws is checked before it is shown or kept
-// (`@kuraa/drawing-check`, the core's), and the page sends the host what it drew in the light scheme, which the host keeps
+// (`@kuraa-writer/drawing-check`, the core's), and the page sends the host what it drew in the light scheme, which the host keeps
 // and puts in place of the block when the document is rendered (exports, Preview). Nothing of it is stored in the
 // document: without the renderer, a block is its text, as it was.
 
-import type { Acknowledgment } from '@kuraa/kernel';
+import type { Acknowledgment } from '@kuraa-writer/kernel';
 import { POINTS, versionParts } from './points.js';
 
 /**
@@ -21,7 +21,7 @@ export interface BlockRenderOptions {
   /** The scheme it is drawn for: the person's in the editor, `light` for what the host keeps for renders. */
   scheme: 'light' | 'dark';
   /**
-   * The theme's colours and fonts, by their names in a theme (`@kuraa/feature-kit/theme`'s THEME_COLOURS and
+   * The theme's colours and fonts, by their names in a theme (`@kuraa-writer/feature-kit/theme`'s THEME_COLOURS and
    * THEME_FONTS: `accent`: `#3b6ea8`, `font`: `system-ui, sans-serif`): for the editor, the person's theme in their
    * scheme; for what is kept, Kuraa's own light theme, the same for everyone.
    */
@@ -109,4 +109,4 @@ export function blockLanguage(info: string): { language: string; chunk: boolean 
  * with. The editor, the host and a render's pandoc each have a block's text slightly otherwise; this is what they
  * agree on (the kernel's, as run-kit's `renderDrawingText` too).
  */
-export { drawingText } from '@kuraa/kernel';
+export { drawingText } from '@kuraa-writer/kernel';

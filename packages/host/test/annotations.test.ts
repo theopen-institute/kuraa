@@ -6,15 +6,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Node as PMNode } from 'prosemirror-model';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
-import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readPage, textOf, type Item } from '@kuraa/annotations';
-import { commentsFeature } from '@kuraa/comments';
-import { codingFeature, readCodebook, writeCodebook } from '@kuraa/coding';
-import { ASKED_BY, type Json } from '@kuraa/feature-kit';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readPage, textOf, type Item } from '@kuraa-writer/annotations';
+import { commentsFeature } from '@kuraa-writer/comments';
+import { codingFeature, readCodebook, writeCodebook } from '@kuraa-writer/coding';
+import { ASKED_BY, type Json } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 
 const NOTES = `---
 title: Field notes

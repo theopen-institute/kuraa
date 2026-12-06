@@ -4,7 +4,7 @@
 // a command of the app's (bridge.rs on a computer, mobile.rs on an iPhone, by the same names), which the
 // capabilities give to the pages they are for; what the app tells the page arrives by `platformTold`.
 import { accelerator } from './accelerator.js';
-import type { MenuBarMenu, PlatformBridge } from '@kuraa/client';
+import type { MenuBarMenu, PlatformBridge } from '@kuraa-writer/client';
 
 declare global {
   interface Window {

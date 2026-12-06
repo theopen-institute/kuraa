@@ -17,7 +17,7 @@
 //
 // A link to a note or file the vault does not have keeps its words. Nothing in
 // fenced code, code spans or math is changed.
-import { docHref, pandocIdentifier } from '@kuraa/links/contract';
+import { docHref, pandocIdentifier } from '@kuraa-writer/links/contract';
 import { baseName } from './vault.js';
 
 /** What a link names: a note (its id and title), a file (its name among the note's files), or nothing in the vault. */

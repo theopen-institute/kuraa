@@ -33,7 +33,7 @@ const steps = [
   'pnpm install --frozen-lockfile',
   'git config --global user.name "kuraa CI"',
   'git config --global user.email "ci@kuraa.invalid"',
-  'pnpm --filter @kuraa/tauri gather',
+  'pnpm --filter @kuraa-writer/tauri gather',
   'node apps/tauri/scripts/build.mjs --test',
   // Its window, on the container's own display (no one's screen): shown, so the webview runs as it would for someone.
   `dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" pnpm test:e2e --project tauri ${playwright.map(quote).join(' ')}`,

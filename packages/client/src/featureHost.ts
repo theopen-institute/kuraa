@@ -5,21 +5,20 @@
 //
 // Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
 // through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
-import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa/editor-kit';
+import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa-writer/editor-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
-import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa/feature-kit/client';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa/feature-kit';
+import { sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
+import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa-writer/feature-kit/client';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { FilePlaces, FileSelection } from '@kuraa/editor-kit';
+import type { FilePlaces, FileSelection } from '@kuraa-writer/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa/editor/contract';
-import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
+import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
 import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, tabsOf } from './pointsInUse.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
@@ -33,8 +32,8 @@ import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
-import type { PopupMenu } from '@kuraa/feature-kit/platform';
-import { POINTS as FEATURE_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa/feature-kit/client';
+import type { PopupMenu } from '@kuraa-writer/feature-kit/platform';
+import { POINTS as FEATURE_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa-writer/feature-kit/client';
 
 /** The core's points this page offers (0403), the device's apart (the app says those): what a component's page half may require. */
 const PAGE_POINTS: { readonly [point: string]: PointVersion } = Object.fromEntries(
@@ -825,7 +824,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     search: search.value?.active === f ? search.value.spec : null,
     surfaces: surfaces.value.filter((x) => x.active === f).map((x) => x.surface),
     documentPath: () => o.documentPath?.() ?? null,
-    views: contributedTo([f], SIDEBAR_VIEWS).map((x) => x.value),
+    views: contributedTo([f], SHELL_VIEWS).map((x) => x.value),
   })));
   // One keyboard map (0417 §2, 0418 §4): the app's keys and the formats' first, then each feature's, surfaces' among
   // them, in the order features are listed; a claim on keys something has already is refused as the feature comes into
@@ -846,7 +845,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
   }, { immediate: true });
   const saidSurface = new Set<string>();
-  /** What is refused of the features' contributions to the shell's other points, the editor's, the sidebar's views and file marks. */
+  /** What is refused of the features' contributions to the shell's other points (its views among them), the editor's and file marks. */
   const pointsRefused = computed(() => pointRefusals(features.value));
   watch(() => [...surfacesRead.value.refused, ...pointsRefused.value], (refused) => {
     for (const r of refused) {
@@ -1266,8 +1265,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const n = navigation.value;
     return !n || n.surface.navigation === false || layoutFailed.value === n.key;
   });
-  /** The views of the files (`sidebar.views`, 0417 §1), for whichever navigation is in place: the shell keeps their keys. */
-  const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SIDEBAR_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));
+  /** The views of the files (`shell.views`, 0424), for whichever navigation is in place: the shell keeps their keys. */
+  const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SHELL_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));
   /**
    * The slots as Settings offers them (0417 §7), each with what may fill it: a page's provider, the features in use that
    * fill it; a host's one-answer point, the features on whose manifests name it (the host asks them); the folder's text,

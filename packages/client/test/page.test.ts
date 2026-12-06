@@ -3,7 +3,7 @@
 // `close` and every subscription undone as it goes out of use; what writes refused where its manifest's `may` lacks it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, extensionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, extensionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 

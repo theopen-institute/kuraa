@@ -13,7 +13,7 @@
 //       {"id": "urn:uuid:…", "type": "Concept", "inScheme": "urn:uuid:…", "prefLabel": "Distrust", "definition": "…", "broader": "urn:uuid:…", "color": "#c2410c", "modified": "…"}
 //     ]
 //   }
-import type { Json } from '@kuraa/feature-kit';
+import type { Json } from '@kuraa-writer/feature-kit';
 
 /** Where a workspace keeps its codebook: with its other settings and records, in .kuraa, out of the documents' way. */
 export const CODEBOOK = '.kuraa/codebook.jsonld';

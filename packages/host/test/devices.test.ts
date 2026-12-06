@@ -11,13 +11,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { defineRunComponent, type Device, type DeviceContext, type PdfOrigin, type Renderer, type SentItem } from '@kuraa/run-kit';
-import { placeInk } from '@kuraa/device-remarkable';
-import { ASKED_BY } from '@kuraa/feature-kit';
+import { defineRunComponent, type Device, type DeviceContext, type PdfOrigin, type Renderer, type SentItem } from '@kuraa-writer/run-kit';
+import { placeInk } from '@kuraa-writer/device-remarkable';
+import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
-import { devicesFeature, sentStamp } from '@kuraa/devices';
+import { devicesFeature, sentStamp } from '@kuraa-writer/devices';
 import { personFile } from '../src/peers/person.js';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const CODE = 'abcdefgh';

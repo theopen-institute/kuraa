@@ -5,11 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pdfFile } from '@kuraa/format-pdf';
-import { searchFeature, type SearchResult } from '@kuraa/search';
+import { pdfFile } from '@kuraa-writer/format-pdf';
+import { searchFeature, type SearchResult } from '@kuraa-writer/search';
 import { startHost, type RunningHost } from '../src/index.js';
 import { pagesPdf } from '../../../tests/e2e/pdfs.js';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const PDF = pagesPdf([['A survey of the shore', 'Kelp grows in the shallows'], ['Notes', 'The lugworm casts on the sand at low tide']]);

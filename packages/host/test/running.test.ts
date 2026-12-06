@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MadeFrom, RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
-import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa/run-kit';
+import type { MadeFrom, RoomMessage, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
+import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa-writer/run-kit';
 import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
 
 interface Opened { ctx: EngineContext; stopped: boolean; ran: string[] }

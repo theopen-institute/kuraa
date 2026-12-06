@@ -40,7 +40,7 @@ export default defineConfig({
   ],
   webServer: {
     // A shared host on a fresh workspace, serving the built web client (built for the tests: with the example feature, 0082).
-    command: 'pnpm --filter @kuraa/web build --mode e2e && tsx tests/e2e/serve.ts',
+    command: 'pnpm --filter @kuraa-writer/web build --mode e2e && tsx tests/e2e/serve.ts',
     url: E2E.url,
     reuseExistingServer: false,
     timeout: 120_000,

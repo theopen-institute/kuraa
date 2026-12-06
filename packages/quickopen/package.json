@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/quickopen",
+  "name": "@kuraa-writer/quickopen",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -32,12 +32,12 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
     "fuzzysort": "^4.0.2",
     "vue": "^3.5.45"
   },
   "devDependencies": {
-    "@kuraa/component-fakes": "workspace:*"
+    "@kuraa-writer/component-fakes": "workspace:*"
   }
 }

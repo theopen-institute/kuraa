@@ -1,7 +1,7 @@
 // Composition mode's settings (0120): each person's, kept in this browser, as
 // Words keeps a day's target (0094). Read where storage cannot be (a private
 // window): the defaults.
-import { browserStorage } from '@kuraa/feature-kit/client';
+import { browserStorage } from '@kuraa-writer/feature-kit/client';
 
 export interface CompositionPrefs {
   /** Typewriter scrolling: the line being written stays at one height on the screen. */

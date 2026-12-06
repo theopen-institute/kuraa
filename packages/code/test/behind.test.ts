@@ -1,7 +1,7 @@
 // Out-of-date outputs and Rebuild above (0320, behind.ts): whether code ran on the chunks above as they now read,
 // from what a session has run, and what is said of it beside a chunk.
 import { describe, expect, it } from 'vitest';
-import type { CodeChunkKey, CodeChunkState, CodeStep } from '@kuraa/feature-kit/client';
+import type { CodeChunkKey, CodeChunkState, CodeStep } from '@kuraa-writer/feature-kit/client';
 import { adviseChunk, behind, describeBehind, latestStep } from '../src/behind.js';
 
 /** A stand-in for a chunk's code's hash: what matters is that two codes differ. */

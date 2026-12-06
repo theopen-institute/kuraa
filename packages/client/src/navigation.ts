@@ -3,14 +3,13 @@
 // of it: navigation places the workspace, its connection, the core's menus and the views; a view shows the files; what
 // is done to files is the core's (FileActions.vue). With no surface that gives navigation, the core's own menu at the
 // upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import type { Json } from '@kuraa/feature-kit';
-import type { FileIcon } from '@kuraa/kernel';
+import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, ViewNavigation, WorkspaceMenuItem } from '@kuraa-writer/feature-kit/client';
+import type { Json } from '@kuraa-writer/feature-kit';
+import type { FileIcon } from '@kuraa-writer/kernel';
 import { ApiError, type HostApi } from './api.js';
 import type { EditorStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
 import { syncStateOf, troubleOf } from './syncTrouble.js';
-import type { ViewNavigation } from '@kuraa/sidebar/contract';
 
 /** What the app gives navigation: its state, as it is now, and what it does. */
 export interface NavigationApp {
@@ -122,7 +121,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
   };
 }
 
-/** What navigation gives a view (`sidebar.views`, 0417 §1), beside its own component's context: navigation's own. */
+/** What navigation gives a view (`shell.views`, 0424), beside its own component's context: navigation's own. */
 export const viewNavigation = (app: NavigationApp, events: NavigationEvents): ViewNavigation => tabNavigation(app, events);
 
 /** Navigation's own: what a view is given, and a tab (0417 §1: `shell.tabs`). */

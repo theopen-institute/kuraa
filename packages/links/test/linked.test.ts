@@ -1,7 +1,7 @@
 // What links to a document (0182): its doc: links by its id, and relative links to its path, as the text parses;
 // not what only looks like one.
 import { describe, expect, it } from 'vitest';
-import { pandocMarkdown as md } from '@kuraa/format-pandoc';
+import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { LinksCache, linksOut, linksTo } from '../src/linked.js';
 
 const to = (text: string, from = 'notes/day.md', target = 'novel/storm.md', id: string | null = 'a1') => linksTo(linksOut(md.parse(text).doc, from), target, id);

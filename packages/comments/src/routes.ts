@@ -1,6 +1,6 @@
 // Comments' routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
 // (./client/comments.ts), each typed from the same object.
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /**

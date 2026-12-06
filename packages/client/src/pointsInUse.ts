@@ -1,15 +1,14 @@
 // What the features in use contribute to the page's points that the core reads (0417 §1, §6, §7; step 4): the shell's
-// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.providers`; its surfaces are surfaces.ts's, read through
-// `refusal` here too), the editor's, the views of shown files', the sidebar's views and file marks. Each consumer reads
+// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.views`, `shell.providers`; its surfaces are surfaces.ts's, read
+// through `refusal` here too), the editor's, the views of shown files' and file marks. Each consumer reads
 // a point here: a feature's own contributions (`contributes`, what its page part gave while it runs), where its
 // manifest names the point and in the point's major. One written for another major, or not named by its manifest
 // (where the host has said its manifest), is refused, said in the console and in Settings › Components.
 //
 // The providers are slots (§7, step 5b): one contribution at a time, the feature chosen in Settings (the workspace's, or
 // this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first).
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, chosenOf, pointKey, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa/feature-kit/client';
-import { EDITOR_FOOTER, EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, SHOWN_PLACES } from '@kuraa/editor/contract';
-import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, chosenOf, pointKey, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_FOOTER, EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
 
@@ -20,7 +19,7 @@ export interface InUse<T> {
 }
 
 /** The points read here, for what is refused of them. */
-export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS, SHELL_PROVIDERS, EDITOR_PLUGINS, EDITOR_OVER_TITLE, EDITOR_UNDER_TITLE, EDITOR_FOOTER, SHOWN_PLACES, SIDEBAR_VIEWS, KURAA_FILE_MARKS];
+export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, SHELL_PROVIDERS, EDITOR_PLUGINS, EDITOR_OVER_TITLE, EDITOR_UNDER_TITLE, EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
 
 /**
  * Why a feature's own contributions to a point are not used, in words, or null: its manifest does not name the point

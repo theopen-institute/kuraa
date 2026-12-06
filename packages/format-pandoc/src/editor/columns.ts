@@ -16,7 +16,7 @@
 // between two columns is dragged to share their width differently. A column
 // emptied by dragging out of it goes, and so does an empty one Backspace is
 // pressed in; columns down to one are its content again.
-import type { EditorContext } from '@kuraa/editor-kit';
+import type { EditorContext } from '@kuraa-writer/editor-kit';
 import { Fragment, type Node as PMNode, type Schema, type Slice } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';

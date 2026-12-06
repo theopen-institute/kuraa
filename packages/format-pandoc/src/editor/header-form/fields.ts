@@ -5,7 +5,7 @@
 // on the header as it is now (another person may have changed others meanwhile);
 // the rest of the YAML, comments and order included, stays as it was.
 import { Document, isMap, isScalar, parseDocument, stringify } from 'yaml';
-import { DELIBERATE_EDIT, type HeaderField, type HeaderSpec } from '@kuraa/editor-kit';
+import { DELIBERATE_EDIT, type HeaderField, type HeaderSpec } from '@kuraa-writer/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';

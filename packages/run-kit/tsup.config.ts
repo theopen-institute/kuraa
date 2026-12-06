@@ -8,7 +8,7 @@ export default defineConfig({
   platform: 'node',
   tsconfig: '../../tsconfig.contracts.json',
   // The kernel is not published: what the contract takes from it (commentMarks, drawingText) is built into it.
-  noExternal: [/^@kuraa\/kernel(\/|$)/],
+  noExternal: [/^@kuraa-writer\/kernel(\/|$)/],
   external: ['which'],
   // Declarations: scripts/contract-types.mjs, after.
   clean: true,

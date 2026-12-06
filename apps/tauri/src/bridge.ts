@@ -13,7 +13,7 @@
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
 import { definePlatform, invoke, platformTold } from './platform.js';
-import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
+import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa-writer/client';
 
 const KEY = 'kuraa:shell-config';
 

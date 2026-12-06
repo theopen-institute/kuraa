@@ -11,7 +11,7 @@
 // folder may give its documents no titles: they run on, a separator between.
 // A folder with text of its own (0147) is headed by its text's title, its text
 // first under it, its own headings one level down.
-import { arranged, byShownName, draftNames, type FolderTexts } from '@kuraa/files/contract';
+import { arranged, byShownName, draftNames, type FolderTexts } from '@kuraa-writer/files/contract';
 
 /** A file in the workspace as the tree knows it. */
 export interface CompileEntry {

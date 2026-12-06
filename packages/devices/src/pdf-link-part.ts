@@ -10,8 +10,8 @@
 //   POST   pdf-links/keep     { id }: kept in step now (a stopped one tried again)
 //   POST   pdf-links/unlink   { id }: the link ended; what was written stays in the library
 import { createHash } from 'node:crypto';
-import type { PersonContext, PersonPart } from '@kuraa/feature-kit/host';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, type DevicesService, type ReferencesService } from '@kuraa/run-kit';
+import type { PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, type DevicesService, type ReferencesService } from '@kuraa-writer/run-kit';
 import { PdfLinks, type PdfLinkWorld } from './pdf-links.js';
 import { PDF_LINK_COPY, PDF_LINK_KEEP, PDF_LINK_LINK, PDF_LINK_MATCH, PDF_LINK_SEND, PDF_LINK_UNLINK, PDF_LINKS } from './routes.js';
 import { served } from './served.js';

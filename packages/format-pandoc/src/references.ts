@@ -2,7 +2,7 @@
 // definitions, each with where its target is written in the text, for the host
 // to write again when files move. Read from the same Markdown tree the parser
 // starts from, so nothing in code (a fenced block, `inline code`) counts.
-import { displayWidth, type Reference } from '@kuraa/kernel';
+import { displayWidth, type Reference } from '@kuraa-writer/kernel';
 import { parseFragment, positionalTables, unixLines, type MdNode } from './parse.js';
 
 /** After `](`: the target (in angle brackets, or up to a space or the closing parenthesis, balanced), a title, then `)`. */

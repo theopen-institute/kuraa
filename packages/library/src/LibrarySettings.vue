@@ -5,7 +5,7 @@
 // beside your key, nothing of it in a workspace. Drawn below a source's key (`only`: that source), and as the
 // Library's own panel, every source.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import type { YourReferenceLibrary } from './contract.js';
 import { S, when } from './strings.js';
 import { settingsChanged } from './reference-service.js';

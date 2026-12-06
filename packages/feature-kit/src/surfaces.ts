@@ -8,7 +8,7 @@
 // manifest of the feature contributing it requires the point (`"requires": { "shell.surfaces": "1.0" }`). It is opened by its
 // keys (`opens`), or by any page half with `ctx.window.open(id, arg)`.
 import type { EditorView } from 'prosemirror-view';
-import type { FileIcon } from '@kuraa/kernel';
+import type { FileIcon } from '@kuraa-writer/kernel';
 import { extensionPoint, type ExtensionPoint } from './extensions.js';
 import type { Json } from './index.js';
 import type { ConnectionInfo, DocumentHeader, DocumentVersion, FeatureState, SearchField, WorkspaceMenuItem } from './client.js';
@@ -183,8 +183,8 @@ export interface NavigationRegion {
   /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
   onSearchAsked(fn: () => void): () => void;
   /**
-   * The navigation views that are on, from every feature, each to draw where navigation chooses; `keys`: those
-   * that show it, where it has any it was given (0176).
+   * The navigation views that are on, from every feature (their contributions to `shell.views`, 0424), each to draw
+   * where navigation chooses; `keys`: those that show it, where it has any it was given (0176).
    */
   views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
   /**

@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplexPair } from 'node:stream';
-import { libgit } from '@kuraa/git-native';
+import { libgit } from '@kuraa-writer/git-native';
 import type { Repository } from '../src/repository.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from './programRepository.js';

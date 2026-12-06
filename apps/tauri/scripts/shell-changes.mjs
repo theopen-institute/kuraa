@@ -4,7 +4,7 @@
 // code was made for (its latest.json's `code`), and names the files that differ, from the list each
 // release publishes beside its code (`Kuraa-<version>-code-<target>.shell.json`, code-package.mjs).
 //
-//   node scripts/shell-changes.mjs [target]     once staged (pnpm --filter @kuraa/tauri gather)
+//   node scripts/shell-changes.mjs [target]     once staged (pnpm --filter @kuraa-writer/tauri gather)
 //
 // The last release is where KURAA_UPDATES says (as build.mjs), else this repository's GitHub releases.
 // It says so on stdout, and in the run's summary and as a notice on GitHub Actions. It never fails a

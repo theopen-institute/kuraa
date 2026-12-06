@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { libgit } from '@kuraa/git-native';
+import { libgit } from '@kuraa-writer/git-native';
 import { gather, indexIds, looseIds, packsIn } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { rm } from 'node:fs/promises';

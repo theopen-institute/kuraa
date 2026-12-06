@@ -3,7 +3,7 @@
 // templates to offer. Asked as it comes into use, and again whenever its host
 // half says something changed. Where the dialog makes its document: `into`.
 import { ref, shallowRef } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import { TEMPLATES } from './routes.js';
 
 export const folders = shallowRef<readonly string[]>([]);

@@ -5,8 +5,8 @@
 // a cover by chance (0419), or opens the picker where there is nothing to take one from.
 // Where the document may not be changed, it is shown and nothing is offered.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
-import type { OverTitleDocument } from '@kuraa/editor/contract';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { OverTitleDocument } from '@kuraa-writer/editor/contract';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, coverOf, NO_COVER, positionOf, UNSPLASH_PAGE, type CoverSource } from './cover.js';
 import { randomCover } from './random.js';
 import { PICTURE } from './routes.js';

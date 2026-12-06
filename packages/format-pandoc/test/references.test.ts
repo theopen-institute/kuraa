@@ -1,7 +1,7 @@
 // A Pandoc document's references (0109): images, links and definitions, with
 // where each target is written; nothing in code; and written again when files move.
 import { describe, expect, it } from 'vitest';
-import { movedBy, rewriteReferences } from '@kuraa/kernel';
+import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import { pandocReferences } from '../src/references.js';
 import { pandocMarkdown as md } from '../src/index.js';
 import { displayWidth, writeGrid } from '../src/grid.js';

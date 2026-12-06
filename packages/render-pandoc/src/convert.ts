@@ -5,7 +5,7 @@
 // rendering (0107).
 import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { extname, join, posix, relative, sep } from 'node:path';
-import type { ConvertedComment, ConvertRequest, ConvertResult, RendererContext } from '@kuraa/run-kit';
+import type { ConvertedComment, ConvertRequest, ConvertResult, RendererContext } from '@kuraa-writer/run-kit';
 import { docxHasComments, keepComments, takeComments } from './comments.js';
 import type { Programs } from './programs.js';
 

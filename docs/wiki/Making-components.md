@@ -14,11 +14,11 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
-  `@kuraa/feature-kit/client`. It is started when the feature is on, and closed when it is turned off or the
+  `@kuraa-writer/feature-kit/client`. It is started when the feature is on, and closed when it is turned off or the
   workspace closes.
 - **A host part** (`"host"`), in the background, beside the workspace's files: `defineHost({ id, types, companions,
   …, workspace(ctx) { return { routes, services, contributes, close }; }, person(ctx) { … } })` from
-  `@kuraa/feature-kit/host`. What it declares (`types`, `companions`, `names`, …) is read without running anything; its
+  `@kuraa-writer/feature-kit/host`. What it declares (`types`, `companions`, `names`, …) is read without running anything; its
   `workspace` part is made for each open workspace, its `person` part for its person.
 
 A feature with nothing to do in the background has no host part; one with nothing to show has no page part.
@@ -35,13 +35,13 @@ A contribution to a point the manifest does not name is refused.
 | `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | feature-kit | A folder's tab, or a page of its own |
+| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree, the Library), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
-| `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer` | `@kuraa/editor/contract` | The editor's: ProseMirror plugins, keys and commands; a band over the title, fields under it, a line at its foot |
-| `shown.places` | `@kuraa/editor/contract` | Where something is shown in a file's view |
-| `sidebar.views` | `@kuraa/sidebar/contract` | A view in the sidebar (the file tree, the library) |
+| `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer` | `@kuraa-writer/editor/contract` | The editor's: ProseMirror plugins, keys and commands; a band over the title, fields under it, a line at its foot |
+| `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
 
-Each kit is a package to install for its types (`@kuraa/feature-kit`, `@kuraa/editor`, `@kuraa/sidebar`), named among
+Each kit is a package to install for its types (`@kuraa-writer/feature-kit`, `@kuraa-writer/editor`), named among
 `peerDependencies`; the page gives its own copy of each, which a build leaves out and imports by name.
 
 Components offer points of their own the same way (`extensionPoint(id, major)`, exported from a `/contract` entry),
@@ -55,7 +55,9 @@ DOM, inside the element given. A page part gives its CSS as `styles`, on the pag
 `ctx` is the same for every page part:
 
 - `ctx.files`: the workspace's files (list, open, create, move, delete, place, their marks), each write gated by
-  `may`.
+  `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
+  `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
+  tree's.
 - `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
   surfaces.
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
@@ -70,7 +72,7 @@ A kind of personal backup is a contribution to the core's `kuraa.backups` from a
 example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are
 the person's settings. Its page part draws them with the page's service of the same name (`now`, `onChange`, `add`,
 `remove`), and `mountCredential(element, name)` puts the core's own credential row in its panel, so the token is never
-typed into the component's code. `@kuraa/sync-git` is the example ([decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)).
+typed into the component's code. `@kuraa-writer/sync-git` is the example ([decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)).
 
 ## Slots: one at a time, chosen in Settings
 
@@ -157,7 +159,7 @@ A feature's `scope` says who switches it on, and where it runs:
 
 ## Testing
 
-`@kuraa/component-test` checks a built component (`checkComponent`), starts a real host with it (`startTestHost`),
+`@kuraa-writer/component-test` checks a built component (`checkComponent`), starts a real host with it (`startTestHost`),
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`), `fakeHostContext` (its settings
 as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, and `fakePlatform`.
@@ -168,4 +170,4 @@ The template's test uses them.
 Each point has a `major.minor`. A minor adds (each member it adds is marked `@since` in the kit, and `check` reads
 them); a major may break, and is a new major of the kit that carries it, so that `peerDependencies` keep a component
 off a Kuraa it would not work on. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
-`features.json` are in `@kuraa/component-test/schemas`.
+`features.json` are in `@kuraa-writer/component-test/schemas`.

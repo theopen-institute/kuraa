@@ -7,8 +7,8 @@
 // a narrow window), none beside: ＋, a file opened in a new tab, and, with two panes, the other one shown.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import type { FileIcon as Icon } from '@kuraa/kernel';
-import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
+import type { FileIcon as Icon } from '@kuraa-writer/kernel';
+import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import type { PaneDrops } from './paneDrops.js';
 import { S } from './strings.js';
 

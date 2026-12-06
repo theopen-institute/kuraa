@@ -3,8 +3,8 @@
 // another copy of prosemirror-state would not be the editor's kind of plugin; this one marks the editor it is in. The
 // editor's points from its contract, imported by name too: the page's copy. (In page/, not dist/: the repository
 // keeps no dist/ folder.)
-import { contribute, definePage } from '@kuraa/feature-kit/client';
-import { EDITOR_FOOTER, EDITOR_PLUGINS } from '@kuraa/editor/contract';
+import { contribute, definePage } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_FOOTER, EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { Plugin, PluginKey } from 'prosemirror-state';
 
 const key = new PluginKey('acme-hello');

@@ -7,9 +7,9 @@
 //                             and each switched on's copy on this computer
 //   POST   sources/library   { source, library, on?, edits?, marks? }: a library switched
 //   POST   sources/update    { source? }: the libraries switched on brought up to date now
-import { route, routeError, RouteError, type PersonContext, type PersonPart, type RouteCall } from '@kuraa/feature-kit/host';
-import type { RouteDef } from '@kuraa/feature-kit';
-import { REFERENCES_SERVICE, type ReferencesService } from '@kuraa/run-kit';
+import { route, routeError, RouteError, type PersonContext, type PersonPart, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import type { RouteDef } from '@kuraa-writer/feature-kit';
+import { REFERENCES_SERVICE, type ReferencesService } from '@kuraa-writer/run-kit';
 import { SWITCH_LIBRARY, UPDATE_SOURCES, YOUR_SOURCES } from './routes.js';
 
 /** A handler whose failure, in words, is said as one (422). */

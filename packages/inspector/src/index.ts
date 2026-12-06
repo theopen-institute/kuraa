@@ -7,7 +7,7 @@
 //
 //   its routes   GET notes?document=   whether the document's notes (or, with none, the workspace's) are there
 //                POST notes            { document? }: the file made, empty, where there is none   (./routes.ts)
-import { defineHost, route, routeError, type WorkspaceContext } from '@kuraa/feature-kit/host';
+import { defineHost, route, routeError, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
 import { notesOf, PROJECT_NOTES } from './contract.js';
 import { MAKE_NOTES, NOTES } from './routes.js';
 

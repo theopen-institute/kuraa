@@ -74,7 +74,7 @@ export type LayoutHint = {
 /**
  * What the client needs to know to show a type, as data. What the type *does*
  * in the editor (cues, keys, behaviour, its own views) lives in its editor
- * module; see @kuraa/editor-kit.
+ * module; see @kuraa-writer/editor-kit.
  */
 export interface EditorContribution {
   nodeViews?: Record<string, NodeViewHint>;

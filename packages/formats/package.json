@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/formats",
+  "name": "@kuraa-writer/formats",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,13 +8,13 @@
     "./editor": "./src/editor.ts"
   },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/format-image": "workspace:*",
-    "@kuraa/format-pandoc": "workspace:*",
-    "@kuraa/format-pdf": "workspace:*",
-    "@kuraa/format-rmarkdown": "workspace:*",
-    "@kuraa/format-text": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/office": "workspace:*"
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-image": "workspace:*",
+    "@kuraa-writer/format-pandoc": "workspace:*",
+    "@kuraa-writer/format-pdf": "workspace:*",
+    "@kuraa-writer/format-rmarkdown": "workspace:*",
+    "@kuraa-writer/format-text": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/office": "workspace:*"
   }
 }

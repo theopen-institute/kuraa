@@ -4,7 +4,7 @@
 // The key itself is a credential (0417's credentials step), entered in Settings, never through these. Where Unsplash
 // wants it (none kept, or Unsplash refuses it), a route fails with `conflict`, and the picker says where to enter it;
 // where Unsplash cannot be reached or fails, with `unavailable`.
-import { BYTES, defineRoute } from '@kuraa/feature-kit';
+import { BYTES, defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** A photo as the picker shows it and a cover keeps it (unsplash.ts, Photo). */

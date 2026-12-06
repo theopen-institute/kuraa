@@ -6,9 +6,9 @@
 // own files (0109), copied to each note that does; every other file where it
 // was. No conversion by pandoc is needed: a note is Markdown already.
 import { parse } from 'yaml';
-import { formerFieldName, slugify } from '@kuraa/kernel';
-import { ID_FIELD, newDocumentId } from '@kuraa/links/contract';
-import type { Planned, PlannedFolder, PlanInput, PlanResult } from '@kuraa/import/contract';
+import { formerFieldName, slugify } from '@kuraa-writer/kernel';
+import { ID_FIELD, newDocumentId } from '@kuraa-writer/links/contract';
+import type { Planned, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { convertNote, type Named } from './markdown.js';
 import { IMAGE, Vault, baseName, dirName, extName, isHidden, isNote, stemOf } from './vault.js';
 import { S } from './strings.js';

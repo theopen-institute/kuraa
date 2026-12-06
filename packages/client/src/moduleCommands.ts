@@ -2,8 +2,7 @@
 // started with a context given, its commands read from `shell.menus`, its search from `shell.providers`, its surfaces'
 // and its views' keys, then stopped. For a check of what ships, apart from a running page (keys.test: each command's
 // keys its own).
-import { SHELL_MENUS, SHELL_SURFACES, type FeatureStatus, type Page, type PageContext } from '@kuraa/feature-kit/client';
-import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
+import { SHELL_MENUS, SHELL_SURFACES, SHELL_VIEWS, type FeatureStatus, type Page, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { commandsOf, type BoundCommand } from './commands.js';
 import { pageFeatures, type ActiveFeature } from './features.js';
 import { contributedTo, ownTo, providersFor } from './pointsInUse.js';
@@ -28,7 +27,7 @@ export function moduleCommands(pages: readonly Page[], ctx: PageContext): { comm
       const menus = ownTo(active, SHELL_MENUS);
       const search = providersFor([active], 'search')[0]?.given.search ?? null;
       const surfaces = ownTo(active, SHELL_SURFACES);
-      const views = contributedTo([active], SIDEBAR_VIEWS).map((x) => x.value);
+      const views = contributedTo([active], SHELL_VIEWS).map((x) => x.value);
       const group = menus.find((m) => m.group)?.group ?? feature.id;
       return commandsOf(feature, group, { menus, search, surfaces, views });
     } catch (error) {

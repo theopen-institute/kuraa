@@ -148,7 +148,7 @@ properties (their kinds guessed from a Markdown & CSV export's values), and the 
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
 note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
 among its own files, and its callouts, highlights and comments in pandoc's Markdown
-([0197](../decisions/0197-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
+([0197](../decisions/0197-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa-writer/import/contract`).
 
 ## Composition mode
 

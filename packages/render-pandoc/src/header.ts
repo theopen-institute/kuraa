@@ -4,7 +4,7 @@
 // for the format, and its options), a Quarto-style `format:` (by format), and
 // those keys at the header's top level for every format (0106).
 import { parse } from 'yaml';
-import type { RenderFormat } from '@kuraa/run-kit';
+import type { RenderFormat } from '@kuraa-writer/run-kit';
 
 /** LaTeX engines a header may ask for, for a PDF. */
 export const LATEX = ['pdflatex', 'xelatex', 'lualatex', 'latexmk', 'tectonic'];

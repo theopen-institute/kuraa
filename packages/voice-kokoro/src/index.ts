@@ -7,7 +7,7 @@
 //   fetched on its own besides the model, and run in a process of its own (espeak.ts).
 //
 // In the desktop app ONNX Runtime itself is fetched too, with the model (0271): not carried by every copy of the app.
-import { defineRunComponent, type VoiceInfo, type VoiceSource } from '@kuraa/run-kit';
+import { defineRunComponent, type VoiceInfo, type VoiceSource } from '@kuraa-writer/run-kit';
 import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION, runtimeDir, runtimeDownloads, runtimeFetched } from './download.js';
 import { LANGUAGES } from './espeak.js';
 import { letGo, onnxRuntime, speak } from './speak.js';
@@ -102,7 +102,7 @@ export const kokoroLanguages: VoiceSource = {
 };
 
 export default defineRunComponent({
-  name: '@kuraa/voice-kokoro',
+  name: '@kuraa-writer/voice-kokoro',
   voices: [kokoroVoices, kokoroLanguages],
   acknowledges: [{ name: 'Kokoro', licence: 'Apache-2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', about: 'The voice that reads aloud on your own computer, run by ONNX Runtime (MIT), with misaki (Apache-2.0) for pronunciation.', group: 'documents' }],
 });

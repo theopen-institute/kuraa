@@ -11,7 +11,7 @@ import process from 'node:process';
 import { ROOT, kits, packageDir, sourceOf } from './shared-table.mjs';
 
 /** The look's kit: Vue components, which the reference (TypeScript's) does not read. */
-const NOT_IN_REFERENCE = new Set(['@kuraa/feature-ui']);
+const NOT_IN_REFERENCE = new Set(['@kuraa-writer/feature-ui']);
 
 /**
  * The reference's entry points: each kit's modules' source files, but those its main entry exports whole (`export *
@@ -21,7 +21,7 @@ export function referenceEntries() {
   const out = [];
   for (const [pkg, entries] of kits()) {
     if (NOT_IN_REFERENCE.has(pkg)) continue;
-    // A kit with a main entry (the contracts whose packages are only a /contract have none: the editor's, the sidebar's).
+    // A kit with a main entry (the contracts whose packages are only a /contract have none: the editor's).
     const index = entries.includes('index') ? readFileSync(sourceOf(pkg), 'utf8') : '';
     const whole = new Set([...index.matchAll(/^export \* from '\.\/([^']+)\.js';$/gm)].map((m) => m[1]));
     for (const e of entries) {

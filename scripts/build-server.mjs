@@ -120,7 +120,7 @@ cpSync(join(ROOT, 'packages/device-remarkable/assets'), join(dir, 'assets'), { r
 // relative to itself, which the bundle does not keep.
 mkdirSync(join(dir, 'assets', 'rmapi'), { recursive: true });
 cpSync(createRequire(join(ROOT, 'packages/device-remarkable/package.json')).resolve('rmapi-js/wasm'), join(dir, 'assets', 'rmapi', 'rmapi_wasm_bg.wasm'));
-// pandoc.wasm, with its licence, and Typst's (typst.ts) with its fonts, where @kuraa/render-pandoc looks
+// pandoc.wasm, with its licence, and Typst's (typst.ts) with its fonts, where @kuraa-writer/render-pandoc looks
 // beside the bundle (render/): Markdown rendered without Podman (0107, 0113), the same on every platform.
 const fetched = (p) => !p.endsWith('.kuraa-fetched');
 cpSync(await fetchPandoc(), join(dir, 'render', 'pandoc'), { recursive: true, filter: fetched });

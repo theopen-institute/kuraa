@@ -2,35 +2,35 @@
 // host's command line, the desktop app, `pnpm dev`) to load, as the formats list
 // is for document types. The host itself imports none of them.
 //
-//   @kuraa/engine-r     the R language
-//   @kuraa/env-podman   locked-down Podman containers
-//   @kuraa/render-pandoc Markdown rendered with no environment: pandoc.wasm,
+//   @kuraa-writer/engine-r     the R language
+//   @kuraa-writer/env-podman   locked-down Podman containers
+//   @kuraa-writer/render-pandoc Markdown rendered with no environment: pandoc.wasm,
 //                       and Typst for PDFs (decision 0107)
-//   @kuraa/tool-tinytex TeX, for PDFs made with LaTeX, downloaded on request
+//   @kuraa-writer/tool-tinytex TeX, for PDFs made with LaTeX, downloaded on request
 //                       (decision 0045)
-//   @kuraa/references-zotero  Zotero, a reference library people cite from
+//   @kuraa-writer/references-zotero  Zotero, a reference library people cite from
 //                       with their own API key (decision 0177)
-//   @kuraa/device-remarkable  reMarkable, a device people send documents to,
+//   @kuraa-writer/device-remarkable  reMarkable, a device people send documents to,
 //                       paired with their own account (decision 0181)
-//   @kuraa/office       office documents (.docx, .odt) edited by LibreOffice's
+//   @kuraa-writer/office       office documents (.docx, .odt) edited by LibreOffice's
 //                       own WebAssembly build, run in the host (decision 0219)
-//   @kuraa/voice-kokoro Kokoro, natural voices that read aloud on this computer,
+//   @kuraa-writer/voice-kokoro Kokoro, natural voices that read aloud on this computer,
 //                       its model downloaded on request (decision 0254)
-//   @kuraa/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
+//   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
 //                       key, the text sent only once they say yes (decision 0254)
 //
 // No environment that runs code on the host's computer itself ships; one can be
-// written against @kuraa/run-kit and loaded with --component (and, being
+// written against @kuraa-writer/run-kit and loaded with --component (and, being
 // unsandboxed, used only with --allow-unsandboxed).
-import type { RunComponent } from '@kuraa/run-kit';
-import rComponent from '@kuraa/engine-r';
-import pandocComponent from '@kuraa/render-pandoc';
-import podmanComponent from '@kuraa/env-podman';
-import tinytexComponent from '@kuraa/tool-tinytex';
-import zoteroComponent from '@kuraa/references-zotero';
-import remarkableComponent from '@kuraa/device-remarkable';
-import officeComponent from '@kuraa/office/component';
-import kokoroComponent from '@kuraa/voice-kokoro';
-import cloudVoicesComponent from '@kuraa/voice-cloud';
+import type { RunComponent } from '@kuraa-writer/run-kit';
+import rComponent from '@kuraa-writer/engine-r';
+import pandocComponent from '@kuraa-writer/render-pandoc';
+import podmanComponent from '@kuraa-writer/env-podman';
+import tinytexComponent from '@kuraa-writer/tool-tinytex';
+import zoteroComponent from '@kuraa-writer/references-zotero';
+import remarkableComponent from '@kuraa-writer/device-remarkable';
+import officeComponent from '@kuraa-writer/office/component';
+import kokoroComponent from '@kuraa-writer/voice-kokoro';
+import cloudVoicesComponent from '@kuraa-writer/voice-cloud';
 
 export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, zoteroComponent, remarkableComponent, officeComponent, kokoroComponent, cloudVoicesComponent];

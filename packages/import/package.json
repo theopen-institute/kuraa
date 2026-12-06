@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/import",
+  "name": "@kuraa-writer/import",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -37,11 +37,11 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/annotations": "workspace:*",
-    "@kuraa/compile": "workspace:*",
-    "@kuraa/devices": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/annotations": "workspace:*",
+    "@kuraa-writer/compile": "workspace:*",
+    "@kuraa-writer/devices": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "@xmldom/xmldom": "^0.9.12",
     "fflate": "^0.8.3",
     "vue": "^3.5.45",

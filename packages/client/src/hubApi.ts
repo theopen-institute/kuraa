@@ -1,7 +1,7 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
-import type { Acknowledgment } from '@kuraa/kernel';
-import type { FeatureStatus, SaveChoices } from '@kuraa/feature-kit';
+import type { Acknowledgment } from '@kuraa-writer/kernel';
+import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
 import { ApiError, HostApi } from './hostApi.js';
 

@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/blocks-mermaid",
+  "name": "@kuraa-writer/blocks-mermaid",
   "version": "0.1.0",
   "description": "Kuraa's first block renderer (0196, step 12): a ```mermaid block drawn as its diagram, in the page.",
   "private": true,
@@ -18,7 +18,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
     "mermaid": "12.4.0"
   }
 }

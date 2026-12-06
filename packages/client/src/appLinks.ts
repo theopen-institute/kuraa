@@ -7,7 +7,7 @@
 //
 // Any web page may open a link, so what changes something (new, add, command) is asked about first, naming what and
 // where, until the person says not to on this device; opening is not.
-import { browserStorage, type BrowserStore } from '@kuraa/feature-kit/storage';
+import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/storage';
 import type { BoundCommand } from './commands.js';
 import { S } from './strings.js';
 

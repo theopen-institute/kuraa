@@ -2,12 +2,12 @@
 // (`editor.plugins`, 0417 §1) given the document and the room's state for its feature, where the room was started with
 // it; opened again once a feature's state is seeded later; their plugins, each guarded (0189); and stopping them all as
 // the document closes, one that fails never keeping the others from it.
-import type { DocumentType } from '@kuraa/kernel';
-import { sourceMapOf } from '@kuraa/kernel';
-import type { FeatureState } from '@kuraa/feature-kit/client';
-import { EDITOR_PLUGINS, type EditorParts } from '@kuraa/editor/contract';
-import type { FormatCommands } from '@kuraa/editor-kit';
-import type { RoomConnection } from '@kuraa/session/client';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import { sourceMapOf } from '@kuraa-writer/kernel';
+import type { FeatureState } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
+import type { FormatCommands } from '@kuraa-writer/editor-kit';
+import type { RoomConnection } from '@kuraa-writer/session/client';
 import type { Plugin } from 'prosemirror-state';
 import type { HostApi } from './api.js';
 import type { ActiveFeature } from './features.js';

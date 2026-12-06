@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codeAndBelow, codeTree, mergeCodebooks, parseCodebook, randomColour, readCodebook, resolveCode, writeCodebook, type Code, type Codebook } from '../src/codebook.js';
 import { findCodes } from '../src/client/codebox.js';
-import { codeOf, describePages, kindOf, writePage, type Item } from '@kuraa/annotations/contract';
+import { codeOf, describePages, kindOf, writePage, type Item } from '@kuraa-writer/annotations/contract';
 
 const book = (codes: Code[]): Codebook => ({ scheme: 'urn:uuid:scheme', label: 'Codebook', codes });
 

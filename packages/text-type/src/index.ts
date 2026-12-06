@@ -10,7 +10,7 @@
 // the lines it changes, and collaborators' cursors and outside merges work line
 // by line. Highlighting is the client's job: the type names a language.
 import { Schema, type Node } from 'prosemirror-model';
-import type { DocumentType, FileIcon, ParsedDocument } from '@kuraa/kernel';
+import type { DocumentType, FileIcon, ParsedDocument } from '@kuraa-writer/kernel';
 
 export const textSchema = new Schema({
   nodes: {

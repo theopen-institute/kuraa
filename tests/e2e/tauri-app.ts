@@ -1,5 +1,5 @@
 // Drives the Tauri app (decision 0127) for the desktop tests: the build made
-// with `pnpm --filter @kuraa/tauri build:test`, whose shell takes requests on
+// with `pnpm --filter @kuraa-writer/tauri build:test`, whose shell takes requests on
 // loopback (apps/tauri/src-tauri/src/testing.rs). Playwright cannot drive the
 // system's webview, so a test asks the page to work things out (`evaluate`),
 // chooses from the app's menu, answers its dialogs ahead of time, and reads the
@@ -193,7 +193,7 @@ async function open(port: number, code: string, whyGone: () => string): Promise<
 let launches = 0;
 
 export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
-  if (!existsSync(TAURI_APP)) throw new Error(`No Tauri app at ${TAURI_APP}: pnpm --filter @kuraa/tauri build:test`);
+  if (!existsSync(TAURI_APP)) throw new Error(`No Tauri app at ${TAURI_APP}: pnpm --filter @kuraa-writer/tauri build:test`);
   const control = join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-control-')), 'control');
   const workspaces = mkdtempSync(join(tmpdir(), 'kuraa-tauri-workspaces-'));
   const data = o.data ?? mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));

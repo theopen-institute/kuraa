@@ -4,7 +4,7 @@
 // one too, as Obsidian would open it. What is sent is its notes and every other
 // file in it, never what is hidden (`.obsidian`, `.trash`, `.git`, a Mac's
 // leavings): a vault's settings are Obsidian's, not the workspace's.
-import type { ImportSource, Offered, Recognized } from '@kuraa/import/contract';
+import type { ImportSource, Offered, Recognized } from '@kuraa-writer/import/contract';
 import { isNote, isHidden } from './vault.js';
 import { S } from './strings.js';
 

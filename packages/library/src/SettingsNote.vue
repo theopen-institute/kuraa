@@ -3,7 +3,7 @@
 // opening Settings there (Components › Reference libraries, and one source's own settings where it names one), where
 // the core can (`openSettings`); in words alone in a core from before it.
 import { computed } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; text: string; source?: string | null }>();

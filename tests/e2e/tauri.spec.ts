@@ -9,7 +9,7 @@
 // git-remote-kuraa with the Node it carries; makes you from your name; asks the
 // system's spell checker.
 //
-// Driven through tauri-app.ts (the build `pnpm --filter @kuraa/tauri build:test`
+// Driven through tauri-app.ts (the build `pnpm --filter @kuraa-writer/tauri build:test`
 // makes, which beforeAll makes unless KURAA_TAURI_BUILT=1), on macOS, Windows and
 // Linux (where a display is needed: xvfb-run in CI, and in apps/tauri/scripts/test-linux.mjs).
 import { expect, test } from '@playwright/test';
@@ -34,7 +34,7 @@ const read = (dir: string, file = 'notes.md') => readFileSync(join(dir, file), '
 
 test.beforeAll(() => {
   test.setTimeout(20 * 60_000);
-  if (process.env.KURAA_TAURI_BUILT !== '1') execFileSync('pnpm', ['--filter', '@kuraa/tauri', 'build:test'], { cwd: ROOT, stdio: 'inherit' });
+  if (process.env.KURAA_TAURI_BUILT !== '1') execFileSync('pnpm', ['--filter', '@kuraa-writer/tauri', 'build:test'], { cwd: ROOT, stdio: 'inherit' });
 });
 
 /** A repository with notes.md; `shared`: a workspace shared between devices (as inviting someone makes it), which syncs. */
@@ -455,7 +455,7 @@ const UPDATER_KEY = `${{ darwin: 'darwin', linux: 'linux', win32: 'windows' }[pr
 // On Windows pnpm is a .cmd, run through the shell, where an empty argument (`-p ''`, no password) would vanish: given as "".
 const tauriCli = (...args: string[]) => {
   const win = process.platform === 'win32';
-  return execFileSync('pnpm', ['--filter', '@kuraa/tauri', 'exec', 'tauri', ...(win ? args.map((a) => (a === '' ? '""' : a)) : args)], { cwd: ROOT, stdio: 'pipe', shell: win });
+  return execFileSync('pnpm', ['--filter', '@kuraa-writer/tauri', 'exec', 'tauri', ...(win ? args.map((a) => (a === '' ? '""' : a)) : args)], { cwd: ROOT, stdio: 'pipe', shell: win });
 };
 
 /**

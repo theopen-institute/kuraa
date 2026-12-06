@@ -1,6 +1,6 @@
 // kuraa as released (scripts/build-server.mjs builds this into one file, kuraa-host.mjs, with the
 // web client beside it; decisions 0052, 0099). One program, two roles: a host, as cli.ts in
-// @kuraa/host, serving the web client it came with; or, with `server`, a server (cli.ts here):
+// @kuraa-writer/host, serving the web client it came with; or, with `server`, a server (cli.ts here):
 // headless, in workspaces as itself. And, for either:
 //
 //   kuraa-host install [--to ~/.kuraa/server] [--service [--no-auto-update]] [-- <flags>]
@@ -19,7 +19,7 @@
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROTOCOL, onNewerRelease, onNewerVersion, setKuraaVersion, type ReleasedHost } from '@kuraa/host';
+import { PROTOCOL, onNewerRelease, onNewerVersion, setKuraaVersion, type ReleasedHost } from '@kuraa-writer/host';
 import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
@@ -74,5 +74,5 @@ if (role.role === 'server') {
     updateItself: ({ log, restart }) => autoUpdate({ here, build, log, restart, newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) }),
   };
   (globalThis as { kuraaServer?: ReleasedHost }).kuraaServer = released;
-  await import('@kuraa/host/cli');
+  await import('@kuraa-writer/host/cli');
 }

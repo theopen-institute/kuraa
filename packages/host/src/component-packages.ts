@@ -11,7 +11,7 @@
 //
 // Its `host` module's default export is a run component (defineRunComponent), a feature's host half
 // (defineHost), a format (defineFormat), or a list of them: each what its manifest's `brings` says, and together
-// all it says, or it is not loaded. A component from elsewhere (a package not published as @kuraa/…) has ids with its
+// all it says, or it is not loaded. A component from elsewhere (a package not published as @kuraa-writer/…) has ids with its
 // publisher's word (acme.cloud, acme.backup), the manifest's: Kuraa's own ids, with no dot, are not for it to take.
 // Its `page` half is the page's to load (0196, step 7: served at /components/<id>/<version>/, the page told by
 // /api/component-clients).
@@ -22,13 +22,13 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
-import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
-import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa/feature-kit/language';
-import type { RunComponent } from '@kuraa/run-kit';
-import { isFormat, type Format } from '@kuraa/editor-kit';
-import { standardTypes } from '@kuraa/formats';
-import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
+import { publisherOf, type HostFeature } from '@kuraa-writer/feature-kit/host';
+import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa-writer/feature-kit/theme';
+import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/feature-kit/language';
+import type { RunComponent } from '@kuraa-writer/run-kit';
+import { isFormat, type Format } from '@kuraa-writer/editor-kit';
+import { standardTypes } from '@kuraa-writer/formats';
+import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
 import { broughtBy, manifestProblem, manifestSchema, scopeProblem, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
 

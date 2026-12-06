@@ -3,7 +3,7 @@
 // choosing what a draft there begins with; a folder made a templates folder, or an ordinary one again, from its menu,
 // and marked in the file tree (`kuraa.file-marks`); Save as template on a document's menu in the tree (`shell.menus`).
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
 import NewFromTemplate from './NewFromTemplate.vue';
 import { inTemplates } from './contract.js';
 import { MAKE_FOLDER, SAVE, UNMAKE_FOLDER } from './routes.js';

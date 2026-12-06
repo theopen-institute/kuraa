@@ -13,10 +13,10 @@
 //                GET text?path=             a document as it is now (its room's, else its file's)
 //                POST split {path,title,text}  the new document a split makes, after the one split
 //                POST text {folder}         a folder given a text of its own, titled by its name
-import { routeError } from '@kuraa/feature-kit';
-import { contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
-import { arranged, byShownName, draftNames } from '@kuraa/files/contract';
-import { pathForTitle } from '@kuraa/kernel';
+import { routeError } from '@kuraa-writer/feature-kit';
+import { contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { arranged, byShownName, draftNames } from '@kuraa-writer/files/contract';
+import { pathForTitle } from '@kuraa-writer/kernel';
 import { folderTextName, placeAfter } from './contract.js';
 import { GIVE_TEXT, NEIGHBOURS, SPLIT, TEXT, TEXTS } from './routes.js';
 import { S } from './strings.js';

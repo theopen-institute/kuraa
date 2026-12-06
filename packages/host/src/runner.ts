@@ -1,7 +1,7 @@
 // Running code chunks, through run components.
 //
 // The runner knows no language and no place to run code: engines and
-// environments come from components (see @kuraa/run-kit and components.ts). For
+// environments come from components (see @kuraa-writer/run-kit and components.ts). For
 // each document and engine it opens a session in the environment, runs requests
 // one at a time, broadcasts each run's progress and outputs to everyone with the
 // document open, and caches the latest output of each chunk in
@@ -26,9 +26,9 @@ import {
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent, type RunResult,
   type RendererDownload, type Tool, type ToolUse,
-} from '@kuraa/run-kit';
-import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa/run-kit/node';
-import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
+} from '@kuraa-writer/run-kit';
+import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/server';
 import type { RunComponents } from './components.js';
 import type { OfferedFor } from './peers/offers.js';
 import { writeAtomic } from './files.js';
@@ -42,7 +42,7 @@ export interface RunOptions {
   environment?: string;
   /**
    * Run components: engines and environments, as modules or by path or package
-   * name. The host loads none of its own (@kuraa/run-components has those that ship).
+   * name. The host loads none of its own (@kuraa-writer/run-components has those that ship).
    */
   components?: (RunComponent | string)[];
   /** Use an environment that is not sandboxed: code then runs with whatever rights it has there. */

@@ -1,6 +1,6 @@
 // Import's routes (0417 §8), defined once: its host part serves them (./index.ts) and its dialog asks them
 // (./ImportDialog.vue).
-import { BYTES, defineRoute } from '@kuraa/feature-kit';
+import { BYTES, defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** Which import: one session's files, staged until it runs or is cancelled. */

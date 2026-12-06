@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/engine-r",
+  "name": "@kuraa-writer/engine-r",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,10 +18,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/run-kit": "workspace:*"
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*"
   },
   "devDependencies": {
-    "@kuraa/render-pandoc": "workspace:*"
+    "@kuraa-writer/render-pandoc": "workspace:*"
   }
 }

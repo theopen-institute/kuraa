@@ -1,6 +1,6 @@
 // The theme editor's model (0212): every colour in one group, a draft made from a theme and back, and its file.
 import { describe, expect, it } from 'vitest';
-import { THEME_COLOURS, themeProblem, type Theme } from '@kuraa/feature-kit/theme';
+import { THEME_COLOURS, themeProblem, type Theme } from '@kuraa-writer/feature-kit/theme';
 import { GROUPS, draftOf, familiesOf, familyOf, fileName, fontFileFrom, fontFileOf, fontsToAdd, isFontName, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, weightOf, withBroughtFirst, withoutFamily, type FontFacts } from '../src/model.js';
 import { S } from '../src/strings.js';
 

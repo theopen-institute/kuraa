@@ -8,10 +8,9 @@
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, openIn } from '@kuraa/feature-kit/client';
-import type { PageContext } from '@kuraa/feature-kit/client';
-import type { ViewNavigation } from '@kuraa/sidebar/contract';
-import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
+import { browserStorage, openIn } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, ViewNavigation } from '@kuraa-writer/feature-kit/client';
+import { REFERENCE_DRAG_TYPE } from '@kuraa-writer/editor-kit';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';
 import { lastDocument } from './store.js';

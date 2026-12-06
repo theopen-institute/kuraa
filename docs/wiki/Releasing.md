@@ -27,7 +27,7 @@ next. Tauri and Browsers skip that commit (`scripts/version-only.mjs`): its pare
 candidate branch here is moved to it (or made at it, in its worktree), and `merge-to-main` there brings the
 version, and any fix, into `main`.
 
-The kits' packages (`@kuraa/feature-kit`, `editor-kit`, `run-kit`) are versioned by their tables of points
+The kits' packages (`@kuraa-writer/feature-kit`, `editor-kit`, `run-kit`) are versioned by their tables of points
 ([0403](../decisions/0403-one-manifest-versioned-points.md), step 7): a kit whose points changed since the last
 release takes its next minor, and its next major where a point's major went up or a point went. `node
 scripts/kit-versions.mjs` says what each would be released at. A major is refused until the repository's peer
@@ -72,7 +72,7 @@ the Tauri workflow rehearses the release's build (unsigned, with an updater key 
   | `MAC_CERTIFICATE_PASSWORD` | The password it was exported with |
   | `APPLE_API_KEY_P8` | An App Store Connect API key (Users and Access › Integrations › Team Keys, *Developer* access): the `.p8` file's text |
   | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | That key's id, and the issuer id shown above the list |
-  | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key installed copies take updates signed with, and its password, from `pnpm --filter @kuraa/tauri tauri signer generate -w kuraa-updater.key` (keep a copy: copies built with its public half take only updates signed with it) |
+  | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key installed copies take updates signed with, and its password, from `pnpm --filter @kuraa-writer/tauri tauri signer generate -w kuraa-updater.key` (keep a copy: copies built with its public half take only updates signed with it) |
   | `SERVER_SIGNING_KEY` | The release key that signs the server's archive, from `node scripts/server-signing-key.mjs` (keep a copy: servers built with it take only updates signed with it) |
 
   | Variable | What |

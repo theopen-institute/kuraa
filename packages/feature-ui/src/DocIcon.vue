@@ -4,9 +4,9 @@
 // file's icon as its type defines it (FileIcon). The icons are loaded the first time one is drawn, and it is drawn
 // again then.
 import { computed } from 'vue';
-import type { FileIcon as Icon } from '@kuraa/kernel';
+import type { FileIcon as Icon } from '@kuraa-writer/kernel';
 // Bundled into the published kit (vite.lib.config.ts): the kernel itself is not published.
-import { documentIcon } from '@kuraa/kernel/icons';
+import { documentIcon } from '@kuraa-writer/kernel/icons';
 import FileIcon from './FileIcon.vue';
 import { iconNamed, icons } from './icons.js';
 

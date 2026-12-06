@@ -6,9 +6,9 @@
 // can be undone; × takes it out again. The set's own columns made from its
 // history (when made, by whom) are shown, not edited.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
-import type { InspectorHere } from '@kuraa/inspector/contract';
-import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { InspectorHere } from '@kuraa-writer/inspector/contract';
+import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
 import { SET } from './routes.js';
 import type { DocumentSet, Property, Value } from './set.js';

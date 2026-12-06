@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/sync-git",
+  "name": "@kuraa-writer/sync-git",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -30,6 +30,6 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*"
+    "@kuraa-writer/feature-kit": "workspace:*"
   }
 }

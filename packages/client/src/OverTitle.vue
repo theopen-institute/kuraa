@@ -6,11 +6,11 @@
 // by chance (0419), and the icon, clicked, opens the picker for one chosen. Where the document may not be changed,
 // the icon is shown and nothing is offered.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { EDITOR_OVER_TITLE, type OverTitleDocument, type OverTitlePart } from '@kuraa/editor/contract';
+import { EDITOR_OVER_TITLE, type OverTitleDocument, type OverTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec, WorkspaceFiles } from '@kuraa/editor-kit';
-import { documentIcon, iconValue, ICON_FIELD } from '@kuraa/kernel';
-import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
+import type { HeaderSpec, WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel';
+import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import type { ActiveFeature } from './features.js';
 import FeatureMount from './FeatureMount.vue';
 import { contributedTo } from './pointsInUse.js';

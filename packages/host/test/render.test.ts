@@ -8,12 +8,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import pandocComponent, { pandocWasm, typstParts } from '@kuraa/render-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import pandocComponent, { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { writeFile, readFile } from 'node:fs/promises';
-import type { Renderer, RendererContext, RenderRequest, RenderResult } from '@kuraa/run-kit';
-import type { MadeFrom } from '@kuraa/session/model';
+import type { Renderer, RendererContext, RenderRequest, RenderResult } from '@kuraa-writer/run-kit';
+import type { MadeFrom } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
 import type { Runner } from '../src/runner.js';

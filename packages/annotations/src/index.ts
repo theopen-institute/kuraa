@@ -7,10 +7,10 @@
 //
 // The types (comments, coding) are components of their own, contributing to the base's point `annotations.kinds`
 // (./kinds): their files, routes and search properties are theirs; the files of annotations, and the room, the base's.
-import { createTextType } from '@kuraa/text-type';
-import { mergeLines } from '@kuraa/kernel';
-import { routeError } from '@kuraa/feature-kit';
-import { COMMIT_LINE, contribute, defineHost, OWN_NAME, route, SEND_BACK, type Json } from '@kuraa/feature-kit/host';
+import { createTextType } from '@kuraa-writer/text-type';
+import { mergeLines } from '@kuraa-writer/kernel';
+import { routeError } from '@kuraa-writer/feature-kit';
+import { COMMIT_LINE, contribute, defineHost, OWN_NAME, route, SEND_BACK, type Json } from '@kuraa-writer/feature-kit/host';
 import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
 import { HOST_KINDS } from './kinds.js';
 import { SHOWN } from './routes.js';

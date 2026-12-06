@@ -9,7 +9,7 @@
 // PLANS plans the folder from what their page half said to send.
 //
 //   its routes   POST upload, run, cancel (./routes.ts)
-import { defineHost, route, routeError, type WorkspaceContext } from '@kuraa/feature-kit/host';
+import { defineHost, route, routeError, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
 import { PLANS } from './contract.js';
 import { CANCEL, RUN, UPLOAD } from './routes.js';
 import { writePlan, type PlannedFolder } from './plan.js';

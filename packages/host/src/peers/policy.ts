@@ -86,8 +86,8 @@ import TinyQueue from 'tinyqueue';
 import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
-import { ownerOf } from '@kuraa/feature-kit';
-import { documentOfFiles, filesFolderOf, signedList, signedText } from '@kuraa/kernel';
+import { ownerOf } from '@kuraa-writer/feature-kit';
+import { documentOfFiles, filesFolderOf, signedList, signedText } from '@kuraa-writer/kernel';
 
 export type Role = 'admin' | 'member';
 

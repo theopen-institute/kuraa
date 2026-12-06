@@ -202,7 +202,7 @@ function addonsOf(file) {
     const pkg = JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
     if (pkg.addon === true) names.push(pkg.name);
   }
-  // And a package whose addon is asked for by its name (require.addon('@kuraa/git-native')): its package.json is not
+  // And a package whose addon is asked for by its name (require.addon('@kuraa-writer/git-native')): its package.json is not
   // among the files.
   for (const resolved of Object.values(header.resolutions)) {
     for (const [specifier, to] of Object.entries(resolved)) {

@@ -98,7 +98,7 @@ The addresses are your settings (0205), one setting each, as your workspaces are
 
 ### 4. The feature: a person's, with no part
 
-`@kuraa/sync-git` becomes a feature, **Personal backup** (`sync-git`), `"scope": "person"`, on by default:
+`@kuraa-writer/sync-git` becomes a feature, **Personal backup** (`sync-git`), `"scope": "person"`, on by default:
 
 - **Its host module is data**: the contribution above, and nothing else. No part runs.
 - **Its page part draws the backup's settings** (`shell.settings`, place `you`, opened from its row in Settings ›

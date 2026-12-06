@@ -15,7 +15,7 @@
 // one made for it (marked `remote.<name>.kuraaonline`, and taken away with it). Network calls run outside the host's
 // queue of git work, with the token the person gave Kuraa for an https address's site, or on a computer of theirs their
 // own git sign-in; only the merge runs in the queue.
-import type { BackupKind } from '@kuraa/feature-kit/host';
+import type { BackupKind } from '@kuraa-writer/feature-kit/host';
 import { BACKUP_NAME, shownUrl, type BackupChange, type StoredBackup } from './you.js';
 import { seatAddressRefused, type SyncGit } from './syncGit.js';
 

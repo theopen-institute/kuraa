@@ -1,7 +1,7 @@
 // What other panels do to the live document: put a past version in its place
 // (as an edit, so everyone sees it and it can be undone), and find a search
 // match in it. Free of Vue; the editor calls them on its ProseMirror view.
-import { fieldIn, formerFieldName, writingFields, type DocumentType } from '@kuraa/kernel';
+import { fieldIn, formerFieldName, writingFields, type DocumentType } from '@kuraa-writer/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection, type Transaction, type EditorState } from 'prosemirror-state';
 

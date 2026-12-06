@@ -1,7 +1,7 @@
 // A past version restored keeps what components say it keeps as the document has it now (0182: its id, which
 // links name it by), and is otherwise the version as it was.
 import { describe, expect, it } from 'vitest';
-import { pandocMarkdown as md } from '@kuraa/format-pandoc';
+import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { keepingFields } from '../src/docActions.js';
 
 const NOW = '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\nRain, then sun.\n';

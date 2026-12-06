@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_FONTS, fontNames, isWoff2 } from '@kuraa/feature-kit/theme';
+import { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_FONTS, fontNames, isWoff2 } from '@kuraa-writer/feature-kit/theme';
 
 const DIR = join(import.meta.dirname, '../src/fonts');
 const css = readFileSync(join(DIR, 'faces.css'), 'utf8');

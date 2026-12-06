@@ -33,7 +33,7 @@ export { HOST_SHARED };
 
 /**
  * The shared modules left out of a host's bundle, each by its exact name: an esbuild plugin, in place of `external`,
- * which leaves out every path under a name too (`@kuraa/feature-kit/theme` with `@kuraa/feature-kit`), a module
+ * which leaves out every path under a name too (`@kuraa-writer/feature-kit/theme` with `@kuraa-writer/feature-kit`), a module
  * shared-hook.mjs does not give, so the host could not start ("Cannot find package"). A module of a shared package
  * that is not itself shared is bundled, as any other.
  */
@@ -52,14 +52,14 @@ export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '
 const RUN_KINDS = ['code', 'syncs', 'references', 'devices', 'voices', 'formats'];
 
 /** The source files that are themselves shared modules: imported from within their package, still the shared one. */
-const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa/')).map((n) => [sourceOf(n), n]));
+const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa-writer/')).map((n) => [sourceOf(n), n]));
 
 /**
  * What a shared module re-exports of another (its source's `export * from`), said again at its top: esbuild keeps a
  * re-export of a module it leaves out only there (deeper, it puts the names in an object at run time, out of reach of
  * an `import { … }`).
  */
-const REEXPORTS = { '@kuraa/feature-kit/host': ['@kuraa/feature-kit'], '@kuraa/run-kit': RUN_KINDS.map((m) => `@kuraa/run-kit/${m}`) };
+const REEXPORTS = { '@kuraa-writer/feature-kit/host': ['@kuraa-writer/feature-kit'], '@kuraa-writer/run-kit': RUN_KINDS.map((m) => `@kuraa-writer/run-kit/${m}`) };
 
 /** Each shared module built as its own file in `<dir>/shared/`, every other shared one left out of it. */
 export async function buildHostShared(dir) {

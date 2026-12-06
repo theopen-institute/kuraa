@@ -11,9 +11,9 @@
 // is known before any text is made. Texts are converted by the host's pandoc
 // a batch of pages at a time, each page apart where a batch cannot be.
 import { stringify } from 'yaml';
-import { fieldNames, KURAA_FIELD_PREFIX, kuraaField, slugify } from '@kuraa/kernel';
-import { ID_FIELD, docHref, newDocumentId } from '@kuraa/links/contract';
-import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa/import/contract';
+import { fieldNames, KURAA_FIELD_PREFIX, kuraaField, slugify } from '@kuraa-writer/kernel';
+import { ID_FIELD, docHref, newDocumentId } from '@kuraa-writer/links/contract';
+import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, isPage, notionId, stripId, withoutExportRoot } from './export.js';
 import { pageBody, readPage, withTokens, type PageInfo, type Property, type Target, type Value } from './page.js';
 import { S } from './strings.js';

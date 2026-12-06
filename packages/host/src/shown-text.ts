@@ -13,7 +13,7 @@ import { mkdir, open, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { join } from 'node:path';
-import type { ShownText, ShownType } from '@kuraa/kernel';
+import type { ShownText, ShownType } from '@kuraa-writer/kernel';
 
 /** Files larger than this are not read. */
 export const MAX_BYTES = 64 * 1024 * 1024;

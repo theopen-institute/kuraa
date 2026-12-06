@@ -9,7 +9,7 @@
 //   pick    files by the page's file picker, which each shows as its system's; a folder's files where the browser
 //           chooses folders. A folder by its path: the desktop app's dialog only
 import { inject, type InjectionKey } from 'vue';
-import { bytesOf, NO_PLATFORM, type DeviceFacts, type DeviceService, type FileBytes, type HapticsService, type NotifyService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
+import { bytesOf, NO_PLATFORM, type DeviceFacts, type DeviceService, type FileBytes, type HapticsService, type NotifyService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa-writer/feature-kit/platform';
 
 /** A file's bytes as a Blob, of its type. */
 async function blobOf(f: PlatformFile): Promise<Blob> {

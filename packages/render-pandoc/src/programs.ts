@@ -7,7 +7,7 @@
 // Either way pandoc sees the same two folders and Typst the same files, and a render or an import is written once.
 import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import type { JobFiles, ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa/run-kit';
+import type { JobFiles, ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { jobPath } from './jobs.js';
 import { runTypst, typstMessages } from './typst.js';
 import { runPandoc, type PandocRun } from './wasi.js';

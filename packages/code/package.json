@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/code",
+  "name": "@kuraa-writer/code",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -32,8 +32,8 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45"
   }
 }

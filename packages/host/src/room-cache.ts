@@ -3,8 +3,8 @@
 import { hashing } from './crypto.js';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { DocumentType } from '@kuraa/kernel';
-import { decodeDoc } from '@kuraa/session/server';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import { decodeDoc } from '@kuraa-writer/session/server';
 import { writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { RoomRecord } from './room-records.js';

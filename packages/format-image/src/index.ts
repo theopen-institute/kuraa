@@ -3,7 +3,7 @@
 // look in the file list; the host and the client both load it. What it does in
 // the client, the picture drawn with its size and a zoom, is its view module
 // (./view), which the host never loads.
-import type { FileIcon, ShownType } from '@kuraa/kernel';
+import type { FileIcon, ShownType } from '@kuraa-writer/kernel';
 
 /**
  * The kinds it shows, by extension: those every engine the app runs in draws (the desktop app's WebKit too). An SVG

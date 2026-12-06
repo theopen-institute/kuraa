@@ -8,7 +8,7 @@
 // animation); a smaller size is drawn again in a canvas from the decoded
 // picture, turned the right way up, in the same format, and so carries nothing
 // but its pixels (in sRGB: a canvas keeps no colour profile).
-import { cleanImage, IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type ImageDetail, type ImageType } from '@kuraa/kernel';
+import { cleanImage, IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type ImageDetail, type ImageType } from '@kuraa-writer/kernel';
 
 /** The longest sides offered, largest first: enough for a screen, a page, a column. */
 export const SMALLER_SIDES = [2560, 1600, 1024] as const;

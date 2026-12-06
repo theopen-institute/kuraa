@@ -3,7 +3,7 @@
 // and timing as the service gives them. Everything else is the same for every service and done once (cloud.ts):
 // the person's key, splitting a passage to what the service takes at once, retries, errors said in words, audio
 // decoded and joined, and the timing turned into a mark at every word of the passage (timing.ts).
-import type { VoiceInfo } from '@kuraa/run-kit';
+import type { VoiceInfo } from '@kuraa-writer/run-kit';
 import type { Audio } from './audio.js';
 import type { Http } from './http.js';
 import type { Timing } from './timing.js';

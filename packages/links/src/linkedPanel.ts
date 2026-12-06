@@ -1,7 +1,7 @@
 // Linked from (0182): beside the open document, the documents that link to it, each opened by a click; asked of the
 // host again as another document is opened, when the workspace's texts change (a commit, a merge), and as it is shown
 // again. A surface of the shell's beside the document (0417 §2), given the open document by its frame.
-import { openIn, type PageContext, type Surface } from '@kuraa/feature-kit/client';
+import { openIn, type PageContext, type Surface } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 import { LINKING_DOCUMENTS } from './routes.js';
 

@@ -25,10 +25,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { standardFeatures, standardManifests } from '@kuraa/features';
-import { standardLanguages } from '@kuraa/language-en';
-import { standardRunComponents } from '@kuraa/run-components';
-import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched, type YouSource } from '@kuraa/host';
+import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardLanguages } from '@kuraa-writer/language-en';
+import { standardRunComponents } from '@kuraa-writer/run-components';
+import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched, type YouSource } from '@kuraa-writer/host';
 
 /**
  * How a seat is its person's: their identity elsewhere vouched for its key (their computer: `vouched`; their browser,

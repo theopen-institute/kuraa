@@ -31,8 +31,8 @@
 // or several: `export default defineRunComponent({ name, engines, environments })`. Its
 // package's manifest requires each kind it brings at the version it was written for
 // (`kuraa.run.devices`, …, 0326, 0403), and the host refuses one it does not serve. What runs on Node alone (finding
-// a program, the workspace's files) is `@kuraa/run-kit/node`'s. Each kind is a module of its own too
-// (`@kuraa/run-kit/devices` and so on: 0326); this entry gives them all.
+// a program, the workspace's files) is `@kuraa-writer/run-kit/node`'s. Each kind is a module of its own too
+// (`@kuraa-writer/run-kit/devices` and so on: 0326); this entry gives them all.
 export * from './base.js';
 export * from './code.js';
 export * from './references.js';

@@ -9,10 +9,10 @@
 // as the importing person's comments on it (0082: their own file of annotations
 // beside it). The plan's types are the contract's, for other components' sources.
 import { stringify } from 'yaml';
-import { filesFolderOf, folderName, pathForTitle, slugify } from '@kuraa/kernel';
-import { emptyCompile, writeCompile } from '@kuraa/compile/contract';
-import type { NewFile } from '@kuraa/feature-kit/host';
-import { EXTENSION, SUFFIX, writePage, type Item } from '@kuraa/annotations/contract';
+import { filesFolderOf, folderName, pathForTitle, slugify } from '@kuraa-writer/kernel';
+import { emptyCompile, writeCompile } from '@kuraa-writer/compile/contract';
+import type { NewFile } from '@kuraa-writer/feature-kit/host';
+import { EXTENSION, SUFFIX, writePage, type Item } from '@kuraa-writer/annotations/contract';
 import type { Details, ImportedComment, PlannedDocument, PlannedFolder } from './contract.js';
 
 export type { Details, ImportedComment, Planned, PlannedDocument, PlannedFile, PlannedFolder } from './contract.js';

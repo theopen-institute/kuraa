@@ -3,7 +3,7 @@
 // its id, told again while open, one at a time; keys others have refused, and said for Settings.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Contribution, type FeaturePoints, type FeatureStatus, type Json, type Surface, type SurfaceFrame } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Contribution, type FeaturePoints, type FeatureStatus, type Json, type Surface, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
 import { useFeatureHost } from '../src/featureHost.js';
 import { readSurfaces, surfaceCommand } from '../src/surfaces.js';
 import { commandsOf } from '../src/commands.js';

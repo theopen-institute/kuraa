@@ -14,11 +14,11 @@
 // markLengthsFeature, below, is a second example: a component that builds on
 // this one, contributing a note to each mark (its length), and nothing else.
 import { z } from 'zod';
-import { COMMIT_LINE, contribute, defineHost, route, type Json } from '@kuraa/feature-kit/host';
-import { createTextType } from '@kuraa/text-type';
+import { COMMIT_LINE, contribute, defineHost, route, type Json } from '@kuraa-writer/feature-kit/host';
+import { createTextType } from '@kuraa-writer/text-type';
 import { MARK_NOTES } from './contract.js';
 import { ALL, CLEAR } from './routes.js';
-import { OWN_NAME } from '@kuraa/feature-kit/host';
+import { OWN_NAME } from '@kuraa-writer/feature-kit/host';
 import { EXTENSION, SUFFIX, describeMarks, findQuote, mergeMarks, readMarks, writeMarks, type Mark } from './marks.js';
 
 export { EXTENSION, SUFFIX, readMarks, writeMarks, mergeMarks, findQuote, type Mark } from './marks.js';

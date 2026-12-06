@@ -10,7 +10,7 @@
 //
 // A binary message: the length of its head (4 bytes, little-endian), its head (JSON, its files' paths and lengths as
 // `files`), then the files' bytes one after another.
-import type { JobFiles } from '@kuraa/run-kit';
+import type { JobFiles } from '@kuraa-writer/run-kit';
 
 export const RENDER_PAGE_PATH = '/hub/render-page';
 /** Where the hub serves the programs the page runs (0300): render-pandoc's page-tools.ts says what each is. */

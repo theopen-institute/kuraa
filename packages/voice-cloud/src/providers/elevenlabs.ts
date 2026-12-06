@@ -1,7 +1,7 @@
 // ElevenLabs (0254, step 4): a time for every character of the text sent, over the text as sent, in the same answer
 // as the audio (`/with-timestamps`), so every word is marked where it is. Multilingual v2, its most stable model for
 // long reading; the text around each chunk sent with it (previous_text, next_text), so its tone carries on.
-import type { VoiceInfo } from '@kuraa/run-kit';
+import type { VoiceInfo } from '@kuraa-writer/run-kit';
 import { fromBase64 } from '../audio.js';
 import { VoiceServiceError, type Http } from '../http.js';
 import { defineProvider } from '../provider.js';

@@ -3,7 +3,7 @@
 // The app's page cannot forget its own rooms' cache while its rooms hold it open, so signing out
 // notes whose storage to forget, for this tab, and the sign-in page it goes to forgets it there,
 // with nothing open.
-import { forgetBrowserStorage } from '@kuraa/feature-kit/storage';
+import { forgetBrowserStorage } from '@kuraa-writer/feature-kit/storage';
 
 const FORGET_KEY = 'kuraa:forget';
 

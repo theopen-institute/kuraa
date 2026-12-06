@@ -5,7 +5,7 @@ import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { documentIcon, documentOfFiles, filesFolderOf, iconValue, ICON_FIELD, shownTypeFor, type DocumentType } from '@kuraa/kernel';
+import { documentIcon, documentOfFiles, filesFolderOf, iconValue, ICON_FIELD, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { present, TREE_READ_MOST } from './files.js';
 import type { Host } from './host.js';
 import { conflictsIn } from './merging.js';

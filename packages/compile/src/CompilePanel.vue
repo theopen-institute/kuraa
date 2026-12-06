@@ -10,15 +10,15 @@
 // a separator, a Word template, a cover; whether a folder's documents' titles
 // are headings) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
-import type { Json } from '@kuraa/feature-kit';
-import type { PageContext, RenderInfo, RenderState, SurfaceFrame } from '@kuraa/feature-kit/client';
+import type { Json } from '@kuraa-writer/feature-kit';
+import type { PageContext, RenderInfo, RenderState, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
 import type { BookContent, CompileRequest } from './compiling.js';
 import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
 import { CONTENTS, FILES, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';
 import { known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
-import type { DeviceView } from '@kuraa/devices/contract';
-import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
+import type { DeviceView } from '@kuraa-writer/devices/contract';
+import { DEVICE_SERVICE, type DeviceService } from '@kuraa-writer/devices/contract';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { libgit } from '@kuraa/git-native';
+import { libgit } from '@kuraa-writer/git-native';
 import { giveWorkspaceId, withBackups } from './backupStore.js';
 import { startHost } from '../src/index.js';
 import { GitProgram } from '../src/gitProgram.js';

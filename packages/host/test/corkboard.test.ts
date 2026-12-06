@@ -3,12 +3,12 @@
 // folders' documents and words, all through them), and a document's header
 // fields set through the core, committed, credited to whoever asked.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { corkboardFeature } from '@kuraa/corkboard';
+import { corkboardFeature } from '@kuraa-writer/corkboard';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };

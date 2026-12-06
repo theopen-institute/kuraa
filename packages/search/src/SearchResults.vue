@@ -12,7 +12,7 @@
 // after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, first,
 // each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name.
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
-import { openIn, type PageContext, type SearchField } from '@kuraa/feature-kit/client';
+import { openIn, type PageContext, type SearchField } from '@kuraa-writer/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import type { PropertyList } from './properties.js';
 import { narrowBy, suggest, type Suggestion } from './suggest.js';

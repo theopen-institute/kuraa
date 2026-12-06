@@ -3,7 +3,7 @@
 // repository for merging), each by a number the host's side knows it by; it answers each call made of one, in the
 // order the calls come. Under Node a worker_threads worker; under Bare, bare-worker (the same names, mapped).
 import { parentPort, workerData } from 'node:worker_threads';
-import { libgit, libgitError } from '@kuraa/git-native';
+import { libgit, libgitError } from '@kuraa-writer/git-native';
 import { LibgitRepository } from './repositoryLibgit.js';
 import { GitProgram } from './gitProgram.js';
 import { NotHere, type Quarantine, type Repository } from './repository.js';

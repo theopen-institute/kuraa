@@ -6,8 +6,8 @@
 // menu at the upper left, with none) call these. Where something is made or
 // moved, those showing files are told where (`reveal`), to open its folder.
 import { computed, ref, shallowRef, watch } from 'vue';
-import type { TypeRegistry } from '@kuraa/kernel';
-import type { FeatureMenuItem } from '@kuraa/feature-kit/client';
+import type { TypeRegistry } from '@kuraa-writer/kernel';
+import type { FeatureMenuItem } from '@kuraa-writer/feature-kit/client';
 import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
 import { askConfirm, askText } from './ask.js';

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineRunComponent, type Renderer } from '@kuraa/run-kit';
+import { defineRunComponent, type Renderer } from '@kuraa-writer/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { formatsOf } from '../src/renders.js';
 

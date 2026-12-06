@@ -10,8 +10,8 @@
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { browserStorage, type Json } from '@kuraa/feature-kit/client';
-import type { EditorParts, ShownParts } from '@kuraa/editor/contract';
+import { browserStorage, type Json } from '@kuraa-writer/feature-kit/client';
+import type { EditorParts, ShownParts } from '@kuraa-writer/editor/contract';
 import { SUFFIX, aboutOf, findPassage, isPoint, kindOf, readPage, type About } from '../format.js';
 import { KINDS, type AnnotatedDocument, type AnnotatedFile, type KindEditor, type RoomAnnotation, type Shown, type Store, type TopPart, type Whose } from '../kinds.js';
 import { el } from '../kit/dom.js';

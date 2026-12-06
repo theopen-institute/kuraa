@@ -1,7 +1,7 @@
 // What the fakes share (0417 §12): who the test is, what a manifest may say, the device's budget, and the clock and
 // queues a host part's rounds run on, driven by the test rather than by time.
-import { issuesSaid, roundDue, SPEND, type Budget, type FeatureSettings, type Person, type StandardSchemaV1 } from '@kuraa/feature-kit';
-import type { Round, RoundOptions, Serial } from '@kuraa/feature-kit/host';
+import { issuesSaid, roundDue, SPEND, type Budget, type FeatureSettings, type Person, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import type { Round, RoundOptions, Serial } from '@kuraa-writer/feature-kit/host';
 
 /** Who a fake's person is, as the app knows them. */
 export const FAKE_PERSON: Person = Object.freeze({ name: 'Test', email: 'test@example.org', color: '#2f6f5e' });

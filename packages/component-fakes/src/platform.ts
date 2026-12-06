@@ -1,8 +1,8 @@
 // The device's services, faked (0417 §12, 0369): each of the platform contract's services, every call to it recorded,
 // answering as a device that does nothing would (nothing chosen, nothing found, a key store kept in memory); any one
 // given by the test in its place, and any one left out, to try "this device lacks it".
-import { POINTS, serves, type PointVersion } from '@kuraa/feature-kit';
-import type { Platform, PlatformServiceName, PlatformServices } from '@kuraa/feature-kit/client';
+import { POINTS, serves, type PointVersion } from '@kuraa-writer/feature-kit';
+import type { Platform, PlatformServiceName, PlatformServices } from '@kuraa-writer/feature-kit/client';
 
 /** A fake platform, and what the test reads of it. */
 export interface FakePlatform extends Platform {

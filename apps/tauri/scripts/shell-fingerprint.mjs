@@ -73,7 +73,7 @@ const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
 /** Every file under a folder (a link as what it says, not followed), as [path from root, absolute path]. */
 function walk(dir, root) {
-  if (!existsSync(dir)) throw new Error(`${posix(relative(root, dir))} is not there: stage the app first (pnpm --filter @kuraa/tauri gather)`);
+  if (!existsSync(dir)) throw new Error(`${posix(relative(root, dir))} is not there: stage the app first (pnpm --filter @kuraa-writer/tauri gather)`);
   const out = [];
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -101,7 +101,7 @@ export function shellFiles(target = hereTarget(), root = ROOT) {
   if (!existsSync(node)) throw new Error(`No Node for ${target}: node apps/tauri/scripts/fetch-node.mjs ${target}`);
   const staged = join(app, 'src-tauri/staged');
   // What every shell carries, there before anything is hashed: a fingerprint without it would be another shell's.
-  if (!existsSync(join(staged, 'host'))) throw new Error('apps/tauri/src-tauri/staged/host is not there: stage the app first (pnpm --filter @kuraa/tauri gather)');
+  if (!existsSync(join(staged, 'host'))) throw new Error('apps/tauri/src-tauri/staged/host is not there: stage the app first (pnpm --filter @kuraa-writer/tauri gather)');
   const files = [
     ...sources,
     ...walk(join(app, 'build'), root).filter(([path]) => !NOT_THE_SHELL.includes(path)),

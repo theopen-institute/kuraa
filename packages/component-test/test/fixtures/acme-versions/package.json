@@ -23,6 +23,6 @@
     "may": ["notify"]
   },
   "peerDependencies": {
-    "@kuraa/feature-kit": "^5.0.0"
+    "@kuraa-writer/feature-kit": "^5.0.0"
   }
 }

@@ -36,7 +36,7 @@
 //   KURAA_IOS_BUILD    the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
 //                      (a shallow clone's is refused: it counts the commits it has)
 //   KURAA_IOS_GRANTED  what Apple has granted the app on request, beyond GRANTED below, to try before it is written
-//                      there: multicast (0324)
+//                      there (0324; multicast, granted 2026-12-06, is written there)
 //   KURAA_WAKE_RELAY   the wake relay this build's phones register with (0400): https://… of a server run with the
 //                      team's push key (kuraa-host server --push-key …). With it, the app asks for push (the
 //                      aps-environment entitlement: Push Notifications on for the app's identifier, and the App Store
@@ -94,7 +94,7 @@ const profile = mode === 'archive' ? env.KURAA_IOS_PROFILE : undefined;
  * (Not the device's name, com.apple.developer.device-information.user-assigned-device-name: its person names it in
  * the app as Kuraa first starts, 0332.)
  */
-const GRANTED = { multicast: false };
+const GRANTED = { multicast: true };
 /** The wake relay this build registers with (0400): none, and no push asked for. */
 const wakeRelay = (env.KURAA_WAKE_RELAY ?? '').trim();
 if (wakeRelay && !/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(wakeRelay)) throw new Error(`KURAA_WAKE_RELAY: ${wakeRelay} is not an https address`);
@@ -128,7 +128,7 @@ for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
 say('the host for iOS');
 run(execPath, [join(ROOT, 'packages/host-bare/build.mjs'), '--ios']);
 say('the page');
-run('pnpm', ['--filter', '@kuraa/web', 'build'], { cwd: ROOT });
+run('pnpm', ['--filter', '@kuraa-writer/web', 'build'], { cwd: ROOT });
 
 say('the app’s resources');
 rmSync(RES, { recursive: true, force: true });

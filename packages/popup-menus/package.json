@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/popup-menus",
+  "name": "@kuraa-writer/popup-menus",
   "version": "0.1.0",
   "description": "The page's menus drawn by the system, as its other apps' are, where the device offers it (0369, step 4).",
   "private": true,
@@ -24,6 +24,6 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*"
+    "@kuraa-writer/feature-kit": "workspace:*"
   }
 }

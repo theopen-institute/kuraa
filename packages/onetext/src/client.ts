@@ -3,7 +3,7 @@
 // Offered for files and folders chosen together in the file tree too (0150). Its seams, between one document and the
 // next, take what other components offer to do there (`onetext.seams`, 0192).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_TABS } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
 import OneTextView from './OneTextView.vue';
 import { S } from './strings.js';
 

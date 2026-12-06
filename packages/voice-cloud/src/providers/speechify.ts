@@ -1,7 +1,7 @@
 // Speechify (0254, step 4): each word said as offsets into the text sent (with its markup taken away), in the same
 // answer as the audio (`/v1/audio/speech`). Simba 3.5, its best model. The text is sent as SSML, escaped, so that
 // nothing in it is read as markup; its offsets are then into the text as written.
-import type { VoiceInfo } from '@kuraa/run-kit';
+import type { VoiceInfo } from '@kuraa-writer/run-kit';
 import { fromBase64 } from '../audio.js';
 import type { Http } from '../http.js';
 import { defineProvider } from '../provider.js';

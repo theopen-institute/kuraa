@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pdfTextOf, type PdfTextItem } from '../src/pdfText.js';
-import { pageOf } from '@kuraa/kernel';
+import { pageOf } from '@kuraa-writer/kernel';
 import { pdfFile } from '../src/index.js';
 import { pagesPdf, tinyPdf } from '../../../tests/e2e/pdfs.js';
 

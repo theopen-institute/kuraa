@@ -2,7 +2,7 @@
 // here as tiles, typed in and clicked, through the office format's service (ctx.request). Browser only; the host
 // never loads this.
 import { createApp, h } from 'vue';
-import type { FormatView } from '@kuraa/editor-kit';
+import type { FormatView } from '@kuraa-writer/editor-kit';
 import OfficeDocument from './OfficeDocument.vue';
 
 export const officeView: FormatView = {

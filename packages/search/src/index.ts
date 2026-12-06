@@ -11,8 +11,8 @@
 //                POST searches { save: { name, query } } | { remove: name }   one saved, or taken away
 //                each defined once in ./routes.ts, for the host part and its pages
 //   it writes    .kuraa-searches.yml, the workspace's saved searches (0220)
-import { routeError } from '@kuraa/feature-kit';
-import { defineHost, route } from '@kuraa/feature-kit/host';
+import { routeError } from '@kuraa-writer/feature-kit';
+import { defineHost, route } from '@kuraa-writer/feature-kit/host';
 import { badQuery, searchExact } from './search.js';
 import { KEPT, KEPT_FORMAT, WorkspaceIndex } from './workspace.js';
 import { savedSearch, withoutSaved, withSaved, type SavedSearch } from './saved.js';

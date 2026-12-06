@@ -5,7 +5,7 @@
 // anyone's runs with them, so they are downloadable whether or not code runs
 // here. Kept once per computer: one download (or removal) of each at a time, for
 // every host in this process, whoever asks for one under way joining it.
-import type { RendererDownload } from '@kuraa/run-kit';
+import type { RendererDownload } from '@kuraa-writer/run-kit';
 import type { ToolInfo, ToolResult } from './tools.js';
 
 interface Busy {

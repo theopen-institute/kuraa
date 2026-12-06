@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FeatureMenuItem, ShellCommand, ShellSearch, Surface } from '@kuraa/feature-kit/client';
-import type { SidebarView } from '@kuraa/sidebar/contract';
+import type { FeatureMenuItem, NavigationView, ShellCommand, ShellSearch, Surface } from '@kuraa-writer/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, menuItem, normalKeys, takenKeys, type CommandSources } from '../src/commands.js';
 
 /** A feature's commands (`shell.menus`) and surfaces, as the shell reads them from its points (0417 §1, §2). */
@@ -42,11 +41,11 @@ describe('features’ commands (0091)', () => {
     expect(commandHelp(list)).toEqual([{ group: 'Finding your way', does: 'Search every file', keys: ['Mod-Shift-f'] }]);
   });
 
-  it('include one for each navigation view (its contributions to sidebar.views), whose keys show it (0176), listed on the sheet where it has keys', () => {
+  it('include one for each navigation view (its contributions to shell.views), whose keys show it (0176), listed on the sheet where it has keys', () => {
     const views = [
       { id: 'files', label: 'Files', keys: 'Mod-Shift-e', help: 'Show the files', mount },
       { id: 'plain', label: 'Plain', mount },
-    ] as SidebarView[];
+    ] as NavigationView[];
     // A command of its own may not pass for a view's.
     const list = commandsOf({ id: 'tree' }, 'Files', sources([{ id: 'view:files', label: 'Not a view' }], { views }));
     expect(list.map((c) => [c.id, c.keys ?? null, c.view ?? null, c.help])).toEqual([

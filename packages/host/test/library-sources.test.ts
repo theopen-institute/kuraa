@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bibliographyEntries, keyOfName, libraryFeature, readSources, writeSources, SOURCES } from '@kuraa/library';
+import { bibliographyEntries, keyOfName, libraryFeature, readSources, writeSources, SOURCES } from '@kuraa-writer/library';
 import { startHost, type RunningHost } from '../src/index.js';
-import { standardManifests } from '@kuraa/features';
-import { ASKED_BY } from '@kuraa/feature-kit';
+import { standardManifests } from '@kuraa-writer/features';
+import { ASKED_BY } from '@kuraa-writer/feature-kit';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org' };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

@@ -9,11 +9,11 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { FeatureSettings, Method } from '@kuraa/feature-kit';
-import type { HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
+import type { FeatureSettings, Method } from '@kuraa-writer/feature-kit';
+import type { HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
-import { shownTypeFor } from '@kuraa/kernel';
-import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa/run-kit';
+import { shownTypeFor } from '@kuraa-writer/kernel';
+import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa-writer/run-kit';
 import type { Host } from './host.js';
 import { personDevicesService } from './devices-service.js';
 import { personReferencesService } from './references-service.js';

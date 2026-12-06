@@ -1,8 +1,8 @@
 // The core's `runs` service (0318, run-kit's RunsService): this device's runs, for the component that shares them
 // with the workspace's other devices (the code component), and what it shares shown with them (runsOf, pendingOf,
 // clearRuns). Features open before the runner is made: what they ask to be told waits here for it.
-import type { RunRecord, RunsService, SharedRuns } from '@kuraa/run-kit';
-import type { RoomMessage } from '@kuraa/session/server';
+import type { RunRecord, RunsService, SharedRuns } from '@kuraa-writer/run-kit';
+import type { RoomMessage } from '@kuraa-writer/session/server';
 import type { Runner } from './runner.js';
 
 export interface HostRunsDeps {

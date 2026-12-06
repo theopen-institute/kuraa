@@ -6,8 +6,8 @@
 // or chosen is a Notion export (./client, SOURCES); this, its host half, plans
 // the folder from what is sent (PLANS), which Import writes and adds at once.
 // Nothing without Import.
-import { contribute, defineHost } from '@kuraa/feature-kit/host';
-import { PLANS } from '@kuraa/import/contract';
+import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { PLANS } from '@kuraa-writer/import/contract';
 import { exportKind } from './export.js';
 import { planNotion } from './plan.js';
 import { planMarkdownExport } from './plan-md.js';

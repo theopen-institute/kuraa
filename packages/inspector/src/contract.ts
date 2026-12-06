@@ -1,11 +1,11 @@
 // The inspector's contract (docs/decisions/0210-the-inspector.md; 0146): what
-// other components may use of @kuraa/inspector. Its point, `inspector.sections`,
+// other components may use of @kuraa-writer/inspector. Its point, `inspector.sections`,
 // which a component contributes a section of the inspector to (its synopsis
 // and details, its words, its bookmarks); and where notes are kept. Types,
 // a token and pure functions: no framework and no state.
-import { extensionPoint } from '@kuraa/feature-kit';
-import type { DocumentHeader, SurfaceDocument } from '@kuraa/feature-kit/client';
-import { filesFolderOf } from '@kuraa/kernel';
+import { extensionPoint } from '@kuraa-writer/feature-kit';
+import type { DocumentHeader, SurfaceDocument } from '@kuraa-writer/feature-kit/client';
+import { filesFolderOf } from '@kuraa-writer/kernel';
 
 /**
  * What a section is given of where it is drawn. A document's section is drawn

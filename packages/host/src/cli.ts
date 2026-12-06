@@ -27,13 +27,13 @@
 //                 [--no-serve-dht]             never serve the public DHT (a public address does, by default)
 //                 (see peers/cli.ts for invite, join, devices, backup, fork)
 //   saving:       [--flush-ms N] [--commit-ms N]
-//   updating:     [--auto-update]   a release (@kuraa/server, release.ts) updates itself and restarts (0052);
+//   updating:     [--auto-update]   a release (@kuraa-writer/server, release.ts) updates itself and restarts (0052);
 //                                   whatever protocol it speaks (0284); --auto-update-all, once
 //                                   for a protocol change at once, is the same now
 //
 // Flags only, because they choose what code runs with your rights (0046, 0047):
 //   --component <path or package>...   more components, of any kind: a package with a manifest (0196, 0403);
-//                                      @kuraa/run-components always loads
+//                                      @kuraa-writer/run-components always loads
 //   --without-components               none from elsewhere: neither those named nor the Components folder's (0196)
 //   --component-dev <folder>...        a component you are making: loaded again, every workspace opened again with it,
 //                                      as its build changes (with its build's --watch); one that fails is listed
@@ -49,9 +49,9 @@
 //   --render-for nobody|own|members    whom it renders for without running code (0368; default own: its person's devices)
 
 import { parseArgs } from 'node:util';
-import { standardRunComponents } from '@kuraa/run-components';
-import { standardFeatures, standardManifests } from '@kuraa/features';
-import { standardLanguages } from '@kuraa/language-en';
+import { standardRunComponents } from '@kuraa-writer/run-components';
+import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
 import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';

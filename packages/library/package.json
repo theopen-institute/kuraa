@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/library",
+  "name": "@kuraa-writer/library",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -21,7 +21,8 @@
       "shell.settings": "1.0",
       "shell.surfaces": "1.0",
       "shell.tabs": "1.0",
-      "shell.menus": "1.0"
+      "shell.menus": "1.0",
+      "shell.views": "1.0"
     },
     "uses": {
       "kuraa.outside-links": "1.0",
@@ -30,7 +31,6 @@
       "platform.save": "1.0",
       "kuraa.references": "1.0",
       "kuraa.linked-documents": "1.0",
-      "sidebar.views": "1.0",
       "shown.places": "1.0",
       "editor.embed": "1.0",
       "shown.view": "1.0"
@@ -47,14 +47,13 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/devices": "workspace:*",
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
-    "@kuraa/sidebar": "workspace:*",
+    "@kuraa-writer/devices": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   }

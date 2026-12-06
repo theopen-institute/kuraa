@@ -2,7 +2,7 @@
 // the open document's headings, over its top left, to go to one. A feature with
 // a client half only; this, its host half, says what it is and that it is on
 // by default.
-import { defineHost } from '@kuraa/feature-kit/host';
+import { defineHost } from '@kuraa-writer/feature-kit/host';
 
 export const outlineFeature = defineHost({
   id: 'outline',

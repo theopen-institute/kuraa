@@ -1,11 +1,11 @@
 // Fetches what documents are rendered with outside Podman (decisions 0107,
 // 0113): pandoc's WebAssembly build, and the fonts Typst comes with (its own
 // program, a WebAssembly build of Typst, is the npm dependency
-// @myriaddreamin/typst-ts-web-compiler of @kuraa/render-pandoc, pinned by the
+// @myriaddreamin/typst-ts-web-compiler of @kuraa-writer/render-pandoc, pinned by the
 // lockfile). Each download is checked against its checksum below. They are kept
 // once per computer, in a cache folder every checkout shares
 // (KURAA_RENDER_TOOLS, else the user's cache folder: kuraa/render-tools), where
-// @kuraa/render-pandoc finds them in development. `--into <dir>` also puts all
+// @kuraa-writer/render-pandoc finds them in development. `--into <dir>` also puts all
 // of it where a package is made from: <dir>/pandoc/, <dir>/typst/ (typst.ts's
 // module and its glue) and <dir>/typst-fonts/.
 //
@@ -28,7 +28,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { argv, env, exit, pid, platform, stderr, stdout } from 'node:process';
 
-// What is fetched, and its checksums: @kuraa/render-pandoc's sources.json, which the app fetches from too
+// What is fetched, and its checksums: @kuraa-writer/render-pandoc's sources.json, which the app fetches from too
 // when it is first needed (0135).
 const SOURCES = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'packages', 'render-pandoc', 'src', 'sources.json'), 'utf8'));
 export const PANDOC = SOURCES.pandoc;
@@ -36,7 +36,7 @@ export const PANDOC = SOURCES.pandoc;
 export const FONTS_TAG = SOURCES.fonts.tag;
 const FONTS = SOURCES.fonts.files;
 
-/** The folder kept once per computer (as @kuraa/render-pandoc's where.ts has it). */
+/** The folder kept once per computer (as @kuraa-writer/render-pandoc's where.ts has it). */
 export function cacheDir() {
   if (env.KURAA_RENDER_TOOLS) return resolve(env.KURAA_RENDER_TOOLS);
   const base = platform === 'darwin' ? join(homedir(), 'Library', 'Caches')

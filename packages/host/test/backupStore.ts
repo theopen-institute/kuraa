@@ -2,8 +2,8 @@
 // the feature that describes the git kind, with its manifest.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import syncGit from '@kuraa/sync-git';
-import syncGitPackage from '@kuraa/sync-git/package.json' with { type: 'json' };
+import syncGit from '@kuraa-writer/sync-git';
+import syncGitPackage from '@kuraa-writer/sync-git/package.json' with { type: 'json' };
 import type { BackupStore } from '../src/backups.js';
 import { changeBackups, readBackups } from '../src/you.js';
 

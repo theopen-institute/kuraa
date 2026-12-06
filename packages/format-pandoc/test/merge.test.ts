@@ -1,6 +1,6 @@
 // Merging documents by blocks and words; conflicts kept as conflict blocks.
 import { describe, expect, it } from 'vitest';
-import { diff3, hunksBy, matchesBy, mergeLines, type MergeSide } from '@kuraa/kernel';
+import { diff3, hunksBy, matchesBy, mergeLines, type MergeSide } from '@kuraa-writer/kernel';
 import { countConflicts, pandocMarkdown } from '../src/index.js';
 
 const sides: [MergeSide, MergeSide] = [{ by: 'Ada', commit: '3f2c1e0aaaa' }, { by: 'Bo', commit: '9a41d7bbbbb' }];

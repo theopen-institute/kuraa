@@ -2,7 +2,7 @@
 // than a moment; other devices that are all off are not, unless a server, always on, is among them.
 import { describe, expect, it } from 'vitest';
 import type { PeersInfo, SyncTargetInfo } from '../src/api.js';
-import type { SyncState, SyncStateService } from '@kuraa/feature-kit';
+import type { SyncState, SyncStateService } from '@kuraa-writer/feature-kit';
 import { syncStateOf, syncTrouble, troubleOf } from '../src/syncTrouble.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;

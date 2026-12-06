@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A document rendered by its type, not editable.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
-import type { DocumentType } from '@kuraa/kernel';
-import type { FormatEditor } from '@kuraa/editor-kit';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import type { FormatEditor } from '@kuraa-writer/editor-kit';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorView } from 'prosemirror-view';

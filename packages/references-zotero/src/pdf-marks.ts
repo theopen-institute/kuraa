@@ -14,7 +14,7 @@
 //
 // All in the file's own space (points, y upwards, from its box: ShownGlyphPage.box), as an annotation in it names
 // its place. The tablet's are in points from the page's top middle (DeviceHighlight.rects, DeviceInk.strokes).
-import type { DeviceHighlight, DeviceInk, PdfMarkWrite, ShownGlyph, ShownGlyphPage } from '@kuraa/run-kit';
+import type { DeviceHighlight, DeviceInk, PdfMarkWrite, ShownGlyph, ShownGlyphPage } from '@kuraa-writer/run-kit';
 
 /**
  * A mark as drawn, to write as an annotation (annotations.ts): its places in the file's own space (points, y upwards,

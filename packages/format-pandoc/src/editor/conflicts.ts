@@ -4,7 +4,7 @@
 // started from (0247), which can be chosen too: neither change kept. Choosing is an ordinary edit, so
 // it reaches everyone, and nothing has to be chosen straight away: the rest of
 // the document is edited as usual, and so are the versions themselves.
-import type { EditorContext } from '@kuraa/editor-kit';
+import type { EditorContext } from '@kuraa-writer/editor-kit';
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { TextSelection, type Command } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';

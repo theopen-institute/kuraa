@@ -1,7 +1,7 @@
 // The System menu bar's page part (0369, step 4; 0417 §3): what can be done now (`commandList`) put in the app's menu
 // bar, again whenever it changes; an item chosen, its command done, as from Go to file's list (0192). Started only where
 // the device has a menu bar (its manifest requires it).
-import { definePage } from '@kuraa/feature-kit/client';
+import { definePage } from '@kuraa-writer/feature-kit/client';
 import { menusOf } from './menus.js';
 
 export const menuBarPage = definePage('menu-bar', (ctx) => {

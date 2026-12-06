@@ -1,9 +1,8 @@
 // The file tree's page part (0087): a navigation view, drawn wherever the
-// navigation in use gives it room (`sidebar.views`); and its keys on the Markdown and shortcuts sheet (`shell.menus`).
+// navigation in use gives it room (`shell.views`); and its keys on the Markdown and shortcuts sheet (`shell.menus`).
 // Started before the host has said how features stand (`navigation: true`), so that the tree is drawn meanwhile.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS } from '@kuraa/feature-kit/client';
-import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
+import { contribute, definePage, SHELL_MENUS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
 import FilesView from './FilesView.vue';
 import { KEYS, S } from './strings.js';
 
@@ -12,7 +11,7 @@ const h = S.help;
 export const filesClient = definePage('files', (ctx) => ({
   contributes: [
     // Its rows (0146): what other components may do with a row dropped onto a document's.
-    contribute(SIDEBAR_VIEWS, {
+    contribute(SHELL_VIEWS, {
       id: 'files',
       label: S.label,
       // Two pages, one before the other: its icon in the sidebar's strip (0176).

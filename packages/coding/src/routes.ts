@@ -1,6 +1,6 @@
 // Coding's routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
 // (./client/coding.ts), each typed from the same object.
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** A codebook as ./codebook.ts reads it (Codebook): its codes, and whatever else its file holds, kept. */

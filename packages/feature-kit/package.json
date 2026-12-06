@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/feature-kit",
+  "name": "@kuraa-writer/feature-kit",
   "version": "5.0.0",
   "description": "The contract a Kuraa feature is written against: its host part, its page part, extension points, browser storage, themes and languages.",
   "private": true,
@@ -56,7 +56,7 @@
     "build": "tsup && node ../../scripts/contract-types.mjs feature-kit"
   },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
     "@formatjs/icu-messageformat-parser": "3.5.23",
     "intl-messageformat": "12.1.5"
   },
@@ -66,7 +66,7 @@
     "prosemirror-view": "^1.42.9"
   },
   "devDependencies": {
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9"

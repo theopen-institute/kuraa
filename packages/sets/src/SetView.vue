@@ -11,11 +11,7 @@
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
 // the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388).
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
-import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
-import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
-import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
-import { FILE_DRAG, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
@@ -344,7 +340,7 @@ async function addItem() {
 function toRowAbove(e: KeyboardEvent) {
   if (newTitle.value || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const last = rows.value.at(-1);
-  const input = last && (e.currentTarget as HTMLElement).closest('.set-rows')?.querySelector<HTMLInputElement>(`[data-testid="set-item-title:${CSS.escape(last.path)}"]`);
+  const input = last && (e.currentTarget as HTMLElement).closest('.sets-rows')?.querySelector<HTMLInputElement>(`[data-testid="set-item-title:${CSS.escape(last.path)}"]`);
   if (!input) return;
   e.preventDefault();
   input.focus();
@@ -364,29 +360,43 @@ async function makeAgain() {
 // Arranging, while no sort is chosen: a row dragged above or below another, or moved by Alt+↑/↓ past the row shown
 // above or below it (rows filtered out keep their places among the rest).
 const arrangeable = computed(() => !set.value?.list.sort);
-// The drag is Pragmatic drag and drop's (0161): what is dragged is kept in the page, by this list, so only its own
-// rows are taken; the row last pointed at stays where it lands while the pointer is between two (sticky), as long as
-// it is on the list (a drop target itself, for that). A row carries a file's drag too (FILE_DRAG), sorted or not, so
-// what takes the file tree's takes it: the tree (out of the set, to where it is dropped), a pane, a document's text.
+// The drag is the page's (`ctx.drag`, 0426 H4): each row an item carrying this list's own data, marked by the list, so
+// only its own rows are taken, and a sticky target by its edges, top or bottom: the row last pointed at stays where it
+// lands while the pointer is between two, as long as it is on the list (a target itself, for that). A row carries a
+// file's drag too, sorted or not, so what takes the file tree's takes it: the tree (out of the set, to where it is
+// dropped), a pane, a document's text.
 const list = Symbol('set');
+type Arranged = { set: symbol; path: string };
 const dragging = ref<string | null>(null);
 const dropAt = ref<{ path: string; side: 'before' | 'after' } | null>(null);
-const ours = (data: Record<string | symbol, unknown>) => data.set === list && typeof data.path === 'string';
+const ours = (data: unknown): data is Arranged => typeof data === 'object' && data !== null && (data as Arranged).set === list && typeof (data as Arranged).path === 'string';
 const pathOf = new WeakMap<HTMLElement, string>();
 const stops = new WeakMap<HTMLElement, () => void>();
 /** A row, attached to the drag as it is drawn, let go of as it goes. */
 const vArrange: Directive<HTMLElement, string> = {
   mounted(el, { value }) {
     pathOf.set(el, value);
-    stops.set(el, combine(
-      draggable({ element: el, getInitialData: () => ({ set: list, kind: FILE_DRAG, path: pathOf.get(el) }) }),
-      dropTargetForElements({
-        element: el,
-        canDrop: ({ source }) => arrangeable.value && ours(source.data) && source.data.path !== pathOf.get(el),
-        getIsSticky: () => true,
-        getData: ({ input, element }) => attachClosestEdge({ path: pathOf.get(el) }, { input, element, allowedEdges: ['top', 'bottom'] }),
-      }),
-    ));
+    const stopItem = ctx.drag.item(el, { data: () => ({ set: list, path: pathOf.get(el)! }), file: () => pathOf.get(el) ?? null });
+    const stopTarget = ctx.drag.target(el, {
+      accepts: (d) => arrangeable.value && ours(d.data) && d.data.path !== pathOf.get(el),
+      sticky: true,
+      hitbox: 'vertical',
+      // Shown while it is where the drag would land; let go of only by the row that showed it.
+      over: (where) => {
+        const path = pathOf.get(el)!;
+        if (where?.edge) showDrop({ path, side: where.edge === 'top' ? 'before' : 'after' });
+        else if (dropAt.value?.path === path) showDrop(null);
+      },
+      drop: (d, where) => {
+        if (!ours(d.data) || !where.edge || !arrangeable.value) return;
+        fresh.value = [];
+        void nav.place(d.data.path, folder, placeBeside(nameOf(d.data.path), nameOf(pathOf.get(el)!), where.edge === 'top' ? 'before' : 'after'));
+      },
+    });
+    stops.set(el, () => {
+      stopItem();
+      stopTarget();
+    });
   },
   updated(el, { value }) {
     pathOf.set(el, value);
@@ -398,7 +408,7 @@ const vArrange: Directive<HTMLElement, string> = {
 /** The rows together: a drop between two lands by the one last pointed at; off them, nowhere. */
 const vRows: Directive<HTMLElement> = {
   mounted(el) {
-    stops.set(el, dropTargetForElements({ element: el, canDrop: ({ source }) => ours(source.data) }));
+    stops.set(el, ctx.drag.target(el, { accepts: (d) => ours(d.data), drop: () => {} }));
   },
   beforeUnmount(el) {
     stops.get(el)?.();
@@ -408,30 +418,17 @@ const vRows: Directive<HTMLElement> = {
 function fromField(e: DragEvent) {
   if ((e.target as HTMLElement).closest('input, select, textarea')) e.preventDefault();
 }
-/** Where the drag would land now: above or below the row it is over (or was last). */
-function landing(targets: { data: Record<string | symbol, unknown> }[]): { path: string; side: 'before' | 'after' } | null {
-  const target = targets.find((t) => t.data.path !== undefined)?.data;
-  const edge = target && extractClosestEdge(target);
-  return target && edge ? { path: target.path as string, side: edge === 'top' ? 'before' : 'after' } : null;
-}
 function showDrop(at: { path: string; side: 'before' | 'after' } | null) {
   if (at?.path !== dropAt.value?.path || at?.side !== dropAt.value?.side) dropAt.value = at;
 }
-const stopDrag = monitorForElements({
-  canMonitor: ({ source }) => ours(source.data),
-  onDragStart: ({ source }) => {
-    dragging.value = source.data.path as string;
-  },
-  onDrag: ({ location }) => showDrop(landing(location.current.dropTargets)),
-  onDropTargetChange: ({ location }) => showDrop(landing(location.current.dropTargets)),
-  onDrop: ({ source, location }) => {
-    const at = landing(location.current.dropTargets);
+// A row of its own dragged: faded meanwhile, wherever it is taken (this list, the tree, a pane).
+const stopDrag = ctx.drag.onDrag(({ phase, dragged }) => {
+  if (!ours(dragged.data)) return;
+  if (phase === 'start') dragging.value = dragged.data.path;
+  else if (phase === 'end') {
     dragging.value = null;
     dropAt.value = null;
-    if (!at || !arrangeable.value) return;
-    fresh.value = [];
-    void nav.place(source.data.path as string, folder, placeBeside(nameOf(source.data.path as string), nameOf(at.path), at.side));
-  },
+  }
 });
 onBeforeUnmount(stopDrag);
 /** The folder's names, `name` put before or after another. */
@@ -483,21 +480,21 @@ function caretAt(input: HTMLInputElement, clientX: number): number {
   }
   return best;
 }
-const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropAt.value.side}` : '');
+const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${dropAt.value.side}` : '');
 </script>
 
 <template>
-  <div class="set" data-testid="set-view">
-    <header class="set-head">
-      <nav class="set-crumbs" :aria-label="S.crumbs">
+  <div class="sets-view" data-testid="set-view">
+    <header class="sets-head">
+      <nav class="sets-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
-          <button type="button" class="set-crumb" :data-testid="`set-crumb:${c.path}`" @click="nav.showFolder(c.path)">{{ c.name }}</button>
-          <span class="set-crumb-sep" aria-hidden="true">›</span>
+          <button type="button" class="sets-crumb" :data-testid="`set-crumb:${c.path}`" @click="nav.showFolder(c.path)">{{ c.name }}</button>
+          <span class="sets-crumb-sep" aria-hidden="true">›</span>
         </template>
         <h2 data-testid="set-title">{{ title }}</h2>
       </nav>
-      <span v-if="set" class="set-summary" data-testid="set-summary">{{ summary }}</span>
-      <span v-if="views.length > 1" class="set-views">
+      <span v-if="set" class="sets-summary" data-testid="set-summary">{{ summary }}</span>
+      <span v-if="views.length > 1" class="sets-views">
         <button
           v-for="v in views"
           :key="v.key"
@@ -509,27 +506,27 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
       </span>
     </header>
 
-    <p v-if="set === null" class="set-muted">
+    <p v-if="set === null" class="sets-muted">
       {{ S.notASet }} <button type="button" data-testid="set-make-again" @click="makeAgain">{{ S.makeAgain }}</button>
     </p>
 
     <template v-else-if="set">
-      <div class="set-tools">
-        <button type="button" :aria-expanded="showFilters" :class="{ on: set.list.filters.length }" data-testid="set-filter-toggle" @click="showFilters = !showFilters">{{ S.filters(set.list.filters.length) }}</button>
+      <div class="sets-tools">
+        <button type="button" :aria-expanded="showFilters" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="showFilters = !showFilters">{{ S.filters(set.list.filters.length) }}</button>
         <button type="button" :aria-expanded="showColumns" data-testid="set-columns-toggle" @click="showColumns = !showColumns">{{ S.columns }}</button>
-        <button type="button" :aria-expanded="showSort" :class="{ on: sortName }" data-testid="set-sort-toggle" @click="showSort = !showSort">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
+        <button type="button" :aria-expanded="showSort" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="showSort = !showSort">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
       </div>
       <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" />
       <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" />
       <SetColumns v-if="showColumns" :set="set" :items="items" @update="updateColumns" />
 
-      <div v-rows :class="['set-rows', { arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
-        <div class="set-row set-rows-head" role="row" data-testid="set-head">
+      <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
+        <div class="sets-row sets-rows-head" role="row" data-testid="set-head">
           <template v-for="p in columns" :key="p?.key ?? ' title'">
             <span v-if="!p" role="columnheader" :aria-sort="ariaSort('title')">
               <button type="button" :title="S.sortHeader(S.title)" data-testid="set-head:title" @click="sortBy('title')">{{ S.title }}{{ sortMark('title') }}</button>
             </span>
-            <span v-else role="columnheader" :class="{ num: p.type === 'number', check: p.type === 'checkbox' }" :aria-sort="ariaSort(p.key)">
+            <span v-else role="columnheader" :class="{ 'sets-num': p.type === 'number', 'sets-check': p.type === 'checkbox' }" :aria-sort="ariaSort(p.key)">
               <button type="button" :title="S.sortHeader(p.name)" :data-testid="`set-head:${p.key}`" @click="sortBy(p.key)">{{ p.name }}{{ sortMark(p.key) }}</button>
             </span>
           </template>
@@ -540,7 +537,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           v-for="i in rows"
           :key="i.path"
           v-arrange="i.path"
-          :class="['set-row', dropClass(i), { dragging: dragging === i.path, finished: finished(i), fresh: isFresh(i) }]"
+          :class="['sets-row', dropClass(i), { 'sets-dragging': dragging === i.path, 'sets-row-finished': finished(i), 'sets-fresh': isFresh(i) }]"
           :title="isFresh(i) ? S.fresh : undefined"
           role="row"
           :data-testid="`set-row:${i.path}`"
@@ -550,7 +547,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           @contextmenu.prevent="nav.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
           <template v-for="p in columns" :key="p?.key ?? ' title'">
-            <span v-if="!p" role="cell" class="set-cell set-item-title" @click="editTitle">
+            <span v-if="!p" role="cell" class="sets-cell sets-item-title" @click="editTitle">
               <input
                 :value="titleText(i)"
                 :aria-label="S.title"
@@ -561,10 +558,10 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
                 @keydown.esc="revert($event, i, 'title')"
               />
             </span>
-            <span v-else role="cell" :class="['set-cell', { num: p.type === 'number', 'set-check': p.type === 'checkbox', 'set-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
+            <span v-else role="cell" :class="['sets-cell', { 'sets-num': p.type === 'number', 'sets-check': p.type === 'checkbox', 'sets-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
               <span
                 v-if="isInnate(p.key)"
-                class="set-innate"
+                class="sets-innate"
                 :title="innateText(i, p) ? undefined : S.notCommitted"
                 :data-testid="`set-innate:${i.path}:${p.key}`"
               >{{ innateText(i, p) }}</span>
@@ -593,7 +590,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
               <button
                 v-if="!cell(i, p).imputed && p.type !== 'checkbox' && !isInnate(p.key)"
                 type="button"
-                class="set-x set-clear"
+                class="sets-x sets-clear"
                 :title="S.clear(p.name, shown(p.default))"
                 :aria-label="S.clear(p.name, shown(p.default))"
                 :data-testid="`set-clear:${i.path}:${p.key}`"
@@ -601,121 +598,32 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
               >×</button>
             </span>
           </template>
-          <span role="cell" class="set-cell">
-            <button type="button" class="set-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="nav.open(i.path, { in: openIn($event) })">↗</button>
+          <span role="cell" class="sets-cell">
+            <button type="button" class="sets-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="nav.open(i.path, { in: openIn($event) })">↗</button>
           </span>
           <button
             v-if="set.list.body"
             type="button"
-            class="set-body"
+            class="sets-body"
             :style="{ gridColumn: `${titleColumn} / -1` }"
             :title="S.bodyOpen"
             :data-testid="`set-body:${i.path}`"
             @click="nav.open(i.path, { in: openIn($event) })"
-          ><span v-if="i.body">{{ i.body }}</span><span v-else class="set-muted">{{ S.noBody }}</span></button>
+          ><span v-if="i.body">{{ i.body }}</span><span v-else class="sets-muted">{{ S.noBody }}</span></button>
         </div>
 
-        <p v-if="!items.length" class="set-muted set-empty">{{ S.empty }}</p>
-        <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
+        <p v-if="!items.length" class="sets-muted sets-empty">{{ S.empty }}</p>
+        <p v-else-if="!rows.length" class="sets-muted sets-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
-        <form class="set-row set-new" @submit.prevent="addItem">
+        <form class="sets-row sets-new" @submit.prevent="addItem">
           <input ref="newField" v-model="newTitle" :style="{ gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" @keydown.up="toRowAbove" />
         </form>
       </div>
-      <p v-if="finishedCount" class="set-finished" data-testid="set-finished">
+      <p v-if="finishedCount" class="sets-finished" data-testid="set-finished">
         {{ S.finishedCount(finishedCount) }} ·
-        <button type="button" class="set-link" data-testid="set-finished-toggle" @click="change({ list: { hideFinished: !hideFinished } })">{{ hideFinished ? S.showFinished : S.hideFinished }}</button>
+        <button type="button" class="sets-link" data-testid="set-finished-toggle" @click="change({ list: { hideFinished: !hideFinished } })">{{ hideFinished ? S.showFinished : S.hideFinished }}</button>
       </p>
       <datalist v-for="p in properties.filter((x) => optionsOf(x).length)" :id="`set-options-${p.key}`" :key="p.key"><option v-for="o in optionsOf(p)" :key="o" :value="o" /></datalist>
     </template>
   </div>
 </template>
-
-<style>
-.set { padding: var(--sp-14) var(--sp-20) var(--sp-30); font-size: var(--fs-13); }
-.set-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 10px; }
-.set-head h2 { margin: 0; font-size: var(--fs-18); }
-.set-crumbs { display: flex; align-items: baseline; gap: var(--sp-6); flex-wrap: wrap; min-width: 0; }
-.set-crumb { border: 0; background: none; padding: 0; font: inherit; font-size: var(--fs-15); color: var(--muted); cursor: pointer; }
-.set-crumb:hover { color: var(--text); text-decoration: underline; }
-.set-crumb-sep, .set-muted, .set-summary { color: var(--muted); }
-.set-summary { font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
-.set-views { margin-left: auto; display: inline-flex; }
-.set-views button { border-radius: 0; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
-.set-views button:first-child { border-radius: var(--r-6) 0 0 var(--r-6); }
-.set-views button:last-child { border-radius: 0 var(--r-6) var(--r-6) 0; }
-.set-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
-.set-tools { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-.set-tools > button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
-.set-tools > button.on, .set-tools > button[aria-expanded='true'] { background: var(--selected); }
-.set-chip { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--panel); color: var(--text); cursor: default; }
-button.set-chip { cursor: pointer; padding-right: var(--sp-8); }
-.set-x { border: 0; background: none; padding: 0 var(--sp-4); font: inherit; line-height: 1; color: var(--muted); cursor: pointer; }
-.set-x:hover:not(:disabled) { color: var(--text); }
-.set-x:disabled { opacity: 0.35; cursor: default; }
-.set-link { border: 0; background: none; padding: var(--sp-2) 0; font: inherit; font-size: var(--fs-12); color: var(--accent); cursor: pointer; justify-self: start; }
-.set-filters, .set-sort, .set-columns { display: grid; gap: var(--sp-6); margin: 0 0 10px; padding: var(--sp-10) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); }
-.set-filter, .set-column { display: flex; gap: var(--sp-6); align-items: center; flex-wrap: wrap; }
-.set-filter-word { width: 3.5em; color: var(--muted); font-size: var(--fs-12); }
-.set-filters select, .set-filters input, .set-sort select, .set-columns select, .set-columns input:not([type='checkbox']) { font: inherit; font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4); }
-.set-help { margin: 0 0 4px; font-size: var(--fs-12); color: var(--muted); }
-.set-column-name { width: 12em; }
-.set-column-default { display: inline-flex; gap: var(--sp-4); align-items: center; font-size: var(--fs-12); color: var(--muted); }
-.set-column-default input { width: 9em; }
-.set-column-options { flex: 1; min-width: 10em; }
-.set-column-tools { margin-left: auto; display: inline-flex; }
-.set-column-title > .set-column-name { font-weight: 600; padding: var(--sp-2) var(--sp-4); }
-.set-column-title > .set-help { margin: 0; }
-.set-x-space { visibility: hidden; }
-.set-column-new { padding-top: var(--sp-6); border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
-.set-column-new button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-10); }
-.set-problem { color: var(--warn); font-size: var(--fs-12); }
-.set-found { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
-.set-found-head { font-size: var(--fs-12); color: var(--muted); margin-right: 4px; }
-.set-body-toggle, .set-column-finishes { display: inline-flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-12); }
-
-.set-rows { display: grid; column-gap: var(--sp-8); }
-.set-rows > .set-row, .set-rows > .set-empty { grid-column: 1 / -1; }
-.set-row { display: grid; grid-template-columns: subgrid; align-items: center; padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); position: relative; }
-.set-rows-head { font-size: var(--fs-11); font-weight: 600; color: var(--muted); border-bottom-color: var(--border); }
-/* A heading's words where its values' start: past their fields' border and padding. */
-.set-rows-head button { border: 0; background: none; padding: var(--sp-2) var(--sp-5); font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
-.set-rows-head button:hover { color: var(--text); }
-.set-rows-head .num { text-align: right; }
-.set-rows-head .check { text-align: center; }
-.set-rows-head .check button { padding: var(--sp-2) 0; }
-.set-rows > .set-row[data-path] { cursor: grab; }
-/* A row's title, until clicked: its grip (editTitle), the pointer passing through its field to the row. */
-.set-item-title { cursor: text; }
-.set-item-title input:not(:focus) { pointer-events: none; }
-.set-row.dragging { opacity: 0.45; }
-.set-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-.set-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-.set-cell { position: relative; min-width: 0; display: flex; align-items: center; }
-.set-check { justify-content: center; }
-.set-check input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
-/* As wide as what it holds (its placeholder too), its column as wide as its widest; filling the column. */
-.set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; field-sizing: content; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); color: var(--text); }
-.set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus, .set-item-title:hover input { border-color: var(--border); background: var(--surface, var(--panel)); }
-.set-innate { padding: var(--sp-2) var(--sp-5); color: var(--muted); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.set-cell.num input { text-align: right; font-variant-numeric: tabular-nums; }
-/* A default, taken and not written: faint, until set. */
-.set-imputed input[type='date'], .set-cell input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
-.set-imputed input[type='checkbox'] { opacity: 0.55; }
-.set-clear { position: absolute; right: 2px; visibility: hidden; background: var(--panel); }
-.set-cell:hover .set-clear, .set-cell:focus-within .set-clear { visibility: visible; }
-.set-open { border: 0; background: none; padding: 0 var(--sp-4); font: inherit; color: var(--muted); cursor: pointer; }
-.set-open:hover { color: var(--accent); }
-.set-body { grid-row: 2; border: 0; background: none; padding: 0 var(--sp-4) var(--sp-3); margin: 0; text-align: left; font: inherit; font-size: var(--fs-12); line-height: 1.4; color: var(--muted); cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.set-body:hover { color: var(--text); }
-.set-empty { padding: var(--sp-10) var(--sp-6); margin: 0; }
-.set-new { border-bottom: 0; }
-/* Added here a moment ago (0388): kept at the foot, out of the list's order, so marked. */
-.set-row.fresh { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.set-row.fresh:not(.fresh + .fresh) { border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
-/* Finished (0165): faint, its title struck through; its box as clear as any, to uncheck it. */
-.set-row.finished > .set-cell:not(.set-check), .set-row.finished > .set-body { opacity: 0.5; }
-.set-row.finished .set-item-title input { text-decoration: line-through; }
-.set-finished { margin: 8px 6px 0; font-size: var(--fs-12); color: var(--muted); }
-.set-new > input { border: 1px dashed var(--border); border-radius: var(--r-4); background: none; font: inherit; padding: var(--sp-3) var(--sp-6); }
-</style>

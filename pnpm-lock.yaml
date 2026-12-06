@@ -698,15 +698,6 @@ importers:
 
   packages/corkboard:
     dependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
-      '@atlaskit/pragmatic-drag-and-drop-auto-scroll':
-        specifier: 3.2.1
-        version: 3.2.1
-      '@atlaskit/pragmatic-drag-and-drop-hitbox':
-        specifier: 3.0.0
-        version: 3.0.0
       '@kuraa-writer/details':
         specifier: workspace:*
         version: link:../details
@@ -716,9 +707,6 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -868,6 +856,9 @@ importers:
 
   packages/engine-r:
     dependencies:
+      '@kuraa-writer/links':
+        specifier: workspace:*
+        version: link:../links
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1076,24 +1067,12 @@ importers:
 
   packages/files:
     dependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
-      '@atlaskit/pragmatic-drag-and-drop-auto-scroll':
-        specifier: 3.2.1
-        version: 3.2.1
-      '@atlaskit/pragmatic-drag-and-drop-hitbox':
-        specifier: 3.0.0
-        version: 3.0.0
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2119,15 +2098,6 @@ importers:
 
   packages/sets:
     dependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
-      '@atlaskit/pragmatic-drag-and-drop-auto-scroll':
-        specifier: 3.2.1
-        version: 3.2.1
-      '@atlaskit/pragmatic-drag-and-drop-hitbox':
-        specifier: 3.0.0
-        version: 3.0.0
       '@kuraa-writer/editor':
         specifier: workspace:*
         version: link:../editor
@@ -2137,15 +2107,9 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

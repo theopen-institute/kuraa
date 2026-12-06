@@ -8,7 +8,7 @@ import { extensionPoint } from '@kuraa-writer/feature-kit';
 import { FILE_DRAG } from '@kuraa-writer/feature-kit/client';
 
 /**
- * What a drag of the tree carries (0161: Pragmatic drag and drop's, kept in the page, never in the drag's data):
+ * What a drag of the tree carries (the page's drags, `ctx.drag`, 0426 H4: kept in the page, never in the drag's data):
  * `{ kind: DRAGGED, path }`, the contract's FILE_DRAG. The sidebar's header takes it too (to the top level), and the
  * main area's panes (0178).
  */

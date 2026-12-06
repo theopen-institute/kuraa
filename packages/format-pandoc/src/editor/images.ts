@@ -15,7 +15,7 @@ import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-stat
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
 import { InputRule } from 'prosemirror-inputrules';
 import { safeUrl } from '../schema.js';
-import { attrValue, cssLength, described, formatAttrs, imageAlign, parseAttrs, withAttr, withImageAlign, type ImageAlign } from '../attributes.js';
+import { attrValue, cssLength, described, formatAttrs, imageAlign, imageCrop, MIN_CROP_LEFT, parseAttrs, withAttr, withImageAlign, withImageCrop, type ImageAlign, type ImageCrop } from '../attributes.js';
 import { relativeTarget, workspacePath } from './paths.js';
 
 /** What can be added, by type: the image types every browser shows, and SVG (only ever shown as an image). */
@@ -100,8 +100,31 @@ function contentWidth(el: HTMLElement): number {
   return el.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0);
 }
 
+/** A crop's sides that a handle moves: an edge, a corner, or the whole of it (moved, its size kept). */
+export type CropGrip = 'n' | 'e' | 's' | 'w' | 'ne' | 'se' | 'sw' | 'nw' | 'move';
+const CROP_HANDLES: CropGrip[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+const NO_CROP: ImageCrop = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** The crop a grip dragged by a share of the image across (`dx`) and down (`dy`) makes of the one it started from. */
+export function draggedCrop(start: ImageCrop, grip: CropGrip, dx: number, dy: number): ImageCrop {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  if (grip === 'move') {
+    const mx = clamp(dx, -start.left, start.right);
+    const my = clamp(dy, -start.top, start.bottom);
+    return { top: start.top + my, right: start.right - mx, bottom: start.bottom - my, left: start.left + mx };
+  }
+  const c = { ...start };
+  if (grip.includes('w')) c.left = clamp(start.left + dx, 0, 1 - start.right - MIN_CROP_LEFT);
+  if (grip.includes('e')) c.right = clamp(start.right - dx, 0, 1 - start.left - MIN_CROP_LEFT);
+  if (grip.includes('n')) c.top = clamp(start.top + dy, 0, 1 - start.bottom - MIN_CROP_LEFT);
+  if (grip.includes('s')) c.bottom = clamp(start.bottom - dy, 0, 1 - start.top - MIN_CROP_LEFT);
+  return c;
+}
+
 class ImageView implements NodeView {
   dom: HTMLElement;
+  /** What shows of the image: all of it, or what its crop leaves (the rest hidden, the file whole). */
+  private readonly frame: HTMLElement;
   private readonly img: HTMLImageElement;
   private shown = '';
   /** Asks to load an image at a web address, until it is. */
@@ -111,15 +134,32 @@ class ImageView implements NodeView {
   private bar: HTMLElement | null = null;
   /** The width shown while a handle is dragged. */
   private badge: HTMLElement | null = null;
+  /** While it is being cropped: the crop as it is dragged, its box over the whole image, and its size in pixels. */
+  private cropping: ImageCrop | null = null;
+  private cropBox: HTMLElement | null = null;
+  private cropSize: HTMLElement | null = null;
+  /** What is cut, dimmed: a layer over the image, clipped to it, its hole where the crop is. */
+  private cropShade: HTMLElement | null = null;
+  private readonly cropKeys = (e: KeyboardEvent) => {
+    if (!this.cropping || !this.view.hasFocus() || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.endCrop(e.key === 'Enter');
+  };
 
   constructor(private node: PMNode, private readonly view: EditorView, private readonly getPos: () => number | undefined, private readonly ctx: EditorContext) {
     this.dom = document.createElement('span');
     this.dom.className = 'format-pandoc-image';
     this.dom.dataset.testid = 'image';
+    this.frame = document.createElement('span');
+    this.frame.className = 'format-pandoc-image-frame';
     this.img = document.createElement('img');
     this.img.draggable = false;
-    this.dom.append(this.img);
+    this.frame.append(this.img);
+    this.dom.append(this.frame);
     this.img.addEventListener('error', () => this.missing());
+    // Its crop needs its own size, known once it has loaded.
+    this.img.addEventListener('load', () => this.layout());
     // ⌘-click (Ctrl-click elsewhere), as a link is opened: its file, in a tab (0209).
     this.img.addEventListener('click', (e) => {
       if (e.button !== 0 || !(e.metaKey || e.ctrlKey) || !this.workspaceFile()) return;
@@ -145,12 +185,12 @@ class ImageView implements NodeView {
     });
   }
 
-  /** Change its attribute text (its width, its place), as one edit. */
-  private setAttrs(attrs: string) {
+  /** Change its attribute text (its width, its place), as one edit; it stays selected unless `select` is false. */
+  private setAttrs(attrs: string, select = true) {
     const pos = this.getPos();
     if (pos === undefined || this.view.isDestroyed || attrs === this.node.attrs.attrs) return;
     const tr = this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, attrs });
-    this.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+    this.view.dispatch(select ? tr.setSelection(NodeSelection.create(tr.doc, pos)) : tr);
   }
 
   /** Whether it is alone in its paragraph, so placed on a line of its own. */
@@ -169,7 +209,7 @@ class ImageView implements NodeView {
   private addControls() {
     for (const side of ['left', 'right'] as const) {
       const handle = document.createElement('span');
-      handle.className = `format-pandoc-image-handle image-handle-${side}`;
+      handle.className = `format-pandoc-image-handle format-pandoc-image-handle-${side}`;
       handle.dataset.testid = `image-handle-${side}`;
       handle.contentEditable = 'false';
       handle.title = 'Drag to resize';
@@ -212,6 +252,15 @@ class ImageView implements NodeView {
       bar.append(b);
       return b;
     };
+    if (this.cropping) {
+      button('Done', 'Crop it so (Enter)', 'image-crop-done', () => this.endCrop(true));
+      button('Reset', 'Show all of it again', 'image-crop-reset', () => {
+        this.cropping = { ...NO_CROP };
+        this.placeCropBox();
+      });
+      button('Cancel', 'Leave it as it was (Esc)', 'image-crop-cancel', () => this.endCrop(false));
+      return;
+    }
     if (this.alone()) {
       const now = imageAlign(raw);
       for (const align of ['left', 'center', 'right'] as const) {
@@ -222,6 +271,10 @@ class ImageView implements NodeView {
     }
     if (attrValue(raw, 'width') !== null || attrValue(raw, 'height') !== null) {
       button('Own size', 'Show it at its own size again', 'image-own-size', () => this.setAttrs(withAttr(withAttr(raw, 'width', null), 'height', null)));
+    }
+    // Cropped as the file says, the picture itself kept whole; only once it has loaded, as its size is needed.
+    if (this.img.naturalWidth > 0 && !this.dom.classList.contains('format-pandoc-image-missing')) {
+      button('Crop', 'Crop it: drag its edges to choose what shows (the picture itself is kept whole)', 'image-crop', () => this.startCrop());
     }
     button('Describe…', 'Describe the image (its alt text, and its caption when it is alone on its line)', 'image-describe', () => this.describe());
     // Its file, seen whole and zoomed (0209), where it is one of the workspace's.
@@ -266,7 +319,7 @@ class ImageView implements NodeView {
       const px = Math.min(whole, Math.max(24, startW + dx));
       pct = Math.max(5, Math.min(100, Math.round((px / whole) * 100)));
       this.dom.style.width = `${pct}%`;
-      this.img.style.height = '';
+      if (!this.frame.classList.contains('format-pandoc-image-cropped')) this.img.style.height = '';
       badge.textContent = `${pct}%`;
     };
     const done = () => {
@@ -286,15 +339,138 @@ class ImageView implements NodeView {
     handle.addEventListener('pointercancel', done);
   }
 
-  /** Its width and height, as its attributes say (a bare number being pixels, as in Pandoc). */
+  /**
+   * Its width and height, as its attributes say (a bare number being pixels, as in Pandoc), and
+   * its crop: the frame as tall as what is left shows (its padding a share of its width), the
+   * picture whole inside it, larger by what is cut and moved by the top and left cut. Its width is
+   * what shows: its own width less what is cut, when it says none. While it is being cropped, all
+   * of it shows.
+   */
   private layout() {
     const raw = String(this.node.attrs.attrs ?? '');
     const width = cssLength(attrValue(raw, 'width'));
     const height = cssLength(attrValue(raw, 'height'));
-    this.dom.style.width = width ?? '';
-    this.dom.classList.toggle('format-pandoc-image-sized', !!width);
-    this.img.style.height = height ?? '';
+    const crop = this.cropping ? null : imageCrop(raw);
+    const nw = this.img.naturalWidth;
+    const nh = this.img.naturalHeight;
+    const img = this.img.style;
+    const cropped = !!crop && nw > 0 && nh > 0;
+    if (cropped) {
+      const across = 1 - crop.left - crop.right;
+      const down = 1 - crop.top - crop.bottom;
+      const ratio = (nw * across) / (nh * down);
+      this.frame.classList.add('format-pandoc-image-cropped');
+      this.frame.style.paddingTop = `${100 / ratio}%`;
+      Object.assign(img, { width: `${100 / across}%`, height: `${100 / down}%`, left: `${(-100 * crop.left) / across}%`, top: `${(-100 * crop.top) / down}%` });
+      this.dom.style.width = width ?? (height ? `calc(${height} * ${ratio})` : `${nw * across}px`);
+    } else {
+      this.frame.classList.remove('format-pandoc-image-cropped');
+      this.frame.style.paddingTop = '';
+      Object.assign(img, { width: '', left: '', top: '', height: height ?? '' });
+      if (!this.cropping) this.dom.style.width = width ?? '';
+    }
+    this.dom.classList.toggle('format-pandoc-image-sized', !!width || cropped || !!this.cropping);
     if (this.dom.classList.contains('ProseMirror-selectednode')) this.fillBar();
+  }
+
+  /**
+   * Into cropping: all of the image shown, as wide as it showed (no wider than its own width), so
+   * what is left of it stays put while it is cropped; the crop a box over it whose edges and
+   * corners are dragged, and which is dragged about itself.
+   */
+  private startCrop() {
+    if (!this.view.editable || this.cropping || this.img.naturalWidth <= 0) return;
+    const shown = this.dom.getBoundingClientRect().width;
+    this.cropping = imageCrop(String(this.node.attrs.attrs ?? '')) ?? { ...NO_CROP };
+    this.dom.classList.add('format-pandoc-image-cropping');
+    const box = document.createElement('span');
+    box.className = 'format-pandoc-image-crop-box';
+    box.dataset.testid = 'image-crop-box';
+    box.contentEditable = 'false';
+    box.addEventListener('pointerdown', (e) => this.dragCrop(e, box, 'move'));
+    for (const grip of CROP_HANDLES) {
+      const h = document.createElement('span');
+      h.className = `format-pandoc-image-crop-handle crop-${grip}`;
+      h.dataset.testid = `image-crop-${grip}`;
+      h.addEventListener('pointerdown', (e) => this.dragCrop(e, h, grip));
+      box.append(h);
+    }
+    const size = document.createElement('span');
+    size.className = 'format-pandoc-image-badge';
+    size.dataset.testid = 'image-crop-size';
+    size.contentEditable = 'false';
+    // The dimming apart from the box, so it can be clipped to the image and the handles still reach past its edges.
+    const shade = document.createElement('span');
+    shade.className = 'format-pandoc-image-crop-shade';
+    shade.contentEditable = 'false';
+    shade.append(Object.assign(document.createElement('span'), { className: 'format-pandoc-image-crop-hole' }));
+    this.cropBox = box;
+    this.cropSize = size;
+    this.cropShade = shade;
+    this.controls.push(shade, box, size);
+    this.frame.append(shade, box);
+    this.dom.append(size);
+    window.addEventListener('keydown', this.cropKeys, true);
+    this.dom.style.width = `${Math.min(shown, this.img.naturalWidth)}px`;
+    this.layout();
+    this.placeCropBox();
+  }
+
+  /** The crop box where the crop being dragged says, and the size in pixels that it leaves. */
+  private placeCropBox() {
+    const c = this.cropping;
+    if (!c || !this.cropBox) return;
+    const inset = { top: `${c.top * 100}%`, right: `${c.right * 100}%`, bottom: `${c.bottom * 100}%`, left: `${c.left * 100}%` };
+    Object.assign(this.cropBox.style, inset);
+    const hole = this.cropShade?.firstElementChild as HTMLElement | null;
+    if (hole) Object.assign(hole.style, inset);
+    if (this.cropSize) this.cropSize.textContent = `${Math.round(this.img.naturalWidth * (1 - c.left - c.right))} × ${Math.round(this.img.naturalHeight * (1 - c.top - c.bottom))}`;
+  }
+
+  /** A crop handle dragged (or the box itself, to move it): its sides follow the pointer, as shares of the image shown. */
+  private dragCrop(e: PointerEvent, el: HTMLElement, grip: CropGrip) {
+    if (!this.cropping || e.button !== 0) return;
+    if (grip === 'move' && e.target !== el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const whole = this.frame.getBoundingClientRect();
+    if (whole.width <= 0 || whole.height <= 0) return;
+    const start = { ...this.cropping };
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      if (!this.cropping) return;
+      this.cropping = draggedCrop(start, grip, (ev.clientX - x0) / whole.width, (ev.clientY - y0) / whole.height);
+      this.placeCropBox();
+    };
+    const done = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', done);
+      el.removeEventListener('pointercancel', done);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', done);
+    el.addEventListener('pointercancel', done);
+  }
+
+  /** Out of cropping: the crop written (one edit, none when nothing is cut), or left as it was. */
+  private endCrop(keep: boolean, select = true) {
+    const crop = this.cropping;
+    if (!crop) return;
+    this.cropping = null;
+    const parts = [this.cropBox, this.cropSize, this.cropShade];
+    for (const el of parts) el?.remove();
+    this.controls = this.controls.filter((c) => !parts.includes(c));
+    this.cropBox = null;
+    this.cropSize = null;
+    this.cropShade = null;
+    this.dom.classList.remove('format-pandoc-image-cropping');
+    window.removeEventListener('keydown', this.cropKeys, true);
+    const raw = String(this.node.attrs.attrs ?? '');
+    const next = keep ? withImageCrop(raw, crop) : raw;
+    if (next !== raw) this.setAttrs(next, select);
+    else this.layout();
   }
 
   selectNode() {
@@ -304,6 +480,12 @@ class ImageView implements NodeView {
 
   deselectNode() {
     this.dom.classList.remove('ProseMirror-selectednode');
+    // Clicked away from while it was cropped: kept as it was dragged, once this change of the selection is over.
+    if (this.cropping) setTimeout(() => this.endCrop(true, false));
+  }
+
+  destroy() {
+    window.removeEventListener('keydown', this.cropKeys, true);
   }
 
   private render() {

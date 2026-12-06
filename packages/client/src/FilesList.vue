@@ -49,13 +49,13 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <ModalDialog :label="label ?? S.fallback.files" @escape="emit('close')" @backdrop="emit('close')">
-    <div class="modal files-list" data-testid="files-list" @keydown="onKey">
+    <div class="modal file-list" data-testid="files-list" @keydown="onKey">
       <input v-model="filter" v-focus type="search" :placeholder="S.fallback.filter" :aria-label="S.fallback.filter" spellcheck="false" data-testid="files-filter" @input="active = 0">
       <ul role="listbox" :aria-label="label ?? S.fallback.files">
         <li v-for="(f, i) in shown" :key="f.path" role="option" :aria-selected="i === active">
           <button type="button" :class="{ active: i === active }" :data-testid="`files-list:${f.path}`" @click="open(f)" @mouseenter="active = i">
-            <span class="files-list-name">{{ nameOf(f) }}</span>
-            <span v-if="folderOf(f.path)" class="muted files-list-folder">{{ folderOf(f.path) }}</span>
+            <span class="file-list-name">{{ nameOf(f) }}</span>
+            <span v-if="folderOf(f.path)" class="muted file-list-folder">{{ folderOf(f.path) }}</span>
           </button>
         </li>
       </ul>

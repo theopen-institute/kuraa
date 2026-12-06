@@ -13,17 +13,9 @@
 // together in the main area (`showFiles`), as one text. A click opens a row in
 // place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192).
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
-import { dropTargetForExternal } from '@atlaskit/pragmatic-drag-and-drop/adapter/drop-target-for-external';
-import { containsFiles } from '@atlaskit/pragmatic-drag-and-drop/utils/contains-files';
-import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types';
-import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
-import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
-import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
-import { droppedFiles, droppedItems, openIn, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/feature-kit/client';
+import { droppedFiles, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/feature-kit/client';
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
-import { choose, DRAGGED, folderOf, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
+import { choose, folderOf, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeFolder from './TreeFolder.vue';
@@ -230,10 +222,10 @@ onBeforeUnmount(() => {
 // it there (in that folder, moved if it was elsewhere), onto a folder to put
 // it in at the end, or onto the space below the files for the top level.
 // A move is a rename; a place, the folder's order (both saved, as everything is).
-// The drag itself is Pragmatic drag and drop's (0161): what is dragged is kept in
-// the page (`{ kind: DRAGGED, path }`), never in the drag's data, so a drag from
-// another window is not one of ours; where a row would land is its tree-item
-// hitbox's, and the rows are attached as they are drawn (TreeFolder's `v-drag`).
+// The drag itself is the page's (`ctx.drag`, 0426 H4): each row an item carrying
+// its file's drag (so the panes, the editor's ⌥-drop and every file target take
+// it too) and a target whose tree-item hitbox says where a row would land; the
+// rows are attached as they are drawn (TreeFolder's `v-drag`).
 const dragging = ref<string | null>(null);
 const over = ref<string | null>(null);
 const beside = ref<{ path: string; side: 'before' | 'after' } | null>(null);
@@ -248,8 +240,6 @@ let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = n
  */
 const canDrop = (from: string | null, folder: string, here = false) =>
   !!from && from !== folder && !folder.startsWith(`${from}/`) && (here || folderOf(from) !== folder) && !(isWhole(folder) && folderAt(from));
-/** The path a drag of the tree's carries, if it is one. */
-const draggedPath = (data: Record<string | symbol, unknown>) => (data.kind === DRAGGED && typeof data.path === 'string' ? data.path : null);
 /** A row's indent, per level (TreeFolder's): where a line starts, and how far left a row is dragged to come out of its folder. */
 const INDENT = 14;
 /** Whether a row is the last in its folder. */
@@ -257,16 +247,15 @@ const lastIn = (path: string) => folderAt(folderOf(path))?.children.at(-1)?.name
 
 /** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
 type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
-function landing(from: string | null, at: DropAt, input: Input, el: Element): Landing | null {
+function landing(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const { folder, row } = at;
   if (!row) return canDrop(from, folder) ? { folder, beside: null } : null;
   // Nowhere in what is dragged.
   if (from && row.path.startsWith(`${from}/`)) return null;
-  // The tree-item hitbox: a quarter at the top above the row, a quarter at the bottom below it, the middle into it; an
-  // open folder's below it into it too (its first row is below it); the last row in a folder, dragged left of its
-  // indent in its lower half, out of the folder, after it (or after the folder that holds it, further left).
-  const mode = row.folder && !shut(row.path) ? 'expanded' : row.depth > 0 && lastIn(row.path) ? 'last-in-group' : 'standard';
-  const hit = extractInstruction(attachInstruction({}, { input, element: el, currentLevel: row.depth, indentPerLevel: INDENT, mode }));
+  // The tree-item hitbox (`hitboxOf`): a quarter at the top above the row, a quarter at the bottom below it, the middle
+  // into it; an open folder's below it into it too (its first row is below it); the last row in a folder, dragged left
+  // of its indent in its lower half, out of the folder, after it (or after the folder that holds it, further left).
+  const hit = where.instruction;
   let side: 'before' | 'after';
   switch (hit?.type) {
     case 'reorder-above': side = 'before'; break;
@@ -289,7 +278,7 @@ function landing(from: string | null, at: DropAt, input: Input, el: Element): La
       if (from && row.path !== from && rowExtensions().some((x) => x.canDrop?.(from, row.path) === true)) return { folder: folderOf(row.path), beside: null, onto: row.path };
       {
         const box = el.getBoundingClientRect();
-        side = input.clientY < box.top + box.height / 2 ? 'before' : 'after';
+        side = pointerY < box.top + box.height / 2 ? 'before' : 'after';
       }
       break;
     case 'reorder-below':
@@ -301,18 +290,59 @@ function landing(from: string | null, at: DropAt, input: Input, el: Element): La
   return canDrop(from, into, true) ? { folder: into, beside: { path: row.path, side } } : null;
 }
 
-/** A row (or a folder's space) as the drag sees it: dragged (`drag`), and where a drop on it would land. */
+/** How a row lies, for its tree-item hitbox: an open folder's, the last in its folder's, or any other. */
+function hitboxOf(at: DropAt): DragHitbox {
+  const row = at.row!;
+  const mode = row.folder && !shut(row.path) ? 'expanded' : row.depth > 0 && lastIn(row.path) ? 'last-in-group' : 'standard';
+  return { tree: { indent: INDENT, level: row.depth, mode } };
+}
+/** The folder files from the computer go into, dropped on a row or a folder's space: a folder's own, a file's folder. */
+const outsideFolder = (at: DropAt) => (at.row ? (at.row.folder ? at.row.path : folderOf(at.row.path)) : at.folder);
+/**
+ * The row (or folder's space) the drag is over now, the innermost of the tree's taking it, as `ctx.drag` said: where on
+ * it, so that where it would land is worked out again as the pointer moves within it (a document's halves, which its
+ * hitbox does not tell apart).
+ */
+let current: { el: HTMLElement; get: () => DropAt; where: DropPlace } | null = null;
+
+/**
+ * A row (or a folder's space) as the drag sees it: dragged (`drag`), where a drop on it would land, and the computer's
+ * files taken into its folder (0209).
+ */
 function attachRow(el: HTMLElement, get: () => DropAt): () => void {
-  const at = (from: string | null, input: Input) => landing(from, get(), input, el);
-  const parts = [
-    dropTargetForElements({
-      element: el,
-      canDrop: ({ source, input }) => !!at(draggedPath(source.data), input),
-      getData: ({ source, input }) => ({ landing: at(draggedPath(source.data), input) }),
+  const at = (d: Dragged, where: DropPlace) => landing(d.file, get(), where, d.y, el);
+  const stops = [
+    ctx.drag.target(el, {
+      ...(get().row ? { hitbox: () => hitboxOf(get()) } : {}),
+      outside: true,
+      accepts: (d, where) => d.outside || !!at(d, where),
+      over: (where, d) => {
+        if (where && d) {
+          current = { el, get, where };
+          if (d.outside) {
+            onto.value = null;
+            beside.value = null;
+            over.value = outsideFolder(get());
+          } else shown(at(d, where));
+        } else if (current?.el === el) {
+          current = null;
+          shown(null);
+        }
+      },
+      drop: (d, where) => {
+        current = null;
+        if (d.outside) {
+          droppedOutside(outsideFolder(get()), d.items);
+          return;
+        }
+        const landed = at(d, where);
+        dragEnd();
+        if (d.file && landed) dropped(d.file, landed);
+      },
     }),
   ];
-  if (get().drag) parts.push(draggable({ element: el, getInitialData: () => ({ kind: DRAGGED, path: get().drag }) }));
-  return combine(...parts);
+  if (get().drag) stops.push(ctx.drag.item(el, { file: () => get().drag ?? null }));
+  return () => stops.forEach((stop) => stop());
 }
 
 function stopOpening() {
@@ -376,66 +406,44 @@ function dropped(from: string, at: Landing) {
   } else nav.move(from, folder);
 }
 
-/** The innermost place the drag is over that is the tree's, and where it lands there. */
-const landingOf = (targets: { data: Record<string | symbol, unknown> }[]) => (targets[0]?.data.landing as Landing | null | undefined) ?? null;
 const scroller = useTemplateRef<HTMLElement>('scroller');
 let stopDrag = () => {};
 onMounted(() => {
-  stopDrag = combine(
-    monitorForElements({
-      canMonitor: ({ source }) => draggedPath(source.data) !== null,
-      onDragStart: ({ source }) => {
-        dragging.value = draggedPath(source.data);
-      },
-      onDrag: ({ location }) => shown(landingOf(location.current.dropTargets)),
-      onDropTargetChange: ({ location }) => shown(landingOf(location.current.dropTargets)),
-      onDrop: ({ source, location }) => {
-        const from = draggedPath(source.data);
-        const at = landingOf(location.current.dropTargets);
+  const stops = [
+    // A drag of a file: the row it is shown on faded; where it would land worked out again as the pointer moves.
+    ctx.drag.onDrag(({ phase, dragged }) => {
+      if (phase === 'start') dragging.value = dragged.file;
+      else if (phase === 'move') {
+        if (current && !dragged.outside) shown(landing(dragged.file, current.get(), current.where, dragged.y, current.el));
+      } else {
+        current = null;
         dragEnd();
-        if (from && at) dropped(from, at);
-      },
+      }
     }),
     // Dragged near the tree's top or bottom edge: it scrolls.
-    autoScrollForElements({ element: scroller.value!, canScroll: ({ source }) => draggedPath(source.data) !== null }),
+    ctx.drag.scroll(scroller.value!),
+    // The space below the files: the top level.
     attachRow(scroller.value!, () => ({ folder: '' })),
-    // Files from the computer (0209): into the folder they are over (a file's, the one it is in; else the top), the
-    // images among them asked about, the others added as they are, by the app (0297); a folder's files with it (0301).
-    dropTargetForExternal({
-      element: scroller.value!,
-      canDrop: containsFiles,
-      onDragEnter: ({ location }) => (over.value = externalFolder(location.current.input)),
-      onDrag: ({ location }) => {
-        const folder = externalFolder(location.current.input);
-        if (over.value !== folder) over.value = folder;
-      },
-      onDragLeave: () => (over.value = null),
-      onDrop: ({ source, location }) => {
-        const folder = externalFolder(location.current.input);
-        over.value = null;
-        // Taken now, while the drop goes on: whether each is a folder is known only meanwhile.
-        const items = droppedItems(source.items);
-        if (!items.length) return;
-        ctx.moment('dropped');
-        if (folder) expand(folder);
-        void droppedFiles(items).then((found) => {
-          // Onto a whole folder (0149: a set), a dropped folder goes beside it, not into it, where nothing would show it.
-          const loose = isWhole(folder) ? found.filter((f) => !f.path) : found;
-          const folders = found.filter((f) => !loose.includes(f));
-          if (loose.length) void nav.addFiles(folder, loose.map((f) => f.file), loose.map((f) => f.path));
-          if (folders.length) void nav.addFiles(folderOf(folder), folders.map((f) => f.file), folders.map((f) => f.path));
-        });
-      },
-    }),
-  );
+  ];
+  stopDrag = () => stops.forEach((stop) => stop());
 });
 
-/** The folder a drag from outside is over: a folder's row, the folder a file's row is in, or the top (''). */
-function externalFolder(input: Input): string {
-  const row = document.elementFromPoint(input.clientX, input.clientY)?.closest<HTMLElement>('li[data-path]');
-  if (!row || !scroller.value?.contains(row)) return '';
-  const p = row.dataset.path ?? '';
-  return row.classList.contains('tree-dir') ? p : folderOf(p);
+/**
+ * Files from the computer (0209), dropped into a folder (a folder's row, a file's folder; else the top): the images
+ * among them asked about, the others added as they are, by the app (0297); a folder's files with it (0301).
+ */
+function droppedOutside(folder: string, items: readonly DroppedItem[]) {
+  over.value = null;
+  if (!items.length) return;
+  ctx.moment('dropped');
+  if (folder) expand(folder);
+  void droppedFiles(items).then((found) => {
+    // Onto a whole folder (0149: a set), a dropped folder goes beside it, not into it, where nothing would show it.
+    const loose = isWhole(folder) ? found.filter((f) => !f.path) : found;
+    const folders = found.filter((f) => !loose.includes(f));
+    if (loose.length) void nav.addFiles(folder, loose.map((f) => f.file), loose.map((f) => f.path));
+    if (folders.length) void nav.addFiles(folderOf(folder), folders.map((f) => f.file), folders.map((f) => f.path));
+  });
 }
 onBeforeUnmount(() => stopDrag());
 
@@ -470,7 +478,7 @@ function rowsInSight(): Map<string, { el: HTMLElement; top: number }> {
   if (!scroll) return rows;
   const view = scroll.getBoundingClientRect();
   for (const li of scroll.querySelectorAll<HTMLElement>('li[data-path]')) {
-    const el = li.classList.contains('tree-dir') ? (li.firstElementChild as HTMLElement) : li;
+    const el = li.classList.contains('files-tree-dir') ? (li.firstElementChild as HTMLElement) : li;
     const box = el.getBoundingClientRect();
     if (box.bottom >= view.top && box.top <= view.bottom) rows.set(li.dataset.path!, { el, top: box.top });
   }
@@ -517,7 +525,7 @@ function contextMenu(e: MouseEvent, path: string, kind: 'file' | 'folder' | 'top
 
 /** The menu for a row, from the keyboard (Shift+F10): by the row. */
 function menuFor(el: HTMLElement, path: string, kind: 'file' | 'folder' | 'top') {
-  const row = (el.querySelector('.tree-row') as HTMLElement | null) ?? el;
+  const row = (el.querySelector('.files-tree-row') as HTMLElement | null) ?? el;
   const box = row.getBoundingClientRect();
   nav.fileMenu(menuPath(path, kind), { x: box.left + 24, y: box.bottom });
 }
@@ -696,16 +704,16 @@ if (!firstShown()) revealFolderOf(selected.value);
 <template>
   <div
     ref="scroller"
-    :class="['tree-scroll', { 'drop-target': over === '' }]"
+    :class="['files-tree-scroll', { 'files-drop-target': over === '' }]"
     @contextmenu="contextMenu($event, '', 'top')"
   >
-    <ul ref="list" class="tree" role="tree" :aria-label="workspaceName" @keydown="onTreeKey">
+    <ul ref="list" class="files-tree" role="tree" :aria-label="workspaceName" @keydown="onTreeKey">
       <TreeFolder :folder="tree" :depth="0" />
     </ul>
     <!-- Right-click here for a new file or folder at the top level. -->
     <div
       ref="space"
-      class="tree-space"
+      class="files-tree-space"
       data-testid="tree-space"
       :tabindex="items.length ? -1 : 0"
       :role="items.length ? undefined : 'button'"
@@ -716,79 +724,3 @@ if (!firstShown()) revealFolderOf(selected.value);
     />
   </div>
 </template>
-
-<style>
-.tree-scroll { flex: 1; overflow: auto; min-height: 0; display: flex; flex-direction: column; }
-.tree-space { flex: 1 0 48px; }
-.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
-.tree li { position: relative; }
-.tree-row {
-  display: flex; width: 100%; gap: var(--sp-6); text-align: left; border: 0; border-radius: 0;
-  padding: var(--sp-3) var(--sp-8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
-}
-.tree [role='treeitem'] { outline: none; }
-.tree [role='treeitem']:focus-visible > .tree-row, .tree [role='treeitem']:focus-visible > .tree-dir-row { outline: 2px solid var(--accent); outline-offset: -2px; }
-.tree-file > .tree-row:hover, .tree-dir-row:hover { background: color-mix(in srgb, var(--selected) 60%, transparent); }
-.tree-icon { width: 12px; color: var(--muted); flex: none; }
-/* A document's own icon (0413): an emoji, as wide as an icon, in its own colours. */
-.tree-icon.doc-icon-text { width: 14px; margin-left: -1px; align-self: center; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: var(--emoji-font, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif); }
-.tree-file.selected .file-icon { color: var(--text); }
-.tree-folder { color: var(--muted); }
-.tree-file.selected > .tree-row { background: var(--selected); font-weight: 600; }
-/* A folder with text of its own (0147): its text open, marked as the open file is; untitled, as a file is. */
-.tree-dir.with-text.selected > .tree-dir-row { background: var(--selected); }
-.tree-dir.with-text.selected > .tree-dir-row .tree-folder { color: var(--text); font-weight: 600; }
-.tree-dir.with-text > .tree-dir-row .tree-folder { color: var(--text); }
-.tree-dir.with-text.untitled > .tree-dir-row .tree-name { color: var(--muted); font-style: italic; }
-/* Rows chosen together (0150): marked as the open file is, without its weight. */
-.tree-file.chosen > .tree-row, .tree-dir.chosen > .tree-dir-row { background: var(--selected); }
-.tree-file.chosen > .tree-row .tree-name, .tree-dir.chosen > .tree-dir-row .tree-name { color: var(--text); }
-/* A folder that is one thing (0149: a document set): drawn as a document is, by its mark's icon, never opened;
-   marked as the open file is while one of its documents is open. */
-.tree-dir.whole > .tree-dir-row .tree-folder { color: var(--text); }
-.tree-dir.whole.selected > .tree-dir-row { background: var(--selected); }
-.tree-dir.whole.selected > .tree-dir-row .tree-folder { font-weight: 600; }
-.tree-dir.whole .tree-fold:hover { background: none; }
-/* A document's row a component would take a drop onto (0146). */
-.tree-file.drop-onto > .tree-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-/* The folder shown in the main area (0096): marked as the open file is; its icon opens and closes it. */
-.tree-dir.shown > .tree-dir-row { background: var(--selected); }
-.tree-dir.shown > .tree-dir-row .tree-folder { color: var(--text); font-weight: 600; }
-.tree-fold { display: inline-flex; align-items: center; border-radius: var(--r-3); }
-.tree-fold:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
-.tree-file.untyped > .tree-row { color: var(--muted); }
-.tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* A name typed in its row (0310): where the name was, as tall as the row. */
-.tree-naming {
-  flex: 1; min-width: 0; margin: -2px 0; padding: var(--sp-1) var(--sp-4); font: inherit; font-weight: normal; color: var(--text);
-  background: var(--bg); border: 1px solid var(--accent); border-radius: var(--r-2); outline: none; cursor: text;
-}
-.tree-file.untitled .tree-name { color: var(--muted); font-style: italic; }
-.tree-dir-row { position: relative; }
-.tree-dir.drop-target > .tree-dir-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-.tree-dir.drop-target > ul { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
-.tree-scroll.drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
-.tree .dragging { opacity: 0.45; }
-/* Where a dragged row would land (0093): a line at the row's edge, from its indent. */
-.tree li.drop-before::before, .tree li.drop-after::after {
-  content: ''; position: absolute; left: var(--drop-indent, 8px); right: 4px; height: 2px; border-radius: var(--r-1);
-  background: var(--accent); pointer-events: none; z-index: 1;
-}
-.tree li.drop-before::before { top: -1px; }
-.tree li.drop-after::after { bottom: -1px; }
-/* Features' marks (0093): a small icon by the name; a file left out of something, faded. */
-.tree-mark { flex: none; display: inline-flex; align-items: center; color: var(--muted); }
-.tree-mark .file-icon { margin: 0; }
-.tree-mark-dot { width: 7px; height: 7px; border-radius: 50%; margin: 0 2px; }
-.tree-file.muted > .tree-row .tree-name, .tree-dir.muted > .tree-dir-row .tree-name { opacity: 0.5; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
-.tree [draggable='true'] { cursor: grab; }
-/* Only a folder's row has buttons; a file is renamed and deleted from its right-click menu, F2 and Delete (0119). */
-.tree-conflict { margin-left: 4px; color: var(--warn); font-size: var(--fs-11); cursor: pointer; text-decoration: underline dotted; }
-.tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }
-/* A file changed here and not synced (0373: larger than 50 MB, say): its tip says why. */
-.tree-not-synced { color: var(--warn); }/* A touch screen (0318): each row a finger's height, 44px; a folder's fold as wide as a finger, the row's height. */
-@media (pointer: coarse) {
-  .tree-row, .tree-dir-row { min-height: 44px; align-items: center; }
-  .tree-fold { align-self: stretch; justify-content: center; min-width: 32px; }
-}
-</style>

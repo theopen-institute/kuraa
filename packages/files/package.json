@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "files",
     "label": "File tree",
@@ -43,12 +42,8 @@
     "build": "tsup && node ../../scripts/contract-types.mjs files"
   },
   "dependencies": {
-    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
-    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.2.1",
-    "@atlaskit/pragmatic-drag-and-drop-hitbox": "3.0.0",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "vue": "^3.5.45"
   }
 }

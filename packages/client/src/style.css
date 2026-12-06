@@ -161,11 +161,11 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .fallback-nav { position: absolute; top: 6px; left: 4px; z-index: 5; }
 .fallback-button { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; border-color: transparent; background: none; color: var(--muted); }
 .fallback-button:hover { color: var(--text); background: var(--selected); }
-.modal.files-list { width: min(520px, 92vw); max-height: min(560px, 80vh); grid-template-rows: auto minmax(0, 1fr) auto; }
-.files-list ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
-.files-list li button { display: flex; gap: var(--sp-8); align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); }
-.files-list li button.active { background: var(--selected); }
-.files-list-folder { font-size: var(--fs-12); margin-left: auto; }
+.modal.file-list { width: min(520px, 92vw); max-height: min(560px, 80vh); grid-template-rows: auto minmax(0, 1fr) auto; }
+.file-list ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
+.file-list li button { display: flex; gap: var(--sp-8); align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); }
+.file-list li button.active { background: var(--selected); }
+.file-list-folder { font-size: var(--fs-12); margin-left: auto; }
 .panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
 /* The column at the right edge (0210: the inspector, a surface in the `side` region): a narrow column of its own, last,
    beside whatever else is open. */
@@ -694,8 +694,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
    (0345: a PDF and an image are zoomed by a pinch of their own). */
 @media (hover: none) {
   :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .format-bar, button, label, summary,
-    [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"],
-    .tree-file, .tree-dir-row, .tree-space, .tab) {
+    [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"], .tab) {
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   }
   :where(input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]) {

@@ -528,7 +528,9 @@ second merged into it before it was finished), as §5 and §6 proposed:
   manifest yet (navigation parts), as drag's was. `fakePageContext` gives them to any part, as it gives `ctx.drag`.
 - **The manifests.** Found by `check` itself (every component's sources read with the new tags), and a search of `.vue`
   templates, which `check` does not see (none used them there without the script too): 33 components name one or both
-  (`requires`), the e2e marks example (`tests/e2e/serve.ts`, feature-example) the window. find names `kuraa.prosemirror`
+  (`requires`), the e2e marks example (`tests/e2e/serve.ts`, feature-example) the window. And annotations, which
+  `check` could not see: it hands its whole context to the kinds of annotation (`{ ...ctx, ...document }`), and
+  comments and coding open cards and files through it (the browser tests found it: comments' box refused). find names `kuraa.prosemirror`
   too (below), with prosemirror-kit among its dependencies.
 - **`kuraa.page` 6.0 amended, not 7.0.** No release has carried 6.0 (v0.24.0's `compat/declarations/` has 5.0), so its
   step (`translate/kuraa-page-5.ts`) gained the points in `MOVED`: a component naming 5 is given `files`, `window` and

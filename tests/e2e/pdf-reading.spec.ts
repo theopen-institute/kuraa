@@ -96,6 +96,9 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     await expect(shown.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('estuary');
     await select('estuary');
     await page.getByTestId('pdf-highlight').click();
+    // The highlight kept and drawn before the panel is opened (Firefox on CI once clicked the button while it was
+    // being saved, and no panel came: candidate 0.24.1).
+    await expect(shown.getByTestId('pdf-page:1').locator('.format-pdf-mark')).toHaveCount(1);
 
     // The panel, from the button at the PDF's foot: both, the comment's text with its passage.
     await page.getByTestId('pdf-comments-open').click();

@@ -112,7 +112,10 @@ Step 2 reads §4's other services and "How it would be built" so:
   `editor.overTitle` and `editor.underTitle`; `may` `workspace.live` and `notify`). So every member is gated as a part's
   is: a service its manifest does not name throws, a room opens only with `workspace.live`. It reads its own points
   as a part reads the points it provides (`ctx.contributions`, each contribution guarded, by its feature's id;
-  `onContributions` as the features in use change), where it was given the features themselves: `roomFeatures.ts`,
+  `onContributions` as the features in use change), where it was given the features themselves. Which features
+  contribute is as the client read it before (`pointsInUse.ts`' `refusal`): one whose manifest the host has not said
+  contributes too, where a part's points are read only from features whose manifests name them (the browser specs'
+  features have none). So: `roomFeatures.ts`,
   `UnderTitle.vue` and `OverTitle.vue` take contributions now. `App.vue` makes one context for each pane (the same each
   time, so its document opens once; another once the host is asked another way, its access code changed, so the
   document opens afresh as when the editor watched the host itself), and `embedEditor.ts` one for each embedded editor

@@ -5,6 +5,7 @@
   "type": "module",
   "kuraa": {
     "id": "env-podman",
+    "label": "Podman",
     "host": "./src/index.ts",
     "runtimes": ["node"],
     "brings": {

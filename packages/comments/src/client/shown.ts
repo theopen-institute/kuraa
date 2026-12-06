@@ -25,6 +25,8 @@ export interface ShownHelpers {
   /** The half's styles, once. */
   /** Open one of the component's panels (Comments), by its own context: the context given here is the base's. */
   openPanel(id: string): void;
+  /** Tell the person something, by its own context: the base's manifest does not say it may (0417 §9), Comments' does. */
+  notify(text: string, kind?: 'info' | 'warn'): void;
 }
 
 /** What it says. */
@@ -142,7 +144,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   async function change(body: { put: Item } | { remove: string }): Promise<boolean> {
     const mine = me();
     if (!mine) {
-      ctx.notify(T.noIdentity, 'warn');
+      h.notify(T.noIdentity, 'warn');
       return false;
     }
     try {
@@ -153,7 +155,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       card?.view?.update();
       return true;
     } catch (e) {
-      ctx.notify(T.failed(ctx.explain(e).text), 'warn');
+      h.notify(T.failed(ctx.explain(e).text), 'warn');
       return false;
     }
   }
@@ -187,7 +189,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     const p = passage(s);
     const mine = me();
     if (!p) return;
-    if (!mine) return void ctx.notify(T.noIdentity, 'warn');
+    if (!mine) return void h.notify(T.noIdentity, 'warn');
     places.clearSelection();
     await change({ put: h.newItem(ctx, mine, 'highlighting', '', targetOf(p.from, p.to)) });
   }
@@ -197,7 +199,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     const p = passage(s);
     const mine = me();
     if (!p) return;
-    if (!mine) return void ctx.notify(T.noIdentity, 'warn');
+    if (!mine) return void h.notify(T.noIdentity, 'warn');
     closeCard();
     const rect = s.rect;
     const c = openCard(ctx.window, {

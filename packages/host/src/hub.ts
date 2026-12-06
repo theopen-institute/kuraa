@@ -882,13 +882,14 @@ export class Hub {
   private peerOptions(): PeerOptions {
     // A server has no person (0099), whatever this computer keeps.
     const server = this.o.server ? { person: null } : {};
-    // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is.
-    const wake = { wake: () => this.wakeAt };
-    if (!this.o.settings) return { ...this.o.peers, ...server, ...wake };
+    // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
+    // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
+    const fromHub = { wake: () => this.wakeAt, personMade: () => void this.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
     const named = this.o.settings.current.deviceName;
-    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...wake };
+    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...fromHub };
   }
 
   /** What this hub's device is called in a workspace it joins or copies: as its person named it, else as a seat is (0170). */
@@ -1179,7 +1180,8 @@ export class Hub {
         // settings (0422), so none where this hub keeps none of yours (a server's own).
         manageOnline: (this.owner && !this.o.server) || !!this.o.seatBackups,
         ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
-        yourBackups: () => this.you ?? null,
+        // Only while the store is open: before (no identity yet, or opening), none may be added (canManage says so).
+        yourBackups: () => (this.you?.host ? this.you : null),
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         personChanged: () => this.personChanged(),
@@ -1436,10 +1438,10 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, heldByServer, present, computer, revokedFile, lan } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, heldByServer, present, computer, revokedFile, lan, personMade } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
+          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
           joined = await joinWorkspace({ dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.

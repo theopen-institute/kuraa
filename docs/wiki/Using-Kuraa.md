@@ -82,7 +82,12 @@ Select an image to drag its sides narrower or wider and, alone on its line, plac
 right from the bar above it; drag an image or selected text to the side of a paragraph to put them in
 columns, and drag the gap between columns to share the line. The file keeps them as Pandoc and Quarto
 write them (`{width=60% fig-align=right}`, `:::: columns`), typed that way too, and every export
-follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)); `| a | b |` then Enter
+follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)). The formatting bar's
+**Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
+paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
+(`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
+and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
+([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
 makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
 `$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
@@ -115,7 +120,7 @@ until something else is chosen, and where only one feature offers, there is noth
 (0417 §7).
 Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
-on your computer with your other keys and pairings, never in a workspace, and on all your computers if you choose; a
+on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)); a
 feature reaches only the sites its component names (0417, the credentials step).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only
@@ -238,7 +243,8 @@ The main area is **one page**: a click (in the file tree, on a card, a search's 
 place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
 **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
 or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
-closes the pane beside. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
+closes the pane beside. In the desktop app ⌘W (Ctrl+W) closes the tab you are in, as **File › Close this tab** does, and the
+window only once no tab is left; ⇧⌘W closes the window meanwhile. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
 beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
 panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),

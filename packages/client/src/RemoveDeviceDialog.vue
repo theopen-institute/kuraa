@@ -181,9 +181,9 @@ function cancel() {
 <style scoped>
 /* Lost or stolen, in red: the theme's red (the one for deleted text), not --warn's orange, which every Remove button wears. */
 .remove-device-lost { color: var(--tok-deleted); font-weight: 600; }
-.remove-device-recover { display: grid; gap: 8px; margin: 0.25rem 0 0.75rem; padding-left: 0.75rem; border-left: 3px solid var(--tok-deleted); }
+.remove-device-recover { display: grid; gap: var(--sp-8); margin: 0.25rem 0 0.75rem; padding-left: 0.75rem; border-left: 3px solid var(--tok-deleted); }
 .remove-device-recover p { margin: 0; }
-.remove-device-recover .check { display: flex; gap: 8px; align-items: baseline; }
+.remove-device-recover .check { display: flex; gap: var(--sp-8); align-items: baseline; }
 .remove-device-warning { border-left: 3px solid var(--tok-deleted); padding-left: 0.75rem; margin: 0.25rem 0 0.75rem; color: var(--text); }
 .remove-device-recover .remove-device-warning { border: 0; padding: 0; margin: 0; color: var(--tok-deleted); font-weight: 600; }
 .remove-device-warning strong { color: var(--tok-deleted); }

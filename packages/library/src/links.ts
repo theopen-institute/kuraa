@@ -117,9 +117,9 @@ function linkOf(fields: Record<string, unknown> | null | undefined): string | nu
 const ending = (s: string) => `${s.replace(/\s+$/, '')}\n`;
 
 /** A person as a commit credits them, from what a link keeps of them. */
-const credited = (by: { name: string; email: string } | undefined): Person | null => (by?.email ? { name: by.name, email: by.email, color: '' } : null);
+const credited = (by: { name: string; email: string } | undefined): Person | null => (by && (by.name || by.email) ? { name: by.name, email: by.email, color: '' } : null);
 /** What a link keeps of who linked it, from who asked. */
-const kept = (by: Person | null) => (by?.email ? { name: by.name, email: by.email } : undefined);
+const kept = (by: Person | null) => (by && (by.name || by.email) ? { name: by.name, email: by.email } : undefined);
 
 // ---------------------------------------------------------------------------
 // What this computer keeps of each link: the note's version and text last in step

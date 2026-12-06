@@ -22,6 +22,8 @@ export interface SelfContext {
   name(): string;
   /** NodeOptions: the person, a vouch from another computer, the signing key, where revoked keys are, held by a server, the present key. */
   person(): Person | null | undefined;
+  /** An identity made here (ensurePerson), said to whoever waits on one (NodeOptions.personMade). */
+  personMade(): void;
   vouched(): Vouched | undefined;
   signing(): KeyPair | undefined;
   revokedFile(): string | undefined;
@@ -71,11 +73,15 @@ export class Self {
   async ensurePerson(): Promise<void> {
     if (this.ctx.person() !== undefined || this.ctx.vouched() || (await this.person())) return;
     const name = (await this.ctx.git().setting('user.name')) || this.ctx.name();
+    let made = false;
     try {
       await createPerson(name);
+      made = true;
       this.ctx.log(`peers: made an identity for whoever runs this, as ${name} (${personFile()})`);
     } catch { /* made meanwhile, by another workspace's host */ }
     this.personRead = null;
+    // Said only by the one that made it: nothing else learns of it (the hub's settings store waited on it, 0205).
+    if (made) this.ctx.personMade();
   }
 
   /** Write the workspace's policy down if it has none (Identity.ensureGenesis). */
@@ -122,7 +128,7 @@ export class Self {
    * Say in this workspace which key this device's commits are signed with (with
    * that key's signature) and, if this computer keeps its person's identity,
    * that the key is theirs and which of their keys they revoked (with their
-   * signature): again when any of that changes. Whether anything was said.
+   * signature), with this device's name: again when any of that changes. Whether anything was said.
    */
   async syncPerson(): Promise<boolean> {
     const key = await this.signingKeyNow();
@@ -134,7 +140,8 @@ export class Self {
       const st = await stat(revoked);
       revokedStamp = `${st.mtimeMs}:${st.size}`;
     } catch { /* none */ }
-    const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
+    // Its name too (0332): renamed, it is said again, so the others call it by the new one.
+    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
     // A seat (0174): its key held by a server, in its own word, with the policy operations it has (what it signed among

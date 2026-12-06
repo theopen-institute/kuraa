@@ -120,7 +120,7 @@ if (!readFileSync(join(HERE, 'plugin/ios/Package.swift'), 'utf8').includes(`exac
 const NATIVE = ['WebKit', 'UIKit', 'UserNotifications', 'CoreData', 'CoreLocation', 'CoreText', 'CoreImage', 'CloudKit', 'QuartzCore', 'CoreGraphics', 'Foundation', 'CoreFoundation'];
 
 for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
-  if (!existsSync(join(ROOT, 'packages/git-native/prebuilds', host, 'kuraa__git-native.bare'))) {
+  if (!existsSync(join(ROOT, 'packages/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {
     throw new Error(`libgit2 is not built for ${host}: node packages/git-native/build/build-es-git.mjs --target ${host === 'ios-arm64' ? 'aarch64-apple-ios' : 'aarch64-apple-ios-sim'}`);
   }
 }

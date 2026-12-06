@@ -426,8 +426,8 @@ function openDraftIn(p: string) {
   openDraft(p, draftIn ? { in: 'tab', group: draftIn } : undefined);
 }
 /**
- * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): every pane's tabs shown,
- * one tab or more, with ＋ and the other pane at their right; no pane offered beside.
+ * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): the panes joined into one
+ * (0443), its tabs with ＋ at their right; no pane offered beside.
  */
 const oneAtATime = ref(false);
 {
@@ -1136,6 +1136,22 @@ onBeforeUnmount(() => fh.dispose());
 const placed = computed(() => L.place(layout.value));
 /** The panes in the order they are drawn: as they were made, so one's moving in the tree never draws it again. */
 const groupIds = computed(() => Object.keys(layout.value.groups));
+/**
+ * Where one pane is seen at a time, there is one (0443, changes 0343): another, there when the window narrowed or made
+ * while it is narrow, has its tabs joined into the one seen; with room for two again, they are in a pane beside again.
+ */
+let joined: L.Joined[] = [];
+watch([oneAtATime, () => groupIds.value.length], ([narrow, panes]) => {
+  if (narrow && panes > 1) {
+    const r = L.join(layout.value);
+    joined = [...joined, ...r.joined];
+    layout.value = r.layout;
+  } else if (!narrow && joined.length) {
+    const was = joined;
+    joined = [];
+    layout.value = L.unjoin(layout.value, was);
+  }
+}, { immediate: true });
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
 const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit } = usePaneCommands({
@@ -1253,8 +1269,8 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
     // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either), at every width
-    // (0406); where one pane is seen at a time, while there is another pane too, the way to it (0343).
-    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1 || (oneAtATime.value && groupIds.value.length > 1),
+    // (0406; where one pane is seen at a time there is one, 0443).
+    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,
   };
 }));
 /** Each pane's body a place to drop a tab or a file (paneDrops.ts), once. */
@@ -1315,10 +1331,6 @@ const paneApp: PaneGroupApp = {
     void fileActions.value?.create(newDocumentFolder.value).finally(() => (draftIn = null));
   },
   pickTab: (group) => (newTabIn.value = group),
-  otherPane: (group) => {
-    const other = L.groupOrder(layout.value).find((g) => g !== group);
-    if (other) activateGroup(other);
-  },
   bodyRef,
   closePane,
   goTab,

@@ -149,7 +149,6 @@ export const S = {
     /** ＋ in a pane's tabs (0352): a new document in a new tab; held (or right-clicked), a document to open in one. */
     newDocumentTab: 'New document in a new tab',
     newDocumentTabTitle: 'New document in a new tab (hold, or right-click, to open a document in one)',
-    otherPane: 'Show the other pane',
     /** The button at the right of the tabs (0192). */
     beside: 'Open beside: what this pane shows, again to its right',
     /** A file's menu, and ⌥-click (0192). */
@@ -1082,7 +1081,7 @@ export const S = {
   /** A key or a pairing on all your computers (0206). */
   sharing: {
     onAll: 'Use on all my computers',
-    about: 'Sealed in your settings for your own computers alone: they use it without asking. A server that keeps a copy of your settings cannot read it. Off, your other computers forget it; this one keeps it.',
+    about: 'On unless you turn it off: sealed in your settings for your own computers alone, which use it without asking, so a workspace you copy onto one of them backs up from the start. A server that keeps a copy of your settings cannot read it. Off, your other computers forget it; this one keeps it.',
     allow: (label: string) => `Allow this ${label} pairing on all my computers`,
     allowAbout: (label: string) => `${label} may count each computer as a device of your account, and refuse a pairing used on several: off until you allow it, to try.`,
   },

@@ -136,8 +136,21 @@ export class Backups {
     }));
   }
 
-  /** The backups the settings keep for this workspace, each of a kind offered here, with its remote (made where none is at its address). */
-  private async read(): Promise<Map<string, Target>> {
+  /**
+   * The backups the settings keep for this workspace, each of a kind offered here, with its remote (made where none is at
+   * its address). One read at a time: two at once (a backup added, listed at once, while the settings' commit has every
+   * workspace read them again) would each find no remote at a new backup's address and both make it, and the second fail.
+   */
+  private read(): Promise<Map<string, Target>> {
+    const next = this.reading.then(() => this.readNow());
+    this.reading = next.catch(() => undefined);
+    return next;
+  }
+
+  /** The reads of the settings, one after another (read). */
+  private reading: Promise<unknown> = Promise.resolve();
+
+  private async readNow(): Promise<Map<string, Target>> {
     const out = new Map<string, Target>();
     const store = this.o.store();
     const id = store && (await this.o.workspaceId());
@@ -341,6 +354,12 @@ export class Backups {
       return s?.error ? `${name}: ${s.error}` : (said ?? `Synced with ${name}`);
     });
     return { ok: names.every((n) => !this.status.get(n)?.error), messages };
+  }
+
+  /** Sync again with each backup whose last sync did not go through (a token for its site given or taken here, 0440). */
+  async retryFailed(): Promise<void> {
+    const names = (await this.names()).filter((n) => this.status.get(n)?.error);
+    await Promise.all(names.map((n) => this.sync(n)));
   }
 
   /**

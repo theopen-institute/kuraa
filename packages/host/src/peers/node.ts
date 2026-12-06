@@ -80,6 +80,11 @@ export interface NodeOptions {
   merges?: string;
   /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
   person?: Person | null;
+  /**
+   * Told once this node made this computer an identity, there being none (Self.ensurePerson, 0066): for the hub to
+   * open what waits on one (your settings, 0205), as it does when the identity is made from a page.
+   */
+  personMade?: () => void;
   /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;
   /** This computer's signing key is held by a server (0174: a seat): it says so in each workspace, and vouches for it so. */
@@ -366,6 +371,7 @@ export class PeerNode {
       log: (m) => this.o.log(m),
       name: () => this.name,
       person: () => this.o.person,
+      personMade: () => this.o.personMade?.(),
       vouched: () => this.o.vouched,
       signing: () => this.o.signing,
       revokedFile: () => this.o.revokedFile,

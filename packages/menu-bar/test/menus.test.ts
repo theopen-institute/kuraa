@@ -8,6 +8,7 @@ const c = (id: string, label: string, keys?: string, group?: string): PaletteCom
 it("puts the core's commands where a computer's apps have them, every component's in Tools, each component's together (0369, step 4)", () => {
   const menus = menusOf([
     c('core:new-document', 'New Document', 'Alt-Mod-n'),
+    c('core:close-tab', 'Close'),
     c('core:back', 'Back', 'Ctrl-Mod-ArrowLeft'),
     c('core:beside', 'Open a Pane Beside', 'Mod-\\'),
     c('core:insert-table', 'Insert Table', 'Mod-Alt-t'),
@@ -21,8 +22,8 @@ it("puts the core's commands where a computer's apps have them, every component'
   ]);
   expect(menus).toEqual([
     { id: 'app', label: 'app', items: [{ id: 'core:settings', label: 'Settings', keys: 'Mod-,' }] },
-    // ⌘N in the menu, as a computer's apps have it.
-    { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }] },
+    // ⌘N and ⌘W (the tab's) in the menu, as a computer's apps have them.
+    { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }, { id: 'core:close-tab', label: 'Close', keys: 'Mod-w' }] },
     // Undo and Redo in Edit, in place of the webview's own (0398).
     { id: 'edit', label: 'edit', items: [{ id: 'core:undo', label: 'Undo', keys: 'Mod-z' }, { id: 'core:redo', label: 'Redo', keys: 'Mod-Shift-z' }] },
     { id: 'view', label: 'view', items: [{ id: 'core:beside', label: 'Open a Pane Beside', keys: 'Mod-\\' }] },

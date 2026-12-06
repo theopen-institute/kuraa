@@ -160,7 +160,7 @@ export class LibgitRepository implements Repository {
    * when the repository is collected: some 150,000 overflowed a thread's stack, and the host died (signal 4). Opened
    * again, the old one goes with a chain this short. A call may make a few wrappers; tests lower it.
    */
-  static reopenAfter = 10_000;
+  static reopenAfter = 5_000;
 
   /** The repository, opened once it is one, and again after `reopenAfter` calls of it. */
   private async repo(): Promise<EsRepository> {

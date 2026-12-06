@@ -15,7 +15,7 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -362,14 +362,43 @@ test('renders after downloading pandoc when first needed, and saves what it rend
     await click(app, 'save-html');
     await expect.poll(() => existsSync(saved), { timeout: 30_000 }).toBe(true);
     expect(readFileSync(saved, 'utf8')).toContain('Field notes');
-    // Two downloads at once: each taken in, then asked where in turn, neither lost. (Asked by a dialog while the
-    // webview waited, a second download re-entered the first's handler and the app aborted, 2026-12-06.)
+  } finally {
+    await app.quit();
+  }
+});
+
+test('saves two downloads asked for at once, each where the person says, and none where they cancel (0446)', async () => {
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS });
+  try {
+    await openNotes(app);
+    // Each taken in, then asked where in turn, neither lost. (Asked by a dialog while the webview waited, a second
+    // download re-entered the first's handler and the app aborted, 2026-12-06.)
     const both = mkdtempSync(join(tmpdir(), 'kuraa-saved-two-'));
     await app.answerSave(join(both, 'one.txt'));
     await app.answerSave(join(both, 'two.txt'));
-    await app.evaluate(`(() => { for (const [name, text] of [['a.txt', 'first'], ['b.txt', 'second']]) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; document.body.append(a); a.click(); a.remove(); } return true; })()`);
+    const download = (files: [string, string][]) => `(() => { for (const [name, text] of ${JSON.stringify(files)}) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; document.body.append(a); a.click(); a.remove(); } return true; })()`;
+    await app.evaluate(download([['a.txt', 'first'], ['b.txt', 'second']]));
     await expect.poll(() => ['one.txt', 'two.txt'].filter((f) => existsSync(join(both, f))).length, { timeout: 30_000 }).toBe(2);
     expect(['one.txt', 'two.txt'].map((f) => readFileSync(join(both, f), 'utf8')).sort()).toEqual(['first', 'second']);
+    // One of two cancelled (whichever finishes first: the same bytes, so either), the other saved: nothing more saved,
+    // and neither left where they were taken in.
+    const names = [`c-${Date.now()}.txt`, `d-${Date.now()}.txt`];
+    await app.answerSave(null);
+    await app.answerSave(join(both, 'three.txt'));
+    await app.evaluate(download(names.map((n) => [n, 'third'] as [string, string])));
+    await expect.poll(() => existsSync(join(both, 'three.txt')), { timeout: 30_000 }).toBe(true);
+    expect(readFileSync(join(both, 'three.txt'), 'utf8')).toBe('third');
+    const takenIn = join(tmpdir(), 'kuraa-downloads');
+    const left = () => {
+      try {
+        return readdirSync(takenIn, { recursive: true }).map((p) => basename(String(p)));
+      } catch {
+        return [];
+      }
+    };
+    await expect.poll(() => left().filter((f) => names.includes(f)), { timeout: 30_000 }).toEqual([]);
+    expect(readdirSync(both).sort()).toEqual(['one.txt', 'three.txt', 'two.txt']);
   } finally {
     await app.quit();
   }

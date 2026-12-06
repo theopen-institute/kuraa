@@ -13,26 +13,10 @@ import { parse } from 'vue/compiler-sfc';
 const PACKAGES = join(import.meta.dirname, '../..');
 const SRC = join(import.meta.dirname, '../src');
 
-/** Classes still the client's while their component is not yet sealed (`"unsealed": "0426"` in its package.json). */
-type Exceptions = readonly { component: string; classes: readonly string[] }[];
-
-/**
- * What the client still styles of components not yet sealed, each with its component: each goes from here, and from
- * style.css into the component's own styles.css, as that component is sealed. None since the editor's look became its
- * own (0423 step 5), the code blocks it draws (`editor-code-node…`, once `code-node…`) with it.
- */
-const STILL_THE_CLIENTS: Exceptions = [];
-
-/**
- * What the client's templates still draw of components not yet sealed: none since the files list's (FilesList.vue, the
- * core's dialog) became the core's `file-list…` as the file tree was sealed.
- */
-const STILL_DRAWN_BY_THE_CLIENT: Exceptions = [];
-
 const packages = readdirSync(PACKAGES).flatMap((dir) => {
   try {
-    const p = JSON.parse(readFileSync(join(PACKAGES, dir, 'package.json'), 'utf8')) as { kuraa?: { id?: string }; unsealed?: string };
-    return p.kuraa?.id ? [{ id: p.kuraa.id, unsealed: 'unsealed' in p }] : [];
+    const p = JSON.parse(readFileSync(join(PACKAGES, dir, 'package.json'), 'utf8')) as { kuraa?: { id?: string } };
+    return p.kuraa?.id ? [{ id: p.kuraa.id }] : [];
   } catch {
     return [];
   }
@@ -81,24 +65,16 @@ function drawn(): Map<string, { owner: string; file: string }> {
   return out;
 }
 
-/** What is found beyond the exceptions, and the exceptions no longer found (so that a list only shrinks). */
-function beyond(found: Map<string, string>, exceptions: Exceptions) {
-  const allowed = new Map(exceptions.flatMap((e) => e.classes.map((c) => [c, e.component] as const)));
-  return {
-    unexcepted: [...found].filter(([c]) => !allowed.has(c)).map(([c, id]) => `.${c} (${id})`),
-    stale: [...allowed].filter(([c, id]) => found.get(c) !== id).map(([c]) => c),
-  };
-}
+/** Each class found, with its component, as words. */
+const listed = (found: Map<string, string>) => [...found].map(([c, id]) => `.${c} (${id})`);
 
 describe('the client’s stylesheet and templates, and components’ classes (0426 §3)', () => {
-  it('styles no class with a component’s prefix, but those still the client’s while their component is unsealed', () => {
-    expect(beyond(styled(), STILL_THE_CLIENTS)).toEqual({ unexcepted: [], stale: [] });
+  it('styles no class with a component’s prefix', () => {
+    expect(listed(styled())).toEqual([]);
   });
 
-  it('draws no class with a component’s prefix in its templates, but those still the client’s while their component is unsealed', () => {
-    const found = drawn();
-    const r = beyond(new Map([...found].map(([c, { owner }]) => [c, owner])), STILL_DRAWN_BY_THE_CLIENT);
-    expect({ ...r, unexcepted: r.unexcepted.map((c) => `${c} in ${found.get(c.slice(1, c.indexOf(' ')))?.file}`) }).toEqual({ unexcepted: [], stale: [] });
+  it('draws no class with a component’s prefix in its templates', () => {
+    expect([...drawn()].map(([c, { owner, file }]) => `.${c} (${owner}) in ${file}`)).toEqual([]);
   });
 
   it('reads a template’s static classes, each by the component whose prefix it has', () => {
@@ -106,10 +82,5 @@ describe('the client’s stylesheet and templates, and components’ classes (04
     const classes = staticClasses('<template><div class="theme-editor-mount pane"><span :class="x" class="theme-panel-mount" /></div></template>', 'T.vue');
     expect(classes).toEqual(['theme-editor-mount', 'pane', 'theme-panel-mount']);
     expect(classes.map(ownerOf)).toEqual(['theme-editor', undefined, undefined]);
-  });
-
-  it('keeps exceptions only for components not yet sealed', () => {
-    const sealed = new Set(packages.filter((p) => !p.unsealed).map((p) => p.id));
-    expect([...STILL_THE_CLIENTS, ...STILL_DRAWN_BY_THE_CLIENT].filter((e) => sealed.has(e.component)).map((e) => e.component)).toEqual([]);
   });
 });

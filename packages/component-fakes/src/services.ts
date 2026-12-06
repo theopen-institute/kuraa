@@ -37,6 +37,8 @@ export function fakeFormats(o: FakeFormatsOptions = {}): FakeFormats {
   return {
     editor: (type) => editors[type] ?? null,
     format: (type) => formats[type] ?? null,
+    // Its page half's source, given a context offering the fake formats' own services.
+    source: (type) => formats[type]?.source?.({ service: <T,>(name: string) => (Object.values(formats).find((f) => f.services?.[name])?.services?.[name] ?? null) as T | null }) ?? null,
     type: (id) => o.types?.[id] ?? null,
     languages: () => languages,
     onChange: (fn) => told.add(fn),

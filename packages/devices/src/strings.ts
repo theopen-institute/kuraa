@@ -11,11 +11,12 @@ export const S = {
   refresh: 'Look again',
   refreshing: 'Looking…',
 
-  bringIn: 'Copy',
-  bringInTitle: 'A copy in the workspace: yours to edit, never changed by the notebook again',
+  /** What is done here names the workspace it goes into (0429): the open one. */
+  bringIn: (workspace: string) => `Copy into ${workspace}`,
+  bringInTitle: (workspace: string) => `A copy in ${workspace}: yours to edit, never changed by the notebook again`,
   bringing: 'Copying…',
-  link: 'Link',
-  linkTitle: (label: string) => `A document kept in step with the notebook as it changes on your ${label}, read only here`,
+  link: (workspace: string) => `Link into ${workspace}`,
+  linkTitle: (label: string, workspace: string) => `A document in ${workspace} kept in step with the notebook as it changes on your ${label}, read only here`,
   linking: 'Linking…',
   linked: 'Linked',
   linkedTitle: (path: string) => `Linked to ${path}: open it`,
@@ -95,7 +96,7 @@ export const S = {
     styles: { plain: 'Plain', heading: 'Heading', bold: 'Bold', bullet: 'Bullet', bullet2: 'Bullet within a bullet', numbered: 'Numbered', check: 'Checkbox', checked: 'Ticked' },
   },
   addedPages: (n: number, label: string) => `${n === 1 ? 'A page' : `${n} pages`} added on your ${label}, not shown here yet.`,
-  notInWorkspace: (label: string) => `Read from your ${label}: not in the workspace.`,
+  notInWorkspace: (label: string, workspace: string) => `Read from your ${label}: not in ${workspace}.`,
   /** A PDF here linked to a library's (0251). */
   pdfLink: {
     from: (source: string) => `From ${source}`,

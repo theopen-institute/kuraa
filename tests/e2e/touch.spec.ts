@@ -304,8 +304,13 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   // Each tab its whole name, none over the next.
   const tabs = await page.locator('.settings-nav .settings-tab').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })));
   for (let i = 1; i < tabs.length; i++) expect(tabs[i]!.left).toBeGreaterThanOrEqual(tabs[i - 1]!.right);
+  // Components' boxes, and This device's (its features' boxes since 0417 step 5a: the same class, earlier in the window,
+  // drawn there while its section is hidden), each seen in its own section.
   await page.getByTestId('settings-tab-components').tap();
-  await expect(page.locator('.component-check').first()).toBeVisible();
+  await expect(page.locator('.component-check').filter({ visible: true }).first()).toBeVisible();
+  expect(await small(page)).toEqual([]);
+  await page.getByTestId('settings-tab-device').tap();
+  await expect(page.getByTestId('device-features').locator('.component-check').first()).toBeVisible();
   expect(await small(page)).toEqual([]);
 });
 

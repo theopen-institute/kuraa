@@ -58,8 +58,12 @@ const BARE_SINCE: { readonly [kit: string]: string | null } = {
   '@kuraa-writer/editor': null,
 };
 
-/** The kits whose contexts give services by name (`ctx.service`, `ctx.platform`): a host half's and a page half's. */
-const CONTEXT_KITS = new Set(['@kuraa-writer/host-kit', '@kuraa-writer/page-kit']);
+/**
+ * The kits whose contexts give services by name (`ctx.service`, `ctx.platform`): a host half's and a page half's; and a
+ * format's page half's, its page members' (format-kit's `FormatPageContext`) and its editor module's (prosemirror-kit's
+ * `EditorContext`), `service` alone (0426 step 6).
+ */
+const CONTEXT_KITS = new Set(['@kuraa-writer/host-kit', '@kuraa-writer/page-kit', '@kuraa-writer/format-kit', '@kuraa-writer/prosemirror-kit']);
 
 /**
  * The points the file types of data describe (a theme's file, a style's, a language pack's): code that writes one uses
@@ -274,7 +278,7 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
       }
     }
   };
-  /** A call of a context's `service` or `platform` (a kit's): the point asked for, where its name is known. */
+  /** A call of a context's `service` or `platform` (a kit's, CONTEXT_KITS): the point asked for, where its name is known. */
   const asks = (call: ts.CallExpression) => {
     const callee = call.expression;
     if (!ts.isPropertyAccessExpression(callee)) return;

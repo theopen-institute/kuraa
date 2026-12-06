@@ -278,7 +278,9 @@ The name opens the menu of places: the workspaces; apart below them yours, the *
 components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,
 and you stay where you are. Choosing a workspace in the header's menu shows its files. Which of yours you were at is kept
-for you, not for each workspace ([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are
+for you, not for each workspace, and so is where you were in it: what you typed, the collection or the folders open, how
+far down. What you copy, link or cite from there names the workspace it goes into (*Copy into Thesis*)
+([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are
 the files (⇧⌘E), with a quiet bar above them, their name (a menu of the workspace's views, where a component adds one) and
 a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. At the
 sidebar's foot, the button at its left puts it away (as ⌘\ does), and brings it back from the same corner

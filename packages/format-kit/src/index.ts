@@ -132,8 +132,21 @@ export interface OpenDocumentHeader {
   write(text: string | null): void;
 }
 
-/** What a header form is given (`Format.headerForm`). */
-export interface HeaderFormContext {
+/**
+ * What the page gives a format's page half's members as they are used (`headerForm`'s context, `source`'s), as it gives
+ * an editor module its `EditorContext`. @since 4.0 (0426 step 6, no release carrying 4.0)
+ */
+export interface FormatPageContext {
+  /**
+   * A service by name, as a feature's part asks one: another format's page half's (`FormatPage.services`, under that
+   * format's component's id: format-pandoc's `format-pandoc.page`), one the format's manifest names in `uses`; null
+   * where no format here offers it. Asked each time it is wanted.
+   */
+  service<T = unknown>(name: string): T | null;
+}
+
+/** What a header form is given (`Format.headerForm`): the page's context, and the open document's header. */
+export interface HeaderFormContext extends FormatPageContext {
   /** The document's path in the workspace. */
   path: string;
   /**
@@ -337,9 +350,17 @@ export interface FormatPage {
    * How its text looks as text, in the Source view or any code view of it (and a past version's source): its language
    * and look, as CodeMirror 6 extensions (an `Extension`), made with the page's CodeMirror, which the page shares with
    * components as it shares ProseMirror (`@codemirror/state`, `view`, `language`; `@lezer/common`, `lr`, `highlight`).
-   * Tokens are coloured by the client's highlighter, as everywhere. Without it, the source is plain text.
+   * Tokens are coloured by the client's highlighter, as everywhere. Without it, the source is plain text. Given the
+   * page's context (`ctx.service`).
    */
-  source?(): unknown;
+  source?(ctx: FormatPageContext): unknown;
+  /**
+   * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which draws R
+   * Markdown's header form and gives its Source view's look), each by a name under its component's id that its manifest
+   * provides, its type published from its contract. Another format has one with its context's `service(name)`, naming
+   * it in its manifest's `uses`. @since 4.0 (no release carrying 4.0)
+   */
+  services?: { readonly [name: string]: object };
   /**
    * Its look (0428 §5, 0426 H5): one stylesheet for everything it draws, its editor module's node views, its plugins'
    * decorations, its schema's `toDOM` and its shown view alike, put on the page while the format is in use and taken

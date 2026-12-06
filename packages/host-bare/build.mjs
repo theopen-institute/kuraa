@@ -112,7 +112,7 @@ const halves = {
       const entries = [];
       for (const name of SHARED) {
         let found = null;
-        for (const from of ['packages/host/src', 'packages/feature-kit/src']) {
+        for (const from of ['packages/host/src', 'packages/feature-kit/src', 'packages/page-kit/src']) {
           const r = await b.resolve(name, { resolveDir: join(ROOT, from), kind: 'import-statement' });
           if (!r.errors.length) {
             found = r.path;

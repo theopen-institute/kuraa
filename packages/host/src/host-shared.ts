@@ -20,7 +20,8 @@ export function shareWithComponents(): void {
   if (g[REGISTERED]) return;
   g[REGISTERED] = true;
   const shared: { [name: string]: string } = {};
-  // What the host does not take itself (format-kit, prosemirror-state) it has through the feature contract: found from there.
+  // The host takes each itself (prosemirror-state too, since 0434: feature-kit, which brought it, no longer does); one
+  // it does not is looked for through the feature contract.
   const contract = import.meta.resolve('@kuraa-writer/feature-kit');
   for (const name of HOST_SHARED) {
     try {

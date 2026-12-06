@@ -72,9 +72,10 @@ export async function buildHostShared(dir) {
   const out = join(dir, 'shared');
   mkdirSync(out, { recursive: true });
   for (const name of HOST_SHARED) {
-    // Found from a package of the host's that depends on it (the host, or the contract that takes it in).
+    // Found from a package of the host's that depends on it (the host, or the kit that takes it in: page-kit for
+    // ProseMirror's editor, 0434).
     const pkg = name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/');
-    const from = [HOST, join(ROOT, 'packages/feature-kit')].find((d) => existsSync(join(d, 'node_modules', pkg)));
+    const from = [HOST, ...['feature-kit', 'host-kit', 'page-kit'].map((k) => join(ROOT, 'packages', k))].find((d) => existsSync(join(d, 'node_modules', pkg)));
     if (!from) throw new Error(`The shared module ${name} is not found from the host's packages`);
     await build({
       stdin: { contents: [name, ...(REEXPORTS[name] ?? [])].map((n) => `export * from ${JSON.stringify(n)};\n`).join(''), resolveDir: from, sourcefile: `${name} (shared)`, loader: 'js' },

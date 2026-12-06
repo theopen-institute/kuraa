@@ -107,6 +107,8 @@ export interface PeerOptions {
   maxPeers?: number;
   /** This computer's person's identity (person.ts); default: the one this computer keeps, if any. Tests give their own. */
   person?: Person | null;
+  /** Told once a workspace's peers made this computer an identity, there being none (NodeOptions.personMade). */
+  personMade?: () => void;
   /**
    * A person whose identity is on another computer, which vouched for this
    * computer's signing key (0170: a seat on a server, approved from their own
@@ -481,6 +483,7 @@ export class Peers {
       maxPeers: opts.maxPeers,
       deviceName: opts.deviceName,
       ...(opts.wake ? { wake: opts.wake } : {}),
+      ...(opts.personMade ? { personMade: opts.personMade } : {}),
       dialMs: opts.dialMs,
       lookupsMs: opts.lookupsMs,
       savingBattery: () => host.budget.budget().battery === 'save',
@@ -807,6 +810,7 @@ export class Peers {
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
       person: this.opts.person,
+      personMade: this.opts.personMade,
       vouched: this.opts.vouched,
       heldByServer: this.opts.heldByServer,
       present: this.opts.present,

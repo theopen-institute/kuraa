@@ -2,7 +2,8 @@
 
 **Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the
 end); the point splits proposed in §5 and §6 are merges of their own, `kuraa.drag` the first built ("§5 split:
-`kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built").** The owner decided
+`kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built"); `kuraa.host`'s
+("§5 split: `kuraa.host`, as built").** The owner decided
 on 6 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language
 and platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that
 once the kits are published an old major keeps working through a translation. This record says how. It changes:
@@ -55,7 +56,7 @@ Each kit has its own table (`POINTS`, in its `points.ts`), the versions moved fr
 | Kit | Points |
 |---|---|
 | feature-kit | none: what every point's kit builds on. Versioned by hand, like text-type; a member added to it is marked with the point that first needs it |
-| host-kit | `kuraa.host` 5.0; the host's services `kuraa.linked-documents`, `kuraa.workspace-index`, `kuraa.runs`, `kuraa.rendered` (1.0), `kuraa.document-types` 1.0 (new: §5); the core's host points `kuraa.compile-folder`, `.new-document`, `.send-back`, `.draft-text`, `.render-links`, `.outside-links`, `.folder-text`, `.commit-line`, `kuraa.backup-kinds` (1.0, new: §5) |
+| host-kit | `kuraa.host` 5.0 (6.0 since its split into the base, `kuraa.host.person`, `.credentials` and `.downloads`: "§5 split: `kuraa.host`", at the end); the host's services `kuraa.linked-documents`, `kuraa.workspace-index`, `kuraa.runs`, `kuraa.rendered` (1.0), `kuraa.document-types` 1.0 (new: §5); the core's host points `kuraa.compile-folder`, `.new-document`, `.send-back`, `.draft-text`, `.render-links`, `.outside-links`, `.folder-text`, `.commit-line`, `kuraa.backup-kinds` (1.0, new: §5) |
 | page-kit | `kuraa.page` 5.0; `shell.surfaces` 1.1, `shell.menus`, `shell.settings`, `shell.tabs` 1.0, `shell.views` 1.1, `shell.providers` 1.0 (split into a point per provider, its 1.0 retired: "§5 split: `shell.providers`", at the end); `editor.footer`, `shown.places` 1.0, `shown.view` 1.1; `kuraa.file-marks` 1.0; the page's services `kuraa.documents`, `.renders`, `.tools`, `.publications`, `.sync-state`, `.rooms`, `.blocks` (1.0), `kuraa.code` 1.1, `kuraa.formats` 1.1, `kuraa.backups` 1.0 (§5) |
 | theme-kit | `kuraa.theme` 1.7, `kuraa.style` 1.0 |
 | language-kit | `kuraa.language` 1.0 |
@@ -221,7 +222,7 @@ own, best before the first publish):
 | Point | Unrelated members | Proposed |
 |---|---|---|
 | `kuraa.page` | the base context (settings, you, routes, services), `files` (tree, drops, file drags), `window` (dialogs, popovers), `styles`, `drag` (Pragmatic's shapes), the budget | `kuraa.page` for the base; `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag` (a third-party library's shape: the likeliest to break) |
-| `kuraa.host` | the base context (settings, storage, routes, edit), kept files, person parts, credentials, downloads, rounds | `kuraa.host` for the base; `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` |
+| `kuraa.host` | the base context (settings, storage, routes, edit), kept files, person parts, credentials, downloads, rounds | `kuraa.host` for the base; `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` (built, kept files and rounds left in the base: "§5 split: `kuraa.host`") |
 | `shell.providers` | citing, search, opening a link, popup menus, a folder's text, the theme editor: one answer each, unrelated | a point per provider (`shell.citing`, `shell.search`, …), each a slot already (built: "§5 split: `shell.providers`") |
 | `shell.tabs` | a folder's tab, a page's, a document's surface with its frame and version commits | `shell.tabs` for folder and page tabs; `shell.document-surface` for what draws a document |
 | `kuraa.code` | a document's code and its runner (the room's) | apart only if the runner changes on its own |
@@ -503,3 +504,62 @@ before it was finished), as §5 proposed:
 - **One major per release**: `shell.providers` had no major since v0.24.0, so this split made none; a later split in
   this round has nothing of it to amend. `pnpm compat` tells (page-kit is unpublished) that page-kit's `POINTS` lost
   `shell.providers`; once published, such a change is let through only with the kit's major and the point served.
+
+## §5 split: `kuraa.host`, as built
+
+Built on `worktree-split-host`, the fourth of the owner's ordered splits (after `kuraa.drag` and `shell.providers`, at
+the same time as the rest of `kuraa.page`), as §5 proposed and the drag split built it, on the host's side:
+
+- **Three points, each 1.0 in host-kit**: `kuraa.host.person` (a feature's part for its person: `HostFeature.person`,
+  `PersonContext` and its own members, `PersonPart` with its routes, services and contributions, 0427 §5's H8a),
+  `kuraa.host.credentials` (`HostFeature.credentials`, `FeatureCredential` with `seat`, `GivenCredential`,
+  `credential(name)`, `onCredentialsChange`, and `credentials.ts`'s `CredentialAccount`, `CredentialContext`,
+  `CredentialDeclaration`, `CREDENTIAL_NAME`) and `kuraa.host.downloads` (`HostFeature.downloads`, `download(id)`, and
+  `downloads.ts`' `Download`, `DOWNLOAD_ID`, `DownloadState`, `GivenDownload`). Each member and type tagged `@since
+  <point> 1.0`, so that `check` sees its use. §5's list matched the code.
+- **Kept files and rounds stay `kuraa.host`'s.** §5 placed neither. By the rule (a break in one member majors the whole
+  point) and by who uses them: `kept` (both of a workspace part's, `{ yours: true }` among them, and a person part's),
+  `Kept`, `KEPT_NAME`, `format` and `migrate`, and `every`, `serial`, `Round`, `RoundOptions`, are used by workspace parts
+  and person parts alike, in most of Kuraa's host halves (rounds: annotations, code, coding, compile, devices, library,
+  links, read-aloud, search; kept files more still). They are the core's own small shapes, carrying no library's, as
+  stable as the rest of the base (settings, `service`, `tell`); a point of their own would be named by nearly every host
+  manifest and keep nothing apart. So the base is settings, storage and kept files, routes, edits and rounds.
+- **Left in the base**: `HOST_PATTERN` and `hostListed`, in `credentials.ts` but what a manifest's `hosts` are read by
+  too (`may: network`); and `defineHost`, untagged (unlike `definePage`, it carried no `@since kuraa.host 5.0` to move).
+- **The declarations' shapes are the points'.** `CredentialDeclaration` is also what a kind of device and a kind of
+  backup declare, and `Download` what a renderer declares (run-kit's `downloads`): tagged with their points, so a
+  component writing them names the point. render-pandoc's renderer writes `Download`, so it requires
+  `kuraa.host.downloads` though the host gates no renderer's downloads by it (they come through `kuraa.run.renderers`):
+  named for its versions, as a break in `Download` majors that point.
+- **The gate, on the host** (`packages/host/src/features.ts`), the smallest that mirrors the page's `gatedDrag`:
+  `HostFeatures.names` reads what a manifest names through feature-kit's `namedAs`, as the page's `namesPoint` does (so
+  `kuraa.host` 5 names the three); `gives(id, point)` passes a host half the host has no manifest for (a test's), as
+  `gatedDrag` passes where the host has not said a manifest yet; `refuseUnnamed` throws, saying which point to name. The
+  host knows every manifest as it loads the features, unlike the page, which makes a context for every part first, so
+  what a host half declares is gated there: a `person`, `credentials` or `downloads` declared without its point is left
+  out of the feature as loaded, said in the log (no part for the person, no credential row, no download listed, none of
+  its credentials' `hosts`). What a context gives is gated as it is used: `credential`, `onCredentialsChange` and
+  `download` refuse, in a workspace part's context and a person part's, before saying the name is not declared.
+  component-fakes' host contexts give them to any part, as its page contexts give `ctx.drag`.
+- **The manifests.** Every host manifest names `kuraa.host` 6.0; `check`, run over every component, said which use the
+  three: `kuraa.host.person` cover, device-remarkable, devices, library, read-aloud, references, references-zotero,
+  voice-cloud, voice-kokoro (and references-file's own `MANIFEST`); `kuraa.host.credentials` cover, device-remarkable,
+  references-zotero, voice-cloud (references-file); `kuraa.host.downloads` read-aloud (its contract's `GivenDownload`),
+  render-pandoc, voice-kokoro. Loading each component's host half with its manifest left nothing out. sync-git declares a
+  kind of backup's credential through `BackupKind.credential`, writing no tagged name, so `check` asks nothing of it;
+  devices' contract carries a kind's `CredentialDeclaration` the same way. The template, the fixtures, the tests' and
+  the e2e specs' manifests name 6.0, and the three where their features use them.
+- **`kuraa.host` 6.0, 5.0 served.** host-kit's `SERVED` is `{ 'kuraa.host': ['5.0'] }`, its first translation
+  `src/translate/kuraa-host-5.ts` (`KURAA_HOST_5`): the same context (`WorkspaceContext5`, an alias of `WorkspaceContext`
+  tagged `@since kuraa.host 5.0`), its `names` (`MOVED`) the three points at 1.0. No machinery was added: the drag
+  split's `names` and `namedAs` were enough. The host's `points-served.test` puts its own marking step for
+  `kuraa.host` 5 before the kit's (the first step found is taken), and tests the split: a feature naming the three, one
+  naming `kuraa.host` 6 alone (left out, said, refused) and one naming 5 (given all).
+- **The frozen component**: `frozen/host-kit-1-person`, built against host-kit 1 before this change (its own commit): a
+  person part, a credential and a download through `kuraa.host` 5.0 alone, run by `frozen.test` against today's host,
+  its workspace part on component-test's host and its person part on one that manages its person.
+- **One major per release**: `kuraa.host` 6.0 has not been in a release (v0.24.0 carries 5.0), so a later change before
+  the next release amends 6.0 and this step rather than making 7.0. `kit-versions.mjs` takes host-kit to its next major
+  (2.0.0) for it, so the frozen `host-kit-1` and `host-kit-1-person` are the components built against `kuraa.host` 5.
+- **`pnpm compat`**: the declarations written again (the tags, `WorkspaceContext5`, `kits.json`'s `kuraa.host` 6.0, the
+  three points and `SERVED`); host-kit's `POINTS` changing is told, not refused, as host-kit is not yet published.

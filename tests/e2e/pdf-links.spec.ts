@@ -54,7 +54,7 @@ const tabletFeature = defineHost({
     })],
   }),
 });
-const TABLET = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '5.0', 'devices.kinds': '1.0' } };
+const TABLET = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'devices.kinds': '1.0' } };
 const PAIRING = 'features.test-tablet/pairing';
 
 function openTablet(): DeviceConnection {
@@ -153,7 +153,7 @@ const testRefs = defineHost({
   }],
   person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, sourceOf(ctx))] }),
 });
-const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' } };
+const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'references.sources': '1.0' } };
 /** The key's name, as the core keeps it: its provider's credential. */
 const KEY_NAME = 'features.test-refs/key';
 

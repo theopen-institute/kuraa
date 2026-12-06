@@ -69,7 +69,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 | Kit | What it holds | Its points |
 |---|---|---|
 | `@kuraa-writer/feature-kit` | the base both halves share: `extensionPoint`, `contribute`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
-| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), credentials and downloads; it re-exports feature-kit | `kuraa.host` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
+| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
 | `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
@@ -325,6 +325,10 @@ chosen and cited as every other is. Whether a job has a broker is decided job by
 A broker and its providers are features, and what they share is the person's, so they meet in their `person` parts
 ([decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)):
 
+- **A person part is a point of its own**, `kuraa.host.person` 1.0: name it in your manifest (`"requires": {
+  "kuraa.host.person": "1.0" }`), or the host leaves your `person` out, saying so in its log. So are credentials
+  (`kuraa.host.credentials`) and downloads (`kuraa.host.downloads`), below: each declared without its point is left out,
+  and `ctx.credential`, `ctx.onCredentialsChange` and `ctx.download` refuse, saying so.
 - **The provider** contributes from its person part, as a workspace part does: `person(ctx) { return { contributes:
   [contribute(BROKER_POINT, { … })] }; }`, its manifest naming the point (`requires`, so that it is off while its broker
   is).
@@ -337,12 +341,13 @@ A broker and its providers are features, and what they share is the person's, so
   Where the person must read why (a key refused, a model not fetched yet), the contract has the failure given as a
   value: read aloud's `say` gives `{ failed, status }`, made by `saying(fn)` from what `fn` throws.
 - **A provider's credential is its own**: declared on its `defineHost`, read by its part with `ctx.credential(name)`,
-  never seen by the broker. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
+  never seen by the broker; its manifest names `kuraa.host.credentials`. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
   the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.
 - **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
   downloadBytes, present, fetch, remove }]` on `defineHost`: listed in its feature's row in Settings › Components ›
   Host, fetched
-  once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`).
+  once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`); its manifest
+  names `kuraa.host.downloads`.
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
   host keeps nobody's.
@@ -369,7 +374,7 @@ export default defineHost({ id: 'acme-julia', contributes: [contribute(ENGINES, 
 ```
 
 Its manifest says `"scope": "device"` (what runs code is the computer's: each turns it on or off in Settings › This
-device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "5.0",
+device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
 code runs at all, and which languages, stays the host's operator's (Settings › Components › Host, and the flags
@@ -447,7 +452,9 @@ Node's network modules) without `network`, which the host cannot check in its pr
 
 A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
 label, check, hosts }]` on `defineHost`): entered in Settings › Components › You under the feature, kept with their
-other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. With `seat:
+other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. Its manifest
+names `kuraa.host.credentials` (`"requires": { "kuraa.host.credentials": "1.0" }`), or the host leaves the credential
+out. With `seat:
 true`, a person using Kuraa in a browser signed in to a server enters it in their seat there, which keeps it on the
 server (`--no-seat-credentials` turns that off).
 
@@ -509,8 +516,10 @@ Once the kits are published, a point's new major is an addition, not a replaceme
   wrapped into the new contract, with defaults where the new one wants more. Translations chain (1 → 2 → 3). It needs
   no change, and no rebuild.
 - **A point split keeps what it moved.** Where a new major moves members to a point of their own (`kuraa.page` 6 left
-  `ctx.drag` to `kuraa.drag` 1.0), a component naming the old major is given them as if its manifest named the new
-  point too: a component built against `kuraa.page` 5 drags as it did.
+  `ctx.drag` to `kuraa.drag` 1.0; `kuraa.host` 6 left person parts, credentials and downloads to `kuraa.host.person`,
+  `.credentials` and `.downloads` 1.0), a component naming the old major is given them as if its manifest named the new
+  points too: a component built against `kuraa.page` 5 drags as it did, and one built against `kuraa.host` 5 has its
+  person part, its credentials and its downloads.
 - **Your manifest decides.** Name the major you built against (`"shell.tabs": "1.2"`): a Kuraa serving it, newest or
   older, runs your component; one serving neither refuses it, saying what it offers. `check` reads your code against the
   major you name: it says where you use a member of a major your manifest does not name (an old `SHELL_TABS` while you

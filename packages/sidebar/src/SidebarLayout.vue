@@ -1,17 +1,19 @@
 <script setup lang="ts">
 // The sidebar (0087): a layout, down the left of the window. Its header (0156),
-// the sidebar's width: the connection light, the workspace's name as a heading
-// (the core's menu of workspaces), and at the row's end ＋, a new document,
-// with ▾ for the core's menu (new files and folders, what the views add).
-// Below it, the view shown (0190): the files, the Library, Devices or another,
-// peers (0276), each with a quiet bar above it, its name and at its right a
-// magnifier, Search; or Search, with ‹ in the bar back to the view it was opened
-// over. The view's name in the bar is a menu of every view (0232: Files, the
-// Library, Devices, what components add). The choice remembered for you in
-// this browser, by workspace. Search's view is its field, and what the search
-// finds for what is typed there. At its foot, the button that puts the sidebar
-// away (at its left, where the core's button that brings it back is drawn) and
-// ⚙, Settings (at its right). A file dragged onto the header goes to the top level. Sealed (0424): the app reached
+// the sidebar's width: the place shown (0429), the open workspace's name with its
+// connection's light, or one of yours (the Library, Devices), its menu the places
+// (the core's workspaces, yours apart below them, Settings at its foot, in place
+// of the ⚙ the foot had); at the row's end ＋, a new
+// document, with ▾ for the core's menu (new files and folders, what the views add).
+// Below it, the view shown (0190): the files or another of the workspace's views,
+// peers (0276), each with a quiet bar above it, its name (a menu of the
+// workspace's views, 0232) and at its right a magnifier, Search; at one of yours,
+// the bar says where what is done there goes (Into, the workspace, a menu of
+// them); or Search, with ‹ in the bar back to the view it was opened over. Your
+// view is remembered for you in this browser, the workspace's by workspace.
+// Search's view is its field, and what the search finds for what is typed there.
+// At its foot, the button that puts the sidebar away (at its left, where the
+// core's button that brings it back is drawn). A file dragged onto the header goes to the top level. Sealed (0424): the app reached
 // only through its frame (`nav`) and its context (`ctx`); its look its own (styles.css, every class it draws starting "sidebar-").
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, type FileIcon as FileIconType, type NavigationRegion, type PageContext, type SearchField, type WindowMenuItem } from '@kuraa-writer/feature-kit/client';
@@ -50,13 +52,6 @@ onBeforeUnmount(stop);
 // in the menu of the view's name in the bar (0232), and Search is the magnifier above each (0276). Views are keyed `feature:view`; Search's key has no colon,
 // so it is never a view's.
 const SEARCH = 'search';
-/** Settings' icon at the sidebar's foot (0186, 0190): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
-const SETTINGS_ICON: FileIconType = {
-  paths: [
-    'M8.147 1.333h-0.293a1.333 1.333 0 0 0 -1.333 1.333v0.12a1.333 1.333 0 0 1 -0.667 1.153l-0.287 0.167a1.333 1.333 0 0 1 -1.333 0l-0.1 -0.053a1.333 1.333 0 0 0 -1.82 0.487l-0.147 0.253a1.333 1.333 0 0 0 0.487 1.82l0.1 0.067a1.333 1.333 0 0 1 0.667 1.147v0.34a1.333 1.333 0 0 1 -0.667 1.16l-0.1 0.06a1.333 1.333 0 0 0 -0.487 1.82l0.147 0.253a1.333 1.333 0 0 0 1.82 0.487l0.1 -0.053a1.333 1.333 0 0 1 1.333 0l0.287 0.167a1.333 1.333 0 0 1 0.667 1.153V13.333a1.333 1.333 0 0 0 1.333 1.333h0.293a1.333 1.333 0 0 0 1.333 -1.333v-0.12a1.333 1.333 0 0 1 0.667 -1.153l0.287 -0.167a1.333 1.333 0 0 1 1.333 0l0.1 0.053a1.333 1.333 0 0 0 1.82 -0.487l0.147 -0.26a1.333 1.333 0 0 0 -0.487 -1.82l-0.1 -0.053a1.333 1.333 0 0 1 -0.667 -1.16v-0.333a1.333 1.333 0 0 1 0.667 -1.16l0.1 -0.06a1.333 1.333 0 0 0 0.487 -1.82l-0.147 -0.253a1.333 1.333 0 0 0 -1.82 -0.487l-0.1 0.053a1.333 1.333 0 0 1 -1.333 0l-0.287 -0.167a1.333 1.333 0 0 1 -0.667 -1.153V2.667a1.333 1.333 0 0 0 -1.333 -1.333z',
-    'M10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
-  ],
-};
 /** The button that puts the sidebar away: a window with its left column, as the core's that brings it back (0168). */
 const SIDEBAR_ICON: FileIconType = { paths: ['M3.75 2.75h8.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2z', 'M6 3v10'] };
 /** Search's icon above the files: a magnifier, as in its field. */
@@ -64,53 +59,84 @@ const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0
 /** ‹ in the bar above Search: back to the view it was opened over. */
 const BACK_ICON: FileIconType = { paths: ['M9.75 3.5 5.25 8l4.5 4.5'] };
 
-// The view shown: the one chosen for this workspace, else the first. Kept by the workspace's id where it has one,
-// as its name settles while it opens (a choice made then, ⇧⌘F's too, would be lost re-read for the name it settles on).
+// Whose each view is (0429): the workspace's (the files, a view of them a component adds), offered in the bar's menu; the
+// person's (the Library, Devices), the same whichever workspace is open, offered beside the workspaces in the header's
+// menu, and only while one is open (what they do goes into it).
+const workspaceViews = computed(() => views.value.filter((v) => v.scope !== 'person'));
+const yourViews = computed(() => (workspace.value.open ? views.value.filter((v) => v.scope === 'person') : []));
+
+// The view shown (0429): one of yours where you chose one, kept for you in this browser, whichever workspace is open;
+// else the workspace's view chosen for it, else its first. Kept by the workspace's id where it has one, as its name
+// settles while it opens (a choice made then, ⇧⌘F's too, would be lost re-read for the name it settles on). Search is
+// opened over either, and kept by workspace, as 0276 has it.
 const VIEW_KEY = 'kuraa:sidebar-view';
+const YOURS_KEY = 'kuraa:sidebar-yours';
 const workspaceKey = () => workspace.value.id ?? workspace.value.name;
 const storageKey = () => `${VIEW_KEY}:${workspaceKey()}`;
+const searchKey = () => `${storageKey()}:search`;
+/** The workspace's view chosen for it (its key), and whether Search is open over the view shown. */
 const chosen = ref<string | null>(null);
+const inSearch = ref(false);
 const readChosen = () => {
-  chosen.value = browserStorage().local.get(storageKey());
+  const store = browserStorage().local;
+  chosen.value = store.get(storageKey());
+  inSearch.value = store.get(searchKey()) === '1';
 };
 readChosen();
 watch(workspaceKey, readChosen);
-/** The view Search was opened over (0276), to go back to: kept with the choice. */
-const beneath = ref<string | null>(null);
-const beneathKey = () => `${storageKey()}:beneath`;
-const readBeneath = () => {
-  beneath.value = browserStorage().local.get(beneathKey());
-};
-readBeneath();
-watch(workspaceKey, readBeneath);
-const first = computed(() => (workspace.value.open ? views.value[0] ?? null : null));
-const searchShown = computed(() => workspace.value.open && !!search.value && chosen.value === SEARCH);
-/** The view drawn: the one chosen, else the first; with Search chosen, the one it was opened over, kept for coming back to. */
+/** Your view shown, by its key: yours wherever you work. */
+const yours = ref<string | null>(browserStorage().local.get(YOURS_KEY));
+function keepYours(key: string | null) {
+  yours.value = key;
+  const store = browserStorage().local;
+  if (key) store.set(YOURS_KEY, key);
+  else store.remove(YOURS_KEY);
+}
+function keepSearch(on: boolean) {
+  inSearch.value = on;
+  const store = browserStorage().local;
+  if (on) store.set(searchKey(), '1');
+  else store.remove(searchKey());
+}
+const first = computed(() => (workspace.value.open ? workspaceViews.value[0] ?? null : null));
+const yoursShown = computed(() => yourViews.value.find((v) => v.key === yours.value) ?? null);
+const searchShown = computed(() => workspace.value.open && !!search.value && inSearch.value);
+/** The view drawn: yours, else the workspace's chosen, else its first; under Search too, for coming back to. */
 const shown = computed(() => {
   if (!workspace.value.open) return null;
-  const key = chosen.value === SEARCH ? beneath.value : chosen.value;
-  return views.value.find((v) => v.key === key) ?? first.value;
+  return yoursShown.value ?? workspaceViews.value.find((v) => v.key === chosen.value) ?? first.value;
 });
 function choose(key: string) {
-  if (key === SEARCH && chosen.value !== SEARCH && shown.value) {
-    beneath.value = shown.value.key;
-    browserStorage().local.set(beneathKey(), shown.value.key);
+  if (key === SEARCH) {
+    keepSearch(true);
+    return;
   }
+  keepSearch(false);
+  if (yourViews.value.some((v) => v.key === key)) {
+    keepYours(key);
+    return;
+  }
+  keepYours(null);
   chosen.value = key;
   browserStorage().local.set(storageKey(), key);
+}
+/** A workspace chosen in the header's menu, the open one too (0429): it is shown, leaving your view. */
+function leaveYours() {
+  keepYours(null);
 }
 /** Out of Search, back to the view it was opened over, with the focus in it where it was in the bar. */
 function back() {
   const from = document.activeElement?.closest('.sidebar-bar');
-  if (shown.value) choose(shown.value.key);
+  keepSearch(false);
   if (from) void nextTick(focusShown);
 }
 /**
- * The views, in the menu of the shown one's name in the bar (0232): the files first, then the others, as components
- * add them; the one shown checked. Not in the workspaces' menu (0190 had them there): that menu is the workspaces'.
+ * The workspace's views, in the menu of the shown one's name in the bar (0232, 0429): the files first, then the others
+ * of the workspace's, as components add them; the one shown checked. Yours are in the header's menu, beside the
+ * workspaces.
  */
-const viewMenu = computed(() => workspace.value.open && views.value.length > 1);
-const viewItems = (): WindowMenuItem[] => views.value.map((v) => ({
+const viewMenu = computed(() => workspace.value.open && !yoursShown.value && workspaceViews.value.length > 1);
+const viewItems = (): WindowMenuItem[] => workspaceViews.value.map((v) => ({
   label: v.label,
   run: () => choose(v.key),
   checked: v.key === shown.value?.key,
@@ -123,6 +149,24 @@ async function openViews(e: MouseEvent) {
   await ctx.window.menu(e.currentTarget as HTMLElement, viewItems());
   viewsOpen.value = false;
 }
+/**
+ * The header's menu (0429): the places, the core's workspaces and, apart below them, yours, the one shown checked. A
+ * workspace chosen there is shown, the open one too, leaving yours.
+ */
+function openPlaces(e: MouseEvent) {
+  const more = yourViews.value.map((v) => ({ label: v.label, run: () => choose(v.key), checked: v.key === yoursShown.value?.key, testid: `sidebar-view:${v.key}` }));
+  // A host of one folder alone lists no workspaces: the folder first, as a place to go back to.
+  const folder = !hasMenu.value && workspace.value.open && more.length
+    ? [{ label: workspace.value.name, run: leaveYours, checked: !yoursShown.value, testid: 'sidebar-workspace' }]
+    : [];
+  nav.workspaceMenu(e.currentTarget as HTMLElement, [...folder, ...more], { chosen: leaveYours });
+}
+/** *Into ▾* above one of yours (0429): the workspaces alone; one chosen is opened, and yours stays shown. */
+function openInto(e: MouseEvent) {
+  nav.workspaceMenu(e.currentTarget as HTMLElement);
+}
+/** The header's name: the place shown, the workspace or one of yours. */
+const placeName = computed(() => yoursShown.value?.label ?? workspace.value.name);
 const hasMenu = computed(() => workspace.value.menu);
 /** The name and keys of the view under Search, for ‹'s tooltip. */
 const backTip = computed(() => {
@@ -241,14 +285,14 @@ onBeforeUnmount(() => stopDrop());
 <template>
   <div class="sidebar-surface" data-testid="sidebar">
     <div ref="header" :class="['sidebar-header', { 'sidebar-drop-target': over }]">
-      <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
-           Its menu: the workspaces (the views are in the bar's, 0232). -->
+      <!-- The place shown, the sidebar's heading (0156, 0429): the workspace's name, its connection's light before it, or
+           one of yours (the Library, Devices); ＋ at the end of its row, the open workspace's. Its menu: the places, the
+           workspaces and yours apart below them (the workspace's views are in the bar's, 0232). -->
       <div class="sidebar-title">
-        <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
-        <button v-if="hasMenu" type="button" class="sidebar-workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="nav.workspaceMenu($event.currentTarget as HTMLElement)">
-          <span class="sidebar-workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
+        <ConnectionLight v-if="workspace.open && (!yoursShown || searchShown)" :info="connection" @trouble="nav.syncTrouble()" />
+        <button type="button" class="sidebar-workspace-switcher" :title="placeName" aria-haspopup="menu" data-testid="workspace-switcher" @click="openPlaces">
+          <span class="sidebar-workspace-name" data-testid="workspace-name">{{ placeName }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
         </button>
-        <span v-else class="sidebar-workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
         <template v-if="workspace.open">
           <!-- The workspace's panels that have an icon, as buttons. -->
           <button
@@ -287,11 +331,33 @@ onBeforeUnmount(() => stopDrop());
       </div>
     </div>
     <div class="sidebar-main">
-      <!-- The bar above the view (0190), quiet: at any view, the files or another, peers (0276), its name and the
-           magnifier (Search) at its right; at Search, ‹ and its field, ‹ back to the view it was opened over. The name,
-           where there are other views, opens a menu of them all (0232). -->
-      <div v-if="shown && (searchShown || search || viewMenu)" class="sidebar-bar" data-testid="sidebar-bar">
-        <template v-if="!searchShown">
+      <!-- The bar above the view (0190), quiet: at a workspace's view, the files or another, peers (0276), its name and
+           the magnifier (Search) at its right; the name, where the workspace has other views, a menu of them (0232). At
+           one of yours (0429), where what is done there goes: Into, the workspace's light and name, a menu of the
+           workspaces. At Search, ‹ and its field, ‹ back to the view it was opened over. -->
+      <div v-if="shown && (searchShown || search || viewMenu || yoursShown)" class="sidebar-bar" data-testid="sidebar-bar">
+        <template v-if="!searchShown && yoursShown">
+          <span class="sidebar-into" data-testid="sidebar-into">
+            <span class="sidebar-into-word">{{ S.into }}</span>
+            <ConnectionLight :info="connection" @trouble="nav.syncTrouble()" />
+            <button v-if="hasMenu" type="button" class="sidebar-bar-views" :title="S.intoTip(workspace.name)" aria-haspopup="menu" data-testid="sidebar-into-switcher" @click="openInto">
+              <span class="sidebar-bar-title" data-testid="sidebar-into-name">{{ workspace.name }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
+            </button>
+            <span v-else class="sidebar-bar-title" :title="S.intoTip(workspace.name)" data-testid="sidebar-into-name">{{ workspace.name }}</span>
+          </span>
+          <span class="sidebar-bar-gap" />
+          <button
+            v-if="search"
+            type="button"
+            class="sidebar-bar-button"
+            :title="searchTip"
+            :aria-label="search!.placeholder"
+            :aria-keyshortcuts="search!.keys ? ctx.keyLabel(search!.keys) : undefined"
+            data-testid="sidebar-search"
+            @click="openSearch"
+          ><FileIcon :icon="SEARCH_ICON" /></button>
+        </template>
+        <template v-else-if="!searchShown">
           <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" :aria-expanded="viewsOpen" data-testid="sidebar-views" @click="openViews">
             <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
           </button>
@@ -342,8 +408,8 @@ onBeforeUnmount(() => stopDrop());
         <div v-else class="sidebar-view" />
       </div>
     </div>
-    <!-- Its foot (0190): at its left, the sidebar put away (the core's button that brings it back is drawn there);
-         at its right, ⚙, Settings (0186). -->
+    <!-- Its foot (0190): at its left, the sidebar put away (the core's button that brings it back is drawn there).
+         Settings is at the foot of the header's menu (0429), no longer here (0186's ⚙). -->
     <div class="sidebar-foot">
       <button
         type="button"
@@ -354,14 +420,6 @@ onBeforeUnmount(() => stopDrop());
         data-testid="sidebar-hide"
         @click="nav.hideNavigation()"
       ><FileIcon :icon="SIDEBAR_ICON" /></button>
-      <button
-        type="button"
-        class="sidebar-foot-button"
-        :title="S.settings"
-        :aria-label="S.settings"
-        data-testid="sidebar-settings"
-        @click="nav.settings()"
-      ><FileIcon :icon="SETTINGS_ICON" /></button>
     </div>
   </div>
 </template>

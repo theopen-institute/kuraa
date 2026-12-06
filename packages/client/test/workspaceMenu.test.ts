@@ -13,7 +13,7 @@ const workspaces = [
 ];
 
 function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; canAdd?: boolean; opened?: string[] } = {}) {
-  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, settings: () => undefined, trouble: (id) => pressed.push(id), openHere: (w) => o.opened?.push(w.id) };
+  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: (id) => pressed.push(id), openHere: (w) => o.opened?.push(w.id) };
   return workspaceMenuItems({
     workspaces,
     current: 'a',
@@ -67,7 +67,7 @@ describe('the workspaces menu', () => {
 
   it('shows the keys of the workspaces given them (0394), and none beside the rest', () => {
     const items = workspaceMenuItems({ workspaces, current: 'a', name: 'Thesis', canAdd: false, trouble: {}, keyOf: (w) => (w.id === 'b' ? 'Mod-2' : null) }, {
-      switch: () => undefined, add: () => undefined, settings: () => undefined, trouble: () => undefined, openHere: () => undefined,
+      switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined,
     });
     expect(items.map((i) => i.keys ?? null)).toEqual([null, 'Mod-2', null, null]);
   });

@@ -1,5 +1,5 @@
 // The Library's page part (0177, step 2; 0417 §3): a navigation view (`shell.views`), drawn where navigation puts
-// views (the sidebar: in the workspaces' menu, 0190; its icon for a navigation that offers views as icons). It offers
+// views (the sidebar: beside the workspaces, the person's, 0429; its icon for a navigation that offers views as icons). It offers
 // the person's reference libraries (References', 0427: each source's reached with the person's own key), to other
 // features' page parts as a service (0298: `library.references`, its contract's), uses it itself, and gives the editors their citing (`shell.providers`: what @
 // searches, where a cited item goes). Its view is drawn by navigation, so it is started before the host has said how
@@ -38,7 +38,8 @@ export const libraryClient = definePage('library', (ctx) => {
       // The editors' citing (0177): what @ searches, where a cited item goes.
       contribute(SHELL_PROVIDERS, { citing: () => citing(ctx) }),
       // The view's icon is read by a navigation that offers views as icons (0176); the sidebar offers them by name (0190).
-      contribute(SHELL_VIEWS, { id: 'library', label: S.title, icon: ICON, mount: (element, nav) => drawn(LibraryView, { ctx, nav })(element) }),
+      // The person's (0429): the same libraries whichever workspace is open, offered beside the workspaces.
+      contribute(SHELL_VIEWS, { id: 'library', label: S.title, icon: ICON, scope: 'person', mount: (element, nav) => drawn(LibraryView, { ctx, nav })(element) }),
       // A PDF of the workspace (0215): Quote, in the bar above a passage selected in it.
       contribute(SHOWN_PLACES, { open: (file) => quoteIn(ctx, file) }),
       // A note edited in place (0177, step 3): in a window over the page, the core's editor of text that is not a file.

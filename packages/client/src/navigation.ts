@@ -15,7 +15,7 @@ import { syncStateOf, troubleOf } from './syncTrouble.js';
 export interface NavigationApp {
   workspace(): ReturnType<NavigationRegion['workspace']>;
   connection(): ConnectionInfo;
-  workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
+  workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], o?: { chosen?(id: string): void }): void;
   settings(): void;
   syncTrouble(): void;
   newMenu(at: HTMLElement): void;
@@ -98,7 +98,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     workspace: () => app.workspace(),
     connection: () => app.connection(),
     onChange: (fn) => events.layout.add(fn),
-    workspaceMenu: (at, more) => app.workspaceMenu(at, more),
+    workspaceMenu: (at, more, o) => app.workspaceMenu(at, more, o),
     settings: () => app.settings(),
     syncTrouble: () => app.syncTrouble(),
     newMenu: (at) => app.newMenu(at),

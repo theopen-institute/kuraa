@@ -150,9 +150,20 @@ export interface NavigationRegion {
   onChange(fn: () => void): () => void;
   /**
    * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
-   * drawn below the workspaces and apart from them (0190: the sidebar's views other than the files).
+   * drawn below the workspaces and apart from them (0429: the person's views). One of `more` checked is the place
+   * navigation shows, and the open workspace is then not checked, so the menu has one ✓. With no menu of workspaces
+   * (`workspace().menu` false), `more` alone.
    */
-  workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
+  workspaceMenu(
+    at: HTMLElement,
+    more?: WorkspaceMenuItem[],
+    /**
+     * `chosen`: told of a workspace chosen from this menu, the open one too, before it is opened (0429: navigation
+     * then shows it, leaving a person's view).
+     * @since shell.surfaces 1.1
+     */
+    o?: { chosen?(id: string): void },
+  ): void;
   /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
   settings(): void;
   /**
@@ -190,9 +201,10 @@ export interface NavigationRegion {
   onSearchAsked(fn: () => void): () => void;
   /**
    * The navigation views that are on, from every feature (their contributions to `shell.views`, 0424), each to draw
-   * where navigation chooses; `keys`: those that show it, where it has any it was given (0176).
+   * where navigation chooses; `keys`: those that show it, where it has any it was given (0176); `scope`, whose it is
+   * (0429, `NavigationView.scope`; `@since shell.surfaces 1.1`), `'workspace'` where the view does not say.
    */
-  views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
+  views(): { key: string; label: string; icon?: FileIcon; keys?: string; scope?: 'workspace' | 'person'; mount(element: HTMLElement): () => void }[];
   /**
    * Be told when a view is asked for by its keys (0176), by its key (`feature:view`): navigation shows it, with the
    * focus in it. The core shows navigation first, if it was put away. Returns how to stop.

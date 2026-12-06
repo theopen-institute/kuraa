@@ -4,6 +4,7 @@
   "description": "A document's history: its versions listed, saves grouped into editing sessions, and versions saved by name (0317).",
   "private": true,
   "type": "module",
+  "unsealed": "0426",
   "kuraa": {
     "id": "history",
     "label": "History",

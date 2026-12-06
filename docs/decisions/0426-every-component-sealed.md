@@ -1,6 +1,6 @@
 # 0426 · Every component sealed, reaching the app only through hooks
 
-**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end); for the eleventh, references-file stays the host test's fixture until a CSL JSON file on the computer is wanted as a library. Built in the order of §4, from step 0.
+**Status: decided (2026-12-06); step 0 built ("Step 0, as built", below).** The owner took every recommendation (the questions at the end); for the eleventh, references-file stays the host test's fixture until a CSL JSON file on the computer is wanted as a library. Built in the order of §4, from step 0.
 
 It carries [0424](0424-the-sidebar-a-component-its-point-the-shells.md)'s seal from the sidebar to every other
 component, by [0418](0418-the-core-the-shell-and-surfaces.md)'s model: the core holds the fundamentals, and a component
@@ -50,7 +50,7 @@ Lines are the component's source, both halves.
 
 | Component | Lines | Halves | Distance | What blocks it |
 |---|---:|---|---|---|
-| sidebar | 584 | page | **sealed** (0424) | its class names are not yet prefixed (`.connection-dot`) |
+| sidebar | 584 | page | **sealed** (0424) | its class names were not yet prefixed (`.connection-dot`): prefixed in step 0 |
 | popup-menus | 16 | page | near | its test |
 | haptics | 35 | page | near | its test |
 | menu-bar | 98 | page | near | its test |
@@ -353,6 +353,64 @@ The editor's track runs alongside: 0423 step 1 is already being built (`worktree
    contract), format-image, format-pdf, office, format-pandoc.
 7. **The end**: no `unsealed` mark left; `contractOnly`, `CLIENT_EXTRA` and the `FEATURES` list's exceptions go from
    the lint; the wiki's *Making components* says that Kuraa's own components pass the same check as anyone's.
+
+## Step 0, as built
+
+- **The mark.** `"unsealed": "0426"` is in 52 packages: each with a component's manifest that has code (a `host` or a
+  `page`), but the sidebar's, and feature-example, which has no manifest yet. `language-en` is data, and
+  references-file has no manifest (Q11), so neither has one.
+- **The lint** (`eslint.config.js`, `SEALED`) reads `packages/*/package.json`: a package with a component's manifest and
+  no mark is sealed. Its halves are told apart by what each reaches from its manifest's entry by relative imports (a
+  `.vue` file by its scripts): a file only the page half reaches may import, of Kuraa's, the page's modules of the
+  shared table; one only the host half reaches, the host's; one both reach, or neither, only what is in both. Its
+  `contract.ts` is held to both, and to plain data. Modules the table marks `published: false` (`PdfView.vue`) are not
+  allowed, as a component from elsewhere cannot have them. Pragmatic drag and drop is refused in every file of it.
+  `contractOnly` and `CLIENT_EXTRA` are unchanged.
+- **The test** (`packages/component-test/test/sealed.test.ts`, which replaces `sidebar.test.ts`) finds the sealed
+  components the same way, and for each, in a `describe` of its own: builds its halves with the template's own
+  `buildComponent` into a folder of its own, writes the package as it would be published (its halves built, its
+  shared packages as peers), and checks that the build brings no stylesheet, that its page half imports only what the
+  page shares, that `checkComponent` passes (its imports, Bare's modules where `runtimes` names bare, its class names,
+  its kits, the host loading it), and that `checkSources` passes on its sources.
+- **The template's build** (`templates/component/build.mjs`) is Vite's, with Vue's plugin, in place of esbuild: the page
+  half a library build, the host half a server build (Node's modules left as imported, for Node or Bare), each one
+  module (`codeSplitting: false`), what is shared left out by exact name. It takes where to build from and to
+  (`outDir`, `host`, `page`), so Kuraa's own components, whose manifests point at their sources, are built by it too. A
+  stylesheet imported `?inline` is Vite's own; `src/env.d.ts` gives TypeScript Vite's types (the sidebar, which does
+  not depend on Vite, declares `*.css?inline` itself).
+- **The prefix check** (`packages/component-test/src/classes.ts`, in `checkComponent`) reads the static class names of
+  Vue's compiled templates in the page half (a `class` property's string; the strings, keys and branches given to
+  `normalizeClass`; a template string's head, as a start that must be the prefix) and refuses one that is neither the
+  component's (its id's prefix, or a feature's it brings) nor common. It then runs the page module in Node (transpiled
+  to CommonJS by TypeScript and run with `vm`, given the check's own feature-kit, the fakes', each other shared module
+  as Node finds it, and a stand-in for a `.vue` file or what Node cannot load), starts each part made with
+  `definePage` with `fakePageContext`, and parses its `styles` with PostCSS and `postcss-selector-parser`: each
+  selector must name one of its own classes outside a pseudo-class's argument. Keyframes' steps are not selectors.
+  The common classes are feature-ui's `COMMON_CLASSES` (H1, merged before this step), built into the published
+  component-test. Fixtures: `acme-styled` passes, `acme-unprefixed` fails six ways (`classes.test.ts`).
+- **The other way** (`packages/client/test/component-classes.test.ts`): the client's `style.css` names no class with
+  the prefix of any component's id (read from the manifests), but 14 still the client's, each listed with its
+  component: code (`code-drawing`, `code-node`, `code-node-attr`, `code-node-header`, `code-node-tools`), composition
+  (`composition-current`, `-fading`, `-typewriter`), files (`files-list`, `files-list-folder`), inspector
+  (`inspector-open`, `inspector-panel`) and read-aloud (`read-aloud-sentence`, `read-aloud-word`). The test refuses an
+  exception for a sealed component, and one style.css no longer has, so the list only shrinks.
+- **The sidebar**: `styles.ts` became `styles.css`, imported `?inline`, and every class it draws starts `sidebar-`
+  (`sidebar-connection-dot`, `sidebar-conn-…`, `sidebar-connection-light`, `sidebar-trouble`, `sidebar-workspace-name`,
+  `sidebar-workspace-switcher`, `sidebar-new-split`, `-new-main`, `-new-more`, `sidebar-drop-target`). The client's
+  touch rule named `.new-main`, a button its `button` already covers: the name went. No spec located these classes
+  (they use test ids), so none changed.
+
+What did not fit as written:
+
+- **A page half is run in Node to read its styles.** One whose module or part's function touches the DOM as it starts,
+  or uses top-level await, fails the check with what it threw, rather than being skipped: its styles could not be read.
+  Kuraa's components start without the DOM today (they draw in `mount`), and the fakes run without a page, so this is
+  the fakes' own bar.
+- **Only Vue's compiled class names are read.** Names set by DOM code (`classList.add`, `className`) and those a bundled
+  library draws (`prosemirror-search`'s matches in find) are left to review, as dynamic names are: reading every string
+  in a bundle would refuse what a library draws under its own names.
+- **A class inside `:is()` or `:where()` does not count** as naming the component's own, as one inside `:not()` or
+  `:has()` cannot: `:is(.a-x, .other)` would reach others. Two selectors say it instead.
 
 ## What it costs
 

@@ -5,8 +5,9 @@
 //                            points it names against the kits its package depends on, its files, what its built
 //                            halves import against what the host and the page share (0403, step 6), the versions
 //                            its manifest says against the members its sources use (their `@since`, read with
-//                            TypeScript's checker), and whether the host can load it (ids its publisher's, versions
-//                            served, what it gives a component)
+//                            TypeScript's checker), its class names (0426 §3: each its own, by its id, and each
+//                            selector of its styles under one of them), and whether the host can load it (ids its
+//                            publisher's, versions served, what it gives a component)
 //   startTestHost({ ... })   a real Kuraa host on a workspace of its own (the files given), with the component and
 //                            nothing else of Kuraa's but its formats: its routes asked, its features turned on, its
 //                            themes and client halves served, as in the app
@@ -21,9 +22,11 @@ import { POINTS as EDITOR_POINTS } from '@kuraa-writer/editor-kit';
 import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 import { importProblems } from './built.js';
+import { classProblems } from './classes.js';
 import { checkSources } from './sources.js';
 
 export { importProblems, type BuiltParts } from './built.js';
+export { classPrefixes, classProblems, drawnClasses, stylesProblems, type DrawnClass } from './classes.js';
 export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoints, type PointsUsed } from './sources.js';
 
 /**
@@ -62,7 +65,7 @@ export async function checkComponent(dir: string, o: { sources?: boolean } = {})
   if (pkg.kuraa === undefined) return ['its package.json has no "kuraa" manifest'];
   const problem = manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
   if (problem) return [problem];
-  const m = pkg.kuraa as { id: string; host?: string; page?: string; theme?: string; style?: string; runtimes?: string[]; requires?: { [p: string]: string }; uses?: { [p: string]: string }; provides?: { [p: string]: string }; label?: string };
+  const m = pkg.kuraa as { id: string; host?: string; page?: string; theme?: string; style?: string; runtimes?: string[]; brings?: { features?: string[] }; requires?: { [p: string]: string }; uses?: { [p: string]: string }; provides?: { [p: string]: string }; label?: string };
   if (m.label === undefined) problems.push('it has no "label": Settings shows its package\'s name instead');
   for (const part of ['host', 'page', 'theme', 'style'] as const) {
     const file = m[part];
@@ -90,6 +93,8 @@ export async function checkComponent(dir: string, o: { sources?: boolean } = {})
   const built = !problems.some((p) => p.includes('is not there'));
   // What its built halves import, against what is shared (and what Bare gives, where it runs there).
   if (built) problems.push(...importProblems(at, m, pkg as Parameters<typeof importProblems>[2], named));
+  // Its class names (0426 §3): what its page half draws, and its page part's styles, started with the fakes.
+  if (built) problems.push(...(await classProblems(at, m)));
   // The versions its sources use, against those its manifest says.
   if (o.sources !== false) problems.push(...checkSources(at, m));
   // Loaded as a host loads it: what it gives, its ids, its versions.

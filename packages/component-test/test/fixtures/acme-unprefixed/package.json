@@ -1,0 +1,22 @@
+{
+  "name": "@acme/kuraa-unprefixed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "acme.unprefixed",
+    "label": "Unprefixed",
+    "page": "./dist/client.js",
+    "brings": {
+      "features": ["acme.unprefixed"]
+    },
+    "requires": {
+      "kuraa.page": "5.0",
+      "shell.surfaces": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": "^5.0.0",
+    "vue": "^3.5.45"
+  }
+}

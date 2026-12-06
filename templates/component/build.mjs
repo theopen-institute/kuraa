@@ -1,15 +1,21 @@
-// The component built: each half one module in dist/, nothing of what Kuraa shares built in (the contracts, ProseMirror,
-// Yjs, Vue: the host and the page give their own, one copy of each, as feature-kit's table says), everything else it
-// uses built into it.
+// The component built, with Vite: each half one module in dist/, nothing of what Kuraa shares built in (the contracts,
+// ProseMirror, Yjs, Vue: the host and the page give their own, one copy of each, as feature-kit's table says), everything
+// else it uses built into it. Vue's single-file components (.vue) are compiled, and a stylesheet imported as a string
+// (`import STYLES from './styles.css?inline'`, returned as the page part's `styles`) is built in as one: the page loads
+// no stylesheet a component brings (0426 §3).
 //
 //   node build.mjs            once
 //   node build.mjs --watch    again at each change, for a host started with --component-dev <this folder>, which
 //                             loads it again as its build changes (reload the page for its page part)
-import { build, context } from 'esbuild';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
+//
+// Kuraa's own components are built by this same function in their test (packages/component-test/test/sealed.test.ts),
+// so what is checked there is what an author gets here.
+import { existsSync, readFileSync } from 'node:fs';
+import { builtinModules, createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
 import process from 'node:process';
+import vue from '@vitejs/plugin-vue';
+import { build } from 'vite';
 
 /**
  * What a component never carries, for each half: what Kuraa gives it, as the Kuraa it is built for says (the table
@@ -21,30 +27,53 @@ export function shared(root) {
   return { host: table.modules.filter((m) => m.host).map((m) => m.name), page: table.modules.filter((m) => m.page).map((m) => m.name) };
 }
 
-/** An esbuild plugin leaving out these modules, each by its exact name (esbuild's `external` would leave out every path under a name too). */
-const leaveOut = (names) => ({
-  name: 'kuraa-shared',
-  setup(b) {
-    const exact = new Set(names);
-    b.onResolve({ filter: /.*/ }, (args) => (exact.has(args.path) ? { path: args.path, external: true } : undefined));
-  },
-});
+/** Node's own modules, by either name: a host half imports them, and the host (Node's, or Bare's where its `runtimes` names bare) gives them. */
+const NODE = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
 
-/** Each half's build: its own module in dist/, what that side shares left out. */
-const options = (root) => {
+/**
+ * Each half's Vite configuration: its entry (`src/host.ts`, `src/client.ts`, where there; or as `o` says) built into one
+ * module, `host.js` or `client.js` in `o.outDir` (dist/), what that side shares left out by its exact name. The host half
+ * is built for a server (Node's modules left as they are imported), the page half for the page.
+ */
+export function configs(root = import.meta.dirname, o = {}) {
   const { host, page } = shared(root);
-  const common = { absWorkingDir: root, outdir: 'dist', bundle: true, format: 'esm', platform: 'neutral', target: 'es2023', logLevel: 'info' };
+  const outDir = o.outDir ?? join(root, 'dist');
+  const entries = { host: o.host ?? 'src/host.ts', client: o.page ?? 'src/client.ts' };
+  const half = (name, leftOut) => {
+    const entry = resolve(root, entries[name]);
+    const exact = new Set(leftOut);
+    const server = name === 'host';
+    return {
+      configFile: false,
+      root,
+      logLevel: 'warning',
+      plugins: [vue()],
+      // A host half bundles all it uses but what is shared and Node's own; a page half everything but what is shared.
+      ...(server ? { ssr: { noExternal: true, target: 'node' } } : {}),
+      build: {
+        outDir,
+        emptyOutDir: false,
+        copyPublicDir: false,
+        minify: false,
+        target: 'es2023',
+        ...(server
+          ? { ssr: entry, rolldownOptions: { external: (id) => exact.has(id) || NODE.has(id), output: { format: 'es', entryFileNames: 'host.js', codeSplitting: false } } }
+          : { lib: { entry, formats: ['es'], fileName: () => 'client.js' }, rolldownOptions: { external: (id) => exact.has(id), output: { codeSplitting: false } } }),
+      },
+    };
+  };
   return [
-    { ...common, entryPoints: { host: 'src/host.ts' }, plugins: [leaveOut(host)] },
-    { ...common, entryPoints: { client: 'src/client.ts' }, plugins: [leaveOut(page)] },
+    ...(existsSync(resolve(root, entries.host)) ? [half('host', host)] : []),
+    ...(existsSync(resolve(root, entries.client)) ? [half('client', page)] : []),
   ];
-};
+}
 
-export async function buildComponent(root = import.meta.dirname) {
-  await Promise.all(options(root).map((o) => build({ ...o, logLevel: 'warning' })));
+/** Build each half once (`o`: where from and to, as `configs` takes it). */
+export async function buildComponent(root = import.meta.dirname, o = {}) {
+  for (const c of configs(root, o)) await build(c);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  if (process.argv.includes('--watch')) for (const o of options(import.meta.dirname)) await (await context(o)).watch();
+  if (process.argv.includes('--watch')) await Promise.all(configs().map((c) => build({ ...c, logLevel: 'info', build: { ...c.build, watch: {} } })));
   else await buildComponent();
 }

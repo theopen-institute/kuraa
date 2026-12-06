@@ -2,8 +2,10 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import pluginVue from 'eslint-plugin-vue';
-import { readdirSync, readFileSync } from 'node:fs';
-import { URL } from 'node:url';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve as resolvePath } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
+import ts from 'typescript';
 
 const yjsFamily = ['yjs', 'y-prosemirror', 'y-protocols', 'y-indexeddb', '@hocuspocus/*'];
 const restrict = (patterns, message) => ({
@@ -45,10 +47,50 @@ const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.t
 // (@kuraa-writer/feature-kit) and what they draw with (@kuraa-writer/feature-ui) it may. A point the shell gathers (its views, 0424)
 // is the shell's, in feature-kit: no component's contract is the core's to read.
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa-writer/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa-writer/features). Their contract, @kuraa-writer/feature-kit, and @kuraa-writer/feature-ui, it may.' }] }] };
-// The sidebar, sealed (0424): of Kuraa's, only what the page shares with every component (feature-kit's table,
-// shared-modules.json: the kits, feature-ui, Vue), as one from elsewhere has; its look its own, its drags through
-// ctx.files. Its test (packages/component-test/test/sidebar.test.ts) builds it as a third party would and checks the bundle.
-const sealed = { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!feature-kit(/(?!host$)[a-z]+)?$|feature-ui(/[A-Za-z]+\\.vue|/icons)?$)', message: 'The sidebar is sealed (0424): of Kuraa, it imports only what the page shares with every component (@kuraa-writer/feature-kit’s page modules, @kuraa-writer/feature-ui), and reaches the rest through its frame and ctx.' }, { group: ['@atlaskit/pragmatic-drag-and-drop*'], message: 'The sidebar drags and takes files through ctx.files.dragFile and ctx.files.dropTarget (0424), the page’s one copy of what drags.' }] }] };
+// Sealed components (0424, 0426 §3): every package with a component's manifest (code: a host or a page half) whose
+// package.json has no `"unsealed": "0426"` mark, read from the packages themselves, so that a new one is sealed from its
+// first commit and no list is edited as each is sealed. Of Kuraa's, a sealed component imports only what is shared with
+// every component (feature-kit's table, shared-modules.json, the modules not `published: false`): a page half the page's,
+// a host half the host's, as one from elsewhere has; the rest through its frame and ctx, its drags through ctx.files.
+// Its test (packages/component-test/test/sealed.test.ts) builds it as a third party would and checks the bundle.
+const SHARED = JSON.parse(readFileSync(new URL('./packages/feature-kit/shared-modules.json', import.meta.url), 'utf8')).modules.filter((m) => m.published !== false);
+const sealedTo = (side) => {
+  const allowed = SHARED.filter((m) => m[side] && m.name.startsWith('@kuraa-writer/')).map((m) => m.name.slice('@kuraa-writer/'.length).replace(/\./g, '\\.'));
+  const where = side === 'page' ? 'a page half imports only what the page shares with every component (@kuraa-writer/feature-kit’s page modules, @kuraa-writer/feature-ui, the editor’s contract)' : 'a host half imports only what the host shares with every component (@kuraa-writer/feature-kit’s host modules, run-kit, editor-kit, text-type)';
+  return { 'no-restricted-imports': ['error', { patterns: [
+    { regex: `^@kuraa-writer/(?!(${allowed.join('|')})$)`, message: `This component is sealed (0426): of Kuraa, ${where}, and reaches the rest through its frame and ctx. Not yet sealed? Its package.json says "unsealed": "0426".` },
+  ] }] };
+};
+const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed component drags and takes files through ctx.files.dragFile and ctx.files.dropTarget (0424, 0426), the page’s one copy of what drags.');
+/** A component's files that one of its halves reaches from its entry by relative imports (a .vue file's by its scripts). */
+function reachedFrom(dir, entry) {
+  const out = new Set();
+  const queue = [resolvePath(dir, entry)];
+  while (queue.length) {
+    const file = queue.pop();
+    if (out.has(file) || !existsSync(file)) continue;
+    out.add(file);
+    let text = readFileSync(file, 'utf8');
+    if (file.endsWith('.vue')) text = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
+    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
+      if (!fileName.startsWith('.')) continue;
+      const base = resolvePath(dirname(file), fileName.replace(/\?.*$/, ''));
+      const found = [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, join(base, 'index.ts')].find((p) => /\.(ts|vue)$/.test(p) && existsSync(p));
+      if (found) queue.push(found);
+    }
+  }
+  return out;
+}
+const SEALED = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir) => {
+  let p;
+  try { p = pkg(dir); } catch { return []; }
+  if (!p.kuraa || !(p.kuraa.host || p.kuraa.page) || 'unsealed' in p) return [];
+  const root = fileURLToPath(new URL(`./packages/${dir}/`, import.meta.url));
+  const rel = (files) => [...files].map((f) => `packages/${dir}/${relative(root, f)}`);
+  const page = p.kuraa.page ? reachedFrom(root, p.kuraa.page) : new Set();
+  const host = p.kuraa.host ? reachedFrom(root, p.kuraa.host) : new Set();
+  return [{ dir, page: rel([...page].filter((f) => !host.has(f))), host: rel([...host].filter((f) => !page.has(f))) }];
+});
 
 // What the host core may not import (its blocks below).
 // What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
@@ -203,16 +245,21 @@ export default tseslint.config(
     files: ['client.ts', 'client/**', '**/*.vue', ...(CLIENT_EXTRA[f] ?? [])].map((g) => `packages/${f}/src/${g}`),
     rules: merge(featureClient, noYjs, contractOnly(f)),
   })),
-  {
-    files: ['packages/sidebar/src/**'],
-    rules: merge(featureClient, noYjs, sealed),
-  },
   // A component's contract (0146) is used by other components' halves, in the browser and on the host:
   // plain data and pure functions, no framework, no Node, no core.
   ...FEATURES.map((f) => ({
     files: [`packages/${f}/src/contract.ts`],
     rules: merge(restrict(['vue', 'node:*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, contractOnly(f)),
   })),
+  // Each sealed component's (0426 §3), after its blocks above, so that its rules are these: a file that only its page half
+  // reaches the page's, one only its host half reaches the host's, and any other (both reach it, or neither) both; its
+  // contract (others' halves read it, on either side) both, and plain data and pure functions.
+  ...SEALED.flatMap(({ dir, page, host }) => [
+    { files: [`packages/${dir}/src/**`], rules: merge(featureClient, featureCore, noYjs, noPragmatic, sealedTo('page'), sealedTo('host')) },
+    ...(page.length ? [{ files: page, rules: merge(featureClient, noYjs, noPragmatic, sealedTo('page')) }] : []),
+    ...(host.length ? [{ files: host, rules: merge(featureCore, noYjs, noPragmatic, sealedTo('host')) }] : []),
+    { files: [`packages/${dir}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, sealedTo('page'), sealedTo('host')) },
+  ]),
   {
     // The editor's points (0417 §1, 0418 §3): types and tokens, used by components' halves and by the client. The
     // editor's code stays in the client.

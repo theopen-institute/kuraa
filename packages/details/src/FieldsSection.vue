@@ -50,9 +50,9 @@ const settings = () => ctx.window.openSettings({ section: 'components', kind: 'f
 </script>
 
 <template>
-  <p v-if="!raw && fields.length" class="inspector-quiet">{{ S.noHeader }}</p>
+  <p v-if="!raw && fields.length" class="details-section-quiet">{{ S.noHeader }}</p>
   <template v-else>
-    <div v-for="f in fields" :key="f.key" :class="['inspector-field', 'details-custom', `details-custom-${f.type}`]" :data-testid="`details-field-${f.key}`">
+    <div v-for="f in fields" :key="f.key" :class="['details-section-field', 'details-custom', `details-custom-${f.type}`]" :data-testid="`details-field-${f.key}`">
       <span :title="f.key">{{ f.name }}</span>
       <FieldInput
         :kind="f.type"
@@ -64,11 +64,7 @@ const settings = () => ctx.window.openSettings({ section: 'components', kind: 'f
         @set="(v) => set(f, v)"
       />
     </div>
-    <p v-if="!fields.length" class="inspector-quiet">{{ S.noFields }}</p>
-    <button type="button" class="inspector-link" data-testid="details-fields-settings" @click="settings">{{ S.addFields }}</button>
+    <p v-if="!fields.length" class="details-section-quiet">{{ S.noFields }}</p>
+    <button type="button" class="details-section-link" data-testid="details-fields-settings" @click="settings">{{ S.addFields }}</button>
   </template>
 </template>
-
-<style>
-.details-custom-checkbox { grid-template-columns: 1fr auto; align-items: center; }
-</style>

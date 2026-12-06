@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BYTES, defineRoute, RouteError } from '@kuraa-writer/feature-kit';
 import { defineHost, route } from '@kuraa-writer/feature-kit/host';
-import { definePage, SHELL_MENUS, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { definePage, SHELL_MENUS, type DocumentVersion, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
-import { contributionsOf, fakeBlocks, fakeCode, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
+import { contributionsOf, fakeBlocks, fakeCode, fakeDocumentTabFrame, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakeOpenDocument, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
 
 describe('a host part’s fake context', () => {
   it('keeps the workspace’s files, and captures each commit, notice and message', async () => {
@@ -246,6 +246,13 @@ describe('a page part’s fake context', () => {
     rooms.gone('a.md', 'b.md');
     expect(told).toEqual(['disconnected', 'replaced', 'gone b.md']);
     expect(room.standing().connection).toBe('disconnected');
+    // Who may change it (0066), as the test says, each room told as it changes.
+    expect(room.mayChange()).toBe(true);
+    const may: boolean[] = [];
+    room.onMayChange((m) => void may.push(m));
+    rooms.setMayChange('a.md', false);
+    expect([room.mayChange(), may]).toEqual([false, [false]]);
+    expect(fakeRooms({ mayChange: { 'r.md': false } }).open('r.md').mayChange()).toBe(false);
     // ProseMirror's adapter, a plain one: remote only as marked.
     const doc = fakeEditorDocument();
     const pm = room.prosemirror({ schema: doc.schema });
@@ -303,7 +310,7 @@ describe('a page part’s fake context', () => {
     expect(runner.drawer()).toBeNull();
   });
 
-  it('gives what an editor reaches through its context: a document’s files, links, its layer, editor commands, providers', async () => {
+  it('gives what an editor reaches through its context: a document’s files, links, its layer, editor commands, providers, a modal open', async () => {
     const citing = (() => ({})) as never;
     const ctx = fakePageContext({ texts: { 'refs.bib': '@book{a}' }, editorCommands: [{ feature: 'acme', id: 'go', label: 'Go', keys: 'Mod-g' }], providers: { citing } });
     const files = ctx.files.of('notes/a.md');
@@ -320,6 +327,10 @@ describe('a page part’s fake context', () => {
     expect([commands, ctx.window.editorCommands()]).toEqual([1, []]);
     expect(ctx.provider('citing')).toBe(citing);
     expect(ctx.provider('openLink')).toBeNull();
+    // A modal dialog over the page (0423 §3), as the test says.
+    expect(ctx.window.modalOpen()).toBe(false);
+    ctx.setModalOpen(true);
+    expect(ctx.window.modalOpen()).toBe(true);
     const layer = { dataset: {} } as HTMLElement;
     ctx.window.overEditor(layer, fakeEditorDocument().view);
     expect(ctx.layers).toEqual([layer]);
@@ -343,6 +354,50 @@ describe('the points’ fake contexts', () => {
     document.change({ path: 'b.md' });
     expect([shown, frame.arg(), frame.held, frame.closes]).toEqual([[{ at: 1 }], { at: 1 }, true, 1]);
     expect([frame.document!.path(), frame.document!.header()!.get('title'), changed]).toEqual(['b.md', 'A', 1]);
+    // The open document as its surface gave it, none while a past version is shown in its place.
+    const open = fakeOpenDocument({ path: 'b.md' });
+    document.change({ opened: open });
+    expect(frame.document!.opened()).toBe(open);
+    frame.document!.showVersion({ id: 'h' } as DocumentVersion);
+    expect(frame.document!.opened()).toBeNull();
+  });
+
+  it('a document tab’s frame: the pane’s state as the test says, what the surface keeps, gives back and says recorded', async () => {
+    const frame = fakeDocumentTabFrame({ path: 'a.md', place: { at: 1 }, known: false });
+    expect([frame.path, frame.tab, frame.draft(), frame.place(), frame.active(), frame.source(), frame.formatBar()]).toEqual(['a.md', 'tab', false, { at: 1 }, true, false, false]);
+    let changed = 0;
+    frame.onChange(() => void changed++);
+    frame.set({ source: true });
+    expect([frame.source(), changed]).toEqual([true, 1]);
+    frame.keep({ at: 2 });
+    frame.said({ title: 'A' });
+    expect([frame.kept, frame.place(), frame.told]).toEqual([[{ at: 2 }], { at: 2 }, [{ title: 'A' }]]);
+    let known = false;
+    void frame.known.then(() => (known = true));
+    await Promise.resolve();
+    expect(known).toBe(false);
+    frame.know();
+    await frame.known;
+    expect(known).toBe(true);
+    const open = fakeOpenDocument({ path: 'a.md' });
+    frame.opened(open);
+    expect(frame.document()).toBe(open);
+    frame.opened(null);
+    expect(frame.document()).toBeNull();
+  });
+
+  it('an open document as its surface gives it: its reads as the test says, what is done to it recorded, its followers told', () => {
+    const open = fakeOpenDocument({ path: 'a.md', text: 'one', selection: { from: 0, to: 3 }, header: { title: 'A' }, commands: { nextConflict: true } });
+    let changed = 0;
+    open.onChange(() => void changed++);
+    expect([open.text(), open.selection(), open.view(), open.header()!.get('title'), open.state('notes')]).toEqual(['one', { from: 0, to: 3 }, null, 'A', null]);
+    open.reveal({ kind: 'conflict' });
+    expect([open.command('nextConflict'), open.command('insertTable'), open.run('acme', 'go')]).toEqual([true, false, false]);
+    expect(open.replaceText('two')).toBe(true);
+    open.focus();
+    open.change({ selection: null });
+    expect([open.revealed, open.commanded, open.ran, open.replaced, open.focused, open.text(), open.selection(), changed]).toEqual([[{ kind: 'conflict' }], ['nextConflict', 'insertTable'], ['acme:go'], ['two'], 1, 'two', null, 2]);
+    expect(fakeOpenDocument({ text: null }).replaceText('x')).toBe(false);
   });
 
   it('a view’s navigation: what the view does recorded, and done to the files', async () => {

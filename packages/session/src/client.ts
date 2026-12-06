@@ -10,25 +10,7 @@ import type { Command, Plugin, Transaction } from 'prosemirror-state';
 import { FRAGMENT, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
 import { applyDocument, trackAcknowledged, unsentSince } from './acked.js';
 import { anchorIn, entriesIn, observeFeature, onSeeded, peopleIn, positionIn, seededIn, updateIn } from './features.js';
-
-
-/**
- * Another person's cursor, as y-prosemirror draws it but with no text of its own
- * and not editable. y-prosemirror's has invisible characters, and a click past
- * the end of a line put the caret among them, inside the cursor, where what was
- * typed never reached the document.
- */
-function cursorBuilder(user: { name?: string; color?: string }): HTMLElement {
-  const cursor = document.createElement('span');
-  cursor.className = 'ProseMirror-yjs-cursor';
-  cursor.contentEditable = 'false';
-  cursor.style.borderColor = user.color ?? '#888';
-  const label = document.createElement('div');
-  label.style.backgroundColor = user.color ?? '#888';
-  label.textContent = user.name ?? '';
-  cursor.append(label);
-  return cursor;
-}
+import { caretBuilder, presencePlugin, trackTyping } from './presence.js';
 
 export type { PresenceUser, RoomMessage, ChunkOutput, ChunkRef, RunRecord, RunState, RunStep, RunBasis, MadeFrom, RunSessionInfo, RunSessionState, FeatureJson } from './model.js';
 
@@ -285,6 +267,9 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   pageClients.add(ydoc.clientID);
   const setUser = (user: PresenceUser) => awareness.setLocalStateField('user', user);
   setUser(options.user);
+  const stopTyping = trackTyping(ydoc, fragment, awareness);
+  // Not this page's own other editors of the room (0178): their cursors are this person's, not someone's.
+  const someoneElse = (clientId: number) => clientId !== ydoc.clientID && !pageClients.has(clientId);
 
   const emitPeers = () => {
     const peers: Peer[] = [];
@@ -303,6 +288,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     destroyed = true;
     clearTimeout(settle);
     awareness.off('change', emitPeers);
+    stopTyping();
     pageClients.delete(ydoc.clientID);
     acked.stop();
     for (const fn of [...waiting]) fn(false);
@@ -315,8 +301,9 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     ready,
     plugins: () => [
       ySyncPlugin(fragment),
-      // Not this page's own other editors of the room (0178): their cursors are this person's, not someone's.
-      yCursorPlugin(awareness, { cursorBuilder, awarenessStateFilter: (own, other) => own !== other && !pageClients.has(other) }),
+      yCursorPlugin(awareness, { cursorBuilder: caretBuilder(awareness), awarenessStateFilter: (_own, other) => someoneElse(other) }),
+      // Others quietly (0436): a monogram in the margin at their line, their caret only while they type.
+      presencePlugin(awareness, someoneElse),
       yUndoPlugin(),
     ],
     undo: (state, dispatch) => (dispatch ? undo(state) : true),

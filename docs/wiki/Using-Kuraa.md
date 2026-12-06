@@ -362,7 +362,10 @@ menu of the workspace's name, at You); in that menu, ⟳ at the right of a works
 syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
 (else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
 left it. A light left of the workspace's name
-says whether you are connected (green), and its tooltip who else is here; while the connection is lost, a banner says so, with how many changes are waiting to be sent and
+says whether you are connected (green), and its tooltip who else is here. In a document, each other person
+in it is the first letter of their name in a circle of their colour, in the left margin on the line their
+cursor is on (their name on hover); their cursor itself is shown only while they type
+([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost, a banner says so, with how many changes are waiting to be sent and
 **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
 conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was

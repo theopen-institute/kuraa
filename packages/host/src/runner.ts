@@ -1,7 +1,7 @@
-// Running code chunks, through run components.
+// Running code chunks, through what features contribute to the core's points for it (0427 §6).
 //
 // The runner knows no language and no place to run code: engines and
-// environments come from components (see @kuraa-writer/run-kit and components.ts). For
+// environments come from features (see @kuraa-writer/run-kit and run-providers.ts). For
 // each document and engine it opens a session in the environment, runs requests
 // one at a time, broadcasts each run's progress and outputs to everyone with the
 // document open, and caches the latest output of each chunk in
@@ -11,7 +11,7 @@
 // it is still starting (restoring packages, building an image): a run waiting
 // for it is then cancelled, and a session dropped before it opened never opens.
 //
-// Who decides what: the operator (host options, from flags) loads components,
+// Who decides what: the operator (host options, from flags) passes the features,
 // turns engines on, chooses the environment and sets the limits; an environment
 // that is not sandboxed only if they say so. A workspace may ask, in
 // .kuraa/run.json, for what its engines need (an image, packages) and for more
@@ -25,12 +25,13 @@ import {
   DEFAULT_POLICY, parseSize,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent, type RunResult,
-  type RendererDownload, type Tool, type ToolUse,
+  type Tool, type ToolUse,
 } from '@kuraa-writer/run-kit';
+import type { Download } from '@kuraa-writer/feature-kit';
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/server';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
-import type { RunComponents } from './components.js';
+import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/offers.js';
 import { writeAtomic } from './files.js';
 import { ToolStore, type ToolEnv, type ToolInfo, type ToolResult } from './tools.js';
@@ -42,8 +43,9 @@ export interface RunOptions {
   /** Where code runs, by environment id: 'podman'. Default: the only environment loaded. */
   environment?: string;
   /**
-   * Run components: engines and environments, as modules or by path or package
-   * name. The host loads none of its own (@kuraa-writer/run-components has those that ship).
+   * Components named by path or package name (--component), loaded with their manifests as the host starts
+   * (withComponents); and the devices' run components, until 0427's Devices merge (@kuraa-writer/run-components'
+   * `standardDevices`). What runs code comes from features (0427 §6), passed as features are.
    */
   components?: (RunComponent | string)[];
   /** Use an environment that is not sandboxed: code then runs with whatever rights it has there. */
@@ -265,7 +267,7 @@ export class Runner {
   constructor(private readonly o: {
     root: string;
     stateDir: string;
-    components: RunComponents;
+    providers: RunProviders;
     options: RunOptions | undefined;
     broadcast: (path: string, message: RoomMessage) => void;
     /** To everyone with any document of the workspace open. */
@@ -282,17 +284,17 @@ export class Runner {
     hidden?: (path: string) => Promise<string[]>;
     /** What code run for a document reads now: the commits, and the files that differ from them (0081). */
     madeFrom?: (path: string) => Promise<MadeFrom>;
-    /** What the features loaded here declare they fetch when first needed (0427 §5: `HostFeature.downloads`). */
-    featureDownloads?: () => RendererDownload[];
-    /** What shown types' services declare they fetch when first needed (0428 §6: `FormatService.downloads`). */
-    formatDownloads?: () => RendererDownload[];
+    /** What the features loaded here declare they fetch when first needed (0427 §5: `HostFeature.downloads`), by feature. */
+    featureDownloads?: () => { component: string; download: Download }[];
+    /** What shown types' services declare they fetch when first needed (0428 §6: `FormatService.downloads`), by format. */
+    formatDownloads?: () => { component: string; download: Download }[];
   }) {
-    for (const id of o.options?.engines ?? []) if (!o.components.engines.has(id)) throw new Error(`Unknown engine "${id}". Known: ${[...o.components.engines.keys()].join(', ') || 'none'}.`);
+    for (const id of o.options?.engines ?? []) if (!o.providers.engines.has(id)) throw new Error(`Unknown engine "${id}". Known: ${[...o.providers.engines.keys()].join(', ') || 'none'}.`);
     this.on = [...(o.options?.engines ?? [])];
     // One engine for each kind of chunk: two on for one would leave which runs it to the order they were loaded in.
     const handledBy = new Map<string, string>();
     for (const id of this.on) {
-      for (const h of o.components.engines.get(id)!.handles.map((x) => x.toLowerCase())) {
+      for (const h of o.providers.engines.get(id)!.handles.map((x) => x.toLowerCase())) {
         const other = handledBy.get(h);
         if (other && other !== id) throw new Error(`The engines "${other}" and "${id}" both run ${h} chunks: turn on one of them.`);
         handledBy.set(h, id);
@@ -321,15 +323,15 @@ export class Runner {
   private readonly env: Environment | null;
 
   private chooseEnvironment(): Environment | null {
-    const { components, options } = this.o;
-    const all = [...components.environments.values()];
+    const { providers, options } = this.o;
+    const all = [...providers.environments.values()];
     if (options?.environment) {
-      const env = components.environments.get(options.environment);
+      const env = providers.environments.get(options.environment);
       if (!env) throw new Error(`Unknown environment "${options.environment}". Known: ${all.map((e) => e.id).join(', ') || 'none'}.`);
       return this.checkSandbox(env);
     }
     if (!this.on.length) return all.length === 1 ? all[0]! : null;
-    if (all.length === 0) throw new Error('Engines are on, but no environment to run code in is loaded. Load one with --component.');
+    if (all.length === 0) throw new Error('Engines are on, but no environment to run code in is loaded. Load a feature that gives one with --component.');
     if (all.length > 1) throw new Error(`Several environments are loaded (${all.map((e) => e.id).join(', ')}); choose one with --env.`);
     return this.checkSandbox(all[0]!);
   }
@@ -350,23 +352,29 @@ export class Runner {
     return [...this.on];
   }
 
-  /** Every engine and environment the loaded components offer, which are on, and whether each environment is there. */
+  /**
+   * Every engine, environment and renderer the features loaded give, which are on, and whether each environment is
+   * there; each with the feature that gives it (`feature`), which Settings lists it under.
+   */
   async catalog(): Promise<{
-    engines: { id: string; label: string; description: string; on: boolean }[];
-    environments: { id: string; label: string; description: string; sandboxed: boolean; on: boolean; available: boolean; message: string }[];
+    engines: { id: string; label: string; description: string; on: boolean; feature: string | null }[];
+    environments: { id: string; label: string; description: string; sandboxed: boolean; on: boolean; available: boolean; message: string; feature: string | null }[];
+    renderers: { id: string; label: string; feature: string | null }[];
   }> {
-    const { components } = this.o;
+    const { providers } = this.o;
+    const featureOf = (what: string, id: string) => providers.featureOf.get(`${what}:${id}`) ?? null;
     return {
-      engines: [...components.engines.values()].map((e) => ({ id: e.id, label: e.label, description: e.description ?? '', on: this.on.includes(e.id) })),
-      environments: await Promise.all([...components.environments.values()].map(async (e) => ({
-        id: e.id, label: e.label, description: e.description ?? '', sandboxed: e.sandboxed,
+      engines: [...providers.engines.values()].map((e) => ({ id: e.id, label: e.label, description: e.description ?? '', on: this.on.includes(e.id), feature: featureOf('engine', e.id) })),
+      environments: await Promise.all([...providers.environments.values()].map(async (e) => ({
+        id: e.id, label: e.label, description: e.description ?? '', sandboxed: e.sandboxed, feature: featureOf('environment', e.id),
         on: this.enabled && e === this.env, ...(await this.status(e)),
       }))),
+      renderers: [...providers.renderers.values()].map((r) => ({ id: r.id, label: r.label, feature: featureOf('renderer', r.id) })),
     };
   }
 
   private get engines(): Engine[] {
-    return this.on.map((id) => this.o.components.engines.get(id)!);
+    return this.on.map((id) => this.o.providers.engines.get(id)!);
   }
 
   /** The engine that runs chunks of `name` (a chunk's engine, e.g. `r`). */
@@ -424,7 +432,7 @@ export class Runner {
 
   /** The renderers that need no environment (0107), every one loaded. */
   get standaloneRenderers(): Renderer[] {
-    return [...(this.o.components.renderers?.values() ?? [])];
+    return [...(this.o.providers.renderers?.values() ?? [])];
   }
 
   /** The engines that are on and render documents (where code runs), with what they render. */
@@ -552,7 +560,7 @@ export class Runner {
 
   /** A renderer that converts files of a kind (an extension, '.docx') into Markdown (0116), if one is loaded. */
   converterFor(ext: string): Renderer | null {
-    for (const r of this.o.components.renderers?.values() ?? []) if (r.convert && r.convertsFrom?.includes(ext.toLowerCase())) return r;
+    for (const r of this.o.providers.renderers?.values() ?? []) if (r.convert && r.convertsFrom?.includes(ext.toLowerCase())) return r;
     return null;
   }
 
@@ -563,7 +571,7 @@ export class Runner {
    */
   standaloneFor(path: string, type?: DocumentType): Renderer | null {
     const ext = extensionOf(path);
-    const renderers = [...(this.o.components.renderers?.values() ?? [])];
+    const renderers = [...(this.o.providers.renderers?.values() ?? [])];
     if (ext) for (const r of renderers) if (r.extensions.includes(ext)) return r;
     if (type?.toPandoc && !runsCode(type)) for (const r of renderers) if (r.reads?.includes('pandoc')) return r;
     return null;
@@ -615,24 +623,29 @@ export class Runner {
   }
 
   tool(id: string): Tool | undefined {
-    return this.o.components.tools.get(id);
+    return this.o.providers.tools.get(id);
   }
 
   /**
    * What renderers that need no environment (0135: pandoc, Typst) and shown types' services (0219, 0428 §6:
    * LibreOffice) fetch when first needed, whether or not code runs here; and features' (0427 §5: Kokoro's model).
    */
-  renderDownloads(): RendererDownload[] {
+  renderDownloads(): Download[] {
+    return this.downloadsOf().map((d) => d.download);
+  }
+
+  /** The same, each with the component it is of (a feature's id, a format's), which Settings lists it under. */
+  private downloadsOf(): { component: string | null; download: Download }[] {
     const all = [
-      ...[...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []),
+      ...[...this.o.providers.renderers.values()].flatMap((r) => (r.downloads ?? []).map((download) => ({ component: this.o.providers.featureOf.get(`renderer:${r.id}`) ?? null, download }))),
       ...(this.o.formatDownloads?.() ?? []),
       ...(this.o.featureDownloads?.() ?? []),
     ];
     // Once each: components may declare the same one (its id is one download for the computer).
-    return all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
+    return all.filter((d, i) => all.findIndex((x) => x.download.id === d.download.id) === i);
   }
 
-  renderDownload(id: string): RendererDownload | undefined {
+  renderDownload(id: string): Download | undefined {
     return this.renderDownloads().find((d) => d.id === id);
   }
 
@@ -656,11 +669,11 @@ export class Runner {
     };
   }
 
-  /** Every tool the components offer, and how each stands on this computer. */
+  /** Every tool the features give, and every download (0135), how each stands on this computer, and whose it is. */
   async listTools(): Promise<{ allowInstalls: boolean; arch: string | null; tools: ToolInfo[] }> {
     const arch = this.enabled ? ((await this.status(this.env!)).arch ?? null) : null;
-    const tools = await Promise.all([...this.o.components.tools.values()].map((t) => this.tools.info(t, arch)));
-    const downloads = await Promise.all(this.renderDownloads().map((d) => downloadInfo(d)));
+    const tools = await Promise.all([...this.o.providers.tools.values()].map(async (t) => ({ ...(await this.tools.info(t, arch)), component: this.o.providers.featureOf.get(`tool:${t.id}`) ?? null })));
+    const downloads = await Promise.all(this.downloadsOf().map(async (d) => ({ ...(await downloadInfo(d.download)), component: d.component })));
     return { allowInstalls: this.allowInstalls && this.enabled, arch, tools: [...downloads, ...tools] };
   }
 

@@ -6,8 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineRunComponent, type Renderer } from '@kuraa-writer/run-kit';
+import type { Renderer } from '@kuraa-writer/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
+import { codeFeature, withCode } from './code-features.js';
 import { formatsOf } from '../src/renders.js';
 
 const SLIDES = { id: 'acme.slides', label: 'Slides', extension: '.slides.html', mediaType: 'text/html; charset=utf-8' };
@@ -50,7 +51,7 @@ describe('a renderer’s own format, on a host', () => {
     writeFileSync(join(dir, 'talk.md'), '# Talk\n\nSlide one.\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [], run: { engines: [], components: [defineRunComponent({ name: 'acme-slides', renderers: [renderer] })] } });
+    running = await startHost({ dir, ...withCode([codeFeature('acme-slides', { renderers: [renderer] })]), run: { engines: [] } });
   });
   afterEach(async () => {
     await running.close();

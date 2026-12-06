@@ -4,7 +4,7 @@
 // asked, one download of each at a time for the whole computer, and removes it; a feature's parts read how one stands
 // and start it (`ctx.download(id)`). Plain data: no Node, no DOM.
 
-/** Something a component fetches when it is first needed (0135), kept once per computer. Run-kit's `RendererDownload`. */
+/** Something a component fetches when it is first needed (0135), kept once per computer. */
 export interface Download {
   /** A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. */
   id: string;

@@ -70,7 +70,7 @@ function declaredIn(point: string): string | null {
 
 /**
  * The points whose major is their kit's package's, so a peer range of another major is not of the point. The others (a
- * run kind's, the platform's services, the block renderer's) have majors of their own; their kit's major goes up with
+ * point for running code's, the platform's services, the block renderer's) have majors of their own; their kit's major goes up with
  * any of theirs (scripts/kit-versions.mjs, 0403 step 7), so a peer range names a kit that has them, not their major.
  */
 const KIT_MAJOR = new Set(['kuraa.host', 'kuraa.page', 'kuraa.format']);

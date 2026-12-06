@@ -6,19 +6,24 @@
   "kuraa": {
     "id": "render-pandoc",
     "label": "Pandoc",
+    "description": "Renders documents to HTML, Word, PDF and EPUB, and imports files, with Pandoc and Typst run inside Kuraa: no code of the document’s runs.",
+    "scope": "device",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node", "bare"],
     "brings": {
-      "renderers": ["pandoc"]
+      "features": ["render-pandoc"]
     },
     "requires": {
-      "kuraa.run.code": "1.1"
+      "kuraa.host": "5.0",
+      "kuraa.run.renderers": "1.0"
     },
     "may": ["network"]
   },
   "exports": {
     ".": "./src/index.ts",
-    "./jobs": "./src/jobs.ts"
+    "./jobs": "./src/jobs.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",

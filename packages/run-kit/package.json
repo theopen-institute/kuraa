@@ -1,7 +1,7 @@
 {
   "name": "@kuraa-writer/run-kit",
   "version": "5.0.0",
-  "description": "The contract a Kuraa run component is written against: engines, environments, tools, renderers and devices.",
+  "description": "The kit for running programs in Kuraa: the points engines, environments, tools and renderers contribute to, and devices until they move.",
   "private": true,
   "type": "module",
   "exports": {

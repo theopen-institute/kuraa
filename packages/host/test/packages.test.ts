@@ -7,9 +7,9 @@ import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { podmanWorks } from '@kuraa-writer/env-podman';
-import { standardRunComponents } from '@kuraa-writer/run-components';
 import type { RunRecord } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost } from '../src/index.js';
+import { STANDARD_CODE, withCode } from './code-features.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const READY = (() => {
@@ -41,7 +41,7 @@ describe.skipIf(!READY)('R packages', () => {
   }
 
   async function host(dir: string, allowInstalls = true): Promise<RunningHost> {
-    const h = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, allowInstalls, dataDir } });
+    const h = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'], allowInstalls, dataDir } });
     hosts.push(h);
     return h;
   }

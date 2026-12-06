@@ -866,6 +866,10 @@ importers:
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+    devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/feature-example:
     dependencies:
@@ -2265,6 +2269,10 @@ importers:
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+    devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/voice-cloud:
     dependencies:

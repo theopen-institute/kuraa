@@ -18,7 +18,8 @@ Requesting a Device Name, can we ask users to input their device name on registr
 settings? … This seems like a better privacy model anyway."*; and *"I have requested multi-casting from apple."* Then (2026-12-06): *"apple has approved multicasting for ios. activate
 it"*: `GRANTED.multicast` set in `apps/ios/build.mjs`. The *Kuraa iOS App Store* profile, made before the grant, lacks
 the entitlement, so an archive signed with it fails until it is made again and put in `IOS_APP_STORE_PROFILE` (the
-Account Holder's: the API key here is of the Developer role, which makes no App Store profiles).
+Account Holder's: the API key here is of the Developer role, which makes no App Store profiles). Made again the same day
+(same certificate, `com.apple.developer.networking.multicast` in it) and put in `IOS_APP_STORE_PROFILE`.
 
 ## In the app, once granted
 

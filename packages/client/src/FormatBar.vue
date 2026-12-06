@@ -11,7 +11,6 @@ import { computed, nextTick } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/editor-kit';
-import { keyLabel } from './keys.js';
 import { S } from './strings.js';
 
 const props = withDefaults(defineProps<{
@@ -25,6 +24,8 @@ const props = withDefaults(defineProps<{
   actions?: { label: string; run: () => void; testid?: string }[];
   /** At the editor's foot, a touch screen's (0315); or over the text, a computer's (0396). */
   place?: 'foot' | 'top';
+  /** Keys as this system shows them (the editor's context's `keyLabel`). */
+  keyLabel: (keys: string) => string;
 }>(), { place: 'foot', actions: () => [] });
 
 const UNDO = { paths: ['M5.5 3.5 2.5 6.5l3 3', 'M2.5 6.5h7a4 4 0 0 1 0 8h-2'] };
@@ -49,7 +50,7 @@ interface Button {
 
 const top = computed(() => props.place === 'top');
 /** A name with its keys, on a computer: `Bold (⌘B)`. */
-const titled = (label: string, keys?: string) => (top.value && keys ? `${label} (${keyLabel(keys)})` : label);
+const titled = (label: string, keys?: string) => (top.value && keys ? `${label} (${props.keyLabel(keys)})` : label);
 
 const buttons = computed<Button[]>(() => {
   void props.tick;

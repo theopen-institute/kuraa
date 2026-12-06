@@ -13,13 +13,12 @@
 //
 // Each component has a `describe` of its own, so that one is run alone: `vitest run packages/component-test -t sidebar`.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
 import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
-import { checkComponent, checkSources } from '../src/index.js';
+import { checkComponent, checkSources, importsOf } from '../src/index.js';
 
 const PACKAGES = join(import.meta.dirname, '../..');
 const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
@@ -75,6 +74,10 @@ for (const { dir, pkg, m } of SEALED) {
       // Its package as it would be published: its halves built, its kits and shared libraries its peers.
       const kuraa = { ...m, ...(m.host ? { host: './dist/host.js' } : {}), ...(m.page ? { page: './dist/client.js' } : {}) };
       writeFileSync(join(out, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, type: 'module', kuraa, peerDependencies: peers(pkg) }, null, 2));
+      // Its peers where the host loads its host half from: a host gives a component's imports of what it shares by Node's
+      // resolve hook (host-shared.ts), which the test's module runner does not take, so they are found beside it, in
+      // its own package's node_modules (the workspace's copies, the ones the host itself runs with).
+      if (m.host) symlinkSync(join(PACKAGES, dir, 'node_modules'), join(out, 'node_modules'), 'dir');
     }, 120_000);
 
     afterAll(() => {
@@ -85,7 +88,7 @@ for (const { dir, pkg, m } of SEALED) {
       // Its look is in its page part's `styles` (0417 §3, 0426 §3), not a stylesheet the page would never load.
       expect(readdirSync(join(out, 'dist')).sort()).toEqual([...(m.page ? ['client.js'] : []), ...(m.host ? ['host.js'] : [])]);
       if (m.page) {
-        const imports = ts.preProcessFile(readFileSync(join(out, 'dist/client.js'), 'utf8'), true, true).importedFiles.map((f) => f.fileName);
+        const imports = importsOf(readFileSync(join(out, 'dist/client.js'), 'utf8'));
         expect(imports.filter((spec) => !PAGE.has(spec))).toEqual([]);
       }
     });

@@ -6,8 +6,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import semver from 'semver';
-import ts from 'typescript';
 import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
+import { importsOf } from './imports.js';
 
 interface SharedModule {
   name: string;
@@ -23,14 +23,13 @@ const NODE = new Set(builtinModules);
 /** A module's package: `@scope/name` or `name`, from what it is imported by. */
 const packageName = (spec: string) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]!);
 
-/** The modules a file imports (static, re-exported, and dynamic by a string), each once. */
-function importsOf(text: string): string[] {
-  return [...new Set(ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName))];
-}
-
-/** Every file of the component one of its halves reaches by relative imports (its chunks), with what each imports from elsewhere. */
-function reached(at: string, entry: string): { file: string; imports: string[] }[] {
-  const out: { file: string; imports: string[] }[] = [];
+/**
+ * Every file of the component one of its halves reaches by relative imports (its chunks), with what each imports from
+ * elsewhere (imports.ts: its ES module imports, and in a host half its `require`s by name too, as Node resolves them), or
+ * why it could not be read.
+ */
+function reached(at: string, entry: string, half: 'host' | 'page'): { file: string; imports: string[]; unread?: string }[] {
+  const out: { file: string; imports: string[]; unread?: string }[] = [];
   const seen = new Set<string>();
   const queue = [resolve(at, entry)];
   while (queue.length) {
@@ -38,7 +37,14 @@ function reached(at: string, entry: string): { file: string; imports: string[] }
     if (seen.has(file) || !existsSync(file)) continue;
     seen.add(file);
     const imports: string[] = [];
-    for (const spec of importsOf(readFileSync(file, 'utf8'))) {
+    let specs: string[];
+    try {
+      specs = importsOf(readFileSync(file, 'utf8'), { require: half === 'host', file });
+    } catch (e) {
+      out.push({ file: relative(at, file), imports, unread: (e as Error).message });
+      continue;
+    }
+    for (const spec of specs) {
       if (spec.startsWith('.') || spec.startsWith('/')) queue.push(resolve(dirname(file), spec));
       else imports.push(spec);
     }
@@ -71,7 +77,8 @@ export function importProblems(dir: string, m: BuiltParts, pkg: { dependencies?:
     const entry = m[half];
     if (!entry) continue;
     const shared = new Set(SHARED.filter((s) => s[half]).map((s) => s.name));
-    for (const { file, imports } of reached(at, entry)) {
+    for (const { file, imports, unread } of reached(at, entry, half)) {
+      if (unread) problems.push(`its ${half} half (${file}) cannot be read as a JavaScript module: ${unread}`);
       for (const spec of imports) {
         const said = `its ${half} half (${file}) imports ${spec}`;
         if (shared.has(spec)) {

@@ -444,37 +444,37 @@ function saveToFile() {
 </script>
 
 <template>
-  <div ref="root" class="theme-editor" data-testid="theme-editor" @beforeinput="onBeforeInput">
-    <div class="te-names">
-      <label class="te-field">
+  <div ref="root" class="theme-editor-panel" data-testid="theme-editor" @beforeinput="onBeforeInput">
+    <div class="theme-editor-names">
+      <label class="theme-editor-field">
         <span>{{ S.name }}</span>
         <input v-model="draft.label" type="text" maxlength="60" data-testid="theme-editor-name" />
       </label>
-      <label class="te-field">
+      <label class="theme-editor-field">
         <span>{{ S.about }}</span>
         <input v-model="draft.description" type="text" maxlength="200" data-testid="theme-editor-description" />
       </label>
     </div>
 
-    <div class="te-scheme" role="radiogroup" :aria-label="S.scheme">
-      <span class="te-scheme-label">{{ S.scheme }}</span>
+    <div class="theme-editor-scheme" role="radiogroup" :aria-label="S.scheme">
+      <span class="theme-editor-scheme-label">{{ S.scheme }}</span>
       <button
         v-for="s in (['light', 'dark'] as const)"
         :key="s"
         type="button"
         role="radio"
         :aria-checked="scheme === s"
-        :class="{ active: scheme === s }"
+        :class="{ 'theme-editor-active': scheme === s }"
         :data-testid="`theme-editor-scheme-${s}`"
         @click="scheme = s"
       >{{ S[s] }}</button>
     </div>
     <p class="menu-facts">{{ S.schemeAbout }}</p>
 
-    <fieldset v-for="g in GROUPS" :key="g.id" class="pref-group te-group" :data-testid="`theme-editor-group-${g.id}`">
+    <fieldset v-for="g in GROUPS" :key="g.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-group-${g.id}`">
       <legend>{{ S.groups[g.id] }}</legend>
-      <div v-for="c in g.colours" :key="c" class="te-colour" :data-testid="`theme-editor-colour-${c}`">
-        <span class="te-colour-name">{{ S.colours[c] }}</span>
+      <div v-for="c in g.colours" :key="c" class="theme-editor-colour" :data-testid="`theme-editor-colour-${c}`">
+        <span class="theme-editor-colour-name">{{ S.colours[c] }}</span>
         <input
           type="color"
           :value="longHex(shownOf(c))"
@@ -484,8 +484,8 @@ function saveToFile() {
         />
         <input
           type="text"
-          class="te-hex"
-          :class="{ bad: badColour(c), given: !!valueOf(c) }"
+          class="theme-editor-hex"
+          :class="{ 'theme-editor-bad': badColour(c), 'theme-editor-given': !!valueOf(c) }"
           :value="typed[key(c)] ?? valueOf(c) ?? ''"
           :placeholder="DEFAULT_COLOURS[scheme][c]"
           :title="badColour(c) ? S.notColour : valueOf(c) ? undefined : S.kuraas(DEFAULT_COLOURS[scheme][c])"
@@ -499,7 +499,7 @@ function saveToFile() {
         />
         <button
           type="button"
-          class="te-reset"
+          class="theme-editor-reset"
           :disabled="!valueOf(c)"
           :title="S.resetAbout(S.colours[c])"
           :data-testid="`theme-editor-reset-${c}`"
@@ -508,12 +508,12 @@ function saveToFile() {
       </div>
     </fieldset>
 
-    <fieldset class="pref-group te-group" data-testid="theme-editor-fonts">
+    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-fonts">
       <legend>{{ S.fontsLegend }}</legend>
       <p class="menu-facts">{{ S.fontsAbout }}</p>
-      <div v-for="f in THEME_FONTS" :key="f" class="te-font">
-        <label :for="`te-font-${f}`" class="te-colour-name">{{ S.fonts[f] }}</label>
-        <div class="te-font-pick">
+      <div v-for="f in THEME_FONTS" :key="f" class="theme-editor-font">
+        <label :for="`te-font-${f}`" class="theme-editor-colour-name">{{ S.fonts[f] }}</label>
+        <div class="theme-editor-font-pick">
           <select
             :value="faceShown(f)"
             :aria-label="S.faceOf(S.fonts[f])"
@@ -543,45 +543,45 @@ function saveToFile() {
             @input="setFont(f, ($event.target as HTMLInputElement).value)"
           />
         </div>
-        <span class="te-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
+        <span class="theme-editor-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
       </div>
       <!-- Fonts it brings (0212, step 3; 0407): by family, once, for any of a document's fonts; added from files, a
            folder, or dropped here. -->
       <div
-        class="te-brought"
-        :class="{ over: dropOver }"
+        class="theme-editor-brought"
+        :class="{ 'theme-editor-over': dropOver }"
         data-testid="theme-editor-brought"
         @dragover="dragOver"
         @dragleave="dropOver = false"
         @drop="dropped"
       >
-        <div class="te-colour-name">{{ S.broughtLegend }}</div>
-        <div class="te-brought-list">
-          <ul v-if="families.length" class="te-families">
-            <li v-for="(x, i) in families" :key="x.family" class="te-family" :data-testid="`theme-editor-family-${i}`">
-              <span class="te-family-name" :style="{ fontFamily: `${withFontFiles(x.family.includes(' ') ? `'${x.family}'` : x.family, draft.fontFiles)}, var(--font)` }">{{ x.family }}</span>
-              <span class="te-family-styles">{{ stylesOf(x) }}<template v-if="x.files.length > x.styles.length"> · {{ S.filesOf(x.files.length) }}</template><span v-if="!used(x.family)" class="te-family-unused" :title="S.notUsedAbout"> · {{ S.notUsed }}</span></span>
-              <button type="button" class="te-reset" :title="S.removeFontAbout(x.family)" :data-testid="`theme-editor-remove-family-${i}`" @click="removeFamily(x.family)">{{ S.removeFont }}</button>
+        <div class="theme-editor-colour-name">{{ S.broughtLegend }}</div>
+        <div class="theme-editor-brought-list">
+          <ul v-if="families.length" class="theme-editor-families">
+            <li v-for="(x, i) in families" :key="x.family" class="theme-editor-family" :data-testid="`theme-editor-family-${i}`">
+              <span class="theme-editor-family-name" :style="{ fontFamily: `${withFontFiles(x.family.includes(' ') ? `'${x.family}'` : x.family, draft.fontFiles)}, var(--font)` }">{{ x.family }}</span>
+              <span class="theme-editor-family-styles">{{ stylesOf(x) }}<template v-if="x.files.length > x.styles.length"> · {{ S.filesOf(x.files.length) }}</template><span v-if="!used(x.family)" class="theme-editor-family-unused" :title="S.notUsedAbout"> · {{ S.notUsed }}</span></span>
+              <button type="button" class="theme-editor-reset" :title="S.removeFontAbout(x.family)" :data-testid="`theme-editor-remove-family-${i}`" @click="removeFamily(x.family)">{{ S.removeFont }}</button>
             </li>
           </ul>
           <p v-else class="menu-facts">{{ S.broughtAbout }}</p>
-          <div class="te-brought-add">
-            <button type="button" class="te-reset" :title="S.addFontsAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-fonts" @click="askFonts">{{ S.addFonts }}</button>
-            <button v-if="pickFolder" type="button" class="te-reset" :title="S.addFontFolderAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-font-folder" @click="askFontFolder">{{ S.addFontFolder }}</button>
+          <div class="theme-editor-brought-add">
+            <button type="button" class="theme-editor-reset" :title="S.addFontsAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-fonts" @click="askFonts">{{ S.addFonts }}</button>
+            <button v-if="pickFolder" type="button" class="theme-editor-reset" :title="S.addFontFolderAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-font-folder" @click="askFontFolder">{{ S.addFontFolder }}</button>
             <span class="menu-facts">{{ S.dropFonts }}</span>
           </div>
         </div>
       </div>
       <p v-for="(note, i) in fontNotes" :key="`n${i}`" class="menu-facts" data-testid="theme-editor-font-note">{{ note }}</p>
-      <p v-for="(problem, i) in fontProblems" :key="`p${i}`" class="te-warn" role="alert" data-testid="theme-editor-font-problem">{{ problem }}</p>
-      <p v-if="fontsMissing" class="te-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
+      <p v-for="(problem, i) in fontProblems" :key="`p${i}`" class="theme-editor-warn" role="alert" data-testid="theme-editor-font-problem">{{ problem }}</p>
+      <p v-if="fontsMissing" class="theme-editor-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
     </fieldset>
 
-    <fieldset class="pref-group te-group" data-testid="theme-editor-sizes">
+    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-sizes">
       <legend>{{ S.sizesLegend }}</legend>
       <p class="menu-facts">{{ S.sizesAbout }}</p>
-      <div v-for="(bounds, z) in THEME_SIZES" :key="z" class="te-size" :data-testid="`theme-editor-size-${z}`">
-        <label :for="`te-size-${z}`" class="te-colour-name">{{ S.sizes[z] }}</label>
+      <div v-for="(bounds, z) in THEME_SIZES" :key="z" class="theme-editor-size" :data-testid="`theme-editor-size-${z}`">
+        <label :for="`te-size-${z}`" class="theme-editor-colour-name">{{ S.sizes[z] }}</label>
         <input
           :id="`te-size-${z}`"
           type="range"
@@ -592,10 +592,10 @@ function saveToFile() {
           :data-testid="`theme-editor-range-${z}`"
           @input="setSize(z, Number(($event.target as HTMLInputElement).value))"
         />
-        <output :for="`te-size-${z}`" :class="{ given: draft.sizes[z] !== undefined }">{{ S.sizeShown[z](sizeOf(z)) }}</output>
+        <output :for="`te-size-${z}`" :class="{ 'theme-editor-given': draft.sizes[z] !== undefined }">{{ S.sizeShown[z](sizeOf(z)) }}</output>
         <button
           type="button"
-          class="te-reset"
+          class="theme-editor-reset"
           :disabled="draft.sizes[z] === undefined"
           :title="S.resetAbout(S.sizes[z])"
           :data-testid="`theme-editor-reset-${z}`"
@@ -605,23 +605,23 @@ function saveToFile() {
     </fieldset>
 
     <!-- A document's Markdown marks shown (0274, step 7): drawn by the page's CSS where the theme says so. -->
-    <fieldset class="pref-group te-group" data-testid="theme-editor-marks">
+    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-marks">
       <legend>{{ S.marksLegend }}</legend>
-      <label class="check">
+      <label class="theme-editor-check">
         <input type="checkbox" :checked="draft.marks" data-testid="theme-editor-marks-shown" @change="showMarks(($event.target as HTMLInputElement).checked)" />
         <span>{{ S.marks }}</span>
       </label>
       <p class="menu-facts">{{ S.marksAbout }}</p>
     </fieldset>
 
-    <fieldset class="pref-group te-group" data-testid="theme-editor-readable">
+    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-readable">
       <legend>{{ S.readable }}</legend>
       <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>
       <template v-else>
-        <p class="te-warn">{{ S.readableNot(unreadable.length) }}</p>
-        <ul class="te-pairs" data-testid="theme-editor-unreadable">
+        <p class="theme-editor-warn">{{ S.readableNot(unreadable.length) }}</p>
+        <ul class="theme-editor-pairs" data-testid="theme-editor-unreadable">
           <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
-            <span class="te-pair" :style="{ color: colours[x.fore], background: colours[x.back] }">Aa</span>
+            <span class="theme-editor-pair" :style="{ color: colours[x.fore], background: colours[x.back] }">Aa</span>
             {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
           </li>
         </ul>
@@ -629,60 +629,14 @@ function saveToFile() {
     </fieldset>
 
     <!-- What it starts from is not said to be wrong (a new theme gives nothing yet): only once something is changed. -->
-    <p v-if="(problem && canRevert) || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(saveProblem ?? problem!, saved || !!ctx.start.own) }}</p>
-    <p v-else class="menu-facts te-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : saved ? S.saved : S.asYouGo }}</p>
+    <p v-if="(problem && canRevert) || saveProblem" class="theme-editor-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(saveProblem ?? problem!, saved || !!ctx.start.own) }}</p>
+    <p v-else class="menu-facts theme-editor-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : saved ? S.saved : S.asYouGo }}</p>
     <div class="menu-actions">
       <button type="button" :disabled="!canUndo" :title="S.undoAbout" data-testid="theme-editor-undo" @click="undo">{{ S.undo }}</button>
       <button type="button" :disabled="!canRedo" :title="S.redoAbout" data-testid="theme-editor-redo" @click="redo">{{ S.redo }}</button>
       <button type="button" :disabled="!canRevert" :title="S.revertAbout" data-testid="theme-editor-revert" @click="revert">{{ S.revert }}</button>
-      <span class="te-gap" />
+      <span class="theme-editor-gap" />
       <button type="button" :disabled="!!problem || !fontsReady" :title="S.saveFileAbout" data-testid="theme-editor-save-file" @click="saveToFile">{{ S.saveFile }}</button>
     </div>
   </div>
 </template>
-
-<style scoped>
-.theme-editor { display: grid; gap: var(--sp-10); min-width: 0; }
-.te-names { display: grid; gap: var(--sp-8); }
-.te-field { display: grid; gap: var(--sp-3); font-size: var(--fs-13); }
-.te-field input { width: 100%; }
-.te-scheme { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
-.te-scheme-label { font-weight: 600; margin-right: 4px; }
-.te-group { gap: var(--sp-4); }
-.te-colour { display: grid; grid-template-columns: minmax(0, 1fr) 34px 11ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
-.te-colour-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.te-colour input[type='color'] { width: 34px; height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-5); background: var(--surface); cursor: pointer; }
-.te-hex { font: 12.5px var(--mono); width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-5); }
-.te-hex:not(.given) { color: var(--muted); }
-.te-hex.bad { outline: 2px solid var(--warn); outline-offset: -1px; }
-.te-reset { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-7); }
-.te-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: center; font-size: var(--fs-13); }
-.te-font-pick { display: grid; gap: var(--sp-2); min-width: 0; }
-.te-font-pick select { width: 100%; min-width: 0; }
-.te-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
-.te-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
-.te-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
-.te-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
-.te-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
-.te-size output.given { color: var(--text); }
-.te-brought { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: start; margin-top: var(--sp-4); padding: var(--sp-6) 0; font-size: var(--fs-13); border-radius: var(--r-5); }
-.te-brought.over { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
-.te-brought-list { display: grid; gap: var(--sp-6); min-width: 0; }
-.te-families { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
-.te-family { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; gap: var(--sp-8); align-items: baseline; }
-.te-family-name { font-size: var(--fs-15); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.te-family-styles { font-size: var(--fs-12_5); color: var(--muted); }
-.te-family-unused { color: var(--warn); }
-.te-brought-add { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); align-items: center; }
-.te-brought-add .menu-facts { margin: 0; }
-.te-sample { grid-column: 2; font-size: var(--fs-15); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.te-kept { margin: 0; }
-.te-gap { flex: 1; }
-.te-warn { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
-.te-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
-.te-pair { display: inline-grid; place-items: center; width: 2.2em; border: 1px solid var(--border); border-radius: var(--r-4); font-weight: 600; margin-right: 6px; }
-@media (max-width: 420px) {
-  .te-colour { grid-template-columns: minmax(0, 1fr) 34px 11ch; }
-  .te-reset { display: none; }
-}
-</style>

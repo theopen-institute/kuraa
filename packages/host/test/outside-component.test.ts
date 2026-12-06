@@ -57,12 +57,11 @@ beforeAll(() => {
       symlinkSync(installed(name, kit), join(modules, name), 'dir');
     }
   }
-  // The example feature's sources, as they are in the repository, and the one file its author adds: what the host loads.
+  // The example feature's sources, as they are in the repository (its host module, src/host.ts, among them): what the host loads.
   const src = join(work, 'src');
   mkdirSync(src);
   const example = join(ROOT, 'packages/feature-example/src');
   for (const f of readdirSync(example)) copyFileSync(join(example, f), join(src, f));
-  writeFileSync(join(src, 'host.ts'), "import { markLengthsFeature, marksFeature } from './index.js';\nexport default [marksFeature, markLengthsFeature];\n");
   writeFileSync(join(work, 'tsconfig.json'), JSON.stringify({
     compilerOptions: { target: 'ES2023', lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, skipLibCheck: false, types: [] },
     include: ['src'],

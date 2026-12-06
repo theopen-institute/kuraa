@@ -3,11 +3,39 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
+  "kuraa": {
+    "id": "marks",
+    "label": "Marks (example)",
+    "description": "Passages marked in a document, kept beside it: the example feature, which drives every hook a feature has.",
+    "host": "./src/host.ts",
+    "page": "./src/client.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["marks", "mark-lengths"],
+      "formats": ["marks"]
+    },
+    "requires": {
+      "kuraa.host": "5.0",
+      "kuraa.page": "5.0",
+      "editor.plugins": "1.0",
+      "shell.menus": "1.0",
+      "shell.settings": "1.0",
+      "shell.surfaces": "1.0",
+      "shell.views": "1.0"
+    },
+    "uses": {
+      "kuraa.commit-line": "1.0"
+    },
+    "provides": {
+      "marks.notes": "1.0"
+    },
+    "may": ["workspace.delete", "notify"]
+  },
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
-    "./contract": "./src/contract.ts"
+    "./contract": "./src/contract.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",

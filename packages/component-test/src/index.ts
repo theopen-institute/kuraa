@@ -29,6 +29,7 @@ import { classProblems } from './classes.js';
 import { checkSources } from './sources.js';
 
 export { importProblems, type BuiltParts } from './built.js';
+export { importsOf } from './imports.js';
 export { classPrefixes, classProblems, drawnClasses, stylesProblems, type DrawnClass } from './classes.js';
 export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoints, type PointsUsed } from './sources.js';
 

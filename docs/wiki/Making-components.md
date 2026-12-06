@@ -109,10 +109,11 @@ which would be a stylesheet the page never loads. The page's class names are one
 - every selector in its `styles` names one of its own classes (`.acme-wordcount-panel button`, never a bare `button {}`,
   `.ProseMirror p` or a common class alone).
 
-`checkComponent` checks both, on what was built: the classes its page half draws (Vue's compiled templates), and the
-selectors of the `styles` its page part returns, started with the fakes. A class name made as it runs is checked by its
-start alone. And the other way, the app's own stylesheet styles no class with a component's prefix (a test in the
-client keeps it so).
+`checkComponent` checks both, on what was built: the classes its page half draws (Vue's compiled templates: what the
+bundle gives Vue's own functions, so a library bundled into it keeps its own names), and the selectors of the `styles`
+its page part returns, started with the fakes. A class name made as it runs is checked by its start alone. And the
+other way, the app's own stylesheet styles, and its own templates draw, no class with a component's prefix (a test in
+the client keeps it so).
 
 ## The workspace's conventions
 

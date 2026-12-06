@@ -2,10 +2,10 @@
 // whatever setting case aside does to the characters before them (0136), never in a
 // code block; what replaces them is inserted as typed.
 import { describe, expect, it } from 'vitest';
-import { Schema } from 'prosemirror-model';
+import { Schema, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { findCount, findMatches, findPlugin, placeOf, putBack, replaceAll, replaceOne, setQuery, step } from '../src/find.js';
+import { codeIn, findCount, findMatches, findPlugin, placeOf, putBack, replaceAll, replaceOne, setQuery, step } from '../src/find.js';
 
 const schema = new Schema({
   nodes: {
@@ -18,10 +18,10 @@ const schema = new Schema({
 const doc = (...paragraphs: string[]) => schema.node('doc', null, paragraphs.map((t) => schema.node('paragraph', null, t ? [schema.text(t)] : [])));
 
 /** Enough of a view for find's functions: its state, whether it may be changed, and dispatch. */
-function viewOf(d = doc(), editable = true) {
+function viewOf(d = doc(), editable = true, code?: (node: ProseMirrorNode) => boolean) {
   const view = {
     editable,
-    state: EditorState.create({ doc: d, plugins: [findPlugin()] }),
+    state: EditorState.create({ doc: d, plugins: [codeIn(code), findPlugin()] }),
     dispatch(tr: Transaction) {
       view.state = view.state.apply(tr);
     },
@@ -51,6 +51,14 @@ describe('find', () => {
     expect(found(view)).toEqual(['(a.b)']);
     setQuery(view, '', false);
     expect(findMatches(view.state)).toEqual([]);
+  });
+
+  it('takes what is code from the document’s type, where it says (semantics.code)', () => {
+    const d = schema.node('doc', null, [schema.node('code', null, [schema.text('tide')]), schema.node('paragraph', null, [schema.text('tide')])]);
+    // A type whose paragraphs are code, and its code block not: as it says, not as the schema's flag has it.
+    const view = viewOf(d, true, (node) => node.type.name === 'paragraph');
+    setQuery(view, 'tide', false);
+    expect(findMatches(view.state)).toEqual([{ from: 1, to: 5 }]);
   });
 
   it('selects the match at the cursor as it is typed, and goes round from it', () => {

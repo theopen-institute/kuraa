@@ -4,15 +4,25 @@
 // document beside another, or one of a folder's written in as one text (0148), finds in itself. ⌘F opens it over the
 // editor it was pressed in (the shell's frame closes it on Escape and gives focus back to the editor). The Source view
 // finds with its own bar, CodeMirror's.
+//
+// Sealed (0426): it imports only what the page shares (the kit, the editor's contract, ProseMirror, Vue) and its own
+// files, with prosemirror-search built in (only it uses it); its look is its own (`styles`, from styles.css, every class
+// it draws starting "find-"), the matches prosemirror-search marks styled under the class its plugin gives each editor
+// find is in (`find-editor`). packages/component-test/test/sealed.test.ts builds and checks it as a component from
+// elsewhere. It works in ProseMirror's view its plugin is given (`editor.plugins`): its search is ProseMirror's state.
+// What is code, where it never looks, is the document's type's to say (`semantics.code`); a document of lines it leaves
+// alone (`lines`).
 import { createApp, h, reactive } from 'vue';
 import { Plugin } from 'prosemirror-state';
 import { getSearchState } from 'prosemirror-search';
 import type { EditorView } from 'prosemirror-view';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type Surface } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
 import FindBar from './FindBar.vue';
-import { findPlugin, step } from './find.js';
+import { codeIn, findPlugin, step } from './find.js';
 import { KEYS, S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** What one editor's bar shows: whether it is open, and the editor as it is now. */
 interface Here {
@@ -33,9 +43,11 @@ const selected = (view: EditorView): string => {
   return text && !text.includes('\n') ? text : '';
 };
 
-function findEditor(ctx: PageContext): EditorParts {
+function findEditor(ctx: PageContext, type: DocumentType): EditorParts {
   const here = reactive<Here>({ open: false, tick: 0, editable: true });
   const follow = new Plugin({
+    // The editor marked, so that its styles reach the matches prosemirror-search marks in it, and in no other.
+    props: { attributes: { class: 'find-editor' } },
     view(v) {
       editors.set(v, here);
       here.editable = v.editable;
@@ -48,7 +60,7 @@ function findEditor(ctx: PageContext): EditorParts {
     },
   });
   return {
-    plugins: () => [findPlugin(), follow],
+    plugins: () => [codeIn(type.semantics?.code), findPlugin(), follow],
     commands: {
       find(view) {
         ctx.window.open('find', { initial: selected(view) }, { editor: view });
@@ -116,9 +128,10 @@ export const findClient = definePage('find', (ctx) => ({
       ],
     }),
     // In each editor of a document laid out as text, not in a source file's, laid out by line.
-    contribute(EDITOR_PLUGINS, { open: (document) => (document.type.lines ? {} : findEditor(ctx)) }),
+    contribute(EDITOR_PLUGINS, { open: (document) => (document.type.lines ? {} : findEditor(ctx, document.type)) }),
     contribute(SHELL_SURFACES, findBar),
   ],
+  styles: STYLES,
 }));
 
 export const clients = { find: findClient };

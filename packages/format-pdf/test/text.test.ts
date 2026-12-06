@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pdfTextOf, type PdfTextItem } from '../src/pdfText.js';
-import { pageOf } from '@kuraa-writer/kernel';
 import { pdfFile } from '../src/index.js';
 import { pagesPdf, tinyPdf } from '../../../tests/e2e/pdfs.js';
 
@@ -21,8 +20,10 @@ describe('a PDF’s text (0213)', () => {
     expect(t.pages).toEqual(model.pages.map((p) => p.start));
     expect(t.text).toContain('The tide (came) back');
     expect(t.text).toContain('Kelp at dusk');
-    expect(pageOf(t, t.text.indexOf('flats'))).toBe(1);
-    expect(pageOf(t, t.text.indexOf('Kelp'))).toBe(3);
+    // The page a place is on, as search says a line of it (its pageOf): the pages started at or before it.
+    const pageOf = (offset: number) => t.pages!.filter((start) => start <= offset).length;
+    expect(pageOf(t.text.indexOf('flats'))).toBe(1);
+    expect(pageOf(t.text.indexOf('Kelp'))).toBe(3);
   });
 
   it('reads a page of one line, given its bytes as Node reads them (a Buffer) too', async () => {

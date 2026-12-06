@@ -31,8 +31,14 @@ export function refresh(): void {
   });
 }
 
-/** What scrolls the page (the editor's scroll container). */
-const scrollerOf = (view: EditorView): HTMLElement | null => view.dom.closest('.editor-scroll');
+/** What scrolls the page: the editor's nearest ancestor that scrolls (found by its look, not by the core's class names). */
+function scrollerOf(view: EditorView): HTMLElement | null {
+  for (let at = view.dom.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if (overflowY === 'auto' || overflowY === 'scroll') return at;
+  }
+  return null;
+}
 
 /** The line being written, at HEIGHT of what the page shows. */
 export function centre(view: EditorView): void {

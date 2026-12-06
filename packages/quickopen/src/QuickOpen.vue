@@ -96,7 +96,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="quick-open" data-testid="quick-open">
+  <div class="quickopen-dialog" data-testid="quick-open">
     <input
       ref="field"
       v-model="query"
@@ -112,60 +112,40 @@ function onKey(e: KeyboardEvent) {
       data-testid="quick-open-input"
       @keydown="onKey"
     >
-    <ol v-if="listed.length" id="quick-open-list" ref="list" class="quick-open-list" role="listbox" :aria-label="S.title">
+    <ol v-if="listed.length" id="quick-open-list" ref="list" class="quickopen-list" role="listbox" :aria-label="S.title">
       <li
         v-for="(f, i) in listed"
         :id="`quick-open-${i}`"
         :key="f.path"
         role="option"
         :aria-selected="i === chosen"
-        :class="{ chosen: i === chosen }"
+        :class="{ 'quickopen-chosen': i === chosen }"
         :data-testid="`quick-open-item:${f.path}`"
         @mousemove="chosen = i"
         @click="open(f.path, openIn($event))"
       >
         <DocIcon :icon="f.icon" :fallback="iconOf(f.path)" />
-        <span class="quick-open-shown"><template v-for="(p, k) in parts(f.shown, f.shownAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
-        <span class="quick-open-where muted"><template v-for="(p, k) in parts(f.where, f.whereAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
+        <span class="quickopen-shown"><template v-for="(p, k) in parts(f.shown, f.shownAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
+        <span class="quickopen-where muted"><template v-for="(p, k) in parts(f.where, f.whereAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
       </li>
     </ol>
-    <ol v-else-if="listedCommands.length" id="quick-open-list" ref="list" class="quick-open-list quick-open-commands" role="listbox" :aria-label="S.commands">
+    <ol v-else-if="listedCommands.length" id="quick-open-list" ref="list" class="quickopen-list quickopen-commands" role="listbox" :aria-label="S.commands">
       <li
         v-for="(c, i) in listedCommands"
         :id="`quick-open-${i}`"
         :key="c.command.id"
         role="option"
         :aria-selected="i === chosen"
-        :class="{ chosen: i === chosen }"
+        :class="{ 'quickopen-chosen': i === chosen }"
         :data-testid="`quick-open-command:${c.command.id}`"
         @mousemove="chosen = i"
         @click="run(c.command)"
       >
-        <span class="quick-open-shown"><template v-for="(p, k) in parts(c.command.label, c.shownAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
-        <span class="quick-open-where muted">{{ c.command.group }}</span>
-        <kbd v-if="c.command.keys" class="quick-open-keys muted">{{ ctx.keyLabel(c.command.keys) }}</kbd>
+        <span class="quickopen-shown"><template v-for="(p, k) in parts(c.command.label, c.shownAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
+        <span class="quickopen-where muted">{{ c.command.group }}</span>
+        <kbd v-if="c.command.keys" class="quickopen-keys muted">{{ ctx.keyLabel(c.command.keys) }}</kbd>
       </li>
     </ol>
-    <p v-else class="quick-open-empty muted" data-testid="quick-open-empty">{{ commanding ? S.noCommand(query.slice(1).trim()) : query.trim() ? S.nothing(query.trim()) : S.noFiles }}</p>
+    <p v-else class="quickopen-empty muted" data-testid="quick-open-empty">{{ commanding ? S.noCommand(query.slice(1).trim()) : query.trim() ? S.nothing(query.trim()) : S.noFiles }}</p>
   </div>
 </template>
-
-<style>
-/* Always as tall: the core centres its dialogs, so a box that grew and shrank with the list would move the field as letters are typed. */
-.quick-open { width: min(600px, 92vw); display: grid; grid-template-rows: auto minmax(0, 1fr); height: min(440px, 70vh); }
-/* On a phone, the shell draws it the whole window (its narrow form, 0417 §2): all of it the list's. */
-.surface-narrow-full .quick-open { width: auto; height: 100%; }
-.quick-open input { margin: 12px; font-size: var(--fs-15); padding: var(--sp-8) var(--sp-10); }
-.quick-open-list { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-8); overflow: auto; }
-.quick-open-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; }
-.quick-open-list li.chosen { background: var(--selected); }
-.quick-open-list :is(.file-icon, .doc-icon) { align-self: center; }
-.quick-open-list .doc-icon-text { width: 14px; flex: 0 0 auto; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
-.quick-open-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quick-open-where { font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quick-open-list mark { background: none; color: inherit; font-weight: 700; }
-.quick-open-empty { margin: 0; padding: var(--sp-4) var(--sp-16) var(--sp-16); font-size: var(--fs-13); }
-/* The commands (0192): the name, whose it is, its keys at the right. */
-.quick-open-commands li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; }
-.quick-open-keys { font: inherit; font-size: var(--fs-12); white-space: nowrap; }
-</style>

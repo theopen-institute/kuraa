@@ -262,7 +262,9 @@ export interface OutsideLinkView {
 /** How a credential stands for being on all your computers (0206). */
 export interface CredentialSharing {
   travels: boolean | 'if-allowed';
+  /** Whether it goes to all your computers: as you said, or its component's word (0440: on for one that travels, off for one that asks first). */
   allowed: boolean;
+  /** Whether it is sealed in your settings now. */
   shared: boolean;
   why: string | null;
 }

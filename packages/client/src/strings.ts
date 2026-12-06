@@ -1052,7 +1052,7 @@ export const S = {
   /** A key or a pairing on all your computers (0206). */
   sharing: {
     onAll: 'Use on all my computers',
-    about: 'Sealed in your settings for your own computers alone: they use it without asking. A server that keeps a copy of your settings cannot read it. Off, your other computers forget it; this one keeps it.',
+    about: 'On unless you turn it off: sealed in your settings for your own computers alone, which use it without asking, so a workspace you copy onto one of them backs up from the start. A server that keeps a copy of your settings cannot read it. Off, your other computers forget it; this one keeps it.',
     allow: (label: string) => `Allow this ${label} pairing on all my computers`,
     allowAbout: (label: string) => `${label} may count each computer as a device of your account, and refuse a pairing used on several: off until you allow it, to try.`,
   },

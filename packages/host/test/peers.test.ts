@@ -1292,6 +1292,10 @@ describe('equal members, and forks', () => {
     // The newest member renames its device; it may not remove anyone else's.
     expect((await api(c, '/api/peers/name', { method: 'POST', body: JSON.stringify({ name: 'Cy’s laptop' }) })).status).toBe(200);
     expect((await c.host.peers!.status()).device.name).toBe('Cy’s laptop');
+    // The others call it so too, as Cy wrote it: not by its remote's name there (cee, or cy-s-laptop).
+    const cyDevice = (await c.host.peers!.status()).device.key;
+    await until(async () => (await a.host.peers!.status()).devices.find((d) => d.key === cyDevice)?.name === 'Cy’s laptop', 15_000, 'Cy’s laptop so named on Ada’s device');
+    expect(git(dirA, 'remote').split('\n')).toContain('cee');
     const adaKey = (await a.host.peers!.status()).device.key;
     expect((await api(c, `/api/peers/devices/${adaKey}`, { method: 'DELETE' })).status).toBe(403);
     // Ada, the owner, removes Cy's computer: its key dropped here, and every device turns it away.

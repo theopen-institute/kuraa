@@ -1,6 +1,6 @@
 /** theme-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.theme': "1.7";
+    readonly 'kuraa.theme': "1.8";
     readonly 'kuraa.style': "1.0";
 }>;
 /**
@@ -28,7 +28,8 @@ declare const TRANSLATIONS: readonly {
  * make in the rich view. 1.6 (0274, step 8): `fontFiles` TrueType or OpenType too (`.ttf`, `.otf`), as a browser loads
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
- * by script, as Fontsource gives them) are each used for their own.
+ * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
+ * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`.
  */
 declare const THEME_API_VERSION: number;
 declare const THEME_API_MINOR: number;
@@ -39,8 +40,14 @@ declare const THEME_API_MINOR: number;
  */
 declare const THEME_MARKS: readonly ["hidden", "shown"];
 type ThemeMarks = (typeof THEME_MARKS)[number];
+/**
+ * A document's nine colours (0439), Notion's: each a text colour (`text-red`, a span's `.red`) and a background
+ * (`bg-red`, a span's `.red-background`).
+ * @since kuraa.theme 1.8
+ */
+declare const TEXT_COLOURS: readonly ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
-declare const THEME_COLOURS: readonly ["bg", "panel", "surface", "text", "muted", "border", "accent", "accent-soft", "warn", "warn-soft", "code-bg", "selected", "tok-comment", "tok-keyword", "tok-string", "tok-number", "tok-atom", "tok-function", "tok-definition", "tok-builtin", "tok-property", "tok-type", "tok-operator", "tok-meta", "tok-inserted", "tok-deleted"];
+declare const THEME_COLOURS: readonly ["bg", "panel", "surface", "text", "muted", "border", "accent", "accent-soft", "warn", "warn-soft", "code-bg", "selected", "tok-comment", "tok-keyword", "tok-string", "tok-number", "tok-atom", "tok-function", "tok-definition", "tok-builtin", "tok-property", "tok-type", "tok-operator", "tok-meta", "tok-inserted", "tok-deleted", "text-gray", "text-brown", "text-orange", "text-yellow", "text-green", "text-blue", "text-purple", "text-pink", "text-red", "bg-gray", "bg-brown", "bg-orange", "bg-yellow", "bg-green", "bg-blue", "bg-purple", "bg-pink", "bg-red"];
 /**
  * The page's fonts a theme may give: its interface's, its serif (a document's text), its title (a document's title and
  * headings, 0274 step 8: the text's where not given) and its monospace (code).
@@ -276,5 +283,5 @@ interface NamedStyle {
     description?: string;
 }
 
-export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, isFontFile, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles };
+export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, isFontFile, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles };
 export type { BundledFace, Colours, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeFont, ThemeMarks, ThemeSize };

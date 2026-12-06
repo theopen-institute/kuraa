@@ -31,6 +31,25 @@
   --tok-meta: #8a5a00;
   --tok-inserted: #2f7a3a;
   --tok-deleted: #b42318;
+  /* A document’s text colours and backgrounds (0439): a span’s .red and .red-background classes. */
+  --text-gray: #6f6d68;
+  --text-brown: #8a5a3c;
+  --text-orange: #b0500c;
+  --text-yellow: #8a6400;
+  --text-green: #2f7a3a;
+  --text-blue: #1f6fb2;
+  --text-purple: #7a48a8;
+  --text-pink: #b0306f;
+  --text-red: #c0352f;
+  --bg-gray: #ecebe8;
+  --bg-brown: #f1e6df;
+  --bg-orange: #fbe4cf;
+  --bg-yellow: #faefc2;
+  --bg-green: #e0eedd;
+  --bg-blue: #dbebf6;
+  --bg-purple: #ebe2f4;
+  --bg-pink: #f8e0eb;
+  --bg-red: #fbdfdc;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* A document's text and its code, in the faces Kuraa bundles (0274): IBM Plex Mono for both, a writing app's
      typewriter, as iA Writer's (whose Duo is made from it); what it lacks drawn by the system's. */
@@ -93,6 +112,25 @@
     --tok-meta: #e6c27a;
     --tok-inserted: #9fd49a;
     --tok-deleted: #ff9b8f;
+    /* A document’s text colours and backgrounds (0439): a span’s .red and .red-background classes. */
+    --text-gray: #a8a69f;
+    --text-brown: #cc9e80;
+    --text-orange: #f0a35e;
+    --text-yellow: #e2c25a;
+    --text-green: #82c78c;
+    --text-blue: #7fb5e8;
+    --text-purple: #c3a2e8;
+    --text-pink: #ec90bf;
+    --text-red: #f2877f;
+    --bg-gray: #30302d;
+    --bg-brown: #3b2d25;
+    --bg-orange: #47311d;
+    --bg-yellow: #433818;
+    --bg-green: #213827;
+    --bg-blue: #1d3244;
+    --bg-purple: #342840;
+    --bg-pink: #402433;
+    --bg-red: #46251f;
     color-scheme: dark;
   }
 }

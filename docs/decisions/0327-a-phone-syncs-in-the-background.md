@@ -36,7 +36,7 @@ the same commit (peers.test.ts).
   learns when an app is opened and gives rounds to fit). A server in the workspace (0221's step 9) holds the phone's
   work between rounds once it has it; the phone itself syncs fully only when opened.
 - **Not on the local network**: until Apple grants multicast (0324), only devices found over the DHT, so a round
-  needs the internet.
+  needs the internet. (Granted 2026-12-06, and on: a round finds devices on the local network too.)
 - **No longer task** (`BGProcessingTask`, minutes while charging): a first copy of a large workspace, or a long
   fetch, waits for the app to be opened, or for the next round.
 

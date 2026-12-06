@@ -153,31 +153,31 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="image-file" data-testid="image-file">
-    <div class="image-file-bar">
-      <span class="image-file-title" :title="ctx.name">{{ ctx.name }}</span>
+  <div class="format-image-file" data-testid="image-file">
+    <div class="format-image-bar">
+      <span class="format-image-title" :title="ctx.name">{{ ctx.name }}</span>
       <span class="muted" data-testid="image-file-info">{{ natural || bytes !== null ? info : S.loading }}</span>
       <template v-if="sized">
-        <span class="muted image-file-zoom" data-testid="image-file-zoom">{{ zoomText(zoom) }}</span>
+        <span class="muted format-image-zoom" data-testid="image-file-zoom">{{ zoomText(zoom) }}</span>
         <button type="button" :aria-label="S.zoomOut" data-testid="image-file-out" @click="step(-1)">−</button>
         <button type="button" :aria-label="S.zoomIn" data-testid="image-file-in" @click="step(1)">+</button>
         <button type="button" :title="S.fitTitle" :aria-pressed="chosen === null" data-testid="image-file-fit" @click="zoomTo(null)">{{ S.fit }}</button>
         <button type="button" :title="S.actualTitle" :aria-pressed="chosen === 1" data-testid="image-file-actual" @click="zoomTo(1)">{{ S.actual }}</button>
       </template>
     </div>
-    <div v-if="failed" class="image-file-failed" role="alert">
+    <div v-if="failed" class="format-image-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="image-file-again" @click="load">{{ S.again }}</button>
     </div>
-    <p v-else-if="undrawable" class="image-file-failed" role="alert" data-testid="image-file-undrawable">{{ S.undrawable }}</p>
+    <p v-else-if="undrawable" class="format-image-failed" role="alert" data-testid="image-file-undrawable">{{ S.undrawable }}</p>
     <!-- The pane scrolls an image larger than it; one smaller is in its middle. -->
-    <div ref="scroller" class="image-file-pane" :class="{ fitted: chosen === null }" tabindex="0" :aria-label="ctx.name" data-testid="image-file-pane" @wheel="wheel" @keydown="key">
+    <div ref="scroller" class="format-image-pane" :class="{ 'format-image-fitted': chosen === null }" tabindex="0" :aria-label="ctx.name" data-testid="image-file-pane" @wheel="wheel" @keydown="key">
       <img
         v-if="url && !undrawable"
         :src="url"
         :alt="ctx.name"
         :style="natural ? drawn : { visibility: 'hidden' }"
-        :class="{ unsized: natural && !sized }"
+        :class="{ 'format-image-unsized': natural && !sized }"
         draggable="false"
         data-testid="image-file-img"
         @load="drew"
@@ -186,27 +186,3 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
-
-<style>
-.image-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
-.image-file-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
-.image-file-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.image-file-zoom { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
-.image-file-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
-.image-file-failed { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--warn, #b45309); }
-.image-file-failed p { margin: 0 0 8px; }
-/* A pinch is the image's own (0345): the page is not zoomed by one here, only moved by a finger. */
-.image-file-pane { flex: 1; min-height: 0; overflow: auto; display: flex; padding: var(--sp-16); outline: none; touch-action: pan-x pan-y; }
-.image-file-pane:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #2563eb); }
-/* In its middle while smaller than the pane; from its corner (to scroll to every part of it) once larger. */
-.image-file-pane > img {
-  margin: auto; flex: none; display: block; max-width: none;
-  /* A checkerboard where it is see-through. */
-  background-color: #fff;
-  background-image: conic-gradient(#e6e6e6 25%, transparent 0 50%, #e6e6e6 0 75%, transparent 0);
-  background-size: 16px 16px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-}
-.image-file-pane > img.unsized { object-fit: contain; box-shadow: none; background: none; }
-.image-file-pane.fitted { overflow: hidden; }
-</style>

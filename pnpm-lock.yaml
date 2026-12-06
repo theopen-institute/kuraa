@@ -1080,15 +1080,16 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@use-gesture/vanilla':
         specifier: 10.3.1
         version: 10.3.1
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/format-kit:
     devDependencies:

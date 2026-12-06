@@ -49,11 +49,11 @@ test('an R script is highlighted, edits keep indentation and CRLF, and paste spl
 
   // One numbered line per line of the file (the CRLF after the last line leaves an empty one).
   await expect(editor.locator('.line')).toHaveCount(7);
-  await expect(editor).toHaveClass(/lines-doc/);
+  await expect(editor).toHaveClass(/editor-lines/);
   // Highlighted by the R mode.
-  await expect(editor.locator('.tok-comment').first()).toHaveText('# Summarise the survey');
-  await expect(editor.locator('.tok-keyword', { hasText: 'function' })).toHaveCount(1);
-  await expect(editor.locator('.tok-atom', { hasText: 'TRUE' })).toHaveCount(1);
+  await expect(editor.locator('.editor-tok-comment').first()).toHaveText('# Summarise the survey');
+  await expect(editor.locator('.editor-tok-keyword', { hasText: 'function' })).toHaveCount(1);
+  await expect(editor.locator('.editor-tok-atom', { hasText: 'TRUE' })).toHaveCount(1);
   // No markdown machinery: no Source toggle, and markdown cues stay literal.
   await page.getByTestId('document-menu-button').click();
   await expect(page.getByTestId('document-menu')).toBeVisible();
@@ -114,17 +114,17 @@ test('BibTeX and YAML files are highlighted', async ({ page }) => {
   await create(bib, '@article{silliman2019,\n  title = {Physical stress},\n  year  = 2019,\n}\n');
   await open(page, bib);
   const editor = page.getByTestId('editor');
-  await expect(editor.locator('.tok-keyword')).toHaveText('@article');
-  await expect(editor.locator('.tok-definition')).toHaveText('silliman2019');
-  await expect(editor.locator('.tok-property').first()).toHaveText('title');
-  await expect(editor.locator('.tok-string')).toHaveText('{Physical stress}');
-  await expect(editor.locator('.tok-number')).toHaveText('2019');
+  await expect(editor.locator('.editor-tok-keyword')).toHaveText('@article');
+  await expect(editor.locator('.editor-tok-definition')).toHaveText('silliman2019');
+  await expect(editor.locator('.editor-tok-property').first()).toHaveText('title');
+  await expect(editor.locator('.editor-tok-string')).toHaveText('{Physical stress}');
+  await expect(editor.locator('.editor-tok-number')).toHaveText('2019');
 
   const yml = `runs/site-${Date.now().toString(36)}.yml`;
   await create(yml, 'project:\n  type: book  # a comment\n  render: [index.qmd]\n');
   await open(page, yml);
-  await expect(editor.locator('.tok-comment')).toHaveText('# a comment');
-  await expect(editor.locator('.tok-property, .tok-definition').first()).toHaveText('project');
+  await expect(editor.locator('.editor-tok-comment')).toHaveText('# a comment');
+  await expect(editor.locator('.editor-tok-property, .editor-tok-definition').first()).toHaveText('project');
 });
 
 test('R Markdown code keeps long lines whole and scrolls; markdown code still wraps', async ({ page }) => {
@@ -137,7 +137,7 @@ test('R Markdown code keeps long lines whole and scrolls; markdown code still wr
 
   const check = async (path: string) => {
     await open(page, path);
-    const editors = page.getByTestId('editor').locator('.code-node .cm-editor');
+    const editors = page.getByTestId('editor').locator('.editor-code-node .cm-editor');
     await expect(editors.first()).toBeVisible();
     return editors.evaluateAll((els) => els.map((el) => ({
       wraps: el.querySelector('.cm-content')!.classList.contains('cm-lineWrapping'),

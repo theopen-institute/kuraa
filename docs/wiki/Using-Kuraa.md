@@ -166,7 +166,7 @@ player at the foot of the page steps a sentence back or forward and sets the spe
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
 Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
-with the tools in Settings › Components), and once they are here they come first for English; in French, Spanish,
+in Kokoro's row in Settings › Components › Host), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added under Settings › Components ›
 You, in the Cloud voices row (*Your API key for ElevenLabs ›*); what is read is sent to the service, so the player asks

@@ -55,7 +55,7 @@ function render() {
       },
     },
     nodeViews: nodeViewsFor(type, ctx, formatEditor, { blocks: props.blocks ?? null }),
-    attributes: () => (layout ? { class: 'lines-doc' } : { class: 'prose', ...languageAttributes(language) }),
+    attributes: () => (layout ? { class: 'editor-lines' } : { class: 'editor-prose', ...languageAttributes(language) }),
   });
   if (layout) return;
   const shown = view;

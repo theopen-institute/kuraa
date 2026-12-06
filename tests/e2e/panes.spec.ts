@@ -20,7 +20,7 @@ const panesNow = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps
   tabs: [...p.querySelectorAll('.tab')].map((t) => `${t.querySelector('.tab-title')!.textContent}${t.classList.contains('shown') ? '*' : ''}`),
 })));
 /** What each pane shows, by its document's title. */
-const titles = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps.map((p) => p.querySelector('h1.doc-title')?.textContent ?? ''));
+const titles = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps.map((p) => p.querySelector('h1.editor-title')?.textContent ?? ''));
 
 /** A drag with the mouse, from the middle of one element to a point of another (shares of its box). */
 async function drag(page: Page, from: ReturnType<Page['locator']>, to: ReturnType<Page['locator']>, fx = 0.5, fy = 0.5) {
@@ -48,21 +48,21 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
 
   // A click in the tree: in the page; the next click in its place, no tabs.
   await page.getByTestId(`file:${folder}/a.md`).click();
-  await expect(pane(0).locator('h1.doc-title')).toHaveText('Arrival');
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
   await page.getByTestId(`file:${folder}/b.md`).click();
-  await expect(pane(0).locator('h1.doc-title')).toHaveText('Boats');
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Boats');
   await expect(page.getByTestId('pane')).toHaveCount(1);
   await expect(page.getByTestId('tab-strip')).toBeHidden();
 
   // Back and Forward: the buttons, and the keys.
   await pane(0).getByTestId('pane-back').click();
-  await expect(pane(0).locator('h1.doc-title')).toHaveText('Arrival');
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
   await expect(pane(0).getByTestId('pane-forward')).toBeEnabled();
   await page.keyboard.press(MAC ? 'Control+Meta+ArrowRight' : 'Alt+ArrowRight');
-  await expect(pane(0).locator('h1.doc-title')).toHaveText('Boats');
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Boats');
   await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
   await page.keyboard.press(MAC ? 'Control+Meta+ArrowLeft' : 'Alt+ArrowLeft');
-  await expect(pane(0).locator('h1.doc-title')).toHaveText('Arrival');
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
   // Something else opened: forward forgotten.
   await page.getByTestId(`file:${folder}/b.md`).click();
   await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
@@ -74,7 +74,7 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
   // Its own way back: none yet.
   await expect(pane(0).getByTestId('pane-history')).toHaveCount(0);
   await page.getByTestId(`tab:${folder}/b.md`).click();
-  await expect(pane(0).locator('h1.doc-title')).toHaveText('Boats');
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Boats');
   await expect(pane(0).getByTestId('pane-back')).toBeEnabled();
 
   // ⌥-click: beside, the new pane active; again: into that pane, in place of what it shows.
@@ -142,7 +142,7 @@ test('each place as it was left: shown again by its tab, by Back, and after a re
   // The live editor's, not the file as read from disk shown while it opens (scrolled, it goes, and the live one is at 0).
   const scroller = () => page.getByTestId('pane').first().locator('.editor-scroll:not(.editor-preview)');
   const scrolled = () => scroller().evaluate((e) => Math.round(e.scrollTop));
-  const title = () => page.getByTestId('pane').first().locator('h1.doc-title');
+  const title = () => page.getByTestId('pane').first().locator('h1.editor-title');
 
   await page.getByTestId(`file:${folder}/long.md`).click();
   await expect(scroller().getByText('Paragraph 80 of the long one.')).toBeAttached();
@@ -193,9 +193,9 @@ test('a tab clicked shows its document with the focus in it and the text selecte
   await para.evaluate((p) => window.getSelection()?.selectAllChildren(p));
   await expect.poll(selected).toBe('We came by sea.');
   await page.getByTestId(`file:${folder}/b.md`).click({ modifiers: ['ControlOrMeta'] });
-  await expect(pane.locator('h1.doc-title')).toHaveText('Boats');
+  await expect(pane.locator('h1.editor-title')).toHaveText('Boats');
   await page.getByTestId(`tab:${folder}/a.md`).click();
-  await expect(pane.locator('h1.doc-title')).toHaveText('Arrival');
+  await expect(pane.locator('h1.editor-title')).toHaveText('Arrival');
   await expect.poll(selected).toBe('We came by sea.');
   // Still selected for what is typed next: it takes the selection's place.
   await page.keyboard.type('We flew.');
@@ -205,9 +205,9 @@ test('a tab clicked shows its document with the focus in it and the text selecte
   // Gone through by the keyboard (the tabs' arrows), the focus stays on the tabs.
   await page.getByTestId(`tab:${folder}/a.md`).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(pane.locator('h1.doc-title')).toHaveText('Boats');
+  await expect(pane.locator('h1.editor-title')).toHaveText('Boats');
   await page.keyboard.press('ArrowLeft');
-  await expect(pane.locator('h1.doc-title')).toHaveText('Arrival');
+  await expect(pane.locator('h1.editor-title')).toHaveText('Arrival');
   await page.waitForTimeout(500);
   expect(await tabFocused()).toBe(true);
 });
@@ -249,7 +249,7 @@ test('tabs and files dragged into a pane or to a new pane beside; dividers dragg
   // Reloaded: as it was.
   const was = await panesNow(page);
   await page.reload();
-  await expect(pane(0).locator('h1.doc-title')).toHaveText('Cliffs');
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Cliffs');
   await expect.poll(() => panesNow(page)).toEqual(was);
   expect(Math.abs((await box(0)).width - wide)).toBeLessThan(4);
 

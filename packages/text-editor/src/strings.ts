@@ -1,17 +1,11 @@
-// The editor's words (0423 step 4), moved with its code from the client's strings.ts: English, plain strings and
-// functions for those that take values. Its own namespace in the language packs (`messages('editor', …)`) is step 5's,
-// with its look; until then none of these is translated (as they were not in the client).
-
-const rules = new Intl.PluralRules('en');
-
-/** A count with its noun: count(3, 'part', 'parts') → '3 parts'. */
-function count(n: number, one: string, other: string): string {
-  return `${n.toLocaleString()} ${rules.select(n) === 'one' ? one : other}`;
-}
+// The editor's words (0423 step 5), in English: the language chosen in Settings › You where a pack gives them (0269),
+// in its own namespace of the packs (`editor`). Messages that take values are ICU MessageFormat; a date is said by the
+// browser in the page's language (code, untranslated, as a table may hold).
+import { message, messages } from '@kuraa-writer/feature-kit/language';
 
 const dateTime = (d: Date | string) => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-export const S = {
+export const S = messages('editor', {
   common: {
     close: 'Close',
     save: 'Save',
@@ -33,17 +27,23 @@ export const S = {
     searchIcons: 'Find an icon',
     loading: 'Loading the icons…',
     noIcons: 'No icon has that name.',
-    moreIcons: (n: number) => `${count(n, 'more icon', 'more icons')}: type to find one.`,
+    moreIcons: message('{n, plural, one {# more icon} other {# more icons}}: type to find one.', 'n'),
   },
   editor: {
     /** The editor's feature, as its document tab is named (0423 §2). */
     label: 'Editor',
     /** A component asked for a document's editor that is none (0148). */
-    cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
+    cannotEmbed: message('{path} is not a document that opens here.', 'path'),
     /** The formatting bar on a touch screen (0315). */
     bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away', style: 'Text style', noStyle: 'Style' },
-    opening: (name: string) => `Opening ${name}…`,
-    couldNotOpen: (name: string) => `Could not open ${name}.`,
+    opening: message('Opening {name}…', 'name'),
+    couldNotOpen: message('Could not open {name}.', 'name'),
+  },
+  /** The editor's settings for you (Settings › Components, yours): how what you type is taken (0274, step 4). */
+  typing: {
+    label: 'Typing',
+    smart: 'Smart punctuation',
+    about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. For you, on each of your devices.',
   },
   /** Beside a selection. */
   selection: 'What to do with the selection',
@@ -51,8 +51,8 @@ export const S = {
   past: {
     readOnly: '· read only',
     comparedWithNow: '· compared with now',
-    version: (hash: string) => `Version ${hash}`,
-    then: (path: string) => ` · then ${path}`,
+    version: message('Version {hash}', 'hash'),
+    then: message(' · then {path}', 'path'),
     source: 'Source',
     rendered: 'Rendered',
     compare: 'Compare with now',
@@ -63,12 +63,12 @@ export const S = {
     back: 'Back to live',
     notOpen: 'The document is not open, so there is nothing to compare with.',
     same: 'This version reads the same as the document now.',
-    differ: (n: number) => `${count(n, 'part differs', 'parts differ')}.`,
+    differ: message('{n, plural, one {# part differs} other {# parts differ}}.', 'n'),
     onlyThen: 'Only in this version',
     onlyNow: 'Only now',
-    folded: (n: number) => count(n, 'unchanged part', 'unchanged parts'),
+    folded: message('{n, plural, one {# unchanged part} other {# unchanged parts}}', 'n'),
     notKept: 'Not kept: whoever made these changes could not change this document. They are kept here, in its history, to read, and for someone who can change it to take up.',
-    outside: (name: string) => `The outside edit, kept as ${name}`,
+    outside: message('The outside edit, kept as {name}', 'name'),
     date: dateTime,
   },
   code: {
@@ -77,7 +77,7 @@ export const S = {
     drawingTitle: 'Click to change what it draws, or to delete it',
     drawingUnreadable: 'What was drawn could not be shown.',
     language: 'language',
-    editAtom: (what: string) => `Edit ${what}`,
+    editAtom: message('Edit {what}', 'what'),
     doubleClick: 'Double-click to edit',
   },
-};
+});

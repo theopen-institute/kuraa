@@ -13,9 +13,12 @@ const sleep = (ms, signal) => new Promise((resolve) => {
   signal.addEventListener('abort', () => { clearTimeout(t); resolve(); });
 });
 
+// A feature giving an engine (0427 §6), its contribution written out, as contribute() makes it.
+const ENGINES = { id: 'kuraa.run.engines', version: 1 };
+
 export default {
-  name: 'render-engine',
-  engines: [{
+  id: 'fixture-render-engine',
+  contributes: [{ point: ENGINES, contribution: {
     id: 'paper',
     label: 'Paper',
     handles: ['paper'],
@@ -49,5 +52,5 @@ export default {
         return { ok: true, output: `out/document.${req.format}`, message: `Rendered to ${req.format}.`, log: said };
       },
     },
-  }],
+  } }],
 };

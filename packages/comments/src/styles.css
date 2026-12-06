@@ -1,0 +1,77 @@
+/* Comments' look (0082, 0133, 0202; 0426 §3): its own, returned as its page part's `styles`, every class starting
+   "comments-". What it draws with of the annotations' kit (`annotations-…`) is the base's, styled there. */
+.comments-device-mark { text-decoration: underline 2px dashed var(--kuraa-mark, #e8c200); text-underline-offset: 3px; }
+.comments-device-marks { margin: 8px 0 12px; padding: 8px 10px; border: 1px dashed var(--border, #ccc); border-radius: 6px; }
+.comments-device-marks h4 { margin: 0 0 4px; font-size: 13px; }
+.comments-device-mark-row { margin: 8px 0; }
+.comments-device-mark-row .annotations-quote { border-left: 3px solid var(--kuraa-mark, #e8c200); padding-left: 6px; }
+.comments-drawing { display: block; max-width: 100%; max-height: 160px; margin: 4px 0; background: #fff; border: 1px solid var(--border, #ddd); border-radius: 4px; }
+.comments-commented { background: color-mix(in srgb, var(--accent, #c08a00) 16%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--accent, #c08a00) 45%, transparent); }
+.comments-commented-focus { background: color-mix(in srgb, var(--accent, #c08a00) 30%, transparent); }
+.comments-thread { border: 1px solid var(--border, #ddd); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.comments-focus { border-color: var(--accent, #c08a00); box-shadow: 0 0 0 1px var(--accent, #c08a00); }
+.comments-reply { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--border, #ddd); }
+.comments-lost summary { cursor: pointer; color: var(--muted, #666); }
+.comments-card { width: 320px; min-width: 0; max-width: calc(100vw - 16px); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.comments-card-head { color: var(--muted, #666); font-size: 12px; }
+.comments-card-quote { color: var(--muted, #666); font-size: 12px; font-style: italic; border-left: 2px solid var(--accent, #c08a00); padding-left: 6px; overflow-wrap: anywhere; }
+.comments-card-entry { display: flex; flex-direction: column; gap: 2px; }
+.comments-card-reply { margin-left: 8px; padding-left: 8px; border-left: 2px solid var(--border, #ddd); }
+.comments-card-tools { display: flex; gap: 10px; }
+.comments-card-link { all: unset; cursor: pointer; color: var(--muted, #666); font-size: 12px; }
+.comments-card-link:hover, .comments-card-link:focus-visible { color: var(--text, inherit); text-decoration: underline; }
+.comments-card-link.danger:hover { color: var(--warn); }
+.comments-card-composer { display: flex; flex-direction: column; gap: 4px; }
+.comments-card-composer textarea { resize: none; font: inherit; line-height: 1.4; padding: 5px 8px; border: 1px solid var(--border, #ddd); border-radius: 6px; background: var(--bg, #fff); color: inherit; outline: none; }
+.comments-card-composer textarea:focus { border-color: var(--accent, #c08a00); }
+.comments-card-actions { display: flex; align-items: center; gap: 10px; }
+.comments-card-hint { margin-right: auto; color: var(--muted, #666); font-size: 11.5px; }
+.comments-card-send { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 5px; border: 1px solid var(--accent, #c08a00); background: var(--accent, #c08a00); color: var(--bg, #fff); cursor: pointer; }
+.comments-card-send:disabled { opacity: 0.45; cursor: default; }
+.comments-card-foot { border-top: 1px solid var(--border, #ddd); padding-top: 6px; }
+
+/* Inline comments (0133): a thread in the text, set apart from the text it sits in. */
+.comments-inline { --rail: var(--accent, #2f6f5e); position: relative; margin: 0.2em 0 1.1em; padding: 8px 12px 10px 14px; border: 1px solid color-mix(in srgb, var(--rail) 22%, var(--border, #ddd)); border-left: 3px solid var(--rail); border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); color: var(--text, inherit); font: 13.5px/1.45 var(--font, system-ui); font-variant-ligatures: normal; cursor: default; user-select: text; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
+.comments-inline.comments-inline-folded { padding-bottom: 8px; background: transparent; }
+.comments-inline-head { display: flex; align-items: center; gap: 8px; color: var(--muted, #666); font-size: 12px; min-width: 0; }
+.comments-inline-icon { width: 15px; height: 15px; }
+.comments-inline-title { font-weight: 600; letter-spacing: 0.01em; }
+.comments-inline-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.comments-inline-fold { margin-left: auto; }
+.comments-inline-faces { display: inline-flex; }
+.comments-inline-faces .comments-inline-face { width: 18px; height: 18px; font-size: 10px; margin-left: -4px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); }
+.comments-inline-faces .comments-inline-face:first-child { margin-left: 0; }
+.comments-inline-face { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--who-color, var(--accent, #2f6f5e)); color: var(--who-ink, #fff); font: 600 11.5px/1 var(--font, system-ui); }
+.comments-inline-quote { color: var(--muted, #666); font-size: 12.5px; font-style: italic; border-left: 2px solid color-mix(in srgb, var(--rail) 40%, transparent); padding-left: 8px; overflow-wrap: anywhere; }
+.comments-inline .comments-inline-messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.comments-inline .comments-inline-message { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 0; }
+.comments-inline-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.comments-inline-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 4px; font-size: 12px; }
+.comments-inline-meta .annotations-meta { white-space: pre; }
+.comments-inline-name { font-weight: 600; color: color-mix(in srgb, var(--who-color, var(--accent, #2f6f5e)) 72%, var(--text, #000)); }
+.comments-inline-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.comments-inline-tools { display: inline-flex; gap: 10px; margin-left: auto; opacity: 0; transition: opacity 120ms; }
+.comments-inline-message:hover .comments-inline-tools, .comments-inline-message:focus-within .comments-inline-tools { opacity: 1; }
+.comments-inline .comments-card-composer textarea { background: var(--surface, #fff); }
+.comments-inline .comments-card-composer:not(:focus-within) .comments-card-hint { visibility: hidden; }
+/* A reply box not in use: the box alone, its button once something is typed or it is written in. */
+.comments-inline .comments-card-composer:not(:focus-within):has(textarea:placeholder-shown) .comments-card-actions { display: none; }
+.comments-inline-passage { background: color-mix(in srgb, var(--accent, #2f6f5e) 16%, transparent); border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .comments-inline-tools { transition: none; } }
+
+/* A file shown as it is (0202: a PDF): the bar by the selection is the core's, the card the inline comments' own. */
+.comments-shown-said { margin: 0 0 6px; font-size: 12px; color: var(--muted, #666); }
+.comments-shown-chip { position: absolute; right: 20px; bottom: 14px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+.comments-shown-chip-icon { width: 14px; height: 14px; }
+.comments-shown-chip:hover, .comments-shown-chip:focus-visible { color: inherit; border-color: var(--muted, #888); }
+.comments-shown-comments { padding: 4px 12px 12px; }
+.comments-shown-heading { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted, #666); }
+.comments-shown-row { margin: 6px 0; padding: 6px 8px; border-left: 3px solid var(--kuraa-mark, #e0b000); border-radius: 4px; background: var(--panel, transparent); }
+.comments-shown-meta { margin-top: 2px; font-size: 11px; color: var(--muted, #666); }
+.comments-shown-text { margin-top: 4px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comments-shown-none { padding: 8px 0; font-size: 12px; }
+
+/* Under the title: the threads on the document as a whole. */
+.comments-top-threads { display: flex; flex-direction: column; gap: 8px; }
+.comments-top-threads:empty { display: none; }
+.annotations-top .comments-inline { margin: 0; }

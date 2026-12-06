@@ -6,9 +6,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import pandocComponent, { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
+import { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
 import { startHost, type RunningHost } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
+import { PANDOC, withCode } from './code-features.js';
 
 const ID = 'kd-tide';
 const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" id="${ID}" viewBox="0 0 40 20" width="40" height="20"><style>#${ID} rect{fill:#3b6ea8}</style><rect width="40" height="20"/><text x="4" y="14">Tide</text></svg>`;
@@ -44,7 +45,7 @@ describe.skipIf(!pandocWasm())('blocks drawn, in renders', () => {
     writeFileSync(join(dir, 'tide.md'), '# Tide\n\n```mermaid\ngraph TD\n  A-->B\n```\n\nBetween.\n\n```{mermaid}\ngraph TD\n  A-->B\n```\n\n```mermaid\ngraph TD\n  A-->C\n```\n\n```python\ngraph TD\n  A-->B\n```\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [], run: { engines: [], components: [pandocComponent] } });
+    running = await startHost({ dir, ...withCode([PANDOC]), run: { engines: [] } });
   });
   afterEach(async () => {
     await running.close();

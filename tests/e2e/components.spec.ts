@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
 import { E2E } from './env.js';
 import { openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
@@ -27,10 +27,10 @@ async function ownHost(formats?: string[]): Promise<RunningHost> {
   writeFileSync(join(dir, 'notes.md'), '# Notes\n\nPlain text here. [A web link](https://example.org/) and [a script](javascript:document.title="pwned").\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
-  return startHost({ features: standardFeatures, manifests: standardManifests,
+  return startHost({ features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests],
     dir,
     ...(formats ? { types: standardTypes.filter((t) => formats.includes(t.id)) } : {}),
-    run: { engines: [], components: standardRunComponents, dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-components-data-')) },
+    run: { engines: [], components: standardDevices, dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-components-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });
@@ -52,7 +52,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     // This host has no R Markdown: the file opens as a Text file.
     await page.getByTestId('file:analysis.Rmd').click();
-    await expect(page.getByTestId('editor')).toHaveClass(/lines-doc/);
+    await expect(page.getByTestId('editor')).toHaveClass(/editor-lines/);
     await expect(page.getByTestId('editor')).toContainText('```{r}');
 
     // Host: how the host itself works, not this page's to change; its components a section of their own (0084, 0095).
@@ -75,14 +75,21 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('tier:workspace')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('tier:host').click();
     await expect(page.getByTestId('component-tier-about')).toContainText('Only whoever runs it changes it');
-    // In Host, what it has: each kind a section (0083), formats listed with no column (0201: every one it has is on).
-    for (const kind of ['Document formats', 'Languages', 'Environments']) await expect(page.getByTestId('components-tier-host')).toContainText(kind);
+    // In Host, what it has: each kind a section (0083), formats listed with no column (0201: every one it has is on);
+    // its features by where each is switched (0427), what runs code a device's, each saying what it gives.
+    for (const kind of ['Document formats', 'Features']) await expect(page.getByTestId('components-tier-host')).toContainText(kind);
+    for (const kind of ['Languages', 'Environments', 'Tools']) await expect(page.getByTestId('components-tier-host').locator('h4', { hasText: kind })).toHaveCount(0);
     await expect(page.getByTestId('components-formats').getByTestId('column:editing')).toHaveCount(0);
     await expect(page.getByTestId('components-formats')).not.toContainText('R Markdown');
-    await expect(page.getByTestId('components-environments').getByTestId('environment:podman')).toBeVisible();
+    await expect(page.getByTestId('feature-group-workspace')).toHaveText('For a workspace');
+    await expect(page.getByTestId('feature-group-device')).toHaveText('For each device');
+    await expect(page.getByTestId('component:feature:env-podman').getByTestId('environment:podman')).toBeVisible();
+    await expect(page.getByTestId('component:feature:env-podman')).toContainText('Switched on for each device, in Settings › This device.');
     await expect(page.getByTestId('preferences-components')).toHaveCount(0);
-    await expect(box(page, 'R')).not.toBeChecked();
-    await expect(box(page, 'R')).toBeDisabled();
+    // R is given (engine-r's), but not on: the host's flags name no language.
+    await expect(page.getByTestId('component:feature:engine-r').getByTestId('engine:r')).toHaveText('Runs R code (not on this host).');
+    await expect(page.getByTestId('component:feature:render-pandoc').getByTestId('renderer:pandoc')).toBeVisible();
+    await expect(page.getByTestId('component:feature:tool-tinytex').getByTestId('tool:tinytex')).toBeVisible();
     // Formats: only those the host has, none of them off.
     await expect(page.getByTestId('component:format:rmarkdown')).toHaveCount(0);
     await expect(page.getByTestId('component:format:pandoc-markdown')).toBeVisible();
@@ -94,8 +101,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.getByTestId('tier:host').click();
     await expect(page.getByTestId('environment:podman')).toContainText('In a Podman container');
     await expect(page.getByTestId('environment:podman')).not.toContainText('not sandboxed');
-    await expect(box(page, 'In a Podman container')).not.toBeChecked();
-    await expect(box(page, 'In a Podman container')).toBeDisabled();
+    await expect(page.getByTestId('environment:podman')).not.toContainText('in use');
     // A personal backup is yours (0422), a person's feature whose panel is in You: kept by your own computers, so none
     // added on a host that isn't yours.
     await page.getByTestId('tier:you').click();
@@ -171,9 +177,10 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   await expect(page.getByTestId('settings-tab-document')).toContainText('No document open');
   await expect(page.getByTestId('settings-tab-document')).not.toHaveClass(/\bidle\b/);
   await page.getByTestId('tier:host').click();
-  await expect(box(page, 'R')).toBeChecked();
-  await expect(box(page, 'R')).toBeDisabled();
-  await expect(box(page, 'In a Podman container')).toBeChecked();
+  // What runs code, in its feature's row (0427 §6): R on, in Podman; nothing of it to switch here.
+  await expect(page.getByTestId('engine:r')).toHaveText('Runs R code.');
+  await expect(page.getByTestId('environment:podman')).toContainText('In a Podman container, in use');
+  await expect(page.getByTestId('pref-run')).toHaveCount(0);
   await expect(page.getByTestId('component:format:rmarkdown')).toBeVisible();
   // Features: listed in Host with no column; shown or hidden for you in You (0201, step 1b).
   await expect(page.getByTestId('components-features').getByTestId('column:you')).toHaveCount(0);

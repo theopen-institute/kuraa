@@ -926,6 +926,78 @@ import-obsidian ran no spec: the mark is read only by the lint and the two tests
 branches from `main`; import.spec, which imports a Notion export both ways and an Obsidian vault, passed on import's
 branch in both engines.
 
+## Step 5 (fourth batch), as built
+
+Four of the editor's readers, against its contract as 0423 step 4 left it (the editor `@kuraa-writer/text-editor`, its
+points versioned in `@kuraa-writer/editor/contract`) and Format 4.0: one text, the annotations, comments and coding,
+each a branch of its own (`worktree-seal-<component>`), with this note after. One text and the annotations were made
+from `main`; comments was made from the annotations' branch, and coding from comments', as both draw the annotations'
+kit, whose classes the annotations' branch renames: they merge in that order. Where a reader reads the document, it
+reads the format's meaning (`header.block`) or ProseMirror's view it is given, never format-pandoc's node names. What
+each needed:
+
+- **onetext**: its `<style>` became `styles.css`; the root `onetext` became `onetext-view` (a class that is the id alone
+  is not prefixed; its other classes were `onetext-…` already). Its embedded editors were made as they came near the
+  core's `.folder-view`, found by its class: now near the view's nearest ancestor that scrolls, found by its look, as
+  composition finds its scroller. Its dependency on the file tree went, which nothing imported since H2 (the order is
+  `/workspace`'s). It reads a document's header by `header.block`, and each embedded editor's view (`EmbeddedEditor.view()`)
+  only for the arrow keys that go on into the next document, where the text ends being the view's question. It still
+  finds the title the editor draws by the editor's class (`.doc-title`, `closest` and `querySelector`), a read the checks
+  do not see: the editor's contract says nothing of where its title is.
+- **annotations**: its look became `styles.css`: the band under the title, and the kit the types draw with (their
+  contract's `el`, `button`, `viewLink`, `topAction`, `lineIcon` and the classes the types put on their panels), which
+  the types also put on the page themselves with the contract's `useStyle('annotations', KIT_CSS)`. The kit's classes
+  were `kuraa-…`: they are the annotations' own now, `annotations-…`, the panel `annotations-panel` (was
+  `kuraa-comments`) and the box at the text `annotations-box` (was `kuraa-codebox`), renamed where comments and coding
+  draw them and in two specs (comments, pdf-reading). A line icon gets its strokes from the kit's `annotations-icon`,
+  which `lineIcon` adds beside the type's class for its size, so `LINE_ICON_CSS` and `KIT_CSS` left the contract. Its
+  point's two halves were one module (`kinds.ts`), reached by both halves, whose type imports of the page's and the
+  host's kits the lint refused there: the host's half is `host-kinds.ts` (`HostKind`, `HOST_KINDS`, `annotationsDocOf`,
+  `annotationsOf`), the contract giving both as before, and the host's module no longer re-exports the page's `KINDS`.
+  It reads the header by `header.block` and works in the view `editor.plugins` gives it (anchors and decorations are
+  the view's).
+- **comments**: its three strings of CSS (its own, the inline threads', a shown file's), which it put on the page with
+  `useStyle` as it first drew, became one `styles.css`; its classes `kuraa-…` became `comments-…` (cards, threads,
+  inline threads, the marks in the text, a shown file's list and chip), renamed in comments, inline-comments and
+  paired-devices specs (block-renderers' `img.kuraa-drawing` is a rendered document's, render-pandoc's, and stays).
+  A thread is drawn after the table its passage is in by prosemirror-tables' `tableRole`, no longer also by the node's
+  name `table` (format-pandoc's table has the role). What is code it still asks of ProseMirror's `spec.code`, the
+  schema's own flag (0428 step 2's note).
+- **coding**: its CSS likewise became `styles.css`, its classes `coding-…`, and the code box's bare row states
+  `coding-selected` and `coding-codebox-new`; coding.spec renamed. With no type left using it, `useStyle` left the
+  annotations' contract on this branch.
+
+The annotations' kit is drawn by other components (comments, coding, and a kind from elsewhere) under the annotations'
+prefix, not theirs: it is the annotations' contract's, as H3 kept it ("a comment kind's"), styled by the base, which
+each type requires (`annotations.kinds`), so it is on the page wherever a type draws it. The check reads only Vue's
+compiled classes, and these three draw with the DOM, so the prefix is kept by review here, as for any DOM code; each
+type's `styles` passes the selector check (every selector names one of its own classes).
+
+What did not fit:
+
+- **code waits for the editor's seal** (0423 step 5, `worktree-423-seal`). Its prefix's exceptions in
+  `component-classes.test.ts` (`code-node`, `code-node-attr`, `-header`, `-tools`, `code-drawing`) are not code's: they
+  are the editor's node views' (text-editor's `nodeviews.ts`), styled by the client's style.css, which that branch is
+  moving to the editor's own styles. Sealing code means renaming those, under the editor's seal, in the files it moves.
+  Once the editor's classes are its own, code's seal is near: its chunk controls' classes (`chunk-…`, `out-…`) prefixed,
+  the client's `.chunk-button` and `.out-error` rules moved, and its own style put in with `useStyle` (`data-kuraa-code`)
+  returned as `styles`. It also toggles `pending` and `stale` on the output element the editor's node view gives it.
+- **library is a batch of its own**, as §4 has it among the large ones: 4,400 lines and eight `<style>` blocks; kernel
+  values H2 left out for its step (`othersLink`, `isFormerLibraryChoice`, `WORKSPACE_BIBLIOGRAPHY` from the kernel in
+  `cite.ts` and `links.ts`, `DocumentType`'s type); and the client's `.citation…` and `.note-body` rules to sort between
+  it, the editor and format-pandoc.
+- **The brief had onetext provide `editor.embed`**: it uses it (its manifest's `uses`); the editor provides it since 0423
+  step 4. Nothing to move.
+
+Tests: for each, `sealed.test.ts -t <component>`, `component-classes.test.ts`, `vitest related` on its changed files,
+and the specs `pnpm e2e-for` names, in Chromium and then WebKit: onetext with onetext.spec (both) and touch.spec's
+one-text tests (:422, :577, phone); annotations with coding, comments, inline-comments, paired-devices, pdf-annotations,
+pdf-reading, pdf and rules (web), and coding, comments, inline-comments and pdf-annotations (WebKit); comments with the
+same less coding (web; WebKit with pdf-reading) and touch.spec:577 (phone); coding with coding.spec (both). All passed.
+In the annotations' `vitest related` run (36 files, the host's among them), peers.test:646 (a chunk run on another
+device) and server.test:237 (a server's port taken from its first workspace) timed out under the machine's load and
+passed run alone. No stale spec was met.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

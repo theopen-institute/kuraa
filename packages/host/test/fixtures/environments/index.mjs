@@ -22,7 +22,10 @@ const environment = (id, { sandboxed = true, available = true } = {}) => ({
   },
 });
 
+// A feature giving environments (0427 §6), a contribution of each written out, as contribute() makes it.
+const ENVIRONMENTS = { id: 'kuraa.run.environments', version: 1 };
+
 export default {
-  name: 'test-environments',
-  environments: [environment('fake'), environment('bare', { sandboxed: false }), environment('down', { available: false })],
+  id: 'fixture-environments',
+  contributes: [environment('fake'), environment('bare', { sandboxed: false }), environment('down', { available: false })].map((contribution) => ({ point: ENVIRONMENTS, contribution })),
 };

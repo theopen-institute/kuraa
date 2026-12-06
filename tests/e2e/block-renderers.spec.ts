@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
-import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
 
@@ -44,7 +44,7 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS, run: { components: [...standardRunComponents, SHOUT] } },
+    hosts: { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests], timings: TIMINGS, run: { components: [...standardDevices, SHOUT] } },
   });
   const w = await hub.hub.create('Drawings');
   writeFileSync(join(w.path, 'diagrams.md'), DOC);
@@ -53,27 +53,27 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     await expect(page.getByTestId('workspace-name')).toHaveText('Drawings');
     await page.getByTestId('file:diagrams.md').click();
     const editor = page.getByTestId('editor');
-    const blocks = editor.locator('.code-node');
+    const blocks = editor.locator('.editor-code-node');
     const mermaid = blocks.nth(0);
     const shout = blocks.nth(1);
     const failing = blocks.nth(2);
 
     // Drawn, their code hidden: Mermaid's by Kuraa's own renderer, the shout by the component's.
-    await expect(mermaid.locator('.code-drawing svg')).toBeVisible({ timeout: 20_000 });
-    await expect(mermaid.locator('.code-drawing svg')).toContainText('Start');
+    await expect(mermaid.locator('.editor-code-drawing svg')).toBeVisible({ timeout: 20_000 });
+    await expect(mermaid.locator('.editor-code-drawing svg')).toContainText('Start');
     await expect(mermaid.locator('.cm-editor')).toBeHidden();
-    await expect(shout.locator('.code-drawing svg')).toContainText('HELLO THERE');
+    await expect(shout.locator('.editor-code-drawing svg')).toContainText('HELLO THERE');
     await expect(shout.locator('.cm-editor')).toBeHidden();
     // What cannot be drawn is said, its code shown.
-    await expect(failing.locator('.code-drawing')).toContainText('Nothing to shout.');
+    await expect(failing.locator('.editor-code-drawing')).toContainText('Nothing to shout.');
     await expect(failing.locator('.cm-editor')).toBeVisible();
 
     // Clicked, the code is shown to change; drawn again as it is.
-    await shout.locator('.code-drawing').click();
+    await shout.locator('.editor-code-drawing').click();
     await expect(shout.locator('.cm-editor')).toBeVisible();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
     await page.keyboard.type(' again');
-    await expect(shout.locator('.code-drawing svg')).toContainText('HELLO THERE AGAIN');
+    await expect(shout.locator('.editor-code-drawing svg')).toContainText('HELLO THERE AGAIN');
     // Left, the code is hidden again.
     await editor.getByText('Between the drawings.').click();
     await expect(shout.locator('.cm-editor')).toBeHidden();
@@ -103,9 +103,9 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     await expect(body.locator('pre')).toContainText('fail');
 
     // A drawn block deleted: clicked, its header shown, Delete there.
-    await mermaid.locator('.code-drawing').click();
+    await mermaid.locator('.editor-code-drawing').click();
     await mermaid.getByTestId('code-delete').click();
-    await expect(editor.locator('.code-drawing svg').filter({ hasText: 'Start' })).toHaveCount(0);
+    await expect(editor.locator('.editor-code-drawing svg').filter({ hasText: 'Start' })).toHaveCount(0);
     await expect.poll(() => readFileSync(join(w.path, 'diagrams.md'), 'utf8'), { timeout: 10_000 }).not.toContain('mermaid');
 
     // Settings › Components › Host lists them under Blocks: Kuraa's own and the component's.

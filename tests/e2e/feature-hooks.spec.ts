@@ -148,7 +148,7 @@ test('a feature turned on while someone is writing leaves them where they were (
     const res = await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Bo', email: 'bo@example.org', color: '#123456' } }) });
     await bo.getByRole('button', { name: 'New document', exact: true }).click();
     await expect(bo.getByTestId('editor')).toBeFocused();
-    await bo.getByTestId('editor').locator('h1.doc-title').click();
+    await bo.getByTestId('editor').locator('h1.editor-title').click();
     await bo.keyboard.type(`Elsewhere ${id}`);
     return res;
   };
@@ -176,7 +176,7 @@ test('a feature turned on while someone is writing leaves them where they were (
     await expect(last).toHaveText('Second typed again line here.');
 
     // In the title too: the caret where it was in it.
-    const title = editor.locator('h1.doc-title');
+    const title = editor.locator('h1.editor-title');
     await title.click();
     await page.keyboard.press(KEYS.lineStart);
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
@@ -238,7 +238,7 @@ test('what is typed while the document is opened again goes into it, in the text
     await typedWhileOpening(true, ' More.');
     await expect(first).toHaveText('First words. More.');
     // In the title.
-    const title = editor.locator('h1.doc-title');
+    const title = editor.locator('h1.editor-title');
     await title.click();
     await page.keyboard.press(KEYS.lineEnd);
     await typedWhileOpening(false, ' again');
@@ -259,7 +259,7 @@ test('Running code: the session in the document’s menu, and Packages over Sett
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
   // A chunk's run controls are the component's too (0322): its Run beside Copy, not to press where code cannot run here.
-  await expect(page.locator('.code-node .chunk-actions .chunk-button.run')).toHaveText('▶ Run');
+  await expect(page.locator('.editor-code-node .chunk-actions .chunk-button.run')).toHaveText('▶ Run');
 
   await page.getByTestId('document-menu-button').click();
   await expect(page.getByTestId('r-state')).toContainText('R ');

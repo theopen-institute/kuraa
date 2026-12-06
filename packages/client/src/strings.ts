@@ -1084,7 +1084,7 @@ export const S = {
     by: (who: string) => `by ${who}`,
     homepage: 'Its page',
     funding: 'Support it',
-    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', language: 'languages', run: 'running code', block: 'block drawings', client: 'its part in the page' } as Record<string, string>,
+    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', language: 'languages', device: 'devices', block: 'block drawings', client: 'its part in the page' } as Record<string, string>,
     bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
     requiresList: (points: string[]) => `Requires ${points.join(', ')}.`,
     usesList: (points: string[]) => `Uses ${points.join(', ')} where there.`,
@@ -1184,6 +1184,15 @@ export const S = {
     onForYou: (label: string) => `${label} · on for you`,
     /** Where a feature is switched (0417 §10), said in the Host tab beside one not switched for a workspace. */
     scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › This device.' } as Record<'person' | 'device', string>,
+    /** The host's features by where each is switched (0427), a heading over each. */
+    scopes: { workspace: 'For a workspace', person: 'For each person', device: 'For each device' } as Record<'workspace' | 'person' | 'device', string>,
+    /** What a feature contributes to running code (0427 §6), said in its row where the host lists it. */
+    gives: {
+      engine: (label: string, on: boolean) => `Runs ${label} code${on ? '' : ' (not on this host)'}.`,
+      environment: (label: string, inUse: boolean) => `Where code runs: ${label}${inUse ? ', in use' : ''}`,
+      renderer: (label: string) => `Renders documents: ${label}.`,
+      tool: (label: string) => label,
+    },
     /** Settings › This device (0417 §10): its features, on or off here, and their settings for it. */
     deviceFeatures: 'Features',
     deviceFeaturesAbout: 'On or off for this device alone: another computer or phone of yours has its own.',
@@ -1220,18 +1229,12 @@ export const S = {
       formats: 'Document formats',
       blocks: 'Blocks',
       features: 'Features',
-      engines: 'Languages',
-      environments: 'Environments',
-      tools: 'Tools',
       devices: 'Devices',
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
       blocks: 'Blocks in documents shown as what they describe, a diagram or a chart, by the language their fence names (```mermaid). Drawn in the app from the block’s text, and kept for exports; nothing is added to the document.',
-      features: 'What workspaces can do beyond writing. Each workspace turns on those it uses, from those this host has, keeping what they make in files beside the documents.',
-      engines: 'The languages code in documents is written in.',
-      environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
-      tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
+      features: 'What workspaces, people and devices can do beyond writing, each said under where it is switched: a workspace turns on those it uses, keeping what they make in files beside the documents; you, yours; each device, its own, among them the languages code runs in, where it runs, and the tools it downloads when needed, kept once on this computer.',
       devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
@@ -1239,8 +1242,6 @@ export const S = {
     /** A feature's credential (0417's credentials step), opened from its row in You: 'Your access key'. */
     featureKey: (label: string) => `Your ${lowered(label)}`,
     onOf: (on: number, all: number) => `${on} of ${all} on`,
-    inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
-    downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,
     /** Shown to whoever may not change the host's settings. */
     setBy: 'Whoever runs the host decides which components it has, and what it lets code do, in Settings on that computer or with flags as it starts (--engine, --env and --component).',
     /** Shown to its owner. */
@@ -1455,12 +1456,6 @@ export const S = {
     scheme: 'Appearance',
     schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
   }, 'theme'),
-  /** Settings › You › Typing (0274, step 4): smart punctuation, for this person in this browser. */
-  smart: messages('core', {
-    legend: 'Typing',
-    label: 'Smart punctuation',
-    about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. In this browser, for you alone.',
-  }, 'smart'),
   /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
   workspaceKeys: messages('core', {
     legend: 'Workspace keys',

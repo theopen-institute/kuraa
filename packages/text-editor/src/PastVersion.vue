@@ -72,41 +72,41 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="editor-pane past-version" data-testid="past-version">
-    <div class="toolbar">
-      <span class="past-label">
+  <div class="editor-pane editor-past-version" data-testid="past-version">
+    <div class="editor-toolbar">
+      <span class="editor-past-label">
         <template v-if="commit"><strong data-testid="past-date">{{ date }}</strong> · {{ people }}</template>
         <strong v-else data-testid="past-outside">{{ S.past.outside(outsideName) }}</strong>
         <span class="muted"> {{ mode === 'compare' ? S.past.comparedWithNow : S.past.readOnly }}</span>
       </span>
-      <details v-if="commit" class="past-details">
+      <details v-if="commit" class="editor-past-details">
         <summary>{{ S.common.details }}</summary>
-        <div class="past-details-body">
+        <div class="editor-past-details-body">
           <div>{{ commit.subject }}</div>
           <div class="muted">{{ S.past.version('') }}<code data-testid="past-hash">{{ commit.hash }}</code><template v-if="commit.path !== path">{{ S.past.then(commit.path) }}</template></div>
         </div>
       </details>
-      <div class="toolbar-spacer" />
-      <button v-if="!type.lines && mode !== 'compare'" type="button" :class="{ active: mode === 'source' }" @click="mode = mode === 'source' ? 'read' : 'source'">{{ mode === 'source' ? S.past.rendered : S.past.source }}</button>
-      <button type="button" :class="{ active: mode === 'compare' }" :aria-pressed="mode === 'compare'" data-testid="compare-now" @click="compare">{{ mode === 'compare' ? S.past.showVersion : S.past.compare }}</button>
+      <div class="editor-toolbar-spacer" />
+      <button v-if="!type.lines && mode !== 'compare'" type="button" :class="{ 'editor-active': mode === 'source' }" @click="mode = mode === 'source' ? 'read' : 'source'">{{ mode === 'source' ? S.past.rendered : S.past.source }}</button>
+      <button type="button" :class="{ 'editor-active': mode === 'compare' }" :aria-pressed="mode === 'compare'" data-testid="compare-now" @click="compare">{{ mode === 'compare' ? S.past.showVersion : S.past.compare }}</button>
       <button v-if="canRestore" type="button" data-testid="restore-version" :title="S.past.restoreTitle" @click="version.restore()">{{ commit ? S.past.restore : `${S.past.useOutside}…` }}</button>
       <button type="button" class="primary" @click="version.back()">{{ S.past.back }}</button>
     </div>
     <p v-if="compareError" class="banner warn">{{ compareError }}</p>
     <p v-if="commit?.kind === 'not-kept'" class="banner info" data-testid="not-kept">{{ S.past.notKept }}</p>
     <div class="editor-scroll">
-      <div v-if="mode === 'compare' && comparison" class="compare" data-testid="compare">
-        <p class="compare-summary muted">
+      <div v-if="mode === 'compare' && comparison" class="editor-compare" data-testid="compare">
+        <p class="editor-compare-summary muted">
           <template v-if="!comparison.changes">{{ S.past.same }}</template>
           <template v-else>
             {{ S.past.differ(comparison.changes) }}
-            <span class="compare-key"><del>{{ S.past.onlyThen }}</del> <ins>{{ S.past.onlyNow }}</ins></span>
+            <span class="editor-compare-key"><del>{{ S.past.onlyThen }}</del> <ins>{{ S.past.onlyNow }}</ins></span>
           </template>
         </p>
         <template v-for="(b, i) in comparison.blocks" :key="i">
-          <p v-if="b.kind === 'folded'" class="compare-folded">{{ S.past.folded(b.count) }}</p>
-          <div v-else-if="b.kind === 'changed'" class="compare-block compare-changed" data-testid="compare-changed"><template v-for="(w, j) in b.words" :key="j"><del v-if="w.kind === 'removed'">{{ w.text }}</del><ins v-else-if="w.kind === 'added'">{{ w.text }}</ins><span v-else>{{ w.text }}</span></template></div>
-          <div v-else :class="['compare-block', `compare-${b.kind}`]" :data-testid="`compare-${b.kind}`">{{ b.text }}</div>
+          <p v-if="b.kind === 'folded'" class="editor-compare-folded">{{ S.past.folded(b.count) }}</p>
+          <div v-else-if="b.kind === 'changed'" class="editor-compare-block editor-compare-changed" data-testid="compare-changed"><template v-for="(w, j) in b.words" :key="j"><del v-if="w.kind === 'removed'">{{ w.text }}</del><ins v-else-if="w.kind === 'added'">{{ w.text }}</ins><span v-else>{{ w.text }}</span></template></div>
+          <div v-else :class="['editor-compare-block', `editor-compare-${b.kind}`]" :data-testid="`compare-${b.kind}`">{{ b.text }}</div>
         </template>
       </div>
       <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="formatPage?.source?.()" />

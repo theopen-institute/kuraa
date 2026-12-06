@@ -27,6 +27,9 @@ function button(label: string, title: string, onClick: () => void, className: st
 export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => string): () => void {
   useStyle();
   const { actions, output } = chunk;
+  // The elements the editor gives bare (0423 step 5): classed here, as their look is this component's.
+  actions.classList.add('chunk-actions');
+  output.classList.add('chunk-output');
   let ticker: ReturnType<typeof setInterval> | null = null;
   /** The run whose outputs are shown, and them: drawn again only when it is another. */
   let shown: { id: string; body: HTMLElement } | null = null;

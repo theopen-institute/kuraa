@@ -56,7 +56,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import ContextMenu from './ContextMenu.vue';
 import HelpSheet from './HelpSheet.vue';
 import ReleaseNotesDialog from './ReleaseNotesDialog.vue';

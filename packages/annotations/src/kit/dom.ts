@@ -50,7 +50,7 @@ export const when = (iso: string) => {
  * by `ctx.window.open`); given the open document (`needsDocument`: the surface's frame's), shown only while one is open.
  */
 export function viewLink(text: string, testid: string, open: () => void, needsDocument?: ViewLinkDocument | null): HTMLElement {
-  const b = el('button', { cls: 'kuraa-view-link', text, testid });
+  const b = el('button', { cls: 'annotations-view-link', text, testid });
   b.type = 'button';
   b.onclick = open;
   // To the document's comments: only while a document is open.

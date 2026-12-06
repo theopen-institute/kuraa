@@ -50,7 +50,7 @@ export function openCard(win: FeatureWindow, o: CardOptions): Card {
   }, {
     label: o.label,
     testid: o.testid,
-    className: 'kuraa-codebox kuraa-card',
+    className: 'annotations-box comments-card',
     // Its box to write in, where it has one, takes focus (`data-autofocus`); else it is left in the text.
     focus: false,
     holding: () => o.holding(),
@@ -121,21 +121,21 @@ export function composer(o: ComposerOptions): HTMLElement {
   });
   const send = document.createElement('button');
   send.type = 'button';
-  send.className = 'kuraa-card-send';
+  send.className = 'comments-card-send';
   send.textContent = o.action;
   send.dataset.testid = `${o.testid}-save`;
   send.disabled = !box.value.trim();
   send.addEventListener('click', go);
   const row = document.createElement('div');
-  row.className = 'kuraa-card-actions';
+  row.className = 'comments-card-actions';
   const hint = document.createElement('span');
-  hint.className = 'kuraa-card-hint';
+  hint.className = 'comments-card-hint';
   hint.textContent = '↵ to save · ⇧↵ new line';
   row.append(hint);
   if (o.cancel) {
     const cancel = document.createElement('button');
     cancel.type = 'button';
-    cancel.className = 'kuraa-card-link';
+    cancel.className = 'comments-card-link';
     cancel.textContent = 'Cancel';
     cancel.dataset.testid = `${o.testid}-cancel`;
     cancel.addEventListener('click', () => o.cancel!());
@@ -143,7 +143,7 @@ export function composer(o: ComposerOptions): HTMLElement {
   }
   row.append(send);
   const wrap = document.createElement('div');
-  wrap.className = 'kuraa-card-composer';
+  wrap.className = 'comments-card-composer';
   wrap.append(box, row);
   queueMicrotask(grow);
   return wrap;

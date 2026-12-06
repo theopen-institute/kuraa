@@ -40,12 +40,12 @@ export function placeholderPlugin(text: string, header?: (node: PMNode) => boole
         if (at === null) return null;
         if (at >= 0) {
           const node = state.doc.nodeAt(at)!;
-          return DecorationSet.create(state.doc, [Decoration.node(at, at + node.nodeSize, { class: 'empty-placeholder', 'data-placeholder': text })]);
+          return DecorationSet.create(state.doc, [Decoration.node(at, at + node.nodeSize, { class: 'editor-placeholder', 'data-placeholder': text })]);
         }
         // Only the header: a line below it to click, which makes the paragraph to type in.
         const widget = Decoration.widget(state.doc.content.size, (view) => {
           const el = document.createElement('p');
-          el.className = 'empty-placeholder empty-placeholder-widget';
+          el.className = 'editor-placeholder editor-placeholder-widget';
           el.dataset.placeholder = text;
           el.contentEditable = 'false';
           el.setAttribute('aria-hidden', 'true');

@@ -1,5 +1,5 @@
 // A feature's credentials and its way to the network (0417's credentials step, §4 and §9): a credential its host part
-// declares, entered as a run component's is (Settings' one family of routes, checked by its declaration, kept beside
+// declares, entered as a device's is (Settings' one family of routes, checked by its declaration, kept beside
 // the person's key, never in a workspace), given to its parts by `credential(name)` and told as it changes; and the
 // parts' `fetch`, refused without "network" in the manifest's "may", to a host it does not declare, and for an answer
 // redirected to one.
@@ -89,7 +89,7 @@ describe('a feature’s credential (0417’s credentials step)', () => {
     rmSync(person, { recursive: true, force: true });
   });
 
-  it('is entered where a run component’s is, checked by its declaration, and given to its parts, never to a workspace', async () => {
+  it('is entered where a device’s is, checked by its declaration, and given to its parts, never to a workspace', async () => {
     // Listed with the others, under its feature: nothing entered yet.
     const listed = await json('/api/credentials');
     const view = (listed.body.credentials as { name: string; kind: string; component: string; componentLabel: string; account: unknown; credential: { label: string } }[]).find((c) => c.name === NAME);

@@ -16,7 +16,7 @@
   --warn-soft: #fdeee4;
   --code-bg: #f1eee8;
   --selected: #e9e5dd;
-  /* Syntax tokens (tok-* classes from languages.ts) */
+  /* Syntax tokens' colours (the editor's highlighting, 0423 step 5: its editor-tok-* classes) */
   --tok-comment: #69645a;
   --tok-keyword: #8b3a8f;
   --tok-string: #2f7a3a;
@@ -155,7 +155,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 @media (prefers-reduced-motion: reduce) { .nav-show { transition: none; animation: none; } }
 /* Clear of it: a page's text has room enough (32px); what runs nearer the left edge is moved over. */
 .panes.nav-hidden:not(.nav-drawer) .folder-view-pane { padding-left: var(--sp-24); }
-.panes.nav-hidden:not(.nav-drawer) .editor-pane:not(.editor-embedded) .editor-mount-lines { padding-left: var(--sp-34); }
 /* Clipped at the sides (the window's), so a pane coming in from the right never widens the page. */
 .panes { position: relative; overflow-x: clip; }
 .fallback-nav { position: absolute; top: 6px; left: 4px; z-index: 5; }
@@ -199,16 +198,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* The main area's panes (0178): each placed by the layout, as shares of the area; the dividers between, over their edges. */
 .panes-area { position: relative; flex: 1; min-height: 0; }
 .pane-group { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box; container-type: inline-size; }
-/* A narrow pane: the page's margins and the title made smaller, so the words fit; a document in another's view (0148)
-   too (0343). Marks beside the text (a comment's, a code's) have the right margin made room for: at most this narrow,
-   there is no margin beside the text otherwise, and they would reach past the pane's edge. Its text never scrolls
-   sideways (0343): it wraps, and what is wider than it (a table, a block of code) scrolls on its own. */
-@container (max-width: 480px) {
-  .editor-mount:not(.editor-mount-lines), .editor-embedded .editor-mount:not(.editor-mount-lines) { padding-left: var(--sp-18); padding-right: var(--sp-18); }
-  .editor-scroll.margin-marks .editor-mount:not(.editor-mount-lines) { padding-right: var(--sp-40); }
-  .editor-scroll:not(:has(> .editor-mount-lines)) { overflow-x: hidden; }
-  .prose h1.doc-title { font-size: calc(1em + 0.45em * var(--doc-headings)); }
-}
 .pane-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .pane-empty { padding: 0 var(--sp-24); text-align: center; font-size: var(--fs-14); }
 /* Easier to take hold of than it looks: 4px either side of its line, which is drawn in its middle. */
@@ -255,276 +244,33 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .pane-group:hover .pane-close, .pane-close:focus-visible { opacity: 1; }
 .pane-close:hover { color: var(--text); background: var(--selected); border-color: var(--border); }
 @media (prefers-reduced-motion: reduce) { .pane-close { transition: none; } }
-.centre-stack, .editor-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.loading { padding: var(--sp-24); color: var(--muted); }
-.toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-10);
-  border-bottom: 1px solid var(--border); background: var(--surface);
-}
+.centre-stack { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* A spacer in a row of buttons (a format's header form). */
 .toolbar-spacer { flex: 1; }
-/* The scroll bar's room always kept (scrollbar-gutter), so a bar that takes room (a mouse attached, or macOS set to show
-   them always) never narrows the text, and every line wrapped again, as the document grows past the pane while typing. */
-.editor-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; cursor: text; position: relative; }
-/* What features put beside the text (0082): marks in the margin at their lines, and actions beside a selection. */
-.feature-mark { position: absolute; width: 22px; height: 20px; padding: 0; border: 0; background: none; font: 12px/20px var(--font); cursor: pointer; text-align: center; border-radius: var(--r-4); }
-.feature-mark:hover, .feature-mark:focus-visible { background: var(--accent-soft); }
-/* A mark drawn as line art (0129: a comment's bubble): larger than a character, thin strokes in its colour, filled faintly while open. */
-.feature-mark.feature-icon { width: 26px; height: 22px; margin-top: -1px; color: var(--muted); }
-.feature-mark.feature-icon svg { display: block; width: 20px; height: 20px; margin: 1px auto; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
-.feature-mark.feature-icon.active svg { fill: color-mix(in srgb, currentColor 18%, transparent); }
-/* A tag (a code, say): its name beside the line, in its colour, as wide as it needs; tinted while it, or what it is about, is pointed at. */
-.feature-mark.feature-tag {
-  width: auto; height: 18px; margin-top: 1px; padding: 0 var(--sp-7) 0 var(--sp-6); font: 12px/18px var(--font); text-align: left;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text);
-  border-left: 3px solid var(--mark-color); border-radius: var(--r-3); background: color-mix(in srgb, var(--mark-color) 8%, transparent);
-}
-.feature-mark.feature-tag:hover, .feature-mark.feature-tag:focus-visible, .feature-mark.feature-tag.active { background: color-mix(in srgb, var(--mark-color) 26%, transparent); }
-/* Room for tags beside the text: the text moves left of the middle, as far as there is room to. */
-.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 7rem)); margin-right: auto; }
-.selection-actions { position: absolute; z-index: 5; display: flex; gap: var(--sp-2); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
-.selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); cursor: pointer; }
-.selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
-/* The formatting bar (0315): on a touch screen, at the editor's foot (the keyboard's top, 0314) while the text is edited.
-   Its buttons a finger's size, in a row that scrolls sideways where they do not fit; the keyboard put away at its end. */
-.format-bar { flex: none; display: flex; align-items: center; border-top: 1px solid var(--border); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-html.keyboard .format-bar { padding-bottom: 0; }
-.format-bar-items { flex: 1; min-width: 0; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 0 var(--sp-2); }
-.format-bar-items::-webkit-scrollbar { display: none; }
-.format-bar-button { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: 18px var(--font); cursor: pointer; }
-.format-bar-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
-.format-bar-button.on { background: var(--accent-soft); }
-.format-bar-button:disabled { opacity: 0.35; cursor: default; }
-.format-bar-bold { font-weight: 700; }
-.format-bar-italic { font-style: italic; font-family: Georgia, serif; }
-.format-bar-strike { text-decoration: line-through; }
-.format-bar-mono { font: 14px var(--mono); }
-.format-bar-divider { flex: none; width: 1px; height: 24px; margin: 0 var(--sp-2); background: var(--border); }
-.format-bar-done { border-left: 1px solid var(--border); border-radius: 0; padding: 0 var(--sp-6); }
-/* What features offer with the selection (0343: Comment, Code), by name, first. */
-.format-bar-action { font: 15px var(--font); color: var(--accent); padding: 0 var(--sp-10); }
-/* Over the text, on a computer (0396): in the pane's top band, between Back and Forward (left) and ⋯ (right), its
-   buttons centred over the column; the document's crumbs there, it goes below them. Smaller than a finger's. */
+/* The formatting bar's place (0396): the pane's top band, where the document's surface puts its bar over the text (its
+   frame's `top()`); clear of Back and Forward (`--format-bar-start`, read by what is put there), below the document's
+   crumbs, and faded while the page is alone, as they are. */
 .format-bar-place { flex: none; }
-.format-bar-top { min-height: 42px; box-sizing: border-box; border-top: 0; border-bottom: 1px solid var(--border); background: var(--bg); padding: 0 var(--sp-48) 0 var(--sp-48); }
-.pane-history ~ .centre-stack .format-bar-top { padding-left: var(--sp-76); }
-.centre-stack:has(> .document-crumbs) .format-bar-top { margin-top: 38px; border-top: 1px solid var(--border); }
+.pane-history ~ .centre-stack > .format-bar-place { --format-bar-start: var(--sp-76); }
+.centre-stack:has(> .document-crumbs) > .format-bar-place:has(> *) { margin-top: 38px; border-top: 1px solid var(--border); }
+.app.page-alone .format-bar-place { opacity: 0; transition: opacity 0.2s; }
+.app.page-alone .format-bar-place:hover, .app.page-alone .format-bar-place:focus-within { opacity: 1; }
 /* Where the formatting bar is not over the text (a phone's, or turned off), the ⋯ menu, Back and Forward and the way
    back to a set float over the document's top: the first bar over it (who may write, an outside link, conflicts) starts
    below them, not around them, as they are no part of it. On a touch screen they are a finger's size (0318). */
-.centre-stack:not(:has(> .format-bar-place .format-bar-top)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--sp-40); }
+.centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--sp-40); }
 @media (pointer: coarse) {
-  .centre-stack:not(:has(> .format-bar-place .format-bar-top)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: 56px; }
+  .centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: 56px; }
 }
-.format-bar-top .format-bar-items { justify-content: safe center; flex-wrap: wrap; overflow: visible; row-gap: var(--sp-2); padding: var(--sp-6) 0; }
-.format-bar-top .format-bar-button { min-width: 30px; height: 30px; padding: 0 var(--sp-6); font-size: var(--fs-15); color: var(--muted); }
-.format-bar-top .format-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }
-.format-bar-top .format-bar-button.on { color: var(--text); }
-.format-bar-top .format-bar-button svg { width: 16px; height: 16px; }
-.format-bar-top .format-bar-mono { font-size: var(--fs-12); }
-.format-bar-top .format-bar-divider { height: 18px; margin: 0 var(--sp-4); }
-.format-bar-choices { flex: none; height: 28px; max-width: 11rem; padding: 0 var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--surface); color: var(--text); font: 13px var(--font); cursor: pointer; }
-/* With the bar over it, the text's top need not clear what floats in that band. */
-.centre-stack:has(> .format-bar-place > .format-bar-top) .editor-mount:not(.editor-mount-lines) { padding-top: var(--sp-32); }
-.app.page-alone .format-bar-top { opacity: 0; transition: opacity 0.2s; }
-.app.page-alone .format-bar-top:hover, .app.page-alone .format-bar-top:focus-within { opacity: 1; }
-/* While the touch screen's bar is shown, the drawer's button is not, over the text being written; the keyboard put away,
-   it is back. Not for a computer's bar at the top (0396), always there: a narrow window would have no way to its drawer. */
-.panes.nav-drawer:has(.format-bar:not(.format-bar-top)) .nav-show { display: none; }
-/* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
-.at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
-.at-cursor.above { transform: translateY(-100%); }
-.at-cursor-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--sp-4); color: var(--muted); }
-.at-cursor button { flex: none; border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: inherit; color: var(--accent); cursor: pointer; }
-.at-cursor button:hover, .at-cursor button:focus-visible { background: var(--accent-soft); }
-/* The file from disk while its room connects: read, not yet typed in. */
-.editor-preview { cursor: default; }
-.chunk-output, .code-node-header { cursor: default; }
-/* The column (0274): so many characters of the document's face, its margins growing with the pane; a theme's width in rem (1.1) where it gives one.
-   Its top clear of what floats over it (the tab's ‹ › and the ⋯, 8px down and 26px tall): the title well below them. */
-.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-48) var(--sp-32) 30vh; }
-.past-version .toolbar { background: var(--accent-soft); }
+/* While a surface's bar is at the pane's foot (the editor's formatting bar on a touch screen, over the keyboard: at
+   the foot of what the surface draws, or of its frame's `foot()` where it is part of a page of several), the drawer's
+   button is not, over the text being written; the keyboard put away, it is back. */
+.panes.nav-drawer:has(.document-mount > * > [role="toolbar"]) .nav-show,
+.panes.nav-drawer:has(.pane-body > [role="toolbar"]) .nav-show { display: none; }
 
-/* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters.
-   Contextual alternates are not turned off here (0274): Kuraa's faces have none (cut out by scripts/fonts.mjs), and the
-   system's fonts for Arabic or Indic scripts may need theirs to join letters rightly. */
-.prose { font: var(--doc-size)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
-/* A document's language (0274, step 3), the editor's lang: words hyphenated in it, a long word broken only well inside
-   it (six letters at least, three each side), never in headings or code; a space's width between Chinese or Japanese
-   and Latin letters or digits; Japanese broken between phrases. Where its language is not known (lang=""), nothing is
-   hyphenated. */
-.prose { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 6 3 3; text-autospace: normal; }
-/* A space where a line breaks hangs past its end, as set text has it, not carried to the next line's start, which
-   ProseMirror's break-spaces does wherever a line fills the column exactly: often in a monospaced face (0274). */
-.prose { white-space: pre-wrap; }
-/* Lines broken one at a time, each as full as it goes (0420): a line once broken stays as it is while the lines after
-   it fill. Not text-wrap: pretty or balance, which even a paragraph's lines and so moved words back up to the line
-   above while one typed (WebKit evens the whole paragraph). */
-.prose, .prose p, .prose li, .prose h1, .prose h2, .prose h3, .prose h4 { text-wrap: wrap; }
-.prose h1, .prose h2, .prose h3, .prose h4, .prose code, .prose pre { hyphens: manual; -webkit-hyphens: manual; }
-.prose:lang(ja) { word-break: auto-phrase; }
-/* Fine detail (0274, step 5). Old-style figures in running text, which sit among lowercase letters as they do (Plex's
-   onum; the theme's face's where it has them); lining in headings, tables and code, and in tables one width each, so
-   columns of figures line up (Plex's are one width already; the system's serif's may not be). Punctuation
-   hung outside the column where the engine can (WebKit: the desktop app on macOS): an opening quote or bracket before a
-   paragraph's first line, a closing one after its last, a stop or comma at a line's end; not in code, nor in a table's
-   cells, where it would cross the cell's rule. Small caps never faked: the faces have none. */
-.prose { font-variant-numeric: oldstyle-nums; hanging-punctuation: first allow-end last; font-synthesis-small-caps: none; }
-.prose h1, .prose h2, .prose h3, .prose h4, .prose code, .prose pre, .prose .code-node { font-variant-numeric: lining-nums; }
-.prose table { font-variant-numeric: lining-nums tabular-nums; }
-.prose code, .prose pre, .prose .code-node, .prose table { hanging-punctuation: none; }
 
-/* A document's Markdown marks, shown around what they make (0274, step 7), where the theme says so (`"marks": "shown"`,
-   theme 1.5: theme.ts sets data-doc-marks on the root). Drawn here, not typed: dimmed, never selected, copied or typed
-   into; formatting is changed as ever (⌘B, or the text typed again). Each mark's characters a token, so a style may
-   draw them otherwise. Inline, so a mark never breaks from its word (a box of its own would let a line break before
-   it), in the text's weight and slant; a struck text's marks are struck with it, and a link is not underlined while
-   its brackets show it. A heading's #s and a quotation's > hung in the margin, as the Source view hangs them (step 6); a list's
-   items marked with -. Not the document's title (the header's), code blocks, notes, citations or images, which are
-   drawn as they are. Read by no screen reader, where the engine lets alt text say so. */
-:root {
-  --mark-strong: '**';
-  --mark-em: '*';
-  --mark-code: '`';
-  --mark-strike: '~~';
-  --mark-sub: '~';
-  --mark-sup: '^';
-  --mark-link-open: '[';
-  --mark-link-close: '](';
-  --mark-link-end: ')';
-  --mark-auto-open: '<';
-  --mark-auto-close: '>';
-  --mark-quote: '> ';
-  --mark-bullet: '- ';
-}
-:root[data-doc-marks="shown"] .prose :is(strong, em, :not(pre) > code, s, sub, sup, a)::before,
-:root[data-doc-marks="shown"] .prose :is(strong, em, :not(pre) > code, s, sub, sup, a)::after,
-:root[data-doc-marks="shown"] .prose :is(h1:not(.doc-title), h2, h3, h4, h5, h6, blockquote > p)::before {
-  color: var(--muted);
-  font-family: var(--serif);
-  font-style: normal;
-  font-weight: 400;
-  font-variant-numeric: normal;
-  text-decoration: none;
-  user-select: none;
-}
-:root[data-doc-marks="shown"] .prose strong::before, :root[data-doc-marks="shown"] .prose strong::after { content: var(--mark-strong); }
-:root[data-doc-marks="shown"] .prose em::before, :root[data-doc-marks="shown"] .prose em::after { content: var(--mark-em); }
-:root[data-doc-marks="shown"] .prose :not(pre) > code::before, :root[data-doc-marks="shown"] .prose :not(pre) > code::after { content: var(--mark-code); font-family: var(--mono); }
-:root[data-doc-marks="shown"] .prose s::before, :root[data-doc-marks="shown"] .prose s::after { content: var(--mark-strike); }
-:root[data-doc-marks="shown"] .prose sub::before, :root[data-doc-marks="shown"] .prose sub::after { content: var(--mark-sub); }
-:root[data-doc-marks="shown"] .prose sup::before, :root[data-doc-marks="shown"] .prose sup::after { content: var(--mark-sup); }
-:root[data-doc-marks="shown"] .prose a::before { content: var(--mark-link-open); }
-/* A link's address after it, broken anywhere where it would not fit. */
-:root[data-doc-marks="shown"] .prose a { text-decoration: none; }
-:root[data-doc-marks="shown"] .prose a::after { content: var(--mark-link-close) attr(href) var(--mark-link-end); overflow-wrap: anywhere; }
-:root[data-doc-marks="shown"] .prose a[data-auto]::before { content: var(--mark-auto-open); }
-:root[data-doc-marks="shown"] .prose a[data-auto]::after { content: var(--mark-auto-close); }
-/* The line markers hung: taken out of the line where it begins and moved left by their own width (as sourceMarkup.ts's). */
-:root[data-doc-marks="shown"] .prose :is(h1:not(.doc-title), h2, h3, h4, h5, h6, blockquote > p)::before { position: absolute; transform: translateX(-100%); white-space: pre; }
-:root[data-doc-marks="shown"] .prose h1:not(.doc-title)::before { content: '# '; }
-:root[data-doc-marks="shown"] .prose h2::before { content: '## '; }
-:root[data-doc-marks="shown"] .prose h3::before { content: '### '; }
-:root[data-doc-marks="shown"] .prose h4::before { content: '#### '; }
-:root[data-doc-marks="shown"] .prose h5::before { content: '##### '; }
-:root[data-doc-marks="shown"] .prose h6::before { content: '###### '; }
-:root[data-doc-marks="shown"] .prose blockquote > p::before { content: var(--mark-quote); }
-/* The quotation's > in place of its rule, as in its Markdown. */
-:root[data-doc-marks="shown"] .prose blockquote { border-left-color: transparent; }
-:root[data-doc-marks="shown"] .prose ul > li:not(.task)::marker { content: var(--mark-bullet); color: var(--muted); }
-:root[data-doc-marks="shown"] .prose ol > li::marker { color: var(--muted); }
-/* No screen reader reads them, where the engine has alt text for generated content. */
-@supports (content: '' / '') {
-  :root[data-doc-marks="shown"] .prose strong::before, :root[data-doc-marks="shown"] .prose strong::after { content: var(--mark-strong) / ''; }
-  :root[data-doc-marks="shown"] .prose em::before, :root[data-doc-marks="shown"] .prose em::after { content: var(--mark-em) / ''; }
-  :root[data-doc-marks="shown"] .prose :not(pre) > code::before, :root[data-doc-marks="shown"] .prose :not(pre) > code::after { content: var(--mark-code) / ''; }
-  :root[data-doc-marks="shown"] .prose s::before, :root[data-doc-marks="shown"] .prose s::after { content: var(--mark-strike) / ''; }
-  :root[data-doc-marks="shown"] .prose sub::before, :root[data-doc-marks="shown"] .prose sub::after { content: var(--mark-sub) / ''; }
-  :root[data-doc-marks="shown"] .prose sup::before, :root[data-doc-marks="shown"] .prose sup::after { content: var(--mark-sup) / ''; }
-  :root[data-doc-marks="shown"] .prose a::before { content: var(--mark-link-open) / ''; }
-  :root[data-doc-marks="shown"] .prose a::after { content: var(--mark-link-close) attr(href) var(--mark-link-end) / ''; }
-  :root[data-doc-marks="shown"] .prose a[data-auto]::before { content: var(--mark-auto-open) / ''; }
-  :root[data-doc-marks="shown"] .prose a[data-auto]::after { content: var(--mark-auto-close) / ''; }
-  :root[data-doc-marks="shown"] .prose h1:not(.doc-title)::before { content: '# ' / ''; }
-  :root[data-doc-marks="shown"] .prose h2::before { content: '## ' / ''; }
-  :root[data-doc-marks="shown"] .prose h3::before { content: '### ' / ''; }
-  :root[data-doc-marks="shown"] .prose h4::before { content: '#### ' / ''; }
-  :root[data-doc-marks="shown"] .prose h5::before { content: '##### ' / ''; }
-  :root[data-doc-marks="shown"] .prose h6::before { content: '###### ' / ''; }
-  :root[data-doc-marks="shown"] .prose blockquote > p::before { content: var(--mark-quote) / ''; }
-}
-/* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size. */
-.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 { font-family: var(--title); }
-.prose h1, .prose h2, .prose h3, .prose h4 { font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.5em; }
-/* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13). */
-.prose h1 { font-size: calc(1em + 0.5em * var(--doc-headings)); }
-.prose h2 { font-size: calc(1em + 0.3em * var(--doc-headings)); }
-.prose h3 { font-size: calc(1em + 0.12em * var(--doc-headings)); }
-.prose h4 { font-size: 1em; }
-.prose p { margin: 0 0 0.9em; }
-.prose li > p { margin: 0 0 0.2em; }
-.prose blockquote { margin: 0 0 1em; padding-left: 1em; border-left: 3px solid var(--border); color: var(--muted); }
-.prose code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
-.prose pre { background: var(--code-bg); padding: 10px 12px; border-radius: 6px; overflow: auto; }
-.prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.5em 0; }
-/* A table wider than the text scrolls sideways on its own (0343), as a block of code does: the page never does. */
-.prose table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 1em; }
-.prose td, .prose th { border: 1px solid var(--border); padding: 4px 8px; }
-/* Cells selected together (prosemirror-tables' cell selection: 0159); the text's own selection is hidden meanwhile. */
-.prose .selectedCell { background: var(--accent-soft); }
-.prose img { max-width: 100%; }
-.prose a { color: var(--accent); }
-.prose ul, .prose ol { padding-left: 1.4em; }
-/* A task: its box where the bullet was (format-pandoc's editor/tasks.ts). */
-.prose li.task { list-style: none; position: relative; }
-.prose li.task > .task-box { position: absolute; font-size: inherit; line-height: inherit; left: -1.3em; top: calc((1lh - 0.8em) / 2 + 1px); margin: 0; width: 0.8em; height: 0.8em; cursor: pointer; accent-color: var(--accent, currentColor); }
-.prose li.task > .task-box:disabled { cursor: default; }
-.prose li.task[data-checked="true"] > p:first-of-type { color: var(--muted, inherit); }
-
-.code-node { margin: 0 0 1em; border: 1px solid var(--border); border-radius: var(--r-6); overflow: hidden; background: var(--code-bg); font-size: var(--fs-13); }
-.code-node-header { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-8); font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border); }
-.code-node-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
-.code-node-attr { font: inherit; color: var(--text); background: transparent; border: 0; outline: none; flex: 0 1 auto; min-width: 4ch; field-sizing: content; max-width: 70%; }
-.code-node .cm-editor { background: transparent; }
-/* A block drawn by a block renderer (0196, step 12): its drawing, its code shown only while it is being changed or cannot be drawn.
-   What is drawn is clipped to its box (contain: paint), whatever its styles say. */
-.code-node.drawn { background: transparent; border-color: transparent; }
-.code-node.drawn.editing, .code-node.drawn.draw-failed { background: var(--code-bg); border-color: var(--border); }
-.code-node.drawn:not(.editing):not(.draw-failed) > .code-node-header,
-.code-node.drawn:not(.editing):not(.draw-failed) > .cm-editor { display: none !important; }
-.code-drawing { contain: paint; overflow-x: auto; padding: var(--sp-8); cursor: pointer; text-align: center; }
-/* A drawn block outlined under the pointer, to say it is a block to click into (to change it, or delete it). */
-.code-node.drawn:not(.editing):not(.draw-failed):hover { border-color: var(--border); }
-.code-node.editing .code-drawing { border-top: 1px solid var(--border); }
-.code-drawing > svg { max-width: 100%; height: auto; }
-.code-drawing > .out-error { text-align: left; margin: 0; cursor: text; }
-.code-node .cm-gutters { background: transparent; border-right: 1px solid var(--border); }
 .atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
 
-.source-view { height: 100%; }
-.source-view .cm-editor { height: 100%; }
-/* The Source view's markup (0274, step 6): the document's face, size, spacing and column, as the rich view has them,
-   its line numbers aside; Markdown's own characters dimmed, a web address too; code in the code face. The markers that
-   begin a line (#, -, 1., >) hung in the margin: taken out of the line (absolute, where it would have begun) and moved
-   left by their own width, so the text after them starts at the column's edge. */
-.source-view .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
-.source-view .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh calc(var(--sp-32) + 1.5em); }
-.source-view .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
-.source-view .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
-.source-view .tok-mark, .source-view .tok-url { color: var(--muted); font-weight: 400; font-style: normal; text-decoration: none; }
-.source-view .tok-code { font-family: var(--mono); font-size: 0.92em; font-variant-numeric: lining-nums; }
-.source-view .tok-heading { font-variant-numeric: lining-nums; }
-.source-view .cm-hung { position: absolute; transform: translateX(-100%); white-space: pre; }
-
-/* Collaborators' cursors, from y-prosemirror. */
-.ProseMirror-yjs-cursor {
-  position: relative; margin: 0 -1px; border-left: 2px solid; border-color: inherit;
-  word-break: normal; pointer-events: none; user-select: none;
-}
-.ProseMirror-yjs-cursor > div {
-  position: absolute; top: -1.35em; left: -2px; padding: 0 var(--sp-4); border-radius: var(--r-3) var(--r-3) var(--r-3) 0;
-  font: 600 11px/1.5 var(--font); color: #fff; white-space: nowrap; user-select: none;
-}
-.ProseMirror-yjs-selection { opacity: 0.25; }
 
 
 /* The menu. */
@@ -668,7 +414,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
   /* Everything a finger must hit at least 44px each way (0318), whoever draws it, a component's controls too: a
      baseline of no weight (:where), which what a part sizes for a touch screen itself overrides. Not in the text, where
      what a format draws keeps the line's height, nor the formatting bar, which is sized already. */
-  :where(button, [role='button'], select, summary):where(:not(.ProseMirror *, .format-bar *, .help-tip-button)) { min-height: 44px; min-width: 44px; }
+  :where(button, [role='button'], select, summary):where(:not(.ProseMirror *, .help-tip-button)) { min-height: 44px; min-width: 44px; }
   :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden'])):where(:not(.ProseMirror *)) { min-height: 44px; }
   :where(input[type='checkbox'], input[type='radio']) { width: 22px; height: 22px; }
   /* A label led by one, larger than the words beside it: a row, the box centred on the words and apart from them (on
@@ -693,7 +439,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
    set's row, which holds fields, turns away the callout alone, in its own styles). A double tap zooms nothing, nor a pinch: the page is an app's, at its size
    (0345: a PDF and an image are zoomed by a pinch of their own). */
 @media (hover: none) {
-  :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .format-bar, button, label, summary,
+  :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, button, label, summary,
     [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"], .tab) {
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   }
@@ -703,48 +449,14 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
   html { touch-action: pan-x pan-y; }
 }
 
-/* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */
-.tok-comment { color: var(--tok-comment); font-style: italic; }
-.tok-keyword { color: var(--tok-keyword); }
-.tok-string { color: var(--tok-string); }
-.tok-escape, .tok-number { color: var(--tok-number); }
-.tok-atom { color: var(--tok-atom); }
-.tok-function { color: var(--tok-function); }
-.tok-definition { color: var(--tok-definition); }
-.tok-builtin { color: var(--tok-builtin); }
-.tok-property { color: var(--tok-property); }
-.tok-type { color: var(--tok-type); }
-.tok-operator { color: var(--tok-operator); }
-.tok-meta { color: var(--tok-meta); }
-.tok-heading, .tok-strong { font-weight: 700; }
-.tok-emphasis { font-style: italic; }
-.tok-link { color: var(--tok-function); text-decoration: underline; }
-.tok-inserted { color: var(--tok-inserted); }
-.tok-deleted { color: var(--tok-deleted); }
-.tok-invalid { text-decoration: underline wavy var(--tok-deleted); }
 
-/* Source files: one ProseMirror node per line, numbered with a CSS counter. */
-.editor-mount-lines { max-width: none; padding: var(--sp-14) 0 30vh; }
-.lines-doc { font: 13px/1.6 var(--mono); outline: none; counter-reset: line; tab-size: 4; }
-.lines-doc .line { position: relative; counter-increment: line; padding: 0 var(--sp-24) 0 4.75em; min-height: 1.6em; overflow-wrap: anywhere; }
-.lines-doc .line::before {
-  content: counter(line); position: absolute; left: 0; width: 3.4em; text-align: right;
-  color: var(--muted); opacity: 0.9; user-select: none; pointer-events: none;
-}
 
-/* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
-.chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
-.chunk-button:hover { color: var(--text); background: var(--selected); }
-.chunk-button.delete:hover { color: var(--warn); background: var(--warn-soft); }
-.out-error { color: var(--tok-deleted); }
 
 /* Notes. References are superscript labels; inline notes are small chips with their text;
    note definitions sit in a block with their label in the margin. */
 .footnote-ref { vertical-align: super; font-size: 0.66em; line-height: 0; padding: 0.05em 0.3em; cursor: pointer; }
 .inline-note { font: 0.78em var(--font); color: var(--muted); background: var(--selected); vertical-align: 0.15em; cursor: pointer; white-space: nowrap; }
 .inline-note::before { content: 'note · '; }
-.prose aside.note { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 0 10px; font-size: 0.86em; margin: 0 0 0.5em; }
-.prose > :not(aside.note) + aside.note { border-top: 1px solid var(--border); padding-top: 0.9em; margin-top: 1.8em; }
 .note-label {
   font: 0.82em var(--mono); color: var(--accent); background: none; border: 0; padding: 0.35em 0 0;
   text-align: right; align-self: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis;
@@ -820,37 +532,6 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 :where(.window-dialog-box) { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-10); max-width: 94vw; max-height: 90vh; overflow: auto; white-space: normal; font-size: var(--fs-14); text-align: left; }
 html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100% - 16px); }
 
-/* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
-.doc-title-block { cursor: default; }
-/* The line under the title (0375): features' parts (a set's fields), in the app's own type, not the document's;
-   hidden while none draws anything. */
-.doc-title-block > .under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--font); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }
-.doc-title-block > .under-title:not(:has(.feature-mount > *)) { display: none; }
-.under-title > .feature-mount { min-width: 0; }
-/* The row above the title (0413): the document's icon, large, then (while the pointer is over the title's area, or
-   the row has the focus) Add icon and what features offer there. Pulled up into the page's top margin, so a document
-   without an icon is laid out as before. */
-.doc-title-block > .over-title { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin: calc(-1 * var(--sp-30)) 0 var(--sp-4); font: var(--fs-13)/1.4 var(--font); white-space: normal; }
-.over-title-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-height: 26px; opacity: 0; transition: opacity 0.12s; }
-.doc-title-block:hover .over-title-actions, .over-title:focus-within .over-title-actions { opacity: 1; }
-@media (hover: none) { .over-title-actions { opacity: 0.75; } }
-.over-title-actions button { border: 0; background: none; color: var(--muted); padding: var(--sp-3) var(--sp-7); border-radius: var(--r-5); font: inherit; }
-.over-title-actions button:hover, .over-title-actions button:focus-visible { color: var(--text); background: var(--selected); }
-.over-title-icon > button, .over-title-icon > span { display: inline-flex; padding: var(--sp-4); border: 0; background: none; border-radius: var(--r-8); line-height: 1; }
-.over-title-icon > button:hover { background: var(--selected); }
-.over-title-icon .doc-icon-text { font-size: var(--fs-56); line-height: 1.05; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', var(--font); }
-.over-title-icon .doc-icon-named { width: 56px; height: 56px; margin: 0; color: var(--text); --doc-icon-stroke: 1.25; }
-/* With an icon, the row keeps the page's top margin but a little: the icon clear of what is over the page. */
-.doc-title-block > .over-title:has(.over-title-icon) { margin-top: calc(-1 * var(--sp-12)); }
-/* The band over the page (0414): features' parts (header art), the editor's whole width; none, no room. With one,
-   the icon overlaps its foot, on the page's colour. */
-.over-title-band:not(:has(.feature-mount > *)) { display: none; }
-.editor-scroll:has(> .over-title-band .feature-mount > *) > .editor-mount { padding-top: var(--sp-40); }
-.editor-scroll:has(> .over-title-band .feature-mount > *) .doc-title-block > .over-title:has(.over-title-icon) { margin-top: calc(-1 * var(--sp-40) - 40px); }
-.editor-scroll:has(> .over-title-band .feature-mount > *) .over-title-icon > :is(button, span):has(.doc-icon-named) { background: var(--bg); }
-.prose h1.doc-title { margin: 0 0 0.6em; font-size: calc(1em + 0.75em * var(--doc-headings)); cursor: text; outline: none; overflow-wrap: anywhere; }
-/* The words drawn in an empty title or document are not text: hidden from screen readers and apps that read the screen ("/ ''", with a fallback for a browser without it), which get them as a label or placeholder instead (0118). */
-.prose h1.doc-title:empty::before { content: attr(data-placeholder); content: attr(data-placeholder) / ''; color: var(--muted); pointer-events: none; }
 
 /* The header, in Document settings: a label column, the value, and a button to remove the field. */
 .header-form { display: grid; gap: var(--sp-10); }
@@ -925,23 +606,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 
 /* New file and Rename: the title, and the filename made from it. */
 .modal.naming { width: min(460px, 92vw); }
-.modal.icon-picker { width: min(420px, 94vw); max-height: min(560px, 88vh); grid-template-rows: auto minmax(0, 1fr) auto; }
-.icon-picker-head { display: flex; align-items: center; gap: var(--sp-12); }
-.icon-picker-head h2 { margin: 0; }
-.icon-picker-tabs { display: flex; gap: var(--sp-2); }
-.icon-picker-tabs button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-5); color: var(--muted); }
-.icon-picker-tabs button[aria-selected='true'] { color: var(--text); background: var(--selected); }
-.icon-picker-remove { margin-left: auto; }
-.icon-picker-emoji-host { min-height: 0; display: grid; }
-/* The emoji picker (emoji-picker-element) in the app's colours, whatever the system's. */
-.icon-picker-emoji { width: 100%; height: 360px; --background: var(--surface); --border-color: var(--border); --input-font-color: var(--text); --input-border-color: var(--border); --button-hover-background: var(--selected); --button-active-background: var(--selected); --indicator-color: var(--accent); --outline-color: var(--accent); --category-font-color: var(--muted); }
-.icon-picker-icons { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--sp-8); min-height: 0; }
-.icon-picker-search { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
-.icon-picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: var(--sp-2); overflow: auto; min-height: 0; }
-.icon-picker-grid button { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border: 0; background: none; border-radius: var(--r-6); }
-.icon-picker-grid button:hover, .icon-picker-grid button:focus-visible { background: var(--selected); }
-.icon-picker-grid .file-icon { width: 20px; height: 20px; margin: 0; color: var(--text); }
-.icon-picker-more { margin: 0; font-size: var(--fs-12); }
 .modal.add-images { width: min(560px, 94vw); max-height: min(720px, 90vh); grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .add-images-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-14); overflow: auto; min-height: 0; }
 .add-image { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-14); align-items: start; }
@@ -1060,7 +724,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .person-recovery .menu-facts { margin: 0; }
 
 /* Writing (0040): citations, images, tables, find and the outline. */
-.editor-pane { position: relative; }
 /* The document's surface (0423 §3): the editor, or a component's, drawn in its tab's element; features' panels over it (the Outline) placed against it. */
 .document-surface { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .document-mount { display: contents; }
@@ -1079,10 +742,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .image-node img { max-width: 100%; vertical-align: bottom; }
 .image-node.image-sized img { width: 100%; }
 .image-node.ProseMirror-selectednode img { outline: 2px solid var(--accent); }
-/* An image alone on its line, placed as it says (0130): centred unless it says left or right. */
-.prose p.image-alone { text-align: center; }
-.prose p.image-alone[data-align="left"] { text-align: left; }
-.prose p.image-alone[data-align="right"] { text-align: right; }
 /* Its handles, at the middle of each side, and its bar above it: while it is selected. */
 .image-handle { display: none; position: absolute; top: 50%; width: 8px; height: 40px; max-height: 70%; transform: translateY(-50%); border-radius: var(--r-4); background: var(--accent); border: 1px solid var(--surface); cursor: ew-resize; touch-action: none; z-index: 2; }
 .image-handle-left { left: -4px; }
@@ -1113,36 +772,11 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .image-node.image-remote img { display: none; }
 .image-node .image-load { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 .image-uploading { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
-.prose th { background: var(--panel); font-family: var(--font); font-weight: 600; text-align: left; }
-.prose td, .prose th { min-width: 3em; }
 
 /* A panel beside the document (FeaturePanel.vue): its heading the client's, its body the component's (0089). */
 .side-panel, .edge-panel { display: flex; flex-direction: column; overflow: hidden; }
 .feature-panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
 
-/* A past version: its details, and compared with the document now (PastVersion.vue). */
-.past-label { white-space: nowrap; }
-.past-details { font-size: var(--fs-12); position: relative; }
-.past-details summary { cursor: pointer; color: var(--muted); }
-.past-details-body { position: absolute; z-index: 5; top: 1.6em; left: 0; min-width: 280px; padding: var(--sp-8) var(--sp-10); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); display: grid; gap: var(--sp-4); }
-.compare { max-width: 46em; margin: 0 auto; padding: var(--sp-16) var(--sp-24) var(--sp-48); font: 14px/1.55 var(--mono); }
-.compare-summary { font-family: var(--font); }
-.compare-key { margin-left: 10px; }
-.compare-block { white-space: pre-wrap; padding: var(--sp-6) var(--sp-10); margin: 0 0 8px; border-radius: var(--r-5); border-left: 3px solid transparent; }
-.compare-same { color: var(--muted); }
-.compare-added { background: color-mix(in srgb, var(--tok-inserted) 12%, transparent); border-left-color: var(--tok-inserted); }
-.compare-removed { background: color-mix(in srgb, var(--tok-deleted) 10%, transparent); border-left-color: var(--tok-deleted); text-decoration: line-through; }
-.compare-changed { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); border-left-color: var(--accent); }
-.compare ins, .compare-key ins { background: color-mix(in srgb, var(--tok-inserted) 22%, transparent); text-decoration: none; border-radius: var(--r-2); }
-.compare del, .compare-key del { background: color-mix(in srgb, var(--tok-deleted) 18%, transparent); border-radius: var(--r-2); }
-.compare-folded { font-family: var(--font); font-size: var(--fs-12); color: var(--muted); text-align: center; margin: 0 0 8px; }
-
-/* An empty document: how to start (placeholder.ts). */
-.prose .empty-placeholder::before {
-  content: attr(data-placeholder); content: attr(data-placeholder) / ''; float: left; height: 0; pointer-events: none; color: var(--muted); font-style: italic;
-}
-.prose .empty-placeholder-widget { cursor: text; min-height: 1.45em; }
-.prose .empty-placeholder-widget::before { float: none; height: auto; }
 
 /* The Markdown and shortcuts sheet. */
 .modal.help-sheet { width: min(980px, 94vw); height: min(780px, 88vh); padding: 0; gap: 0; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
@@ -1328,6 +962,12 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .component-links { display: flex !important; flex-wrap: wrap; gap: var(--sp-2) var(--sp-12); margin-top: 3px !important; }
 .component-links .link, .component-about .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12_5); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .component-more > td { padding: 0 0 var(--sp-8); }
+/* The host's features by where each is switched (0427), a heading over each. */
+.component-group-row > th { padding: var(--sp-12) 0 var(--sp-4); font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-align: left; text-transform: uppercase; letter-spacing: 0.05em; }
+/* A tool or download in its feature's or format's row (0427 §6): how it stands, and its button beside. */
+.component-tool { display: flex !important; align-items: flex-start; justify-content: space-between; gap: var(--sp-10); margin-top: var(--sp-6) !important; }
+.component-tool-text { display: grid; gap: var(--sp-1); min-width: 0; }
+.component-tool-name { font-size: var(--fs-12_5); }
 @media (max-width: 640px) {
   .component-table th:not(.component-col-name), .component-table .component-cell { width: 92px; }
   .component-table thead th { font-size: var(--fs-12); }
@@ -1356,7 +996,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 @media (pointer: coarse) {
   .pane-history ~ .centre-stack { --clear-of-history: 108px; }
   .pane-history ~ .centre-stack .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px); }
-  .pane-history ~ .centre-stack .format-bar-top { padding-left: var(--clear-of-history); }
+  .pane-history ~ .centre-stack > .format-bar-place { --format-bar-start: var(--clear-of-history); }
 }
 .app.page-alone .pane-history { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .pane-history:hover, .app.page-alone .pane-history:focus-within { opacity: 1; }
@@ -1442,16 +1082,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .person-line button.danger { margin-left: auto; color: var(--warn); }
 /* A folder in a component's view, in the main area (0096: a corkboard, an outline). */
 .folder-view-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* A document's editor inside a component's view (0148): as tall as its text, scrolled with the view, the page's padding the view's. */
-.editor-pane.editor-embedded { flex: none; min-height: 0; }
-.editor-embedded > .editor-scroll { flex: none; overflow: visible; }
-.editor-embedded .editor-mount { padding: 0 var(--sp-32); }
-.editor-embedded .editor-mount-lines { padding: 0; }
-/* Compact (0210: a document's notes in the inspector): the panel's size of text, no page margins, no title line. */
-.editor-compact .editor-mount { padding: var(--sp-6) var(--sp-10); }
-.editor-compact .prose { font-size: 14px; line-height: 1.5; }
-.editor-compact .prose > :first-child, .editor-compact .prose > .doc-title-block + * { margin-top: 0; }
-.editor-compact .doc-title-block { display: none; }
 .folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 /* A file shown as it is (0198: a PDF), by its format's view: the whole pane, the view scrolling itself. */
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }

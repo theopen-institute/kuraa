@@ -4,7 +4,6 @@
   "description": "Find and replace in the open document (0160; a feature of its own since 0313).",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "find",
     "label": "Find and replace",
@@ -28,12 +27,10 @@
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "prosemirror-model": "^1.25.13",
     "prosemirror-search": "1.1.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",
     "vue": "^3.5.45"
-  },
-  "devDependencies": {
-    "prosemirror-model": "^1.25.13"
   }
 }

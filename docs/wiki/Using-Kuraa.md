@@ -334,9 +334,11 @@ devices sync as they connect and the personal backup every few minutes
 
 ## The settings window
 
-Settings are in one window of four sections, each saying first who it applies to and where it is kept
+Settings are in one window of sections, each saying first who it applies to and where it is kept
 ([decision 0064](../decisions/0064-four-kinds-of-settings.md), [0169](../decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
-colour, your key, and how each kind of document is edited for you; on this device), **Document**
+colour, your key, and how each kind of document is edited for you; on this device), **This device** (the features
+switched for this device alone, as popup menus and the menu bar, with their settings, and which navigation is drawn
+here where there is more than one; on this computer, or in this browser), **Document**
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, which feature does what where several
 offer to, and removing it from the list; in the workspace) and **Host** (its settings, only its owner changes them; and every component

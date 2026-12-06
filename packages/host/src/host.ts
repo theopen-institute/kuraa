@@ -71,9 +71,10 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { Backups, type BackupStore } from './backups.js';
 
-/** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
+/** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
 /** A render or run this long is told when done (0391): long enough that the person may have gone to something else. */
 const LONG_DONE_MS = 30_000;
@@ -242,17 +243,19 @@ export interface HostOptions {
    */
   opensFiles?: boolean;
   /**
-   * People using the app may add and remove online copies (syncs, from
-   * components such as @kuraa-writer/sync-git): git servers synced with this computer's credentials. A hub turns it on while it
-   * listens only on this computer (0047). Everyone sees them, and Sync syncs with them.
+   * This host keeps its person's backups (0422): it copies the workspace to those their settings keep for it
+   * (`yourBackups`), and they may add and remove them here. A hub turns it on while it listens only on this computer
+   * (0047), and in a seat that keeps backups (0382). Everyone sees how they stand, and Sync syncs with them.
    */
   manageOnline?: boolean;
   /**
-   * A seat's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a sync's
+   * A seat's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a backup's
    * alone: a seat keeps no other credential), and every fetch and push kept from this computer's own git set-up
    * (NetworkOptions.confined): https addresses alone, to sites not on this computer's own network.
    */
   seatBackups?: { credentials: string };
+  /** The person's settings, where their backups are kept (0422): the hub's; none where it keeps none of theirs. */
+  yourBackups?: () => BackupStore | null;
   /**
    * A seat's (0385): its person's devices (a reMarkable), paired in the seat as on a computer of theirs, the pairing
    * and what the device's component remembers kept in `folder` (the seat's own, beside its backups' tokens), never with
@@ -285,7 +288,7 @@ export interface HostOptions {
    * Your settings as the hub keeps them (0205), for a feature's part for you to read its own (`PersonContext.settings`,
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
    */
-  yourSettings?: () => Promise<{ features?: { [id: string]: unknown } } | null>;
+  yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean> } | null>;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
   timings?: Partial<HostTimings>;
@@ -328,12 +331,8 @@ export class Host {
   /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
   private onlineClock: Paced | undefined;
   private stopOnlineBudget: (() => void) | undefined;
-  /**
-   * Places this workspace keeps a copy on and syncs with, by id: the syncs the
-   * run components bring (the online copy, @kuraa-writer/sync-git, decision 0059),
-   * opened for this workspace at start. None without such a component.
-   */
-  readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
+  /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
+  backups: Backups | null = null;
   /** Reference libraries people cite from (0177), by id: the sources the run components bring (Zotero). */
   readonly referenceSources = new Map<string, ReferenceSource>();
   /** Devices people send documents to (0181), by id: those the run components bring (reMarkable). */
@@ -610,35 +609,46 @@ export class Host {
     for (const [id, voice] of components.voices) this.voiceSources.set(id, voice);
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents).
     this.formatServices = new FormatServices(this, components.formats);
-    // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
-    for (const sync of components.syncs.values()) {
-      const session = sync.open({
-        // The person's token for an online copy's site, where the host keeps its person's credentials (0285), or a
-        // seat keeps its person's tokens (0382).
-        git: syncGitOf(this.git, this.options.managePerson || this.options.seatBackups ? (url) => siteSignIn(this, sync.id, url) : undefined, !!this.options.seatBackups),
+    // Its person's backups (0422): the core copies the workspace to those their settings keep for it, of the kinds the
+    // features on for them describe. Each takes what was committed, a while after; and, at start, whatever was committed
+    // while the host was away.
+    if (this.options.manageOnline) {
+      const backups = new Backups({
+        // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a seat keeps
+        // its person's tokens (0382).
+        git: syncGitOf(this.git, this.options.managePerson || this.options.seatBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.seatBackups),
+        workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
+        startSyncing: async () => void (await this.peersForInvites()),
+        store: () => this.options.yourBackups?.() ?? null,
+        kinds: async () => {
+          const yours = await this.options.yourSettings?.().catch(() => null);
+          return this.features.backupKinds().filter((k) => yours?.personFeatures?.[k.feature] ?? k.onByDefault);
+        },
+        seat: !!this.options.seatBackups,
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
-        // Synced on its own by the host's clock, below, as the budget paces it (0389).
-        everyMs: 0,
         log: (m) => this.log(m),
         serial: (fn) => this.serial(fn),
-        bringIn: (name) => this.bringInFrom(name),
+        bringIn: (remote) => this.bringInFrom(remote),
       });
-      this.syncs.set(sync.id, { sync, session });
-      this.onRefsChanged(() => session.changed());
-      session.changed();
-      session.start();
+      this.backups = backups;
+      this.onRefsChanged(() => backups.changed());
+      // Those kept in git config before 0422 moved into the person's settings (where they are open yet: else once they
+      // are, `youChanged`), before anything asks for them; then all read.
+      await backups.moveFromConfig().catch((e: Error) => this.log(`backups: could not move them into your settings: ${e.message}`));
+      backups.refresh();
     }
-    // Online copies synced on their own (0389): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock
+    // Backups synced on their own (0389): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock
     // while saving data, nor offline, and at once when the network is back or data may be spent again. A push after a
     // commit goes as it did: the person's work leaves the device as soon as it can.
-    if (this.syncs.size && this.timings.onlineSyncMs) {
+    const backups = this.backups;
+    if (backups && this.timings.onlineSyncMs) {
       const pace = (): number | null => {
         const b = this.budget.budget();
         if (!b.online || b.data === 'save') return null;
         return b.battery === 'save' ? Math.max(SAVING_BATTERY.onlineSyncMs, this.timings.onlineSyncMs) : this.timings.onlineSyncMs;
       };
-      const syncAll = () => Promise.all([...this.syncs.values()].map(({ session }) => session.syncAll().catch(() => undefined)));
+      const syncAll = () => backups.syncAll().catch(() => undefined);
       const clock = paced(syncAll, pace, this.timings.onlineSyncMs);
       this.onlineClock = clock;
       let was = pace() !== null;
@@ -832,16 +842,17 @@ export class Host {
     });
     const savedIn = Date.now() - began;
     o.saved?.();
-    o.step?.({ phase: 'sending', online: this.syncs.size > 0, devices: !!this.peers });
-    // The saves just made, and any still waiting to be pushed, go to the online copies before they stop (a while at
-    // most), while the other devices are let go of: neither waits for the other (0131). The write rules still judge
-    // what a push brings in (another device pushed first) until it is done: Peers lets go of them only then.
-    const pushed = Promise.all([...this.syncs.values()].map(({ session }) => session.pushPending?.(FINAL_PUSH_MS).catch(() => undefined)));
+    const backedUp = !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
+    o.step?.({ phase: 'sending', online: backedUp, devices: !!this.peers });
+    // The saves just made, and any still waiting to be pushed, go to the backups before they stop (a while at most),
+    // while the other devices are let go of: neither waits for the other (0131). The write rules still judge what a
+    // push brings in (another device pushed first) until it is done: Peers lets go of them only then.
+    const pushed = this.backups?.pushPending(FINAL_PUSH_MS).catch(() => undefined) ?? Promise.resolve();
     await Promise.all([
       pushed.then(async () => {
         this.onlineClock?.stop();
         this.stopOnlineBudget?.();
-        for (const { session } of this.syncs.values()) session.close();
+        this.backups?.close();
         await this.features.close();
       }),
       this.peers?.close(pushed),
@@ -1377,7 +1388,7 @@ export class Host {
     return this.integrator.bringBranch(branch, ref);
   }
 
-  /** Bring a personal backup's branches in, as fetched (SyncContext.bringIn): what the merge into the open branch kept, to say. */
+  /** Bring a personal backup's branches in, as fetched (backups.ts, `bringIn`): what the merge into the open branch kept, to say. */
   bringInFrom(name: string): Promise<string> {
     return this.integrator.bringInFrom(name);
   }

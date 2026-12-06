@@ -116,7 +116,7 @@ export interface Elsewhere {
 }
 
 /** The kinds of component Settings › Components has a tab for (0183): `blocks`, block renderers (0196, step 12); `voices`, cloud voices' keys (0254). */
-export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices' | 'voices';
+export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'references' | 'devices' | 'voices';
 
 /**
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
@@ -257,6 +257,69 @@ export interface CoreHost {
   documents: DocumentService;
   /** A document's pages published (0268, 0328). */
   publications: PublicationService;
+  /** Your personal backups of the open workspace (0422). */
+  backups: BackupService;
+}
+
+/**
+ * Your personal backups of the open workspace (0422, `kuraa.backups` 1.0): kept in your settings, so on each of your
+ * computers, and copied to by the core, which fetches, merges and pushes. A panel lists them, adds and removes them;
+ * the kinds offered are those contributed to the core's point (`BACKUPS`) by the features on for you. Adding and
+ * removing are refused, saying why, where this host keeps no settings of yours (`canManage`).
+ */
+export interface BackupService {
+  /** As last read; null before it is, or while the host does not answer. */
+  now(): Backups | null;
+  /** Told each time they change, and read again every few seconds while anyone listens. Returns how to stop. */
+  onChange(fn: (backups: Backups | null) => void): () => void;
+  /** One added, of a kind (`BackupKindView.key`), at an address: kept for this workspace in your settings. */
+  add(kind: string, address: string): Promise<Backups>;
+  /** One removed, by its name: from your settings, so from each of your computers; what is there stays. */
+  remove(name: string): Promise<Backups>;
+  /**
+   * The core's row for the credential a backup signs in with (its kind's, for its address's site: a token), drawn in
+   * the element; nothing where it signs in with none. What is typed there goes to the core alone. Returns how to stop.
+   */
+  mountCredential(element: HTMLElement, name: string): () => void;
+}
+
+/** Your backups of the open workspace, and the kinds offered (`BackupService`). */
+export interface Backups {
+  /** This host keeps your settings, and so your backups: they may be added and removed here. */
+  canManage: boolean;
+  kinds: BackupKindView[];
+  backups: BackupView[];
+}
+
+/** A kind of backup offered (a contribution to `BACKUPS`), as a panel shows it. */
+export interface BackupKindView {
+  /** `<feature>.<id>`: `sync-git.git`. */
+  key: string;
+  label: string;
+  description: string;
+  placeholder: string;
+  help: string;
+  /** It signs in with a credential (`BackupKind.credential`). */
+  credential?: boolean;
+}
+
+/** One backup of the open workspace, and how it stands. */
+export interface BackupView {
+  /** Its name among the workspace's backups. */
+  name: string;
+  /** Its kind's key, and what people call it. */
+  kind: string;
+  label: string;
+  /** Where, with no password in it. */
+  url: string;
+  /** When this device and it last had the same work (ISO), if they have. */
+  lastSync: string | null;
+  /** Why the last sync with it did not go through, if it did not. */
+  error: string | null;
+  /** Syncing with it now. */
+  busy: boolean;
+  /** Saves here it does not have yet, as far as this device knows; null if unknown. */
+  pending?: number | null;
 }
 
 /**

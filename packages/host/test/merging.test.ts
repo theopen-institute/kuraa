@@ -10,7 +10,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { Git } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
 import { DeviceBudget, startHost, type RunningHost } from '../src/index.js';
-import syncGit from '@kuraa-writer/sync-git';
+import { giveWorkspaceId, withBackups } from './backupStore.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { ProgramRepository } from './programRepository.js';
 
@@ -378,7 +378,8 @@ describe('Sync', () => {
     writeFileSync(join(dir, 'notes.md'), readFileSync(join(dir, 'notes.md'), 'utf8').replace('It rained.', 'It poured.'));
     git(dir, 'commit', '-q', '-am', 'Local edit');
 
-    running = await startHost({ dir, port: 0, run: { engines: [], components: [syncGit] } });
+    giveWorkspaceId(dir);
+    running = await startHost({ dir, port: 0, ...withBackups() });
     const api = (p: string, init: RequestInit = {}) => fetch(running!.url + p, { ...init, headers: { authorization: `Bearer ${running!.token}` } });
     const sync = (await (await api('/api/sync', { method: 'POST' })).json()) as { ok: boolean; message: string };
     expect(sync).toEqual({ ok: true, message: 'Synced with origin/main; 1 conflict kept in notes.md, to choose between in the document', head: expect.any(String), brought: expect.any(Number), conflicts: 1 });
@@ -391,7 +392,7 @@ describe('Sync', () => {
     expect(tree.files.find((f) => f.path === 'gone.md')).not.toHaveProperty('conflicts');
   });
 
-  it('syncs with an online copy on its own clock, on none while saving data, and at once when data may be spent again (0389)', async () => {
+  it('syncs with a personal backup on its own clock, on none while saving data, and at once when data may be spent again (0389)', async () => {
     const dir = repo();
     const remote = mkdtempSync(join(tmpdir(), 'kuraa-remote-'));
     const work = mkdtempSync(join(tmpdir(), 'kuraa-work-'));
@@ -408,7 +409,8 @@ describe('Sync', () => {
     const has = (text: string) => readFileSync(join(dir, 'notes.md'), 'utf8').includes(text);
     const budget = new DeviceBudget();
     budget.setChoices({ saveBattery: 'system', saveData: 'always' });
-    running = await startHost({ dir, port: 0, budget, timings: { onlineSyncMs: 300 }, run: { engines: [], components: [syncGit] } });
+    giveWorkspaceId(dir);
+    running = await startHost({ dir, port: 0, budget, timings: { onlineSyncMs: 300 }, ...withBackups() });
     edit('It rained.', 'It rained all day.');
     // Saving data: nothing fetched on the clock.
     await new Promise((r) => setTimeout(r, 1500));

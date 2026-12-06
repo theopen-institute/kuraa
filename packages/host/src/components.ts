@@ -1,6 +1,5 @@
 // Run components: engines (languages), environments (places processes run),
 // tools (toolchains processes may use, downloaded on request: tools.ts),
-// syncs (places the workspace keeps a copy: the online copy, decision 0059) and
 // renderers (documents rendered with no environment: decision 0107) and
 // reference sources (libraries people cite from: decision 0177) and
 // devices (what people send documents to, by their own pairing: decision 0181) and
@@ -15,13 +14,12 @@ import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { acknowledgmentProblem, type Acknowledgment } from '@kuraa-writer/kernel';
-import { RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool, type VoiceSource } from '@kuraa-writer/run-kit';
+import { RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Tool, type VoiceSource } from '@kuraa-writer/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
   environments: Map<string, Environment>;
   tools: Map<string, Tool>;
-  syncs: Map<string, Sync>;
   renderers: Map<string, Renderer>;
   references: Map<string, ReferenceSource>;
   devices: Map<string, Device>;
@@ -57,11 +55,6 @@ function check(component: unknown, from: string): RunComponent {
     if (!t.installer || typeof t.installer.install !== 'function' || typeof t.path !== 'function' || !t.inside?.startsWith('/')) throw new Error(`${from}: the tool "${t.id}" needs an installer, path() and the folder it is seen at inside.`);
     if (t.parts && !/^\.kuraa\/[A-Za-z0-9._-]+\.json$/.test(t.parts.record)) throw new Error(`${from}: the tool "${t.id}" must record its parts in a .json file in .kuraa/.`);
   }
-  for (const s of p.syncs ?? []) {
-    // Its id names it in the API's paths.
-    if (typeof s?.id !== 'string' || !RUN_ID.test(s.id)) throw new Error(`${from}: a sync needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
-    if (typeof s.label !== 'string' || typeof s.open !== 'function') throw new Error(`${from}: the sync "${s.id}" needs a label and open().`);
-  }
   for (const r of p.renderers ?? []) {
     if (typeof r?.id !== 'string' || !RUN_ID.test(r.id)) throw new Error(`${from}: a renderer needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (!Array.isArray(r.extensions) || !Array.isArray(r.formats) || typeof r.render !== 'function' || typeof r.unavailable !== 'function') throw new Error(`${from}: the renderer "${r.id}" needs extensions, formats, unavailable() and render().`);
@@ -87,9 +80,8 @@ function check(component: unknown, from: string): RunComponent {
     if (typeof v.label !== 'string' || typeof v.version !== 'string' || typeof v.voices !== 'function' || typeof v.say !== 'function') throw new Error(`${from}: the voice source "${v.id}" needs a label, a version, voices() and say().`);
     if (v.credential !== undefined && !declares(v.credential)) throw new Error(`${from}: the voice source "${v.id}" declares a credential without a label and check().`);
   }
-  for (const s of p.syncs ?? []) {
-    if (s?.credential !== undefined && !declares(s.credential)) throw new Error(`${from}: the sync "${s.id}" declares a credential without a label and check().`);
-  }
+  // A personal backup is no run component's since 0422: the core copies, and a feature describes a kind (kuraa.backups).
+  if ('syncs' in p) throw new Error(`${from}: it brings syncs, which Kuraa no longer takes (0422): a feature describes a kind of personal backup by contributing to "kuraa.backups".`);
   if (p.acknowledges !== undefined && !Array.isArray(p.acknowledges)) throw new Error(`${from}: its acknowledges is a list.`);
   for (const a of p.acknowledges ?? []) {
     const why = acknowledgmentProblem(a);
@@ -120,7 +112,7 @@ async function importComponent(spec: string): Promise<unknown> {
 
 /** Components given as modules already loaded, or as a path or package name to load. */
 export async function loadRunComponents(components: (RunComponent | string)[] = []): Promise<RunComponents> {
-  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] };
+  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] };
   for (const entry of components) {
     const from = typeof entry === 'string' ? entry : (entry as Partial<RunComponent>)?.name ?? 'a run component';
     const component = check(typeof entry === 'string' ? await importComponent(entry) : entry, from);
@@ -135,10 +127,6 @@ export async function loadRunComponents(components: (RunComponent | string)[] = 
     for (const t of component.tools ?? []) {
       if (out.tools.has(t.id)) throw new Error(`Two run components define the tool "${t.id}" (the second is ${from}).`);
       out.tools.set(t.id, t);
-    }
-    for (const s of component.syncs ?? []) {
-      if (out.syncs.has(s.id)) throw new Error(`Two run components define the sync "${s.id}" (the second is ${from}).`);
-      out.syncs.set(s.id, s);
     }
     for (const r of component.renderers ?? []) {
       if (out.renderers.has(r.id)) throw new Error(`Two run components define the renderer "${r.id}" (the second is ${from}).`);

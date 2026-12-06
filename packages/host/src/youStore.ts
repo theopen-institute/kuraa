@@ -20,7 +20,7 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
-import { changeSealed, changeWorkspaces, changeYou, mergeYouFile, readSealed, readWorkspaces, readYou, YOU_FILE, type YouSettings } from './you.js';
+import { changeBackups, changeSealed, changeWorkspaces, changeYou, mergeYouFile, readBackups, readSealed, readWorkspaces, readYou, YOU_FILE, type BackupChange, type StoredBackup, type YouSettings } from './you.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -388,6 +388,28 @@ export class YouKeeper {
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], 'Change which workspaces your computers know of');
     });
+  }
+
+  /** Your personal backups (0422), every workspace's; null where this host does not keep your settings. */
+  async backups(): Promise<StoredBackup[] | null> {
+    if (!this.running) return null;
+    return readBackups(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+  }
+
+  /** Personal backups added, changed or removed (0422), committed at once; your other computers told as they take it. */
+  async changeBackups(change: readonly BackupChange[], message = 'Change your backups'): Promise<void> {
+    const r = this.running;
+    if (!r) throw new HttpError(404, NOT_KEPT);
+    const changed = await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const after = changeBackups(before, change, Date.now());
+      if (after === before) return false;
+      await writeAtomic(file, after);
+      await r.host.commitPaths([YOU_FILE], message);
+      return true;
+    });
+    if (changed) this.o.changed?.();
   }
 
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */

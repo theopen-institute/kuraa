@@ -254,9 +254,9 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
       const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
       execFileSync('git', ['init', '-q', '--bare', '-b', 'main', backup]);
-      const syncs = (await (await api(w, '/api/syncs')).json()) as { canManage: boolean; syncs: { id: string }[] };
-      expect(syncs).toMatchObject({ canManage: true, syncs: [{ id: 'online' }] });
-      expect((await api(w, '/api/syncs/online', { method: 'POST', body: JSON.stringify({ target: backup }) })).status).toBe(201);
+      const backups = (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] };
+      expect(backups).toMatchObject({ canManage: true, kinds: [{ key: 'sync-git.git' }] });
+      expect((await api(w, '/api/backups', { method: 'POST', body: JSON.stringify({ target: backup }) })).status).toBe(201);
       expect((await make(w, 'notes.md', '# Notes\n\nWritten on the phone.\n')).status).toBe(201);
       await until(() => git(ws!.path, 'log', '-1', '--format=%s'), (s) => s.startsWith('Create notes.md'), 15_000, 'the file committed');
       await until(() => { try { return git(backup, 'log', '-1', '--format=%s', 'main'); } catch { return ''; } }, (s) => s.startsWith('Create notes.md'), 30_000, 'the commit in the backup');

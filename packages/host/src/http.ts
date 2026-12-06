@@ -26,7 +26,6 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
-import { seatAddressRefused } from './syncGit.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -932,46 +931,43 @@ const personRoutes: Route[] = [
   }),
 ];
 
-// Syncs (the online copy, from a component: decision 0059): places this workspace keeps a copy on, and
-// syncs with. Everyone sees them (Sync syncs with them); adding and removing targets is for the one running
-// the host (manageOnline), whose git credentials they use, or a seat's person, with tokens they give it (0382).
-const mayManageOnline = (host: Host) => {
-  if (!host.options.manageOnline) throw new HttpError(403, 'The online copy is set up only on the computer running this host, while it is not open to the network');
+// Personal backups (0422; the online copy before it, 0059, 0115): the person's copies of this workspace, kept in their
+// settings and copied to by the core. Everyone sees how they stand (Sync syncs with them); adding and removing them is
+// for the host's own person (manageOnline): the one running it, with their git sign-in, or a seat's person, with tokens
+// they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backups`).
+const backupsOf = (host: Host) => {
+  if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your seat on a server');
+  return host.backups;
 };
-const syncOf = (host: Host, id: string) => {
-  const s = host.syncs.get(id);
-  if (!s) throw new HttpError(404, `No component for ${id} is loaded on this host`);
-  return s;
+const backupsInfo = async (host: Host) => {
+  const b = host.backups;
+  if (!b) return { canManage: false, kinds: [], backups: [] };
+  const kinds = (await b.kinds()).map(({ key, kind }) => ({ key, label: kind.label, description: kind.description ?? '', placeholder: kind.placeholder ?? '', help: kind.help ?? '', ...(kind.credential ? { credential: true } : {}) }));
+  // Added and removed only where your settings are kept: elsewhere (pnpm dev, a computer with no identity yet) shown.
+  return { canManage: b.kept(), kinds, backups: await b.list() };
 };
-const syncInfo = async (host: Host, id: string) => {
-  const { sync, session } = syncOf(host, id);
-  return { id, label: sync.label, description: sync.description ?? '', placeholder: sync.placeholder ?? '', help: sync.help ?? '', targets: await session.list() };
-};
-const syncRoutes: Route[] = [
-  route('GET', '/api/syncs', async ({ host, res }) => send(res, 200, { canManage: !!host.options.manageOnline, syncs: await Promise.all([...host.syncs.keys()].map((id) => syncInfo(host, id))) })),
-  route('POST', /^\/api\/syncs\/([a-z0-9][a-z0-9.-]*)$/, async ({ host, req, res, params }) => {
-    const { session } = syncOf(host, params[0]!);
-    mayManageOnline(host);
-    const { target } = await readChecked(req, body({ target: given('target') }));
-    // A seat's (0382): an https address on the internet alone, never a remote's name, a folder or the server's network.
-    const refused = host.options.seatBackups ? seatAddressRefused(target) : null;
-    if (refused) throw new HttpError(400, refused);
+const backupRoutes: Route[] = [
+  route('GET', '/api/backups', async ({ host, res }) => send(res, 200, await backupsInfo(host))),
+  route('POST', '/api/backups', async ({ host, req, res }) => {
+    const backups = backupsOf(host);
+    const { kind, target } = await readChecked(req, body({ target: given('target'), kind: z.string().optional() }));
+    const k = kind ?? (await backups.kinds())[0]?.key;
+    if (!k) throw new HttpError(409, 'No kind of personal backup is on for you here (Settings › Components › You)');
     try {
-      await session.add(target);
+      await backups.add(k, target);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
-    send(res, 201, await syncInfo(host, params[0]!));
+    send(res, 201, await backupsInfo(host));
   }),
-  route('DELETE', /^\/api\/syncs\/([a-z0-9][a-z0-9.-]*)\/([A-Za-z0-9._-]+)$/, async ({ host, res, params }) => {
-    const { session } = syncOf(host, params[0]!);
-    mayManageOnline(host);
+  route('DELETE', /^\/api\/backups\/([A-Za-z0-9._-]+)$/, async ({ host, res, params }) => {
+    const backups = backupsOf(host);
     try {
-      await session.remove(params[1]!);
+      await backups.remove(params[0]!);
     } catch (e) {
       throw new HttpError(404, (e as Error).message);
     }
-    send(res, 200, await syncInfo(host, params[0]!));
+    send(res, 200, await backupsInfo(host));
   }),
 ];
 
@@ -1341,7 +1337,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...backupRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string, routes: Route[] = ROUTES): { route: Route; params: string[] } | null {

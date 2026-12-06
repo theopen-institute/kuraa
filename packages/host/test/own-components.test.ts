@@ -45,7 +45,7 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
   });
 
   it('says Bare for what the phone’s host runs (0403: a phone loads only a host half that says so)', () => {
-    const onPhone = new Set([...standardFeatures.map((f) => `@kuraa-writer/${f.id}`), '@kuraa-writer/render-pandoc', '@kuraa-writer/sync-git']);
+    const onPhone = new Set([...standardFeatures.map((f) => `@kuraa-writer/${f.id}`), '@kuraa-writer/render-pandoc']);
     for (const name of onPhone) if (packageJson(name).kuraa) expect(packageJson(name).kuraa?.runtimes, name).toContain('bare');
   });
 });

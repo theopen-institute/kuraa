@@ -194,15 +194,15 @@ export function viewNewItems(items: (() => FeatureMenuItem[])[]): FeatureMenuIte
  */
 export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
   try {
-    const [peers, syncs] = await Promise.all([api.peers(), api.syncs().catch(() => null)]);
+    const [peers, backups] = await Promise.all([api.peers(), api.backups().catch(() => null)]);
     const devices = peers.enabled ? peers.devices.filter((d) => !d.related) : [];
-    const targets = syncs?.syncs.flatMap((s) => s.targets) ?? [];
+    const targets = backups?.backups ?? [];
     // How it syncs, as facts (0417 §6: `kuraa.sync-state`): what the warning reads.
-    const state = syncStateOf(peers, syncs?.syncs ?? []);
+    const state = syncStateOf(peers, targets);
     return {
       reachable: true,
       devices: devices.length ? { online: devices.filter((d) => d.online).length, total: devices.length, servers: devices.filter((d) => d.server).length } : null,
-      online: targets.length ? { pending: targets.reduce((n, t) => n + (t.pending ?? 0), 0), busy: targets.some((t) => t.busy), failed: syncs?.syncs.find((s) => s.targets.some((t) => t.error))?.id ?? null } : null,
+      online: targets.length ? { pending: targets.reduce((n, t) => n + (t.pending ?? 0), 0), busy: targets.some((t) => t.busy), failed: targets.find((t) => t.error)?.kind ?? null } : null,
       state,
       trouble: troubleOf(state),
     };

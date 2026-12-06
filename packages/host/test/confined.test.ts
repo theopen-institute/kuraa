@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import syncGit from '@kuraa-writer/sync-git';
+import { giveWorkspaceId, withBackups } from './backupStore.js';
 import { startHost } from '../src/index.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { NON_INTERACTIVE } from '../src/git.js';
@@ -102,19 +102,20 @@ describe('a seat’s backup, kept from its server’s own git set-up (0382)', ()
     const computers = temp('kuraa-seat-person-');
     process.env.KURAA_PERSON = join(computers, 'person.json');
     // As a seat's hub starts each workspace's host (hub.ts): no person managed, its backups its person's.
-    const h = await startHost({ dir, features: [], manageOnline: true, seatBackups: { credentials }, run: { engines: [], components: [syncGit] } });
+    giveWorkspaceId(dir);
+    const h = await startHost({ dir, ...withBackups(), seatBackups: { credentials } });
     try {
       const api = (path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') =>
         fetch(h.url + path, { method, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-      expect(((await (await api('/api/syncs')).json()) as { canManage: boolean }).canManage).toBe(true);
+      expect(((await (await api('/api/backups')).json()) as { canManage: boolean }).canManage).toBe(true);
       for (const target of [temp('kuraa-seat-folder-'), 'git@github.com:ada/notes.git', 'https://127.0.0.1/notes.git']) {
-        const r = await api('/api/syncs/online', { target });
+        const r = await api('/api/backups', { target });
         expect(r.status, target).toBe(400);
         expect(((await r.json()) as { error: string }).error).toContain('an https address on the internet');
       }
       // A site that never answers (.invalid): added, and synced with, in vain.
       const url = 'https://example.invalid/ada/notes.git';
-      expect((await api('/api/syncs/online', { target: url })).status).toBe(201);
+      expect((await api('/api/backups', { target: url })).status).toBe(201);
       const listed = (await (await api(`/api/credentials?url=${encodeURIComponent(url)}`)).json()) as { canConnect: boolean; credentials: { name: string; sharing: unknown }[]; forUrl: string[] };
       expect(listed.canConnect).toBe(true);
       expect(listed.forUrl).toEqual(['online/example.invalid']);

@@ -1006,18 +1006,6 @@ export const S = {
     confirmed: (names: string[]) => (names.length ? `confirmed by ${list(names)}` : 'not confirmed by anyone else yet'),
   },
 
-  // A sync's own words (its name, what it does, an example address, how to get one) come from its component.
-  online: {
-    syncing: 'syncing…',
-    behind: 'not up to date',
-    upToDate: (t: string) => `up to date ${t}`,
-    notYet: 'not yet',
-    address: (label: string) => `The address for the ${label.toLowerCase()}`,
-    add: 'Add',
-    none: 'None yet.',
-    setUpThere: 'Added and removed on the computer running this host, with its git sign-in.',
-  },
-
   /** Reference libraries (0177): your key for each, and what the workspace cites from. */
   references: {
     libraries: 'Searched when you type @',
@@ -1291,7 +1279,6 @@ export const S = {
       engines: 'Languages',
       environments: 'Environments',
       tools: 'Tools',
-      syncs: 'Syncs',
       references: 'Reference libraries',
       devices: 'Devices',
       voices: 'Voices',
@@ -1303,7 +1290,6 @@ export const S = {
       engines: 'The languages code in documents is written in.',
       environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
       tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
-      syncs: 'Places beyond your devices where a workspace keeps a copy of itself, and syncs with it.',
       references: 'Where you keep what you cite, reached with your own key. What you cite is copied into the workspace, so its documents render with or without the library.',
       devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
       voices: 'Services that read aloud, with your own key: what is read is sent to them, for each workspace only once you say yes there.',
@@ -1325,10 +1311,6 @@ export const S = {
     files: (ext: string) => `${ext} files`,
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
     syncSettings: 'Settings…',
-    syncFor: (workspace: string) => `For ${workspace}: each workspace has its own.`,
-    syncTargets: (urls: string[]) => `This workspace: ${urls.join(', ')}`,
-    syncNone: 'This workspace: not set up.',
-    syncNoWorkspace: 'Open a workspace to set up its copy.',
     toolsOff: 'Downloading tools is turned off in this host’s settings (Let documents install packages and download tools).',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,

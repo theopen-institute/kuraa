@@ -37,6 +37,7 @@ import { devicesClient } from '@kuraa-writer/devices/client';
 import { themeEditorClient } from '@kuraa-writer/theme-editor/client';
 import { readAloudClient } from '@kuraa-writer/read-aloud/client';
 import { coverPage } from '@kuraa-writer/cover/client';
+import { syncGitPage } from '@kuraa-writer/sync-git/client';
 
 export const standardFeatureClients: Record<string, Page> = {
   sidebar: sidebarClient,
@@ -75,4 +76,5 @@ export const standardFeatureClients: Record<string, Page> = {
   'theme-editor': themeEditorClient,
   'read-aloud': readAloudClient,
   cover: coverPage,
+  'sync-git': syncGitPage,
 };

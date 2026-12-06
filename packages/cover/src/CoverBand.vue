@@ -164,7 +164,7 @@ function remove() {
 <template>
   <div
     v-if="fields.source"
-    :class="['cover-band', { repositioning }]"
+    :class="['cover-band', { 'cover-repositioning': repositioning }]"
     data-testid="cover-band"
     :tabindex="repositioning ? 0 : undefined"
     @keydown="key"
@@ -202,19 +202,3 @@ function remove() {
     </p>
   </div>
 </template>
-
-<style>
-.cover-band { position: relative; height: clamp(140px, 30vh, 280px); background: var(--panel, var(--surface)); overflow: hidden; outline: none; }
-.cover-image { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
-.repositioning .cover-image { cursor: grab; touch-action: none; }
-.repositioning .cover-image:active { cursor: grabbing; }
-.cover-problem { margin: 0; height: 100%; display: grid; place-items: center; padding: 0 var(--sp-24, 24px); text-align: center; color: var(--muted); font: var(--fs-13, 13px)/1.4 var(--font); }
-.cover-hint { position: absolute; inset: 50% 0 auto; transform: translateY(-50%); margin: 0 auto; width: max-content; padding: var(--sp-4, 4px) var(--sp-10, 10px); border-radius: var(--r-6, 6px); background: rgb(0 0 0 / 0.55); color: #fff; font: var(--fs-13, 13px)/1.4 var(--font); pointer-events: none; }
-.cover-actions { position: absolute; right: var(--sp-12, 12px); top: var(--sp-12, 12px); display: flex; gap: var(--sp-1); border-radius: var(--r-6, 6px); overflow: hidden; opacity: 0; transition: opacity 0.12s; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-.cover-band:hover .cover-actions, .cover-band:focus-within .cover-actions, .repositioning .cover-actions { opacity: 1; }
-@media (hover: none) { .cover-actions { opacity: 0.85; } }
-.cover-actions button { border: 0; border-radius: 0; background: var(--surface); color: var(--text); padding: var(--sp-4, 4px) var(--sp-10, 10px); font: var(--fs-12, 12px)/1.4 var(--font); }
-.cover-actions button:hover, .cover-actions button:focus-visible { background: var(--selected); }
-.cover-credit { position: absolute; right: var(--sp-12, 12px); bottom: var(--sp-8, 8px); margin: 0; padding: 1px var(--sp-6, 6px); border-radius: var(--r-4, 4px); background: rgb(0 0 0 / 0.45); color: #fff; font: var(--fs-11, 11px)/1.4 var(--font); }
-.cover-credit a { color: inherit; }
-</style>

@@ -200,7 +200,7 @@ onMounted(() => fileInput.value?.focus());
         <div class="cover-picker-row cover-picker-foot">
           <button v-if="photos.length && page < pages" type="button" :disabled="!!busy" @click="search(true)">{{ S.picker.more }}</button>
           <a class="muted" :href="UNSPLASH_PAGE" target="_blank" rel="noopener noreferrer">{{ S.credit.unsplash }}</a>
-          <button type="button" class="link cover-picker-forget" @click="enterKey">{{ S.picker.keyYours }}</button>
+          <button type="button" class="cover-picker-forget" @click="enterKey">{{ S.picker.keyYours }}</button>
         </div>
       </template>
     </div>
@@ -212,30 +212,3 @@ onMounted(() => fileInput.value?.focus());
     </div>
   </div>
 </template>
-
-<style>
-.cover-picker { width: min(600px, 94vw); max-height: min(640px, 88vh); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; gap: var(--sp-12, 12px); padding: var(--sp-20, 20px) var(--sp-22, 22px); box-sizing: border-box; font-size: var(--fs-14, 14px); }
-.cover-picker-head { display: flex; align-items: center; gap: var(--sp-12, 12px); }
-.cover-picker-head h2 { margin: 0; font-size: var(--fs-17, 17px); }
-.cover-picker-tabs { display: flex; gap: var(--sp-2, 2px); }
-.cover-picker-tabs button { border: 0; background: none; padding: var(--sp-3, 3px) var(--sp-8, 8px); border-radius: var(--r-5, 5px); color: var(--muted); }
-.cover-picker-tabs button[aria-selected='true'] { color: var(--text); background: var(--selected); }
-.cover-picker-body { display: grid; gap: var(--sp-10, 10px); align-content: start; min-height: 0; overflow: auto; }
-.cover-picker-body p { margin: 0; }
-.cover-picker-file input { display: block; margin-top: var(--sp-6, 6px); }
-.cover-picker-search { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6, 6px); padding: var(--sp-6, 6px) var(--sp-8, 8px); min-width: 0; }
-.cover-picker-key { display: grid; gap: var(--sp-10, 10px); }
-.cover-picker-row { display: flex; gap: var(--sp-8, 8px); align-items: center; }
-.cover-picker-row .cover-picker-search { flex: 1; }
-.cover-picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--sp-8, 8px); }
-.cover-picker-grid li { display: grid; gap: var(--sp-2, 2px); min-width: 0; }
-.cover-picker-grid button { display: grid; padding: 0; border: 1px solid var(--border); border-radius: var(--r-6, 6px); overflow: hidden; background: var(--bg); aspect-ratio: 3 / 2; position: relative; }
-.cover-picker-grid button:hover, .cover-picker-grid button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.cover-picker-grid img { width: 100%; height: 100%; object-fit: cover; grid-area: 1 / 1; }
-.cover-picker-name { grid-area: 1 / 1; align-self: end; padding: 1px var(--sp-4, 4px); background: color-mix(in srgb, var(--surface) 85%, transparent); font-size: var(--fs-11, 11px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cover-picker-by { font-size: var(--fs-11, 11px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cover-picker-foot { justify-content: space-between; font-size: var(--fs-12, 12px); }
-.cover-picker-forget { margin-left: auto; }
-.cover-picker-problem { margin: 0; color: var(--warn); }
-.cover-picker-actions { display: flex; justify-content: flex-end; }
-</style>

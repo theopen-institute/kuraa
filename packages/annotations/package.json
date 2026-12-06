@@ -16,7 +16,7 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.page": "5.0"
+      "kuraa.page": "6.0"
     },
     "uses": {
       "editor.plugins": "1.0",

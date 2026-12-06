@@ -1,7 +1,8 @@
 # 0434 · feature-kit split by part; a point's majors side by side, and old majors served
 
 **Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the
-end); the point splits proposed in §5 and §6 are merges of their own.** The owner decided on 6
+end); the point splits proposed in §5 and §6 are merges of their own, `kuraa.drag` the first built ("§5 split:
+`kuraa.drag`, as built").** The owner decided on 6
 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language and
 platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that once
 the kits are published an old major keeps working through a translation. This record says how. It changes:
@@ -404,3 +405,52 @@ Built on `worktree-434-step2`, as §2, §4 and §7 say, with these particulars:
   machinery from the lint and component-test; whichever merges second resolves. A merge that changes a kit's
   declarations runs `pnpm compat --write`, and a conflict in `compat/declarations/` is resolved by running it again.
 
+
+## §5 split: `kuraa.drag`, as built
+
+Built on `worktree-split-drag`, the first of §5's splits in the owner's order (`kuraa.drag`, `shell.providers`, the rest
+of `kuraa.page`, `kuraa.host`), with these particulars:
+
+- **The point.** `kuraa.drag` 1.0 in page-kit's `POINTS`: `PageContext.drag` and the types it exposes (`PageDrag`,
+  `DragItem`, `DragTarget`, `Dragged`, `DragProgress`, `DropPlace`, `DragHitbox`, `DragEdge`, `TreeInstruction`,
+  `TreeItemMode`), each tagged `@since kuraa.drag 1.0`, its .0 members too, so that `check` sees their use.
+- **File drags stay with `files`** (`kuraa.page` now, `kuraa.page.files` once the next split makes it), as §5's table
+  has them: `files.dragFile`, `files.dropTarget`, `FileDrag`, `FileDropTarget`, `FILE_DRAG`, and what was dropped from
+  the computer (`DroppedItem`, `droppedItems`, `droppedFiles`). They are the core's own shapes (a path, ⌥, where the
+  pointer is), made with the page's drags but showing none of Pragmatic's, so a break in Pragmatic's does not reach
+  them; and a component that drags files to the panes alone (the sidebar's header, the links' and the editor's ⌥-drops)
+  then needs no `kuraa.drag`. On the page they are made with the part's drags whatever its manifest names.
+- **The gate, on the page** (`packages/client/src/features.ts`, `gatedDrag`): each of `ctx.drag`'s members refuses,
+  saying so, where the part's manifest does not name `kuraa.drag`. Asked as each is used, not as the context is made
+  (a context is made for every part), and passed where the host has not said the manifest yet: files' tree is a
+  navigation part, which draws (its rows made items and targets) before the host has said how features stand, as its
+  own services are given then. The host gives nothing of drags, so it gates nothing. component-fakes'
+  `fakePageContext` gives `ctx.drag` to any part, as it gates nothing by points but services and `may`.
+- **The manifests.** corkboard, files, sets and theme-editor require `kuraa.drag` 1.0 (theme-editor beside the drag
+  seals: its fonts are dropped through `ctx.drag`); found by a search for `ctx.drag` and the drag types. Every one of
+  Kuraa's own manifests, the template's and the tests' fixtures name `kuraa.page` 6.0; the frozen components keep 5.0,
+  as they were built.
+- **`kuraa.page` 6.0, 5.0 served.** page-kit's `SERVED` is `{ 'kuraa.page': ['5.0'] }`, and its first translation is
+  `src/translate/kuraa-page-5.ts`. 6's context has the same shape as 5's (`PageContext5` is an alias of `PageContext`,
+  tagged `@since kuraa.page 5.0`): what changed is who is given `drag`, not what it is. So the step's `given` is the same
+  object, and the step says which points 6 left 5's members to: **`names`**, a field this split adds to a step
+  (`PointTranslation.names`, `{ 'kuraa.drag': '1.0' }`). A `given` function could not do it alone: it maps the newest
+  context, whose `drag` refuses a part that names no `kuraa.drag`. feature-kit's **`namedAs`** gives what a manifest
+  names as the newest reads it, the points its older majors' steps name added; the page asks it wherever it asks
+  whether a manifest names a point (`namesPoint`), and `check` reads it (`versionProblems`), so a component built
+  against `kuraa.page` 5 that uses `ctx.drag` is given it and is told only to build against the newest.
+  `servedProblems` says where a step names a point no kit offers.
+- **How the next split extends it.** `kuraa.page` 6.0 has not been in a release (the last, v0.24.0, carries 5.0 in
+  `compat/declarations/`), so the rest of `kuraa.page`'s split amends 6.0 and this step rather than making 7.0: it adds
+  its points (`kuraa.page.files`, `kuraa.page.window`) to the step's `MOVED`, tags their members, gates them on the page
+  as `drag` is gated, and changes `given` only where 6's shape stops being 5's (a member renamed or reshaped, not just
+  moved). A part naming 5 is then given all of them; one naming 6 names each it uses.
+- **`definePage`** was tagged `@since kuraa.page 5.0`; it is now `@since kuraa.page 6.0`. With 5.0 served, a 5.0 tag
+  makes it a member of 5's declarations alone (§2), and `check` would tell every component naming 6.0 that it uses a
+  member of 5.
+- **The kit's version** is the release's: `kit-versions.mjs` takes page-kit to its next major (2.0.0) for `kuraa.page`'s,
+  so the frozen `page-kit-1` is the component built against `kuraa.page` 5. No frozen component is built for 6.0 here:
+  6.0 is amended by the next split before a release carries it; one is built once it has (§7: one for each major).
+- **`pnpm compat`**: the declarations written again (page-kit's tags and `PageContext5`, feature-kit's `names` and
+  `namedAs`, `kits.json`'s `kuraa.page` 6.0, `kuraa.drag` 1.0 and `SERVED`); page-kit's `POINTS` changing is told, not
+  refused, as page-kit is not yet published.

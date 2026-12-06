@@ -13,7 +13,7 @@
       "features": ["onetext"]
     },
     "requires": {
-      "kuraa.page": "5.0",
+      "kuraa.page": "6.0",
       "shell.tabs": "1.0"
     },
     "uses": {

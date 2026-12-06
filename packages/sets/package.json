@@ -16,7 +16,8 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.page": "5.0",
+      "kuraa.drag": "1.0",
+      "kuraa.page": "6.0",
       "shell.menus": "1.0",
       "shell.tabs": "1.0"
     },

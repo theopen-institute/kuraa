@@ -32,7 +32,7 @@ describe('the Hello component', () => {
 
   it('gives the page its half', async () => {
     const { clients } = await host.json<{ clients: { id: string; url: string }[] }>('/api/component-clients');
-    expect(clients).toEqual([{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'shell.menus': '1.0' } }]);
+    expect(clients).toEqual([{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.host': '5.0', 'kuraa.page': '6.0', 'shell.menus': '1.0' } }]);
     const module = await fetch(host.url + clients[0]!.url);
     expect(module.status).toBe(200);
     expect(await module.text()).toContain('from "@kuraa-writer/page-kit"');

@@ -131,7 +131,10 @@ describe('the committed declarations', () => {
   it('say each kit’s points as its table has them', () => {
     const kits = JSON.parse(readFileSync(join(ROOT, DECLARATIONS, 'kits.json'), 'utf8')) as KitsRecord;
     expect(Object.keys(kits)).toEqual(['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit']);
-    expect(kits['page-kit']!.points['kuraa.page']).toMatch(/^5\.\d+$/);
+    expect(kits['page-kit']!.points['kuraa.page']).toMatch(/^6\.\d+$/);
+    // kuraa.page 5, before `ctx.drag` left it for kuraa.drag (0434 §5), served still.
+    expect(kits['page-kit']!.served['kuraa.page']).toEqual(['5.0']);
+    expect(kits['page-kit']!.points['kuraa.drag']).toBe('1.0');
     expect(kits['feature-kit']!.points).toEqual({});
   });
 });

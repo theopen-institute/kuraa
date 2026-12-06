@@ -15,7 +15,7 @@
       ]
     },
     "requires": {
-      "kuraa.page": "5.0",
+      "kuraa.page": "6.0",
       "kuraa.prosemirror": "1.0",
       "shell.settings": "1.0",
       "shell.tabs": "1.0"

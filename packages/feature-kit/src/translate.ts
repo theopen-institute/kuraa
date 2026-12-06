@@ -9,6 +9,7 @@
 //
 //   what the host gives (a context, a service)   newest → … → the major asked: each step's `given`
 //   what a component gives (a contribution)       the major it was written for → … → newest: each step's `contributed`
+//   what a manifest names (a point split)         the major it names → … → newest: each step's `names`, as if named too
 import type { Contribution } from './extensions.js';
 import { serves, versionParts, type PointVersion } from './points.js';
 
@@ -27,6 +28,12 @@ export interface PointTranslation<New = unknown, Old = unknown> {
   readonly from: number;
   readonly given?: (newer: New) => Old;
   readonly contributed?: (older: Old) => New;
+  /**
+   * Where the next major left members to points of their own (a point split, 0434 §5: `kuraa.page` 6 without `ctx.drag`,
+   * now `kuraa.drag`'s): those points, each at its version, which a component naming the older major is taken to name
+   * as well, so that the host and the page give it those members as before (namedAs).
+   */
+  readonly names?: { readonly [point: string]: PointVersion };
 }
 
 /** Any step, whatever its types: what a kit's list (`TRANSLATIONS`) holds. */
@@ -35,13 +42,14 @@ export type AnyTranslation = {
   readonly from: number;
   readonly given?: (newer: never) => unknown;
   readonly contributed?: (older: never) => unknown;
+  readonly names?: { readonly [point: string]: PointVersion };
 };
 
 /**
  * A step of a point's translation, its types checked against its two majors' declarations:
  * `translation<Tab2, Tab>('shell.tabs', 1, { given: (t) => ({ … }), contributed: (old) => ({ …old, frame: 'plain' }) })`.
  */
-export function translation<New, Old>(point: string, from: number, o: { given?: (newer: New) => Old; contributed?: (older: Old) => New }): PointTranslation<New, Old> {
+export function translation<New, Old>(point: string, from: number, o: { given?: (newer: New) => Old; contributed?: (older: Old) => New; names?: { readonly [point: string]: PointVersion } }): PointTranslation<New, Old> {
   if (!Number.isInteger(from) || from < 1) throw new Error(`A translation of ${point} goes from a major, a whole number from 1 (not ${from}).`);
   if (!o.given && !o.contributed) throw new Error(`The translation of ${point} ${from} → ${from + 1} says neither what is given (given) nor what is contributed (contributed).`);
   return Object.freeze({ point, from, ...o });
@@ -103,6 +111,28 @@ export function givenAs<T = unknown>(ps: PointsServed, point: string, asked: str
   if (major >= newest) return value as T;
   const steps = stepsOf(ps.translations, point, major, newest, 'given').reverse();
   return steps.reduce<unknown>((v, fn) => fn(v as never), value) as T;
+}
+
+/**
+ * The points a manifest names as the newest reads them (0434 §5, a point split): those it names, and, for each point it
+ * names in an older major, the points each step from that major up to the newest says its members left for (`names`),
+ * at the versions the steps say, where it does not name them itself. What the host and the page gate a member by, so
+ * that a component built against the older major is given what it was given then.
+ */
+export function namedAs(ps: PointsServed, named: { readonly [point: string]: string }): { [point: string]: string } {
+  const out: { [point: string]: string } = { ...named };
+  for (const [point, asked] of Object.entries(named)) {
+    const offered = ps.offered[point];
+    const major = majorOf(asked);
+    if (offered === undefined || major === null) continue;
+    for (let m = major; m < versionParts(offered).major; m++) {
+      for (const t of ps.translations) {
+        if (t.point !== point || t.from !== m || !t.names) continue;
+        for (const [p, v] of Object.entries(t.names)) if (!(p in out)) out[p] = v;
+      }
+    }
+  }
+  return out;
 }
 
 /** A value in a point's older major, wrapped into the newest's contract through each step's `contributed`. */
@@ -173,6 +203,8 @@ export function servedProblems(ps: PointsServed): string[] {
     if (offered === undefined) problems.push(`a translation of ${t.point} (from ${t.from}) is of no point a kit offers`);
     else if (t.from >= versionParts(offered).major) problems.push(`a translation of ${t.point} goes from ${t.from}, which is not older than its newest, ${offered}`);
     else if (!Object.entries(ps.served).some(([p, vs]) => p === t.point && vs.some((v) => (majorOf(v) ?? Infinity) <= t.from))) problems.push(`a translation of ${t.point} goes from ${t.from}, which no major served (SERVED) needs`);
+    // The points a split left members to: each one a kit offers.
+    for (const p of Object.keys(t.names ?? {})) if (!(p in ps.offered)) problems.push(`a translation of ${t.point} (from ${t.from}) names ${p}, which no kit offers (POINTS)`);
   }
   return [...new Set(problems)];
 }

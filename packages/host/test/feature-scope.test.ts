@@ -35,7 +35,7 @@ const pageOnly = (id: string, o: { scope?: string; onByDefault?: boolean; requir
   label: id,
   page: './page.js',
   brings: { features: [id] },
-  requires: { 'kuraa.page': '5.0', ...o.requires },
+  requires: { 'kuraa.page': '6.0', ...o.requires },
   ...(o.provides ? { provides: o.provides } : {}),
   ...(o.scope ? { scope: o.scope } : {}),
   ...(o.onByDefault !== undefined ? { onByDefault: o.onByDefault } : {}),

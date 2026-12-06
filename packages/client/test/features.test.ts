@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
-import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
 
@@ -117,6 +117,25 @@ describe('features in the client', () => {
     expect(made).toEqual(['library']);
     // Another's still only where its manifest names it.
     expect(() => theirs!.ctx.service('library.references')).toThrow(/other uses the service library\.references without its manifest saying so/);
+  });
+
+  it('are given drags only where their manifests name kuraa.drag, or kuraa.page 5, which gave them (0434 §5)', () => {
+    const all = [
+      named('rows', true, { requires: { 'kuraa.page': '6.0', 'kuraa.drag': '1.0' } }),
+      named('old', true, { requires: { 'kuraa.page': '5.0' } }),
+      named('plain', true, { requires: { 'kuraa.page': '6.0' } }),
+    ];
+    const list = activeFeatures({ rows: page('rows'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], [], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
+    const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
+    expect(list.map((f) => f.feature.id)).toEqual(['rows', 'old', 'plain', 'unsaid']);
+    // Refused, saying so, as each is used: the rest of its context is as it was.
+    expect(() => ctx('plain').drag.onDrag(() => undefined)).toThrow('The feature plain drags without its manifest saying so ("requires": { "kuraa.drag": "1.0" }).');
+    expect(() => ctx('plain').drag.item({} as HTMLElement, { data: 1 })).toThrow(/plain drags without its manifest saying so/);
+    // Named, or named by kuraa.page 5's step (its translation's `names`), or a manifest the host has not said yet: given.
+    expect(namesPoint(all[0]!.points, 'kuraa.drag')).toBe(true);
+    expect(namesPoint(all[1]!.points, 'kuraa.drag')).toBe(true);
+    expect(namesPoint(all[2]!.points, 'kuraa.drag')).toBe(false);
+    for (const id of ['rows', 'old', 'unsaid']) expect(() => ctx(id).drag.onDrag(() => undefined), id).not.toThrow();
   });
 
   it('hear what their host parts tell them, each its own', () => {

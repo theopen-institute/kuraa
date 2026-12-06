@@ -17,7 +17,7 @@ async function load() {
   canConnect.value = !!r?.canConnect;
   onServer.value = !!r?.onServer;
   // Not here (the host keeps no person's credentials): nothing shown.
-  view.value = r?.credentials.find((c) => c.kind === 'syncs' && c.component === props.component && !!r.forUrl?.includes(c.name)) ?? null;
+  view.value = r?.credentials.find((c) => c.kind === 'backups' && c.component === props.component && !!r.forUrl?.includes(c.name)) ?? null;
 }
 onMounted(() => {
   void load();

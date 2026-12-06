@@ -10,9 +10,6 @@
 //                on this computer, or on a remote server)
 //   Tool         a toolchain those processes may use, downloaded on request and
 //                kept once per computer (tool-tinytex: TeX, for PDFs with LaTeX)
-//   Sync         a place the workspace keeps a copy and syncs with, beyond its
-//                own devices (sync-git: the online copy). Not about running
-//                code, but loaded the same way, so it lives in this contract.
 //   ReferenceSource  a place outside the workspace a person keeps what they
 //                cite, reached with their own credential (references-zotero:
 //                Zotero, by an API key; decision 0177). Loaded the same way.
@@ -38,7 +35,6 @@
 // (`@kuraa-writer/run-kit/devices` and so on: 0326); this entry gives them all.
 export * from './base.js';
 export * from './code.js';
-export * from './syncs.js';
 export * from './references.js';
 export * from './devices.js';
 export * from './voices.js';

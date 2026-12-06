@@ -30,7 +30,7 @@ const AREAS = {
   server: ['hub', 'signin', 'preferences'],
   kernel: ['app', 'collab'],
   session: ['run', 'render'],
-  'sync-git': ['collab', 'devices', 'conflicts', 'versions'],
+  'sync-git': ['backup', 'collab', 'devices', 'conflicts', 'versions'],
   files: ['newfile', 'navigation'],
   'format-pandoc': ['cues', 'notes', 'tables', 'source', 'click', 'find'],
   'format-text': ['text', 'source'],

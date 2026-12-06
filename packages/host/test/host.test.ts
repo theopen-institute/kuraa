@@ -13,17 +13,17 @@ import { textSchema } from '@kuraa-writer/format-text';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { hashText } from '@kuraa-writer/kernel';
 import { gitIdentity, inspectFolder, startHost, type RunningHost } from '../src/index.js';
-import syncGit from '@kuraa-writer/sync-git';
 import { libgit } from '@kuraa-writer/git-native';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { syncGitOf } from '../src/syncGit.js';
+import { backupName, type BackupStanding } from '../src/backups.js';
+import { readBackups, shownUrl } from '../src/you.js';
+import { giveWorkspaceId, memoryBackups, withBackups } from './backupStore.js';
 import { ProgramRepository } from './programRepository.js';
 import { NON_INTERACTIVE } from '../src/git.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
-/** The online copy is a component (decision 0059): hosts here have it, as every program that starts one gives it. */
-const ONLINE = { engines: [], components: [syncGit] };
 
 const NOTES = `---
 title: Field notes
@@ -106,7 +106,7 @@ describe('host', () => {
 
   beforeEach(async () => {
     dir = makeRepo();
-    running = await startHost({ dir, timings: FAST, run: ONLINE });
+    running = await startHost({ dir, timings: FAST });
   });
 
   afterEach(async () => {
@@ -194,7 +194,7 @@ describe('host', () => {
     a.destroy();
     clients.splice(0);
     await running.close();
-    running = await startHost({ dir, timings: FAST, token: running.token, run: ONLINE });
+    running = await startHost({ dir, timings: FAST, token: running.token });
     const after = await roomFor('notes.md');
     expect(after.generation).not.toBe(generation);
     const b = await connect('notes.md', BOB);
@@ -205,7 +205,7 @@ describe('host', () => {
 
   it('keeps a room no one is in open in its session a while, then starts a new session from the file as it is (0077)', async () => {
     await running.close();
-    running = await startHost({ dir, timings: { ...FAST, dropMs: 60_000 }, token: running.token, run: ONLINE });
+    running = await startHost({ dir, timings: { ...FAST, dropMs: 60_000 }, token: running.token });
     const a = await connect('notes.md');
     a.write(insertAt(a.read(), 'Light rain', 'Heavy then '));
     await until(() => file().includes('Heavy then') && git(dir, 'status', '--porcelain') === '', 15_000, 'committed');
@@ -226,7 +226,7 @@ describe('host', () => {
     // Dropped (here, at once): the session is over, and the next starts afresh from the file, changed meanwhile.
     await running.close();
     writeFileSync(join(dir, 'notes.md'), file().replace('Light rain', 'Light rain, again'));
-    running = await startHost({ dir, timings: { ...FAST, dropMs: 300 }, token: running.token, run: ONLINE });
+    running = await startHost({ dir, timings: { ...FAST, dropMs: 300 }, token: running.token });
     const c = await connect('notes.md', BOB);
     const second = (await roomFor('notes.md')).room;
     expect(second).not.toBe(room);
@@ -399,23 +399,6 @@ describe('host', () => {
       const bad = running.url.replace('://', '://kuraa:nope@') + '/git';
       await expect(gitAsync(tmpdir(), 'ls-remote', bad)).rejects.toThrow();
 
-      // The host can also sync with an online copy: here, the clone as a bare mirror, an existing remote named as one.
-      const syncRemote = mkdtempSync(join(tmpdir(), 'kuraa-remote-'));
-      execFileSync('git', ['clone', '-q', '--bare', dir, syncRemote]);
-      git(dir, 'remote', 'add', 'origin', syncRemote);
-      git(dir, 'config', '--add', 'kuraa.online', 'origin');
-      const work = mkdtempSync(join(tmpdir(), 'kuraa-work-'));
-      execFileSync('git', ['clone', '-q', syncRemote, work]);
-      git(work, 'config', 'user.name', 'Elsewhere');
-      git(work, 'config', 'user.email', 'up@example.org');
-      writeFileSync(join(work, 'notes.md'), readFileSync(join(work, 'notes.md'), 'utf8').replace('The tide', 'From the remote: the tide'));
-      git(work, 'commit', '-q', '-am', 'Edit elsewhere');
-      git(work, 'push', '-q');
-      const sync = await (await api('/api/sync', { method: 'POST' })).json();
-      expect(sync.ok).toBe(true);
-      await until(() => a.read().textContent.includes('From the remote: the tide'), 15_000, 'merged change in room');
-      rmSync(syncRemote, { recursive: true, force: true });
-      rmSync(work, { recursive: true, force: true });
     } finally {
       rmSync(clone, { recursive: true, force: true });
     }
@@ -627,20 +610,21 @@ describe('this computer’s person’s key, through the host', () => {
   });
 });
 
-describe('the online copy: a git server each save is pushed to, and work is fetched and merged from', () => {
+describe('personal backups: a git server each save is pushed to, and work is fetched and merged from (0422)', () => {
   it('says how many saves it lacks, and gets the last ones as the host stops', async () => {
     const bare = mkdtempSync(join(tmpdir(), 'kuraa-online-'));
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-copied-'));
     // Pushes wait a minute after a save: none goes before the host stops, unless stopping sends it.
-    const own = await startHost({ dir, init: true, manageOnline: true, run: ONLINE, timings: { flushMs: 100, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000, onlineMs: 60_000 } });
+    const own = await startHost({ dir, init: true, ...withBackups(), timings: { flushMs: 100, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000, onlineMs: 60_000 } });
     let closed = false;
     try {
+      giveWorkspaceId(dir);
       const call = (path: string, init: RequestInit = {}) => fetch(own.url + path, { ...init, headers: { authorization: `Bearer ${own.token}`, 'content-type': 'application/json' } });
-      const list = async () => ((await (await call('/api/syncs')).json()) as { syncs: { id: string; targets: { lastSync: string | null; pending: number | null }[] }[] }).syncs.find((s) => s.id === 'online')!.targets;
+      const list = async () => ((await (await call('/api/backups')).json()) as { backups: BackupStanding[] }).backups;
       const branch = execFileSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).trim();
       const there = () => execFileSync('git', ['log', '--format=%s', branch], { cwd: bare, encoding: 'utf8' }).trim();
-      expect((await call('/api/syncs/online', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(201);
+      expect((await call('/api/backups', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(201);
       await until(async () => (await list())[0]?.lastSync !== null, 10_000, 'the first push');
       expect((await list())[0]!.pending).toBe(0);
       expect((await call('/api/files', { method: 'POST', body: JSON.stringify({ path: 'notes.md', content: '# Notes\n' }) })).status).toBe(201);
@@ -654,7 +638,7 @@ describe('the online copy: a git server each save is pushed to, and work is fetc
       c.destroy();
       // Said once committed here, before the push (0131): what the desktop app's Quit Now waits for.
       let atSaved: string | null = null;
-      // Each step said as it begins (0412): the closing page's list. Syncing, with an online copy, once saved.
+      // Each step said as it begins (0412): the closing page's list. Syncing, with a backup, once saved.
       const steps: string[] = [];
       await own.close({
         saved: () => {
@@ -676,17 +660,21 @@ describe('the online copy: a git server each save is pushed to, and work is fetc
     const bare = mkdtempSync(join(tmpdir(), 'kuraa-online-'));
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-copied-'));
-    const own = await startHost({ dir, init: true, manageOnline: true, run: ONLINE, timings: { flushMs: 100, idleCommitMs: 300, maxCommitMs: 3000, dropMs: 300, onlineMs: 200 } });
-    const shared = await startHost({ dir: mkdtempSync(join(tmpdir(), 'kuraa-shared-')), init: true, run: ONLINE });
+    const yours = memoryBackups();
+    const own = await startHost({ dir, init: true, ...withBackups(yours), timings: { flushMs: 100, idleCommitMs: 300, maxCommitMs: 3000, dropMs: 300, onlineMs: 200 } });
+    const shared = await startHost({ dir: mkdtempSync(join(tmpdir(), 'kuraa-shared-')), init: true });
     try {
+      const id = giveWorkspaceId(dir);
       const call = (h: RunningHost, path: string, init: RequestInit = {}) => fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
-      const list = async () => ((await (await call(own, '/api/syncs')).json()) as { syncs: { id: string; targets: { name: string; url: string; lastSync: string | null; error: string | null }[] }[] }).syncs.find((s) => s.id === 'online')!.targets;
+      const list = async () => ((await (await call(own, '/api/backups')).json()) as { backups: BackupStanding[] }).backups;
       const branch = execFileSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).trim();
       const there = () => execFileSync('git', ['log', '--format=%s', branch], { cwd: bare, encoding: 'utf8' }).trim();
       const here = () => execFileSync('git', ['log', '--format=%s'], { cwd: dir, encoding: 'utf8' });
 
-      // Added by its address: synced with at once.
-      expect((await call(own, '/api/syncs/online', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(201);
+      // Added by its address: kept in the person's settings for this workspace, of the one kind there is, and synced with at once.
+      expect((await call(own, '/api/backups', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(201);
+      expect(readBackups(yours.text())).toEqual([{ workspace: id, name: expect.stringMatching(/^online-/), kind: 'sync-git.git', url: bare }]);
+      expect(() => execFileSync('git', ['config', '--get-all', 'kuraa.online'], { cwd: dir, stdio: 'pipe' })).toThrow();
       await until(async () => (await list())[0]?.lastSync !== null, 10_000, 'the first push');
       expect(there()).toBe('Initialise workspace');
       // Each save follows, a moment later.
@@ -718,14 +706,15 @@ describe('the online copy: a git server each save is pushed to, and work is fetc
       expect(sync.message).toMatch(/^Synced with online-/);
       expect(existsSync(join(dir, 'bo2.md'))).toBe(true);
 
-      // A shared host: everyone sees the online copy (Sync uses it); adding and removing are its operator's.
-      expect((await call(shared, '/api/syncs')).status).toBe(200);
-      expect((await call(shared, '/api/syncs/online', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(403);
+      // A host that keeps no person's backups (a shared one): none to see, and none to add.
+      expect(await (await call(shared, '/api/backups')).json()).toEqual({ canManage: false, kinds: [], backups: [] });
+      expect((await call(shared, '/api/backups', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(403);
 
-      // Removed: the remote made for it goes; the repository there stays as it is.
+      // Removed: from the settings, and the remote made for it goes; the repository there stays as it is.
       const { name } = (await list())[0]!;
-      expect((await call(own, `/api/syncs/online/${name}`, { method: 'DELETE' })).status).toBe(200);
+      expect((await call(own, `/api/backups/${name}`, { method: 'DELETE' })).status).toBe(200);
       expect(await list()).toEqual([]);
+      expect(readBackups(yours.text())).toEqual([]);
       expect(execFileSync('git', ['remote'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('');
       expect(there()).toContain('From another device');
     } finally {
@@ -734,11 +723,91 @@ describe('the online copy: a git server each save is pushed to, and work is fetc
     }
   });
 
-  it('show addresses without the passwords in them, and name copies after them', async () => {
-    const { shownUrl, copyName } = await import('@kuraa-writer/sync-git');
+  it('keeps one added on another computer of the person\'s, and lets go of its remote once removed there', async () => {
+    const bare = mkdtempSync(join(tmpdir(), 'kuraa-online-'));
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-copied-'));
+    const yours = memoryBackups();
+    const own = await startHost({ dir, init: true, ...withBackups(yours), timings: { flushMs: 100, idleCommitMs: 300, maxCommitMs: 3000, dropMs: 300, onlineMs: 200 } });
+    try {
+      const id = giveWorkspaceId(dir);
+      const branch = execFileSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).trim();
+      const there = () => {
+        try {
+          return execFileSync('git', ['log', '--format=%s', branch], { cwd: bare, encoding: 'utf8', stdio: 'pipe' }).trim();
+        } catch {
+          return ''; // not pushed yet
+        }
+      };
+      // Added elsewhere: the settings come in, and this computer copies to it as well.
+      await yours.changeBackups([{ workspace: id, name: 'online-notes', backup: { kind: 'sync-git.git', url: bare } }]);
+      own.host.backups!.youChanged();
+      await until(() => there() === 'Initialise workspace', 10_000, 'pushed from here');
+      expect(execFileSync('git', ['remote'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('online-notes');
+      // One of another workspace's is none of this one's.
+      await yours.changeBackups([{ workspace: 'ab'.repeat(16), name: 'online-other', backup: { kind: 'sync-git.git', url: bare } }]);
+      own.host.backups!.youChanged();
+      expect((await own.host.backups!.list()).map((b) => b.name)).toEqual(['online-notes']);
+      // Removed elsewhere: its remote here goes.
+      await yours.changeBackups([{ workspace: id, name: 'online-notes', backup: null }]);
+      own.host.backups!.youChanged();
+      await until(() => execFileSync('git', ['remote'], { cwd: dir, encoding: 'utf8' }).trim() === '', 5000, 'the remote let go of');
+    } finally {
+      await own.close();
+    }
+  });
+
+  it('moves those named in git config before 0422 into the person\'s settings, and brings in what is there', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-copied-'));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Ada');
+    git(dir, 'config', 'user.email', 'ada@example.org');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n\nThe tide.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Notes');
+    const bare = mkdtempSync(join(tmpdir(), 'kuraa-online-'));
+    execFileSync('git', ['clone', '-q', '--bare', dir, bare]);
+    git(dir, 'remote', 'add', 'origin', bare);
+    git(dir, 'config', '--add', 'kuraa.online', 'origin');
+    const id = giveWorkspaceId(dir);
+    const work = mkdtempSync(join(tmpdir(), 'kuraa-work-'));
+    execFileSync('git', ['clone', '-q', bare, work]);
+    writeFileSync(join(work, 'notes.md'), '# Notes\n\nFrom the backup: the tide.\n');
+    execFileSync('git', ['-c', 'user.name=Elsewhere', '-c', 'user.email=up@example.org', 'commit', '-q', '-am', 'Edit elsewhere'], { cwd: work });
+    execFileSync('git', ['push', '-q'], { cwd: work });
+    const yours = memoryBackups();
+    const own = await startHost({ dir, ...withBackups(yours), timings: FAST });
+    try {
+      await until(() => readBackups(yours.text()).length === 1, 5000, 'moved into the settings');
+      expect(readBackups(yours.text())).toEqual([{ workspace: id, name: 'origin', kind: 'sync-git.git', url: bare }]);
+      expect(() => git(dir, 'config', '--get-all', 'kuraa.online')).toThrow();
+      // The remote was there before: it stays, and is the backup's.
+      expect(git(dir, 'remote').trim()).toBe('origin');
+      const sync = (await (await fetch(`${own.url}/api/sync`, { method: 'POST', headers: { authorization: `Bearer ${own.token}` } })).json()) as { ok: boolean };
+      expect(sync.ok).toBe(true);
+      expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toContain('From the backup: the tide.');
+    } finally {
+      await own.close();
+    }
+  });
+
+  it('show addresses without the passwords in them, and name backups after them', () => {
     expect(shownUrl('https://ada:s3cret@github.com/ada/notes.git')).toBe('https://github.com/ada/notes.git');
     expect(shownUrl('git@github.com:ada/notes.git')).toBe('git@github.com:ada/notes.git');
-    expect(copyName('git@github.com:ada/notes.git')).toBe('online-ada-notes');
-    expect(copyName('https://gitlab.com/team/field-notes')).toBe('online-team-field-notes');
+    expect(backupName('git@github.com:ada/notes.git')).toBe('online-ada-notes');
+    expect(backupName('https://gitlab.com/team/field-notes')).toBe('online-team-field-notes');
+  });
+
+  it('refuses an address with a password in it: the settings it is kept in are not secret', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-copied-'));
+    const own = await startHost({ dir, init: true, ...withBackups(), timings: FAST });
+    try {
+      giveWorkspaceId(dir);
+      const r = await fetch(`${own.url}/api/backups`, { method: 'POST', headers: { authorization: `Bearer ${own.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ target: 'https://ada:s3cret@github.com/ada/notes.git' }) });
+      expect(r.status).toBe(400);
+      expect(((await r.json()) as { error: string }).error).toMatch(/password/);
+    } finally {
+      await own.close();
+    }
   });
 });

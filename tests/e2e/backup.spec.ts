@@ -1,0 +1,60 @@
+// A personal backup added from its panel (0422): the Personal backup feature's, in Settings › Components › You,
+// drawn through the page's `kuraa.backups` service. Kept in the person's settings (here in memory, as a computer of
+// theirs keeps them), and copied to by the core: a plain git repository each save is pushed to.
+import { expect, test } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startHost } from '../../packages/host/src/index.js';
+import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { giveWorkspaceId, memoryBackups } from '../../packages/host/test/backupStore.js';
+import { readBackups } from '../../packages/host/src/you.js';
+import { openSettings } from './settings.js';
+
+test('a backup added from its panel is kept in your settings, pushed to, and removed there', async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-backup-'));
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+  git(dir, 'add', '-A');
+  git(dir, '-c', 'user.name=Owner', '-c', 'user.email=owner@example.org', 'commit', '-q', '-m', 'Initial');
+  const id = giveWorkspaceId(dir);
+  const bare = mkdtempSync(join(tmpdir(), 'kuraa-e2e-backup-there-'));
+  git(bare, 'init', '-q', '--bare', '-b', 'main');
+  const yours = memoryBackups();
+  const host = await startHost({
+    features: standardFeatures, manifests: standardManifests, dir, manageOnline: true, yourBackups: () => yours,
+    staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
+    timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000, onlineMs: 300 },
+  });
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await expect(page.getByTestId('file:notes.md')).toBeVisible();
+    await openSettings(page);
+    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('tier:you').click();
+    // A person's feature (0417 §10), its panel opened from its row.
+    await page.getByTestId('open-feature-you-sync-git').click();
+    await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
+    const panel = page.getByTestId('feature-you-sync-git');
+    await expect(panel).toContainText('kept with your settings');
+    const kind = panel.getByTestId('sync:sync-git.git');
+    await kind.getByTestId('sync-address').fill(bare);
+    await kind.getByTestId('sync-add').click();
+    await expect(kind.getByTestId('sync-address')).toBeHidden();
+    // Kept in your settings, for this workspace by its id; pushed to.
+    expect(readBackups(yours.text())).toEqual([expect.objectContaining({ workspace: id, kind: 'sync-git.git', url: bare })]);
+    await expect(kind).toContainText('up to date', { timeout: 15_000 });
+    expect(git(bare, 'log', '--format=%s', 'main')).toContain('Initial');
+    // Removed: from your settings; the form is back, and what is there stays.
+    const { name } = readBackups(yours.text())[0]!;
+    await kind.getByTestId(`sync-target:${name}`).getByRole('button', { name: 'Remove' }).click();
+    await expect(kind.getByTestId('sync-address')).toBeVisible();
+    expect(readBackups(yours.text())).toEqual([]);
+    expect(git(bare, 'log', '--format=%s', 'main')).toContain('Initial');
+  } finally {
+    await host.close();
+  }
+});

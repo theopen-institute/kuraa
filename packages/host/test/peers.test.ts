@@ -41,7 +41,7 @@ import { ThreadedRepository } from '../src/repositoryThreaded.js';
 import { libgit } from '@kuraa-writer/git-native';
 import type { HostFeature } from '@kuraa-writer/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa-writer/feature-example';
-import syncGit from '@kuraa-writer/sync-git';
+import { withBackups } from './backupStore.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { standardManifests } from '@kuraa-writer/features';
@@ -501,7 +501,8 @@ describe('annotations are their authors’ own (0082)', () => {
 
 describe('a personal backup (0115)', () => {
   it('judges what its backup holds as work from its person’s own device, and every other device judges it alike', async () => {
-    const { a, b, dirA, dirB } = await pair({ run: { engines: [], components: [syncGit] } });
+    // Ada's settings keep her backups; Bo's device keeps none of hers.
+    const { a, b, dirA, dirB } = await pair(withBackups());
     const adaId = (await personFor(dirA)).id;
     const boId = (await personFor(dirB)).id;
     // Only Ada may change the notes; only Bo may make other.md.
@@ -512,8 +513,7 @@ describe('a personal backup (0115)', () => {
     const bare = mkdtempSync(join(tmpdir(), 'kuraa-backup-'));
     dirs.push(bare);
     git(bare, 'init', '-q', '--bare', '-b', 'main');
-    git(dirA, 'remote', 'add', 'backup', bare);
-    git(dirA, 'config', '--add', 'kuraa.online', 'backup');
+    await a.host.backups!.add('sync-git.git', bare);
     expect((await a.host.syncNow()).ok).toBe(true);
     // Something no device of the workspace made reaches it: unsigned, as plain git makes it, pushed there directly.
     const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-elsewhere-'));

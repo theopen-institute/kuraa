@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { onlineCopy, TOKEN_USER } from '@kuraa-writer/sync-git';
+import { gitBackup, TOKEN_USER } from '@kuraa-writer/sync-git';
 import { plainKeeper } from '../src/credentials.js';
 import { shownSite, siteOf } from '../src/credentialed.js';
 
@@ -25,10 +25,10 @@ describe('tokens for online copies', () => {
     expect(siteOf('https://../etc/passwd')).toBeNull();
   });
 
-  it('are checked by the sync, kept by site, and found for every address there', async () => {
+  it('are checked by the backup’s kind, kept by site, and found for every address there', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-logins-'));
     dirs.push(dir);
-    const declared = onlineCopy.credential!;
+    const declared = gitBackup.contribution.credential!;
     expect(declared.perSite).toBe(true);
     const ctx = { cacheDir: dir, log: () => {} };
     await expect(declared.check({ secret: 'two words', site: 'github.com' }, ctx)).rejects.toThrow(/one word/);

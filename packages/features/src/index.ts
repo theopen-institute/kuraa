@@ -42,6 +42,7 @@
 //   @kuraa-writer/theme-editor  a theme of your own made or changed in Settings › You › Theme, the app shown in it as you go (0212; on by default)
 //   @kuraa-writer/read-aloud    a document read aloud, each word marked as it is said, a click moving the reading (0254; on by default)
 //   @kuraa-writer/cover         header art: a picture across the top of a document, uploaded or from Unsplash (0414; on by default)
+//   @kuraa-writer/sync-git      your personal backup: a kind of backup the core copies each workspace to, a person's (0422; on by default)
 import type { HostFeature } from '@kuraa-writer/feature-kit/host';
 import { annotationsFeature } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
@@ -68,8 +69,9 @@ import { linksFeature } from '@kuraa-writer/links';
 import { devicesFeature } from '@kuraa-writer/devices';
 import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { coverFeature } from '@kuraa-writer/cover';
+import syncGitFeature from '@kuraa-writer/sync-git';
 
-export const standardFeatures: HostFeature[] = [compileFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature];
+export const standardFeatures: HostFeature[] = [compileFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature];
 
 // Their manifests (0403), apart: JSON alone, for the host to know Kuraa's own without loading their code.
 export { standardManifests } from './manifests.js';

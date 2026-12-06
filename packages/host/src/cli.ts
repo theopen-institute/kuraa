@@ -61,7 +61,7 @@ import { youDir } from './youStore.js';
 
 if (PEER_COMMANDS.includes(process.argv[2] ?? '')) {
   try {
-    await peerCommand(process.argv.slice(2), { components: standardRunComponents });
+    await peerCommand(process.argv.slice(2));
     process.exit(0);
   } catch (e) {
     console.error(`[kuraa] ${(e as Error).message}`);

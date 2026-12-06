@@ -68,6 +68,12 @@ DOM, inside the element given. A page part gives its CSS as `styles`, on the pag
 behind or failing, and why (`now()`, and `onChange` as it changes). The warning beside the workspace's name reads it,
 and so may any surface of yours.
 
+A kind of personal backup is a contribution to the core's `kuraa.backups` from a host part: what people call it, an
+example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are
+the person's settings. Its page part draws them with the page's service of the same name (`now`, `onChange`, `add`,
+`remove`), and `mountCredential(element, name)` puts the core's own credential row in its panel, so the token is never
+typed into the component's code. `@kuraa-writer/sync-git` is the example ([decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)).
+
 ## Slots: one at a time, chosen in Settings
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the

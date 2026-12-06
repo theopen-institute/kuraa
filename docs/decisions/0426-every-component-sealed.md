@@ -201,6 +201,38 @@ client's `style.css` for feature-ui's `COMMON_STYLES`, which the core puts on th
 them. A new common class is a feature-ui minor. The touch-screen rules for them (0294: what shows on hover shown, a
 field's text at 16px) move with them.
 
+*H1, as built (6 December).* `COMMON_CLASSES` and `COMMON_STYLES` are in `packages/feature-ui/src/common.ts`, which
+imports nothing (so a check in Node reads the list as the page does), exported from `@kuraa-writer/feature-ui`'s main
+entry; feature-ui is 0.2.0, and its comment says the rest of what a component may rely on. The client's `mountApp`
+puts `COMMON_STYLES` on the page once (`putCommonStyles`, a `<style>` first in the head), before the client's
+`style.css` and every component's `styles`, which come after and win where they say more. Checked against the code:
+
+- **Added**: `pad`, `file-icon` (with `file-icon-dot`), which feature-ui 0.1 already said a component may rely on
+  (preview draws `pad`; `file-icon` is what feature-ui's own icons draw, so their look is feature-ui's); `error-line`
+  (sync-git), `menu-facts` (theme-editor), `pref-group` (theme-editor), `pref-note` and `pref-row` (code), of the same
+  families as the list's; and the modifiers the moved rules name, `warn`, `info` (a banner's, a hint's, a note's) and
+  `flag` (a hint's).
+- **Kept though no component draws it**: `empty` and `dot`, which feature-ui 0.1 said a component may rely on; only the
+  client draws them now. Dropping either would be a major, for nothing.
+- **Left out**: classes of the client's that a few components draw but are no common vocabulary, each for its
+  component's step: publish's `naming-hint` and `naming-error`, sync-git's `components-group`, `components-note`,
+  `menu-devices`, `device-state`, `device-who` and `person-row`, code's `chunk-button`. The frame (`pane`,
+  `pane-header`, …), which feature-ui 0.1 listed, stays the core's (§3): no component draws it.
+- **What left `style.css`**: the rules of these classes alone (`button.primary`, `.muted`, `.banner…`, `.field…`,
+  `.pref-…` and the rest); the rules that style one inside the client's own classes stay (`.settings .danger`,
+  `.tab :is(.file-icon, .doc-icon)`). `.pref-status.no` is split from the hints' warning, and `.components-group h4`
+  from `.pref-group h4`. A test (`packages/feature-ui/test/common.test.ts`) keeps the list and the rules the same, and
+  `style.css` from styling a common class by itself; `scripts/theme-scale.mjs --check` reads `COMMON_STYLES` too.
+- **The same look, by the cascade.** First on the page, a moved rule now loses a tie of specificity to a rule of
+  `style.css` that came before it there. Two such ties were real, and are kept as they were: a danger button pointed
+  at stays the warning's colour (`button.primary.danger:hover:not(:disabled)`, in `COMMON_STYLES`, against the page's
+  `button:hover`), and Settings' fieldsets that are both a part and a group keep the group's spacing
+  (`.settings-part.pref-group`, in `style.css`).
+- **The touch-screen rules stay the page's**: those that reach these classes (a field's text at 16px, a finger's
+  44px) are written for every input, select and button on the page, not for a class, and no rule showing what shows on
+  hover names a common class. They are the page's look of an element, as `button {}` is, which the client gives every
+  element, a component's too.
+
 **H2. The workspace's conventions.** A new shared entry of feature-kit, given to both halves. It **re-exports by name**
 the kernel's members listed in §1, as editor-kit re-exports the kernel's types, so the kernel keeps the code and stays
 unpublished, and the kit says what is relied on. It also takes the workspace's order from `files/contract`, by moving

@@ -5,6 +5,21 @@
 // stylesheet, as a <style> of its own (the page's style-src allows those; a host elsewhere is not 'self').
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { STYLE_LIMIT, type NamedStyle } from '@kuraa-writer/feature-kit/theme';
+import { COMMON_STYLES } from '@kuraa-writer/feature-ui';
+
+const COMMON_ID = 'kuraa-common-styles';
+
+/**
+ * The page's common classes (feature-ui's COMMON_STYLES, 0426 H1) on the page, once: first in its head, before the
+ * client's stylesheet and every component's `styles`, which come after it and win where they say more.
+ */
+export function putCommonStyles(doc: Document = document): void {
+  if (doc.getElementById(COMMON_ID)) return;
+  const el = doc.createElement('style');
+  el.id = COMMON_ID;
+  el.textContent = COMMON_STYLES;
+  doc.head.prepend(el);
+}
 
 /** The style chosen: its id and name, and its CSS as it was when chosen. */
 export interface StyleChoice {

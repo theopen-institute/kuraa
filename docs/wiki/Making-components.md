@@ -50,18 +50,35 @@ and Settings › Components says under each what adds to it.
 Every drawn contribution is `mount(element, …) → unmount`: draw with Vue (the page's own copy; it is a peer) or plain
 DOM, inside the element given. A page part gives its CSS as `styles`, on the page while it is on.
 
-## Its look, its own classes
+## Its look
 
-A component's look is one stylesheet of its own, `styles.css`, imported as a string (`import STYLES from
-'./styles.css?inline'`, which the template's Vite build makes) and returned as its page part's `styles`; its `.vue`
-files have no `<style>` blocks, which would be a stylesheet the page never loads. The page's class names are one
-namespace ([0426](../decisions/0426-every-component-sealed.md) §3), so:
+What a component draws is styled by its own `styles`, with the theme's variables (`--text`, `--muted`, `--accent`,
+`--warn`, `--border`, the scale's `--fs-…`, `--sp-…`, `--r-…`) and the page's **common classes**, which
+`@kuraa-writer/feature-ui` gives with their rules (`COMMON_CLASSES`, `COMMON_STYLES`) and the page puts on once,
+before anything else's ([decision 0426](../decisions/0426-every-component-sealed.md), H1):
 
-- every class a component draws starts with its id and `-` (`sidebar-header`; `acme-wordcount-total` for
-  `acme.wordcount`);
-- every selector in its `styles` names one of its own classes (`.acme-wordcount-panel button`, never a bare `button {}`
-  or `.ProseMirror p`);
-- the theme's CSS variables and feature-ui's common classes (`dot`, `sr-only`) are free to use.
+| Class | What it is |
+|---|---|
+| `muted`, `pad`, `empty` | quieter text; the usual padding; a quiet line where there is nothing |
+| `primary`, `primary danger` (a button) | the one to press; one that deletes or undoes |
+| `banner` (`warn`, `info`) | a line across a pane saying something, its buttons beside the words |
+| `error-line`, `error-details` | a line saying what went wrong; its details, folded |
+| `field` | a label above an input or select |
+| `modal-actions` | a dialog's buttons, at its foot |
+| `menu-actions` (`danger` on a button), `menu-facts` (`warn`) | a row of buttons in a menu or a settings part; a note in one |
+| `pref-group`, `pref-check`, `pref-hint` (`warn`, `flag`), `pref-note`, `pref-row` | a settings part's group, a checkbox with its words and a hint under them, a note, a field with its buttons |
+| `dot`, `sr-only`, `file-icon` | a small round light; text only screen readers read; a file's icon |
+
+Any other class it draws is its own, and its `styles` style it. A class added to the list is feature-ui's next minor.
+
+It is one stylesheet of its own, `styles.css`, imported as a string (`import STYLES from './styles.css?inline'`, which
+the template's Vite build makes) and returned as its page part's `styles`; its `.vue` files have no `<style>` blocks,
+which would be a stylesheet the page never loads. The page's class names are one namespace (0426 §3), so:
+
+- every class a component draws, but the common ones, starts with its id and `-` (`sidebar-header`;
+  `acme-wordcount-total` for `acme.wordcount`);
+- every selector in its `styles` names one of its own classes (`.acme-wordcount-panel button`, never a bare `button {}`,
+  `.ProseMirror p` or a common class alone).
 
 `checkComponent` checks both, on what was built: the classes its page half draws (Vue's compiled templates), and the
 selectors of the `styles` its page part returns, started with the fakes. A class name made as it runs is checked by its

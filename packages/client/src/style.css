@@ -108,11 +108,8 @@ button {
 }
 button:hover:not(:disabled) { background: var(--selected); }
 button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 button.active { background: var(--accent-soft); border-color: var(--accent); }
 code { font-family: var(--mono); font-size: 0.92em; }
-.muted { color: var(--muted); }
-.pad { padding: var(--sp-8) var(--sp-12); }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 /* The notch, the Dynamic Island, a phone's rounded corners (0314): the page drawn to the screen's edges
@@ -125,17 +122,9 @@ html.keyboard #root { position: fixed; left: 0; right: 0; top: var(--viewport-to
 html.keyboard .pane-right, html.keyboard .panes.nav-drawer > .layout-area > * { padding-bottom: 0; }
 html.keyboard .panes.nav-drawer .nav-show { bottom: 10px; }
 
-.banner { padding: var(--sp-7) var(--sp-12); border-bottom: 1px solid var(--border); }
-.banner.warn { background: var(--warn-soft); color: var(--warn); }
-.banner.info { background: var(--accent-soft); }
-.banner button { margin-left: 8px; }
-.banner.warn button { color: var(--warn); border-color: currentColor; }
+/* The page's common classes (.muted, .banner, .field, button.primary, …) are feature-ui's (COMMON_STYLES, 0426 H1),
+   put on the page before this stylesheet: what follows styles the client's own. */
 .banner-details { padding: var(--sp-4) var(--sp-12) var(--sp-8); font-size: var(--fs-12); color: var(--muted); border-bottom: 1px solid var(--border); }
-.error-details { display: inline-block; margin-left: 8px; font-size: var(--fs-12); }
-.error-details summary { cursor: pointer; }
-.error-details pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow: auto; margin: 4px 0 0; font-size: var(--fs-11_5); color: var(--text); }
-.error-line { color: var(--warn); font-size: var(--fs-13); overflow-wrap: anywhere; }
-.error-line .error-details { display: block; margin: 2px 0 0; }
 kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-4); padding: 0 var(--sp-4); background: var(--surface); color: var(--text); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -202,13 +191,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .pane-header-actions button:hover { color: var(--text); background: var(--selected); }
 .pane-header-actions button svg { display: block; margin: 2px 0; }
 
-/* File icons: small, thin and quiet, in the muted colour (3:1 and more, as icons need); the open file's in the text's. */
-.file-icon {
-  width: 14px; height: 14px; flex: none; align-self: center; margin-left: -1px;
-  fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round;
-  color: var(--muted);
-}
-.file-icon-dot { fill: currentColor; stroke: none; }
 /* Dragging to move: the folder it would land in, and the thing being moved. */
 /* A row's buttons show on hover, and while it has the keyboard's focus (not every folder around it). */
 
@@ -273,7 +255,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .pane-close:hover { color: var(--text); background: var(--selected); border-color: var(--border); }
 @media (prefers-reduced-motion: reduce) { .pane-close { transition: none; } }
 .centre-stack, .editor-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.empty { margin: auto; color: var(--muted); }
 .loading { padding: var(--sp-24); color: var(--muted); }
 .toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-10);
@@ -545,17 +526,9 @@ html.keyboard .format-bar { padding-bottom: 0; }
 .ProseMirror-yjs-selection { opacity: 0.25; }
 
 
-/* What every component may rely on (@kuraa-writer/feature-ui says so): a small round light; text only screen readers read. */
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
 /* The menu. */
 .menu-section { padding: var(--sp-14) 0; border-bottom: 1px solid var(--border); display: grid; gap: var(--sp-8); }
 .menu-section h3 { margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; }
-.menu-actions { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
-.menu-actions button { font-size: var(--fs-13); }
-.menu-facts { margin: 0; font-size: var(--fs-13); color: var(--muted); overflow-wrap: anywhere; }
-.menu-facts.warn { color: var(--warn); margin-top: 4px; }
 .menu-peers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-14); font-size: var(--fs-13); }
 .menu-peers li { display: flex; align-items: center; gap: var(--sp-4); }
 .settings-form { display: grid; gap: var(--sp-10); }
@@ -589,13 +562,7 @@ dialog.modal-backdrop::backdrop { background: rgb(0 0 0 / 0.35); }
 dialog.modal-backdrop:focus { outline: none; }
 .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); padding: var(--sp-20) var(--sp-22); width: min(420px, 92vw); display: grid; gap: var(--sp-12); white-space: normal; font-size: var(--fs-14); text-align: left; }
 .modal h2 { margin: 0 0 4px; font-size: var(--fs-17); }
-.field { display: grid; gap: var(--sp-3); font-size: var(--fs-12); color: var(--muted); }
-.field input { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
-.field select { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-6); }
-.field input[type='color'] { padding: var(--sp-2); height: 32px; width: 64px; }
 .ask-message { font-size: var(--fs-14); color: var(--text); }
-button.primary.danger { background: var(--warn); border-color: var(--warn); }
-.modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-8); margin-top: 4px; }
 /* An update's release notes (0262): the notes scroll, the buttons stay in view; the release's page at the left. */
 .modal.release-notes { width: min(560px, 92vw); max-height: min(640px, 85vh); grid-template-rows: auto minmax(0, 1fr) auto; }
 .release-notes-body { overflow: auto; line-height: 1.5; user-select: text; padding-right: var(--sp-6); }
@@ -816,7 +783,6 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button { border: 0; border-radius: var(--r-5); text-align: left; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); }
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
-.menu-actions button.danger { color: var(--warn); }
 .context-menu .context-divider { height: 1px; margin: 4px 6px; background: var(--border); }
 /* An item's button spans the menu's width, so the whole row takes the pointer, not only its words. */
 .context-menu .context-item { display: grid; }
@@ -1244,19 +1210,14 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 /* The Settings window's two parts (decision 0060): you, then this computer's host. */
 .settings-part { display: grid; gap: var(--sp-8); padding: var(--sp-12) 0; border-top: 1px solid var(--border); }
 .settings-part > h3 { margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.pref-group { border: 0; margin: 0; padding: var(--sp-10) 0 0; border-top: 1px solid var(--border); display: grid; gap: var(--sp-6); min-width: 0; }
-.pref-group legend { font-weight: 600; padding: 0; margin-bottom: 4px; float: left; width: 100%; }
-/* A hint straight under a group (a flag's, beneath a row), not beside a checkbox: under, in the one column, not a second one. */
-.pref-group > .pref-hint { grid-column: auto; }
+/* A part that is a group too (fieldset.settings-part.pref-group): the group's spacing, as when .pref-group came after
+   .settings-part here (it is feature-ui's now, before this stylesheet: 0426 H1). */
+.settings-part.pref-group { padding: var(--sp-10) 0 0; gap: var(--sp-6); }
 /* What a host lets code do, to anyone but its owner (0201). */
 .host-allows { margin: 0; padding-left: 1.2em; display: grid; gap: var(--sp-4); }
-.pref-check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-8); align-items: start; }
-.pref-check > input { margin: 3px 0 0; }
-.pref-hint { color: var(--muted); grid-column: 2; font-size: var(--fs-12_5); }
-.pref-hint.flag, .pref-hint.warn, .pref-status.no { color: var(--warn); }
+.pref-status.no { color: var(--warn); }
 .pref-status { grid-column: 2; font-size: var(--fs-12_5); }
 .pref-status.ok { color: var(--accent); }
-.pref-note { color: var(--muted); font-size: var(--fs-12_5); margin: 0; }
 /* Settings (decision 0064): the four sections on the left, the one shown on the right. */
 .modal.settings { width: min(880px, 94vw); height: min(700px, 90vh); max-height: none; overflow: hidden; padding: 0; gap: 0; grid-template-rows: minmax(0, 1fr) auto; }
 .settings-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; }
@@ -1296,7 +1257,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .acknowledged-licence { color: var(--muted); font-size: var(--fs-12); }
 .settings-value { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .settings .danger { color: var(--warn); }
-.pref-group h4, .components-group h4 { margin: 6px 0 0; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); }
+.components-group h4 { margin: 6px 0 0; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); }
 /* The workspace's devices and online copy, as in the rest of the window. */
 .settings-content .components-group { padding: var(--sp-12) 0; border-top: 1px solid var(--border); border-bottom: 0; }
 .settings-content .components-group h3 { font-size: var(--fs-14); color: var(--text); text-transform: none; letter-spacing: 0; }
@@ -1425,8 +1386,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .context-menu .context-icon.spinning svg { animation: none; opacity: 0.5; } }
 .settings-done .pending { flex: 1; margin: 0; color: var(--text); }
-.pref-row { display: flex; gap: var(--sp-6); align-items: center; }
-.pref-row input { flex: 1; min-width: 0; }
 .pref-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
 .pref-timing { display: grid; grid-template-columns: 1fr 6em; gap: var(--sp-6) var(--sp-10); align-items: center; font-size: var(--fs-13); }
 .preferences input[type='text'], .preferences input[type='number'], .preferences textarea, .preferences select { font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); width: 100%; box-sizing: border-box; }

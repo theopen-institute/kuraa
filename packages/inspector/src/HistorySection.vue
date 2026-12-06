@@ -62,9 +62,3 @@ const last = computed(() => versions.value?.[0] ?? null);
     <p v-if="versions && versions.length" class="inspector-quiet">{{ S.versions(versions.length) }}</p>
   </div>
 </template>
-
-<style>
-.inspector-history dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--sp-3) var(--sp-10); }
-.inspector-history dt { color: var(--muted); font-size: var(--fs-12); }
-.inspector-history dd { margin: 0; }
-</style>

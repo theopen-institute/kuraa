@@ -105,14 +105,3 @@ onBeforeUnmount(() => {
     <p v-if="state === 'none'" class="inspector-quiet">{{ document ? S.notesAbout : S.projectNotesAbout }}</p>
   </div>
 </template>
-
-<style>
-.inspector-notes { display: grid; gap: var(--sp-6); }
-.inspector-notes-new {
-  text-align: left; padding: var(--sp-10); border: 1px dashed var(--border); border-radius: var(--r-6);
-  background: none; color: var(--muted); font: inherit; font-size: var(--fs-13); cursor: text;
-}
-.inspector-notes-new:hover { color: var(--text); border-color: var(--muted); }
-.inspector-notes-editor { min-height: 5em; border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); font-size: var(--fs-14); overflow: hidden; }
-.inspector-notes-editor .editor-pane, .inspector-notes-editor .ProseMirror { min-height: 5em; }
-</style>

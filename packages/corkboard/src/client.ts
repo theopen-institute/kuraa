@@ -1,9 +1,16 @@
 // The corkboard's and the outline's page part (0096; 0417 §3): two views of a folder for the main area (`shell.tabs`),
 // offered on a folder's menu; each switches to the other.
+//
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, details' contract, Vue) and
+// its own files; its look is its own (`styles`, from styles.css, every class it draws starting "corkboard-"). Its cards
+// and rows are dragged with the page's drags (`ctx.drag`: items carrying the board's own data, sticky targets by their
+// edges, `onDrag` to show what is dragged), never a copy of Pragmatic drag and drop of its own.
+// packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_TABS, type FolderTabFrame, type PageContext } from '@kuraa-writer/feature-kit/client';
 import CorkboardView from './CorkboardView.vue';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 const mountAs = (page: PageContext, mode: 'cards' | 'rows') => (element: HTMLElement, tab: FolderTabFrame) => {
   const app = createApp(CorkboardView, { page, tab, mode });
@@ -17,6 +24,7 @@ export const corkboardPage = definePage('corkboard', (ctx) => ({
     contribute(SHELL_TABS, { shows: 'folder', id: 'corkboard', label: S.corkboard, mount: mountAs(ctx, 'cards') }),
     contribute(SHELL_TABS, { shows: 'folder', id: 'outline', label: S.outline, mount: mountAs(ctx, 'rows') }),
   ],
+  styles: STYLES,
 }));
 
 // Its manifest's page module (0333): the feature's page part.

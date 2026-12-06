@@ -7,7 +7,10 @@
 //   host → page  job (binary)                       {type:'job', id, program, args} and its files
 //   host → page  {type:'stop', id}                  the job given up: its program is stopped
 //   page → host  done (binary)                      {type:'done', id, code, said, error?} and the files it wrote
-//   page → host  {type:'failed', id, message}       it could not run the job (its worker failed)
+//   page → host  {type:'failed', id, message}       it could not run the job (its worker failed), or the step
+//   host → page  {type:'opaque', id, step, input}   one of OPAQUE's steps (pairing words, 0171), for a host that has
+//                                                   no WebAssembly to run @serenity-kit/opaque itself (an iPhone's)
+//   page → host  {type:'answer', id, output?}       what the step gave (none: wrong words, at the client's finish)
 //
 // A binary message: the length of its head (4 bytes, little-endian), its head (JSON, its files' paths and lengths as
 // `files`), then the files' bytes one after another.
@@ -32,8 +35,24 @@ export interface DoneHead {
   said: string;
   error?: string;
 }
-export type PageSays = { type: 'hello'; token: string; programs: string[] } | { type: 'failed'; id: number; message: string };
-export type HostSays = { type: 'ready' } | { type: 'stop'; id: number };
+/** OPAQUE's steps a page runs, as `side.function` of @serenity-kit/opaque: each takes and gives plain data. */
+export const OPAQUE_STEPS = [
+  'server.createSetup',
+  'server.createRegistrationResponse',
+  'server.startLogin',
+  'server.finishLogin',
+  'client.startRegistration',
+  'client.finishRegistration',
+  'client.startLogin',
+  'client.finishLogin',
+] as const;
+export type OpaqueStep = (typeof OPAQUE_STEPS)[number];
+
+export type PageSays =
+  | { type: 'hello'; token: string; programs: string[] }
+  | { type: 'failed'; id: number; message: string }
+  | { type: 'answer'; id: number; output?: unknown };
+export type HostSays = { type: 'ready' } | { type: 'stop'; id: number } | { type: 'opaque'; id: number; step: OpaqueStep; input: unknown };
 
 /** A head and its files as one binary message. */
 export function pack(head: JobHead | DoneHead, files: JobFiles): Uint8Array<ArrayBuffer> {

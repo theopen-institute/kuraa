@@ -21,14 +21,16 @@ export const POINTS = Object.freeze({
   'kuraa.page': '5.0',
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 1.n`.
-  'shell.surfaces': '1.0',
+  // shell.surfaces 1.1: navigation told of a workspace chosen from the core's menu of them (`workspaceMenu`'s
+  // `o.chosen`), and each view's `scope` in `views()` (0429).
+  'shell.surfaces': '1.1',
   // The ⋯ menu's foot and the views of shown files' (0417 §1), declared in @kuraa-writer/editor/contract until they are
   // the shell's (0423 §1): their members are marked `@since editor.footer 1.n` and so on. The editor's own points
   // (`editor.plugins`, the bands over and under the title, `editor.embed`) are its component's (0423 step 4), provided
   // by text-editor's manifest, their versions in the contract's own `POINTS`.
   'editor.footer': '1.0', 'shown.places': '1.0',
-  // A file shown by its format's view, a service a page part asks for by name (0417 §3: `ctx.service('shown.view')`).
-  'shown.view': '1.0',
+  // A file shown by its format's view, a service a page part asks for by name (0417 §3: `ctx.service('shown.view')`); 1.1, a layer over each page (0426 H9).
+  'shown.view': '1.1',
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0',
   // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked
@@ -36,7 +38,8 @@ export const POINTS = Object.freeze({
   'shell.menus': '1.0',
   'shell.settings': '1.0',
   'shell.tabs': '1.0',
-  'shell.views': '1.0',
+  // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429).
+  'shell.views': '1.1',
   'shell.providers': '1.0',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.7',
@@ -45,10 +48,9 @@ export const POINTS = Object.freeze({
   // A language pack's file of messages (0269).
   'kuraa.language': '1.0',
   // The core's services (0403, step 3), each a point of its own. The host's, which a host half asks for
-  // (`ctx.service`): the person's devices, documents linked, the workspace's index, runs. (The person's reference
-  // libraries left the core for the References feature's `references.libraries`, 0427 §3, and their voices for read
-  // aloud's `read-aloud.speech`, 0427 §4.)
-  'kuraa.devices': '1.0',
+  // (`ctx.service`): documents linked, the workspace's index, runs. (The person's reference libraries left the core for
+  // the References feature's `references.libraries`, 0427 §3, their voices for read aloud's `read-aloud.speech`, and
+  // their devices for Devices' `devices.connections`, 0427 §4.)
   'kuraa.linked-documents': '1.0',
   'kuraa.workspace-index': '1.0',
   'kuraa.runs': '1.0',

@@ -158,46 +158,27 @@ async function keepInWorkspace() {
 </script>
 
 <template>
-  <div class="note-window" data-testid="note-window">
-    <header class="note-head">
-      <div class="note-title">
+  <div class="library-note-window" data-testid="note-window">
+    <header class="library-note-head">
+      <div class="library-note-title">
         <h2>{{ (heading ?? info?.note.title) || S.untitledNote }}</h2>
         <p class="muted">
-          <span class="note-in">{{ S.inZotero(info?.label ?? 'Zotero') }}</span>
+          <span class="library-note-in">{{ S.inZotero(info?.label ?? 'Zotero') }}</span>
           <template v-if="info?.item"> · {{ info.item }}</template>
           <template v-if="info"> · {{ info.library }}</template>
         </p>
       </div>
-      <span class="note-state" :class="`note-state-${state}`" data-testid="note-state">{{ said }}</span>
-      <button type="button" class="note-close" :aria-label="S.close" data-testid="note-close" @click="surface.close()">×</button>
+      <span class="library-note-state" :class="`library-note-state-${state}`" data-testid="note-state">{{ said }}</span>
+      <button type="button" class="library-note-close" :aria-label="S.close" data-testid="note-close" @click="surface.close()">×</button>
     </header>
-    <p v-if="failed" class="note-warn" role="alert">{{ failed }}</p>
-    <p v-for="w in info?.why ?? []" :key="w" class="note-warn" data-testid="note-why">{{ w }}</p>
-    <p v-for="w in info?.rewritten ?? []" :key="w" class="note-said muted" data-testid="note-rewritten">{{ w }}</p>
-    <p v-for="w in notSent" :key="w" class="note-warn" data-testid="note-not-sent">{{ w }}</p>
-    <div ref="box" class="note-body" />
-    <footer class="note-foot">
+    <p v-if="failed" class="library-note-warn" role="alert">{{ failed }}</p>
+    <p v-for="w in info?.why ?? []" :key="w" class="library-note-warn" data-testid="note-why">{{ w }}</p>
+    <p v-for="w in info?.rewritten ?? []" :key="w" class="library-note-said muted" data-testid="note-rewritten">{{ w }}</p>
+    <p v-for="w in notSent" :key="w" class="library-note-warn" data-testid="note-not-sent">{{ w }}</p>
+    <div ref="box" class="library-note-body" />
+    <footer class="library-note-foot">
       <button type="button" :disabled="!info" :title="S.keepTooTitle" data-testid="note-keep-too" @click="keepInWorkspace">{{ S.keepToo }}</button>
     </footer>
   </div>
 </template>
 
-<style>
-/* No title line (0239): a note has no header for it to be written to; its first line is its title, as in Zotero. */
-.note-body .editor-title-block { display: none; }
-.note-body .editor-prose > .editor-title-block + * { margin-top: 0; }
-.note-window { display: flex; flex-direction: column; width: min(760px, 92vw); height: min(80vh, 900px); }
-.note-head { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-14) var(--sp-18) var(--sp-8); border-bottom: 1px solid var(--border); }
-.note-title { flex: 1; min-width: 0; }
-.note-title h2 { margin: 0; font-size: var(--fs-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note-title p { margin: 2px 0 0; font-size: var(--fs-12); color: var(--muted); }
-.note-in { color: var(--accent); }
-.note-state { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; padding-top: var(--sp-3); }
-.note-state-conflict, .note-state-not-sent { color: var(--warn, #b45309); }
-.note-close { border: 0; background: none; font-size: var(--fs-20); line-height: 1; padding: 0 var(--sp-2); color: var(--muted); }
-.note-warn { margin: 6px 18px 0; font-size: var(--fs-12); color: var(--warn, #b45309); }
-.note-said { margin: var(--sp-6) var(--sp-18) 0; font-size: var(--fs-12); }
-.note-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-8) var(--sp-18); }
-.note-body .editor-prose { min-height: 100%; outline: none; }
-.note-foot { display: flex; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-8) var(--sp-18) var(--sp-12); border-top: 1px solid var(--border); }
-</style>

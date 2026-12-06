@@ -1,6 +1,6 @@
 // What text ink made on a device is about (decision 0181, step 3; the host's before 0242): placed by the words of the
 // page it was made on, as the PDF format reads where they lie (DeviceContext.pdfText).
-import type { InkPlace, PdfPage } from '@kuraa-writer/run-kit';
+import type { InkPlace, PdfPage } from '@kuraa-writer/devices/contract';
 
 type PdfLine = PdfPage['lines'][number];
 

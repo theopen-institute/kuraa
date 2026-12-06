@@ -43,7 +43,7 @@ const PITCH: Partial<Record<Style, number>> = { heading: 70.5 };
 function block(p: Paragraph): HTMLElement {
   const el = document.createElement('div');
   el.dataset.style = p.style;
-  el.className = 'page-text-p';
+  el.className = 'devices-page-text-p';
   styleBlock(el, p.style);
   if (p.text) el.textContent = p.text;
   else el.appendChild(document.createElement('br'));
@@ -111,7 +111,7 @@ function show(ps: Paragraph[]) {
 function tidy() {
   const r = root.value;
   if (!r) return;
-  const messy = [...r.childNodes].some((n) => n.nodeName !== 'DIV' || !(n as HTMLElement).classList.contains('page-text-p')
+  const messy = [...r.childNodes].some((n) => n.nodeName !== 'DIV' || !(n as HTMLElement).classList.contains('devices-page-text-p')
     || !n.childNodes.length
     || [...n.childNodes].some((c) => c.nodeType !== Node.TEXT_NODE && c.nodeName !== 'BR')
     || (n.childNodes.length > 1 && [...n.childNodes].some((c) => c.nodeName === 'BR')));
@@ -120,7 +120,7 @@ function tidy() {
   const ps: Paragraph[] = [];
   for (const n of [...r.childNodes]) {
     const el = n as HTMLElement;
-    const own = n.nodeName === 'DIV' && el.classList.contains('page-text-p');
+    const own = n.nodeName === 'DIV' && el.classList.contains('devices-page-text-p');
     // A block within a block (as a browser splits one): a paragraph of its own.
     const parts = own ? [...el.querySelectorAll('div')] : [];
     if (!own && !textOf(n) && n.nodeName !== 'DIV') continue;
@@ -276,7 +276,7 @@ defineExpose({ focusEnd });
 <template>
   <div
     ref="root"
-    class="page-text"
+    class="devices-page-text"
     contenteditable="true"
     spellcheck="true"
     role="textbox"
@@ -291,18 +291,3 @@ defineExpose({ focusEnd });
     @focus="said"
   />
 </template>
-
-<style>
-/* The text block, typed on: the tablet's sizes; a caret, and a faint edge to say where its words go. */
-.page-text { position: absolute; min-height: 69.6px; padding-top: var(--sp-14); color: #1a1a1a; outline: 2px dashed rgb(0 0 0 / 0.12); outline-offset: 8px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text; -webkit-user-select: text; caret-color: currentColor; }
-.page-text:focus { outline-color: color-mix(in srgb, var(--accent, #2563eb) 45%, transparent); }
-.page-text-p { position: relative; margin: 0; min-height: 1lh; }
-/* A list's mark, before its words, as the page draws it. */
-.page-text-p[data-style='bullet']::before, .page-text-p[data-style='bullet2']::before { content: '•'; }
-.page-text-p[data-style='check']::before { content: '☐'; }
-.page-text-p[data-style='checked']::before { content: '☑'; }
-.page-text-p[data-style='numbered'] { counter-increment: page-text-n; }
-.page-text-p:not([data-style='numbered']) { counter-reset: page-text-n; }
-.page-text-p[data-style='numbered']::before { content: counter(page-text-n) '.'; }
-.page-text-p::before { position: absolute; left: var(--indent, 0); transform: translateX(calc(-100% - 10px)); }
-</style>

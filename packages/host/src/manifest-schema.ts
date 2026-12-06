@@ -24,7 +24,6 @@ export const BRINGS = {
   // which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
   // A run component's devices: the bridge until 0427's Devices merge. What runs code is a feature's (0427 §6).
-  devices: { points: ['kuraa.run.devices'], half: 'host', label: 'devices' },
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
 } as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
 export type BringsKind = keyof typeof BRINGS;
@@ -87,6 +86,10 @@ const CODE_GONE =
 const FORMAT_SERVICES = 'kuraa.run.formats';
 const FORMAT_SERVICES_GONE =
   'it brings format services ("kuraa.run.formats"), which Kuraa no longer takes from a run component (0428): a shown type\'s service is its format\'s, given in its host half (defineFormat({ type, service }) from @kuraa-writer/format-kit/host; "requires": { "kuraa.format": "4.0" }, "brings": { "formats": [its type\'s id] })';
+/** A run component's devices (0181's `kuraa.run.devices`), gone with 0427 §4: refused by name, saying what took their place. */
+const DEVICES = 'kuraa.run.devices';
+const DEVICES_GONE =
+  'it brings devices as a run component ("kuraa.run.devices"), which Kuraa no longer takes (0427): a kind of device is a provider\'s of the Devices feature, a person\'s feature contributing it from its person part (contribute(DEVICE_KINDS, …) from @kuraa-writer/devices/contract) with its pairing its own credential; "scope": "person", "brings": { "features": [its id] }, "requires": { "kuraa.host": "5.0", "devices.kinds": "1.0" }';
 
 const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
@@ -134,6 +137,7 @@ export const manifestSchema = z
             const keys = iss.code === 'unrecognized_keys' ? (iss.keys ?? []) : [];
             if (keys.some((k) => (CODE_KINDS as readonly string[]).includes(k))) return CODE_GONE;
             if (keys.includes('formatServices')) return FORMAT_SERVICES_GONE;
+            if (keys.includes('devices')) return DEVICES_GONE;
             return `its "brings" names what it brings, by kind (${Object.keys(BRINGS).join(', ')}), each a list of ids`;
           },
         })
@@ -171,6 +175,7 @@ export const manifestSchema = z
   .refine((m) => !(SYNCS in (m.requires ?? {})) && !(SYNCS in (m.uses ?? {})), { error: SYNCS_GONE })
   .refine((m) => !(CODE in (m.requires ?? {})) && !(CODE in (m.uses ?? {})) && !CODE_KINDS.some((k) => k in ((m.brings as object | undefined) ?? {})), { error: CODE_GONE })
   .refine((m) => !(FORMAT_SERVICES in (m.requires ?? {})) && !(FORMAT_SERVICES in (m.uses ?? {})) && !('formatServices' in ((m.brings as object | undefined) ?? {})), { error: FORMAT_SERVICES_GONE })
+  .refine((m) => !(DEVICES in (m.requires ?? {})) && !(DEVICES in (m.uses ?? {})) && !('devices' in ((m.brings as object | undefined) ?? {})), { error: DEVICES_GONE })
   .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
     error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
   });
@@ -270,7 +275,7 @@ export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): stri
 export function manifestJsonSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { target: 'draft-2020-12', unrepresentable: 'any' }) as Record<string, unknown> & { properties: Record<string, Record<string, unknown>> };
   // Feature 4's page half refused by name (FEATURE_4_GONE), and a run component's syncs (SYNCS_GONE), code (CODE_GONE)
-  // and format services (FORMAT_SERVICES_GONE), in what it requires and uses; the sidebar's views, the shell's now
+  // format services (FORMAT_SERVICES_GONE) and devices (DEVICES_GONE), in what it requires and uses; the sidebar's views, the shell's now
   // (SIDEBAR_VIEWS_GONE), wherever named.
   const gone = (...names: string[]) => ({ not: { anyOf: names.map((n) => ({ required: [n] })) } });
   schema.properties.requires = {

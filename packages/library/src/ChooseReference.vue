@@ -57,14 +57,14 @@ const byline = (authors: string[], year: string) => [authors.slice(0, 2).join(',
 </script>
 
 <template>
-  <div class="choose-reference" data-testid="choose-reference" @keydown.esc.stop="emit('cancel')">
+  <div class="library-choose-reference" data-testid="choose-reference" @keydown.esc.stop="emit('cancel')">
     <h3>{{ S.chooseTitle }}</h3>
     <p class="muted">{{ S.chooseAbout(file) }}</p>
     <input ref="field" v-model="text" type="search" :placeholder="S.choosePlaceholder" :aria-label="S.choosePlaceholder" data-testid="choose-reference-text">
-    <ul class="choose-reference-list">
+    <ul class="library-choose-reference-list">
       <li v-for="e in shown" :key="e.key">
         <button type="button" :data-testid="`choose-reference:${e.key}`" @click="emit('chosen', { key: e.key })">
-          <span class="choose-reference-title">{{ e.title || e.key }}</span>
+          <span class="library-choose-reference-title">{{ e.title || e.key }}</span>
           <span class="muted">{{ byline(e.authors, e.year) }} · @{{ e.key }}</span>
         </button>
       </li>
@@ -73,31 +73,18 @@ const byline = (authors: string[], year: string) => [authors.slice(0, 2).join(',
     <template v-if="found.length || searching">
       <h4>{{ S.chooseFromLibraries }}</h4>
       <p v-if="searching && !found.length" class="muted">{{ S.loading }}</p>
-      <ul class="choose-reference-list">
+      <ul class="library-choose-reference-list">
         <li v-for="i in found" :key="i.id">
           <button type="button" :data-testid="`choose-library:${i.id}`" @click="emit('chosen', { id: i.id })">
-            <span class="choose-reference-title">{{ i.title }}</span>
+            <span class="library-choose-reference-title">{{ i.title }}</span>
             <span class="muted">{{ byline(i.authors, i.year) }}</span>
           </button>
         </li>
       </ul>
     </template>
-    <div class="choose-reference-actions">
+    <div class="library-choose-reference-actions">
       <button type="button" data-testid="choose-reference-cancel" @click="emit('cancel')">{{ S.cancel }}</button>
     </div>
   </div>
 </template>
 
-<style>
-.library-dialog { border: 1px solid var(--border); border-radius: var(--r-10); background: var(--surface); color: var(--text); padding: var(--sp-16); box-shadow: 0 8px 30px rgb(0 0 0 / 0.2); }
-.choose-reference { width: min(520px, 90vw); max-height: 70vh; display: flex; flex-direction: column; gap: var(--sp-8); }
-.choose-reference h3 { margin: 0; font-size: var(--fs-15); }
-.choose-reference h4 { margin: 6px 0 0; font-size: var(--fs-12); color: var(--muted); }
-.choose-reference p { margin: 0; font-size: var(--fs-12); }
-.choose-reference input { width: 100%; box-sizing: border-box; }
-.choose-reference-list { list-style: none; margin: 0; padding: 0; overflow: auto; }
-.choose-reference-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; font-size: var(--fs-13); }
-.choose-reference-list button:hover, .choose-reference-list button:focus-visible { background: var(--accent-soft); }
-.choose-reference-title { font-weight: 600; }
-.choose-reference-actions { display: flex; justify-content: flex-end; }
-</style>

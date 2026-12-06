@@ -9,12 +9,14 @@ export const S = {
   newDocumentIn: (folder: string, keys: string) => (folder ? `New document in ${folder} (${keys})` : `New document (${keys})`),
   /** ▾ beside ＋: its menu, of a file of another kind, a folder, and what the views add (0156). */
   newMore: 'More: a new file or folder',
-  /** ⚙ at the sidebar's foot, at its right (0186, 0190). */
-  settings: 'Settings',
   /** At the sidebar's foot, at its left (0190): the sidebar put away. */
   hide: 'Hide the sidebar',
-  /** The view's name in the bar, a menu of the views (0232). */
+  /** The view's name in the bar, a menu of the workspace's views (0232). */
   views: 'Show another view',
+  /** Above one of your views (0429): the workspace what is done there goes into. */
+  into: 'Into',
+  /** Its tooltip: which, and that another may be chosen. */
+  intoTip: (name: string) => `What you do here goes into ${name}: choose another workspace`,
   /** ‹ in the bar above Search (0190, 0276): back to the view it was opened over. */
   back: (first: string) => `Back to ${first}`,
   /** × in the search field: what is typed cleared (0156). */

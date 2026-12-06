@@ -21,7 +21,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { blocks as rmBlocks, GenerationConflictError, HashChangedError, type DocumentContent } from 'rmapi-js/lazy';
-import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PageEdit, PdfPage, SentItem } from '@kuraa-writer/run-kit';
+import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PageEdit, PdfPage, SentItem } from '@kuraa-writer/devices/contract';
 import type { At, Cloud, Item, LibraryWriter, PageWriter } from './cloud.js';
 import { authorsOf, blankScene, editedPage, KURAA_AUTHOR } from './edit.js';
 import { placeInk } from './place.js';

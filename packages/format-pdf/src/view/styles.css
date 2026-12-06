@@ -27,9 +27,9 @@
 .format-pdf-page .format-pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .format-pdf-page .format-pdf-mark { position: absolute; border-radius: var(--r-2); background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
 .format-pdf-page .format-pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
-/* The caller's layer over each page (0252: a device's ink): over its marks, under its text, so the text is still selected. */
-.format-pdf-view .format-pdf-page .format-pdf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-/* Drawn on: over the text, and over the links, which do not take the pointer meanwhile. */
-.format-pdf-view .format-pdf-overlay-active .format-pdf-page .format-pdf-overlay { z-index: 2; }
-.format-pdf-view .format-pdf-overlay-active .format-pdf-page .annotationLayer { pointer-events: none; }
-.format-pdf-view .format-pdf-overlay-active .format-pdf-page .annotationLayer * { pointer-events: none; }
+/*
+ * The caller's layer over each page (0252: a device's ink; 0426 H9): over its text and its links, taking no pointer
+ * itself, so the text is still selected and the links followed through it; what is drawn in it takes the pointer where
+ * it says so (drawing on it).
+ */
+.format-pdf-view .format-pdf-page .format-pdf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; }

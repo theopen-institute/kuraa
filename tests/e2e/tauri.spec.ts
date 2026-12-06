@@ -89,8 +89,10 @@ async function openNotes(app: Launched): Promise<void> {
   await app.waitFor(inPage(`return shown($t('editor')) && ($t('status')?.textContent ?? '').includes('Connected');`), { timeout: 20_000 });
 }
 
+/** Settings, at You: at the foot of the sidebar's header menu (0429). */
 async function openSettings(app: Launched): Promise<void> {
-  await click(app, 'sidebar-settings');
+  await click(app, 'workspace-switcher');
+  await click(app, 'workspace-settings');
 }
 
 /** Type at the end of the paragraph that has `paragraph` in it, as the system would put typed text in. */

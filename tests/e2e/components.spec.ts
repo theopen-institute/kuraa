@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
 import { E2E } from './env.js';
 import { openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
@@ -27,10 +27,10 @@ async function ownHost(formats?: string[]): Promise<RunningHost> {
   writeFileSync(join(dir, 'notes.md'), '# Notes\n\nPlain text here. [A web link](https://example.org/) and [a script](javascript:document.title="pwned").\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
-  return startHost({ features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests],
+  return startHost({ features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests],
     dir,
     ...(formats ? { types: standardTypes.filter((t) => formats.includes(t.id)) } : {}),
-    run: { engines: [], components: standardDevices, dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-components-data-')) },
+    run: { engines: [], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-components-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });

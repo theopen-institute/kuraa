@@ -9,6 +9,8 @@
 /** Whose account a credential reaches, as people know it; and whatever more the component keeps with it. */
 export interface CredentialAccount {
   name: string;
+  /** What the account's plan keeps from what Kuraa does there, in words, where that matters (a tablet's: 0181), kept with it and shown in its row. */
+  limits?: string;
 }
 
 /** What the host gives a component checking a credential. */

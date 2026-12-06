@@ -18,7 +18,7 @@ describe('pdf.js’s viewer stylesheet, kept to the view', () => {
     const nested: string[] = [];
     postcss.parse(written).walkRules((rule) => {
       let inRule = false;
-      for (let at = rule.parent; at; at = at.parent) if (at.type === 'rule') inRule = true;
+      for (let at: postcss.Node | undefined = rule.parent; at; at = at.parent) if (at.type === 'rule') inRule = true;
       for (const s of rule.selectors) {
         if (inRule) nested.push(s);
         else if (!s.startsWith(`.${SCOPE}`)) outside.push(s);

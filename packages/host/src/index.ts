@@ -12,7 +12,7 @@ export { lastResort, type LastResortOptions } from './lastresort.js';
 export { refuseDownloads } from './render-downloads.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
-export { loadDevices, runProviders, type RunProviders } from './run-providers.js';
+export { runProviders, type RunProviders } from './run-providers.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa-writer/server's release.ts). */

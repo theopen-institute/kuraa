@@ -1,9 +1,14 @@
 // History's page part (0317; 0417 §3): its surface beside the document (`shell.surfaces`), staying while a version is
 // shown in the document's place (`versions`), and Save version… in the document's menu (`shell.menus`), by name, as you.
+//
+// Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
+// from styles.css, every class it draws starting "history-"). packages/component-test/test/sealed.test.ts builds and
+// checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type PageContext } from '@kuraa-writer/feature-kit/client';
 import HistoryPanel from './HistoryPanel.vue';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** Its surface's id: the feature's own (and so its command's). */
 const SURFACE = 'history';
@@ -44,6 +49,7 @@ export const historyPage = definePage('history', (ctx) => ({
       documentMenu: () => [{ command: SURFACE, testid: 'menu-history' }, { command: SAVE, testid: 'menu-save-version' }],
     }),
   ],
+  styles: STYLES,
 }));
 
 export const clients = { history: historyPage };

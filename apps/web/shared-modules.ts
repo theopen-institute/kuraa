@@ -60,7 +60,8 @@ const ENTRY = '\0kuraa-shared:';
  */
 async function buildShared(root: string, outDir: string, mode: string): Promise<void> {
   const files = entryFiles(root);
-  const anchors = ['client/src/index.ts', 'session/src/index.ts', 'formats/src/index.ts'].map((p) => resolve(root, '../../packages', p));
+  // Kuraa's components' contracts (0426, H3) from the features' list, which depends on each component.
+  const anchors = ['client/src/index.ts', 'session/src/index.ts', 'formats/src/index.ts', 'features/src/client.ts'].map((p) => resolve(root, '../../packages', p));
   const shared = new Map(SHARED.map((s) => [s.name, s]));
   await build({
     configFile: false,

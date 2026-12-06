@@ -11,8 +11,7 @@
 // is known before any text is made. Texts are converted by the host's pandoc
 // a batch of pages at a time, each page apart where a batch cannot be.
 import { stringify } from 'yaml';
-import { fieldNames, KURAA_FIELD_PREFIX, kuraaField, slugify } from '@kuraa-writer/feature-kit/workspace';
-import { ID_FIELD, docHref, newDocumentId } from '@kuraa-writer/links/contract';
+import { DOCUMENT_ID_FIELD, documentHref, fieldNames, KURAA_FIELD_PREFIX, kuraaField, newDocumentId, slugify } from '@kuraa-writer/feature-kit/workspace';
 import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, isPage, notionId, stripId, withoutExportRoot } from './export.js';
 import { pageBody, readPage, withTokens, type PageInfo, type Property, type Target, type Value } from './page.js';
@@ -223,7 +222,7 @@ export async function planNotion(input: PlanInput, newId: () => string = newDocu
       // A place in the page itself (a block's anchor, which no heading of Kuraa's has): its words.
       if ('path' in t && t.path === page) return null;
       const to = pageAt(t);
-      if (to) return docIds.has(to) ? docHref(docIds.get(to)!) : null;
+      if (to) return docIds.has(to) ? documentHref(docIds.get(to)!) : null;
       return 'url' in t ? t.url : null;
     },
     file: (t: Target) => ('path' in t && files.has(t.path) && !isPage(t.path) ? fileIn(page, t.path) : null),
@@ -253,7 +252,7 @@ export async function planNotion(input: PlanInput, newId: () => string = newDocu
     return {
       kind: 'document',
       title: info.get(page)!.title,
-      header: { [ID_FIELD]: docIds.get(page), ...header },
+      header: { [DOCUMENT_ID_FIELD]: docIds.get(page), ...header },
       body: texts.get(page) ?? '',
       media: mine ? [...mine].map(([path, name]) => ({ name, bytes: files.get(path)! })) : [],
     };

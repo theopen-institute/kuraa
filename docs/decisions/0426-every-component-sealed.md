@@ -289,6 +289,55 @@ sets, subdocuments and templates. `check` learns where a component's point is de
 `inspector.sections` is declared in `@kuraa-writer/inspector/contract`, named among the peers. What a contract holds
 that is the workspace's goes to H2 first.
 
+*H3, as built (6 December).* Twelve contracts are published and shared, each as the editor's is: its package's
+`publishConfig.exports` gives `./contract` alone from `dist/`, `files: ["dist"]`, its `build` is tsup and
+`contract-types.mjs`, and it is in `tsconfig.contracts.json`, the reference's entries and `build:contracts` (both
+written from the table by `shared-lists.mjs`). Each package's `tsup.config.ts` is `scripts/contract-build.mjs`, which
+leaves out the table's modules by exact name and builds in the rest (the kernel's code; yaml, for compile's and sets'
+files; zod, for annotations' route), so the published module imports nothing its peers do not give. Its declarations
+may import zod (the schema of annotations' `SHOWN`), which annotations depends on. Checked against the code:
+
+- **On the page alone**, as their points and services are the page's: devices (`devices.devices`,
+  `devices.pdf-links`), files (`files.rows`; it imports the page's `FILE_DRAG`), inspector (`inspector.sections`),
+  library (`library.references`), onetext (`onetext.seams`).
+- **On the host alone**: search (`search.properties`, the host's point, 0218).
+- **On both**, as both halves of other components read them: annotations (`annotations.kinds`, the files' format,
+  `findPassage`, the kinds' drawing kit), compile (a folder's compile settings, which import's plans write), details
+  (`detailsOfText`, the corkboard's two halves), import (`import.sources`, `import.plans`), links, sets (`readSet`,
+  `coerce`, the history as columns: search's host half and details' page half).
+- **Dropped**: subdocuments and templates. Neither offers a point or a service, and no other component imports either
+  (their rows in the survey are their own imports of `files`, `onetext` and the order). Each stays its component's own
+  until another wants it. format-pandoc's contract, which H6 reads `readCitation` from, is not here: there is no such
+  module yet, and H6 makes it (with what references-zotero needs) and publishes it the same way.
+- **Nothing 0427 moves**: run-kit's references, devices and voices stay run-kit's modules, unpublished as contracts.
+  `devices/contract` gains `devices.kinds` there, and with it the host's side of the table.
+- **Moved to `/workspace`**: a document's id, which the core's index (`workspace-index.ts`'s own `ID_FIELD`) and
+  imports (`imports.ts`' own `idIn`) read too, each with a copy of Links'. Links' `ID_FIELD`, `idInHeader`,
+  `idFields`, `newDocumentId` and `docHref` are the kernel's (`doc-links.ts`), given as `DOCUMENT_ID_FIELD`,
+  `documentIdIn`, `documentIdFields`, `newDocumentId` and `documentHref`; the host's copies went, and import-notion no
+  longer depends on Links. Links' contract keeps what is its own: how a link names a heading (`pandocIdentifier`) and
+  the ids' lookup (`IdLookup`). engine-r's copy of `pandocIdentifier` waits for its step (Links' contract is now the
+  host's to give it). Kept where they were, as their components' own: annotations' drawing kit (a comment kind's),
+  the inspector's `notesOf`, sets' `historiesFrom`.
+- **One copy.** The page's import map and the host's resolve hook give each by name. In the app's build a component's
+  own import of its `contract.ts` is the shared module too (`apps/web/shared-modules.ts`, as for format-pdf's
+  `PdfView`), and the shared modules are found from the features' list (`features/src/client.ts`), which depends on
+  every component. A module a contract re-exports, imported by its own component directly (annotations' `./kinds.js`),
+  is bundled with that component as well: tokens are compared by their ids, and the functions are pure, so the two
+  agree.
+- **`check` finds a point's contract by its id** (`declaredIn`, component-test): a point `<owner>.<name>` whose owner
+  has a published contract in the table is declared there, and `@kuraa-writer/<owner>` is asked for among the peers
+  (`inspector.sections`, `files.rows`, and the editor's `editor.*` by the same rule, which was a special case); else the
+  kit whose `POINTS` describe it. One special case stays: `shown.*`, the views of shown files, in the editor's contract,
+  whose id they do not start with. A point of a component from elsewhere asks nothing, as its id does not say its
+  package.
+- **The lint** holds a sealed component's `contract.ts` to the sides the table shares it on (a page-only contract may
+  import `feature-kit/client`); one not in the table, to both. A sealed half may import the contracts its side shares,
+  as it may the kits.
+- **Left for the kits' release to npm**: a component's `package.json` lists what its halves need (Vue, the kernel at
+  `workspace:*`), which a contract-only package would not; packing one to publish will need its dependencies pruned
+  to its peers. Each is published at its package's version (0.1.0); its points keep their own versions in its manifest.
+
 **H4. `ctx.drag`**, built on the page's one copy, as `fileDrags.ts` builds `dragFile` and `dropTarget`:
 
 ```ts
@@ -451,6 +500,108 @@ What did not fit as written:
   in a bundle would refuse what a library draws under its own names.
 - **A class inside `:is()` or `:where()` does not count** as naming the component's own, as one inside `:not()` or
   `:has()` cannot: `:is(.a-x, .other)` would reach others. Two selectors say it instead.
+
+### Step 0's checks, corrected
+
+Sealing the near components found four places where the checks read more than this record says
+(`worktree-426-check-fixes`, merged before blocks-mermaid was sealed):
+
+- **Imports are a module's real imports.** `importProblems`, the prefix check's walk and sealed.test read imports with
+  TypeScript's `preProcessFile`, which takes any `require("…")`, `define([…])` or worker's file in a bundled
+  dependency for an import. They now share `component-test/src/imports.ts`: a module's ES imports (static, `export …
+  from`, and `import()` by a literal string), read with es-module-lexer, the lexer Vite reads modules with (a
+  devDependency, built into the published kit). In a host half a `require` by a literal string (or the `__require` a
+  bundler makes with `createRequire`) counts too, as Node resolves it from the component's folder; it is read from
+  TypeScript's syntax tree. A module that cannot be read is said to be so. Tests: `bundled.test.ts` passes a page half
+  carrying lodash's, elkjs's and cytoscape's guarded calls, and still refuses a page half's `import` and `import()` of
+  what the page does not share, and a host half's `require` of a package not among its dependencies.
+- **Class names are Vue's.** The prefix check read every `class:` property in the bundle. It now reads what is given
+  to Vue's own functions, known by what the module imports from `vue` (shared, so always imported by name): the props
+  of `createElementVNode`, `createElementBlock`, `createVNode`, `createBlock` and `h` (a hoisted `_hoisted_1` followed
+  to its object, `mergeProps` and its kin opened), `normalizeClass`'s arguments, and the `class` attributes of a static
+  tree given to `createStaticVNode`. A module that imports nothing from `vue` is not parsed. The bundle and not the
+  component's `.vue` sources, compiled again: what is checked is what is published, which need not carry its sources,
+  built by whatever the author builds with; and a module's boundaries in a bundle are only a bundler's comments, gone
+  when it is minified. A bundled Vue library's classes would be read as the component's: none is bundled today.
+  Tests: `bundled.test.ts` (a library's `{ class: "actor" }` passes, a class `createElementVNode` draws that is not its
+  own is refused), with `acme-unprefixed` still failing six ways.
+- **A type's import reaches nothing, in the lint.** The walk from each manifest entry (now `scripts/sealed-reach.mjs`,
+  used by `eslint.config.js`) followed `import type`. It no longer follows `import type …` or `export type … from`, nor,
+  in a `.vue` file, an import whose every member is a type written inline (`import { type X }`), which Vue's compiler
+  drops. In a `.ts` file that one still reaches: the repository's `verbatimModuleSyntax` keeps it as `import {} from`,
+  and a build carries the module and runs it (tried with the template's build). feature-example's moved `RoomMark`
+  stays where step 2 put it. Test: `sealed-reach.test.ts`, on the fixture `acme-type-import`, whose page half takes a
+  type from its host module and is not held to it, and whose inline type import in a `.ts` file still reaches.
+- **The client drew a component's class.** `ThemeEditorMount.vue` drew `theme-editor-mount`, in theme-editor's prefix:
+  it is the core's `theme-panel-mount` (nothing styled it). `component-classes.test.ts` now also reads the static
+  classes of the client's `.vue` templates, with Vue's compiler: none has a component's prefix but the files list's
+  (`files-list`, `files-list-folder`, `files-list-name`, FilesList.vue), listed as style.css's exceptions are, for a
+  component not yet sealed, and refused once files is sealed.
+
+## Step 2 (near), as built
+
+Each component a branch of its own (`worktree-seal-<component>`), made from `main` and merged alone, with one branch
+before them for the test (`worktree-seal-host-halves`) and this note after. What each needed:
+
+- **popup-menus, haptics, menu-bar, notifications**: the mark alone. They import only the page's kit and their own
+  files, and draw nothing of their own but notifications' settings, whose classes are its own (`notifications-…`) or
+  common (`pref-check`, `pref-hint`, H1). None brings styles.
+- **tool-tinytex, env-podman**: the mark, and a `label` in the manifest (`TinyTeX`, `Podman`), which `checkComponent`
+  asks of every component. A `description` it refuses where a component brings no feature, so they have none. Their
+  host halves import only run-kit (and `run-kit/node`), which the host shares, and Node's own modules.
+- **publish**: its dialog's scoped `<style>` became `styles.css`; the root `publish` became `publish-dialog` (a class
+  that is the id alone is not prefixed), and the client's `naming-hint` and `naming-error`, which it borrowed (H1 left
+  them out), became its own `publish-hint` and `publish-error`, with the client's rules (the client keeps its own for
+  its dialogs). `primary`, `danger`, `modal-actions` and `warn` are common.
+- **history**: its `<style>` became `styles.css`; the list `history` became `history-list`, and `selected`
+  `history-selected`.
+- **quickopen**: its `<style>` became `styles.css`. Its classes were `quick-open-…` though its id is `quickopen`, so all
+  are renamed (`quickopen-dialog`, `-list`, `-shown`, `-where`, `-keys`, `-empty`, `-commands`, and `chosen`
+  `quickopen-chosen`). Its test ids (`quick-open…`) and its list's element id stay: specs and `aria-controls` read them.
+- **sync-git**: its point, syncs, is the core's `kuraa.backups` since 0422, so it was near. It drew the client's Settings
+  classes (`components-group`, `components-note`, `menu-devices`, `device-dot` with `online`, `device-who`,
+  `device-state`, `person-row`) and had no styles of its own. They became its own (`sync-git-group`, `-note`, `-list`,
+  `-dot`, `-online`, `-who`, `-state`, `-add`), in a new `styles.css` with the rules as Settings applied them where its
+  panel is drawn (`.settings-content .components-group`'s padding and `.settings-components .components-note`'s grid
+  folded in). `muted` and `error-line` are common.
+- **feature-example**: it got the manifest it lacked, as the host's tests had written one for it (id `marks`, bringing
+  the features `marks` and `mark-lengths` and the format `marks`, `runtimes` node and bare, the points it requires,
+  `uses` `kuraa.commit-line`, `provides` `marks.notes`, `may` `workspace.delete` and `notify`), with a label and a
+  description, and a host module of its own, `src/host.ts`, giving both features, as the template's is
+  (outside-component.test wrote that file itself; it now copies it with the rest). Its page part became `client.ts`'s
+  default export. Its classes became `marks-…` (`marks-mark`, `marks-mark-mine`, `marks-list`, for `example-…`),
+  renamed in features.spec and feature-hooks.spec, which locate the decoration by it. `RoomMark` moved from `index.ts`
+  to `marks.ts`, which both halves share: the page half imported the type from the host's module, and the lint counts
+  a type's import as reaching the file, so it held `index.ts` to the page's modules.
+- **theme-editor**: its scoped `<style>` became `styles.css`; `te-…` became `theme-editor-…`, the root
+  `theme-editor-panel`, and `over`, `given`, `bad` and `check` prefixed. The scheme's pressed button, which the client's
+  `button.active` drew, is `theme-editor-active`, with that rule written `button.theme-editor-active` so that the page's
+  hover still wins over it as before. Without `scoped` its selectors lost an attribute's specificity; where they meet
+  the page's rules (`.menu-facts`' margin, `.pref-group`'s gap) they still win, later on the page at equal specificity.
+- **blocks-mermaid**, after step 0's checks were corrected (above), which it waited for: the mark, and a `label`
+  (`Mermaid`). It draws nothing with Vue and has no look of its own (Mermaid's SVG is styled by its theme variables),
+  so no `styles.css`. Mermaid stays bundled into its page half, as nothing else shares it: built as one module, the
+  page half imports only editor-kit, which the page shares.
+
+What did not fit:
+
+- **sealed.test could not load a host half** (`worktree-seal-host-halves`, merged first). It builds a component into a
+  folder of the temporary directory, with no node_modules, and the host gives a host half what it shares through Node's
+  resolve hook (`host-shared.ts`), which vitest's module runner does not take: every host half failed with "Cannot find
+  package '@kuraa-writer/feature-kit/host'" (or `run-kit`). Step 0 sealed only the sidebar, which has none. The
+  component's own `node_modules` is now linked beside its build when it has a host half: the workspace's copies, the
+  ones the host runs with. The other branches' sealed tests pass with it, and fail without it.
+- **blocks-mermaid was not sealed with the others** (sealed since, above): the check refused what Mermaid bundles, not anything of the renderer's. Built as
+  one module, its page half carries Mermaid and its dependencies, and (a) `importProblems` and sealed.test read imports
+  with TypeScript's `preProcessFile` in its JavaScript mode, which takes guarded CommonJS and AMD calls in bundled code
+  (`require("util")` in lodash's Node check, `require("web-worker")` and `./elk-worker.min.js` in elkjs's fallback,
+  `define(["layout-base"])` in cytoscape's UMD wrappers) for imports the page does not share; (b) the prefix check reads
+  every `class:` property in the bundle as a Vue template's, so Mermaid's own objects (`{ class: "actor" }`, `task`,
+  `rect`, …) are refused as unprefixed classes, though the record means to leave a bundled library's names to review.
+  Its manifest also lacked a `label`. Sealing it waited for the check to read only real imports (ES `import`,
+  `import()`, and `require` only in a host half) and only Vue's compiled names (the calls Vue's compiler makes, or
+  none from bundled dependencies).
+- **voice-cloud and voice-kokoro** wait for read aloud's point (H8, 0427), as the brief had it.
 
 ## What it costs
 

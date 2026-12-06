@@ -7,7 +7,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
-import { docHref } from './contract.js';
+import { documentHref } from '@kuraa-writer/feature-kit/workspace';
 import { BOOKMARKS_FIELD, bookmarkKind, readBookmarks, typedBookmark } from './bookmarks.js';
 import { matching, titleOf } from './picker.js';
 import { S } from './strings.js';
@@ -108,7 +108,7 @@ function focusField() {
 async function choose(f: NavigationFile) {
   typed.value = '';
   const id = await props.idOf(f);
-  add(id ? docHref(id) : f.path);
+  add(id ? documentHref(id) : f.path);
 }
 function enter() {
   const web = typedBookmark(typed.value);

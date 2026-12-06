@@ -8,6 +8,12 @@
 // `styles` parsed with PostCSS's selector parser; the class names its bundle draws are read from Vue's compiled
 // templates (their static `class` strings, and the strings and keys given to `normalizeClass`). A name made at run time
 // (`${kind}-row`) is left to review.
+//
+// Vue's compiled templates are told apart in the bundle by the calls they make: Vue is shared, so a bundle imports it
+// by name (`import { createElementVNode, normalizeClass } from "vue"`), and only what is given to those functions is a
+// template's. A bundled library's own objects (Mermaid's `{ class: "actor" }`) never are, and a library's names are left
+// to review, as names set by DOM code are. Read from the bundle, not from the component's .vue sources: what is checked
+// is what is published, which need not carry its sources, built by whatever an author builds with.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,6 +27,7 @@ import { fakePageContext } from '@kuraa-writer/component-fakes';
 // The page's common classes (0426 H1), which any component may draw and use without its prefix: feature-ui's list, as
 // the page's stylesheet has them.
 import { COMMON_CLASSES } from '@kuraa-writer/feature-ui';
+import { importsOf } from './imports.js';
 
 
 /** A component's prefixes: its id's and those of the features it brings, each with `.` as `-`, and `-` after it. */
@@ -71,10 +78,17 @@ export interface DrawnClass {
   partial: boolean;
 }
 
+/** Vue's functions that make an element or a component, its props their second argument. */
+const VNODES = new Set(['createElementVNode', 'createElementBlock', 'createVNode', 'createBlock', 'h']);
+/** Vue's functions that pass props on, each argument props. */
+const PROPS = new Set(['mergeProps', 'normalizeProps', 'guardReactiveProps']);
+
 /**
- * The class names a built module draws that can be read without running it: Vue's compiled templates' (a `class`
- * property's string, as in `{ class: "a b" }`; the strings, keys and branches given to `normalizeClass`), the head of a
- * template string where it has one.
+ * The class names a built module draws that can be read without running it: Vue's compiled templates', told by the
+ * functions they call that the module imports from `vue` (a `class` property's string in the props given to
+ * `createElementVNode` and its kin, as `{ class: "a b" }` or a hoisted `_hoisted_1`; the strings, keys and branches given
+ * to `normalizeClass`; the `class` attributes of a static tree given to `createStaticVNode`), the head of a template
+ * string where it has one. What a module draws without Vue's functions is not read.
  */
 export function drawnClasses(text: string, file = 'module.js'): DrawnClass[] {
   const out: DrawnClass[] = [];
@@ -107,12 +121,58 @@ export function drawnClasses(text: string, file = 'module.js'): DrawnClass[] {
     if (ts.isBinaryExpression(e) && (e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || e.operatorToken.kind === ts.SyntaxKind.BarBarToken)) return from(e.right);
     // A call (`normalizeClass(…)`) is read where it is visited, below.
   };
+  // A module that imports nothing of Vue's draws nothing this reads (a bundled library's chunk): not parsed.
+  if (!pageImports(text, file).includes('vue')) return out;
+  const source =ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+  // Vue's functions, by the names the module imports them as (`createElementVNode`, `normalizeClass as normalizeClass$1`,
+  // or a namespace's members), and the module's variables, for the props Vue's compiler hoists (`_hoisted_1`).
+  const fromVue = new Map<string, string>();
+  const namespaces = new Set<string>();
+  const variables = new Map<string, ts.Expression>();
+  for (const s of source.statements) {
+    if (ts.isImportDeclaration(s) && ts.isStringLiteral(s.moduleSpecifier) && s.moduleSpecifier.text === 'vue') {
+      const b = s.importClause?.namedBindings;
+      if (b && ts.isNamespaceImport(b)) namespaces.add(b.name.text);
+      else if (b) for (const e of b.elements) fromVue.set(e.name.text, (e.propertyName ?? e.name).text);
+    }
+  }
+  const declared = (n: ts.Node): void => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && !variables.has(n.name.text)) variables.set(n.name.text, n.initializer);
+    ts.forEachChild(n, declared);
+  };
+  if (fromVue.size || namespaces.size) declared(source);
+  const vueFunction = (e: ts.Expression): string | null => {
+    if (ts.isIdentifier(e)) return fromVue.get(e.text) ?? null;
+    if (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) && namespaces.has(e.expression.text)) return e.name.text;
+    return null;
+  };
+  const hoistedRead = new Set<string>();
+  const props = (e: ts.Expression | undefined): void => {
+    if (!e) return;
+    if (ts.isParenthesizedExpression(e)) return props(e.expression);
+    if (ts.isObjectLiteralExpression(e)) {
+      for (const p of e.properties) if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && p.name.text === 'class') from(p.initializer);
+      return;
+    }
+    if (ts.isIdentifier(e) && variables.has(e.text) && !hoistedRead.has(e.text)) {
+      hoistedRead.add(e.text);
+      return props(variables.get(e.text));
+    }
+    if (ts.isCallExpression(e) && PROPS.has(vueFunction(e.expression) ?? '')) e.arguments.forEach(props);
+  };
   const visit = (n: ts.Node): void => {
-    if (ts.isPropertyAssignment(n) && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) && n.name.text === 'class') from(n.initializer);
-    else if (ts.isCallExpression(n) && /(^|\.)_?normalizeClass(\$\d+)?$/.test(n.expression.getText())) n.arguments.forEach(from);
+    if (ts.isCallExpression(n)) {
+      const name = vueFunction(n.expression);
+      if (name && VNODES.has(name)) props(n.arguments[1]);
+      else if (name === 'normalizeClass') n.arguments.forEach(from);
+      else if (name === 'createStaticVNode') {
+        const html = n.arguments[0];
+        if (html && (ts.isStringLiteral(html) || ts.isNoSubstitutionTemplateLiteral(html))) for (const m of html.text.matchAll(/\sclass="([^"]*)"/g)) words(m[1]!, false, false);
+      }
+    }
     ts.forEachChild(n, visit);
   };
-  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS));
+  if (fromVue.size || namespaces.size) visit(source);
   return out;
 }
 
@@ -124,8 +184,14 @@ const STUB: unknown = new Proxy(function () {}, {
 });
 const STUB_MODULE: unknown = new Proxy({}, { get: (_t, k) => (k === '__esModule' ? true : k === 'then' ? undefined : STUB), has: () => true });
 
-/** The modules a file imports (static, re-exported, and dynamic by a string), each once. */
-const importsOf = (text: string) => [...new Set(ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName))];
+/** The modules a page half's file imports (imports.ts), none where it cannot be read (importProblems says so). */
+const pageImports = (text: string, file: string) => {
+  try {
+    return importsOf(text, { file });
+  } catch {
+    return [];
+  }
+};
 
 /**
  * A built page half's module, run in Node: what the page shares given as this check's own feature-kit (the fakes'), or
@@ -140,7 +206,7 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
     const f = queue.shift()!;
     if (files.includes(f) || !existsSync(f)) continue;
     files.push(f);
-    for (const spec of importsOf(readFileSync(f, 'utf8'))) {
+    for (const spec of pageImports(readFileSync(f, 'utf8'), f)) {
       if (spec.startsWith('.') || spec.startsWith('/')) queue.push(resolve(dirname(f), spec));
       else bare.add(spec);
     }
@@ -203,7 +269,7 @@ export async function classProblems(dir: string, m: { id: string; page?: string;
     if (seen.has(f) || !existsSync(f)) continue;
     seen.add(f);
     const text = readFileSync(f, 'utf8');
-    for (const spec of importsOf(text)) if (spec.startsWith('.')) queue.push(resolve(dirname(f), spec));
+    for (const spec of pageImports(text, f)) if (spec.startsWith('.')) queue.push(resolve(dirname(f), spec));
     for (const c of drawnClasses(text, f)) {
       const fine = c.partial ? prefixes.some((p) => c.name.startsWith(p) || p.startsWith(c.name)) : own(c.name) || common.has(c.name);
       if (fine || said.has(c.name)) continue;

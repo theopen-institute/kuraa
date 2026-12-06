@@ -2,8 +2,10 @@
 // Kuraa's repository:
 //
 //   checkComponent(dir)      what is wrong with a built component's package before anyone adds it: its manifest, the
-//                            points it names against the kits its package depends on, its files, what its built
-//                            halves import against what the host and the page share (0403, step 6), the versions
+//                            points it names against the kits and contracts its package depends on (a point's
+//                            contract told by its id, 0426 H3: `inspector.sections`'s is @kuraa-writer/inspector's),
+//                            its files, what its built halves import against what the host and the page share
+//                            (0403, step 6), the versions
 //                            its manifest says against the members its sources use (their `@since`, read with
 //                            TypeScript's checker), its class names (0426 §3: each its own, by its id, and each
 //                            selector of its styles under one of them), and whether the host can load it (ids its
@@ -20,26 +22,51 @@ import semver from 'semver';
 import { POINTS as FEATURE_POINTS } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_POINTS } from '@kuraa-writer/editor-kit';
 import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
+import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 import { importProblems } from './built.js';
 import { classProblems } from './classes.js';
 import { checkSources } from './sources.js';
 
 export { importProblems, type BuiltParts } from './built.js';
+export { importsOf } from './imports.js';
 export { classPrefixes, classProblems, drawnClasses, stylesProblems, type DrawnClass } from './classes.js';
 export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoints, type PointsUsed } from './sources.js';
 
 /**
  * The kit that describes each of Kuraa's points (its `POINTS`, 0403): what a component's `peerDependencies` should
  * name for a point it requires or uses. Not a theme's, a style's or a language pack's: data, depending on no package.
+ * A point declared in a contract is found by its id instead (declaredIn).
  */
 const KIT_OF: { [point: string]: string } = Object.fromEntries([
-  // The editor's points and the views of shown files' (0417 §1): their versions in feature-kit's table, their tokens
-  // and types in @kuraa-writer/editor/contract.
-  ...Object.keys(FEATURE_POINTS).map((p) => [p, /^(editor|shown)\./.test(p) ? '@kuraa-writer/editor' : '@kuraa-writer/feature-kit']),
+  // The views of shown files' points (0417 §1): their versions in feature-kit's table, their tokens and types in the
+  // editor's contract, whose id they do not start with.
+  ...Object.keys(FEATURE_POINTS).map((p) => [p, /^shown\./.test(p) ? '@kuraa-writer/editor' : '@kuraa-writer/feature-kit']),
   ...Object.keys(EDITOR_POINTS).map((p) => [p, '@kuraa-writer/editor-kit']),
   ...Object.keys(RUN_POINTS).map((p) => [p, '@kuraa-writer/run-kit']),
 ].filter(([p]) => !['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p!)));
+
+/**
+ * The packages of Kuraa's whose `/contract` is published and shared (0426, H3: the table of what is shared): the
+ * editor's, and Kuraa's components' (`@kuraa-writer/inspector`).
+ */
+const CONTRACTS = new Set(
+  (table.modules as { name: string; published?: boolean }[])
+    .filter((m) => m.published !== false)
+    .flatMap((m) => /^(@kuraa-writer\/[^/]+)\/contract$/.exec(m.name)?.[1] ?? []),
+);
+
+/**
+ * Where a point is declared, from its id (0426, H3): a point `<owner>.<name>` whose owner has a published contract is
+ * declared in it (`inspector.sections` in @kuraa-writer/inspector/contract, `editor.plugins` in the editor's), whatever
+ * its version is kept in; else in the kit whose `POINTS` describe it. Null for a point of a component from elsewhere,
+ * whose package its id does not say.
+ */
+function declaredIn(point: string): string | null {
+  const owner = `@kuraa-writer/${point.slice(0, point.indexOf('.'))}`;
+  if (point.includes('.') && CONTRACTS.has(owner)) return owner;
+  return KIT_OF[point] ?? null;
+}
 
 /**
  * The points whose major is their kit's package's, so a peer range of another major is not of the point. The others (a
@@ -71,12 +98,12 @@ export async function checkComponent(dir: string, o: { sources?: boolean } = {})
     const file = m[part];
     if (file && !existsSync(join(at, file))) problems.push(`its "${part}" (${file}) is not there: build it first`);
   }
-  // The kits of the points it names, among the packages it depends on: what npm installs it against. Of the same major
+  // The kits and contracts of the points it names, among the packages it depends on: what npm installs it against. Of the same major
   // where the point's is its kit's; the minor a component needs is the manifest's to say, and the host's to check.
   const peers = (pkg.peerDependencies ?? {}) as { [name: string]: string };
   const named = new Set<string>();
   for (const [point, version] of Object.entries({ ...m.uses, ...m.requires })) {
-    const name = KIT_OF[point];
+    const name = declaredIn(point);
     if (!name) continue;
     const major = Number(version.split('.')[0]);
     const range = peers[name];

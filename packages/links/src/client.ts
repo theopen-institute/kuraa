@@ -12,7 +12,7 @@
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
-import { documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
+import { documentHref, documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
 import { bookmarkKind, webText } from './bookmarks.js';
@@ -21,7 +21,7 @@ import { anchorNow } from './headings.js';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
-import { docHref, type IdLookup } from './contract.js';
+import type { IdLookup } from './contract.js';
 import { linkedFromSurface, textsChanged } from './linkedPanel.js';
 import { chooseDocument } from './chooser.js';
 import { dropPlugin } from './drop.js';
@@ -64,7 +64,7 @@ function shownBookmark(b: string): ShownBookmark {
   const f = active?.files.list().find((x) => x.path === b);
   return { text: f ? f.title || b.slice(b.lastIndexOf('/') + 1) : S.missingBookmark(b), path: f ? b : null, href: null, missing: !f };
 }
-const DOC_PREFIX = docHref('');
+const DOC_PREFIX = documentHref('');
 
 /** The id a document carries, as the host half last said; null where it said none. */
 const knownId = (path: string): string | null => {
@@ -120,7 +120,7 @@ interface Shown {
 
 function shown(id: string, anchor: string | null = null): Shown {
   const ctx = active;
-  const href = docHref(id) + (anchor ? `#${anchor}` : '');
+  const href = documentHref(id) + (anchor ? `#${anchor}` : '');
   if (!lookup || !ctx) return { path: null, text: href, tip: S.loading, state: 'loading' };
   const path = lookup.ids[id] ?? null;
   if (!path) return { path: null, text: href, tip: S.missing(id), state: 'missing' };
@@ -147,7 +147,7 @@ class DocLinkView implements NodeView {
     const s = shown(this.id, this.anchor);
     this.dom.textContent = s.text;
     this.dom.title = s.tip;
-    this.dom.setAttribute('href', docHref(this.id) + (this.anchor ? `#${this.anchor}` : ''));
+    this.dom.setAttribute('href', documentHref(this.id) + (this.anchor ? `#${this.anchor}` : ''));
     this.dom.classList.toggle('kuraa-doc-link-missing', s.state === 'missing' || s.state === 'no-heading');
     this.dom.classList.toggle('kuraa-doc-link-loading', s.state === 'loading');
   };

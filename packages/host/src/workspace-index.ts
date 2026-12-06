@@ -7,15 +7,13 @@
 import { hashing } from './crypto.js';
 import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
-import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import { documentIdIn, documentIdOf, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
 import type { Host } from './host.js';
 
 /** The most of a document read for the index: larger ones are listed by their path alone. */
 const MOST = 4 * 1024 * 1024;
-/** The header field naming a document's id (0182; 0207: Kuraa's own), as a link to it names it. */
-const ID_FIELD = 'kuraa-document-id';
 
 /** What a parsed document says of itself, as its type reads its nodes (0298: `outline`, `links`): its headings, and what it links to. */
 function read(type: DocumentType, doc: PMNode, from: string): Pick<IndexedDocument, 'headings' | 'links'> {
@@ -70,9 +68,7 @@ export class WorkspaceIndex {
         doc.title = type.title.read(text) ?? null;
         const fields = (type.header?.read(text) ?? {}) as { [field: string]: Json };
         doc.fields = fields;
-        const id = fieldIn(fields, ID_FIELD);
-        const idText = typeof id === 'string' ? id.trim() : typeof id === 'number' ? String(id) : '';
-        doc.id = DOCUMENT_ID.test(idText) ? idText : null;
+        doc.id = documentIdIn(fields);
         Object.assign(doc, read(type, type.parse(text).doc, path));
       } catch (e) {
         this.host.log(`the workspace's index could not read ${path}: ${(e as Error).message}`);

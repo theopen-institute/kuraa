@@ -19,14 +19,10 @@ import { createTextType } from '@kuraa-writer/text-type';
 import { MARK_NOTES } from './contract.js';
 import { ALL, CLEAR } from './routes.js';
 import { OWN_NAME } from '@kuraa-writer/feature-kit/host';
-import { EXTENSION, SUFFIX, describeMarks, findQuote, mergeMarks, readMarks, writeMarks, type Mark } from './marks.js';
+import { EXTENSION, SUFFIX, describeMarks, findQuote, mergeMarks, readMarks, writeMarks, type Mark, type RoomMark } from './marks.js';
 
-export { EXTENSION, SUFFIX, readMarks, writeMarks, mergeMarks, findQuote, type Mark } from './marks.js';
+export { EXTENSION, SUFFIX, readMarks, writeMarks, mergeMarks, findQuote, type Mark, type RoomMark } from './marks.js';
 
-/** What a mark is in a room: its ends as anchors, or (lost) where it last was. */
-export type RoomMark =
-  | { from: Json; to: Json; quote: string; by: string; color: string }
-  | { lost: true; start: number | null; end: number | null; quote: string; by: string; color: string };
 
 /** Marks files: shown as JSON, merged by id (a person's two devices may both write theirs). Above the text type, which would take any .json. */
 const textOfMarks = createTextType({ id: 'marks', label: 'Marks', description: 'What the marks example keeps beside a document', files: [{ extensions: [EXTENSION], language: 'json' }], priority: 5 });

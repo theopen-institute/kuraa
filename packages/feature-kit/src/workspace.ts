@@ -18,8 +18,9 @@ export { filesFolderOf, folderName, isOwnFileName, pathForTitle, relativeTarget,
 // The header's fields: those Kuraa keeps for itself, by their names now and before 0207.
 export { fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from '@kuraa-writer/kernel';
 
-// A document's id and the link scheme (0182).
-export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf } from '@kuraa-writer/kernel';
+// A document's id and the link scheme (0182), and the header field the id is kept in, read and made alike by the core's
+// index, imports and Links (from Links' contract, 0426 H3).
+export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, newDocumentId } from '@kuraa-writer/kernel';
 
 // Imports from other workspaces (0415), and who links a document (0191).
 export { byView, importOf, IMPORTED_FROM, isImportPath, linkerFields, linkerOf, UNLINKED, whose, type Imported, type Linker } from '@kuraa-writer/kernel';

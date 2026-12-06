@@ -49,10 +49,12 @@ describe('class names, each a component’s own (0426 §3)', () => {
 
   it('reads the classes of Vue’s compiled templates, a name made as it runs by its start alone', () => {
     const text = `
+      import { createElementVNode, normalizeClass } from "vue";
       const _hoisted_1 = { class: "a-one a-two" };
+      createElementVNode("span", _hoisted_1);
       createElementVNode("span", { class: normalizeClass(["a-three", { "a-four": on, [\`a-five\`]: true }, x ? "a-six" : "seven"]) });
       createElementVNode("span", { class: normalizeClass(\`a-row a-\${kind} \${kind}-tail\`) });
-      const data = { klass: "not-read" };`;
+      const data = { klass: "not-read", class: "nor-this" };`;
     expect(drawnClasses(text)).toEqual([
       { name: 'a-one', partial: false }, { name: 'a-two', partial: false },
       { name: 'a-three', partial: false }, { name: 'a-four', partial: false }, { name: 'a-five', partial: false }, { name: 'a-six', partial: false }, { name: 'seven', partial: false },

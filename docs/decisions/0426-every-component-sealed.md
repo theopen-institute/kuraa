@@ -1222,9 +1222,12 @@ from `main`:
 - **The rest of the seal**: the mark gone, a label (R Markdown), its types from format-kit (the kernel a dev
   dependency), and its chunk's class `format-rmarkdown-chunk` (was `code-chunk`, in code's prefix; drawn by the editor's
   code view, so styled by no one, `parseDOM` in step).
-- **The check reads a format's asking too**: `checkSources`' `asks` counted only feature-kit's `service`; it now counts
-  format-kit's (an editor module's, a page member's), so a service a format asks for by a known name must be in its
-  manifest.
+- **The check reads a format's asking too**: `checkSources`' `asks` counted only the host's and the page's contexts'
+  `service`; it now counts format-kit's (a page member's) and prosemirror-kit's (an editor module's, since the kits'
+  split, 0434), so a service a format asks for by a known name must be in its manifest.
+- **After the kits' split (0434, merged meanwhile)**: R Markdown's page half and format-pandoc's take `defineFormat` from
+  `@kuraa-writer/prosemirror-kit`, R Markdown's manifest requires `kuraa.prosemirror` as main gave it, and `FormatsService`
+  is page-kit's.
 
 **Why a service, and not format-kit letting one format use another's page members.** A member named by type
 (`headerFormOf('pandoc-markdown')`) would draw Pandoc's own fields, not R Markdown's: the form needs the type it is for,

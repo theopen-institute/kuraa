@@ -26,7 +26,7 @@
   "page-kit": {
     "points": {
       "kuraa.page": "5.0",
-      "shell.surfaces": "1.1",
+      "shell.surfaces": "1.2",
       "editor.footer": "1.0",
       "shown.places": "1.0",
       "shown.view": "1.1",
@@ -51,7 +51,7 @@
   },
   "theme-kit": {
     "points": {
-      "kuraa.theme": "1.7",
+      "kuraa.theme": "1.8",
       "kuraa.style": "1.0"
     },
     "served": {}

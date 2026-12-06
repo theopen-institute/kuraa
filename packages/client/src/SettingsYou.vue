@@ -63,7 +63,7 @@ const emit = defineEmits<{
   openYours: [w: YourWorkspace];
 }>();
 
-/** A subpanel of your keys open (Add a device…, Approve a browser…): the rest of You hidden meanwhile, not gone. */
+/** A subpanel of your keys open (Add a device…): the rest of You hidden meanwhile, not gone. */
 const sub = ref(false);
 /** This device's name, as its field says (0332): for the line naming where you are signed in (0433). */
 const deviceName = ref<string | null>(null);
@@ -112,7 +112,7 @@ defineExpose({ pending });
       <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
     </section>
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
-         asked and named, Add a device…, Approve a browser…, Sign out…, and folded recovery, signing in here and the keys. -->
+         asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->
     <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" @sub="(open) => (sub = open)" />
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">

@@ -23,7 +23,8 @@ export { TRANSLATIONS } from './translate/index.js';
  * make in the rich view. 1.6 (0274, step 8): `fontFiles` TrueType or OpenType too (`.ttf`, `.otf`), as a browser loads
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
- * by script, as Fontsource gives them) are each used for their own.
+ * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
+ * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`.
  */
 export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
 export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
@@ -36,8 +37,15 @@ export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
 export const THEME_MARKS = ['hidden', 'shown'] as const;
 export type ThemeMarks = (typeof THEME_MARKS)[number];
 
+/**
+ * A document's nine colours (0439), Notion's: each a text colour (`text-red`, a span's `.red`) and a background
+ * (`bg-red`, a span's `.red-background`).
+ * @since kuraa.theme 1.8
+ */
+export const TEXT_COLOURS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const;
+
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
-export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted'] as const;
+export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted', 'text-gray', 'text-brown', 'text-orange', 'text-yellow', 'text-green', 'text-blue', 'text-purple', 'text-pink', 'text-red', 'bg-gray', 'bg-brown', 'bg-orange', 'bg-yellow', 'bg-green', 'bg-blue', 'bg-purple', 'bg-pink', 'bg-red'] as const;
 /**
  * The page's fonts a theme may give: its interface's, its serif (a document's text), its title (a document's title and
  * headings, 0274 step 8: the text's where not given) and its monospace (code).
@@ -50,8 +58,8 @@ export type Fonts = Record<ThemeFont, string>;
 
 /** The app's own colours (style.css). */
 export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
-  light: { 'bg': '#fbfaf8', 'panel': '#f3f1ed', 'surface': '#fefdfa', 'text': '#1d1c1a', 'muted': '#635f58', 'border': '#e2ded6', 'accent': '#2f6f5e', 'accent-soft': '#e3efe9', 'warn': '#9a3412', 'warn-soft': '#fdeee4', 'code-bg': '#f1eee8', 'selected': '#e9e5dd', 'tok-comment': '#69645a', 'tok-keyword': '#8b3a8f', 'tok-string': '#2f7a3a', 'tok-number': '#a14d14', 'tok-atom': '#1f6fb2', 'tok-function': '#2457a6', 'tok-definition': '#6d4bb3', 'tok-builtin': '#0b6e7b', 'tok-property': '#8a5a00', 'tok-type': '#a63f1f', 'tok-operator': '#6b675f', 'tok-meta': '#8a5a00', 'tok-inserted': '#2f7a3a', 'tok-deleted': '#b42318' },
-  dark: { 'bg': '#171716', 'panel': '#1e1e1c', 'surface': '#222220', 'text': '#e8e6e1', 'muted': '#a5a198', 'border': '#34332f', 'accent': '#7cc4ad', 'accent-soft': '#23362f', 'warn': '#fdba8c', 'warn-soft': '#3b2418', 'code-bg': '#2a2926', 'selected': '#2e2d29', 'tok-comment': '#a39e93', 'tok-keyword': '#d9a3e0', 'tok-string': '#9fd49a', 'tok-number': '#f0b37e', 'tok-atom': '#8cc4f2', 'tok-function': '#8fb6f5', 'tok-definition': '#c7b3ff', 'tok-builtin': '#7fd3dc', 'tok-property': '#e6c27a', 'tok-type': '#f19b80', 'tok-operator': '#a8a49b', 'tok-meta': '#e6c27a', 'tok-inserted': '#9fd49a', 'tok-deleted': '#ff9b8f' },
+  light: { 'bg': '#fbfaf8', 'panel': '#f3f1ed', 'surface': '#fefdfa', 'text': '#1d1c1a', 'muted': '#635f58', 'border': '#e2ded6', 'accent': '#2f6f5e', 'accent-soft': '#e3efe9', 'warn': '#9a3412', 'warn-soft': '#fdeee4', 'code-bg': '#f1eee8', 'selected': '#e9e5dd', 'tok-comment': '#69645a', 'tok-keyword': '#8b3a8f', 'tok-string': '#2f7a3a', 'tok-number': '#a14d14', 'tok-atom': '#1f6fb2', 'tok-function': '#2457a6', 'tok-definition': '#6d4bb3', 'tok-builtin': '#0b6e7b', 'tok-property': '#8a5a00', 'tok-type': '#a63f1f', 'tok-operator': '#6b675f', 'tok-meta': '#8a5a00', 'tok-inserted': '#2f7a3a', 'tok-deleted': '#b42318', 'text-gray': '#6f6d68', 'text-brown': '#8a5a3c', 'text-orange': '#b0500c', 'text-yellow': '#8a6400', 'text-green': '#2f7a3a', 'text-blue': '#1f6fb2', 'text-purple': '#7a48a8', 'text-pink': '#b0306f', 'text-red': '#c0352f', 'bg-gray': '#ecebe8', 'bg-brown': '#f1e6df', 'bg-orange': '#fbe4cf', 'bg-yellow': '#faefc2', 'bg-green': '#e0eedd', 'bg-blue': '#dbebf6', 'bg-purple': '#ebe2f4', 'bg-pink': '#f8e0eb', 'bg-red': '#fbdfdc' },
+  dark: { 'bg': '#171716', 'panel': '#1e1e1c', 'surface': '#222220', 'text': '#e8e6e1', 'muted': '#a5a198', 'border': '#34332f', 'accent': '#7cc4ad', 'accent-soft': '#23362f', 'warn': '#fdba8c', 'warn-soft': '#3b2418', 'code-bg': '#2a2926', 'selected': '#2e2d29', 'tok-comment': '#a39e93', 'tok-keyword': '#d9a3e0', 'tok-string': '#9fd49a', 'tok-number': '#f0b37e', 'tok-atom': '#8cc4f2', 'tok-function': '#8fb6f5', 'tok-definition': '#c7b3ff', 'tok-builtin': '#7fd3dc', 'tok-property': '#e6c27a', 'tok-type': '#f19b80', 'tok-operator': '#a8a49b', 'tok-meta': '#e6c27a', 'tok-inserted': '#9fd49a', 'tok-deleted': '#ff9b8f', 'text-gray': '#a8a69f', 'text-brown': '#cc9e80', 'text-orange': '#f0a35e', 'text-yellow': '#e2c25a', 'text-green': '#82c78c', 'text-blue': '#7fb5e8', 'text-purple': '#c3a2e8', 'text-pink': '#ec90bf', 'text-red': '#f2877f', 'bg-gray': '#30302d', 'bg-brown': '#3b2d25', 'bg-orange': '#47311d', 'bg-yellow': '#433818', 'bg-green': '#213827', 'bg-blue': '#1d3244', 'bg-purple': '#342840', 'bg-pink': '#402433', 'bg-red': '#46251f' },
 };
 /** The kinds of face Kuraa bundles: monospaced, for writing and code; serif and sans serif, for reading. */
 export type FaceKind = 'mono' | 'serif' | 'sans';
@@ -265,6 +273,9 @@ const LEGIBLE: [ThemeColour, ThemeColour[], number][] = [
   ['muted', ['bg', 'panel', 'surface', 'selected'], 4.5],
   ['warn', ['bg', 'panel', 'surface', 'warn-soft'], 4.5],
   ['accent', ['bg', 'panel', 'surface'], 3],
+  // A document's text colours (0439): each stands out from the page, as the accent does; the text from each background.
+  ...TEXT_COLOURS.map((c): [ThemeColour, ThemeColour[], number] => [`text-${c}`, ['bg'], 3]),
+  ['text', TEXT_COLOURS.map((c): ThemeColour => `bg-${c}`), 4.5],
 ];
 
 /** A scheme's colours as a theme makes them: its own, the app's for the rest. */

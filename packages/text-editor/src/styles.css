@@ -261,16 +261,26 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-source .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
 .editor-source .editor-tok-heading { font-variant-numeric: lining-nums; }
 
-/* Collaborators' cursors, from y-prosemirror. */
+/* Collaborators, quietly (0436). Their carets, from y-prosemirror, with no name flag, shown only while they type;
+   who is where is a monogram in the left margin on their cursor's line (the session's `.editor-presence`, beside the
+   editor's element). A source file's monograms go between its line numbers and its text (`--presence-inset`). */
 .editor-prose .ProseMirror-yjs-cursor, .editor-lines .ProseMirror-yjs-cursor {
   position: relative; margin: 0 -1px; border-left: 2px solid; border-color: inherit;
-  word-break: normal; pointer-events: none; user-select: none;
+  word-break: normal; pointer-events: none; user-select: none; opacity: 0; transition: opacity 0.3s;
 }
-.editor-prose .ProseMirror-yjs-cursor > div, .editor-lines .ProseMirror-yjs-cursor > div {
-  position: absolute; top: -1.35em; left: -2px; padding: 0 var(--sp-4); border-radius: var(--r-3) var(--r-3) var(--r-3) 0;
-  font: 600 11px/1.5 var(--font); color: #fff; white-space: nowrap; user-select: none;
-}
+.editor-prose .ProseMirror-yjs-cursor.ProseMirror-yjs-cursor-typing, .editor-lines .ProseMirror-yjs-cursor.ProseMirror-yjs-cursor-typing { opacity: 1; transition: opacity 0.1s; }
 .editor-prose .ProseMirror-yjs-selection, .editor-lines .ProseMirror-yjs-selection { opacity: 0.25; }
+.editor-lines { --presence-inset: 60px; }
+.editor-mount > .editor-presence { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.editor-mount > .editor-presence > .editor-presence-avatar {
+  position: absolute; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--bg); color: #fff; font: 600 10px/1 var(--font); opacity: 0.85;
+  user-select: none; cursor: default; transition: top 0.12s ease-out, left 0.12s ease-out;
+}
+.editor-mount-lines > .editor-presence > .editor-presence-avatar { width: 14px; height: 14px; font-size: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .editor-mount > .editor-presence > .editor-presence-avatar, .editor-prose .ProseMirror-yjs-cursor, .editor-lines .ProseMirror-yjs-cursor { transition: none; }
+}
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */
 .editor-tok-comment { color: var(--tok-comment); font-style: italic; }

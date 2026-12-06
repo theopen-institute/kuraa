@@ -7,6 +7,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import type { Host } from './host.js';
+import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import { workspaceFile } from './writing.js';
@@ -73,7 +74,7 @@ export class FormatServices {
       if (there && !there.isFile()) throw new Error(`${rel} is not a plain file.`);
       // Whole or not at all, with the permissions the file had (git would commit a change of mode).
       await writeAtomic(abs, Buffer.from(bytes));
-      const coAuthors = o.by && o.by.email ? [{ name: o.by.name, email: o.by.email, color: '#888888' }] : [];
+      const coAuthors = creditFor(o.by ? { name: o.by.name, email: o.by.email, color: '#888888' } : null);
       const space = this.host.spaceOf(rel) ?? (this.host.peers ? await this.host.peers.spaceForNew(rel) : null);
       if (space) await this.host.commitIntoSpace(space, [rel], o.message, coAuthors);
       else await this.host.commitPaths([rel], o.message, coAuthors);

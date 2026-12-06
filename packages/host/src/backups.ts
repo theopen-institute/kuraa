@@ -356,6 +356,12 @@ export class Backups {
     return { ok: names.every((n) => !this.status.get(n)?.error), messages };
   }
 
+  /** Sync again with each backup whose last sync did not go through (a token for its site given or taken here, 0440). */
+  async retryFailed(): Promise<void> {
+    const names = (await this.names()).filter((n) => this.status.get(n)?.error);
+    await Promise.all(names.map((n) => this.sync(n)));
+  }
+
   /**
    * Sync with one backup: fetch it and bring its work in (unless only pushing, after a save), then push every branch.
    * A push refused because the backup moved is followed by fetch, merge and push again: never forced. What it said,

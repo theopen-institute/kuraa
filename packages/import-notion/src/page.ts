@@ -8,7 +8,7 @@
 //              blocks made plain HTML (callouts quotes, to-dos ☒ and ☐, which
 //              pandoc writes as task lists, bookmarks links), its links made
 //              Kuraa's, its divs and spans unwrapped and its ids and classes
-//              taken away; math and images held as tokens, put back as
+//              taken away, its colours made Kuraa's classes (0439); math and images held as tokens, put back as
 //              Markdown after (pandoc reads neither KaTeX nor an image it cannot
 //              open)
 import { parseHTML } from 'linkedom';
@@ -181,7 +181,7 @@ export interface Body {
 const escapeLabel = (s: string) => s.replace(/([\\[\]])/g, '\\$1');
 const destination = (s: string) => (/[\s()<>]/.test(s) ? `<${s.replace(/[<>]/g, encodeURIComponent)}>` : s);
 /** What is kept of an element's attributes: a link's address, a code block's language, a list's start, a cell's span. */
-const KEEP: Record<string, string[]> = { A: ['href'], CODE: ['class'], OL: ['start'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
+const KEEP: Record<string, string[]> = { A: ['href'], CODE: ['class'], SPAN: ['class'], OL: ['start'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
 
 /** A page's body, cleaned for pandoc (see the top of this file); empty where it has none. */
 export function pageBody(html: string, at: string, r: BodyResolver): Body {
@@ -285,18 +285,44 @@ export function pageBody(html: string, at: string, r: BodyResolver): Body {
     code.removeAttribute('class');
     if (lang && lang !== 'language-plain') code.setAttribute('class', lang);
   }
-  // Highlights kept (a background's); text colours not.
-  for (const m of all('mark')) if (![...m.classList].some((c) => c.endsWith('_background'))) unwrap(m);
   // A caption left without its image: a paragraph.
   for (const c of all('figcaption')) c.replaceWith(para(...[...c.childNodes]));
   // What only arranges: columns, indents, synced blocks, spans of colour.
   for (const el of all('div, span, figure, header, article, section, nav')) unwrap(el);
+  // Text colours and backgrounds (0439): Notion's `highlight-red`, `highlight-red_background` (its teal is green) a span
+  // of Kuraa's classes, `[words]{.red}`, `{.red-background}`; one alone in another, one span of both.
+  for (const m of all('mark')) {
+    const look = [...m.classList].map(notionColour).find(Boolean);
+    if (!look) {
+      unwrap(m);
+      continue;
+    }
+    const span = document.createElement('span');
+    span.setAttribute('class', look);
+    span.append(...[...m.childNodes]);
+    m.replaceWith(span);
+  }
+  for (const s of all('span[class]').reverse()) {
+    const only = s.childNodes.length === 1 ? s.firstChild as El : null;
+    if (only?.nodeName === 'SPAN' && only.getAttribute('class')) {
+      s.setAttribute('class', `${only.getAttribute('class')} ${s.getAttribute('class')}`);
+      unwrap(only);
+    }
+  }
   // Notion's ids and classes, which pandoc would keep (`{#1a2b… .block-color-gray}`).
   for (const el of all('*')) {
     const keep = KEEP[el.tagName] ?? [];
     for (const name of [...el.getAttributeNames()]) if (!keep.includes(name)) el.removeAttribute(name);
   }
   return { html: body.innerHTML, tokens };
+}
+
+/** Kuraa's class for one of Notion's colours (`highlight-red_background` → `red-background`), or null. */
+export function notionColour(cls: string): string | null {
+  const m = /^highlight-(gray|brown|orange|yellow|teal|green|blue|purple|pink|red)(_background)?$/.exec(cls);
+  if (!m) return null;
+  const colour = m[1] === 'teal' ? 'green' : m[1]!;
+  return m[2] ? `${colour}-background` : colour;
 }
 
 /** Markdown from pandoc with its tokens put back. */

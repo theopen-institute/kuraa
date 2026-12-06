@@ -233,6 +233,114 @@ test('the first run signs you in from another device of yours instead, with no i
   await expect.poll(() => named).toEqual([{ name: mac ? 'Ada’s Mac' : expect.stringMatching(/^Ada’s (PC|computer)$/) }]);
 });
 
+test('a device lost or stolen is blocked and your identity recovered at once, your other devices kept unless unticked (0435)', async ({ page }) => {
+  // You on this computer, as a host answers: your identity here, its recovery key saved elsewhere, and three other
+  // devices of yours. Answered here, so the shared test host keeps its own.
+  const id = 'a'.repeat(64);
+  const IPHONE = '1'.repeat(64), IPAD = '2'.repeat(64), LAPTOP = '3'.repeat(64);
+  let identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' } = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'saved' };
+  const keys = [
+    { key: 'f'.repeat(64), thisComputer: true },
+    { key: IPHONE, thisComputer: false, names: ['Ada’s iPhone'], seen: Date.now() - 3 * 86_400_000 },
+    { key: IPAD, thisComputer: false, names: ['Ada’s iPad'] },
+    { key: LAPTOP, thisComputer: false, names: ['Old laptop'] },
+  ];
+  const calls: { path: string; body: unknown }[] = [];
+  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
+    const body = route.request().method() === 'POST' && route.request().postData() ? route.request().postDataJSON() as { line?: string } : null;
+    const person = () => ({ person: { signing: 'f'.repeat(64), identity, keys } });
+    if (path === '') return route.fulfill({ json: person() });
+    calls.push({ path, body });
+    if (path === '/recover/preview') return route.fulfill({ json: body?.line === 'kuraa-recovery:ada' ? { id, name: 'Ada Lovelace', keys: keys.map((k) => k.key) } : { id: 'c'.repeat(64), name: 'Someone', keys: [] } });
+    if (path === '/revoke') return route.fulfill({ json: {} });
+    if (path === '/recover') {
+      identity = { ...identity, key: 'd'.repeat(64), recovery: 'here' };
+      return route.fulfill({ json: person() });
+    }
+    if (path === '/recovery/saved') {
+      identity = { ...identity, recovery: 'saved' };
+      return route.fulfill({ json: person() });
+    }
+    return route.fallback();
+  });
+
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await page.getByTestId('workspace-switcher').click();
+  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('remove-device:Ada’s iPhone').click();
+  const dialog = page.getByTestId('remove-device-dialog');
+  const confirm = dialog.getByTestId('remove-device-confirm');
+  await expect(confirm).toHaveText('Remove Ada’s iPhone');
+
+  // Lost or stolen: the recovery key asked for, and without it, said plainly that it blocks alone.
+  await dialog.getByTestId('remove-device-elsewhere').check();
+  await expect(dialog.getByTestId('remove-device-no-key')).toContainText('nothing can stop whoever has Ada’s iPhone from acting as you');
+  await expect(confirm).toHaveText('Block Ada’s iPhone only');
+  // Another identity's recovery key: refused before anything is done.
+  await dialog.getByTestId('remove-device-key').fill('kuraa-recovery:someone');
+  await expect(confirm).toHaveText('Block Ada’s iPhone and recover my identity');
+  await confirm.click();
+  await expect(dialog.getByTestId('remove-device-error')).toHaveText('That recovery key is another identity’s.');
+  expect(calls.map((c) => c.path)).toEqual(['/recover/preview']);
+
+  // Hers: the other devices listed, kept; the old laptop unticked, doubted too.
+  await dialog.getByTestId('remove-device-key').fill('kuraa-recovery:ada');
+  await expect(dialog.getByTestId('remove-device-keep:Ada’s iPad').locator('input')).toBeChecked();
+  await dialog.getByTestId('remove-device-keep:Old laptop').locator('input').uncheck();
+  await confirm.click();
+
+  // Blocked with new secrets, then recovered with the iPhone's key and the laptop's dropped.
+  const done = page.getByTestId('remove-device-recovered');
+  await expect(done).toContainText('Ada’s iPhone is blocked, and your identity recovered');
+  expect(calls.slice(1)).toEqual([
+    { path: '/recover/preview', body: { line: 'kuraa-recovery:ada' } },
+    { path: '/revoke', body: { key: IPHONE, elsewhere: true } },
+    { path: '/recover', body: { line: 'kuraa-recovery:ada', drop: [IPHONE, LAPTOP] } },
+  ]);
+  await expect(done.getByTestId('remove-device-others')).toContainText('Ada’s iPad keeps syncing');
+  // The new recovery key saved, and removed from this computer.
+  await done.getByTestId('remove-device-recovery-saved').click();
+  await expect(done.getByTestId('remove-device-recovery-removed')).toBeVisible();
+  await done.getByTestId('remove-device-done').click();
+  await expect(done).toHaveCount(0);
+  await expect(page.getByTestId('person-status')).toHaveText('Ada’s iPhone is blocked, and your identity recovered.');
+});
+
+test('a device lost or stolen, its recovery key still on this device: used without asking (0435)', async ({ page }) => {
+  const id = 'a'.repeat(64);
+  const IPHONE = '1'.repeat(64);
+  const identity = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'here' };
+  const keys = [{ key: 'f'.repeat(64), thisComputer: true }, { key: IPHONE, thisComputer: false, names: ['Ada’s iPhone'] }];
+  const calls: { path: string; body: unknown }[] = [];
+  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
+    const body = route.request().method() === 'POST' && route.request().postData() ? route.request().postDataJSON() as unknown : null;
+    if (path === '') return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
+    calls.push({ path, body });
+    if (path === '/recovery') return route.fulfill({ json: { line: 'kuraa-recovery:here' } });
+    if (path === '/recover/preview') return route.fulfill({ json: { id, name: 'Ada Lovelace', keys: keys.map((k) => k.key) } });
+    return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
+  });
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await page.getByTestId('workspace-switcher').click();
+  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('remove-device:Ada’s iPhone').click();
+  const dialog = page.getByTestId('remove-device-dialog');
+  await dialog.getByTestId('remove-device-elsewhere').check();
+  await expect(dialog.getByTestId('remove-device-key-here')).toBeVisible();
+  await expect(dialog.getByTestId('remove-device-key')).toHaveCount(0);
+  await dialog.getByTestId('remove-device-confirm').click();
+  await expect(page.getByTestId('remove-device-recovered')).toBeVisible();
+  expect(calls.filter((c) => c.path !== '/recovery')).toEqual([
+    { path: '/recover/preview', body: { line: 'kuraa-recovery:here' } },
+    { path: '/revoke', body: { key: IPHONE, elsewhere: true } },
+    { path: '/recover', body: { line: 'kuraa-recovery:here', drop: [IPHONE] } },
+  ]);
+});
+
 test('the desktop menu’s Open Folder waits while a dialog is open: no other workspace beneath it', async ({ page }) => {
   // The desktop app's bridge (window.kuraa), as its preload gives it: its menu's Open Folder told to the page here.
   await page.addInitScript(({ url, token }) => {

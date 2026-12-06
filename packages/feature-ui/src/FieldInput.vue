@@ -99,8 +99,9 @@ function tagKey(e: KeyboardEvent) {
     <label v-if="kind === 'checkbox'" class="field-input-check">
       <input type="checkbox" :checked="value === true" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLInputElement).checked)" />
     </label>
-    <select v-else-if="kind === 'select'" :value="typeof value === 'string' ? value : ''" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLSelectElement).value || null)">
-      <option value="">—</option>
+    <!-- A default shown stands on the empty choice, not its own, so that picking it is a change: it is then written. -->
+    <select v-else-if="kind === 'select'" :value="typeof value === 'string' && !imputed ? value : ''" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLSelectElement).value || null)">
+      <option value="">{{ imputed && typeof value === 'string' && value ? value : '—' }}</option>
       <option v-for="o in choices" :key="o" :value="o">{{ o }}</option>
     </select>
     <div v-else-if="kind === 'tags'" class="field-input-tags" @click.self="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">

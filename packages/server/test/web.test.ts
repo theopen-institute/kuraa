@@ -255,7 +255,7 @@ describe('a server’s web side (0170)', () => {
     }, 30_000, 'the plan in Cy’s seat');
     expect(tree.map((f) => f.path)).toContain('notes.md');
     // Her seat is one of her computers, to Ada.
-    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'on-test-server'), 20_000, 'Cy’s seat, on Ada’s computer');
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s seat, on Ada’s computer');
     // No owner's features in a seat; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);
@@ -397,7 +397,7 @@ describe('a server’s web side (0170)', () => {
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
     // Blocked under her computers, by Ada: the seat is removed, and signed out.
-    const seatDevice = (await a.host.peers!.status()).devices.find((d) => d.name === 'on-test-server')!;
+    const seatDevice = (await a.host.peers!.status()).devices.find((d) => d.name === 'On Test server')!;
     await a.host.peers!.removeDevice(seatDevice.key);
     await until(async () => {
       await s.web!.seats.sweepNow();

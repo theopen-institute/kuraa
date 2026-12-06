@@ -128,7 +128,7 @@ export class Self {
    * Say in this workspace which key this device's commits are signed with (with
    * that key's signature) and, if this computer keeps its person's identity,
    * that the key is theirs and which of their keys they revoked (with their
-   * signature): again when any of that changes. Whether anything was said.
+   * signature), with this device's name: again when any of that changes. Whether anything was said.
    */
   async syncPerson(): Promise<boolean> {
     const key = await this.signingKeyNow();
@@ -140,7 +140,8 @@ export class Self {
       const st = await stat(revoked);
       revokedStamp = `${st.mtimeMs}:${st.size}`;
     } catch { /* none */ }
-    const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
+    // Its name too (0332): renamed, it is said again, so the others call it by the new one.
+    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
     // A seat (0174): its key held by a server, in its own word, with the policy operations it has (what it signed among

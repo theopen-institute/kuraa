@@ -7,8 +7,8 @@ one window in a browser and in the desktop app (where it is also in the app menu
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
-whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**,
-**Approve a browser…**, **Sign out of this device…**, and, folded, recovering your identity, signing in here
+whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**
+(another computer or phone, or a browser on a server), **Sign out of this device…**, and, folded, recovering your identity, signing in here
 from another device, and the keys); and, where the app does not run the host itself, the host address and
 access code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
@@ -82,7 +82,12 @@ Select an image to drag its sides narrower or wider and, alone on its line, plac
 right from the bar above it; drag an image or selected text to the side of a paragraph to put them in
 columns, and drag the gap between columns to share the line. The file keeps them as Pandoc and Quarto
 write them (`{width=60% fig-align=right}`, `:::: columns`), typed that way too, and every export
-follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)); `| a | b |` then Enter
+follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)). The formatting bar's
+**Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
+paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
+(`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
+and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
+([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
 makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
 `$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
@@ -115,7 +120,7 @@ until something else is chosen, and where only one feature offers, there is noth
 (0417 §7).
 Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
-on your computer with your other keys and pairings, never in a workspace, and on all your computers if you choose; a
+on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)); a
 feature reaches only the sites its component names (0417, the credentials step).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only
@@ -259,14 +264,18 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
 document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
-for each of its documents, with its title, its text below, and the set's columns, each a field of the
+for each of its documents, with its title, its text below (an image by its description, or 🖼; a - where there is
+nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
 without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's
-header only when someone sets it in the list (× clears it, back to the default). **Columns** adds,
-names, arranges and takes away columns (taking one away leaves every document's field as it is; the fields
-the documents have that the set does not show are offered to add), **Filter** shows only the documents
-every condition holds for, and a column's heading sorts by it. The set is kept in the folder's
+header only when someone sets it in the list (× clears it, back to the default). **Columns** lists them:
+drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn its switch off to hide it from the list
+(its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
+default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
+the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
+every condition holds for, and a column's heading sorts by it. Each of these boxes closes from its
+button again or from the × in its upper right. The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 
@@ -362,7 +371,10 @@ menu of the workspace's name, at You); in that menu, ⟳ at the right of a works
 syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
 (else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
 left it. A light left of the workspace's name
-says whether you are connected (green), and its tooltip who else is here; while the connection is lost, a banner says so, with how many changes are waiting to be sent and
+says whether you are connected (green), and its tooltip who else is here. In a document, each other person
+in it is the first letter of their name in a circle of their colour, in the left margin on the line their
+cursor is on (their name on hover); their cursor itself is shown only while they type
+([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost, a banner says so, with how many changes are waiting to be sent and
 **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
 conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was

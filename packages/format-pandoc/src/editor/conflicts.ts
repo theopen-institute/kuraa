@@ -9,6 +9,7 @@ import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { TextSelection, type Command } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { isConflictAttrs, isOriginalAttrs, isVersionAttrs } from '../merge.js';
+import { classesOf } from '../looks.js';
 import { hasClass } from '../attributes.js';
 
 const DIV = 'fenced_div';
@@ -237,12 +238,19 @@ class PlainDivView implements NodeView {
   contentDOM: HTMLElement;
   constructor(node: PMNode) {
     this.dom = this.contentDOM = el('div', 'format-pandoc-div');
-    this.dom.dataset.attrs = String(node.attrs.attrs);
+    this.show(String(node.attrs.attrs));
+  }
+  /** Its attributes, and its classes to be drawn by (0439: `::: text-center`, `::: red-background`). */
+  private show(attrs: string): void {
+    this.dom.dataset.attrs = attrs;
+    const classes = classesOf(attrs);
+    if (classes) this.dom.dataset.classes = classes;
+    else delete this.dom.dataset.classes;
   }
   update(node: PMNode): boolean {
     const attrs = String(node.attrs.attrs);
     if (node.type.name !== DIV || isConflictAttrs(attrs) || isVersionAttrs(attrs) || isOriginalAttrs(attrs) || hasClass(attrs, 'columns') || hasClass(attrs, 'column')) return false;
-    this.dom.dataset.attrs = String(node.attrs.attrs);
+    this.show(attrs);
     return true;
   }
 }

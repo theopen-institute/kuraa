@@ -171,7 +171,8 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await app.goto(`${a.url}/?token=${a.token}&name=Ada`);
     await openSettings(app);
     await app.getByTestId('settings-tab-you').click();
-    await app.getByTestId('open-server-sign-in').click();
+    await app.getByTestId('open-add-device').click();
+    await app.getByTestId('add-kind-browser').check();
     await app.getByTestId('server-address').fill(origin);
     await app.getByTestId('server-code').fill(code);
     await app.getByTestId('server-continue').click();
@@ -214,7 +215,8 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await app.reload();
     await openSettings(app);
     await app.getByTestId('settings-tab-you').click();
-    await app.getByTestId('open-server-sign-in').click();
+    await app.getByTestId('open-add-device').click();
+    await app.getByTestId('add-kind-browser').check();
     await app.getByTestId('server-address').fill(origin);
     await app.getByTestId('server-code').fill(libraryCode);
     await app.getByTestId('server-continue').click();

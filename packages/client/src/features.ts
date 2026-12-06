@@ -7,7 +7,7 @@
 import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
-import type { FeatureSettings } from '@kuraa/feature-kit';
+import { KURAA_SYNC_STATE, type FeatureSettings, type SyncStateService } from '@kuraa/feature-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa/feature-kit';
@@ -144,6 +144,8 @@ export interface FeatureApp {
   mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
   /** A file shown by its format's view inside a contribution (`shown.view`); none where the page has none. */
   shownView?(): ShownView | null;
+  /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given. */
+  syncState?(): SyncStateService | null;
   /** What this device offers (0369): the app's services, or the browser's; none where not given. */
   platform?(): Platform;
 }
@@ -441,6 +443,11 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
         return name === EDITOR_EMBED ? embed : app.shownView?.() ?? null;
       }
+      // How the workspace syncs (0417 §6), only where its manifest names it: one that never says, where the app gives none.
+      if (name === KURAA_SYNC_STATE) {
+        if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+        return app.syncState?.() ?? NO_SYNC_STATE;
+      }
       // The device's, by the same name (0369): 'platform.speech'.
       if (name.startsWith('platform.')) return platform(name.slice('platform.'.length));
       // Its own (`library.references` the Library's) it provides, whether or not the host has said its manifest yet.
@@ -522,6 +529,9 @@ export async function forThisWorkspace<A, T>(current: () => A, ask: (api: A) => 
   if (current() !== at) throw new WorkspaceChanged();
   return answer;
 }
+
+/** How the workspace syncs where the app does not say (a test's page): never read, never changing. */
+const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChange: () => () => undefined });
 
 /** A service whose calls answer only for the workspace they were asked of (forThisWorkspace). */
 function forWorkspaceOnly<T extends object>(service: T, current: () => unknown): T {

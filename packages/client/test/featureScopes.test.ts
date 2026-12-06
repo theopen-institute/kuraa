@@ -60,26 +60,39 @@ describe('a device’s features, kept on the device', () => {
     inBrowser = browsers.one;
     const one = useDeviceFeatures({ hub: () => hub, owner: () => false });
     await one.set('menus', true);
+    // Its slots (0417 §7) the same way: a navigation chosen, and Kuraa's own pop-up menus again.
+    await one.setSlot('navigation', 'marks.example-bar');
+    await one.setSlot('popupMenus', 'system');
+    await one.setSlot('popupMenus', null);
     expect(one.keptByHub()).toBe(false);
     expect(one.choices()).toEqual({ menus: true });
+    expect(one.slots()).toEqual({ navigation: 'marks.example-bar' });
     one.stop();
     inBrowser = browsers.two;
     const two = useDeviceFeatures({ hub: () => hub, owner: () => false });
     expect(two.choices()).toEqual({});
+    expect(two.slots()).toEqual({});
     two.stop();
     expect(hub.deviceFeatures).not.toHaveBeenCalled();
     // The first browser keeps its own.
     inBrowser = browsers.one;
     const again = useDeviceFeatures({ hub: () => hub, owner: () => false });
     expect(again.choices()).toEqual({ menus: true });
+    expect(again.slots()).toEqual({ navigation: 'marks.example-bar' });
     again.stop();
   });
 
   it('are the hub’s where the page is its owner’s and it keeps them, the browser’s left as they were', async () => {
     let kept: Record<string, boolean> = { taps: false };
+    let slots: Record<string, string> = { popupMenus: 'system' };
     const hub = {
       deviceFeatures: vi.fn(async () => kept),
       setDeviceFeature: vi.fn(async (id: string, on: boolean) => (kept = { ...kept, [id]: on })),
+      deviceSlots: vi.fn(async () => slots),
+      setDeviceSlot: vi.fn(async (slot: string, chosen: string | null) => {
+        const { [slot]: _, ...rest } = slots;
+        return (slots = chosen === null ? rest : { ...rest, [slot]: chosen });
+      }),
     } as unknown as HubApi;
     inBrowser = browsers.one;
     const device = useDeviceFeatures({ hub: () => hub, owner: () => true });
@@ -88,13 +101,17 @@ describe('a device’s features, kept on the device', () => {
     await device.set('menus', true);
     expect(hub.setDeviceFeature).toHaveBeenCalledWith('menus', true);
     expect(device.choices()).toEqual({ taps: false, menus: true });
+    await vi.waitFor(() => expect(device.slots()).toEqual({ popupMenus: 'system' }));
+    await device.setSlot('navigation', 'marks.example-bar');
+    expect(hub.setDeviceSlot).toHaveBeenCalledWith('navigation', 'marks.example-bar');
+    expect(device.slots()).toEqual({ popupMenus: 'system', navigation: 'marks.example-bar' });
     expect(browsers.one.size).toBe(0);
     device.stop();
     await nextTick();
   });
 
   it('are the browser’s where the hub keeps none (a host set up with flags)', async () => {
-    const hub = { deviceFeatures: vi.fn(async () => null) } as unknown as HubApi;
+    const hub = { deviceFeatures: vi.fn(async () => null), deviceSlots: vi.fn(async () => null) } as unknown as HubApi;
     inBrowser = browsers.one;
     const device = useDeviceFeatures({ hub: () => hub, owner: () => true });
     await vi.waitFor(() => expect(hub.deviceFeatures).toHaveBeenCalled());

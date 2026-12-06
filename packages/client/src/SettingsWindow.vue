@@ -39,6 +39,7 @@ import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable, type ComponentsTier } from './SettingsComponents.vue';
 import SettingsDevice from './SettingsDevice.vue';
+import type { SlotOffer } from './featureHost.js';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
@@ -98,6 +99,9 @@ const props = defineProps<{
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
+  /** The slots (0417 §7): what may fill each, and choosing (the workspace's in Workspace, this device's in This device). */
+  slotOffers?: SlotOffer[];
+  setSlot?: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -258,6 +262,8 @@ function onEscape() {
             :choices="featureChoices ?? { person: {}, device: {} }"
             :kept-by-hub="deviceKeptByHub ?? false"
             :set-feature="setDeviceFeature ?? (async () => undefined)"
+            :slot-offers="slotOffers ?? []"
+            :set-slot="setSlot ?? (async () => undefined)"
           />
           <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" />
           <SettingsWorkspace
@@ -265,6 +271,9 @@ function onEscape() {
             :api="api"
             :workspace="workspace"
             :can-remove="canRemoveWorkspace"
+            :slot-offers="slotOffers ?? []"
+            :may-choose-slots="(features ?? []).some((x) => x.mayChange)"
+            :set-slot="setSlot ?? (async () => undefined)"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"

@@ -2,7 +2,8 @@
 // than a moment; other devices that are all off are not, unless a server, always on, is among them.
 import { describe, expect, it } from 'vitest';
 import type { PeersInfo, SyncTargetInfo } from '../src/api.js';
-import { syncTrouble } from '../src/syncTrouble.js';
+import type { SyncState, SyncStateService } from '@kuraa/feature-kit';
+import { syncStateOf, syncTrouble, troubleOf } from '../src/syncTrouble.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
 type Device = Info['devices'][number];
@@ -61,5 +62,46 @@ describe('what keeps a workspace from syncing', () => {
 
   it('says a device removed, and nothing of its devices then', () => {
     expect(syncTrouble(peers([device({ name: 'desk', kuraa: 'newer' })], { removed: true }), [], NOW)).toEqual(['This device was removed from the workspace, so it no longer syncs with the others.']);
+  });
+});
+
+describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
+  it('gives each other device and online copy as up to date, behind or failing, and why', () => {
+    const state = syncStateOf(peers([
+      device({ name: 'phone', person: 'Ada', online: false, lastSeen: NOW - 5 * MIN }),
+      device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN }),
+      device({ name: 'desk', kuraa: 'newer' }),
+      device({ name: 'tablet' }),
+    ]), [{ id: 'backup', targets: [target({ error: 'fatal: no\nmore' }), target({ name: 'second', pending: 2 })] }]);
+    expect(state.removed).toBe(false);
+    expect(state.standings.map((s) => [s.kind, s.name, s.level, s.why?.reason ?? null])).toEqual([
+      ['online', 'online-ada-notes', 'failing', 'error'],
+      ['online', 'second', 'behind', 'sending'],
+      ['device', 'phone', 'behind', 'away'],
+      ['device', 'srv', 'behind', 'lacks-yours'],
+      ['device', 'desk', 'failing', 'newer-kuraa'],
+      ['device', 'tablet', 'up-to-date', null],
+    ]);
+    expect(state.standings[0]!.why).toEqual({ reason: 'error', detail: 'fatal: no' });
+    expect(state.standings[2]).toMatchObject({ person: 'Ada', since: NOW - 5 * MIN, connected: false });
+  });
+
+  it('is what the warning triangle reads: its words from the service alone, as any surface could say them', () => {
+    let now: SyncState | null = null;
+    const service: SyncStateService = { now: () => now, onChange: () => () => undefined };
+    expect(troubleOf(service.now(), NOW)).toEqual([]);
+    now = {
+      removed: false, offline: false, noContactSince: null,
+      standings: [
+        { kind: 'device', id: 'srv', name: 'srv', server: true, connected: true, level: 'failing', why: { reason: 'full' } },
+        { kind: 'online', id: 'backup:b', name: 'Personal backup', level: 'failing', why: { reason: 'error', detail: 'denied' } },
+      ],
+    };
+    expect(troubleOf(service.now(), NOW)).toEqual([
+      'Personal backup: the last sync did not go through (denied). It is tried again by itself.',
+      'The server srv has stopped taking in work: its disk is nearly full.',
+    ]);
+    now = { removed: true, offline: false, noContactSince: null, standings: [] };
+    expect(troubleOf(service.now(), NOW)).toEqual(['This device was removed from the workspace, so it no longer syncs with the others.']);
   });
 });

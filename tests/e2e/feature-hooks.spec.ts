@@ -64,15 +64,28 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await page.getByTestId('context:example-hello').click();
   await expect(page.getByTestId('notice')).toContainText('Hello from Marks (example).');
 
-  // Its navigation surface, where this browser names it: not the workspace's navigation, so the core's menu at the upper left.
-  await page.evaluate(() => localStorage.setItem('kuraa:layout', 'marks.example-bar'));
-  await page.reload();
+  // Its navigation surface, chosen for this device (0417 §7: the navigation region a slot, in Settings › This device):
+  // not the workspace's navigation, so the core's menu at the upper left; kept on the device, after a reload too.
+  const chooseNavigation = async (which: { label: string } | { index: number }) => {
+    // Settings: ⚙ in the sidebar, else (the bar in its place) the core's menu at the upper left.
+    if (await page.getByTestId('sidebar-settings').isVisible()) await page.getByTestId('sidebar-settings').click();
+    else {
+      await page.getByTestId('fallback-menu').click();
+      await page.getByTestId('fallback-settings').click();
+    }
+    await page.getByTestId('settings-tab-device').click();
+    await page.getByTestId('settings-device').getByTestId('slot-navigation').selectOption(which);
+    await page.getByTestId('settings-close').click();
+  };
+  await chooseNavigation({ label: 'Bar (example)' });
   await expect(page.getByTestId('example-layout')).toBeVisible();
   await expect(page.getByTestId('fallback-menu')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('example-layout')).toBeVisible();
   await page.getByTestId('example-layout-view:marks:marked').click();
   await expect(page.getByTestId(`example-view:${path}`)).toBeVisible();
-  await page.evaluate(() => localStorage.removeItem('kuraa:layout'));
-  await page.reload();
+  // Kuraa's own again: the first offered.
+  await chooseNavigation({ index: 0 });
   await expect(page.getByTestId('example-layout')).toHaveCount(0);
   await expect(page.getByTestId('fallback-menu')).toHaveCount(0);
 

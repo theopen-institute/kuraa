@@ -9,7 +9,7 @@ import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
 import type { EditorStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
-import { syncTrouble } from './syncTrouble.js';
+import { syncStateOf, troubleOf } from './syncTrouble.js';
 import type { ViewNavigation } from '@kuraa/sidebar/contract';
 
 /** What the app gives navigation: its state, as it is now, and what it does. */
@@ -198,15 +198,18 @@ export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
     const [peers, syncs] = await Promise.all([api.peers(), api.syncs().catch(() => null)]);
     const devices = peers.enabled ? peers.devices.filter((d) => !d.related) : [];
     const targets = syncs?.syncs.flatMap((s) => s.targets) ?? [];
+    // How it syncs, as facts (0417 §6: `kuraa.sync-state`): what the warning reads.
+    const state = syncStateOf(peers, syncs?.syncs ?? []);
     return {
       reachable: true,
       devices: devices.length ? { online: devices.filter((d) => d.online).length, total: devices.length, servers: devices.filter((d) => d.server).length } : null,
       online: targets.length ? { pending: targets.reduce((n, t) => n + (t.pending ?? 0), 0), busy: targets.some((t) => t.busy), failed: syncs?.syncs.find((s) => s.targets.some((t) => t.error))?.id ?? null } : null,
-      trouble: syncTrouble(peers, targets),
+      state,
+      trouble: troubleOf(state),
     };
   } catch (e) {
     // Answered, but refused (not allowed here, say): reachable all the same.
-    return { reachable: e instanceof ApiError && e.status > 0, devices: null, online: null, trouble: [] };
+    return { reachable: e instanceof ApiError && e.status > 0, devices: null, online: null, state: null, trouble: [] };
   }
 }
 

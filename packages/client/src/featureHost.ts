@@ -11,7 +11,7 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
 import { KURAA_FILE_MARKS, SHELL_MENUS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa/feature-kit/client';
-import type { FeatureSettings, Json } from '@kuraa/feature-kit';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -20,8 +20,8 @@ import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
 import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa/editor/contract';
 import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providersFor, tabsOf } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
+import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, tabsOf } from './pointsInUse.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type Refusal, type SurfacePanel } from './surfaces.js';
@@ -140,15 +140,30 @@ export interface FeatureHostOptions {
   shownView?(): ShownView | null;
   /** What this device offers (0369): the shell's services, and the browser's. */
   platform?(): Platform;
+  /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given (a test's). */
+  syncState?(): SyncStateService | null;
 }
+
+/**
+ * A slot as Settings offers it (0417 §7): its name, whose it is to choose (the workspace's, or this device's), what
+ * fills it (each by what a choice names: a feature's id, a navigation surface's), and the one used now.
+ */
+export interface SlotOffer {
+  slot: WorkspaceSlot | DeviceSlot;
+  scope: 'workspace' | 'device';
+  candidates: { id: string; label: string }[];
+  /** The one used now: the one chosen where it is a candidate, else the first. */
+  used: string;
+}
+
+/** The slots Settings offers a choice for in one scope (0417 §7): those more than one feature fills; one, or none, offers none. */
+export const offeredSlots = (offers: readonly SlotOffer[], scope: SlotOffer['scope']): SlotOffer[] => offers.filter((o) => o.scope === scope && o.candidates.length > 1);
 
 /** A surface open as a panel (`surface:<id>`), how many times it has been asked for (0089), and what it was last opened with (0417 §2). */
 type OpenPanel = { feature: string; panel: string; asks: number; arg?: Json };
 /** A panel open that can be shown now, with its feature in use and its surface as a panel. */
 export type ShownPanel = { active: ActiveFeature; panel: SurfacePanel; asks: number };
 
-/** The navigation this person chose, in this browser: its surface's id (a layout's before 0417 step 4, never read again). */
-const LAYOUT_KEY = 'kuraa:layout';
 /** Where a surface is shown with the document, listed under Show in its ⋯ menu as panels beside it are (0417 §2). */
 const SHOWN_BESIDE = new Set(['side', 'beside', 'over']);
 /** The inspector open on this device (0210): `feature:surface:<id>`, or nothing. */
@@ -173,6 +188,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const choices = computed((): FeatureChoices => ({ person: personChosen.value, device: o.device?.choices() ?? {} }));
   /** How the features for you and for this device stand with no workspace open, as the hub says (0417 §10). */
   const scopedStatus = shallowRef<FeatureStatus[]>([]);
+  /** What the open workspace chose for its slots (0417 §7), as its host says: asked with how features stand. */
+  const workspaceSlots = shallowRef<SlotChoices>({});
   watch(() => o.hub?.() ?? null, (hub) => {
     if (!hub) return;
     hub.scopedFeatures().then((list) => {
@@ -189,8 +206,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const n = ++asked;
     clearTimeout(retry);
     let list: FeatureStatus[];
+    let slots: SlotChoices;
     try {
-      list = await at.features();
+      [list, slots] = await Promise.all([at.features(), at.slots()]);
     } catch (e) {
       // No answer is not "no features": what is drawn stays as it is (or as assumed, until the host has said), and the
       // host is asked again, a little later each time. Taken as none, every feature stopped, navigation went and every
@@ -207,6 +225,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     retryMs = 0;
     // Only a change is taken: the same answer keeps what is drawn from it.
     if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
+    if (JSON.stringify(slots) !== JSON.stringify(workspaceSlots.value)) workspaceSlots.value = slots;
     known.value = true;
   }
   /**
@@ -274,6 +293,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     clearTimeout(retry);
     retryMs = 0;
     status.value = [];
+    workspaceSlots.value = {};
     known.value = false;
     if (ready.value) void load();
   }, { immediate: true });
@@ -410,17 +430,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
       contributionListeners.set(feature, set);
       return () => set.delete(fn);
     },
-    // A folder's own text (0147): the first provider in use that says (0417 §7).
+    // A folder's own text (0147): as the slot's provider says (0417 §7).
     folderText: (folder, names) => {
-      for (const { active: f, given } of providersFor(features.value, 'folderText')) {
-        try {
-          const name = given.folderText(folder, names);
-          if (typeof name === 'string' && names.includes(name)) return name;
-        } catch (e) {
-          console.error(`[kuraa] the feature ${f.feature.id} failed to say a folder's text`, e);
-        }
+      const p = provider('folderText');
+      if (!p) return null;
+      try {
+        const name = p.given.folderText(folder, names);
+        return typeof name === 'string' && names.includes(name) ? name : null;
+      } catch (e) {
+        console.error(`[kuraa] the feature ${p.active.feature.id} failed to say a folder's text`, e);
+        return null;
       }
-      return null;
     },
     youSettings: (feature) => o.you?.get(feature) ?? {},
     setYouSettings: (feature, settings) => o.you?.set(feature, settings),
@@ -442,6 +462,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     },
     shownView: () => o.shownView?.() ?? null,
     platform: () => o.platform?.() ?? NO_PLATFORM,
+    syncState: () => o.syncState?.() ?? null,
   };
   /** Told, by feature, when the page parts in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();
@@ -458,6 +479,15 @@ export function useFeatureHost(o: FeatureHostOptions) {
 
   /** The page parts in use: on for the workspace, and not hidden by this person; those for you and this device as switched. */
   const features = computed((): ActiveFeature[] => activeFeatures(clients(), statusNow.value, hidden.value, contexts, choices.value));
+
+  // Slots (0417 §7): one contribution at a time, the one chosen in Settings (the workspace's, or this device's for its
+  // own), else the first in use (Kuraa's own, listed first).
+  /** What is chosen for a slot: the device's for its own (navigation, pop-up menus), else the workspace's. */
+  const chosenFor = (slot: WorkspaceSlot | DeviceSlot): string | undefined => (isDeviceSlot(slot) ? o.device?.slots()[slot] : workspaceSlots.value[slot]);
+  /** The one provider of a page's slot used now (0417 §7). */
+  const provider = <K extends 'popupMenus' | 'citing' | 'search' | 'openLink' | 'folderText'>(slot: K) => providerFor(features.value, slot, chosenFor(slot));
+  /** Citing (0177) as the slot's provider gives it, for the editors: none where none does. */
+  const citing = computed(() => provider('citing')?.given.citing ?? null);
   /** Every page part on for the workspace, hidden or not, and for you and this device as switched: for their parts of Settings. */
   const forSettings = computed(() => activeFeatures(clients(), statusNow.value, [], contexts, choices.value));
   /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components › You and Settings › This device. */
@@ -733,9 +763,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (placed.surface.place.layer === 'over-editor') return editorLayers().some((l) => l.isOpen(id));
     return panelOpen(placed.active.feature.id, `${SURFACE}${id}`);
   }
-  /** The workspace's search (0156): the first provider of it in use (0417 §7). Navigation draws its field, and shows what it finds. */
+  /** The workspace's search (0156): the slot's provider (0417 §7). Navigation draws its field, and shows what it finds. */
   const search = computed(() => {
-    const p = providersFor(features.value, 'search')[0];
+    const p = provider('search');
     return p ? { active: p.active, spec: p.given.search } : null;
   });
   const searchAskedListeners = new Set<() => void>();
@@ -786,7 +816,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // `shell.providers`).
   const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, groupOf(f) ?? f.status.label, {
     menus: ownTo(f, SHELL_MENUS),
-    search: providersFor([f], 'search')[0]?.given.search ?? null,
+    // Only the slot's search has its keys (0417 §7).
+    search: search.value?.active === f ? search.value.spec : null,
     surfaces: surfaces.value.filter((x) => x.active === f).map((x) => x.surface),
     documentPath: () => o.documentPath?.() ?? null,
     views: contributedTo([f], SIDEBAR_VIEWS).map((x) => x.value),
@@ -869,19 +900,18 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return false;
   }
   /**
-   * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the first provider in use that
-   * draws it (0417 §7); null where none does (the page draws it).
+   * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the slot's provider (0417 §7, this
+   * device's choice); null where none draws it (the page draws it).
    */
   function drawMenu(menu: PopupMenu): Promise<string | null> | null {
-    for (const { active: f, given } of providersFor(features.value, 'popupMenus')) {
-      try {
-        const shown = given.popupMenus.draw(menu);
-        if (shown) return shown;
-      } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not draw a menu`, e);
-      }
+    const p = provider('popupMenus');
+    if (!p) return null;
+    try {
+      return p.given.popupMenus.draw(menu) ?? null;
+    } catch (e) {
+      console.error(`[kuraa] the feature ${p.active.feature.id} could not draw a menu`, e);
+      return null;
     }
-    return null;
   }
   /** A moment a person may feel (0369, step 4: haptics), the core's or a feature's: every part in use told of it (`onMoment`). */
   function moment(m: Moment): void {
@@ -969,16 +999,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function restoreKeeps(): string[] {
     return [...new Set(features.value.flatMap((f) => f.status.header?.kept ?? []))];
   }
-  /** A link followed in a document, offered to the features first (0182; 0417 §7: each provider in turn): whether one took it. */
+  /** A link followed in a document, offered to the slot's provider first (0182; 0417 §7): whether it took it. */
   function openLink(href: string, from: string | null): boolean {
-    for (const { active: f, given } of providersFor(features.value, 'openLink')) {
-      try {
-        if (given.openLink(href, from)) return true;
-      } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not follow a link`, e);
-      }
+    const p = provider('openLink');
+    if (!p) return false;
+    try {
+      return p.given.openLink(href, from) === true;
+    } catch (e) {
+      console.error(`[kuraa] the feature ${p.active.feature.id} could not follow a link`, e);
+      return false;
     }
-    return false;
   }
   /** Items features add to a file's right-click menu (0417 §1: `shell.menus`). */
   function fileMenu(path: string): ContextItem[] {
@@ -1148,7 +1178,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Navigation (0087; 0417 §2): a surface in the navigation region places it, views show the files. Until the host has
   // said how features stand for the workspace (and with none open), the page parts that draw navigation or what it
   // shows (`{ navigation: true }`) are used, as on by default, so the page does not start without them and then change.
-  const storedLayout = browserStorage().local.get(LAYOUT_KEY);
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (settled.value) return features.value;
     const assumed: FeatureStatus[] = Object.values(clients())
@@ -1201,17 +1230,21 @@ export function useFeatureHost(o: FeatureHostOptions) {
     activated.clear();
     failedToStart.clear();
   }
-  /**
-   * Navigation in use (0087; 0417 §2, §7: the navigation region, a slot): the one this person chose (in this browser),
-   * else the first, among the features' surfaces in the navigation region, in the order features are listed. Its key:
-   * `surface:<id>`.
-   */
-  const navigation = computed((): NavigationSlot | null => {
+  /** The surfaces in the navigation region (0417 §2), in the order features are listed: the navigation slot's candidates. */
+  const navigationSurfaces = computed((): NavigationSlot[] => {
     const placed = settled.value ? surfaces.value : readSurfaces(navFeatures.value).surfaces;
-    const slots: NavigationSlot[] = navFeatures.value.flatMap((f): NavigationSlot[] => placed
+    return navFeatures.value.flatMap((f): NavigationSlot[] => placed
       .filter((x) => x.active === f && x.surface.place.region === 'navigation')
       .map((x) => ({ active: f, key: `surface:${x.surface.id}`, id: x.surface.id, surface: x.surface })));
-    return slots.find((x) => x.id === storedLayout) ?? slots[0] ?? null;
+  });
+  /**
+   * Navigation in use (0087; 0417 §2, §7: the navigation region, a slot): the surface this device chose (Settings › This
+   * device), else the first, among the features' surfaces in the navigation region. Its key: `surface:<id>`.
+   */
+  const navigation = computed((): NavigationSlot | null => {
+    const slots = navigationSurfaces.value;
+    const chosen = chosenFor('navigation');
+    return slots.find((x) => x.id === chosen) ?? slots[0] ?? null;
   });
   /** The navigation that could not draw itself (its key), if one could not (0189): taken as none. */
   const layoutFailed = ref<string | null>(null);
@@ -1230,6 +1263,41 @@ export function useFeatureHost(o: FeatureHostOptions) {
   });
   /** The views of the files (`sidebar.views`, 0417 §1), for whichever navigation is in place: the shell keeps their keys. */
   const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SIDEBAR_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));
+  /**
+   * The slots as Settings offers them (0417 §7), each with what may fill it: a page's provider, the features in use that
+   * fill it; a host's one-answer point, the features on whose manifests name it (the host asks them); the folder's text,
+   * either; navigation, the surfaces in its region. The used one is the chosen, where it is among them, else the first.
+   */
+  const slotOffers = computed((): SlotOffer[] => {
+    const label = (id: string) => statusNow.value.find((s) => s.id === id)?.label ?? id;
+    const byFeature = (ids: string[]) => [...new Set(ids)].map((id) => ({ id, label: label(id) }));
+    const onNaming = (point: string) => status.value.filter((s) => s.on && namesPoint(s.points, point)).map((s) => s.id);
+    const offer = (slot: WorkspaceSlot | DeviceSlot, candidates: { id: string; label: string }[]): SlotOffer => {
+      const chosen = chosenFor(slot);
+      return { slot, scope: isWorkspaceSlot(slot) ? 'workspace' : 'device', candidates, used: candidates.find((c) => c.id === chosen)?.id ?? candidates[0]?.id ?? '' };
+    };
+    const page = (slot: 'popupMenus' | 'citing' | 'search' | 'openLink' | 'folderText') => providersFor(features.value, slot).map((p) => p.active.feature.id);
+    return [
+      offer('navigation', navigationSurfaces.value.map((n) => ({ id: n.id, label: n.surface.label }))),
+      offer('popupMenus', byFeature(page('popupMenus'))),
+      offer('search', byFeature(page('search'))),
+      offer('citing', byFeature(page('citing'))),
+      offer('openLink', byFeature(page('openLink'))),
+      offer('folderText', byFeature([...page('folderText'), ...onNaming(HOST_SLOT_POINTS.folderText!)])),
+      ...(['compileFolder', 'draftText', 'renderLinks', 'sendBack'] as const).map((slot) => offer(slot, byFeature(onNaming(HOST_SLOT_POINTS[slot]!)))),
+    ];
+  });
+  /** Choose what a slot takes (0417 §7): the workspace's, for everyone in it; this device's, kept on it. */
+  async function setSlot(slot: WorkspaceSlot | DeviceSlot, chosen: string | null): Promise<void> {
+    if (isDeviceSlot(slot)) {
+      await o.device?.setSlot(slot, chosen);
+      return;
+    }
+    const at = api.value;
+    const slots = await at.setSlot(slot, chosen, o.person());
+    if (at === api.value) workspaceSlots.value = slots;
+  }
+
   /** What the features in use open in tabs (0417 §1: `shell.tabs`). */
   const tabs = computed(() => (ready.value ? tabsOf(features.value) : { folders: [], pages: [] }));
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
@@ -1239,6 +1307,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
 
   return {
     status, known, hidden, setHidden, personChosen, setPersonChoices, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
+    slotOffers, setSlot, citing,
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,

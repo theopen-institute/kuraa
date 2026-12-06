@@ -64,7 +64,7 @@ describe('surfaces in the shell', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const host = (clients: Record<string, ReturnType<typeof definePage>>, list: FeatureStatus[], more: { takenKeys?: () => { keys: string; by: string }[] } = {}) => {
-    const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
     const closed: string[] = [];
     const h = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,

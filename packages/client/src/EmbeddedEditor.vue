@@ -10,7 +10,7 @@
 import { useBudget } from './budget.js';
 import { onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
-import type { FeatureMenuEntry, FeatureMenuItem } from '@kuraa/feature-kit/client';
+import type { FeatureMenuEntry, FeatureMenuItem, ShellProviders } from '@kuraa/feature-kit/client';
 import type { DocumentType } from '@kuraa/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, RunInfo } from './api.js';
@@ -27,6 +27,8 @@ const props = defineProps<{
   run: RunInfo | null;
   formatEditor?: FormatEditor;
   features?: ActiveFeature[];
+  /** Citing, as the workspace's slot gives it (0417 §7). */
+  citing?: ShellProviders['citing'] | null;
   featureCommands?: BoundCommand[];
   featureItems?: (feature: string, entries: FeatureMenuEntry[]) => FeatureMenuItem[];
   spelling?: Spelling;
@@ -90,6 +92,7 @@ defineExpose({
     :format-editor="formatEditor"
     :read-only="canWrite === null ? !writableUntilKnown : !canWrite"
     :features="features"
+    :citing="citing"
     :feature-commands="featureCommands"
     :feature-items="featureItems"
     :spelling="spelling"

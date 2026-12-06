@@ -5,7 +5,7 @@
 // this exposes.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem, type ShellProviders } from '@kuraa/feature-kit/client';
 import type { BoundCommand } from './commands.js';
 import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
@@ -68,6 +68,8 @@ const props = defineProps<{
   readOnly?: boolean;
   /** Features on (0082): what each adds to the document (plugins, the margin, actions on a selection). */
   features?: ActiveFeature[];
+  /** Citing (0177), as the workspace's slot gives it (0417 §7: the Library's); unset, the first feature in use that cites. */
+  citing?: ShellProviders['citing'] | null;
   /**
    * The host has said which features are on (featureHost's `known`). Until then the document is not opened, for a few
    * seconds at most (FEATURES_WAIT_MS): opened before, it was opened again as they came, and what the person did in
@@ -640,8 +642,8 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => report({ notice: { kind, text } });
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
-    // Citing (0177), as the first provider of it in use gives it (0298: the Library's; 0417 §7); none, and nothing is cited.
-    const references = providersFor(props.features ?? [], 'citing')[0]?.given.citing();
+    // Citing (0177), as the slot's provider gives it (0298: the Library's; 0417 §7); none, and nothing is cited.
+    const references = (props.citing === undefined ? providersFor(props.features ?? [], 'citing')[0]?.given.citing : props.citing ?? undefined)?.();
     const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle, overTitle }) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.

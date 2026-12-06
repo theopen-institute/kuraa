@@ -1,0 +1,24 @@
+{
+  "name": "@frozen/page-kit-1-tabs",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a page half built against page-kit 1 giving the shell's tabs (kuraa.page 6.0, shell.tabs 1.0, before a document's surface was split out of it into shell.document-surface), its build committed, run against today's page.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.tabs",
+    "label": "Frozen: the shell's tabs",
+    "description": "Built against page-kit 1, and never built again.",
+    "onByDefault": true,
+    "page": "./built/client.js",
+    "brings": {
+      "features": ["frozen.tabs"]
+    },
+    "requires": {
+      "kuraa.page": "6.0",
+      "shell.tabs": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/page-kit": ">=1.0.0"
+  }
+}

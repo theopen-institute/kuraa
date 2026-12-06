@@ -67,13 +67,13 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   expect(distrust.color).toMatch(/^#[0-9a-f]{6}$/);
 
   // Highlighted only while pointed at: its tag, or the passage itself.
-  await expect(editor.locator('.kuraa-coded-hover')).toHaveCount(0);
+  await expect(editor.locator('.coding-coded-hover')).toHaveCount(0);
   await tags.first().hover();
-  await expect(editor.locator('.kuraa-coded-hover')).toHaveText('After the flood, I never trusted the council.');
+  await expect(editor.locator('.coding-coded-hover')).toHaveText('After the flood, I never trusted the council.');
   await page.mouse.move(2, 2);
-  await expect(editor.locator('.kuraa-coded-hover')).toHaveCount(0);
+  await expect(editor.locator('.coding-coded-hover')).toHaveCount(0);
   await editor.locator('p', { hasText: 'council' }).hover({ position: { x: 30, y: 8 } });
-  await expect(editor.locator('.kuraa-coded-hover')).toHaveCount(1);
+  await expect(editor.locator('.coding-coded-hover')).toHaveCount(1);
   await expect(tags.first()).toHaveClass(/active/);
   await page.mouse.move(2, 2);
 
@@ -96,7 +96,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   expect(codebook().filter((c) => c.prefLabel === 'Distrust of institutions')).toHaveLength(1);
   // Its pin, while its tag is pointed at.
   await tags.nth(1).hover();
-  await expect(editor.locator('.kuraa-point')).toHaveCount(1);
+  await expect(editor.locator('.coding-point')).toHaveCount(1);
   await page.mouse.move(2, 2);
   // Nothing of it in the document.
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);

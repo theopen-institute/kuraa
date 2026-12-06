@@ -11,7 +11,8 @@ import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
 import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
-import { KINDS, KIT_CSS, authorIn, button, codeOf, creator, el, namesOf, topAction, useStyle, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
+import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
+import STYLES from '../styles.css?inline';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
@@ -356,7 +357,7 @@ function editor(base: Store): KindEditor {
           if (!pointed.has(g.key)) continue;
           const style = `--kuraa-code: ${g.code?.color ?? '#888'}`;
           if (g.point) decos.push(Decoration.widget(g.from, () => pin(style), { side: -1, key: `pin:${g.key}`, ignoreSelection: true }));
-          else decos.push(Decoration.inline(g.from, g.to, { class: 'kuraa-coded-hover', style }));
+          else decos.push(Decoration.inline(g.from, g.to, { class: 'coding-coded-hover', style }));
         }
       }
       // What is being coded, while the code box is open (the selection is not shown while the box has the focus).
@@ -365,7 +366,7 @@ function editor(base: Store): KindEditor {
         const from = room.positionOf(store.coding.from);
         const to = room.positionOf(store.coding.to);
         if (from !== null && to !== null && to <= size) {
-          if (to > from) decos.push(Decoration.inline(from, to, { class: 'kuraa-now' }));
+          if (to > from) decos.push(Decoration.inline(from, to, { class: 'annotations-now' }));
           else if (to === from) decos.push(Decoration.widget(from, () => pin('--kuraa-code: var(--accent, #c08a00)'), { side: -1, key: 'pin:now', ignoreSelection: true }));
         }
       }
@@ -393,7 +394,7 @@ function editor(base: Store): KindEditor {
     top: {
       order: 10,
       make: () => {
-        const section = el('div', { cls: 'kuraa-top-codes', testid: 'document-codes' });
+        const section = el('div', { cls: 'coding-top-codes', testid: 'document-codes' });
         // Their keys are their own (a chip's Enter), not the editor's.
         section.addEventListener('keydown', (e) => e.stopPropagation());
         store.section = section;
@@ -413,15 +414,15 @@ function editor(base: Store): KindEditor {
         section.hidden = !showCodes;
         section.replaceChildren();
         if (!showCodes) return;
-        section.append(el('span', { cls: 'kuraa-top-label', text: 'Coded' }));
+        section.append(el('span', { cls: 'coding-top-label', text: 'Coded' }));
         for (const g of groups) {
           const label = g.code?.label ?? NO_CODE;
           const by = who(g);
-          const chip = el('button', { cls: 'kuraa-top-code', testid: 'document-code', title: `${label}: the document as a whole, coded by ${by.join(', ')}` }, label);
+          const chip = el('button', { cls: 'coding-top-code', testid: 'document-code', title: `${label}: the document as a whole, coded by ${by.join(', ')}` }, label);
           chip.type = 'button';
           chip.dataset.code = g.code?.id ?? '';
           chip.setAttribute('style', `--kuraa-code: ${g.code?.color ?? '#888888'}`);
-          if (by.length > 1) chip.append(el('span', { cls: 'kuraa-top-count', text: String(by.length) }));
+          if (by.length > 1) chip.append(el('span', { cls: 'coding-top-count', text: String(by.length) }));
           chip.onclick = () => tagMenu(store, g, chip);
           section.append(chip);
         }
@@ -470,7 +471,7 @@ function editor(base: Store): KindEditor {
 /** A point coded, as it is shown while pointed at: a pin between two characters, in its code's colour. */
 function pin(style: string) {
   const s = document.createElement('span');
-  s.className = 'kuraa-point';
+  s.className = 'coding-point';
   s.setAttribute('style', style);
   return s;
 }
@@ -498,8 +499,7 @@ let retrieveWanted: { code: string; below: boolean } | null = null;
 const retrieveListeners = new Set<() => void>();
 
 function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame): () => void {
-  injectStyle();
-  const body = el('div', { cls: 'kuraa-comments kuraa-codes', testid: 'annotations-codes' });
+  const body = el('div', { cls: 'annotations-panel coding-codes', testid: 'annotations-codes' });
   root.append(viewLink('Retrieve coded passages →', 'annotations-to-retrieve', () => ctx.window.open(RETRIEVE_SURFACE)), body);
   const codes = codesOf(ctx);
   let counts: { [id: string]: number } = {};
@@ -568,15 +568,15 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
         }
       });
     }
-    if (error) body.append(el('p', { cls: 'kuraa-note kuraa-error', text: error }));
+    if (error) body.append(el('p', { cls: 'annotations-note annotations-error', text: error }));
     const tree = codeTree(codes.book);
     // The codebook: a tree, each with its count; add, and change each.
-    const list = el('div', { cls: 'kuraa-codebook', testid: 'codes-tree' });
-    if (!tree.length) list.append(el('p', { cls: 'kuraa-note', text: 'No codes yet: add one below, or select some text (or put the caret anywhere) and type #.' }));
+    const list = el('div', { cls: 'coding-codebook', testid: 'codes-tree' });
+    if (!tree.length) list.append(el('p', { cls: 'annotations-note', text: 'No codes yet: add one below, or select some text (or put the caret anywhere) and type #.' }));
     for (const { code, depth } of tree) {
-      const row = el('div', { cls: 'kuraa-code', testid: 'codes-row' });
+      const row = el('div', { cls: 'coding-code', testid: 'codes-row' });
       row.style.paddingLeft = `${depth * 14}px`;
-      const head = el('div', { cls: 'kuraa-code-head' }, swatch(code.color), el('span', { cls: 'kuraa-code-label', text: code.label }), el('span', { cls: 'kuraa-meta', text: String(counts[code.id] ?? 0) }));
+      const head = el('div', { cls: 'coding-code-head' }, swatch(code.color), el('span', { cls: 'coding-code-label', text: code.label }), el('span', { cls: 'annotations-meta', text: String(counts[code.id] ?? 0) }));
       head.append(button('Retrieve', () => {
         retrieveWanted = { code: code.id, below: true };
         for (const fn of [...retrieveListeners]) fn();
@@ -586,7 +586,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
         draw();
       }, 'codes-edit'));
       row.append(head);
-      if (code.definition && editing !== code.id) row.append(el('div', { cls: 'kuraa-meta kuraa-text', text: code.definition }));
+      if (code.definition && editing !== code.id) row.append(el('div', { cls: 'annotations-meta annotations-text', text: code.definition }));
       if (editing === code.id) row.append(codeEditor(code));
       list.append(row);
     }
@@ -604,13 +604,13 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
     name.onkeydown = (e) => {
       if (e.key === 'Enter') add();
     };
-    body.append(el('div', { cls: 'kuraa-bar' }, name, button('Add', add, 'codes-add')));
+    body.append(el('div', { cls: 'annotations-bar' }, name, button('Add', add, 'codes-add')));
   }
 
   /** A code's settings: its name, what it means, its colour, where it goes; merging it into another; deleting it. */
   function codeEditor(code: Code) {
     const others = codeTree(codes.book).filter(({ code: c }) => c.id !== code.id);
-    const box = el('div', { cls: 'kuraa-composer', testid: 'codes-editor' });
+    const box = el('div', { cls: 'annotations-composer', testid: 'codes-editor' });
     const label = kept(el('input', { testid: 'codes-label' }) as HTMLInputElement, `label:${code.id}`, code.label);
     const definition = kept(el('textarea', { testid: 'codes-definition' }) as HTMLTextAreaElement, `definition:${code.id}`, code.definition ?? '');
     definition.placeholder = 'What it means, and when to use it';
@@ -640,7 +640,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
       el('label', { text: 'Means ' }, definition),
       el('label', { text: 'Colour ' }, colour),
       el('label', { text: 'Under ' }, parent),
-      el('div', { cls: 'kuraa-actions' }, button('Save', () => void change({ op: 'change', id: code.id, label: label.value, definition: definition.value, color: colour.value, broader: parent.value || null }).then(done), 'codes-save')),
+      el('div', { cls: 'annotations-actions' }, button('Save', () => void change({ op: 'change', id: code.id, label: label.value, definition: definition.value, color: colour.value, broader: parent.value || null }).then(done), 'codes-save')),
     );
     const into = el('select', { testid: 'codes-merge-into' }) as HTMLSelectElement;
     for (const { code: c, depth } of others) {
@@ -650,14 +650,14 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
     }
     if (others.length) {
       kept(into, `into:${code.id}`, others[0]!.code.id);
-      box.append(el('div', { cls: 'kuraa-actions' }, el('label', { text: 'Merge into ' }, into), button('Merge', () => void ctx.window.confirm(`Merge “${code.label}” into the code chosen? Passages coded with it count as that code’s, everyone’s.`, 'Merge').then((ok) => {
+      box.append(el('div', { cls: 'annotations-actions' }, el('label', { text: 'Merge into ' }, into), button('Merge', () => void ctx.window.confirm(`Merge “${code.label}” into the code chosen? Passages coded with it count as that code’s, everyone’s.`, 'Merge').then((ok) => {
         if (!ok) return;
         void change({ op: 'merge', id: code.id, into: into.value }).then((id) => {
           if (done(id)) void loadCounts();
         });
       }), 'codes-merge')));
     }
-    box.append(el('div', { cls: 'kuraa-actions' }, button('Delete…', () => void ctx.window.confirm(`Delete the code “${code.label}”? Codes under it move up. It is kept in the codebook, marked deleted, so passages coded with it (everyone’s own) still say what they were.`, 'Delete', true).then((ok) => {
+    box.append(el('div', { cls: 'annotations-actions' }, button('Delete…', () => void ctx.window.confirm(`Delete the code “${code.label}”? Codes under it move up. It is kept in the codebook, marked deleted, so passages coded with it (everyone’s own) still say what they were.`, 'Delete', true).then((ok) => {
       if (!ok) return;
       void change({ op: 'delete', id: code.id }).then((id) => {
         if (done(id)) void loadCounts();
@@ -680,8 +680,7 @@ function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame):
 
 /** Every passage coded with a code (and those under it, if asked), across the workspace, each opening at its passage. */
 function mountRetrieve(root: HTMLElement, ctx: PageContext): () => void {
-  injectStyle();
-  const body = el('div', { cls: 'kuraa-comments', testid: 'annotations-retrieve' });
+  const body = el('div', { cls: 'annotations-panel', testid: 'annotations-retrieve' });
   root.append(viewLink('← Codes', 'annotations-to-codes', () => ctx.window.open(CODES_SURFACE)), body);
   const codes = codesOf(ctx);
   let wanted = retrieveWanted;
@@ -726,20 +725,20 @@ function mountRetrieve(root: HTMLElement, ctx: PageContext): () => void {
       if (wanted) wanted = { ...wanted, below: below.checked };
       void load();
     };
-    body.append(el('div', { cls: 'kuraa-bar' }, pick, el('label', {}, below, ' and the codes under it')));
+    body.append(el('div', { cls: 'annotations-bar' }, pick, el('label', {}, below, ' and the codes under it')));
     if (!wanted) return;
     const wholes = rows.filter((r) => r.whole).length;
     const passages = rows.length - wholes;
     const count = [passages || !wholes ? `${passages} passage${passages === 1 ? '' : 's'}` : null, wholes ? `${wholes} whole document${wholes === 1 ? '' : 's'}` : null];
-    body.append(el('p', { cls: 'kuraa-note', testid: 'retrieve-count', text: count.filter(Boolean).join(', ') }));
+    body.append(el('p', { cls: 'annotations-note', testid: 'retrieve-count', text: count.filter(Boolean).join(', ') }));
     for (const r of rows) {
       const code = resolveCode(codes.book, r.code);
-      const row = el('button', { cls: 'kuraa-recent', testid: 'retrieve-row' });
+      const row = el('button', { cls: 'annotations-recent', testid: 'retrieve-row' });
       row.type = 'button';
       // By whose own file it is in (0136); `by`, the name written inside, only where nobody by that ID is known.
       const who = whoMade(ctx, { item: { creator: { name: r.by } }, person: r.person || null });
-      row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${who.name}${code && code.id !== wanted.code ? ` · ${code.label}` : ''}`, title: who.title }));
-      if (r.whole) row.append(el('span', { cls: 'kuraa-note', text: 'The document as a whole' }));
+      row.append(el('span', { cls: 'annotations-meta', text: `${r.path} · ${who.name}${code && code.id !== wanted.code ? ` · ${code.label}` : ''}`, title: who.title }));
+      if (r.whole) row.append(el('span', { cls: 'annotations-note', text: 'The document as a whole' }));
       else if (r.quote) row.append(el('blockquote', { text: r.quote }));
       row.onclick = () => ctx.files.open(r.path, r.at ?? undefined);
       body.append(row);
@@ -764,7 +763,7 @@ function mountRetrieve(root: HTMLElement, ctx: PageContext): () => void {
 
 /** A small square of a code's colour. */
 const swatch = (color: string | undefined) => {
-  const s = el('span', { cls: 'kuraa-swatch' });
+  const s = el('span', { cls: 'coding-swatch' });
   s.style.background = color ?? '#888';
   return s;
 };
@@ -789,12 +788,6 @@ function forWorkspace(ctx: PageContext): () => void {
   return () => afresh(false);
 }
 
-/** Its styles, once: what the types share, then its own. */
-function injectStyle() {
-  useStyle('annotations', KIT_CSS);
-  useStyle('coding', CODING_CSS);
-}
-
 /** Its own editor half: its command, and what it offers beside a selection, done in the base's document (by its view). */
 function ownEditor(): EditorParts {
   return {
@@ -812,7 +805,6 @@ function ownEditor(): EditorParts {
 /** What it contributes to the base: its drawing in each open document. */
 export const codingKind: ClientKind = {
   editor: (base) => {
-    injectStyle();
     return editor(base);
   },
 };
@@ -850,48 +842,10 @@ export const codingPage = definePage('coding', (ctx) => {
         mount: (element) => mountRetrieve(element, ctx),
       }),
     ],
+    styles: STYLES,
     close() {
       done();
       if (ownCtx === ctx) ownCtx = null;
     },
   };
 });
-
-const CODING_CSS = `
-.kuraa-coded-hover { background: color-mix(in srgb, var(--kuraa-code, #888) 24%, transparent); box-shadow: 0 2px 0 color-mix(in srgb, var(--kuraa-code, #888) 70%, transparent); border-radius: 2px; }
-.kuraa-point { display: inline-block; width: 3px; height: 1.15em; margin: 0 -1.5px; vertical-align: -0.2em; border-radius: 2px; background: var(--kuraa-code, #888); pointer-events: none; }
-.kuraa-codebox-input { display: flex; align-items: center; gap: 2px; padding: 2px 6px; border-bottom: 1px solid var(--border, #ddd); margin-bottom: 3px; }
-.kuraa-codebox-hash { color: var(--muted, #666); font-weight: 600; }
-.kuraa-codebox-input input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: inherit; font: inherit; padding: 4px 2px; }
-.kuraa-codebox-list { display: flex; flex-direction: column; max-height: 240px; overflow: auto; }
-.kuraa-codebox-row { display: flex; align-items: center; gap: 0; padding: 4px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
-.kuraa-codebox-row.selected, .kuraa-codebox-row:hover { background: var(--accent-soft, #eee); }
-.kuraa-codebox-label { overflow: hidden; text-overflow: ellipsis; }
-.kuraa-codebox-parents { margin-left: auto; padding-left: 10px; color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-.kuraa-codebox-plus { width: 10px; margin-right: 6px; text-align: center; color: var(--muted, #666); font-weight: 600; }
-.kuraa-codebox-empty { padding: 4px 6px; color: var(--muted, #666); }
-.kuraa-codebox-hint { padding: 4px 6px 2px; color: var(--muted, #666); font-size: 11px; border-top: 1px solid var(--border, #ddd); margin-top: 3px; }
-.kuraa-codemenu { display: flex; flex-direction: column; gap: 2px; padding: 6px; outline: none; }
-.kuraa-codemenu-title { display: flex; align-items: center; font-weight: 600; padding: 2px 4px; }
-.kuraa-codemenu-line { color: var(--muted, #666); font-size: 12px; padding: 0 4px 2px; overflow-wrap: anywhere; }
-.kuraa-codemenu-item { all: unset; cursor: pointer; padding: 4px 6px; border-radius: 4px; }
-.kuraa-codemenu-item:first-of-type { margin-top: 4px; }
-.kuraa-codemenu-item:hover, .kuraa-codemenu-item:focus-visible { background: var(--accent-soft, #eee); }
-.kuraa-codemenu-item.danger { color: var(--warn); }
-.kuraa-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: baseline; flex: none; }
-.kuraa-code { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--border, #ddd); }
-.kuraa-code-head { display: flex; align-items: center; gap: 6px; }
-.kuraa-code-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kuraa-code-list { display: flex; flex-direction: column; max-height: 220px; overflow: auto; }
-.kuraa-code-choice { all: unset; cursor: pointer; display: flex; align-items: center; padding: 3px 6px; border-radius: 4px; }
-.kuraa-code-choice:hover, .kuraa-code-choice:focus-visible { background: var(--accent-soft, #eee); }
-.kuraa-codes input:not([type]), .kuraa-codes select { font: inherit; padding: 4px 6px; border: 1px solid var(--border, #ddd); border-radius: 4px; background: var(--bg, #fff); color: inherit; }
-.kuraa-codes label { display: flex; gap: 6px; align-items: center; }
-.kuraa-top-codes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.kuraa-top-codes[hidden] { display: none; }
-.kuraa-top-label { color: var(--muted, #666); font-size: 12px; font-weight: 600; margin-right: 2px; }
-.kuraa-top-code { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--kuraa-code) 50%, transparent); background: color-mix(in srgb, var(--kuraa-code) 12%, var(--surface, #fff)); color: var(--text, inherit); font: 12.5px/1.6 var(--font, system-ui); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kuraa-top-code::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kuraa-code); }
-.kuraa-top-code:hover, .kuraa-top-code:focus-visible { background: color-mix(in srgb, var(--kuraa-code) 22%, var(--surface, #fff)); }
-.kuraa-top-count { color: var(--muted, #666); font-size: 11px; }
-`;

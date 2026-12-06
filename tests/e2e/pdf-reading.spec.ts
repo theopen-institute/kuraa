@@ -108,7 +108,7 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     // Opened from the panel: the PDF at its passage, its thread open.
     const mark = shown.locator('.pdf-mark-comment').first();
     await expect(mark).not.toBeInViewport();
-    await panel.locator('.kuraa-quote', { hasText: 'tidal flats' }).click();
+    await panel.locator('.annotations-quote', { hasText: 'tidal flats' }).click();
     await expect(page.getByTestId('pdf-thread-card')).toContainText('Which winter?');
     await expect(mark).toBeInViewport();
   } finally {

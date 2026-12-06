@@ -11,6 +11,7 @@ import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const PAPER = '---\n# Set by the journal\ntitle: Old title\nauthor: Ada Lovelace\n---\n\n# Introduction\n\nThe text.\n';
+const ANALYSIS = '---\ntitle: Analysis\n---\n\n# Data\n\n```{r}\nx <- 1\n```\n';
 
 async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-header-'));
@@ -20,6 +21,7 @@ async function ownHost(): Promise<{ host: RunningHost; dir: string }> {
   git('config', 'user.email', 'owner@example.org');
   writeFileSync(join(dir, 'paper.md'), PAPER);
   writeFileSync(join(dir, 'plain.md'), '# Plain\n\nNo header.\n');
+  writeFileSync(join(dir, 'analysis.Rmd'), ANALYSIS);
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   const host = await startHost({ features: standardFeatures, manifests: standardManifests,
@@ -91,6 +93,32 @@ test('the header is edited in Document settings; the page shows only its title',
     await page.getByTestId('document-menu-button').click();
     await page.getByTestId('toggle-source').click();
     await expect(page.locator('.editor-source')).toContainText('title: "A better title: with a colon"');
+  } finally {
+    await host.close();
+  }
+});
+
+test('an R Markdown document’s header form and Source view are Pandoc’s, with its own fields', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await page.getByTestId('file:analysis.Rmd').click();
+    await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('Analysis');
+    // Its form is drawn by format-pandoc's page service (0426 step 6), its own fields offered after Pandoc's.
+    await openHeader(page, 'analysis.Rmd');
+    const dialog = page.getByTestId('header');
+    await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Analysis');
+    await dialog.getByTestId('header-add').click();
+    await dialog.getByLabel('Search fields', { exact: true }).fill('allow');
+    await dialog.getByTestId('header-add:always_allow_html').click();
+    await expect(dialog.getByTestId('header-field:always_allow_html').getByRole('checkbox')).toBeChecked();
+    await page.getByTestId('settings-close').click();
+    await expect.poll(onDisk(dir, 'analysis.Rmd')).toContain('always_allow_html: true\n');
+    // Its Source view has Markdown's look, the same service's: a heading's # hung in the margin.
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('toggle-source').click();
+    await expect(page.locator('.editor-source')).toContainText('x <- 1');
+    await expect(page.locator('.editor-source .format-pandoc-hung')).toHaveCount(1);
   } finally {
     await host.close();
   }

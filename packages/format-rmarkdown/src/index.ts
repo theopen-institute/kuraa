@@ -1,5 +1,5 @@
 import type { Mark, Node as PMNode } from 'prosemirror-model';
-import type { DocumentSemantics, DocumentType, HeaderField } from '@kuraa-writer/kernel';
+import type { DocumentSemantics, DocumentType, HeaderField } from '@kuraa-writer/format-kit';
 import { createPandocType, pandocMarks, PANDOC_VERSION } from '@kuraa-writer/format-pandoc/contract';
 
 // R Markdown: Pandoc markdown plus knitr code chunks and inline R code.
@@ -76,8 +76,9 @@ export const rmarkdown: DocumentType = createPandocType({
       group: 'block',
       code: true,
       defining: true,
-      parseDOM: [{ tag: 'pre.code-chunk', preserveWhitespace: 'full' }],
-      toDOM: (node) => ['pre', { class: 'code-chunk', 'data-engine': node.attrs.engine }, ['code', 0]],
+      // Its class its own (0426 step 6): drawn by the editor's code view, so styled by no one; the clipboard's HTML reads back.
+      parseDOM: [{ tag: 'pre.format-rmarkdown-chunk', preserveWhitespace: 'full' }],
+      toDOM: (node) => ['pre', { class: 'format-rmarkdown-chunk', 'data-engine': node.attrs.engine }, ['code', 0]],
     },
   },
 

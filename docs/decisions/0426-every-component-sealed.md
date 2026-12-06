@@ -1,6 +1,6 @@
 # 0426 · Every component sealed, reaching the app only through hooks
 
-**Status: decided (2026-12-06); step 0 built ("Step 0, as built", below).** The owner took every recommendation (the questions at the end); for the eleventh, references-file stays the host test's fixture until a CSL JSON file on the computer is wanted as a library. Built in the order of §4, from step 0.
+**Status: decided (2026-12-06); built: every component sealed, the end step done ("The end, as built", last of the notes below).** The owner took every recommendation (the questions at the end); for the eleventh, references-file stays the host test's fixture until a CSL JSON file on the computer is wanted as a library. Built in the order of §4, from step 0.
 
 It carries [0424](0424-the-sidebar-a-component-its-point-the-shells.md)'s seal from the sidebar to every other
 component, by [0418](0418-the-core-the-shell-and-surfaces.md)'s model: the core holds the fundamentals, and a component

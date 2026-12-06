@@ -1,6 +1,6 @@
-// Kuraa's sealed components (0424, 0426 §3), each checked as one from elsewhere is. A component is sealed where its
-// package has a component's manifest (a host or a page half) and no `"unsealed": "0426"` mark: read from the packages
-// themselves, as the lint reads them, so a new one is sealed from its first commit. For each:
+// Kuraa's components (0424, 0426 §3), every one sealed, each checked as one from elsewhere is: every package with a
+// component's manifest (a host or a page half), read from the packages themselves, as the lint reads them, so a new one
+// is sealed from its first commit. For each:
 //
 // - its halves are built by the template's build (templates/component/build.mjs: with Vite and Vue's plugin, what
 //   feature-kit's table shares left out by exact name, everything else built in), so what is checked is what an
@@ -24,7 +24,7 @@ const PACKAGES = join(import.meta.dirname, '../..');
 const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
 
 interface Manifest { id: string; host?: string; page?: string; runtimes?: string[]; requires?: { [p: string]: string } }
-interface Package { name: string; version: string; kuraa?: Manifest; unsealed?: string; dependencies?: { [name: string]: string }; optionalDependencies?: { [name: string]: string }; peerDependencies?: { [name: string]: string } }
+interface Package { name: string; version: string; kuraa?: Manifest; dependencies?: { [name: string]: string }; optionalDependencies?: { [name: string]: string }; peerDependencies?: { [name: string]: string } }
 
 /** The template's build (templates/component/build.mjs), as an author runs it. */
 type BuildComponent = (root: string, o: { outDir: string; host?: string; page?: string }) => Promise<void>;
@@ -37,7 +37,7 @@ const SEALED = readdirSync(PACKAGES).flatMap((dir) => {
   } catch {
     return [];
   }
-  return pkg.kuraa && (pkg.kuraa.host || pkg.kuraa.page) && !('unsealed' in pkg) ? [{ dir, pkg, m: pkg.kuraa }] : [];
+  return pkg.kuraa && (pkg.kuraa.host || pkg.kuraa.page) ? [{ dir, pkg, m: pkg.kuraa }] : [];
 });
 
 const modules = table.modules as { name: string; host?: boolean; page?: boolean; range?: string }[];
@@ -60,8 +60,8 @@ function peers(pkg: Package): { [name: string]: string } {
   return out;
 }
 
-it('finds the sealed components by their packages: the sidebar among them', () => {
-  expect(SEALED.map((s) => s.dir)).toContain('sidebar');
+it('finds the components by their packages: the sidebar, the editor and the formats among them', () => {
+  expect(SEALED.map((s) => s.dir)).toEqual(expect.arrayContaining(['sidebar', 'text-editor', 'format-pandoc', 'format-rmarkdown']));
 });
 
 for (const { dir, pkg, m } of SEALED) {

@@ -451,11 +451,11 @@ as the feature's schema makes them, `yours` for what it keeps beside the person'
 and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), and `fakePlatform`.
 The template's test uses them.
 
-Kuraa's own components pass the same check as they are sealed (0426): a package with a component's manifest and no
-`"unsealed": "0426"` in its `package.json` is sealed, its imports kept by the lint to what is shared with every
-component, and built by the template's `build.mjs` and checked by `checkComponent` in
-`packages/component-test/test/sealed.test.ts` (one `describe` each: `-t sidebar`). A new component is sealed from its
-first commit; the mark goes from each existing one in the merge that seals it.
+Kuraa's own components pass the same check as anyone's ([decision 0426](../decisions/0426-every-component-sealed.md)):
+every package with a component's manifest is sealed, its imports kept by the lint to what is shared with every
+component (another component only through its shared contract), and built by the template's `build.mjs` and checked by
+`checkComponent` in `packages/component-test/test/sealed.test.ts` (one `describe` each: `-t sidebar`). The client
+styles and draws none of their classes. A new component is held to this from its first commit, with nothing to list.
 
 ## The contracts' versions
 

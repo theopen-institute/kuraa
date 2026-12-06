@@ -125,12 +125,3 @@ async function unlink(path: string) {
   </ul>
 </template>
 
-<style>
-/* As an item's files are listed: a row each, its title, then what can be done with it; wrapping where narrow. */
-.library-notes { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: var(--sp-2); }
-.library-note-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); font-size: var(--fs-13); }
-.library-note-row:hover { background: var(--selected); }
-.library-note-name { flex: 1 1 12em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-note-do { flex: none; display: flex; gap: var(--sp-10); margin-left: auto; }
-.library-note-linked { flex-basis: 100%; font-size: var(--fs-11); overflow-wrap: anywhere; }
-</style>

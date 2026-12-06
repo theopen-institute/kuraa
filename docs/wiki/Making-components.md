@@ -150,6 +150,7 @@ functions over data, so a test runs them as they are, with no fake:
 | What | Members |
 |---|---|
 | Names and paths | `slugify`, `pathForTitle`, `folderName`, `untitledName`; a document's own files (`filesFolderOf`, `isOwnFileName`); a path written in a document (`relativeTarget`, `workspacePath`) |
+| The bibliography | `isFormerLibraryChoice` (what `.kuraa/references.json` held before it was the workspace's bibliography, read as none yet); its path is `WORKSPACE_BIBLIOGRAPHY`, from the kit's `/host` and `/client` |
 | The header's fields | `KURAA_FIELD_PREFIX`, `kuraaField`, `formerFieldName`, `fieldNames`, `fieldIn`, `writingFields` |
 | A document's id and links to it | `DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf` |
 | Imports and linkers | `IMPORTED_FROM`, `isImportPath`, `importOf`; `linkerOf`, `linkerFields`, `UNLINKED`, `whose`, `byView` |

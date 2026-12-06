@@ -4,6 +4,11 @@
 // features' page parts as a service (0298: `library.references`, its contract's), uses it itself, and gives the editors their citing (`shell.providers`: what @
 // searches, where a cited item goes). Its view is drawn by navigation, so it is started before the host has said how
 // features stand (`navigation: true`).
+//
+// Sealed (0426): it imports only what the page shares (the kit, the editor's and Devices' contracts, Vue) and its own
+// files; its look is its own (`styles`, from styles.css, every class it draws starting "library-", beside feature-ui's
+// common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
+// built in). packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
@@ -18,6 +23,7 @@ import { quoteIn } from './quote.js';
 import { REFERENCE_SERVICE } from './contract.js';
 import { referenceService } from './reference-service.js';
 import { citing } from './citing.js';
+import STYLES from './styles.css?inline';
 
 /** Books on a shelf, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
 const ICON = { paths: ['M2.75 2.75h2.5v10.5h-2.5z', 'M6.25 2.75h2.5v10.5h-2.5z', 'M9.6 3.4l2.4-.65 2.7 10.1-2.4.65z'] };
@@ -34,6 +40,7 @@ export const libraryClient = definePage('library', (ctx) => {
   const references = referenceService(ctx);
   return {
     services: { [REFERENCE_SERVICE]: references },
+    styles: STYLES,
     contributes: [
       // The editors' citing (0177): what @ searches, where a cited item goes.
       contribute(SHELL_PROVIDERS, { citing: () => citing(ctx) }),

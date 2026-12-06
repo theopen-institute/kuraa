@@ -1708,12 +1708,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/feature-ui':
-        specifier: workspace:*
-        version: link:../feature-ui
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references

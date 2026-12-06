@@ -1,6 +1,6 @@
 // Case set aside with every character where it was (0136), as a Search result is found again in the document.
 import { describe, expect, it } from 'vitest';
-import { foldCase } from '../src/docActions.js';
+import { foldCase } from '@kuraa-writer/feature-kit/client';
 
 describe('foldCase (finding a Search result in the document)', () => {
   it('sets case aside with every character where it was', () => {

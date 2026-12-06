@@ -58,7 +58,7 @@ import { S } from './strings.js';
 import type { DeviceOverrides } from './you.js';
 import DeviceOverride from './DeviceOverride.vue';
 import ErrorBanner from './ErrorBanner.vue';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
 import CredentialRow from './CredentialRow.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';

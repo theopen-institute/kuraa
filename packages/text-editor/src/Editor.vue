@@ -41,7 +41,7 @@ import type { FormatBarItem, FormatCommands } from '@kuraa-writer/format-kit/pro
 import { placeholderPlugin } from './placeholder.js';
 import { setFormatLanguages } from './languages.js';
 import { S } from './strings.js';
-import ErrorBanner from './ErrorBanner.vue';
+import ErrorBanner from '@kuraa-writer/feature-ui/ErrorBanner.vue';
 import UnderTitle from './UnderTitle.vue';
 import OverTitle from './OverTitle.vue';
 import { marginLayout } from './margin.js';
@@ -1188,7 +1188,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
 
 <template>
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
-    <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" />
+    <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && preview === null && slow" class="loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service('kuraa.blocks')" :questions="questions" />

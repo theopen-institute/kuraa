@@ -10,7 +10,7 @@ import { type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/co
 import type { EditorView } from 'prosemirror-view';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { Contributed } from '@kuraa-writer/feature-kit/client';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 
 const props = defineProps<{
   /** What the components in use contribute here, as the editor reads its point (`ctx.contributions`), each guarded. */

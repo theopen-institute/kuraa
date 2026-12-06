@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/feature-ui",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "What Kuraa's components draw with: file icons, documents' icons and form fields, in Vue, as the app draws them, and the page's common classes.",
   "private": true,
   "type": "module",
@@ -9,6 +9,8 @@
     "./FileIcon.vue": "./src/FileIcon.vue",
     "./FieldInput.vue": "./src/FieldInput.vue",
     "./DocIcon.vue": "./src/DocIcon.vue",
+    "./ErrorBanner.vue": "./src/ErrorBanner.vue",
+    "./FeatureMount.vue": "./src/FeatureMount.vue",
     "./icons": "./src/icons.ts"
   },
   "files": [
@@ -32,6 +34,14 @@
       "./DocIcon.vue": {
         "types": "./dist/DocIcon.vue.d.ts",
         "import": "./dist/DocIcon.js"
+      },
+      "./ErrorBanner.vue": {
+        "types": "./dist/ErrorBanner.vue.d.ts",
+        "import": "./dist/ErrorBanner.js"
+      },
+      "./FeatureMount.vue": {
+        "types": "./dist/FeatureMount.vue.d.ts",
+        "import": "./dist/FeatureMount.js"
       },
       "./icons": {
         "types": "./dist/icons.d.ts",

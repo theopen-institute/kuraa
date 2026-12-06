@@ -9,36 +9,37 @@
 import type { DocumentType, FormatPage, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 
-/** The formats' service, a point of the core's (POINTS). @since kuraa.formats 1.0 */
+/** The formats' service, a point of the core's (POINTS). @since kuraa.formats 2.0 */
 export const KURAA_FORMATS = 'kuraa.formats';
 
-/** What a document's format does in an editor (`kuraa.formats` 1.0). @since kuraa.formats 1.0 */
+/** What a document's format does in an editor (`kuraa.formats` 2.0). @since kuraa.formats 2.0 */
 export interface FormatsService {
   /**
-   * A document type's editor module (format-kit's `FormatEditor` from its `/prosemirror` entry: its cues, keys,
-   * behaviour, the looks of its nodes), by the type's id; null where it has none, or this person turned it off
-   * (Settings › Components). A file's type is `ctx.files.typeOf(path)`.
+   * A document type's editor module (prosemirror-kit's `FormatEditor`: its cues, keys, behaviour, the looks of its
+   * nodes), by the type's id; null where it has none, or this person turned it off (Settings › Components). A file's
+   * type is `ctx.files.typeOf(path)`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.formats` 1 had it.
+   * @since kuraa.prosemirror 1.2
    */
   editor(type: string): FormatEditor | null;
   /**
    * What a document type's or a shown type's page half gives every surface showing its files (0428 §1: format-kit's
    * `FormatPage`: its header's form, its languages, its source's look, its `styles`), by the type's id, whether or not
    * its editing is on; null where the page has no format of that id.
-   * @since kuraa.formats 1.1
+   * @since kuraa.formats 2.0
    */
   format(type: string): FormatPage | null;
   /**
    * How a type's text looks as text (its page half's `source`, given the page's context, so that a format may draw it
    * by another's service: R Markdown's by format-pandoc's `format-pandoc.page`, 0426 step 6); null where it gives none,
    * or the page has no format of that id.
-   * @since kuraa.formats 1.1
+   * @since kuraa.formats 2.0
    */
   source(type: string): unknown;
   /**
    * A document type the page has, by its id (`pandoc-markdown`): its schema, parse and serialize, for text that is no
    * workspace file (0177: `editor.embed`'s `text`); null where the page has none of that id. A file's is
    * `ctx.files.typeOf(path)`.
-   * @since kuraa.formats 1.1
+   * @since kuraa.formats 2.0
    */
   type(id: string): DocumentType | null;
   /**
@@ -52,6 +53,14 @@ export interface FormatsService {
    */
   onChange(fn: () => void): () => void;
 }
+
+/**
+ * The formats' service in `kuraa.formats` 1 (0434 §2, §6): the same shape as 2's, a type's `editor` given whatever its
+ * manifest names, where 2 has it `kuraa.prosemirror`'s. What a part whose manifest names `kuraa.formats` 1 is given,
+ * through its translation (translate/kuraa-formats-1.ts).
+ * @since kuraa.formats 1.1
+ */
+export type FormatsService1 = FormatsService;
 
 /** The block renderers' service, a point of the core's (POINTS). @since kuraa.blocks 1.0 */
 export const KURAA_BLOCKS = 'kuraa.blocks';

@@ -1,7 +1,7 @@
 // What a feature's page part reaches beyond its context (0417 §3, `kuraa.page` 6.0): the types its contributions are
 // drawn and asked with (the shell's points, surfaces, the editor's points in @kuraa-writer/editor/contract), the core's
-// services to pages (`kuraa.documents`, `kuraa.renders`, …), the window's primitives, and the helpers every page part
-// may use (what was dropped from the computer, a file dragged within the page). Framework free, as editor modules are
+// services to pages (`kuraa.documents`, `kuraa.renders`, …), the window's primitives (`kuraa.page.window`), and the
+// helpers a page part may use (what was dropped from the computer, a file dragged within the page: `kuraa.page.files`). Framework free, as editor modules are
 // (0016). A page part is `definePage`'s (page.ts); this entry gives it all, with what both halves share
 // (@kuraa-writer/feature-kit and its /storage, re-exported). Its own kit since 0434.
 import type { PackageResult, SentComment } from '@kuraa-writer/kernel';
@@ -11,7 +11,7 @@ import type { Room } from './rooms.js';
 export * from '@kuraa-writer/feature-kit';
 export * from '@kuraa-writer/feature-kit/storage';
 export * from './sync.js';
-/** The points this kit describes, each at its version (0403, 0434): `kuraa.page`, `kuraa.drag`, the shell's, the page's services. */
+/** The points this kit describes, each at its version (0403, 0434): `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, the shell's, the page's services. */
 export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
 /**
@@ -27,9 +27,9 @@ export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, Window
 export { definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageContext5, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
-export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlocksService, type FormatsService } from './formats.js';
+export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlocksService, type FormatsService, type FormatsService1 } from './formats.js';
 export { foldCase, matchInText, occurrences } from './matches.js';
-export { KURAA_ROOMS, type ProseMirrorRoom, type Room, type RoomPeer, type RoomStanding, type RoomsService } from './rooms.js';
+export { KURAA_ROOMS, type Room, type RoomPeer, type RoomStanding, type RoomsService, type RoomsService1 } from './rooms.js';
 export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, type DocumentMenuContext, type DocumentTab, type DocumentTabFrame, type DocumentVersionCommit, type DocumentVersionFrame, type FolderTab, type FolderTabFrame, type NavigationView, type OpenDocument, type PageTab, type PageTabFrame, type ProviderSlot, type Reveal, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation, type ViewNavigation } from './shell.js';
 
 /** How the open document (or, with none open, the host) is connected, in words, and who else is here. */
@@ -77,6 +77,7 @@ export function openIn(e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean 
 /**
  * Something that can be done now, by name (0192: the commands Go to file lists after `>`): the core's own (Back, a pane
  * beside, Source, Save version…) and every component's command and panel that may be used where the person is.
+ * @since kuraa.page.window 1.0
  */
 export interface PaletteCommand {
   id: string;
@@ -108,7 +109,10 @@ export interface NavigationFile {
   notSynced?: string;
 }
 
-/** Other workspaces this device holds, as a link may import a document of theirs (0415). */
+/**
+ * Other workspaces this device holds, as a link may import a document of theirs (0415).
+ * @since kuraa.page.files 1.0
+ */
 export interface Elsewhere {
   /** Each other workspace open here, by the hub's id, with its name. */
   workspaces: { id: string; name: string }[];
@@ -131,6 +135,7 @@ export type ComponentKind = 'formats' | 'blocks' | 'features';
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
  * it, whose own settings open (a sync's, a reference library's, a device's; a feature's for the workspace, else
  * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
+ * @since kuraa.page.window 1.0
  */
 export type SettingsPlace =
   | { section: 'you' | 'device' | 'document' | 'workspace' | 'host' }
@@ -798,6 +803,7 @@ export interface ThemeEditorContext {
  * dropped on a pane opens there, or in a new pane beside it). A component that drags no rows of its own makes and takes
  * one with `ctx.files.dragFile` and `ctx.files.dropTarget` (0424), as the sidebar's header does (to the top level); a
  * row of its own carries one too with `ctx.drag.item`'s `file` (0426 H4).
+ * @since kuraa.page.files 1.0
  */
 export const FILE_DRAG = 'kuraa-path';
 
@@ -805,21 +811,31 @@ export const FILE_DRAG = 'kuraa-path';
 // files on their own, and folders walked to their files, each with its path in the folder dropped (the folder's name
 // first). Hidden files and folders (a name starting with a dot: .DS_Store, .git) are left out, as the computer's own
 // file manager leaves them unshown. A dropped item says whether it is a folder only while the drop is going on
-// (`webkitGetAsEntry`), so the items are taken at once (`droppedItems`) and walked after (`droppedFiles`).
+// (`webkitGetAsEntry`), so the items are taken at once (`droppedItems`) and walked after (`droppedFiles`). The point
+// `kuraa.page.files`' (0434 §5), with the files' drags.
 
-/** A dropped file, and its path in the folder dropped ('' for one dropped on its own). */
+/**
+ * A dropped file, and its path in the folder dropped ('' for one dropped on its own).
+ * @since kuraa.page.files 1.0
+ */
 export interface DroppedFile {
   file: File;
   path: string;
 }
 
-/** An item dropped, as it was while the drop went on: its file, and its entry (a folder's, to walk). */
+/**
+ * An item dropped, as it was while the drop went on: its file, and its entry (a folder's, to walk).
+ * @since kuraa.page.files 1.0
+ */
 export interface DroppedItem {
   file: File | null;
   entry: FileSystemEntry | null;
 }
 
-/** The items dropped, taken while the drop is going on (in the drop's own handler, before any await). */
+/**
+ * The items dropped, taken while the drop is going on (in the drop's own handler, before any await).
+ * @since kuraa.page.files 1.0
+ */
 export function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[] {
   return [...items].filter((i) => i.kind === 'file').map((i) => ({ file: i.getAsFile(), entry: typeof i.webkitGetAsEntry === 'function' ? i.webkitGetAsEntry() : null }));
 }
@@ -827,7 +843,10 @@ export function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[] {
 /** Files found in dropped folders past which the walk stops: the app adds far fewer at once, and says so. */
 const MOST_DROPPED = 10_000;
 
-/** The files dropped: those on their own as they came, and each folder's, walked (at most 10,000 of them). */
+/**
+ * The files dropped: those on their own as they came, and each folder's, walked (at most 10,000 of them).
+ * @since kuraa.page.files 1.0
+ */
 export async function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]> {
   const out: DroppedFile[] = [];
   const walk = async (dir: FileSystemDirectoryEntry, path: string): Promise<void> => {

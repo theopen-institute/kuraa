@@ -7,7 +7,7 @@
 // A surface is a contribution to the shell's point, `shell.surfaces` (`contribute(SHELL_SURFACES, { … })`), and the
 // manifest of the feature contributing it requires the point (`"requires": { "shell.surfaces": "1.0" }`). It is opened by its
 // keys (`opens`), or by any page half with `ctx.window.open(id, arg)`.
-import type { EditorView } from 'prosemirror-view';
+import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import { extensionPoint, type ExtensionPoint } from '@kuraa-writer/feature-kit';
 import type { Json } from '@kuraa-writer/feature-kit';

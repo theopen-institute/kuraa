@@ -27,10 +27,7 @@
     "@kuraa-writer/format-kit": ">=5.0.0",
     "@kuraa-writer/platform-kit": ">=1.0.0",
     "@kuraa-writer/prosemirror-kit": ">=1.0.0",
-    "@kuraa-writer/theme-kit": ">=1.0.0",
-    "prosemirror-model": "^1.25.13",
-    "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.42.9"
+    "@kuraa-writer/theme-kit": ">=1.0.0"
   },
   "devDependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
@@ -38,9 +35,6 @@
     "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/platform-kit": "workspace:*",
     "@kuraa-writer/prosemirror-kit": "workspace:*",
-    "@kuraa-writer/theme-kit": "workspace:*",
-    "prosemirror-model": "^1.25.13",
-    "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.42.9"
+    "@kuraa-writer/theme-kit": "workspace:*"
   }
 }

@@ -2070,15 +2070,6 @@ importers:
       '@kuraa-writer/theme-kit':
         specifier: workspace:*
         version: link:../theme-kit
-      prosemirror-model:
-        specifier: ^1.25.13
-        version: 1.25.13
-      prosemirror-state:
-        specifier: ^1.4.4
-        version: 1.4.4
-      prosemirror-view:
-        specifier: ^1.42.9
-        version: 1.42.9
 
   packages/platform-kit:
     devDependencies:

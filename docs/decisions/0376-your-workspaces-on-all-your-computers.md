@@ -110,6 +110,11 @@ listed once it syncs: once someone is invited to it.
 
 ### Not servers, and not in your identity
 
+*Since [0442](0442-your-servers-take-your-new-workspaces.md):* a server paired with you (by the words
+`kuraa-host server pair` shows) is listed in your store too, sealed as these entries are, and any computer of
+yours hands it a workspace, ticked as one is made; it is still not one of your computers, and reads none of
+your store.
+
 - **Servers do not follow you.** A server in a workspace as itself (an always-on device with no person,
   [0099](0099-servers.md)) is not one of your computers, cannot read your store, and is added by the
   owner's invite link for a server, as before. Seats (a browser signed in to a server) copy each workspace

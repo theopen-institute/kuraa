@@ -1031,7 +1031,7 @@ const offers = new Map<string, Offered>();
 const OFFER_KEPT_MS = 15 * 60_000;
 
 /** The line a pairing code carries, fetched: refused if it is not of the kind wanted (the code is spent then). */
-export async function redeemed(host: Host | import('./peers/pairing.js').PairOptions, typed: string, kind: 'invite' | 'identity'): Promise<string> {
+export async function redeemed(host: Host | import('./peers/pairing.js').PairOptions, typed: string, kind: import('./peers/pairing.js').PairKind): Promise<string> {
   const { PairError, redeemPairing } = await pairing();
   let got;
   try {
@@ -1040,9 +1040,13 @@ export async function redeemed(host: Host | import('./peers/pairing.js').PairOpt
     throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e;
   }
   if (got.kind !== kind) {
-    throw new HttpError(400, got.kind === 'identity'
-      ? 'Those words carried an identity, not an invite link: on the other computer, choose Settings › You › Add a device… › Show as words, and type them under Settings › You › Sign in here as you from another device on this one'
-      : 'Those words carried an invite link, not an identity: type a code for a link in Add workspace › Join');
+    throw new HttpError(400, got.kind === 'server'
+      ? 'Those words carried a server, to pair with you: type them under Settings › You › Your servers › Pair a server…'
+      : kind === 'server'
+        ? 'Those words did not come from a server: on the server, run kuraa-host server pair, and type the words it shows'
+        : got.kind === 'identity'
+          ? 'Those words carried an identity, not an invite link: on the other computer, choose Settings › You › Add a device… › Show as words, and type them under Settings › You › Sign in here as you from another device on this one'
+          : 'Those words carried an invite link, not an identity: type a code for a link in Add workspace › Join');
   }
   return got.line;
 }

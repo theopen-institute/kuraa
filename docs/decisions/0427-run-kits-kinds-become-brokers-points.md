@@ -422,7 +422,7 @@ device-remarkable and references-zotero in step 3) stays a sealed run component 
 8. **run-kit afterwards**: named `run-kit`, at 5.0.0, the kit for running programs, its points split into the four code
    points and `kuraa.run.formats`. No services' kit. Or renamed `code-kit`. *Recommended: keep the name. All that is
    left runs a program.*
-9. **Format services** left as `kuraa.run.formats` until Format 4.0 decides whether they join `kuraa.format`.
+9. **Format services** left as `kuraa.run.formats` until Format 4.0 decides whether they join `kuraa.format`. *Format 4.0 decided it ([0428](0428-format-4-a-formats-meaning-the-editors-look.md)): each format's own host member of `kuraa.format` 4.0; `kuraa.run.formats` leaves run-kit.*
    *Recommended: yes. Moving them twice costs more than waiting.*
 10. **The order**: H8a in step 1; References first, as its own merge after references-zotero's seal; read aloud and
     Devices in their step 5 merges; the end of run components after step 3. Each provider moves in its broker's merge,

@@ -1,6 +1,6 @@
 # 0428 · Format 4.0: a format's meaning, apart from the editor's look
 
-**Status: proposed (2026-12-06). Nothing built.** The design of Format 4.0, for the owner to decide; it builds
+**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
 nothing. It is 0418's "What follows", 2 ("Format 4.0: §7 built"), and the record 0418 §7 names: *"Format 4.0's record
 builds this. It covers today's DocumentType semantics, one header, and `toPandoc`, from the review of 4 December."*
 

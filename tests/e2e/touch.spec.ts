@@ -580,6 +580,10 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.getByTestId('pane-beside').tap();
   await expect(page.getByTestId('pane')).toHaveCount(2);
+  // The pane beside made the one worked in (it opens keeping the first so), and Dogwood opened there.
+  const besidePane = page.getByTestId('pane').nth(1);
+  await besidePane.getByTestId('editor').tap();
+  await expect(besidePane).toHaveAttribute('data-active', 'true');
   await page.getByTestId(`file:${d}`).tap();
   await expect(page.locator('.pane-group.active').getByTestId('editor')).toContainText('The Dogwood text.');
   await page.getByTestId(`tab:${a}`).tap();

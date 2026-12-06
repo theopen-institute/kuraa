@@ -1,9 +1,11 @@
 // The render page (0300; render.html): connects to its hub with the access code after the #, says which programs it
 // has, and runs each job the hub hands it in a worker of its own, ended when the job is given up. The programs come
 // from the hub (RENDER_TOOLS_PATH), compiled once each, when first needed. Connects again whenever the hub goes (the
-// app suspended and resumed, the host started again).
+// app suspended and resumed, the host started again). It also runs OPAQUE's steps for pairing words (0171), which a
+// host without WebAssembly cannot (@serenity-kit/opaque is WebAssembly): each quick, here, the library loaded when
+// first asked for.
 import type { ProgramRun } from '@kuraa-writer/run-kit';
-import { pack, RENDER_PAGE_PATH, RENDER_TOOLS_PATH, unpack, type HostSays, type JobHead } from '@kuraa-writer/kernel/render-wire';
+import { OPAQUE_STEPS, pack, RENDER_PAGE_PATH, RENDER_TOOLS_PATH, unpack, type HostSays, type JobHead, type OpaqueStep } from '@kuraa-writer/kernel/render-wire';
 import type { WorkerAnswer, WorkerJob } from './render-worker.js';
 
 const token = new URLSearchParams(location.hash.slice(1)).get('token') ?? '';
@@ -83,6 +85,28 @@ async function runJob(ws: WebSocket, head: JobHead, files: Record<string, Uint8A
   }
 }
 
+let opaqueLib: Promise<typeof import('@serenity-kit/opaque')> | null = null;
+/** One of OPAQUE's steps, its output said back (none, as the client's finish gives for wrong words). */
+async function runOpaque(ws: WebSocket, id: number, step: OpaqueStep, input: unknown): Promise<void> {
+  let output: unknown;
+  try {
+    if (!OPAQUE_STEPS.includes(step)) throw new Error(`no OPAQUE step ${step}`);
+    const lib = await (opaqueLib ??= import('@serenity-kit/opaque').then(async (m) => {
+      await m.ready;
+      return m;
+    }).catch((e: Error) => {
+      opaqueLib = null;
+      throw e;
+    }));
+    const [side, fn] = step.split('.') as ['server' | 'client', string];
+    output = (lib[side] as unknown as Record<string, (i: unknown) => unknown>)[fn]!(input);
+  } catch (e) {
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'failed', id, message: (e as Error).message }));
+    return;
+  }
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'answer', id, ...(output === undefined ? {} : { output }) }));
+}
+
 function stopAll(): void {
   for (const w of going.values()) w.terminate();
   going.clear();
@@ -119,7 +143,7 @@ async function connect(): Promise<void> {
     } else if (said.type === 'stop') {
       going.get(said.id)?.terminate();
       going.delete(said.id);
-    }
+    } else if (said.type === 'opaque') void runOpaque(ws, said.id, said.step, said.input);
   };
   ws.onclose = (e) => {
     stopAll();

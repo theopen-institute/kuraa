@@ -1,5 +1,5 @@
 // The Devices view's page part (0181, the Devices view; 0417 §3): a navigation view (`shell.views`), in the sidebar's
-// workspaces' menu (0190), with its own icon, and a page (`shell.tabs`, 0179) for a document of a device's library,
+// person's places beside the workspaces (0429), with its own icon, and a page (`shell.tabs`, 0179) for a document of a device's library,
 // opened in a tab of its own. It offers the person's devices, paired with their own account, and their PDF links (0251)
 // to other features' page parts as services (0298: `devices.devices` and `devices.pdf-links`, its contract's), and uses
 // them itself. Its view is drawn by navigation, so it is started before the host has said how features stand
@@ -36,6 +36,8 @@ export const devicesClient = definePage('devices', (ctx) => ({
       id: 'devices',
       label: S.title,
       icon: ICON,
+      // The person's (0429): the same devices whichever workspace is open, offered beside the workspaces.
+      scope: 'person',
       mount(element) {
         const app = createApp(DevicesView, { ctx });
         app.mount(element);

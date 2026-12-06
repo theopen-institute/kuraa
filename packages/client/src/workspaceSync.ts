@@ -10,6 +10,7 @@ import type { HostApi, HubApi, HubWorkspace, YourWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import { loadWorkspaceLink } from './navigation.js';
 import type { Notice, WorkspaceLink } from './types.js';
+import { S } from './strings.js';
 import { workspaceMenuItems } from './workspaceMenu.js';
 
 export interface WorkspaceSyncContext {
@@ -94,14 +95,21 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     document.removeEventListener('visibilitychange', toFront);
   });
 
-  /** The layout's own items in the workspaces' menu as last opened (0190: the sidebar's other views), below the workspaces. */
+  /** The layout's own items in the workspaces' menu as last opened (0429: the person's views), below the workspaces. */
   let layoutMenuItems: WorkspaceMenuItem[] = [];
+  /** Told of a workspace chosen from the menu as last opened (0429), before it is opened. */
+  let layoutChosen: ((id: string) => void) | undefined;
   const workspaceItems = (): MenuItem[] => {
-    const hubs = hubItems();
+    // One of the layout's checked: the place it shows (0429), so the open workspace is not checked too.
+    const hubs = hubItems({ unchecked: layoutMenuItems.some((m) => m.checked), chosen: layoutChosen });
     const more = layoutMenuItems.map((m, i): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}), divided: i === 0 && hubs.length > 0 }));
-    return [...hubs, ...more];
+    // At its foot, apart, Settings (0429: in place of the sidebar's ⚙), opened at You (0304), whatever is open.
+    const settings: MenuItem = { label: S.workspaceSwitcher.allSettings, run: () => ctx.openSettings({ section: 'you' }), testid: 'workspace-settings', divided: hubs.length + more.length > 0 };
+    return [...hubs, ...more, settings];
   };
-  const hubItems = (): MenuItem[] => {
+  /** The workspaces' items; `unchecked`, `chosen`: as the layout that opened the menu asked (0429), else none. */
+  const hubItems = (o: { unchecked?: boolean; chosen?: ((id: string) => void) | undefined } = {}): MenuItem[] => {
+    const { unchecked, chosen: told } = o;
     if (!hub.value) return [];
     const current = ready.value ? chosen.value : null;
     const trouble: Record<string, string[]> = {};
@@ -110,11 +118,13 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       if (l?.reachable && l.trouble.length) trouble[w.id] = l.trouble;
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, trouble, elsewhere: elsewhere.value, keyOf: ctx.keyOf },
+      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, trouble, elsewhere: elsewhere.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
       {
-        switch: (id) => void ctx.switchWorkspace(id),
+        switch: (id) => {
+          told?.(id);
+          void ctx.switchWorkspace(id);
+        },
         add: () => ctx.addWorkspace(),
-        settings: () => ctx.openSettings({ section: ready.value ? 'workspace' : 'you' }),
         trouble: (id) => (id === current ? showTrouble() : void ctx.switchWorkspace(id)),
         openHere: (w) => void ctx.openYours(w),
       },
@@ -124,9 +134,10 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   const redrawWorkspaceMenu = () => {
     if (coreMenu.value) coreMenu.value = { ...coreMenu.value, items: workspaceItems() };
   };
-  /** The workspaces' menu opened under its button, with the layout's own items below (0190); the others asked how they sync. */
-  function openWorkspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]) {
+  /** The workspaces' menu opened under its button, with the layout's own items below (0190, 0429); the others asked how they sync. */
+  function openWorkspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], o?: { chosen?(id: string): void }) {
     layoutMenuItems = more ?? [];
+    layoutChosen = o?.chosen;
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();

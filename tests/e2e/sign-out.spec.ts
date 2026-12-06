@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/src/index.js';
 import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
+import { openYourSettings } from './sidebar.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
@@ -37,7 +38,7 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     await expect(page.getByTestId('no-workspace')).toBeVisible();
 
     // Settings › You: Sign out…, saying what stays, and that anyone at this computer can open the folders.
-    await page.getByTestId('sidebar-settings').click();
+    await openYourSettings(page);
     await page.getByTestId('device-sign-out').click();
     const dialog = page.getByTestId('sign-out-dialog');
     await expect(dialog).toContainText('anyone using this computer can open their folders');
@@ -89,7 +90,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     await expect(page.getByTestId('no-workspace')).toBeVisible();
 
     // Deleting her keys: warned in place that this is the last copy, her recovery key offered, and asked once more.
-    await page.getByTestId('sidebar-settings').click();
+    await openYourSettings(page);
     await page.getByTestId('device-sign-out').click();
     const dialog = page.getByTestId('sign-out-dialog');
     await dialog.getByTestId('sign-out-delete-keys').check();

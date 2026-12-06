@@ -14,7 +14,7 @@
     },
     "requires": {
       "kuraa.page": "5.0",
-      "shell.surfaces": "1.0"
+      "shell.surfaces": "1.1"
     }
   },
   "exports": {

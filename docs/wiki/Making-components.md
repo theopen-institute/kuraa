@@ -70,7 +70,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 |---|---|---|
 | `@kuraa-writer/feature-kit` | the base both halves share: `extensionPoint`, `contribute`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
 | `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), credentials and downloads; it re-exports feature-kit | `kuraa.host` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
-| `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
+| `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
 | `@kuraa-writer/platform-kit` | the device's services (`ctx.platform`) | `platform.*` |
@@ -231,13 +231,17 @@ gives the files the page loads them from, which the hub serves it.
 
 ## The page part's context
 
-`ctx` is the same for every page part:
+`ctx` is the same for every page part. Its base (who, its settings, its routes, notices, the services it names, the
+device's budget) is `kuraa.page`'s; its files, its window and its drags are each a point of its own, which your manifest
+names where your part uses them (`"requires": { "kuraa.page": "6.0", "kuraa.page.files": "1.0", "kuraa.page.window":
+"1.0" }`): each of their members refuses, saying so, where it does not, and `check` says which your code uses.
 
-- `ctx.files`: the workspace's files (list, open, create, move, delete, place, their marks), each write gated by
-  `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
+- `ctx.files` (`kuraa.page.files`): the workspace's files (list, open, create, move, delete, place, their marks), each
+  write gated by `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
-  pasted into it kept beside it, who made a commit), until you `close()` it.
+  pasted into it kept beside it, who made a commit), until you `close()` it. What was dropped from the computer
+  (`droppedItems`, `droppedFiles`) is this point's too.
 - `ctx.drag`: dragging and dropping, with the page's one copy of what drags (never a drag-and-drop library of your
   own: its drags would not meet the page's, nor the phone's touch drags). It is a point of its own, `kuraa.drag`, as
   its shapes are a drag-and-drop library's (Pragmatic drag and drop's), whose break would otherwise take all of
@@ -253,8 +257,9 @@ gives the files the page loads them from, which the hub serves it.
   `onDrag(fn)` tells you as a drag begins, moves and ends, to show what is being dragged. Each stops by itself as your
   part stops. In tests, `fakePageContext`'s `dragOnto(target, from, { where })` plays a drag, where it lands said by
   the test.
-- `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
-  surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where find's bar goes),
+- `ctx.window` (`kuraa.page.window`): the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask)
+  and opening its surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where
+  find's bar goes; with `open`'s `editor`, ProseMirror's view, so `kuraa.prosemirror` 1.2's: name it too),
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`
   commands, by feature and id, with their keys), and `modalOpen()` (a dialog open over the page: keys are not yours
   then).
@@ -274,13 +279,14 @@ who is here, a component's `state(feature)`, `fileText()`, whether the person ma
 `onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`);
 opened with `{ tab }`, the document tab it is drawn in, it is held by that tab's pane, whose bars say how it stands. `opens(path)` says whether a document's room opens now (a file just made may not be listed yet). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
-`snapshot`), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
+`snapshot`; ProseMirror's shape, so `kuraa.prosemirror` 1.2's, with `@kuraa-writer/prosemirror-kit`'s
+`ProseMirrorRoom`: name both points), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
 `may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.
 
 An editor of yours has the rest of what Kuraa's own editor uses the same way. `kuraa.formats` gives a document type's
-editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off), a
-format's page half (`format(type)`, 1.1: its header's form, languages, Source view's look and styles, whether or not
-its editing is on), a document type by its id (`type(id)`, 1.1: for text that is no file), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
+editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off;
+`kuraa.prosemirror` 1.2's, as ProseMirror's shape), a format's page half (`format(type)`: its header's form, languages, Source view's look and styles, whether or not
+its editing is on), a document type by its id (`type(id)`: for text that is no file), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
 which renderer `claims` a fenced block, the block drawn as the person sees it (checked before you have it), one `keep`
 for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s `runner(room)` (1.1) gives a document's
 runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
@@ -509,8 +515,10 @@ Once the kits are published, a point's new major is an addition, not a replaceme
   wrapped into the new contract, with defaults where the new one wants more. Translations chain (1 → 2 → 3). It needs
   no change, and no rebuild.
 - **A point split keeps what it moved.** Where a new major moves members to a point of their own (`kuraa.page` 6 left
-  `ctx.drag` to `kuraa.drag` 1.0), a component naming the old major is given them as if its manifest named the new
-  point too: a component built against `kuraa.page` 5 drags as it did.
+  `ctx.drag` to `kuraa.drag` 1.0, `ctx.files` to `kuraa.page.files` 1.0 and `ctx.window` to `kuraa.page.window` 1.0;
+  `kuraa.rooms` 2 and `kuraa.formats` 2 left their ProseMirror members to `kuraa.prosemirror` 1.2), a component naming
+  the old major is given them as if its manifest named the new point too: a component built against `kuraa.page` 5
+  drags, lists files and opens dialogs as it did.
 - **Your manifest decides.** Name the major you built against (`"shell.tabs": "1.2"`): a Kuraa serving it, newest or
   older, runs your component; one serving neither refuses it, saying what it offers. `check` reads your code against the
   major you name: it says where you use a member of a major your manifest does not name (an old `SHELL_TABS` while you

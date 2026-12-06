@@ -322,7 +322,7 @@ export const S = {
     failed: (why: string) => `This device could not be named: ${why}`,
   },
 
-  /** Settings › Account (0433): who you are, on which devices, and the acts that change that, apart from your settings. */
+  /** Your keys in Settings › You (0433): who you are, on which devices, and the acts that change that. */
   account: {
     signedIn: (name: string, device: string | null) => (device ? `Signed in as ${name} on ${device}.` : `Signed in as ${name}.`),
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
@@ -344,14 +344,14 @@ export const S = {
     lost: 'Lost a device, or someone has your identity?',
     lostAbout: 'Recovering makes your identity’s key new. What the old one signs from now on is no one’s, so a device that may be in someone else’s hands is shut out, even though it holds your identity. Afterwards every other device of yours signs in again, and a new recovery key is made, to save.',
     signInHere: 'Sign in here as you from another device',
-    signInHereAbout: 'Paste the identity you copied on your other device, or type the three words it shows (Settings › Account › Add a device…), so both count as you.',
+    signInHereAbout: 'Paste the identity you copied on your other device, or type the three words it shows (Settings › You › Add a device…), so both count as you.',
     replaceAsk: (name: string) => `This replaces ${name} on this device with the identity you give. What ${name} signed stays theirs, but this device no longer works as ${name}. To let someone else use Kuraa here, sign out instead: they sign in from Who is using Kuraa?.`,
     replace: 'Replace it',
     keys: 'Keys',
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your workspaces, from another device of yours, so it no longer syncs them. Sign in again to use them here.',
     again: 'Sign in again',
-    againAbout: 'Type the three words Kuraa shows on another device of yours (Settings › Account › Add a device… › Show as words), or paste your identity or your recovery key.',
+    againAbout: 'Type the three words Kuraa shows on another device of yours (Settings › You › Add a device… › Show as words), or paste your identity or your recovery key.',
     againPlaceholder: 'three words, kuraa-id:…  or kuraa-recovery:…',
     againLabel: 'Your identity, from another device, or your recovery key',
     againDone: 'Signed in again: this device has a new key, and your workspaces sync here again.',
@@ -360,7 +360,7 @@ export const S = {
     removeWhat: 'It stops syncing all your workspaces, and what it signs from now on is not yours. It keeps the copies it has. It can come back by signing in again on it, with the words another device of yours shows or your recovery key.',
     recentlySeen: (ago: string) => `It was in use ${ago}. Is it really gone?`,
     elsewhere: 'It may be in someone else’s hands',
-    elsewhereWhat: 'Each workspace it is in gets a new secret, so it can no longer find the others; to use it again, it joins each workspace anew. It still holds your identity: to shut it out for good, recover your identity with your recovery key (under Lost a device, or someone has your identity?).',
+    elsewhereWhat: 'Each workspace it is in gets a new secret, so it can no longer find the others; to use it again, it joins each workspace anew. It still holds your identity: to shut it out for good, recover your identity with your recovery key (under Lost a device, or someone has your identity?, in Settings › You).',
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
@@ -392,7 +392,7 @@ export const S = {
     failed: (why: string) => `Could not sign out: ${why}`,
     /** Deleting your keys as you sign out (step 3): warned of, never refused. */
     deleteKeys: 'Delete my keys from this device',
-    deleteKeysWarning: 'Your identity and its keys are deleted from this device, and this device’s key is revoked. To sign in here again you will need Kuraa on another device (Settings › Account › Add a device…), or your recovery key.',
+    deleteKeysWarning: 'Your identity and its keys are deleted from this device, and this device’s key is revoked. To sign in here again you will need Kuraa on another device (Settings › You › Add a device…), or your recovery key.',
     noOtherDevice: 'No other device of yours is known to this one: to sign in again, here or anywhere, you will need your recovery key.',
     recoveryOnlyHere: 'Your recovery key is on this device only, and is deleted with the rest: save it somewhere safe first.',
     lastCopy: 'This is the only device with your identity, and your recovery key is not saved anywhere else. If you delete your keys, no one can sign in as you again, here or anywhere.',
@@ -405,7 +405,7 @@ export const S = {
     deleteAnyway: 'Delete them anyway',
     /** Signing in again where your keys were deleted. */
     signInAs: (name: string) => `Sign in as ${name}`,
-    signInAsAbout: (name: string) => `${name}’s keys were deleted from this device when they signed out. Type the three words Kuraa shows on another device of ${name}’s (Settings › Account › Add a device… › Show as words), or paste ${name}’s identity line or recovery key.`,
+    signInAsAbout: (name: string) => `${name}’s keys were deleted from this device when they signed out. Type the three words Kuraa shows on another device of ${name}’s (Settings › You › Add a device… › Show as words), or paste ${name}’s identity line or recovery key.`,
     signInAsLabel: 'Words, identity line or recovery key',
     signInAsButton: 'Sign in',
     signingInAs: 'Signing in…',
@@ -452,7 +452,7 @@ export const S = {
     haveKuraa: 'I use Kuraa on another device',
     haveKuraaAbout: 'Sign in here as you, with three words from it: your name and settings come with you.',
     signInQuestion: 'Sign in from your other device',
-    signInAbout: 'On your other device, open Settings › Account › Add a device… and choose Show as words. Type the three words here while it stays open, or paste the identity you copied there.',
+    signInAbout: 'On your other device, open Settings › You › Add a device… and choose Show as words. Type the three words here while it stays open, or paste the identity you copied there.',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words from your other device.',
     newHere: 'I am new to Kuraa',
@@ -806,7 +806,7 @@ export const S = {
     blockButton: 'Block it',
     blockAsk: (who: string) => `Block ${who}? It stops syncing with everyone here, for good: it can never join this workspace again, not even by a new invite link, and what it signs from now on counts for nothing here. Whoever has it keeps their copy of everything up to now. To take a person out and be able to invite them back, remove them instead.`,
     blockServerAsk: (name: string) => `Block the server ${name}’s access? Use this only if someone else may have its key. That key can never join this workspace again, by any link. The server deletes its copy of the workspace once it hears, if it is working as it should: someone who has its key may keep one. To bring the server back, it needs a new key, and to join each of its workspaces again with it. Its other workspaces are not told: their owners block it there too.`,
-    blockedNotRevoked: (name: string) => `${name} is blocked here. Its key is not revoked in your other workspaces: your identity is not on this computer. Remove it from a computer that has it (Settings › Account › Your devices).`,
+    blockedNotRevoked: (name: string) => `${name} is blocked here. Its key is not revoked in your other workspaces: your identity is not on this computer. Remove it from a computer that has it (Settings › You › Your devices).`,
   },
 
   // Servers (0099): always-on computers in the workspace as themselves, with no person.
@@ -1071,16 +1071,16 @@ export const S = {
     yourSignIn: 'Your sign-in…',
     signOut: 'Sign out',
     back: (to: string) => `‹ ${to}`,
-    toUseAnother: 'Copy your identity here, then paste it on the other computer, in Settings › Account › Sign in here as you from another device. Keep it to yourself: anyone with it can act as you.',
+    toUseAnother: 'Copy your identity here, then paste it on the other computer, in Settings › You › Sign in here as you from another device. Keep it to yourself: anyone with it can act as you.',
     recoverHeading: 'Recover with your recovery key',
     copy: 'Copy identity',
     showWords: 'Show as words',
-    wordsAbout: 'Type these words on the other computer, in Settings › Account › Sign in here as you from another device, while this one stays open. Only for you: whoever types them becomes you there.',
+    wordsAbout: 'Type these words on the other computer, in Settings › You › Sign in here as you from another device, while this one stays open. Only for you: whoever types them becomes you there.',
     linePlaceholder: 'kuraa-id:…  or the three words shown on your other computer',
     lineLabel: 'Your identity, from another computer',
     import: 'Sign in',
     imported: (after: string) => `Your identity is here now. ${after}`,
-    copied: 'Copied. Paste it on your other computer, in Settings › Account › Sign in here as you from another device. Anyone with it can act as you: send it privately.',
+    copied: 'Copied. Paste it on your other computer, in Settings › You › Sign in here as you from another device. Anyone with it can act as you: send it privately.',
     nothing: 'Nothing to copy.',
     afterChangeHost: 'What you save from now on is marked as yours.',
     recoveryHere: 'Save your recovery key somewhere safe (a password manager, or printed). If this computer is lost or stolen, it gets your identity back, and what was signed as you from then on stops counting.',
@@ -1421,10 +1421,6 @@ export const S = {
   sections: {
     label: 'Settings',
     you: 'You',
-    /** Settings › Account (0433): who you are and on which devices, apart from your settings. */
-    account: 'Account',
-    accountScope: 'You, as your devices and workspaces know you. Kept with your identity, on each device of yours.',
-    accountHelp: 'Your identity vouches for a key on each device of yours, so what you save there counts as yours. Add a device to use Kuraa as yourself on it, remove one you no longer use, and keep your recovery key somewhere safe.',
     /** Settings › This device (0417 §10): the features switched on for this device, and their settings. */
     device: 'This device',
     deviceScope: 'Applies to this device alone, whoever uses it. Kept on this device.',

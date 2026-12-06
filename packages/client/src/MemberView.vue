@@ -7,7 +7,7 @@
 // for good; and the person, or the server, removed from the workspace, which
 // can be undone by inviting them again. A server is not lost or stolen, its key
 // goes astray: its access is blocked, beside removing it. Neither is offered in the list, where a
-// click is easily made. One of your own computers is not blocked but removed (0433), by the dialog Settings › Account
+// click is easily made. One of your own computers is not blocked but removed (0433), by the dialog Settings › You
 // uses: asked, named, and able to come back by signing in again on it.
 import { computed, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';

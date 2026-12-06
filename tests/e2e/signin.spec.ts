@@ -114,7 +114,7 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await page.keyboard.type(' Bo counts birds.');
     await expect.poll(() => readFileSync(join(dir, 'plan.md'), 'utf8'), { timeout: 60_000 }).toContain('Bo counts birds.');
     await openSettings(page);
-    await page.getByTestId('settings-tab-account').click();
+    await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('settings-signed-in')).toContainText('Signed in to Field server as Bo');
     // No host address or access code to change: the server keeps them.
     await expect(page.getByTestId('settings-connection')).toHaveCount(0);
@@ -170,7 +170,7 @@ test('someone with only a browser joins from a link, and someone with the app ap
     const app = await (await browser.newContext()).newPage();
     await app.goto(`${a.url}/?token=${a.token}&name=Ada`);
     await openSettings(app);
-    await app.getByTestId('settings-tab-account').click();
+    await app.getByTestId('settings-tab-you').click();
     await app.getByTestId('open-server-sign-in').click();
     await app.getByTestId('server-address').fill(origin);
     await app.getByTestId('server-code').fill(code);
@@ -213,7 +213,7 @@ test('someone with only a browser joins from a link, and someone with the app ap
     const libraryCode = (await library.getByTestId('auth-code').textContent())!.trim();
     await app.reload();
     await openSettings(app);
-    await app.getByTestId('settings-tab-account').click();
+    await app.getByTestId('settings-tab-you').click();
     await app.getByTestId('open-server-sign-in').click();
     await app.getByTestId('server-address').fill(origin);
     await app.getByTestId('server-code').fill(libraryCode);
@@ -224,7 +224,7 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await library.getByTestId('file:plan.md').click();
     await expect(library.getByTestId('editor')).toContainText('Bo counts birds.');
     await openSettings(library);
-    await library.getByTestId('settings-tab-account').click();
+    await library.getByTestId('settings-tab-you').click();
     await expect(library.getByTestId('signed-in-shared')).toBeVisible();
     const shared = await kept(library);
     expect([...shared.keys, ...shared.databases].filter((k) => k.startsWith('kuraa@') || k.startsWith('kuraa:'))).toEqual([]);

@@ -4,13 +4,12 @@
 
 **Settings…** in the menu's **You** section, or ⌥⌘, (Ctrl+Alt+,; ⌘, is the menu's own), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
-in File elsewhere), in sections ([0060](../decisions/0060-one-settings-window.md)). **You**: your
-preferences, saved as each is changed: your name, email and cursor colour; the app's language, theme and style;
-smart punctuation and workspace keys. **Account** ([0433](../decisions/0433-your-account-and-a-device-removed-comes-back.md)):
-whom you are signed in as and on which device, your recovery key (**Save it…** until it is saved elsewhere), your
-devices by name with when each was last seen and **Remove…**, **Add a device…**, **Approve a browser…**, **Sign out of
-this device…**, and, folded, recovering your identity, signing in here as you from another device, and the keys
-themselves. **This device**: its features and, where the app does not run the host itself, the host address and
+in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
+your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
+on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
+whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**,
+**Approve a browser…**, **Sign out of this device…**, and, folded, recovering your identity, signing in here
+from another device, and the keys); and, where the app does not run the host itself, the host address and
 access code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under

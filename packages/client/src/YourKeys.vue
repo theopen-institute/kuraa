@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// Settings › Account (decision 0433): who you are, on which devices, and the acts that change that, apart from your
-// settings (Settings › You). In the order people come to it:
+// Your keys, in Settings › You (decision 0433): who you are here and on which devices, and the acts that change that,
+// kept apart from the rest of You. In the order people come to them:
 //
 // - the line at the top: whom you are signed in as, on which device, and your recovery key's state, saved from here;
 // - on a device removed from another of yours: that it was, and Sign in again (the words, your identity or your
 //   recovery key), which gives it a new key and brings its workspaces back;
-// - your devices, by name, this one first (renamed in its row, 0332), each other with when it was last seen and
-//   Remove… (RemoveDeviceDialog: one act, asked, named; no key shown outside Keys); Add a device… (your identity
-//   copied or shown as words, 0171) and Approve a browser… (0170), each a subpanel with a way back;
+// - your devices, by name, this one first, each other with when it was last seen and Remove… (RemoveDeviceDialog: one
+//   act, asked, named; no key shown outside Keys); Add a device… (your identity copied or shown as words, 0171) and
+//   Approve a browser… (0170), each a subpanel with a way back, the rest of You hidden meanwhile (`sub`);
 // - Sign out of this device… (0402), where the device keeps people;
 // - folded: recovering your identity (what it costs said first), signing in here as you from another device (asked
 //   once more where it would replace an identity here), and the keys themselves.
@@ -22,7 +22,6 @@ import type { PersonInfo, PersonShell, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
-import DeviceNameField from './DeviceNameField.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
 import PairingCode from './PairingCode.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
@@ -36,15 +35,17 @@ const props = defineProps<{
   hub?: HubApi;
   shell: Shell;
   settings: Settings;
+  /** This device's name, as You's field says (0332). */
+  deviceName?: string | null;
 }>();
+/** `sub`: a subpanel opened or closed, for You to hide the rest meanwhile. */
+const emit = defineEmits<{ sub: [open: boolean] }>();
 
 // You on this computer: through the host, where it listens only on this computer (0047).
 const person = shallowRef<PersonShell | null>(null);
 const me = shallowRef<PersonInfo | null>(null);
 /** The people this device keeps (0402), where it keeps them: Sign out… then. */
 const people = shallowRef<PeopleHere | null>(null);
-/** This device's name, as its row names it (0332). */
-const deviceName = ref<string | null>(null);
 const signingOut = ref(false);
 /** What was said last, and whether it went well. */
 const message = ref<{ ok: boolean; text: string } | null>(null);
@@ -61,12 +62,13 @@ onMounted(async () => {
   if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 });
 
-/** A subpanel of Account, if one is open: Add a device…, Approve a browser…. */
+/** A subpanel of your keys, if one is open: Add a device…, Approve a browser…. */
 const sub = ref<'add' | 'server' | null>(null);
 const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : sub.value === 'server' ? S.account.approve.replace(/…$/, '') : ''));
-watch(sub, () => {
+watch(sub, (open) => {
   message.value = null;
   words.value = false;
+  emit('sub', !!open);
 });
 
 async function done(error: string | null, what: string) {
@@ -91,15 +93,13 @@ const devices = computed<Row[]>(() => {
   const rows = m.keys.map((k): Row => ({
     key: k.key,
     names: k.names ?? [],
-    name: (k.thisComputer ? deviceName.value : null) ?? k.names?.[0] ?? S.account.unnamed(short(k.key)),
+    name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? S.account.unnamed(short(k.key)),
     here: k.thisComputer,
     seat: !!k.held,
     seen: k.seen ?? null,
   }));
   return rows.sort((a, b) => Number(b.here) - Number(a.here) || (b.seen ?? 0) - (a.seen ?? 0) || a.name.localeCompare(b.name));
 });
-/** This device is named in its row, where it runs the host (0332). */
-const nameable = computed(() => !!props.hub && props.shell.managesHost && !props.shell.signedIn);
 const facts = (d: Row) => [d.seat ? S.account.seat : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
 
 /** The device being removed, in RemoveDeviceDialog. */
@@ -201,9 +201,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 </script>
 
 <template>
-  <div data-testid="settings-account">
+  <div class="your-keys" data-testid="your-keys">
     <div v-if="sub" class="subpanel-head">
-      <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.account) }}</button>
+      <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.you) }}</button>
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
     </div>
 
@@ -237,7 +237,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <!-- Who you are here, and your recovery key's state. -->
         <section class="settings-part account-top" data-testid="person-key">
           <p class="menu-facts" data-testid="you-here">
-            <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName) }}<HelpTip :text="S.person.markedHelp" /></template>
+            <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName ?? null) }}<HelpTip :text="S.person.markedHelp" /></template>
             <template v-else>{{ S.account.noIdentity }}</template>
           </p>
           <template v-if="me.identity">
@@ -274,9 +274,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <p class="menu-facts">{{ S.account.devicesAbout }}</p>
           <ul class="account-devices">
             <li v-for="d in devices" :key="d.key" :class="{ here: d.here }" :data-testid="`device-row:${d.name}`">
-              <!-- This device, where it may be named here: its name's field is its row (0332). -->
-              <DeviceNameField v-if="d.here && nameable" :hub="hub!" :your-name="settings.name" @named="(n) => (deviceName = n)" />
-              <div v-else class="account-device-line">
+              <div class="account-device-line">
                 <span class="account-device-name" :title="d.names.length > 1 ? d.names.join(', ') : undefined">{{ d.name }}</span>
                 <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>

@@ -1346,7 +1346,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <button v-if="pageAlone" type="button" class="page-alone-leave" :aria-label="S.app.leavePageAloneLabel" data-testid="page-alone-leave" @click="fh.setPageAlone(false)">{{ S.app.leavePageAlone }}</button>
     <div v-if="rejected" class="banner warn" role="alert" data-testid="rejected-banner">
       <template v-if="shell.managesHost">{{ S.offline.rejectedManaged }} <button type="button" data-testid="reconnect" @click="reconnect">{{ S.offline.reconnect }}</button></template>
-      <template v-else>{{ S.offline.rejected }} <button type="button" data-testid="change-code" @click="openSettings('device')">{{ S.offline.changeCode }}</button></template>
+      <template v-else>{{ S.offline.rejected }} <button type="button" data-testid="change-code" @click="openSettings('you')">{{ S.offline.changeCode }}</button></template>
     </div>
     <div v-else-if="offline" class="banner warn" role="status" data-testid="offline-banner">
       <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span data-testid="offline-unsent">{{ S.offline.unsent(status?.unsynced ?? 0) }}</span>
@@ -1550,6 +1550,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :document-header="() => activeDoc?.header() ?? null"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
+      :can-add-workspace="canAdd"
       :editors="allEditors"
       :editors-off="editorsOff"
       :tools-key="toolsKey"
@@ -1574,6 +1575,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @rename-workspace="renameWorkspace"
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @invite="invite"
+      @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"
       @hidden-features="setHiddenFeatures"
       @close="settingsOpen = false; void checkShared(); void fh.load()"

@@ -4,7 +4,7 @@
 // sign-up, only people a workspace has in, or who open an invite link.
 //
 // Signing in, with no password and no email:
-//   - someone with the Kuraa app: the page shows a short code; their app (Settings › Account › Approve a
+//   - someone with the Kuraa app: the page shows a short code; their app (Settings › You › Approve a
 //     browser…) asks this server for it, and their identity vouches for their seat's key (approve);
 //     the browser then makes a passkey. Another browser: the same code, approved from a browser signed in.
 //   - someone who only uses a browser: an invite link opened here; their identity made here, committed

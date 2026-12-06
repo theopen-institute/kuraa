@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Removing one of your devices (decision 0433): the one dialog for it, from Settings › Account › Your devices and from
+// Removing one of your devices (decision 0433): the one dialog for it, from Settings › You › Your devices and from
 // your own device in a workspace's People. It names the device and when it was last seen, says what follows (it stops
 // syncing all your workspaces, keeps its copies, and comes back by signing in again on it), asks plainly where it was
 // in use within the hour, and offers "It may be in someone else's hands", which gives each workspace a new secret and

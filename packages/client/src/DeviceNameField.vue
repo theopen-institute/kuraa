@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// This device's name (0332), in Settings › Account's row for this device (0433), where this device runs the host: what your other devices, and everyone
+// This device's name (0332), in Settings › You where this device runs the host (telling You's keys, 0433): what your other devices, and everyone
 // in your workspaces, call it. Saved as it is changed, in every workspace at once. Not yet chosen, it shows what the
 // workspaces call it now (the computer's name), with a suggestion from your name to take instead.
 import { computed, onMounted, ref, useId } from 'vue';

@@ -1,4 +1,4 @@
-# 0433 · Your account apart from your settings, and a device removed comes back
+# 0433 · Your devices and keys made clear, and a device removed comes back
 
 > Asked by the owner (2026-12-06), after a user's feedback: *"I messed everything up by revoking my access from my
 > device. Now, I have to go through every workspace on my other device, and delete it and re-add it. I can't just
@@ -7,7 +7,10 @@
 > [0111](0111-people-first.md) and [0138](0138-a-blocked-computer-starts-afresh.md) (**Block…** beside your own
 > computer), and [0402](0402-signing-out-of-a-device.md) (signing in again after *Delete my keys*).
 
-**Status: decided by the owner (2026-12-06), from the review below; built** (see *As built*).
+**Status: decided by the owner (2026-12-06), from the review below; built** (see *As built*). First built as a
+section of its own, *Account*, with the host's address moved to *This device*; the owner, trying it: *"I don't like
+the extra sections. This content should go back where it was. All I wanted was cleaner key management."* So the keys
+stay in Settings › You, where they were, made clear there, and nothing else moves.
 
 ## What was there
 
@@ -31,8 +34,6 @@ What went wrong, most harmful first:
 5. **Recovery, an emergency, sat with the routine.** *Account recovery* held saving the key (routine) beside
    recovering (the old key no one's, a new recovery key, every device signed in again), and said what it costs only
    after.
-6. **Preferences and the account mixed.** Typing between your name and your keys; *your workspaces on your other
-   devices*, a workspace's act the workspaces' menu offers; the host's address, which is the device's.
 
 And a device whose key was revoked could not come back. Signing in again on it with the same identity changed nothing
 (`importPerson`: the identity is already here), so it kept its revoked key. Its copies took themselves out
@@ -42,17 +43,16 @@ again by a new invite link: what the user was doing.
 
 ## Decided
 
-### Two sections: You and Account
+### Your keys in Settings › You, where they were
 
-**You** keeps your preferences: *Profile* (name, email, colour), *Appearance* (language, theme, style), *Typing*
-(smart punctuation, workspace keys). **Account** is new, beside it, and holds who you are and on which devices, in the
-order people come to it:
+Settings › You keeps what it had, in the same order. Its part about you on this computer, which held *Signed in as …*
+and the three subpanels, now holds, in the order people come to it:
 
 - **The line at the top:** *Signed in as Ada on Ada's MacBook*, and the recovery key's state: *not saved* with
   **Save it…**, or *saved elsewhere*.
 - **Your devices**, by name (0332's names, as your workspaces know them), this device first and marked, each with its
   kind where known (a server seat, held: *browser on a server*) and when it was last seen. Each other device has
-  **Remove…**. This device's name is changed in its row. No key is shown outside *Keys*.
+  **Remove…**. No key is shown outside *Keys*. This device's name is still changed under your name.
 - **Add a device…**: your identity copied, or shown as words (0171), for the other device. **Approve a browser…**:
   0170's sign-in on a server, renamed.
 - **Sign out of this device…** (0402, unchanged).
@@ -65,12 +65,10 @@ order people come to it:
   *Who is using Kuraa?*.
 - **Keys**, folded: the keys themselves, as before.
 
-Moved out: *your workspaces on your other devices* (the workspaces' menu offers them, 0376), and the host's address
-and access code (Settings › This device, where they belong: the device's, not yours).
 
 ### One act: Remove device
 
-**Remove…** beside one of your devices, in Account, and beside your own device in a workspace's People (where
+**Remove…** beside one of your devices, in Settings › You, and beside your own device in a workspace's People (where
 **Block…** stays for others' devices, an admin's), opens one dialog:
 
 - It names the device, its kind and when it was last seen: *Remove Ada's iPhone (last seen 2 minutes ago)?* It says
@@ -110,16 +108,14 @@ Against someone who can read the files, only recovering helps, and the dialog sa
 
 ## As built
 
-- **The page.** `SettingsAccount.vue`, a section of its own (`settingsSections.ts`: `account`, the client's, as no
-  component opens Settings there); `SettingsYou.vue` keeps the preferences; the host and access code moved to
-  `SettingsDevice.vue` (its `pending`, used as the window closes; *Change the access code…* opens This device).
-  `PersonKey.vue` and `YourWorkspacesSetting.vue` are gone, their parts in Account or the workspaces' menu. This
-  device's row is its name's field (`DeviceNameField`, which tells Account the name for the top line).
-- **Removing.** `RemoveDeviceDialog.vue`, from Account (`POST /api/person/revoke` `{ key, elsewhere }`) and from your own
+- **The page.** `YourKeys.vue` in Settings › You, in `PersonKey.vue`'s place (gone), its subpanels hiding the rest of
+  You as before (`sub`). Settings' sections and everything else in You are as they were; `DeviceNameField` tells You's
+  keys this device's name, for the top line.
+- **Removing.** `RemoveDeviceDialog.vue`, from Settings › You (`POST /api/person/revoke` `{ key, elsewhere }`) and from your own
   computer in a workspace's People (`DELETE /api/peers/devices/:key` with `{ secret }`: `false` revokes without a new
   secret, `true` makes new secrets here and in every other workspace it is in). For others' devices **Block…** is as
   it was. Its warning within the hour by `seen`, the latest any workspace saw a device signing with that key.
-- **What Account reads.** `GET /api/person`'s `keys` each with `names`, `held` and `seen` (`HostOptions.keysSeen` on a
+- **What You's keys read.** `GET /api/person`'s `keys` each with `names`, `held` and `seen` (`HostOptions.keysSeen` on a
   hub, from every workspace and your settings' store), and `removed`: this device's key revoked by its identity (as
   `revoked.json` or any workspace's records say). This device's own key is listed even when revoked, so its row stays.
 - **Signing in again.** `POST /api/person/again` `{ line }` (the words, the identity's line, or the recovery key; only
@@ -132,12 +128,12 @@ Against someone who can read the files, only recovering helps, and the dialog sa
   show the link they joined by long ago, and takes from it only their new key, its vouch and their person's log
   (`proven`, still only from a device that knows the secret). One whose proof shows no new key is sent the records that
   say it was revoked, and told it was removed. A device let in by a link in the last ten minutes is no longer let in by
-  that link once removed. A copy's status says `mayComeBack`, and People says *Sign in again…*, opening Account.
+  that link once removed. A copy's status says `mayComeBack`, and People says *Sign in again…*, opening Settings › You.
 - **Tests.** `peers-review.test.ts` (only a device its own person removed may come back; one dropped, or whose person
   is out, stays out), `peers.test.ts` (on real nodes: a phone removed, re-keyed and taken back, a document made on it
   reaching the laptop; not taken back after a new secret), `host.test.ts` (the person's routes: the new fields, signing
-  in again by the identity's line and by the recovery key, refused for another's), and the browser specs that reach
-  Account (`dev`, `sign-out`, `app`, `signin`, `tauri`).
+  in again by the identity's line and by the recovery key, refused for another's), and the browser spec that reaches
+  your keys (`dev`).
 - **Not tried end to end:** `Host.comeBack()` through a hub's `/api/person/again` (the network tests start the phone's
   host again with its new key, as they give hosts their keys), and the desktop app. A removed device's last-seen time
   is not kept (removed devices' hints are let go of), so its row shows none.

@@ -47,7 +47,7 @@ change past the rules. How every device works the policy out is in [docs/policy.
 vouched for by someone the workspace has in it; taking someone out takes their computers out, and
 **Block…**, beside someone else's computer in their view, drops that computer's key for good (an admin;
 [0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). One of your own is removed instead
-([0433](../decisions/0433-your-account-and-a-device-removed-comes-back.md)): its key revoked, and it
+([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)): its key revoked, and it
 comes back by signing in again on it. Workspace settings list recent removals and who has confirmed each so far.
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
@@ -102,7 +102,7 @@ In the app, Workspace settings' **People** lists everyone, by kind (owner, admin
 online or not ([0068](../decisions/0068-people-and-their-computers.md),
 [0111](../decisions/0111-people-first.md)); nothing on the list changes anything. Each opens a view of
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
-connected and, for one of your own, **Remove…** (the same dialog as Settings › Account's, below), or, for
+connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
 an admin, **Block…** beside someone else's (blocking its key, for good), and
 **Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
 lists invite links, to revoke; you rename this computer from your own view. At the end of Workspace
@@ -125,17 +125,17 @@ edit made outside the app on one of them is committed there and reaches the sess
 leader ([0077](../decisions/0077-one-leader-per-room.md)). Commits are signed, for attribution only: each person has a signing key on each
 computer, which their identity vouches for, so `git log --show-signature` and the app can say who
 wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)). Your identity is made for
-you, from your name, the first time the app knows it; Settings › **Account** says whom you are signed in
-as, and on which device ([0433](../decisions/0433-your-account-and-a-device-removed-comes-back.md)). It
+you, from your name, the first time the app knows it; Settings › **You** says whom you are signed in
+as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)). It
 lists **your devices** by name, with when each was last seen; **Add a device…** copies your identity, or
 shows it as three words, for another computer or phone; **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
-workspaces and keeps its copies. A device removed this way says so in Settings › Account and in each
+workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (the words another device of yours shows, your identity, or
 your recovery key) gives it a new key and brings its workspaces back. Ticking **It may be in someone else's
 hands** also gives each workspace it is in a new secret, so it can come back only by joining each again;
 as it still holds your identity, recovering your identity is what shuts it out for good. Your identity is a
-stable ID whose key can change: Account shows that its **recovery key** is on this device only, with
+stable ID whose key can change: You shows that its **recovery key** is on this device only, with
 **Save it…**, until you say it is saved somewhere safe (then it is removed from the computer), and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). **Sign in here

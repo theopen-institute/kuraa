@@ -61,7 +61,7 @@ export async function sharingOf(host: Host, n: Named): Promise<Sharing> {
   if (!store) return { travels, allowed, shared: false, why: 'Your settings are not kept on this computer, so nothing can be shared from it.' };
   const key = await readSealKey();
   const elsewhere = Object.keys(store.sealed).length > 0;
-  const why = !key && elsewhere ? 'Another of your computers shares credentials with a key this one does not have: take your identity from it again (Settings › Account › Add a device… there) to share them here.' : null;
+  const why = !key && elsewhere ? 'Another of your computers shares credentials with a key this one does not have: take your identity from it again (Settings › You › Add a device… there) to share them here.' : null;
   return { travels, allowed, shared: n.name in store.sealed, why };
 }
 

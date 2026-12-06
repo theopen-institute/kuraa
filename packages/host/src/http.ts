@@ -1041,7 +1041,7 @@ export async function redeemed(host: Host | { bootstrap?: unknown[] }, typed: st
   }
   if (got.kind !== kind) {
     throw new HttpError(400, got.kind === 'identity'
-      ? 'Those words carried an identity, not an invite link: on the other computer, choose Settings › Account › Add a device… › Show as words, and type them under Settings › Account › Sign in here as you from another device on this one'
+      ? 'Those words carried an identity, not an invite link: on the other computer, choose Settings › You › Add a device… › Show as words, and type them under Settings › You › Sign in here as you from another device on this one'
       : 'Those words carried an invite link, not an identity: type a code for a link in Add workspace › Join');
   }
   return got.line;

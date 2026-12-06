@@ -74,26 +74,32 @@ a chunk, or **Packages…** in the menu (CRAN names, `name@version`, `bioc::name
 running without it. Each workspace records its packages in `.kuraa/r-packages.json` (committed),
 so collaborators and other machines get the same ones; each package version is stored once per
 computer. Installs are allowed unless Settings (or `--no-allow-installs`) turn them off
-([decision 0014](../decisions/0014-packages.md)). A run component is a module exporting `defineRunComponent({ name, engines,
-environments, tools })` from `@kuraa-writer/run-kit`, in a package: examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
+([decision 0014](../decisions/0014-packages.md)). A language, a place code runs or a tool is a feature's, a device's,
+contributed to the core's point for it (`contribute(ENGINES, …)`, `ENVIRONMENTS`, `TOOLS`, `RENDERERS` from
+`@kuraa-writer/run-kit`; [decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md) §6), in a package:
+examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
 [environments](../../packages/host/test/fixtures/environments/) and [a tool](../../packages/host/test/fixtures/tools/),
-loaded with `--component <folder>`.
+loaded with `--component <folder>`. R (`engine-r`), Podman (`env-podman`), Pandoc (`render-pandoc`) and TinyTeX
+(`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › This device, and
+Settings › Components › Host lists them under *For each device*, each saying what it gives and how it stands (a tool
+with its Download or Remove there). Whether code runs at all, and which languages, stays the host's: the switch at
+the top of that list, and `--engine` and `--env`.
 
 A component of any kind is a package (or a folder laid out as one) whose `package.json` says what it is in a `kuraa`
 field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere.md), its shape
 [0403](../decisions/0403-one-manifest-versioned-points.md)), read before any of its code runs: its id, its modules
 (`host`, `page`), where its host half runs (`runtimes`: `node`, `bare` for phones; Node alone where unsaid), what it
-brings by kind and id (`brings`), and the points it requires (`requires`, each `major.minor`: `kuraa.host` for a
-feature's host part, `kuraa.page` and each point it contributes to, such as `shell.surfaces`, for its page part, `kuraa.format`, `kuraa.run.code`, …), uses and provides. The
-host module's default export is a run component, a feature's host part (`defineHost` from `@kuraa-writer/feature-kit/host`:
+brings by id (`brings`: `features`, `formats`, `blocks`, `devices`), and the points it requires (`requires`, each `major.minor`: `kuraa.host` for a
+feature's host part, `kuraa.page` and each point it contributes to, such as `shell.surfaces`, for its page part, `kuraa.format`, `kuraa.run.engines`, …), uses and provides. The
+host module's default export is a feature's host part (`defineHost` from `@kuraa-writer/feature-kit/host`:
 what it brings, and its parts, `workspace` for each workspace where it is on and `person` for its person), a format,
 or a list of them: what `brings` says, all of it and nothing more. A feature's name for people, a sentence on what it does and whether a workspace has
 it on until someone turns it off are its manifest's (`label`, `description`, `onByDefault`); a feature whose work is all
 in the page has no host module, and is known by its manifest alone (0417). Where it is switched on is its `scope`:
 `workspace` (the default), `person` (for you, in every workspace and with none open: a host part for the person
-alone) or `device` (for the device it is on, in Settings › This device: no host part), each refused, saying why,
-where its host module has more (0417 §10). A feature's host part may ask the person for a key of theirs as a run
-component does (`credentials`: each a name, what is entered, and a `check`): it is entered in Settings › Components ›
+alone) or `device` (for the device it is on, in Settings › This device: a host part only contributing to running
+code's points), each refused, saying why, where its host module has more (0417 §10). A feature's host part may ask
+the person for a key of theirs as a device does (`credentials`: each a name, what is entered, and a `check`): it is entered in Settings › Components ›
 You, under the feature, kept with the person's other keys and never in a workspace, and its parts have it from
 `ctx.credential(name)`, its page never. Its parts reach the network through `ctx.fetch`, only with `"network"` in the
 manifest's `may` and only to the hosts it declares: its manifest's `hosts` and its credentials' (`*.example.org` for

@@ -37,5 +37,5 @@ export async function renderPageTool(name: string): Promise<RenderPageFile | nul
   return null;
 }
 
-/** The renderer's page (run.code 1.1): its programs and their files. */
+/** The renderer's page (kuraa.run.renderers 1.0, 0426 H7): its programs and their files. */
 export const pandocPage: RendererPage = { programs: renderPagePrograms, file: renderPageTool };

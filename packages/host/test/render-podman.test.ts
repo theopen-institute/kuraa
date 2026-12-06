@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { podmanWorks } from '@kuraa-writer/env-podman';
 import { linksFeature } from '@kuraa-writer/links';
-import { standardRunComponents } from '@kuraa-writer/run-components';
 import { startHost, type RunningHost } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
+import { STANDARD_CODE, withCode } from './code-features.js';
 
 // Not on CI (GitHub's machines have Podman, but no R image yet: pulling it outlasts any test) unless KURAA_TEST_PODMAN=1.
 const PODMAN_OK = !(process.env.CI && process.env.KURAA_TEST_PODMAN !== '1') && podmanWorks();
@@ -86,7 +86,7 @@ describe.skipIf(!PODMAN_OK)('rendering in Podman', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     // Markdown here too, as Settings › Host's Render Markdown where code runs has it (0107): the R image's pandoc.
-    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, renderWhereCodeRuns: true }, manifests: standardManifests, features: [linksFeature] });
+    running = await startHost({ dir, port: 0, run: { engines: ['r'], renderWhereCodeRuns: true }, ...withCode(STANDARD_CODE, { manifests: standardManifests, features: [linksFeature] }) });
   });
 
   afterAll(async () => {

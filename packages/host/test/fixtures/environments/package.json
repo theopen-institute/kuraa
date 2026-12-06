@@ -5,12 +5,15 @@
   "type": "module",
   "kuraa": {
     "id": "fixture-environments",
+    "scope": "device",
+    "onByDefault": true,
     "host": "./index.mjs",
     "brings": {
-      "environments": ["fake", "bare", "down"]
+      "features": ["fixture-environments"]
     },
     "requires": {
-      "kuraa.run.code": "1.0"
+      "kuraa.host": "5.0",
+      "kuraa.run.environments": "1.0"
     }
   }
 }

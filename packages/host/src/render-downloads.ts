@@ -1,12 +1,11 @@
-// What renderers fetch when first needed (decision 0135: pandoc, Typst; run-kit's
-// RendererDownload), as the host offers them: listed with the tools (tools.ts),
+// What renderers fetch when first needed (decision 0135: pandoc, Typst; feature-kit's
+// Download), as the host offers them: listed with the tools (tools.ts),
 // downloaded and removed through the same routes, and offered to people when a
 // render needs one. Unlike the tools, they run in the host and no code of
 // anyone's runs with them, so they are downloadable whether or not code runs
 // here. Kept once per computer: one download (or removal) of each at a time, for
 // every host in this process, whoever asks for one under way joining it.
-import type { DownloadState, GivenDownload } from '@kuraa-writer/feature-kit';
-import type { RendererDownload } from '@kuraa-writer/run-kit';
+import type { Download, DownloadState, GivenDownload } from '@kuraa-writer/feature-kit';
 import type { ToolInfo, ToolResult } from './tools.js';
 
 interface Busy {
@@ -29,7 +28,7 @@ export function refuseDownloads(why: string): void {
 }
 
 /** One, as the app is told about it (the tools' shape). */
-export async function downloadInfo(d: RendererDownload): Promise<ToolInfo> {
+export async function downloadInfo(d: Download): Promise<ToolInfo> {
   const b = busy.get(d.id);
   const here = b ? null : await d.present().catch(() => null);
   return {
@@ -51,7 +50,7 @@ export async function downloadInfo(d: RendererDownload): Promise<ToolInfo> {
 }
 
 /** Start downloading one (or join its download). */
-export function startDownload(d: RendererDownload, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
+export function startDownload(d: Download, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
   if (refused) return { ok: false, message: refused, done: Promise.resolve({ ok: false, message: refused, log: '' }) };
   const under = busy.get(d.id);
   if (under?.state === 'downloading') return { ok: true, message: `Downloading ${d.label}…`, done: under.done };
@@ -74,7 +73,7 @@ export function startDownload(d: RendererDownload, log: (m: string) => void): { 
 }
 
 /** Remove what was fetched of one. */
-export function startRemove(d: RendererDownload, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
+export function startRemove(d: Download, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
   const under = busy.get(d.id);
   if (under) return { ok: false, message: `${d.label} is being ${under.state === 'downloading' ? 'downloaded' : 'removed'}.`, done: under.done };
   const entry: Busy = { state: 'removing', progress: null, done: Promise.resolve({ ok: false, message: '', log: '' }) };
@@ -93,7 +92,7 @@ export function startRemove(d: RendererDownload, log: (m: string) => void): { ok
  * One of a feature's downloads as its part has it (0427 §5, `ctx.download(id)`): how it stands, as the tools' list says,
  * and fetching it, joining one under way. Throws for an id the feature does not declare.
  */
-export function givenDownload(f: { id: string; downloads?: RendererDownload[] }, id: string, log: (m: string) => void): GivenDownload {
+export function givenDownload(f: { id: string; downloads?: Download[] }, id: string, log: (m: string) => void): GivenDownload {
   const d = f.downloads?.find((x) => x.id === id);
   if (!d) throw new Error(`The feature ${f.id} asks for a download "${id}" it does not declare (downloads: [{ id: "${id}", … }]).`);
   return {

@@ -111,7 +111,7 @@ export interface ShownAcknowledgment {
 }
 
 /**
- * The core's projects and the components' (the hub's run components and features, the page's block renderers), in
+ * The core's projects and the components' (the hub's features and devices, the page's block renderers), in
  * groups: a component's in the place the core keeps for it, or else after the others in its group; a project already
  * shown (by its name) not again.
  */

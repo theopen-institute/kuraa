@@ -27,7 +27,7 @@ import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { codeFeatures, codeManifests, standardDevices } from '@kuraa-writer/run-components';
 import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched, type YouSource } from '@kuraa-writer/host';
 
 /**
@@ -649,15 +649,16 @@ export class Seats {
         if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
         return keptKey(join(dir, 'devices', `${workspace}.json`));
       },
-      // Formats and features to read with; no code run on a server (0099), so none for its seats either. The devices
-      // where seats keep those (0385). The personal backup where seats keep one (0382) is the core's since 0422, on
-      // with seatBackups above: no run component brings it.
+      // Formats and features to read with, and what renders (0427 §6: the features that run code, with no engine on: no
+      // code run on a server, 0099, so none for its seats either). The devices where seats keep those (0385), until
+      // 0427's Devices merge. The personal backup where seats keep one (0382) is the core's since 0422, on with
+      // seatBackups above. Zotero and the voices are a computer's (0427): not a seat's.
       hosts: {
-        features: standardFeatures,
-        manifests: standardManifests,
+        features: [...standardFeatures, ...codeFeatures],
+        manifests: [...standardManifests, ...codeManifests],
         languages: standardLanguages,
         ...(this.o.timings ? { timings: this.o.timings } : {}),
-        run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.credentials ? {} : { devices: [] }) })) },
+        run: { engines: [], components: this.o.credentials ? standardDevices : [] },
       },
       peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       // Its person's settings (0384): taken from their computer where they approved the seat from one; founded by their

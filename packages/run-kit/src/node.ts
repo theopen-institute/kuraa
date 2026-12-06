@@ -1,5 +1,5 @@
-// What a run component does on Node (0326): finding a program, mapping paths between the host and inside, the
-// workspace's files read and written without following links (0037), scratch folders. Apart from the contract's main
+// What a provider of running code does on Node (0326, 0427): finding a program, mapping paths between the host and
+// inside, the workspace's files read and written without following links (0037), scratch folders. Apart from the contract's main
 // entry, which imports no Node module, so that what reads the contract's types need not have Node's.
 import { basename, delimiter, join, posix, win32 } from 'node:path';
 import which from 'which';

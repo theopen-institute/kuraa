@@ -78,6 +78,9 @@ off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
+An image dropped beside the text, in its margins, goes in at the line beside it, and one dropped below the text at its
+end, a caret showing where as you drag; files dropped where nothing takes them are refused, never opened in place of
+the app ([0447](../decisions/0447-images-dropped-beside-the-text.md)).
 Select an image to drag its sides narrower or wider and, alone on its line, place it left, centred or
 right from the bar above it; drag an image or selected text to the side of a paragraph to put them in
 columns, and drag the gap between columns to share the line. The file keeps them as Pandoc and Quarto

@@ -32,6 +32,7 @@ import { linesPlugins } from './lines.js';
 import { collectChunks } from './chunks.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
+import { blankDrops, type DropCaret } from './blankDrops.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
@@ -750,6 +751,15 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => stopFileDrops?.());
+
+// Files dropped beside or below the text: the text's, at the line beside them or its end (0447), a caret showing where.
+const dropCaret = shallowRef<DropCaret | null>(null);
+let stopBlankDrops: (() => void) | null = null;
+onMounted(() => {
+  if (!scroller.value) return;
+  stopBlankDrops = blankDrops(scroller.value, () => (showSource.value ? null : view.value), (at) => (dropCaret.value = at), (t) => !!t.closest('.over-title-band, dialog, .editor-title-block'));
+});
+onBeforeUnmount(() => stopBlankDrops?.());
 onBeforeUnmount(() => {
   scroller.value?.removeEventListener('scroll', onScrolled);
   // Not while it is still opening: it has no place of its own yet, and the one it was given stays.
@@ -1201,6 +1211,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
       <OverTitle v-if="view && !embedded && !frame.type.lines && frame.type.header?.block" :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" :dialog="ctx.window.dialog" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
+      <div v-if="dropCaret" class="editor-drop-caret" :style="{ top: `${dropCaret.top}px`, left: `${dropCaret.left}px`, height: `${dropCaret.height}px` }" data-testid="drop-caret" />
       <button
         v-for="m in margin"
         :key="m.key"

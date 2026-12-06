@@ -11,9 +11,10 @@ import type { SettingsPlace } from '@kuraa-writer/feature-kit/client';
 
 export type { ComponentKind, SettingsPlace } from '@kuraa-writer/feature-kit/client';
 
-export type SettingsSection = SettingsPlace['section'] | 'acknowledgments';
+// Account (0433): who you are and on which devices, beside You; the client's own, as no component opens Settings there.
+export type SettingsSection = SettingsPlace['section'] | 'account' | 'acknowledgments';
 
-export const SETTINGS_SECTIONS: SettingsSection[] = ['you', 'device', 'document', 'workspace', 'host', 'components', 'acknowledgments'];
+export const SETTINGS_SECTIONS: SettingsSection[] = ['you', 'account', 'device', 'document', 'workspace', 'host', 'components', 'acknowledgments'];
 
 /** Where in Components to open, of a place: its kind's tab, and the component. */
 export type ComponentsPlace = Omit<Extract<SettingsPlace, { section: 'components' }>, 'section'>;

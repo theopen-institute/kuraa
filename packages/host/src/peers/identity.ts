@@ -28,7 +28,7 @@ import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } 
 import type { KeyPair } from '../keys.js';
 import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy } from './recordIndex.js';
-import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type Who } from './who.js';
+import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { Inviting } from './inviting.js';
 import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
@@ -208,9 +208,10 @@ export class Identity {
    * for, whose person the policy has in the workspace (where there is no policy
    * yet: any person), the key neither dropped nor revoked. Out: its key dropped
    * or revoked, or its person taken out (or left); or removed before. A device
-   * whose person is not known yet, or not in yet, is neither.
+   * whose person is not known yet, or not in yet, is neither. `back`: those out
+   * only because their own person revoked their key (who.ts, devicesFrom; 0433).
    */
-  async devices(list?: MemberRecord[]): Promise<{ in: Map<string, { person: string; name: string }>; out: Set<string> }> {
+  async devices(list?: MemberRecord[]): Promise<DevicesInOut> {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
     const before = await this.settings.getAll('kuraa.removed');
@@ -222,9 +223,9 @@ export class Identity {
     return value;
   }
 
-  private devicesMemo: { key: string; value: { in: Map<string, { person: string; name: string }>; out: Set<string> } } | null = null;
+  private devicesMemo: { key: string; value: DevicesInOut } | null = null;
 
-  private devicesBy(records: MemberRecord[], policy: Policy, workspace: string, removedBefore: Set<string>): { in: Map<string, { person: string; name: string }>; out: Set<string> } {
+  private devicesBy(records: MemberRecord[], policy: Policy, workspace: string, removedBefore: Set<string>): DevicesInOut {
     return devicesFrom(this.who(records.filter((r) => r.workspace === workspace)), policy, removedBefore);
   }
 
@@ -381,6 +382,27 @@ export class Identity {
     return [...(await this.devices()).out];
   }
 
+  /**
+   * Devices out only because their own person revoked the key they sign with (0433; who.ts, devicesFrom): never
+   * accepted as they are, never sent the secret, but not turned away before their hello either, where they may
+   * show a new key their person vouched for (proven).
+   */
+  async mayComeBack(): Promise<Set<string>> {
+    return (await this.devices()).back;
+  }
+
+  /**
+   * Whether this copy would be in again if this device signed with a new key (0433): it is out only because the key
+   * it signs with was revoked by its own person, `person` (the identity kept here).
+   */
+  async mayComeBackHere(person: string): Promise<boolean> {
+    if (!(await this.workspace())) return false;
+    const self = (await this.deviceKey()).publicKey.toString('hex');
+    if (!(await this.mayComeBack()).has(self)) return false;
+    const w = this.who(await this.records());
+    return w.formerly.get(w.signsWith.get(self) ?? '')?.key === person;
+  }
+
   // Signed records (records.ts) --------------------------------------------
 
   /** The records this device has made or accepted (recordStore.ts). */
@@ -437,6 +459,36 @@ export class Identity {
   /** The signing key a device's commits are signed with, as it says (with that key's signature); null if it has not said. */
   async signingKeyOf(device: string): Promise<string | null> {
     return this.who(await this.records()).signsWith.get(device) ?? null;
+  }
+
+  /**
+   * The records that say a device is out because its key was revoked (0433): its word that it signs with that key, and
+   * the revocations of it. For a device that may come back and has not, to know it is out (node.ts, hello).
+   */
+  async revocationsOf(device: string): Promise<MemberRecord[]> {
+    const records = await this.records();
+    const signs = latestBy('signs', device, records);
+    if (!signs) return [];
+    return [signs, ...records.filter((r) => r.kind === 'revoke-key' && r.subject === signs.subject)];
+  }
+
+  /** The devices whose latest word is that they sign with `key`, in the workspace or out of it (0433). */
+  async devicesSigningWith(key: string): Promise<string[]> {
+    return [...this.who(await this.records()).signsWith].filter(([, k]) => k === key).map(([d]) => d);
+  }
+
+  /**
+   * A person's signing keys as this workspace knows them (0433: your devices in Account): each key that is theirs now
+   * with the devices that sign with it and their names, and whether a server holds it (0174); and their keys revoked
+   * or left behind (cut), whose devices are out.
+   */
+  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean }[]; cut: string[] }> {
+    const w = this.who(await this.records());
+    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean }>();
+    for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key) });
+    for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
+    const cut = [...w.cut.keys()].filter((k) => w.formerly.get(k)?.key === person);
+    return { keys: [...keys.values()], cut };
   }
 
   /** The person a device (or a signing key) is, as their identity vouched for its signing key; null if none (or revoked). */
@@ -984,11 +1036,14 @@ export class Identity {
   /** What this device knows, to judge a record by. */
   private async standing(): Promise<Standing> {
     const ws = await this.workspace();
+    const { out, back } = await this.devices();
     return {
       workspace: ws?.id ?? '',
       self: (await this.deviceKey()).publicKey.toString('hex'),
       members: new Set((await this.members()).map((m) => m.key)),
-      removed: new Set(await this.removed()),
+      removed: new Set(out),
+      // A device that may come back (0433): what it says of its new key and its person's vouch is taken (judge).
+      back,
       ...(await this.managers()),
     };
   }

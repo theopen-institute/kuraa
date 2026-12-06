@@ -2,7 +2,8 @@
 // Settings, in one window (decisions 0060, 0064), its sections by who each
 // applies to and where it is kept:
 //
-// - You (SettingsYou): yours alone, in this browser.
+// - You (SettingsYou): your preferences.
+// - Account (SettingsAccount, 0433): who you are, on which devices.
 // - This device (SettingsDevice, 0417 §10): the features switched on for this
 //   device, and their settings for it, kept on it.
 // - Document (SettingsDocument): the open document's, in its file.
@@ -47,10 +48,10 @@ import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
+import SettingsAccount from './SettingsAccount.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/feature-kit/client';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { DeviceOverrides } from './you.js';
-import type { YourWorkspace } from './hubApi.js';
 
 const props = defineProps<{
   hub: HubApi;
@@ -79,8 +80,6 @@ const props = defineProps<{
   documentHeader: () => OpenDocumentHeader | null;
   workspace: WorkspaceInfo | null;
   canRemoveWorkspace: boolean;
-  /** Workspaces may be added here: You lists yours on your other devices, to copy here (0376). */
-  canAddWorkspace?: boolean;
   editors: Record<string, FormatEditor>;
   editorsOff: string[];
   toolsKey?: number;
@@ -120,7 +119,6 @@ const emit = defineEmits<{
   removeWorkspace: [];
   invite: [];
   /** One of your workspaces on your other devices, to copy here (0376). */
-  openYours: [w: YourWorkspace];
   /** A file's or folder's permissions, to open (0069). */
   permissions: [path: string];
   /** The features you hid (0082), in this browser. */
@@ -129,7 +127,7 @@ const emit = defineEmits<{
 
 const section = ref<SettingsSection>(props.section);
 
-const you = useTemplateRef<InstanceType<typeof SettingsYou>>('you');
+const device = useTemplateRef<InstanceType<typeof SettingsDevice>>('device');
 const documentPart = useTemplateRef<InstanceType<typeof SettingsDocument>>('documentPart');
 const host = useTemplateRef<InstanceType<typeof SettingsHost>>('host');
 /** The host's settings as its owner changes them: one form for Host and Components, applied as the window closes. */
@@ -147,6 +145,7 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   id,
   label: S.sections[id],
   about: id === 'you' ? props.settings.name
+    : id === 'account' ? ''
     : id === 'device' ? (deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : '')
     : id === 'document' ? props.docName ?? S.sections.noDocumentOpen
     : id === 'workspace' ? props.workspace?.name ?? ''
@@ -162,6 +161,7 @@ const heading = computed((): { title: string; scope: string; help?: string } => 
   switch (section.value) {
     // Where your settings follow you (0205), they apply on every device of yours, but for your theme (0241).
     case 'you': return props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
+    case 'account': return { title: S.sections.account, scope: S.sections.accountScope, help: S.sections.accountHelp };
     case 'device': return { title: S.sections.device, scope: S.sections.deviceScope, help: S.sections.deviceHelp };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
@@ -189,9 +189,9 @@ async function close(then?: () => void): Promise<boolean> {
     section.value = 'document';
     return false;
   }
-  const conn = you.value?.pending() ?? null;
+  const conn = device.value?.pending() ?? null;
   if (conn === 'invalid') {
-    section.value = 'you';
+    section.value = 'device';
     stuck.value = true;
     return false;
   }
@@ -249,19 +249,19 @@ function onEscape() {
           </header>
           <SettingsYou
             v-show="section === 'you'"
-            ref="you"
             :api="api"
-            :hub="hub"
             :shell="shell"
             :settings="settings"
             :theme-editors="themeEditors ?? []"
             :here="youHere ?? null"
-            :can-add="canAddWorkspace ?? false"
             @save-settings="(s) => emit('saveSettings', s)"
-            @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
+          <SettingsAccount v-show="section === 'account'" :api="api" :hub="hub" :shell="shell" :settings="settings" />
           <SettingsDevice
             v-show="section === 'device'"
+            ref="device"
+            :shell="shell"
+            :settings="settings"
             :features="deviceFeatures"
             :feature-parts="featureParts ?? []"
             :feature-relations="featureRelations ?? new Map()"
@@ -280,6 +280,7 @@ function onEscape() {
             :slot-offers="slotOffers ?? []"
             :may-choose-slots="(features ?? []).some((x) => x.mayChange)"
             :set-slot="setSlot ?? (async () => undefined)"
+            @account="section = 'account'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"

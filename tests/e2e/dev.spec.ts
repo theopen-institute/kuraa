@@ -50,9 +50,9 @@ test('pnpm dev serves the client against a live host with nothing to configure',
     await expect(page.getByTestId('workspace-add')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // The dev server supplies the host, so Settings has no host or token.
+    // The dev server supplies the host, so Settings has no host or token (This device's, 0433).
     await openSettings(page);
-    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('settings-tab-device').click();
     await expect(page.getByLabel('Host address')).toHaveCount(0);
   } finally {
     process.kill(-dev.pid!, 'SIGINT');
@@ -93,19 +93,19 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     expect(existsSync(join(root, 'field-notes', '.git'))).toBe(true);
 
     // You on this computer, in the browser too: pnpm dev runs the host on your own computer, and lets the app
-    // manage it. Your identity is made for you from your name; the keys are in Sign in from another device, in Settings.
+    // manage it. Your identity is made for you from your name; Settings › Account says so, and folds the keys (0433).
     await openSettings(page);
-    await page.getByTestId('settings-tab-you').click();
-    const key = page.getByTestId('person-key');
-    await expect(key.getByTestId('you-here')).toContainText('Signed in as');
+    await page.getByTestId('settings-tab-account').click();
+    const account = page.getByTestId('settings-account');
+    await expect(account.getByTestId('you-here')).toContainText('Signed in as');
     await expect.poll(() => existsSync(person), { timeout: 10_000 }).toBe(true);
-    await page.getByTestId('open-sign-in').click();
-    await expect(page.getByTestId('subpanel-title')).toHaveText('Sign in from another device');
-    await expect(key.getByTestId('signing-key')).toBeHidden();
-    await key.getByText('Keys', { exact: true }).click();
-    await expect(key.getByTestId('signing-key')).toHaveText(/^[0-9a-f]{8}…$/);
+    await expect(account.getByTestId('signing-key')).toBeHidden();
+    await account.getByText('Keys', { exact: true }).click();
+    await expect(account.getByTestId('signing-key')).toHaveText(/^[0-9a-f]{8}…$/);
+    await account.getByTestId('open-add-device').click();
+    await expect(page.getByTestId('subpanel-title')).toHaveText('Add a device');
     await page.getByTestId('subpanel-back').click();
-    await expect(key.getByTestId('you-here')).toBeVisible();
+    await expect(account.getByTestId('you-here')).toBeVisible();
     await page.getByTestId('settings-close').click();
 
     // A personal backup is kept in your settings (0422), which pnpm dev keeps only with KURAA_YOU=on: its panel says

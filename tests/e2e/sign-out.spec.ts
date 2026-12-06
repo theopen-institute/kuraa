@@ -36,8 +36,9 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     await page.goto(`${hub.url}/?token=tok&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toBeVisible();
 
-    // Settings › You: Sign out…, saying what stays, and that anyone at this computer can open the folders.
+    // Settings › Account: Sign out…, saying what stays, and that anyone at this computer can open the folders.
     await page.getByTestId('sidebar-settings').click();
+    await page.getByTestId('settings-tab-account').click();
     await page.getByTestId('device-sign-out').click();
     const dialog = page.getByTestId('sign-out-dialog');
     await expect(dialog).toContainText('anyone using this computer can open their folders');
@@ -90,6 +91,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
 
     // Deleting her keys: warned in place that this is the last copy, her recovery key offered, and asked once more.
     await page.getByTestId('sidebar-settings').click();
+    await page.getByTestId('settings-tab-account').click();
     await page.getByTestId('device-sign-out').click();
     const dialog = page.getByTestId('sign-out-dialog');
     await dialog.getByTestId('sign-out-delete-keys').check();

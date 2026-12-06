@@ -180,7 +180,7 @@ function pair(): void {
     const { id, code } = await call<{ id: string; code: string }>('/pair', { shared, present: present.publicKey, box: box.publicKey });
     show(
       el('h1', { textContent: 'Approve this browser' }),
-      el('p', {}, 'In the Kuraa app on your computer, open ', el('strong', { textContent: 'Settings › You › Sign in on a server…' }), ', and give it this server’s address and this code:'),
+      el('p', {}, 'In the Kuraa app on your computer, open ', el('strong', { textContent: 'Settings › Account › Approve a browser…' }), ', and give it this server’s address and this code:'),
       el('p', { className: 'key', textContent: location.origin }),
       el('div', { className: 'code', textContent: code, dataset: { testid: 'auth-code' } }),
       el('p', { className: 'muted', textContent: 'Signed in here in another browser already? Approve this one from there: your name › Approve a browser.' }),

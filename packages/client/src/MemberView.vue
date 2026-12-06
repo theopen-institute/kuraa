@@ -7,8 +7,9 @@
 // for good; and the person, or the server, removed from the workspace, which
 // can be undone by inviting them again. A server is not lost or stolen, its key
 // goes astray: its access is blocked, beside removing it. Neither is offered in the list, where a
-// click is easily made.
-import { computed, ref } from 'vue';
+// click is easily made. One of your own computers is not blocked but removed (0433), by the dialog Settings › Account
+// uses: asked, named, and able to come back by signing in again on it.
+import { computed, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { S } from './strings.js';
@@ -16,6 +17,7 @@ import { time } from './labels.js';
 import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
+import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import {
   deviceState, offersOf, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
@@ -69,14 +71,34 @@ async function blockServer() {
 }
 async function lostOrStolen(d: Device) {
   if (m.value?.kind !== 'person') return;
-  const own = m.value.p.you;
-  const ok = await askConfirm(own ? S.keys.blockOwnAsk(d.name) : S.keys.blockAsk(S.devices.on(nameOf(m.value.p), d.name)), S.keys.blockButton, true);
+  // One of yours (0433): removed, not blocked, by Account's dialog.
+  if (m.value.p.you) {
+    note.value = null;
+    removingOwn.value = d;
+    return;
+  }
+  const ok = await askConfirm(S.keys.blockAsk(S.devices.on(nameOf(m.value.p), d.name)), S.keys.blockButton, true);
   if (!ok) return;
   note.value = null;
-  await act(async () => {
-    const r = await props.api.removeDevice(d.key);
-    note.value = own ? (r.revoked ? S.keys.blockedRevoked(d.name) : S.keys.blockedNotRevoked(d.name)) : null;
-  });
+  await act(() => props.api.removeDevice(d.key));
+}
+
+/** One of your own computers being removed (0433), in RemoveDeviceDialog. */
+const removingOwn = shallowRef<Device | null>(null);
+async function removeOwn(elsewhere: boolean): Promise<string | null> {
+  const d = removingOwn.value;
+  if (!d) return null;
+  try {
+    const r = await props.api.removeDevice(d.key, elsewhere);
+    note.value = r.revoked ? (elsewhere ? S.account.removedElsewhere(d.name) : S.account.removed(d.name)) : S.keys.blockedNotRevoked(d.name);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+async function ownRemoved() {
+  removingOwn.value = null;
+  await load();
 }
 
 const mayRemove = computed(() => !!i.value && !!m.value && (m.value.kind === 'person' ? mayManagePerson(i.value, m.value.p) : managesServers(i.value) && !m.value.s.you));
@@ -153,11 +175,12 @@ async function rename(current: string) {
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span class="device-state" :title="deviceState(i, d).title" :data-testid="`state:${d.name}`">{{ deviceState(i, d).text }}</span>
           <span v-if="offersOf(d)" class="device-offers" :title="S.devices.offersTitle" :data-testid="`offers:${d.name}`">{{ offersOf(d) }}</span>
-          <button v-if="mayBlockDevice(d)" type="button" class="lost" :disabled="busy" :title="S.keys.lostTitle" :data-testid="`lost:${d.name}`" @click="lostOrStolen(d)">{{ S.keys.lost }}</button>
+          <button v-if="mayBlockDevice(d)" type="button" class="lost" :disabled="busy" :title="m.kind === 'person' && m.p.you ? S.account.removeTitle(d.name) : S.keys.lostTitle" :data-testid="`lost:${d.name}`" @click="lostOrStolen(d)">{{ m.kind === 'person' && m.p.you ? S.account.remove : S.keys.lost }}</button>
         </li>
         <li v-if="!devices.length && !you" class="muted">{{ S.people.noComputers }}</li>
       </ul>
       <p v-if="note" class="menu-facts" role="status" data-testid="device-note">{{ note }}</p>
+      <RemoveDeviceDialog v-if="removingOwn" :name="removingOwn.name" :seen="removingOwn.lastSeen ?? null" :remove="removeOwn" @cancel="removingOwn = null" @removed="ownRemoved" />
 
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">

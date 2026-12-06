@@ -45,11 +45,12 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   // A new name, from Settings (⌘,: at the open document, decision 0065), reaches the others at once (and is kept).
   await page.keyboard.press('ControlOrMeta+,');
   await expect(page.getByTestId('settings-tab-document')).toHaveAttribute('aria-current', 'page');
-  await page.getByTestId('settings-tab-you').click();
   const settings = page.getByTestId('settings-window');
-  // The host and its access code are there too, with a button of their own.
+  // The host and its access code are This device's (0433).
+  await page.getByTestId('settings-tab-device').click();
   await expect(settings.getByTestId('settings-connection').getByLabel('Host address')).toHaveValue(E2E.url);
   await expect(settings.getByTestId('settings-connection').getByLabel('Access code')).toHaveValue(E2E.token);
+  await page.getByTestId('settings-tab-you').click();
   await expect(settings.getByTestId('settings-you').getByLabel('Your name')).toHaveValue('First Run');
   // Saved as it is changed: there is no save button, and the window stays open.
   await expect(settings.getByRole('button', { name: 'Save settings' })).toHaveCount(0);
@@ -89,6 +90,7 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await settings.getByLabel('Your name').fill('Named Last');
   await settings.getByLabel('Your name').press('Enter');
   await expect(page.getByTestId('peers')).toHaveText('Named Last (you)');
+  await page.getByTestId('settings-tab-device').click();
   await settings.getByTestId('settings-connection').getByLabel('Access code').fill('another-code');
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);

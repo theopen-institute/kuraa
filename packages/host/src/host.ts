@@ -305,6 +305,18 @@ export interface HostOptions {
   yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean> } | null>;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
+  /**
+   * What the workspaces know of this identity's keys (0433: your devices, by name, in Account): a hub's, all of its
+   * workspaces' together (person.ts, keysTogether); else this workspace's.
+   */
+  keysSeen?: (id: string) => Promise<import('./peers/person.js').KeysKnown>;
+  /**
+   * Make the secret anew in every workspace where a device that signs with `key` is (0433: a device removed that may
+   * be in someone else's hands): a hub's, each of its workspaces and your settings' store; else this one.
+   */
+  secretsAnew?: (key: string, except?: Host) => Promise<void>;
+  /** Start every workspace's syncing again, as this device now signs (0433: signed in again, Host.comeBack): a hub's, all; else this one. */
+  comeBack?: () => Promise<void>;
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }
@@ -1285,6 +1297,22 @@ export class Host {
       await this.startPeers(this.peerOptions);
     }
     this.log('started afresh: this copy is a workspace of its own now, with you its owner (0138)');
+  }
+
+  /**
+   * Start syncing again, as this device signs now (0433: signed in again on a device removed, with a new signing key):
+   * a copy that took itself out starts again, says its new key and its person's vouch in its hello, and the others
+   * take it back where it was out only for its old key. Nothing where this copy does not sync.
+   */
+  async comeBack(): Promise<void> {
+    const peers = this.peers;
+    if (!peers) return;
+    this.peers = null;
+    try {
+      await peers.close();
+    } finally {
+      await this.startPeers(this.peerOptions);
+    }
   }
 
   /** The workspace's devices, syncing, for making an invitation from the app; refused unless the operator allows it. */

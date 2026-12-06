@@ -154,6 +154,8 @@ export type PeersInfo =
       removed?: boolean;
       /** Removed, with no way back in (0138): this copy may start afresh, a workspace of its own. */
       mayStartAfresh?: boolean;
+      /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
+      mayComeBack?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */

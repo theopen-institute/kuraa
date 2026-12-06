@@ -17,7 +17,7 @@ import type { SwarmConnection } from 'hyperswarm';
 import { BLOCKED_HERE, Identity } from '../src/peers/identity.js';
 import { decodeLink, linkProofFor } from '../src/peers/invite.js';
 import { KNOWN_RULES, WORKSPACE, admittedGrantMessage, evaluate, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
-import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
+import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink, ROOM_PROTOCOL } from '../src/peers/link.js';
 import { PeerNode } from '../src/peers/node.js';
@@ -554,6 +554,82 @@ describe('a device closed while it starts', () => {
     expect(closed).not.toBeNull();
     expect(inner.lan).toBeNull();
     expect(await portFree(port)).toBe(true);
+  });
+});
+
+describe('a device its own person removed comes back (0433)', () => {
+  /** A device's word that it signs with a new key, and its person's vouch for it: what it shows once signed in again. */
+  function newKey(ws: string, device: Key, person: TestIdentity, name: string) {
+    const signing = crypto.keyPair();
+    const m = vouchMessage(hex(signing), person.id, name);
+    return {
+      signing,
+      records: [
+        ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
+        signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing), name, at: Date.now() + 10 }, device),
+        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing) }, device),
+      ],
+    };
+  }
+  const revocation = (person: TestIdentity, key: Key) => sign(revokeKeyMessage(hex(key)), person.key);
+
+  it('lets back, by a new key its person vouched for, a device out only for its key revoked; not one dropped, nor one whose person is out', async () => {
+    const { id, ws, ada, adaKey } = await workspace();
+    // Ada's phone, Ada's tablet, and Bo's laptop, all in.
+    const phone = deviceOf(ws.id, ada, 'Phone');
+    const tablet = deviceOf(ws.id, ada, 'Tablet');
+    const bo = identity();
+    const laptop = deviceOf(ws.id, bo, 'Laptop');
+    await id.takeRecords([...phone.records, ...tablet.records, ...laptop.records]);
+    await id.makePolicy({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'member' }, adaKey);
+    const inside = new Set((await id.devices()).in.keys());
+    for (const d of [phone, tablet, laptop]) expect(inside.has(hex(d.device))).toBe(true);
+
+    // The phone's key revoked by Ada; the tablet's dropped; Bo's key revoked by him, and Bo taken out.
+    await id.revokeKey(ada.id, hex(ada.key), hex(phone.signing), revocation(ada, phone.signing));
+    await id.dropKey(hex(tablet.signing), [], adaKey);
+    await id.revokeKey(bo.id, hex(bo.key), hex(laptop.signing), revocation(bo, laptop.signing));
+    await id.makePolicy({ t: 'revoke', group: WORKSPACE, who: bo.id, cutoff: [] }, adaKey);
+    const removed = await id.removed();
+    for (const d of [phone, tablet, laptop]) expect(removed).toContain(hex(d.device));
+    expect([...(await id.mayComeBack())]).toEqual([hex(phone.device)]);
+
+    // The tablet and the laptop showing a new key: nothing of it taken, still out (a node turns them away before
+    // their proof, too: node.ts, refuse).
+    for (const [d, who, name] of [[tablet, ada, 'Tablet'], [laptop, bo, 'Laptop']] as const) {
+      const again = newKey(ws.id, d.device, who, name);
+      expect(await id.takeRecords(again.records)).toEqual([]);
+      expect(await id.removed()).toContain(hex(d.device));
+    }
+    // What the phone makes, but its word of who it is, waits as a stranger's does: its secret is not taken.
+    const secret = signRecord({ kind: 'secret', workspace: ws.id, subject: 'cd'.repeat(32) }, phone.device);
+    expect(await id.takeRecords([secret])).toEqual([]);
+
+    // The phone signed in again: its new key, vouched for by Ada, is proven, taken, and it is in again.
+    const again = newKey(ws.id, phone.device, ada, 'Phone');
+    const proven = await id.proven(hex(phone.device), again.records);
+    expect(proven.map((r) => r.kind)).toEqual(expect.arrayContaining(['signs', 'vouch']));
+    await id.takeRecords(proven);
+    expect((await id.devices()).in.has(hex(phone.device))).toBe(true);
+    expect(await id.removed()).not.toContain(hex(phone.device));
+    expect((await id.mayComeBack()).size).toBe(0);
+    // Its old key stays revoked: what it signed after counts for nothing.
+    expect((await id.cutKeys()).has(hex(phone.signing))).toBe(true);
+  });
+
+  it('says on the device itself whether signing in again would bring it back', async () => {
+    const { id, ada, adaKey } = await workspace();
+    expect(await id.mayComeBackHere(ada.id)).toBe(false);
+    await id.revokeKey(ada.id, hex(ada.key), hex(adaKey), revocation(ada, adaKey));
+    expect(await id.removed()).toContain(hex(await id.deviceKey()));
+    expect(await id.mayComeBackHere(ada.id)).toBe(true);
+    expect(await id.mayComeBackHere(identity().id)).toBe(false);
+    // Signed in again: a new key, vouched for, and it is in.
+    const fresh = crypto.keyPair();
+    await id.signsWith(fresh);
+    await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, fresh);
+    expect(await id.removed()).not.toContain(hex(await id.deviceKey()));
+    expect(await id.mayComeBackHere(ada.id)).toBe(false);
   });
 });
 

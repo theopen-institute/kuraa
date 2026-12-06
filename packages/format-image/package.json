@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "format-image",
+    "label": "Images",
     "host": "./src/component.ts",
     "page": "./src/view/component.ts",
     "runtimes": ["node", "bare"],
@@ -21,9 +21,11 @@
     "./view": "./src/view/index.ts",
     "./page-half": "./src/view/component.ts"
   },
+  "devDependencies": {
+    "@kuraa-writer/kernel": "workspace:*"
+  },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@use-gesture/vanilla": "10.3.1",
     "vue": "^3.5.45"
   }

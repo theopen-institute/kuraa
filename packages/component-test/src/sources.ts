@@ -111,7 +111,7 @@ function secondArgument(checker: ts.TypeChecker, node: ts.Node): 'null' | 'maybe
   return nullable(type) || (type.isUnion() && type.types.some(nullable)) ? 'maybe' : 'not';
 }
 
-/** A point named by a tag, among those known (`points`): itself, or the core's (`run.devices` → `kuraa.run.devices`). */
+/** A point named by a tag, among those known (`points`): itself, or the core's (`run.engines` → `kuraa.run.engines`). */
 function pointNamed(name: string, points: { readonly [point: string]: PointVersion }): string | null {
   if (points[name]) return name;
   if (points[`kuraa.${name}`]) return `kuraa.${name}`;
@@ -337,7 +337,7 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
  * is told. Not the page's (`ctx.host`, CoreHost), which a page half reaches by a property, not a name. `kuraa.formats`
  * is the host's too (0426 H6), among the page's below.
  */
-const HOST_SERVICES = new Set(['kuraa.devices', 'kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered']);
+const HOST_SERVICES = new Set(['kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered']);
 
 /**
  * The core's services a page half asks for by name (`ctx.service`), so a manifest naming one its code never asks for is

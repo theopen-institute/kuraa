@@ -6,8 +6,8 @@ import type { Page } from '@playwright/test';
 import { openYourSettings } from './sidebar.js';
 
 type Tier = 'host' | 'workspace' | 'you';
-/** The tier that decides about a kind: the workspace turns features on and syncs; you have devices. */
-const TIER_OF: Record<string, Tier> = { features: 'workspace', syncs: 'workspace', devices: 'you', formats: 'host', engines: 'host', environments: 'host', tools: 'host' };
+/** The tier that decides about a kind: the workspace turns features on and syncs. */
+const TIER_OF: Record<string, Tier> = { features: 'workspace', syncs: 'workspace', formats: 'host', engines: 'host', environments: 'host', tools: 'host' };
 
 export async function openSettings(page: Page): Promise<void> {
   await openYourSettings(page);

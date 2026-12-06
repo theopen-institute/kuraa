@@ -21,7 +21,7 @@ const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
 const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
 // The features (decisions 0082, 0091): the standard list's (what @kuraa-writer/features depends on) and the
 // example, and the features passed only where the host runs under Node (@kuraa-writer/run-components' nodeFeatures,
-// 0427: what runs code, Zotero, Kokoro, the cloud voices) or by tests (references-file, a provider of References from a
+// 0427: what runs code, Zotero, Kokoro, the cloud voices, the reMarkable) or by tests (references-file, a provider of References from a
 // file). Every package that depends on
 // the feature contract is one of these or the core: a new feature not in the list is said here, so the rules below
 // never miss one.
@@ -37,6 +37,7 @@ const FEATURES = [
   'references-file',
   'voice-kokoro',
   'voice-cloud',
+  'device-remarkable',
 ];
 // The editor's contract (0417 §1, 0418 §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are.
 const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'features', 'editor'];
@@ -271,6 +272,12 @@ export default tseslint.config(
     ...(host.length ? [{ files: host, rules: merge(featureCore, noYjs, noPragmatic, sealedTo('host')) }] : []),
     { files: [`packages/${dir}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, ...contract.map(sealedTo)) },
   ]),
+  // format-pandoc's Source view look (0428 §1, FormatPage.source), sealed (0426 step 6): CodeMirror's language, tags and
+  // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them.
+  {
+    files: ['packages/format-pandoc/src/editor/source.ts'],
+    rules: merge(restrict(['node:*'], 'The Source view’s look runs in the browser.'), noYjs, noPragmatic, sealedTo('page')),
+  },
   // The editor of text documents (0423 steps 4 and 5, §7, §8), sealed: its page part is all of it, with a sealed page
   // half's rules, after its blocks above, and CodeMirror its own (its Source view, code blocks, past versions' source)
   // as no other component's (the page shares it, @codemirror/* in feature-kit's table).

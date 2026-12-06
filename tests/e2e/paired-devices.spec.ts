@@ -1,10 +1,11 @@
-// Devices (decision 0181), yours alone: a device paired in its subpanel under
-// Settings › Components › Devices (what pairing reaches said first; the pairing
-// kept on this computer, never shown), and a document sent to it from the Export
+// Devices (decision 0181), yours alone: a device paired in its provider's row under
+// Settings › Components › You (0427 §4: what pairing reaches said first; the pairing
+// the provider's credential, kept on this computer, never shown), and a document sent to it from the Export
 // panel: rendered as a PDF, named by its title and when, saying in the PDF where
 // it came from. A device of the test's own stands in for a reMarkable (writing
 // where it came from and drawing comments in with the reMarkable's own code, the
-// PDF's text read by the host's PDF format: 0242), and a renderer of its own
+// PDF's text read by the host's PDF format: 0242), given by a provider feature of its own (`test-tablet`, as
+// device-remarkable gives a reMarkable), and a renderer of its own
 // makes the PDF, on a host of the test's own.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -12,10 +13,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, RENDERERS, type Device, type DeviceConnection, type DeviceContext, type Renderer, type SentDocument, type SentItem } from '../../packages/run-kit/src/index.js';
+import { RENDERERS, type Renderer } from '../../packages/run-kit/src/index.js';
+import { DEVICE_KINDS, type DeviceConnection, type PdfPage, type SentDocument, type SentItem } from '../../packages/devices/src/contract.js';
 import { contribute, defineHost } from '../../packages/feature-kit/src/host.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { lineText, originOf, remarkableDevice, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
+import { lineText, originOf, remarkableDevice, withComments, withOrigin, type RemarkableContext } from '../../packages/device-remarkable/src/index.js';
 import { TestCloud } from '../../packages/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
@@ -46,11 +48,15 @@ let remarkableCloud: TestCloud;
 let remarkableOpened: DeviceConnection;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-const device: Device = {
-  id: 'tablet',
-  label: 'Tablet',
-  description: 'A tablet of the test’s own.',
-  credential: {
+/** The tablet's pairing, the provider's own credential (0427 §4), by its name. */
+const PAIRING = 'features.test-tablet/pairing';
+
+/** A provider of Devices of the test's own: a person's feature contributing the tablet, with its own pairing. */
+const tabletFeature = defineHost({
+  id: 'test-tablet',
+  credentials: [{
+    name: 'pairing',
+    seat: true,
     label: 'One-time code',
     placeholder: 'abcdefgh',
     help: 'Any code the test knows.',
@@ -59,8 +65,21 @@ const device: Device = {
       if (secret !== CODE) throw new Error('Tablet did not accept this code.');
       return { credential: TOKEN, account: { name: 'ana@example.org' } };
     },
-  },
-  open(_credential: string, ctx: DeviceContext) {
+  }],
+  person: (ctx) => ({
+    contributes: [contribute(DEVICE_KINDS, {
+      id: 'tablet',
+      label: 'Tablet',
+      description: 'A tablet of the test’s own.',
+      account: async () => (await ctx.credential('pairing'))?.account ?? null,
+      open: async () => ((await ctx.credential('pairing')) ? openTablet({ pdfText: async (pdf) => ctx.shownType('sent.pdf')!.layout!(pdf) as Promise<PdfPage[]> }) : null),
+      onAccount: (fn) => ctx.onCredentialsChange(fn),
+    })],
+  }),
+});
+const tabletManifest = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '5.0', 'devices.kinds': '1.0' } };
+
+function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): DeviceConnection {
     return {
       // On the first page of what was sent: two passages of paper.md as rendered (curly quotes, no Markdown).
       marks: {
@@ -167,8 +186,7 @@ const device: Device = {
       },
       close() {},
     };
-  },
-};
+}
 
 /** A one-page PDF, written out by hand (its cross-reference table counted). */
 function onePagePdf(): Buffer {
@@ -215,7 +233,7 @@ test.beforeAll(async () => {
   // The reMarkable component, against a cloud of the tests' own holding the owner's recorded documents.
   remarkableCloud = new TestCloud();
   const real = remarkableDevice(remarkableCloud.options());
-  const ctx: DeviceContext = { cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-remarkable-')), log: () => {}, pdfText: async () => [] };
+  const ctx: RemarkableContext = { cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-remarkable-')), log: () => {}, pdfText: async () => [] };
   remarkableOpened = real.open((await real.credential.check({ secret: CODE }, ctx)).credential, ctx);
   remarkableCloud.seed(fileURLToPath(new URL('notebook', FIXTURES)), '');
   remarkableCloud.seed(fileURLToPath(new URL('field-note', FIXTURES)), '');
@@ -226,17 +244,17 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    // The renderer a feature's (0427 §6), the device still a run component's (§7, until the Devices merge).
-    features: [...standardFeatures, defineHost({ id: 'test-renderer', contributes: [contribute(RENDERERS, renderer)] })],
-    manifests: [...standardManifests, { id: 'test-renderer', scope: 'device', onByDefault: true, host: './host.js', brings: { features: ['test-renderer'] }, requires: { 'kuraa.host': '5.0', 'kuraa.run.renderers': '1.0' } }],
-    run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [device] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-devices-data-')) },
+    // The renderer a feature's (0427 §6), the tablet a provider's of Devices (§4).
+    features: [...standardFeatures, defineHost({ id: 'test-renderer', contributes: [contribute(RENDERERS, renderer)] }), tabletFeature],
+    manifests: [...standardManifests, { id: 'test-renderer', scope: 'device', onByDefault: true, host: './host.js', brings: { features: ['test-renderer'] }, requires: { 'kuraa.host': '5.0', 'kuraa.run.renderers': '1.0' } }, tabletManifest],
+    run: { engines: [], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-devices-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });
 });
 
 test.afterAll(async () => {
-  await fetch(`${host.url}/api/credentials?name=devices%2Ftablet`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(PAIRING)}`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
   remarkableOpened?.close();
 });
@@ -254,11 +272,11 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(panel.getByTestId('save-pdf')).toBeVisible();
   await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
 
-  // Settings › Components › Devices: a row of its own, its pairing in a subpanel, what pairing reaches said first.
-  await openComponents(page, 'devices');
-  await expect(page.getByTestId('component-devices:tablet')).toContainText('Not added yet.');
-  await page.getByTestId('devices-settings:tablet').click();
-  const sub = page.getByTestId('subpanel-devices:tablet');
+  // Settings › Components › You: its pairing in its provider's row, in a subpanel, what pairing reaches said first.
+  await openComponents(page, 'features', 'you');
+  await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Not added yet.');
+  await page.getByTestId(`open-feature-key-${PAIRING}`).click();
+  const sub = page.getByTestId(`subpanel-feature-key:${PAIRING}`);
   await expect(sub.getByTestId('credential-reach')).toContainText('read and change everything on your tablet');
   await sub.getByTestId('credential-secret').fill('zzzzzzzz');
   await sub.getByTestId('credential-keep').click();
@@ -269,7 +287,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(sub).toContainText('Kept on this computer alone');
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId('component-devices:tablet')).toContainText('Added: ana@example.org.');
+  await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Added: ana@example.org.');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
@@ -444,8 +462,8 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   await library.getByTestId('devices-entry:Thursday').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
   await expect(nb.locator('h2')).toHaveText('At the bridge');
-  await expect(nb.locator('.style-numbered')).toHaveAttribute('data-number', '1');
-  await expect(nb.locator('img.device-notebook-drawing')).toHaveAttribute('alt', 'Handwriting');
+  await expect(nb.locator('.devices-style-numbered')).toHaveAttribute('data-number', '1');
+  await expect(nb.locator('img.devices-notebook-drawing')).toHaveAttribute('alt', 'Handwriting');
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
   // Brought in from there, though it is in a folder of the person's own (0233): a copy at the top level.
   await nb.getByTestId('device-bring-in').click();
@@ -542,12 +560,12 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   await expect(drawn.locator('[data-paragraph]')).toHaveText(['One item', 'Item', 'Another', 'Third']);
   await expect(drawn.locator('[data-paragraph="1"]')).toHaveAttribute('data-number', '1');
   await expect(drawn.locator('svg path')).toHaveCount(23);
-  await expect(drawn.locator('svg g.page-ink-group')).toHaveCount(2);
-  for (const g of await drawn.locator('svg g.page-ink-group').all()) await expect(g).toBeVisible();
+  await expect(drawn.locator('svg g.devices-page-ink-group')).toHaveCount(2);
+  for (const g of await drawn.locator('svg g.devices-page-ink-group').all()) await expect(g).toBeVisible();
   const third = (await drawn.locator('[data-paragraph="3"]').boundingBox())!;
-  for (const g of await drawn.locator('svg g.page-ink-group').all()) expect((await g.boundingBox())!.y).toBeGreaterThan(third.y + third.height / 2);
+  for (const g of await drawn.locator('svg g.devices-page-ink-group').all()) expect((await g.boundingBox())!.y).toBeGreaterThan(third.y + third.height / 2);
   // Nothing of the old view: no drawings as images.
-  await expect(nb.locator('img.device-notebook-drawing')).toHaveCount(0);
+  await expect(nb.locator('img.devices-notebook-drawing')).toHaveCount(0);
 
   // Their field note, a PDF: on its first page their five highlights over their words and their fourteen strokes; the
   // page they added on the tablet said not to be shown; its second page, unmarked, has nothing over it.
@@ -555,17 +573,17 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   const doc = page.getByTestId('device-document');
   await expect(doc.getByTestId('device-added-pages')).toHaveText('A page added on your Tablet, not shown here yet.');
   const first = doc.getByTestId('pdf-page:1');
-  await expect(first.locator('.pdf-overlay rect.page-ink-highlight')).toHaveCount(5);
-  await expect(first.locator('.pdf-overlay path')).toHaveCount(14);
+  await expect(first.locator('.format-pdf-overlay rect.devices-page-ink-highlight')).toHaveCount(5);
+  await expect(first.locator('.format-pdf-overlay path')).toHaveCount(14);
   // A highlight where its words are: the line of the text holding them runs through it.
-  const mark = (await first.locator('.pdf-overlay rect.page-ink-highlight').filter({ hasText: 'I never trusted the council' }).boundingBox())!;
+  const mark = (await first.locator('.format-pdf-overlay rect.devices-page-ink-highlight').filter({ hasText: 'I never trusted the council' }).boundingBox())!;
   const words = (await first.locator('.textLayer span:not(.markedContent)').filter({ hasText: 'I never trusted the c' }).first().boundingBox())!;
   expect(mark.y + mark.height / 2).toBeGreaterThan(words.y);
   expect(mark.y + mark.height / 2).toBeLessThan(words.y + words.height);
   expect(mark.x).toBeGreaterThan(words.x);
   await doc.getByTestId('pdf-page:2').scrollIntoViewIfNeeded();
   await expect(doc.getByTestId('pdf-page:2').locator('canvas')).toBeVisible();
-  await expect(doc.getByTestId('pdf-page:2').locator('.pdf-overlay *')).toHaveCount(0);
+  await expect(doc.getByTestId('pdf-page:2').locator('.format-pdf-overlay *')).toHaveCount(0);
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
 });
 
@@ -585,10 +603,10 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(nb.getByTestId('ink-off')).toContainText('switch on Change it from Kuraa');
   await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
 
-  // Switched on in Settings › Components › Devices, under the pairing: the notebook open is read again, with the pen.
-  await openComponents(page, 'devices');
-  await page.getByTestId('devices-settings:tablet').click();
-  const sub = page.getByTestId('subpanel-devices:tablet');
+  // Switched on in Settings › Components › You, in Devices' own panel: the notebook open is read again, with the pen.
+  await openComponents(page, 'features', 'you');
+  await page.getByTestId('open-feature-you-devices').click();
+  const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
   await expect(sub.getByTestId('devices-writes-about')).toContainText('only what you change there is changed');
   await sub.getByTestId('devices-writes').check();
@@ -601,12 +619,12 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   // Scrolled, the pages pass under the header and the pen's bar, which stay put, one against the other.
   await nb.evaluate((el) => { el.scrollTop = 200; });
   const onTop = await nb.evaluate((el) => {
-    const head = el.querySelector('.device-notebook-head')!.getBoundingClientRect();
+    const head = el.querySelector('.devices-notebook-head')!.getBoundingClientRect();
     const ink = el.querySelector('[data-testid="ink-bar"]')!.getBoundingClientRect();
-    const at = (r: DOMRect) => document.elementFromPoint(r.left + r.width / 2, r.bottom - 2)?.closest('.device-notebook-head, [data-testid="ink-bar"]') ?? null;
+    const at = (r: DOMRect) => document.elementFromPoint(r.left + r.width / 2, r.bottom - 2)?.closest('.devices-notebook-head, [data-testid="ink-bar"]') ?? null;
     return { head: at(head)?.className, ink: at(ink)?.getAttribute('data-testid'), gap: Math.round(ink.top - head.bottom), top: Math.round(head.top - el.getBoundingClientRect().top) };
   });
-  expect(onTop).toEqual({ head: 'device-notebook-head', ink: 'ink-bar', gap: 0, top: 0 });
+  expect(onTop).toEqual({ head: 'devices-notebook-head', ink: 'ink-bar', gap: 0, top: 0 });
   await nb.evaluate((el) => { el.scrollTop = 0; });
 
   // A stroke drawn with the pen, under the text: shown at once, and written to the tablet as Kuraa's.
@@ -651,23 +669,23 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   const pdfBar = doc.getByTestId('ink-bar');
   await expect(pdfBar).toBeVisible();
   const first = doc.getByTestId('pdf-page:1');
-  await expect(first.locator('.pdf-overlay path')).toHaveCount(14);
+  await expect(first.locator('.format-pdf-overlay path')).toHaveCount(14);
   await pdfBar.getByTestId('ink-pen').click();
   const pbox = (await first.boundingBox())!;
   await page.mouse.move(pbox.x + pbox.width * 0.2, pbox.y + pbox.height * 0.3);
   await page.mouse.down();
   await page.mouse.move(pbox.x + pbox.width * 0.5, pbox.y + pbox.height * 0.3, { steps: 12 });
   await page.mouse.up();
-  await expect(first.locator('.pdf-overlay path')).toHaveCount(15);
+  await expect(first.locator('.format-pdf-overlay path')).toHaveCount(15);
   await expect.poll(async () => (await real('drawn-pdf')).pages.find((x) => x.pdfPage === 0)!.strokes.length).toBe(15);
   // Reading again (no tool in hand): the text is selected over the marks, as before.
   await pdfBar.getByTestId('ink-look').click();
-  await expect(first.locator('.pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/page-ink-editing/);
+  await expect(first.locator('.format-pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/devices-page-ink-editing/);
 
   // Switched off: no pen again.
-  await openComponents(page, 'devices');
-  await page.getByTestId('devices-settings:tablet').click();
-  await page.getByTestId('subpanel-devices:tablet').getByTestId('devices-writes').uncheck();
+  await openComponents(page, 'features', 'you');
+  await page.getByTestId('open-feature-you-devices').click();
+  await page.getByTestId('feature-you-devices').getByTestId('devices-writes').uncheck();
   await page.keyboard.press('Escape');
   await expect(doc.getByTestId('ink-bar')).toHaveCount(0);
   await expect(doc.getByTestId('ink-off')).toBeVisible();
@@ -689,7 +707,7 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
     const doc = page.getByTestId('device-document');
     const bar = doc.getByTestId('ink-bar');
     const first = doc.getByTestId('pdf-page:1');
-    const marks = first.locator('.pdf-overlay rect.page-ink-highlight');
+    const marks = first.locator('.format-pdf-overlay rect.devices-page-ink-highlight');
     await expect(marks).toHaveCount(5);
     const real = async () => (await remarkableOpened.pages!.read(DRAWN.get('drawn-pdf')!)).pages.find((x) => x.pdfPage === 0)!.highlights;
 
@@ -796,10 +814,10 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(tablet.getByTestId('devices-new-folder')).toHaveCount(0);
     await expect(library.getByTestId('devices-trash')).toHaveCount(0);
 
-    // Switched on in Settings › Components › Devices, said there; the view takes it at once.
-    await openComponents(page, 'devices');
-    await page.getByTestId('devices-settings:tablet').click();
-    const sub = page.getByTestId('subpanel-devices:tablet');
+    // Switched on in Settings › Components › You, in Devices' panel, said there; the view takes it at once.
+    await openComponents(page, 'features', 'you');
+    await page.getByTestId('open-feature-you-devices').click();
+    const sub = page.getByTestId('feature-you-devices');
     await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders on it, and move things to its trash');
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
@@ -868,13 +886,13 @@ test('typing on a notebook’s page from the Devices view (0392): its typed text
     await bar.getByTestId('ink-text').click();
     const text = nb.getByTestId('device-page-text');
     await expect(text).toBeVisible();
-    await expect(nb.locator('g.page-ink-typed')).toHaveCount(0);
-    await expect(text.locator('.page-text-p')).toHaveCount(before.length);
+    await expect(nb.locator('g.devices-page-ink-typed')).toHaveCount(0);
+    await expect(text.locator('.devices-page-text-p')).toHaveCount(before.length);
     await expect(bar.getByTestId('ink-paragraph')).toBeDisabled();
     await expect(bar.getByTestId('ink-undo')).toHaveCount(0);
 
     // Typed at the end of its last paragraph, and a paragraph after it made a heading: written to the tablet.
-    await text.locator('.page-text-p').last().click();
+    await text.locator('.devices-page-text-p').last().click();
     await page.keyboard.press(KEYS.lineEnd);
     await expect(bar.getByTestId('ink-paragraph')).toHaveValue(before.at(-1)![0]!);
     await page.keyboard.type(' typed here');
@@ -894,7 +912,7 @@ test('typing on a notebook’s page from the Devices view (0392): its typed text
     const t = await first();
     await remarkableOpened.pages!.edit!(real, [{ kind: 'text', page: t.id, inserts: [{ after: null, text: 'Tablet: ' }], deletes: [], styles: [] }]);
     for (const fn of [...HEARING]) fn();
-    await expect(text.locator('.page-text-p').first()).toHaveText(`Tablet: ${before[0]![1]}`, { timeout: 30_000 });
+    await expect(text.locator('.devices-page-text-p').first()).toHaveText(`Tablet: ${before[0]![1]}`, { timeout: 30_000 });
     await page.keyboard.type(', and more');
     const both = [[before[0]![0], `Tablet: ${before[0]![1]}`], ...typed.slice(1, -1), ['heading', 'A heading from Kuraa, and more']];
     await expect.poll(paragraphs, { timeout: 30_000 }).toEqual(both);
@@ -902,7 +920,7 @@ test('typing on a notebook’s page from the Devices view (0392): its typed text
     // The tool put down: the text drawn again, as the tablet has it.
     await bar.getByTestId('ink-look').click();
     await expect(text).toHaveCount(0);
-    await expect(nb.locator('g.page-ink-typed text').filter({ hasText: 'A heading from Kuraa, and more' })).toHaveCount(1);
+    await expect(nb.locator('g.devices-page-ink-typed text').filter({ hasText: 'A heading from Kuraa, and more' })).toHaveCount(1);
   } finally {
     await writes(false);
   }

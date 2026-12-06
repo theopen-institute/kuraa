@@ -12,7 +12,6 @@
     "@kuraa-writer/env-podman": "workspace:*",
     "@kuraa-writer/references-zotero": "workspace:*",
     "@kuraa-writer/render-pandoc": "workspace:*",
-    "@kuraa-writer/run-kit": "workspace:*",
     "@kuraa-writer/tool-tinytex": "workspace:*",
     "@kuraa-writer/voice-cloud": "workspace:*",
     "@kuraa-writer/voice-kokoro": "workspace:*"

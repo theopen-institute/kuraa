@@ -135,7 +135,7 @@ test('tasks: a box to tick by a click, "- [ ] " and "[x] " typed, a new one afte
   await openApp(page);
   await openFile(page, path);
   const saved = () => readFileSync(join(E2E.dir, path), 'utf8');
-  const boxes = page.getByTestId('editor').locator('li.task > input.task-box');
+  const boxes = page.getByTestId('editor').locator('li.format-pandoc-task > input.format-pandoc-task-box');
   await expect(boxes).toHaveCount(2);
   await expect(boxes.nth(0)).not.toBeChecked();
   await expect(boxes.nth(1)).toBeChecked();

@@ -10,8 +10,8 @@
 // one with a `host` or `client` has the host's rights.
 //
 // Its `host` module's default export is a feature's host half (defineHost), a format (defineFormat), or a list of
-// them: each what its manifest's `brings` says, and together all it says, or it is not loaded (and, until 0427's Devices
-// merge, a run component bringing devices, defineRunComponent). What runs code is a feature's (0427 §6): the engines,
+// them: each what its manifest's `brings` says, and together all it says, or it is not loaded. What runs code is a
+// feature's (0427 §6), and a kind of device a provider's of Devices (0427 §4): the engines,
 // environments, tools and renderers it contributes are its publisher's ids, one each among those loaded. A component from elsewhere (a package not published as @kuraa-writer/…) has ids with its
 // publisher's word (acme.cloud, acme.backup), the manifest's: Kuraa's own ids, with no dot, are not for it to take.
 // Its `page` half is the page's to load (0196, step 7: served at /components/<id>/<version>/, the page told by
@@ -26,7 +26,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { publisherOf, type HostFeature } from '@kuraa-writer/feature-kit/host';
 import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa-writer/feature-kit/theme';
 import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/feature-kit/language';
-import { CODE_POINTS, type RunComponent } from '@kuraa-writer/run-kit';
+import { CODE_POINTS } from '@kuraa-writer/run-kit';
 import { isFormat, type Format } from '@kuraa-writer/format-kit';
 import { isFormatService, type FormatService } from '@kuraa-writer/format-kit/host';
 import { standardTypes } from '@kuraa-writer/formats';
@@ -62,7 +62,7 @@ export interface ComponentInfo {
   /** Its folder. */
   path: string;
   /** What it brings, by kind, as its manifest says (loaded or not). */
-  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'device' | 'block' | 'client')[];
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'block' | 'client')[];
   /** Its manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own. */
   requires: { [point: string]: string };
   uses: { [point: string]: string };
@@ -79,8 +79,6 @@ export interface ComponentInfo {
 
 /** What components bring the host: features' host halves, formats and data, in the order they were named. */
 export interface LoadedComponents {
-  /** The devices' run components (0427 §7), until 0427's Devices merge. */
-  run: (RunComponent | string)[];
   features: HostFeature[];
   /** Themes, each by its component's id. */
   themes: HostTheme[];
@@ -131,13 +129,7 @@ export interface ComponentClient {
 /** Where the page asks for a component's client module. */
 export const clientUrl = (c: ComponentClient) => `/components/${encodeURIComponent(c.id)}/${encodeURIComponent(c.version)}/${c.module.split('/').map(encodeURIComponent).join('/')}`;
 
-/** What a run component may still bring: devices, the bridge until 0427's Devices merge. */
-const RUN_KINDS = ['devices'] as const;
-
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/** A run component (defineRunComponent: a name, and its devices) or a feature's host half (defineHost: an id). */
-const isRun = (v: Record<string, unknown>) => typeof v.name === 'string' && !('id' in v);
 
 /** The folder of a package named by its name, found as Node finds it from where the host is run; null if none. */
 function packageDir(name: string): string | null {
@@ -200,21 +192,18 @@ function codeOf(item: Record<string, unknown>): [what: string, id: string][] {
   });
 }
 
-/** Every id a component brings: its features' (and what they give to run code), its formats', and its devices. */
+/** Every id a component brings: its features' (and what they give to run code), and its formats'. */
 function idsOf(item: Record<string, unknown>): string[] {
   if (isFormat(item)) return [item.type.id];
-  if (!isRun(item)) {
-    if (typeof item.id !== 'string') return [];
-    // The formats its renderers describe (0196, step 9) are its publisher's too.
-    const renderers = listOf(item.contributes).filter((c) => isObject(c) && isObject(c.point) && c.point.id === 'kuraa.run.renderers').map((c) => (c as { contribution?: unknown }).contribution);
-    const described = renderers.flatMap((x) => (isObject(x) && Array.isArray(x.describes) ? (x.describes as unknown[]) : []));
-    return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : ''))];
-  }
-  return RUN_KINDS.flatMap((k) => listOf(item[k]).map((x) => (isObject(x) && typeof x.id === 'string' ? x.id : '')));
+  if (typeof item.id !== 'string') return [];
+  // The formats its renderers describe (0196, step 9) are its publisher's too.
+  const renderers = listOf(item.contributes).filter((c) => isObject(c) && isObject(c.point) && c.point.id === 'kuraa.run.renderers').map((c) => (c as { contribution?: unknown }).contribution);
+  const described = renderers.flatMap((x) => (isObject(x) && Array.isArray(x.describes) ? (x.describes as unknown[]) : []));
+  return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : ''))];
 }
 
 /**
- * Every id loaded, by what it names (a component, a feature, a format, what features give to run code, a device, a theme, a
+ * Every id loaded, by what it names (a component, a feature, a format, what features give to run code, a theme, a
  * style, a client half), and what brought it: one registry, each package checked against it as it is loaded, so that
  * two of one id never reach a workspace's host, which refuses the clash as it is made, and so every workspace with it.
  */
@@ -223,11 +212,6 @@ export type LoadedIds = Map<string, Map<string, string>>;
 /** The ids a component brings (one item its host module gives, or one given as a module), each with what it names. */
 function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
   if (isFormat(item)) return [['format', item.type.id]];
-  if (isRun(item)) {
-    const out: [string, string][] = [];
-    for (const x of listOf(item.devices)) if (isObject(x) && typeof x.id === 'string') out.push(['device', x.id]);
-    return out;
-  }
   if (typeof item.id !== 'string') return [];
   // A feature's file types are registered with the formats', in one registry, whether it is on or off (features.ts);
   // what it gives to run code (0427 §6), each id one among those loaded.
@@ -235,7 +219,7 @@ function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
 }
 
 /** A claim's kind (claimsOf) as a manifest's `brings` names it; what a feature gives to run code is the feature's, named by none. */
-const BRINGS_OF: { [claim: string]: BringsKind | undefined } = { feature: 'features', format: 'formats', device: 'devices' };
+const BRINGS_OF: { [claim: string]: BringsKind | undefined } = { feature: 'features', format: 'formats' };
 
 function claim(ids: LoadedIds, kind: string, id: string, by: string): void {
   let of = ids.get(kind);
@@ -245,7 +229,7 @@ function claim(ids: LoadedIds, kind: string, id: string, by: string): void {
 
 /**
  * The ids a host's options have loaded already: their features (and those features' file types, and what they give to
- * run code), their formats (the host's own where they name none), the devices' run components, the components named,
+ * run code), their formats (the host's own where they name none), the components named,
  * and the themes, styles and client halves.
  */
 export function loadedIds(o: ComponentOptions): LoadedIds {
@@ -253,7 +237,6 @@ export function loadedIds(o: ComponentOptions): LoadedIds {
   const here = 'this host';
   for (const t of o.types ?? standardTypes) claim(ids, 'format', t.id, here);
   for (const f of o.features ?? []) for (const [kind, id] of claimsOf(f as unknown as Record<string, unknown>)) claim(ids, kind, id, here);
-  for (const r of o.run?.components ?? []) if (isObject(r)) for (const [kind, id] of claimsOf(r)) claim(ids, kind, id, here);
   // Each component in use: one taken out of the Components folder still is (a module once loaded stays), until the app starts again.
   for (const c of o.components ?? []) if (c.id && !c.problem) claim(ids, 'component', c.id, `the component ${c.label}`);
   for (const [kind, list] of [['theme', o.themes], ['style', o.styles], ['client', o.clients]] as const) for (const x of list ?? []) claim(ids, kind, x.id, here);
@@ -378,7 +361,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
   const said = manifestSchema.safeParse(m);
   const v: Partial<Manifest> = said.success ? said.data : {};
   const brings = new Set<ComponentInfo['brings'][number]>();
-  for (const [kind] of broughtBy(v)) brings.add(kind === 'features' ? 'feature' : kind === 'formats' ? 'format' : kind === 'blocks' ? 'block' : 'device');
+  for (const [kind] of broughtBy(v)) brings.add(kind === 'features' ? 'feature' : kind === 'formats' ? 'format' : 'block');
   if (v.page) brings.add('client');
   if (v.theme) brings.add('theme');
   if (v.style) brings.add('style');
@@ -403,7 +386,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
   };
 }
 
-const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], formatServices: [], components: [], manifests: [] });
+const empty = (): LoadedComponents => ({ features: [], themes: [], styles: [], languages: [], clients: [], formats: [], formatServices: [], components: [], manifests: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
 async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
@@ -463,7 +446,7 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
         if (BRINGS_OF[kind]) given.add(`${BRINGS_OF[kind]} ${id}`);
       }
       // A feature's host part as its scope allows (0417 §10): a device's none, a person's its part for them alone.
-      const scoped = !isRun(item) && !isFormat(item) && typeof item.id === 'string' ? scopeProblem(item as Partial<HostFeature>, m.scope ?? 'workspace') : null;
+      const scoped = !isFormat(item) && typeof item.id === 'string' ? scopeProblem(item as Partial<HostFeature>, m.scope ?? 'workspace') : null;
       if (scoped) throw new Error(`The component ${entry}: the feature "${String(item.id)}"${scoped}`);
       take(item, `The component ${entry}`, into);
     }
@@ -475,10 +458,6 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
 
 /** What a component gives, where it goes; throws, saying so, for what is not a component. */
 function take(item: unknown, from: string, out: LoadedComponents): void {
-  if (isObject(item) && isRun(item)) {
-    out.run.push(item as unknown as RunComponent);
-    return;
-  }
   if (isFormat(item)) {
     out.formats.push(checkedFormat(item, from));
     // Its service in the host (0428 §6), a shown type's.
@@ -502,7 +481,7 @@ function take(item: unknown, from: string, out: LoadedComponents): void {
  * Components folder, 0196 step 8), it is listed with why, and the rest go on. One bringing an id that is loaded already
  * (`loaded`, the host's: loadedIds), or that one named before it brings, is such a package: the later of the two.
  */
-export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from']; fresh?: number; loaded?: LoadedIds } = {}): Promise<LoadedComponents> {
+export async function loadComponents(entries: readonly (HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from']; fresh?: number; loaded?: LoadedIds } = {}): Promise<LoadedComponents> {
   const out = empty();
   const ids: LoadedIds = new Map([...(o.loaded ?? new Map<string, Map<string, string>>())].map(([k, v]) => [k, new Map(v)]));
   for (const entry of entries) {
@@ -532,7 +511,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       continue;
     }
     for (const [kind, of] of mine) for (const [id, by] of of) claim(ids, kind, id, by);
-    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats', 'formatServices', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
+    for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'formatServices', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
     out.components.push(info);
   }
   return out;
@@ -580,11 +559,12 @@ export interface ComponentOptions {
   formatServices?: [type: string, service: FormatService][];
   /** Each package named, as Settings shows it (0196, step 8). */
   components?: ComponentInfo[];
-  run?: { components?: (RunComponent | string)[] };
+  /** Components named by path or package name (--component), loaded with their manifests (withComponents). */
+  run?: { components?: string[] };
 }
 
-/** Options with what was loaded added: features, themes, client halves, formats after the host's own types, and the devices' run components. */
-export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedComponents, run: (RunComponent | string)[]): T {
+/** Options with what was loaded added: features, themes, client halves, and formats after the host's own types. */
+export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedComponents): T {
   return {
     ...o,
     features: [...(o.features ?? []), ...loaded.features],
@@ -596,7 +576,6 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
     ...(loaded.formats.length ? { types: [...(o.types ?? standardTypes), ...loaded.formats] } : {}),
     ...(loaded.formatServices.length ? { formatServices: [...(o.formatServices ?? standardFormatServices), ...loaded.formatServices] } : {}),
     components: [...(o.components ?? []), ...loaded.components],
-    run: { ...o.run, components: run },
   };
 }
 
@@ -608,15 +587,17 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
  */
 export async function withComponents<T extends ComponentOptions>(o: T, from: { folder?: string; without?: boolean } = {}): Promise<T> {
   const given = o.run?.components ?? [];
-  if (from.without) return { ...o, run: { ...o.run, components: given.filter((c) => typeof c !== 'string') } };
+  // Loaded once: the names are taken out of the options as what they bring is put in.
+  const done = { ...o, run: { ...o.run, components: [] } };
+  if (from.without) return done;
   const inFolder = from.folder ? await componentsIn(from.folder) : [];
-  if (!given.some((c) => typeof c === 'string') && !inFolder.length) return o;
+  if (!given.length && !inFolder.length) return o;
   // The folder's checked against the host's and those named (0196): one of an id they have is listed, with why.
   const named = await loadComponents(given, { loaded: loadedIds(o) });
-  const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named, named.run)) });
+  const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named)) });
   const both = empty();
   for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'formatServices', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
-  return withLoaded(o, both, [...named.run, ...folder.run]);
+  return withLoaded(done, both);
 }
 
 const TYPES: { [ext: string]: string } = {

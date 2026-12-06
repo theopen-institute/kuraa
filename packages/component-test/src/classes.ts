@@ -41,7 +41,8 @@ const ownBy = (prefixes: readonly string[]) => (name: string) => prefixes.some((
 /**
  * What is wrong with a component's `styles`, each in words: a selector that names none of its own classes (classes in a
  * pseudo-class's argument, as `:not(.x)` or `:has(.x)`, do not count: they do not keep the rule to its own elements).
- * Keyframes' steps are not selectors.
+ * Keyframes' steps are not selectors. A rule nested in another (CSS nesting) is read as under it, as the page reads it:
+ * its selector is relative to its parent's, which is read itself.
  */
 export function stylesProblems(css: string, prefixes: readonly string[]): string[] {
   const own = ownBy(prefixes);
@@ -53,7 +54,7 @@ export function stylesProblems(css: string, prefixes: readonly string[]): string
     return [`its styles are not CSS that can be read: ${(e as Error).message}`];
   }
   root.walkRules((rule) => {
-    for (let at = rule.parent as postcss.Node | undefined; at; at = at.parent as postcss.Node | undefined) if (at.type === 'atrule' && /keyframes$/i.test((at as postcss.AtRule).name)) return;
+    for (let at = rule.parent as postcss.Node | undefined; at; at = at.parent as postcss.Node | undefined) if ((at.type === 'atrule' && /keyframes$/i.test((at as postcss.AtRule).name)) || at.type === 'rule') return;
     let parsed: selectorParser.Root;
     try {
       parsed = selectorParser().astSync(rule.selector);
@@ -197,7 +198,9 @@ const pageImports = (text: string, file: string) => {
 /**
  * A built page half's module, run in Node: what the page shares given as this check's own feature-kit (the fakes'), or
  * as whatever Node finds by that name, and a stand-in for what it cannot load. Not the page: what it draws is not drawn,
- * only its module's top level and its part's function run.
+ * only its module's top level and its part's function run. Where Node has no `document`, its modules find a stand-in
+ * that answers anything and does nothing, as a library it carries may ask the page's as it loads (format-pandoc's
+ * Markdown parser makes an element to read named characters with).
  */
 async function loadPageModule(file: string): Promise<{ default?: unknown }> {
   const files: string[] = [];
@@ -238,9 +241,9 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
       fileName: f,
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
-    const run = runInThisContext(`(function (require, module, exports, __kuraa_import_meta) {${code}\n})`, { filename: f }) as (...a: unknown[]) => void;
+    const run = runInThisContext(`(function (require, module, exports, __kuraa_import_meta, document) {${code}\n})`, { filename: f }) as (...a: unknown[]) => void;
     const require = (spec: string) => (spec.startsWith('.') || spec.startsWith('/') ? load(resolve(dirname(f), spec)) : (modules.get(spec) ?? STUB_MODULE));
-    run(require, module, module.exports, { url: pathToFileURL(f).href });
+    run(require, module, module.exports, { url: pathToFileURL(f).href }, (globalThis as { document?: unknown }).document ?? STUB);
     return module.exports;
   };
   return load(file) as { default?: unknown };

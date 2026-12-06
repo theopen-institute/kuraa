@@ -10,7 +10,7 @@
 import type { EditorContext, FormatEditor, HelpItem, NodeLook } from '@kuraa-writer/format-kit/prosemirror';
 import { smartPunctuation } from './smartPunctuation.js';
 import type { Attrs, Mark, MarkType, NodeType, Schema } from 'prosemirror-model';
-import { TextSelection, type Command, type EditorState, type Plugin } from 'prosemirror-state';
+import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import { chainCommands, createParagraphNear, exitCode, lift, liftEmptyBlock, newlineInCode, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules';
@@ -337,10 +337,16 @@ export const pandocViews: Record<string, NodeLook> = {
   code_block: { kind: 'code', languageAttr: 'info' },
   raw_block: { kind: 'code', language: 'markdown', header: { attr: '', prefix: 'raw' } },
   math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' } },
-  raw_inline: { kind: 'atom', attr: 'text', className: 'raw-inline' },
-  citation: { kind: 'atom', attr: 'text', className: 'citation' },
-  math_inline: { kind: 'atom', attr: 'tex', className: 'math-inline', prefix: '$', suffix: '$' },
+  raw_inline: { kind: 'atom', attr: 'text', className: 'format-pandoc-raw-inline' },
+  citation: { kind: 'atom', attr: 'text', className: 'format-pandoc-citation' },
+  math_inline: { kind: 'atom', attr: 'tex', className: 'format-pandoc-math-inline', prefix: '$', suffix: '$' },
 };
+
+/**
+ * The format's class on the editor's view of a Pandoc document (0426 H5): what its look (styles.css) puts under it, where
+ * a rule is the document's as a whole (cells selected together, a task's item, a note's block, an image alone on its line).
+ */
+const pandocDoc = () => new Plugin({ props: { attributes: { class: 'format-pandoc-doc' } } });
 
 /** A Pandoc markdown editor, optionally extended (R Markdown adds its chunks). */
 export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEditor {
@@ -349,9 +355,10 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);
-      if (ctx.readOnly) return [...notes.plugins, taskPlugin(true), imagePlacement()];
+      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), imagePlacement()];
       const keys = pandocKeys(schema, ctx, ext, notes);
       return [
+        pandocDoc(),
         ...citationPlugins(ctx),
         inputRules({ rules: [...(ext.rules?.(schema) ?? []), ...notes.rules, ...imageRules(schema), ...citationRules(schema), ...markdownRules(schema, ext)] }),
         keymap(keys),

@@ -1,7 +1,8 @@
 /* The editor's look (0423 step 5): its own, returned as its page part's `styles` (client.ts), each rule under one of its
    classes (`editor-…`), with the theme's variables and feature-ui's common classes. What it styles of what others draw
-   in its text (ProseMirror's and y-prosemirror's classes, CodeMirror's, a format's nodes: a task's box, a note, a line
-   of a source file, an image alone on its line) is under its own classes too. The frame it is drawn in (the pane, its
+   in its text (ProseMirror's and y-prosemirror's classes, CodeMirror's, a line of a source file) is under its own
+   classes too; a Pandoc document's own nodes (a task's box, a note, an image alone on its line) are format-pandoc's look
+   (0426 H5). The frame it is drawn in (the pane, its
    top band where the formatting bar is put, its foot) is the core's, which says what the editor keeps clear of by a
    variable (`--format-bar-start`). */
 
@@ -186,7 +187,8 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 :root[data-doc-marks="shown"] .editor-prose blockquote > p::before { content: var(--mark-quote); }
 /* The quotation's > in place of its rule, as in its Markdown. */
 :root[data-doc-marks="shown"] .editor-prose blockquote { border-left-color: transparent; }
-:root[data-doc-marks="shown"] .editor-prose ul > li:not(.task)::marker { content: var(--mark-bullet); color: var(--muted); }
+/* A task's item has its box for a mark (format-pandoc's look). */
+:root[data-doc-marks="shown"] .editor-prose ul > li::marker { content: var(--mark-bullet); color: var(--muted); }
 :root[data-doc-marks="shown"] .editor-prose ol > li::marker { color: var(--muted); }
 /* No screen reader reads them, where the engine has alt text for generated content. */
 @supports (content: '' / '') {
@@ -225,16 +227,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* A table wider than the text scrolls sideways on its own (0343), as a block of code does: the page never does. */
 .editor-prose table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 1em; }
 .editor-prose td, .editor-prose th { border: 1px solid var(--border); padding: 4px 8px; }
-/* Cells selected together (prosemirror-tables' cell selection: 0159); the text's own selection is hidden meanwhile. */
-.editor-prose .selectedCell { background: var(--accent-soft); }
 .editor-prose img { max-width: 100%; }
 .editor-prose a { color: var(--accent); }
 .editor-prose ul, .editor-prose ol { padding-left: 1.4em; }
-/* A task: its box where the bullet was (format-pandoc's editor/tasks.ts). */
-.editor-prose li.task { list-style: none; position: relative; }
-.editor-prose li.task > .task-box { position: absolute; font-size: inherit; line-height: inherit; left: -1.3em; top: calc((1lh - 0.8em) / 2 + 1px); margin: 0; width: 0.8em; height: 0.8em; cursor: pointer; accent-color: var(--accent, currentColor); }
-.editor-prose li.task > .task-box:disabled { cursor: default; }
-.editor-prose li.task[data-checked="true"] > p:first-of-type { color: var(--muted, inherit); }
 
 .editor-code-node { margin: 0 0 1em; border: 1px solid var(--border); border-radius: var(--r-6); overflow: hidden; background: var(--code-bg); font-size: var(--fs-13); }
 .editor-code-node-header { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-8); font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border); }
@@ -258,17 +253,13 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-source { height: 100%; }
 .editor-source .cm-editor { height: 100%; }
 /* The Source view's markup (0274, step 6): the document's face, size, spacing and column, as the rich view has them,
-   its line numbers aside; Markdown's own characters dimmed, a web address too; code in the code face. The markers that
-   begin a line (#, -, 1., >) hung in the margin: taken out of the line (absolute, where it would have begun) and moved
-   left by their own width, so the text after them starts at the column's edge. */
+   its line numbers aside. Markdown's own characters, web addresses, code and the markers hung in the margin are the
+   format's marks, in its look (format-pandoc's styles.css, 0426 H5). */
 .editor-source .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
 .editor-source .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh calc(var(--sp-32) + 1.5em); }
 .editor-source .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
 .editor-source .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
-.editor-source .tok-mark, .editor-source .tok-url { color: var(--muted); font-weight: 400; font-style: normal; text-decoration: none; }
-.editor-source .tok-code { font-family: var(--mono); font-size: 0.92em; font-variant-numeric: lining-nums; }
 .editor-source .editor-tok-heading { font-variant-numeric: lining-nums; }
-.editor-source .cm-hung { position: absolute; transform: translateX(-100%); white-space: pre; }
 
 /* Collaborators' cursors, from y-prosemirror. */
 .editor-prose .ProseMirror-yjs-cursor, .editor-lines .ProseMirror-yjs-cursor {
@@ -312,8 +303,6 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 
 /* An inline atom shown as a chip (a citation, inline math, raw markup: nodeviews.ts' AtomView), double-clicked to edit. */
 .editor-atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
-.editor-atom.citation { font: inherit; font-size: 0.92em; background: var(--accent-soft); color: var(--text); padding: 0 0.35em; }
-.editor-atom.citation-unknown { background: var(--warn-soft); color: var(--warn); text-decoration: underline dotted; }
 
 /* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
 .editor-chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
@@ -321,8 +310,6 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-chunk-button.editor-chunk-delete:hover { color: var(--warn); background: var(--warn-soft); }
 .editor-drawing-error { color: var(--tok-deleted); }
 
-.editor-prose aside.note { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 0 10px; font-size: 0.86em; margin: 0 0 0.5em; }
-.editor-prose > :not(aside.note) + aside.note { border-top: 1px solid var(--border); padding-top: 0.9em; margin-top: 1.8em; }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .editor-title-block { cursor: default; }
@@ -376,10 +363,6 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-icon-picker-more { margin: 0; font-size: var(--fs-12); }
 
 
-/* An image alone on its line, placed as it says (0130): centred unless it says left or right. */
-.editor-prose p.image-alone { text-align: center; }
-.editor-prose p.image-alone[data-align="left"] { text-align: left; }
-.editor-prose p.image-alone[data-align="right"] { text-align: right; }
 
 .editor-prose th { background: var(--panel); font-family: var(--font); font-weight: 600; text-align: left; }
 .editor-prose td, .editor-prose th { min-width: 3em; }

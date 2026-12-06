@@ -3,7 +3,7 @@
 import type { ComputedRef } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
 import type { FilePlaces, FormatView } from '@kuraa-writer/format-kit';
-import type { ShownSource, ShownView } from '@kuraa-writer/editor/contract';
+import type { ShownSource, ShownView, ShownViewOptions } from '@kuraa-writer/editor/contract';
 import type { HostApi, TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
 import { cachedMount, keepMount } from './mountCache.js';
@@ -136,11 +136,11 @@ export function useShownFiles(ctx: ShownFilesContext) {
   /**
    * A file shown inside a component's element by its type's view (0417 §3: `shown.view`): the workspace's by its path,
    * its bytes from the host; bytes from elsewhere by their name. Its view alone: no feature acts on it, and nothing is
-   * kept of where it was left.
+   * kept of where it was left; a layer of the component's over each of its pages, where it asks (0426 H9).
    */
   const shownView: ShownView = {
     shows: (name, mediaType) => !!typeOfFile(name, mediaType),
-    mount(element: HTMLElement, file: ShownSource, o?: { places?(places: FilePlaces): void }) {
+    mount(element: HTMLElement, file: ShownSource, o?: ShownViewOptions) {
       const path = 'path' in file ? file.path : null;
       const t = path ? shownAt(path) ?? typeOfFile(path) : 'name' in file ? typeOfFile(file.name, file.mediaType) : undefined;
       const view = t ? ctx.views()[t.id] : undefined;
@@ -156,6 +156,8 @@ export function useShownFiles(ctx: ShownFilesContext) {
         // Its type's service in the host, for one of the workspace's; none for bytes from elsewhere.
         request: (method, route, opts) => (path ? host.formatRequest(t.id, method, route, { ...opts, by: ctx.person() }) : Promise.reject(new Error('A file from elsewhere has no service in the host.'))),
         offer: (places) => o?.places?.(places),
+        // A layer of the component's over each page (0426 H9), where its view lays it out in pages.
+        ...(o?.layer ? { layer: o.layer } : {}),
       });
       return () => {
         unmount();

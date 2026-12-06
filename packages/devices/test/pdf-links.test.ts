@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, SentItem } from '@kuraa-writer/run-kit';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, SentItem } from '../src/contract.js';
 import type { PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceLibrary } from '@kuraa-writer/references/contract';
 import { markUrn, PdfLinks, type PdfLinkWorld } from '../src/pdf-links.js';
 

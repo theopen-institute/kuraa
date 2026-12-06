@@ -140,15 +140,15 @@ describe('the core’s services, as a feature opens', () => {
     const early = defineHost({
       id: 'early',
       workspace: (ctx) => {
-        for (const name of ['formats', 'devices', 'linked-documents']) seen[name] = ctx.service(name) !== null;
+        for (const name of ['formats', 'rendered', 'linked-documents']) seen[name] = ctx.service(name) !== null;
         return {};
       },
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.formats': '1.0', 'kuraa.devices': '1.0', 'kuraa.linked-documents': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
+      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.formats': '1.0', 'kuraa.rendered': '1.0', 'kuraa.linked-documents': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
       await host.close();
-      expect(seen).toEqual({ formats: true, devices: true, 'linked-documents': true });
+      expect(seen).toEqual({ formats: true, rendered: true, 'linked-documents': true });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -177,14 +177,11 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     const dirs = [0, 1, 2].map((i) => mkdtempSync(join(tmpdir(), `kuraa-person-part-${i}-`)));
     const started: string[] = [];
     let closed = 0;
-    let workspaceMember: string | null = null;
     const theirs = defineHost({
       id: 'theirs',
-      person: (ctx) => {
+      person: () => {
         const n = String(started.length + 1);
         started.push(n);
-        const devices = ctx.service<{ workspace(): Promise<string | null> }>('devices');
-        void devices?.workspace().catch((e: Error) => (workspaceMember = e.message));
         return {
           routes: [route(WHICH, () => ({ part: n }))],
           close: () => void closed++,
@@ -195,9 +192,9 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     try {
       for (const d of dirs) execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: d });
       // Two of the person's own, and one that is not theirs (a host open to others: no part, no route).
-      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.devices': '1.0' } })], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.devices': '1.0' } })], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.devices': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.formats': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.formats': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.formats': '1.0' } })], run: { engines: [], components: [] } }));
       const which = async (h: RunningHost) => {
         const r = await fetch(`${h.url}/api/features/theirs/which`, { headers: { authorization: `Bearer ${h.token}` } });
         return r.ok ? ((await r.json()) as { part: string }).part : r.status;
@@ -208,7 +205,6 @@ describe('a feature’s part for the person (0298, step 1)', () => {
       expect(await which(hosts[1]!)).toBe('1');
       // Not the person's host: asked of the workspace's feature, which is off there.
       expect(await which(hosts[2]!)).toBe(409);
-      await expect.poll(() => workspaceMember).toMatch(/a workspace's, and a person part has none/);
       // Its host closes while the other runs: started again through that one.
       await hosts.shift()!.close();
       expect(closed).toBe(1);

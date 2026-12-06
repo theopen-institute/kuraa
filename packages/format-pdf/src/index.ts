@@ -3,7 +3,7 @@
 // list; the host and the client both load it. What it does in the client, its
 // pages drawn by pdf.js, is its view module (./view), which the host never loads;
 // its text, read on the host (0213: search), is ./text, loaded only when asked.
-import type { FileIcon, ShownType } from '@kuraa-writer/kernel';
+import type { FileIcon, ShownType } from '@kuraa-writer/format-kit';
 
 /** A page with its corner folded, a figure and a line on it: a page laid out to be read. Strokes in a 16×16 box. */
 export const pdfIcon: FileIcon = {

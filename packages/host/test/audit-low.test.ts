@@ -1,14 +1,12 @@
 // The audit of the core's small findings (2 December 2026), each shown fixed: names components give that would reach
 // other files, a device or library opened twice when asked for twice at once, and a room closed for good taking
 // another room opened since at its file with it.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isOwnFileName } from '@kuraa-writer/kernel';
-import type { Device } from '@kuraa-writer/run-kit';
 import { FileMaking } from '../src/file-making.js';
-import { PersonDevices } from '../src/devices.js';
 import { RoomTable, type RoomRecord } from '../src/room-records.js';
 import { Peers } from '../src/peers/peers.js';
 import { Connections, mayDialHint, type ConnectionsContext } from '../src/peers/connections.js';
@@ -43,20 +41,6 @@ describe("a document's own files, as a component names them", () => {
     expect(readFileSync(join(dir, 'other.md'), 'utf8')).toBe('mine');
     expect(existsSync(join(dir, 'notebook.md.files'))).toBe(false);
     expect(await making.replaceOwnFiles('notebook.md', [{ name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') }])).toEqual(['notebook.md.files/page-1.svg']);
-  });
-});
-
-describe('a connection asked for twice at once', () => {
-  it('opens a device once', async () => {
-    const dir = temp();
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'tablet.json'), JSON.stringify({ credential: 'c', account: { name: 'Ada' } }));
-    const open = vi.fn(() => ({ close: () => undefined }));
-    const device = { id: 'tablet', label: 'Tablet', open } as unknown as Device;
-    const devices = new PersonDevices(dir);
-    const [a, b] = await Promise.all([devices.connection(device), devices.connection(device)]);
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(a).toBe(b);
   });
 });
 

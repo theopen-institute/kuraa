@@ -240,8 +240,8 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
 <template>
   <div
     ref="root"
-    class="page-ink"
-    :class="{ 'page-ink-over': over, 'page-ink-editing': editing, 'page-ink-erasing': tool?.mode === 'eraser', 'page-ink-typing': typingNow }"
+    class="devices-page-ink"
+    :class="{ 'devices-page-ink-over': over, 'devices-page-ink-editing': editing, 'devices-page-ink-erasing': tool?.mode === 'eraser', 'devices-page-ink-typing': typingNow }"
     :style="over ? {} : { aspectRatio: `${width} / ${height}` }"
     :data-page="page.id"
     data-testid="device-page"
@@ -250,9 +250,9 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
     @pointerup="up"
     @pointercancel="up"
   >
-    <div ref="inner" class="page-ink-inner" :style="{ width: `${width}px`, height: `${height}px`, transform: `scale(${scale})`, ...template }">
-      <svg class="page-ink-marks" :viewBox="viewBox" :width="width" :height="height" :aria-label="S.marks" role="img">
-        <g v-if="page.text && !typingNow" class="page-ink-typed" :font-family="FAMILY">
+    <div ref="inner" class="devices-page-ink-inner" :style="{ width: `${width}px`, height: `${height}px`, transform: `scale(${scale})`, ...template }">
+      <svg class="devices-page-ink-marks" :viewBox="viewBox" :width="width" :height="height" :aria-label="S.marks" role="img">
+        <g v-if="page.text && !typingNow" class="devices-page-ink-typed" :font-family="FAMILY">
           <text
             v-for="(p, i) in page.text.paragraphs"
             :key="i"
@@ -261,14 +261,14 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
             :font-size="sizeOf(p.style)"
             :font-weight="weightOf(p.style)"
           ><tspan v-for="l in linesOf(i)" :key="l.start" :x="l.x" :y="l.baseline">{{ l.text }}</tspan></text>
-          <text v-for="m in markers" :key="`m${m.key}`" class="page-ink-marker" :x="m.x" :y="m.y" :font-size="m.size" text-anchor="end">{{ m.text }}</text>
+          <text v-for="m in markers" :key="`m${m.key}`" class="devices-page-ink-marker" :x="m.x" :y="m.y" :font-size="m.size" text-anchor="end">{{ m.text }}</text>
         </g>
-        <rect v-for="h in page.highlights.flatMap((h) => h.rects.map((r, k) => ({ ...r, key: `${h.id}:${k}`, colour: h.colour, text: h.text })))" :key="h.key" class="page-ink-highlight" :x="h.x" :y="h.y" :width="h.w" :height="h.h" :fill="h.colour"><title>{{ h.text }}</title></rect>
+        <rect v-for="h in page.highlights.flatMap((h) => h.rects.map((r, k) => ({ ...r, key: `${h.id}:${k}`, colour: h.colour, text: h.text })))" :key="h.key" class="devices-page-ink-highlight" :x="h.x" :y="h.y" :width="h.w" :height="h.h" :fill="h.colour"><title>{{ h.text }}</title></rect>
         <path v-for="s in page.strokes" :key="s.id" :d="pathOf(s)" :stroke="s.colour" :stroke-width="s.width" :stroke-opacity="s.opacity ?? 1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-        <g v-for="g in page.groups" :key="g.id" class="page-ink-group" :transform="`translate(${g.originX} ${anchorY[g.id] ?? 0})`">
+        <g v-for="g in page.groups" :key="g.id" class="devices-page-ink-group" :transform="`translate(${g.originX} ${anchorY[g.id] ?? 0})`">
           <path v-for="s in g.strokes" :key="s.id" :d="pathOf(s)" :stroke="s.colour" :stroke-width="s.width" :stroke-opacity="s.opacity ?? 1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
         </g>
-        <path v-if="livePath" class="page-ink-live" :d="livePath" :stroke="tool!.colour" :stroke-width="tool!.width" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        <path v-if="livePath" class="devices-page-ink-live" :d="livePath" :stroke="tool!.colour" :stroke-width="tool!.width" fill="none" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <PageText
         v-if="typingNow"
@@ -286,17 +286,3 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
     </div>
   </div>
 </template>
-
-<style>
-.page-ink { position: relative; width: 100%; overflow: hidden; background: #fff; color: #1a1a1a; }
-.page-ink-over { position: absolute; inset: 0; background: none; pointer-events: none; }
-/* Drawing or erasing on it: it takes the pointer (over a PDF's page too, above its text), and a finger draws, not scrolls. */
-.page-ink-editing { pointer-events: auto; cursor: crosshair; touch-action: none; user-select: none; }
-.page-ink-erasing { cursor: cell; }
-/* Typing on it: a click anywhere on the page puts the caret in its text. */
-.page-ink-typing { cursor: text; }
-.page-ink-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.page-ink-marks { position: absolute; left: 0; top: 0; overflow: visible; }
-.page-ink-highlight { opacity: 0.35; mix-blend-mode: multiply; }
-.page-ink-typed { fill: #1a1a1a; white-space: pre; }
-</style>

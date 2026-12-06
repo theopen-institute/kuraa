@@ -103,20 +103,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="pdf-file" data-testid="pdf-file">
-    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" @ready="ready" @selection="selected" @mark="clicked" @point="(o) => pointListeners.forEach((fn) => fn(o))" @place="(p) => ctx.keep?.(p)" />
-    <div v-else-if="failed" class="pdf-file-failed" role="alert">
+  <div class="format-pdf-file" data-testid="pdf-file">
+    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" :layer="ctx.layer" @ready="ready" @selection="selected" @mark="clicked" @point="(o) => pointListeners.forEach((fn) => fn(o))" @place="(p) => ctx.keep?.(p)" />
+    <div v-else-if="failed" class="format-pdf-file-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="pdf-file-again" @click="load">{{ S.again }}</button>
     </div>
-    <p v-else class="muted pdf-file-loading">{{ S.loading }}</p>
+    <p v-else class="muted format-pdf-file-loading">{{ S.loading }}</p>
   </div>
 </template>
-
-<style>
-.pdf-file { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-.pdf-file > .pdf-view { flex: 1; }
-.pdf-file-failed { padding: var(--sp-16); font-size: var(--fs-13); }
-.pdf-file-failed p { margin: 0 0 8px; color: var(--warn, #b45309); }
-.pdf-file-loading { padding: var(--sp-16); margin: 0; font-size: var(--fs-13); }
-</style>

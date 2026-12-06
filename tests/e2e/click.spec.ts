@@ -125,7 +125,7 @@ test('below the footnotes, a click goes to the end of the last note and adds not
   await clickBlank(page, 0.5, 40);
   await clickBlank(page, 0.5, 40);
   await page.keyboard.type(' More.');
-  await expect(editor.locator('aside.note .note-body')).toHaveText('The note. More.');
+  await expect(editor.locator('aside.format-pandoc-note .format-pandoc-note-body')).toHaveText('The note. More.');
   await expect(editor.locator('p')).toHaveCount(2); // the main paragraph and the note's
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe('Main text.[^a]\n\n[^a]: The note. More.\n');
 });

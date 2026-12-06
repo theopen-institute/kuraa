@@ -195,7 +195,8 @@ async function toTrash(d: DeviceOverview, e: DeviceLibraryEntry) {
 }
 
 function goPair() {
-  props.ctx.window.openSettings({ section: 'components', kind: 'devices' });
+  // Devices' own panel (0427 §4): each device there, with a link to its provider's row, where it is paired.
+  props.ctx.window.openSettings({ section: 'components', kind: 'features', id: 'devices' });
 }
 const pairNote = computed(() => {
   const text = S.notPaired(unpaired.value.map((d) => d.label).join(' or '));
@@ -205,7 +206,7 @@ const pairNote = computed(() => {
 </script>
 
 <template>
-  <div class="devices" data-testid="devices-view">
+  <div class="devices-view" data-testid="devices-view">
     <p v-if="!devices?.overview" class="devices-note">{{ S.none }}</p>
     <p v-else-if="failed && !overview" class="devices-note warn" role="alert" data-testid="devices-failed">{{ failed }}</p>
     <p v-else-if="!overview" class="devices-note">{{ S.loading }}</p>
@@ -213,7 +214,7 @@ const pairNote = computed(() => {
     <template v-else>
       <!-- None paired: where to pair one, a link to there (0183). -->
       <p v-if="!paired.length" class="devices-note" data-testid="devices-not-paired">
-        <template v-if="pairNote.before !== undefined">{{ pairNote.before }}<button type="button" class="devices-link inline" :title="S.settingsPlaceTitle" data-testid="devices-open-settings" @click="goPair">{{ S.settingsPlace }}</button>{{ pairNote.after }}</template>
+        <template v-if="pairNote.before !== undefined">{{ pairNote.before }}<button type="button" class="devices-link devices-inline" :title="S.settingsPlaceTitle" data-testid="devices-open-settings" @click="goPair">{{ S.settingsPlace }}</button>{{ pairNote.after }}</template>
         <template v-else>{{ pairNote.text }}</template>
       </p>
       <section v-for="d in paired" :key="d.id" class="devices-device" :data-testid="`device:${d.id}`">
@@ -235,7 +236,7 @@ const pairNote = computed(() => {
             <ul class="devices-tree" role="tree" :aria-label="`${d.label}: ${S.library}`" data-testid="devices-library">
               <li v-for="r in rowsOf(d.id)" :key="r.e.id" role="treeitem" class="devices-tree-item" :aria-expanded="r.more ? expanded.has(`${d.id}:${r.e.id}`) : undefined" :data-testid="`devices-entry:${r.e.name}`">
                 <button v-if="r.e.folder" type="button" class="devices-tree-row" :style="{ paddingLeft: `${4 + r.depth * 12}px` }" :disabled="!r.more" @click="toggle(d.id, r.e.id)">
-                  <span class="devices-caret" :class="{ open: expanded.has(`${d.id}:${r.e.id}`), none: !r.more }" aria-hidden="true">›</span>
+                  <span class="devices-caret" :class="{ 'devices-open': expanded.has(`${d.id}:${r.e.id}`), 'devices-none': !r.more }" aria-hidden="true">›</span>
                   <span class="devices-row-name">{{ r.e.name }}</span>
                   <span v-if="r.e.id === libraries.get(d.id)?.own" class="devices-muted devices-own">{{ S.own }}</span>
                 </button>
@@ -261,38 +262,3 @@ const pairNote = computed(() => {
     </template>
   </div>
 </template>
-
-<style>
-.devices { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; font-size: var(--fs-13); padding-bottom: var(--sp-12); }
-.devices-note { margin: 0; padding: var(--sp-4) var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
-.devices-note.warn { color: var(--warn, #b45309); }
-.devices-muted { color: var(--muted); font-size: var(--fs-12); }
-.devices-device { border-bottom: 1px solid var(--border); padding-bottom: var(--sp-6); }
-.devices-head { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-10) var(--sp-4) var(--sp-12); }
-.devices-name { flex: 1; min-width: 0; display: grid; }
-.devices-name .devices-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.devices-refresh { border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-14); color: var(--muted); cursor: pointer; }
-.devices-refresh:hover { background: var(--selected); color: var(--text); }
-.devices-tree { list-style: none; margin: 0; padding: 0 var(--sp-6); }
-.devices-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.devices-link { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
-.devices-link.inline { margin: 0; text-decoration: underline; text-underline-offset: 2px; }
-.devices-filter { margin: var(--sp-4) var(--sp-12) var(--sp-6); width: calc(100% - 24px); font-size: var(--fs-12); }
-.devices-tree-row { display: flex; align-items: baseline; gap: var(--sp-4); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-12); min-width: 0; }
-.devices-tree-row:hover:not(:disabled), .devices-tree-row:focus-visible { background: var(--selected); }
-.devices-tree-row:disabled { color: inherit; cursor: default; }
-.devices-doc { display: grid; gap: 0; }
-.devices-path { font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.devices-own { margin-left: auto; font-size: var(--fs-11); white-space: nowrap; }
-.devices-tree-item { position: relative; display: flex; align-items: center; min-width: 0; }
-.devices-tree-item > .devices-tree-row { flex: 1; }
-/* Shown on hover or focus where there is a pointer that hovers; always on a touch screen. */
-.devices-row-actions { display: none; gap: var(--sp-2); position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); background: var(--selected); border-radius: var(--r-5); }
-.devices-tree-item:hover .devices-row-actions, .devices-tree-item:focus-within .devices-row-actions { display: flex; }
-@media (hover: none) { .devices-row-actions { display: flex; position: static; transform: none; background: none; } }
-.devices-row-action { border: 0; background: none; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-5); color: var(--muted); font-size: var(--fs-12); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; }
-.devices-row-action:hover:not(:disabled), .devices-row-action:focus-visible { color: var(--text); background: var(--bg, transparent); }
-.devices-caret { display: inline-block; width: 10px; flex: none; color: var(--muted); transition: transform 0.1s; }
-.devices-caret.open { transform: rotate(90deg); }
-.devices-caret.none { visibility: hidden; }
-</style>

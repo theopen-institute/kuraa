@@ -1,11 +1,27 @@
 // The core's `rendered` service (0427 §5, `kuraa.rendered` 1.0): what the core renders, as a feature sends it on (the
 // PDF a document is sent to a tablet as, 0242), and the workspace as such a PDF's origin names it (its first commit,
-// 0181). Rendering is the core's, so these are, whoever sends: until the Devices feature brokers its own devices they
-// are the core's `devices` service's `rendered` and `workspace` too (devices-service.ts).
+// 0181). Rendering is the core's, so these are, whoever sends (the Devices feature, since 0427 §4 the broker of devices).
 import type { RenderedService } from '@kuraa-writer/feature-kit/host';
+import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { Host } from './host.js';
-import { titleOf, workspaceOrigin } from './devices.js';
 import { HttpError } from './errors.js';
+import { bookName } from './renders.js';
+
+/** The workspace's first commit: what names it in every copy (shared or not); null before anything is committed. */
+export async function workspaceOrigin(host: Host): Promise<string | null> {
+  return (await host.git.roots()).at(-1) ?? null;
+}
+
+/** A document's title (its header's, as its type reads it), else its file's name; a folder compiled, by its name. */
+export async function titleOf(host: Host, path: string): Promise<string> {
+  if (path.endsWith('/')) return path === '/' ? host.name : bookName(path);
+  const file = path.split('/').pop() ?? path;
+  try {
+    const title = host.typeFor(path)?.header?.title?.read((await readWorkspaceFile(host.dir, path)).toString('utf8'));
+    if (title && title.trim()) return title.trim();
+  } catch { /* the file's name, then */ }
+  return file.replace(/\.[^.]*$/, '');
+}
 
 /** A document's path, or a folder's to compile (ending in `/`, the top level `/`), as the workspace has it. */
 export function renderedPathOf(host: Host, v: string): string {

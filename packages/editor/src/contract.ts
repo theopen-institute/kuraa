@@ -13,7 +13,8 @@
 // And two services, which a page part asks for by name (`ctx.service(EDITOR_EMBED)`, its manifest naming it):
 //
 //   editor.embed 1.0       an editor of the core's inside a contribution: a document's, live, or text that is no file
-//   shown.view 1.0         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere
+//   shown.view 1.1         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere; a
+//                          layer of the component's over each of its pages (1.1, 0426 H9)
 //
 // A component contributes with `contribute(EDITOR_FOOTER, { … })`, and its manifest names the point it contributes to
 // (`"uses": { "editor.footer": "1.0" }`); the host offers them as the core's, as it does `shell.` points. Each point's
@@ -27,7 +28,7 @@
 import { extensionPoint } from '@kuraa-writer/feature-kit';
 import type { DocumentHeader, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/feature-kit/client';
 import type { FileIcon } from '@kuraa-writer/kernel';
-import type { FilePlaces, FileSelection, WorkspaceFiles } from '@kuraa-writer/format-kit';
+import type { FilePlaces, FileSelection, PageLayer, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { FormatCommands } from '@kuraa-writer/format-kit/prosemirror';
 import type { DocumentType, SourceMap } from '@kuraa-writer/kernel';
 import type { Node, Schema } from 'prosemirror-model';
@@ -395,8 +396,25 @@ export interface ShownView {
    * where it was left); returns how to take it down. Throws where no view on here shows its kind (`shows`). `places`:
    * told the places in it, once its view names them (a PDF's, once its text is read: 0202).
    */
-  mount(element: HTMLElement, file: ShownSource, options?: { places?(places: FilePlaces): void }): () => void;
+  mount(element: HTMLElement, file: ShownSource, options?: ShownViewOptions): () => void;
 }
+
+/** What a file is shown with (`ShownView.mount`). @since shown.view 1.0 */
+export interface ShownViewOptions {
+  /** Told the places in it, once its view names them (a PDF's, once its text is read: 0202). */
+  places?(places: FilePlaces): void;
+  /**
+   * A layer of the component's over each of its pages, where its view lays it out in pages (a PDF's): given each page as
+   * it is drawn, and again as it is drawn anew (zoomed), with an element over it as large as it is drawn, its size in its
+   * own units and its scale now, and its share of what is selected (0426 H9: a device's ink drawn over a PDF's pages,
+   * drawn on there); what it returns is called as the page is drawn again, let go, or the file taken down. The element
+   * takes no pointer itself: what is drawn in it takes it where it says so (`pointer-events`). @since shown.view 1.1
+   */
+  layer?(page: ShownPageLayer): (() => void) | void;
+}
+
+/** A page of a file shown, as its layer is given it (`ShownViewOptions.layer`): format-kit's `PageLayer`. @since shown.view 1.1 */
+export type ShownPageLayer = PageLayer;
 
 /** A file shown by its format, by its service's name: `ctx.service<ShownView>(SHOWN_VIEW)`. @since shown.view 1.0 */
 export const SHOWN_VIEW = 'shown.view';

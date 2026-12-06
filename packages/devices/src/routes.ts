@@ -124,7 +124,7 @@ const Pages = z.looseObject({
   format: z.enum(['pdf', 'epub', 'notebook']),
   version: z.string(),
   dpi: z.number(),
-  // Each page as the device's component draws it (run-kit's DrawnPage): its shape is the component's, large.
+  // Each page as the device's provider draws it (the contract's DrawnPage): its shape is the component's, large.
   pages: z.array(z.custom<DevicePage>((p) => !!p && typeof p === 'object')),
   linked: z.string().nullable(),
   editable: z.boolean(),
@@ -140,7 +140,7 @@ const text = (most: number) => z.string(NOT_EDITS).min(1, NOT_EDITS).max(most, N
 const coordinate = z.number(NOT_EDITS).refine((n) => Number.isFinite(n) && Math.abs(n) < 100_000, NOT_EDITS);
 const colour = z.string(NOT_EDITS).regex(/^#[0-9a-f]{6}$/i, NOT_EDITS);
 const charId = z.string(NOT_EDITS).regex(/^(\d+:\d+|new:\d+:\d+)$/, NOT_EDITS);
-/** An edit made here of a device's page (run-kit's PageEdit), bounded as any request is. */
+/** An edit made here of a device's page (the contract's PageEdit), bounded as any request is. */
 const Edit = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('delete'), page: text(100), id: text(60) }),
   z.object({
@@ -181,6 +181,8 @@ export const EDIT = defineRoute({
 const Paired = z.object({
   id: z.string(),
   label: z.string(),
+  /** Its provider's feature: Settings › Components › You has its pairing under that feature's row. */
+  feature: z.string(),
   account: z.object({ name: z.string(), limits: z.string().optional() }).nullable(),
   send: z.object({ formats: z.array(z.string()) }).nullable(),
   writes: z.boolean().nullable(),

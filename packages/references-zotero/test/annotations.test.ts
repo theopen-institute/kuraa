@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import type { DeviceHighlight, DeviceInk } from '@kuraa-writer/run-kit';
+import type { DeviceHighlight, DeviceInk } from '@kuraa-writer/feature-kit';
 import type { PdfMarkWrite, ReferenceLibrary, ShownGlyphPage } from '@kuraa-writer/references/contract';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { ZoteroLibrary } from '../src/index.js';

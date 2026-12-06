@@ -54,8 +54,8 @@ export const sharedExternal = {
 /** A shared module's file in shared/. */
 export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.mjs`;
 
-/** run-kit's modules (0326): running code's points (0427 §6) and devices', each shared, and re-exported by its entry. */
-const RUN_MODULES = ['code', 'devices'];
+/** run-kit's modules (0326): running code's points (0427 §6), shared, and re-exported by its entry (devices' went to Devices' contract: 0427 §4). */
+const RUN_MODULES = ['code'];
 
 /** The source files that are themselves shared modules: imported from within their package, still the shared one. */
 const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa-writer/')).map((n) => [sourceOf(n), n]));

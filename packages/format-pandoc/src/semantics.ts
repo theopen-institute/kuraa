@@ -2,8 +2,8 @@
 // any type without knowing Pandoc's node names: its headings, links, links to documents, images, footnotes, code and
 // line breaks, and the nodes made in its schema (0428 §3: what the type's `outline`, `links` and 0002's hints said
 // before format 4.0, which took them away).
-import type { Node as PMNode, Schema } from 'prosemirror-model';
-import type { DocumentSemantics } from '@kuraa-writer/kernel';
+import type { Mark, Node as PMNode, Schema } from 'prosemirror-model';
+import type { DocumentSemantics } from '@kuraa-writer/format-kit';
 
 /**
  * A fenced block's language, as Pandoc reads its info string: its first word (```python, ```python title="x"), or the
@@ -42,7 +42,9 @@ const CODE_IN: Record<string, string> = { math_display: 'latex', raw_block: 'mar
 export function pandocSemantics(schema: Schema, own?: DocumentSemantics): DocumentSemantics {
   const base: DocumentSemantics = {
     heading: (node) => (node.type.name === 'heading' ? Number(node.attrs.level) || 1 : null),
+    headingId: (node) => (node.type.name === 'heading' ? (/(?:^|[\s{])#([^\s}]+)/.exec(String(node.attrs.attrs ?? ''))?.[1] ?? null) : null),
     links: pandocLinks,
+    link: (mark) => (mark.type.name === 'link' && mark.attrs.href ? String(mark.attrs.href) : null),
     docLink: (node) => {
       if (node.type.name !== 'doc_link' || !node.attrs.id) return null;
       const anchor = String(node.attrs.anchor ?? '');
@@ -64,22 +66,26 @@ export function pandocSemantics(schema: Schema, own?: DocumentSemantics): Docume
       heading: (level, text) => schema.nodes.heading?.create({ level: Math.min(6, Math.max(1, Math.round(level) || 1)) }, text ? schema.text(text) : null) ?? null,
       paragraph: (text) => schema.nodes.paragraph?.create(null, text ? schema.text(text) : null) ?? null,
       docLink: (id, heading) => schema.nodes.doc_link?.create({ id, anchor: heading ?? '' }) ?? null,
+      link: (href, text) => (text && schema.marks.link ? schema.text(text, [schema.marks.link.create({ href })]) : null),
+      linkMark: (href) => schema.marks.link?.create({ href }) ?? null,
     },
   };
   if (!own) return base;
   // Each reader the type's own first, Pandoc's where it says the node is not one of its own.
   const first = <K extends Exclude<keyof DocumentSemantics, 'make'>>(key: K): DocumentSemantics[K] => {
-    const a = own[key] as ((node: PMNode) => unknown) | undefined;
-    const b = base[key] as (node: PMNode) => unknown;
+    const a = own[key] as ((node: PMNode | Mark) => unknown) | undefined;
+    const b = base[key] as (node: PMNode | Mark) => unknown;
     if (!a) return b as DocumentSemantics[K];
-    return ((node: PMNode) => {
+    return ((node: PMNode | Mark) => {
       const v = a(node);
       return v === null || v === undefined || v === false ? b(node) : v;
     }) as DocumentSemantics[K];
   };
   return {
     heading: first('heading'),
+    headingId: first('headingId'),
     links: first('links'),
+    link: first('link'),
     docLink: first('docLink'),
     image: first('image'),
     note: first('note'),

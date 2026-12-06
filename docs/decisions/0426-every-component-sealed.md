@@ -100,18 +100,23 @@ Lines are the component's source, both halves.
 | office | 2558 | both | format | kernel types; 1 SFC; run-components imports `office/component` |
 | format-pandoc | 8873 | both | format | 22 kernel values (merging, ids, links, words, widths); the client styles some 80 of its editor's classes (tasks, notes, citations, images, tables, columns, conflict blocks); its node views' look is the client's (`nodeviews.ts`); a format has no `styles` (H5) |
 
-### Run components (a host half alone)
+### Components with a host half alone
+
+What the code still calls run components: each brings run-kit's kinds today (`kuraa.run.syncs`, `.voices`, …). By
+0418 §9 a kind is no concept of its own: it is **a point of whoever uses it**, the core's or a feature's, and these are
+components like any other, contributing to it (H8).
+
 
 | Component | Lines | Distance | What blocks it |
 |---|---:|---|---|
 | tool-tinytex | 287 | near | its host test |
-| sync-git | 294 | near | its host test; its kind becomes the core's point (H8) |
+| sync-git | 294 | near | its host test; it contributes to the core's point for syncs once run-kit's goes (H8) |
 | env-podman | 445 | near | its host test |
-| voice-cloud | 650 | near | its host test; its kind becomes read-aloud's point (H8) |
+| voice-cloud | 650 | near | its host test; it contributes to read aloud's point for voices (H8) |
 | voice-kokoro | 884 | near | its host test; as voice-cloud |
 | engine-r | 2099 | kit | kernel `findQuote`, `readable` (H2) |
-| device-remarkable | 2847 | kit | kernel `findQuote`, `readable` (H2); its kind becomes the Devices feature's point (H8) |
-| references-zotero | 1782 | host | imports format-pandoc (`pandocMarkdown` to parse and write a note, `readCitation`) (H6); its kind becomes the Library's point (H8) |
+| device-remarkable | 2847 | kit | kernel `findQuote`, `readable` (H2); it contributes to the Devices feature's point (H8) |
+| references-zotero | 1782 | host | imports format-pandoc (`pandocMarkdown` to parse and write a note, `readCitation`) (H6); it contributes to the Library's point for reference sources (H8) |
 | render-pandoc | 2214 | host | kernel `findQuote`; **the host imports it** (`render-page.ts`, `hub.ts`: the render page's programs and wire) (H7) |
 | references-file | 115 | — | no manifest, and nothing but a host test uses it: not a component today (Q11) |
 
@@ -165,9 +170,9 @@ By 0418 §1's test (what two devices or two components must agree on), and 0423 
 - **The shell's frame and its common look**: the navigation column, panes, the layer, Settings, the ⋯ menu, and the
   page's common classes, which move from the client to feature-ui (H1) so that components rely on a published package,
   not on the client.
-- **Live editing, runs and renders, formats' registry, credentials, sync**: as 0418 and 0423 have them. A run kind's
-  point is the core's where its user is the core (syncs, engines, renderers), and a feature's where its user is a
-  feature (voices, devices, reference sources: 0418 §9, H8).
+- **Live editing, runs and renders, formats' registry, credentials, sync**: as 0418 and 0423 have them. What run-kit
+  calls a kind is a point of whoever uses it (0418 §9, H8): the core's where its user is the core (syncs, engines,
+  renderers), a feature's where its user is a feature (voices, devices, reference sources).
 - **Which components are Kuraa's own** (`@kuraa-writer/features`, `run-components`, `formats`). They stay built into the
   app, as the sidebar is. The seal covers imports, look and test, not where a component is loaded from (Q1).
 
@@ -186,7 +191,7 @@ release has carried `kuraa.page` 5.0, an addition joins 5.0, as 0424's drags did
 | H5 | **A format's `styles`** | `kuraa.format` | 3.4, or with Format 4.0 | every format |
 | H6 | **`kuraa.formats` on the host**: a document type by its id (`schema`, `parse`, `serialize`) | service | 1.0, one service with 0423's page half | references-zotero |
 | H7 | **A renderer's page programs** | `kuraa.run.code` | 1.1 | render-pandoc |
-| H8 | **The run kinds as points of whoever uses them** (0418 §9) | points | 1.0 each | the run components, read-aloud, the Library, Devices |
+| H8 | **run-kit's kinds become points of whoever uses them** (0418 §9) | points | 1.0 each | the components with a host half alone, read-aloud, the Library, Devices |
 | H9 | **A layer over a shown file's pages** | `shown.view` | 1.1, after 0423 step 3 | devices |
 
 **H1. The page's common classes.** feature-ui gets a closed list of classes, with their rules, that any component may
@@ -244,10 +249,12 @@ and reads `readCitation` from format-pandoc's contract (published with H3).
 render-pandoc's programs and wire directly. A renderer gives them through `kuraa.run.code` 1.1 instead, so the host
 imports no renderer, and `hostCore`'s lint refuses `@kuraa-writer/render-*` as it refuses engines.
 
-**H8. The run kinds as their users' points**, 0418 §9, decided there and left to a record of its own, which decides
-their members: syncs the core's (places a workspace's history is copied to, with the personal backup, 0422), voices
+**H8. run-kit's kinds become their users' points**, 0418 §9, decided there and left to a record of its own, which
+decides their members. So "kind" goes as a word for a component's sort: a component is one that contributes to a point,
+and the point is declared by its user: syncs the core's (places a workspace's history is copied to, with the personal backup, 0422), voices
 read aloud's, devices the Devices feature's, reference sources the Library's. Code (engines, environments, tools,
-renderers) and formats stay the core's in run-kit. Each feature's point moves in the merge that seals that feature.
+renderers) and formats stay the core's, in run-kit, as the core's points like any other; 0418's "What follows", 5,
+has this replace the separate run 5.0 and service-kit majors. Each feature's point moves in the merge that seals that feature.
 
 **H9. A layer over a shown file.** Devices draws over a PDF's pages with format-pdf's `PdfView`, which is shared but not
 published. `shown.view` 1.1 gives a layer over each page (its size, its scale, as the format's view lays them out).
@@ -386,6 +393,7 @@ The editor's track runs alongside: 0423 step 1 is already being built (`worktree
 10. **The order** (§4): hooks first, then near, kit, drags; the editor's readers after 0423's steps 1–3; formats after
     Format 4.0 and 0423's step 4. *Recommended: each step is worth having alone, and the early ones touch nothing the
     editor's track touches but `style.css`.*
-11. **references-file**, a reference source with no manifest that only a host test uses: made a run component (a
-    manifest, in `run-components`), or moved into the host's tests. *Recommended: a run component, if a CSL JSON file
+11. **references-file**, a reference source with no manifest that only a host test uses: made a component (a
+    manifest contributing to the Library's point for reference sources, H8), or moved into the host's tests.
+    *Recommended: a component, if a CSL JSON file
     on the computer is wanted as a library; otherwise the test's fixture.*

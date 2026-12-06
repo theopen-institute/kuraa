@@ -38,7 +38,12 @@ A contribution to a point the manifest does not name is refused.
 | `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | page-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
 | `shell.views` | page-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
-| `shell.providers` | page-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
+| `shell.search` | page-kit | The workspace's search: navigation's field and what it finds, a slot (below) |
+| `shell.citing` | page-kit | What an editor's @ searches and cites (the Library gives it), a slot |
+| `shell.open-link` | page-kit | A link followed in a document, asked before Kuraa opens it, a slot |
+| `shell.folder-text` | page-kit | Which file in a folder is its text, a slot (one choice with the host's `kuraa.folder-text`) |
+| `shell.popup-menus` | page-kit | The page's menus drawn another way (the system's), a slot of the device's |
+| `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme (each in use, not a slot) |
 | `kuraa.file-marks` | page-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
@@ -370,7 +375,8 @@ code runs at all, and which languages, stays the host's operator's (Settings ›
 ## Slots: one at a time, chosen in Settings
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the
-page's providers but the theme editor (`popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
+page's providers but the theme editor (`shell.popup-menus`, `shell.citing`, `shell.search`, `shell.open-link`,
+`shell.folder-text`; Settings names them `popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
 one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
 `kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
 workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
@@ -503,6 +509,10 @@ Once the kits are published, a point's new major is an addition, not a replaceme
   older, runs your component; one serving neither refuses it, saying what it offers. `check` reads your code against the
   major you name: it says where you use a member of a major your manifest does not name (an old `SHELL_TABS` while you
   require `shell.tabs 2.0`), and where you name a major Kuraa only serves now, so that your next build uses the newest.
+- **A point split into points of its own is retired, and still served.** `shell.providers` 1, the six providers in one
+  contribution, became a point each (`shell.search`, `shell.citing`, …); it is no longer offered, but a component naming
+  `shell.providers` 1.0 still runs: what it gives (`contribute(SHELL_PROVIDERS, { search })`) is read as given to each
+  provider's point, as if its manifest named them. `check` says to build against the new points.
 - **The exceptions**, each announced in the release's notes and here: a capability removed for safety, and a change of
   meaning with no faithful translation, where the old component works with less and Settings says what it lacks.
 

@@ -85,6 +85,27 @@ selectors of the `styles` its page part returns, started with the fakes. A class
 start alone. And the other way, the app's own stylesheet styles no class with a component's prefix (a test in the
 client keeps it so).
 
+## The workspace's conventions
+
+What two components must do alike, or one workspace breaks, is Kuraa's own code, given to both parts by
+`@kuraa-writer/feature-kit/workspace` ([decision 0426](../decisions/0426-every-component-sealed.md), H2), never
+copied into a component. The page and the host give their own copy, as they do the kit's other entries. Pure
+functions over data, so a test runs them as they are, with no fake:
+
+| What | Members |
+|---|---|
+| Names and paths | `slugify`, `pathForTitle`, `folderName`, `untitledName`; a document's own files (`filesFolderOf`, `isOwnFileName`); a path written in a document (`relativeTarget`, `workspacePath`) |
+| The header's fields | `KURAA_FIELD_PREFIX`, `kuraaField`, `formerFieldName`, `fieldNames`, `fieldIn`, `writingFields` |
+| A document's id and links to it | `DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf` |
+| Imports and linkers | `IMPORTED_FROM`, `isImportPath`, `importOf`; `linkerOf`, `linkerFields`, `UNLINKED`, `whose`, `byView` |
+| The order of files | `buildTree` (a folder's own text, drafts, `.kuraa-order`'s order), `arranged`, `inOrder`, `draftNames`, `shownName`, `byShownName`, `placeName`, `nudgeName` |
+| Words | `proseWords`, `liveWords`, `targetOf`, `wordChange` |
+| A quoted passage | `findQuote`, `readable`, `readableOf`, `readableQuote` |
+| Text merged | `mergeLines`, `diff3`, `hunksBy`, `countMarkers` |
+| Images | `IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage` |
+
+A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/editor-kit`.
+
 ## The page part's context
 
 `ctx` is the same for every page part:

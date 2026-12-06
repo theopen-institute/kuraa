@@ -10,14 +10,15 @@
 // neither the DOM nor Node: bytes in, bytes out. Cleaning what is already clean
 // changes nothing, so the host cleaning what the page cleaned is the same file.
 
-/** The images that can be added: those every browser shows, and SVG (only ever shown as an image). */
+/** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
 export type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 
+/** Each image type's MIME type. @since feature-kit 5.0 */
 export const IMAGE_MIME: Record<ImageType, string> = {
   png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
 };
 
-/** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). */
+/** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 /**
@@ -42,7 +43,7 @@ export interface CleanedImage {
   removed: ImageDetail[];
 }
 
-/** The kind of image the bytes are, or null. An SVG must at least look like one. */
+/** The kind of image the bytes are, or null. An SVG must at least look like one. @since feature-kit 5.0 */
 export function sniffImage(bytes: Uint8Array): ImageType | null {
   const b = bytes;
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return 'png';

@@ -44,7 +44,10 @@ export const LANGUAGE_LIMITS = {
   description: 200,
 } as const;
 
-/** A language pack: a language's name and messages for the components it covers. */
+/**
+ * A language pack: a language's name and messages for the components it covers.
+ * @contributed what a translator writes (0434 §7: a new member a pack must give is optional, or a major)
+ */
 export interface LanguagePack {
   /** The language, as a BCP 47 tag: `fr`, `pt-BR`, `sr-Latn`. */
   locale: string;

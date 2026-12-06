@@ -1,0 +1,122 @@
+import { Acknowledgment, Format } from './index.js';
+import 'prosemirror-model';
+
+/**
+ * What a service fetches when it is first needed (0219: LibreOffice), kept once per computer: declared as a feature's
+ * host part declares one (feature-kit's `Download`, 0427 §5, the same shape), listed with the tools (Settings ›
+ * Components), fetched when asked, one download of each at a time for the whole computer.
+ */
+interface FormatDownload {
+    /** A short id: 'libreoffice'. The same id is one download, whoever declares it. */
+    id: string;
+    /** Its name, as people know it: 'LibreOffice'. */
+    label: string;
+    /** A sentence on what it is for (the Components panel). */
+    description: string;
+    version: string;
+    /** Roughly how much it downloads, in bytes. */
+    downloadBytes: number;
+    /** Whether it is on this computer: its size there and when it came, or null. */
+    present(): Promise<{
+        size: number;
+        at: string;
+    } | null>;
+    /** Fetch it (checked), saying how far it has come, in plain words. */
+    fetch(o: {
+        progress(message: string): void;
+        signal?: AbortSignal;
+    }): Promise<void>;
+    /** Remove what was fetched (a copy something else carries stays). */
+    remove(): Promise<void>;
+}
+/**
+ * What the host does for a shown type (0198), beyond serving its file's bytes: routes of its own, under
+ * `/api/formats/<type>/<path>`, for that type's view in the page to ask (0219: office documents, edited by
+ * LibreOffice in the host), and what it fetches when first needed. What it may do is its manifest's `may`:
+ * `workspace.edit` to write and commit a file, `network` for its downloads.
+ */
+interface FormatService {
+    /** What people call it: 'LibreOffice'. */
+    label: string;
+    /** What it fetches when first needed, listed with the tools whether or not code runs here (as a renderer's, 0135). */
+    downloads?: FormatDownload[];
+    /**
+     * The open-source projects it rests on, for Settings › Acknowledgments (0267): a library it brings, or a program it
+     * runs where it is installed (`group: 'programs'`). Shown while it is loaded.
+     */
+    acknowledges?: Acknowledgment[];
+    /** Opened for a workspace the first time its routes are asked there, where the host has the type; closed when the host stops. */
+    open(ctx: FormatServiceContext): FormatServiceSession;
+}
+/** What the host gives a format service for one workspace. */
+interface FormatServiceContext {
+    /** The workspace's folder, as an id for what the service keeps per workspace (never to read or write in: `read`, `write`). */
+    readonly workspace: string;
+    /** Whether a workspace path is a file of its type, there and on (by its name, as the file list says). */
+    isOfType(path: string): boolean;
+    /** A file's bytes: a plain file in the workspace, never through a link, nor in .git. Rejects, in words for people. */
+    read(path: string): Promise<Uint8Array>;
+    /** Whether this host's person may change a file (a member who may only read it may not). */
+    canWrite(path: string): Promise<boolean>;
+    /**
+     * Write a file of its type whole, in place of what is there (or anew), and commit it, credited to `by`, in its
+     * space. Rejects, in words for people, where it is not of its type, the person may not change it, or git is busy
+     * outside the app.
+     * @may workspace.edit
+     */
+    write(path: string, bytes: Uint8Array, o: {
+        message: string;
+        by?: {
+            name: string;
+            email: string;
+        } | null;
+    }): Promise<void>;
+    log(message: string): void;
+}
+/** A format service opened for one workspace. */
+interface FormatServiceSession {
+    routes: FormatRoute[];
+    close?(): void | Promise<void>;
+}
+/** A request to one of a format service's routes: /api/formats/<type>/<path>. */
+interface FormatRequest {
+    method: FormatRoute['method'];
+    /** What follows /api/formats/<type>/. */
+    path: string;
+    query: URLSearchParams;
+    /** The JSON body, if any. */
+    body: unknown;
+    /** Who asked, as the page says (absent if it says nothing). */
+    person: {
+        name: string;
+        email: string;
+    } | null;
+    /** Aborted when the request is (the page went away): a long poll stops waiting. */
+    signal: AbortSignal;
+}
+/** What a format service's route answers: JSON, or bytes of a type (a tile's PNG). */
+interface FormatResponse {
+    status?: number;
+    json?: unknown;
+    bytes?: Uint8Array;
+    /** The bytes' media type: one of the image types (`image/png`, `image/jpeg`, `image/webp`), or else they are a download. */
+    type?: string;
+}
+/** One of a format service's routes. */
+interface FormatRoute {
+    method: 'GET' | 'POST';
+    /** What follows /api/formats/<type>/: exact. */
+    path: string;
+    handle(req: FormatRequest): FormatResponse | Promise<FormatResponse>;
+}
+/** A format's host half, its service checked. */
+interface HostFormat extends Format {
+    service?: FormatService;
+}
+/** A format's host half, its type and service checked: it stamps nothing (0403), the manifest says its version. */
+declare function defineFormat<F extends HostFormat>(format: F): F;
+/** Whether a format's service is one: what the host takes. */
+declare function isFormatService(v: unknown): v is FormatService;
+
+export { defineFormat, isFormatService };
+export type { FormatDownload, FormatRequest, FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession, HostFormat };

@@ -1,0 +1,485 @@
+// The release-time compatibility check of the kits (0434 §7): each kit's declarations and points compared with the last
+// release's, so that an old consumer's view still fits and an old provider's contribution still satisfies the contract.
+//
+//   pnpm compat                        the kits' declarations now against the last release's: what breaks an old
+//                                      component is said, and refused (below); and compat/declarations/ must be the
+//                                      kits' now (refused where it is not: `--write`)
+//   pnpm compat --write                compat/declarations/ written from the kits now: every change to a kit's
+//                                      declarations or points commits it, as `pnpm schemas` does the schemas
+//   pnpm compat --against <rev>        against that commit's (a tag's) declarations, not the last release's
+//   pnpm compat --release <rev> <rev>  pnpm release's: the first's compat/declarations/ against the second's, both as
+//                                      git has them, nothing built (CI has checked the second is its kits' own)
+//   --strict                           an unpublished kit's breaks refused too (they are told, not refused: below)
+//
+// What it holds (0434 §7):
+// - a point a kit offered (its newest, or an older major it served) is still served: a component naming it still runs;
+// - for each type a kit exports, in each direction its point's kind asks: what the host gives (contexts, services,
+//   events: `@given`, the default) the new type assignable to the old, so an old consumer's view still fits; what
+//   components give (contributions, provider contracts: `@contributed`, and every type an exported `ExtensionPoint<…>`
+//   carries or a `define…` takes) the old assignable to the new, so a new member a provider must give is optional or a
+//   major. Both tags: both ways. A function's or a constant's type, which components call, is given;
+// - no exported type or run-time export is gone (0434 §4: run-time exports stay backward compatible across majors).
+// A break is let through only where its kit's major went up and its declaration names (`@since <point> <major>.n`) a point
+// whose major is served still, through its translation (0434 §2: the old declarations leave a kit only at its major).
+//
+// The baseline is the declarations committed in compat/declarations/ at the last release (the newest tag `v*` that has
+// them), each kit's bundled declarations as its build writes them (scripts/contract-types.mjs), their imports of other
+// kits made relative, and kits.json, each kit's points (POINTS, SERVED). Until a release carries them, the first commit
+// that has them is the baseline (0434 step 2: the kits' declarations as they were first committed). Each kit's version
+// and whether it is published are its package.json's at each side (so that a release commit, which sets versions alone,
+// leaves the declarations as they are). A kit not yet published (`"private": true` in the baseline's package.json) may
+// break freely ("merit over compatibility", 0434 §4): its breaks are told, not refused, unless --strict.
+//
+// The comparison is TypeScript's: both sets of declarations side by side in a generated file, one assignment for each
+// type and direction (`function given(n: New.PageContext): Old.PageContext { return n; }`), read by tsc; its errors say
+// the type and the member.
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import process from 'node:process';
+import ts from 'typescript';
+import { servedBy, versionParts, type PointVersion, type ServedPoints } from '../packages/feature-kit/src/index.js';
+
+export const ROOT = resolve(import.meta.dirname, '..');
+/** Where the declarations are committed. */
+export const DECLARATIONS = 'compat/declarations';
+/** The kits compared: feature-kit, and every kit with points (0434 §1). */
+export const KITS = ['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit'] as const;
+
+/** What kits.json says of a kit: its points. */
+export interface KitRecord {
+  points: { [point: string]: PointVersion };
+  served: ServedPoints;
+}
+export type KitsRecord = { [kit: string]: KitRecord };
+
+/** What a kit's package.json says at one side: its version, and whether it is not yet published (free to break, 0434 §4). */
+export type KitPackages = { [kit: string]: { version: string; private: boolean } };
+
+/** Each kit's package as the working tree has it. */
+export function packagesNow(): KitPackages {
+  return Object.fromEntries(KITS.map((kit) => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'packages', kit, 'package.json'), 'utf8')) as { version: string; private?: boolean };
+    return [kit, { version: pkg.version, private: pkg.private === true }];
+  }));
+}
+
+/** Each kit's package as a rev has it (one it lacks left out). */
+export function packagesAt(rev: string, git: (...args: string[]) => string = gitHere): KitPackages {
+  return Object.fromEntries(KITS.flatMap((kit) => {
+    try {
+      const pkg = JSON.parse(git('show', `${rev}:packages/${kit}/package.json`)) as { version: string; private?: boolean };
+      return [[kit, { version: pkg.version, private: pkg.private === true }]];
+    } catch {
+      return [];
+    }
+  }));
+}
+
+/** A break found: its kit, the entry and the name (or the point), and why, in words. */
+export interface Break {
+  kit: string;
+  what: string;
+  why: string;
+}
+
+/** What the comparison says: the breaks refused, and those told (an unpublished kit's, or one let through). */
+export interface Compared {
+  refused: Break[];
+  told: Break[];
+}
+
+const PUBLISHED_IMPORT = /^@kuraa-writer\/([a-z-]+)(?:\/([a-z-]+))?$/;
+
+/** Each kit's bundled declarations and kits.json, written into `dir` from the kits now. */
+export async function writeDeclarations(dir: string): Promise<void> {
+  // Plain JavaScript, its types said here.
+  const script = './contract-types.mjs';
+  const { bundleDeclarations } = (await import(script)) as { bundleDeclarations: (kits: readonly string[], outDirOf: (kit: string) => string, o?: { chunkFileNames?: string }) => Promise<void> };
+  rmSync(dir, { recursive: true, force: true });
+  await bundleDeclarations(KITS, (kit) => join(dir, kit), { chunkFileNames: 'shared-[name].d.ts' });
+  // Each import of another kit made relative, so that the declarations read each other as they were.
+  for (const kit of KITS) {
+    for (const file of readdirSync(join(dir, kit))) {
+      const path = join(dir, kit, file);
+      const text = readFileSync(path, 'utf8').replace(/(from\s+|import\s*\(\s*)'(@kuraa-writer\/[a-z-]+(?:\/[a-z-]+)?)'/g, (all, lead: string, spec: string) => {
+        const at = PUBLISHED_IMPORT.exec(spec);
+        if (!at || !(KITS as readonly string[]).includes(at[1]!)) return all;
+        return `${lead}'../${at[1]}/${at[2] ?? 'index'}.js'`;
+      });
+      writeFileSync(path, text);
+    }
+  }
+  const record: KitsRecord = {};
+  for (const kit of KITS) {
+    const mod = (await import(`../packages/${kit}/src/index.ts`)) as { POINTS?: { [point: string]: PointVersion }; SERVED?: ServedPoints };
+    record[kit] = { points: { ...mod.POINTS }, served: { ...mod.SERVED } };
+  }
+  writeFileSync(join(dir, 'kits.json'), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/** Every file under a folder, by its path in it, with its text. */
+function filesOf(dir: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else out.set(relative(dir, p), readFileSync(p, 'utf8'));
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
+}
+
+/** Where two folders of declarations differ, by file; none where they are the same. */
+export function differences(a: string, b: string): string[] {
+  const fa = filesOf(a);
+  const fb = filesOf(b);
+  return [...new Set([...fa.keys(), ...fb.keys()])].sort().filter((f) => fa.get(f) !== fb.get(f));
+}
+
+/** A rev's compat/declarations/ written into `dir`, as git has it; false where it has none. */
+export function declarationsAt(rev: string, dir: string, git: (...args: string[]) => string = gitHere): boolean {
+  let names: string[];
+  try {
+    names = git('ls-tree', '-r', '--name-only', rev, '--', DECLARATIONS).split('\n').filter(Boolean);
+  } catch {
+    return false;
+  }
+  if (!names.includes(`${DECLARATIONS}/kits.json`)) return false;
+  for (const name of names) {
+    const to = join(dir, relative(DECLARATIONS, name));
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, git('show', `${rev}:${name}`));
+  }
+  return true;
+}
+
+function gitHere(...args: string[]): string {
+  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+}
+
+/**
+ * The baseline's rev: the newest release (a tag `v*` reachable from HEAD) whose tree has the declarations; else the
+ * first commit that has them (0434 step 2); null where none has.
+ */
+export function baselineRev(git: (...args: string[]) => string = gitHere): string | null {
+  const tags = git('tag', '--merged', 'HEAD', '--sort=-creatordate', '--list', 'v*').split('\n').filter(Boolean);
+  for (const tag of tags) {
+    try {
+      git('cat-file', '-e', `${tag}:${DECLARATIONS}/kits.json`);
+      return tag;
+    } catch {
+      // That release had none.
+    }
+  }
+  const first = git('log', '--diff-filter=A', '--format=%H', '--', `${DECLARATIONS}/kits.json`).split('\n').filter(Boolean).at(-1);
+  return first ?? null;
+}
+
+/** A module's own exports, declared in its kit's files (re-exports of another kit's are that kit's to check). */
+interface Declared {
+  name: string;
+  type: boolean;
+  value: boolean;
+  /** The count of type parameters, filled with `any` where it is compared. */
+  params: number;
+  given: boolean;
+  contributed: boolean;
+  /** Its `@since` tags, `point major.minor`. */
+  since: { point: string; major: number }[];
+  /** A unique symbol's constant, which only another declaration of itself is assignable to: compared by its being there. */
+  unique: boolean;
+}
+
+/** JSDoc tags of a declaration, by name. */
+const tagsOf = (d: ts.Declaration) => ts.getJSDocTags(d).map((t) => ({ name: t.tagName.text, text: typeof t.comment === 'string' ? t.comment : ts.getTextOfJSDocComment(t.comment) ?? '' }));
+
+/** The names a kit's declarations say are contributed by components: what an exported `ExtensionPoint<…>` carries, what a `define…` takes. */
+function contributedNames(sf: ts.SourceFile): Set<string> {
+  const out = new Set<string>();
+  const nameOf = (t: ts.TypeNode | undefined) => (t && ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) ? t.typeName.text : null);
+  const visit = (n: ts.Node) => {
+    if (ts.isVariableDeclaration(n) && n.type && ts.isTypeReferenceNode(n.type) && ts.isIdentifier(n.type.typeName) && n.type.typeName.text === 'ExtensionPoint') {
+      const carried = nameOf(n.type.typeArguments?.[0]);
+      if (carried) out.add(carried);
+    }
+    if (ts.isFunctionDeclaration(n) && n.name && /^define[A-Z]/.test(n.name.text)) {
+      for (const p of n.parameters) {
+        const taken = nameOf(p.type);
+        if (taken) out.add(taken);
+      }
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** A module's exports declared in its kit's own folder. */
+function declaredIn(program: ts.Program, file: string, kitDir: string): Map<string, Declared> {
+  const checker = program.getTypeChecker();
+  const sf = program.getSourceFile(file);
+  const out = new Map<string, Declared>();
+  if (!sf) return out;
+  const module = checker.getSymbolAtLocation(sf);
+  if (!module) return out;
+  const contributed = new Set<string>();
+  for (const f of program.getSourceFiles()) if (resolve(f.fileName).startsWith(`${kitDir}/`)) for (const n of contributedNames(f)) contributed.add(n);
+  for (const exported of checker.getExportsOfModule(module)) {
+    const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+    const decls = symbol.declarations ?? [];
+    if (!decls.length || !decls.every((d) => resolve(d.getSourceFile().fileName).startsWith(`${kitDir}/`))) continue;
+    const tags = decls.flatMap(tagsOf);
+    const typeDecl = decls.find((d) => ts.isInterfaceDeclaration(d) || ts.isTypeAliasDeclaration(d) || ts.isClassDeclaration(d)) as ts.InterfaceDeclaration | ts.TypeAliasDeclaration | ts.ClassDeclaration | undefined;
+    const isType = !!(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Class));
+    const isValue = !!(symbol.flags & (ts.SymbolFlags.Variable | ts.SymbolFlags.Function | ts.SymbolFlags.Class | ts.SymbolFlags.Enum));
+    const saidGiven = tags.some((t) => t.name === 'given');
+    const saidContributed = tags.some((t) => t.name === 'contributed') || contributed.has(exported.name) || contributed.has(symbol.name);
+    const valueType = isValue ? checker.getTypeOfSymbol(symbol) : null;
+    out.set(exported.name, {
+      name: exported.name,
+      type: isType,
+      value: isValue,
+      params: typeDecl?.typeParameters?.length ?? 0,
+      given: saidGiven || !saidContributed,
+      contributed: saidContributed,
+      since: tags.filter((t) => t.name === 'since').flatMap((t) => {
+        const at = /^\s*([A-Za-z][\w.-]*)\s+(\d+)\.\d+/.exec(t.text);
+        return at ? [{ point: at[1]!.includes('.') ? at[1]! : `kuraa.${at[1]}`, major: Number(at[2]) }] : [];
+      }),
+      unique: !!valueType && !!(valueType.flags & ts.TypeFlags.UniqueESSymbol),
+    });
+  }
+  return out;
+}
+
+/** The modules a folder of declarations has: each kit's entries (not its shared chunks), by `kit/entry`. */
+function entriesOf(dir: string): string[] {
+  return KITS.flatMap((kit) => (existsSync(join(dir, kit)) ? readdirSync(join(dir, kit)).filter((f) => f.endsWith('.d.ts') && !f.startsWith('shared-')).map((f) => `${kit}/${f.slice(0, -'.d.ts'.length)}`) : []));
+}
+
+/** The compiler's options for declarations side by side: each module they import from elsewhere found where the kits find it. */
+function optionsFor(dirs: string[]): ts.CompilerOptions {
+  const externals = new Set<string>();
+  for (const dir of dirs) for (const [, text] of filesOf(dir)) for (const m of text.matchAll(/from\s+'([^'.][^']*)'/g)) if (!m[1]!.startsWith('node:') && !m[1]!.startsWith('@kuraa-writer/')) externals.add(m[1]!);
+  const paths: { [name: string]: string[] } = {};
+  for (const name of externals) {
+    for (const from of KITS) {
+      try {
+        const pkgFile = createRequire(join(ROOT, 'packages', from, 'package.json')).resolve(`${name}/package.json`);
+        paths[name] = [dirname(pkgFile)];
+        break;
+      } catch {
+        // Not this kit's.
+      }
+    }
+  }
+  return {
+    target: ts.ScriptTarget.ES2023,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: ['node'],
+    typeRoots: [join(ROOT, 'node_modules/@types')],
+    paths,
+  };
+}
+
+/**
+ * A unique symbol both sides declare alike (language-kit's `TEMPLATE`), made one: only a declaration of itself is
+ * assignable to a unique symbol, so the old and the new copies of one, and every type keyed by it, would never fit
+ * each other, though nothing changed. Each declared in a file both import it from.
+ */
+function shareUniqueSymbols(work: string): void {
+  const shared: string[] = [];
+  const declared = /^(export )?declare const (\w+): unique symbol;$/gm;
+  for (const [file, oldText] of filesOf(join(work, 'old'))) {
+    const newPath = join(work, 'new', file);
+    if (!existsSync(newPath)) continue;
+    const newText = readFileSync(newPath, 'utf8');
+    for (const m of [...oldText.matchAll(declared)]) {
+      if (!newText.includes(m[0])) continue;
+      const name = `${file.replace(/[^\w]/g, '_')}__${m[2]}`;
+      shared.push(`export declare const ${name}: unique symbol;`);
+      const from = relative(dirname(join(work, 'old', file)), join(work, 'symbols.js'));
+      const made = `import { ${name} as ${m[2]} } from './${from}';${m[1] ? ` export { ${m[2]} };` : ''}`;
+      writeFileSync(join(work, 'old', file), readFileSync(join(work, 'old', file), 'utf8').replace(m[0], made));
+      writeFileSync(newPath, readFileSync(newPath, 'utf8').replace(m[0], made));
+    }
+  }
+  writeFileSync(join(work, 'symbols.d.ts'), `${shared.join('\n')}\n`);
+}
+
+/** What a kit's record serves of a point asked for: its newest, or an older major (0434 §2). */
+const servedIn = (record: KitsRecord, point: string, version: string): boolean =>
+  Object.values(record).some((k) => servedBy(k.points[point], k.served[point], version) !== null);
+
+/**
+ * The kits' declarations and points in `oldDir` (the last release's) against `newDir`'s (now): each break, refused
+ * where its kit was published in the old (or `strict`), told where not, or where it is let through (its kit's major
+ * went up, and the point its declaration names is served still in its old major).
+ */
+export function compare(oldDir: string, newDir: string, o: { strict?: boolean; packages: { old: KitPackages; new: KitPackages } }): Compared {
+  const out: Compared = { refused: [], told: [] };
+  const oldKits = JSON.parse(readFileSync(join(oldDir, 'kits.json'), 'utf8')) as KitsRecord;
+  const newKits = JSON.parse(readFileSync(join(newDir, 'kits.json'), 'utf8')) as KitsRecord;
+  const add = (b: Break, letThrough = false) => {
+    const free = o.packages.old[b.kit]?.private === true && !o.strict;
+    (free || letThrough ? out.told : out.refused).push(letThrough ? { ...b, why: `${b.why} (let through: its kit's major went up, and its point's old major is served through its translation)` } : free ? { ...b, why: `${b.why} (told, not refused: ${b.kit} is not published yet)` } : b);
+  };
+  // Every point offered, newest or older, still served: a component naming it still runs.
+  for (const [kit, record] of Object.entries(oldKits)) {
+    for (const [point, version] of [...Object.entries(record.points), ...Object.entries(record.served).flatMap(([p, vs]) => vs.map((v): [string, string] => [p, v]))]) {
+      if (!servedIn(newKits, point, version)) add({ kit, what: `${kit}: ${point} ${version}`, why: `a component naming ${point} ${version} would be refused: no kit offers or serves it now (a point's major is served on, through its translation: SERVED)` });
+    }
+  }
+  // Whether a break of a declaration is let through: its kit's major went up, and a point its declaration names is
+  // served still in the major it names, newer now.
+  const letThrough = (kit: string, d: Declared) => {
+    const was = o.packages.old[kit];
+    const now = o.packages.new[kit];
+    if (!was || !now || Number(now.version.split('.')[0]) <= Number(was.version.split('.')[0])) return false;
+    return d.since.some((s) => {
+      const newest = Object.values(newKits).find((k) => k.points[s.point])?.points[s.point];
+      return !!newest && versionParts(newest).major > s.major && servedIn(newKits, s.point, `${s.major}.0`);
+    });
+  };
+  // The declarations side by side, in a folder of their own beside the generated file.
+  const work = mkdtempSync(join(tmpdir(), 'kuraa-compat-'));
+  try {
+    cpSync(oldDir, join(work, 'old'), { recursive: true });
+    cpSync(newDir, join(work, 'new'), { recursive: true });
+    shareUniqueSymbols(work);
+    const entries = entriesOf(join(work, 'old'));
+    const options = optionsFor([join(work, 'old'), join(work, 'new')]);
+    const files = entries.flatMap((e) => [join(work, 'old', `${e}.d.ts`), join(work, 'new', `${e}.d.ts`)]).filter((f) => existsSync(f));
+    const program = ts.createProgram({ rootNames: files, options });
+    const lines: string[] = ['// Generated by scripts/compat.ts: the kits\' declarations, the last release\'s (O) and now (N), side by side.'];
+    const asserted: { line: number; kit: string; what: string; why: string; d: Declared }[] = [];
+    entries.forEach((entry, i) => {
+      const kit = entry.split('/')[0]!;
+      const oldFile = join(work, 'old', `${entry}.d.ts`);
+      const newFile = join(work, 'new', `${entry}.d.ts`);
+      const olds = declaredIn(program, oldFile, join(work, 'old', kit));
+      if (!existsSync(newFile)) {
+        add({ kit, what: entry, why: `the module ${entry} is gone` });
+        return;
+      }
+      const news = declaredIn(program, newFile, join(work, 'new', kit));
+      lines.push(`import type * as O${i} from './old/${entry}.js';`, `import type * as N${i} from './new/${entry}.js';`);
+      for (const d of olds.values()) {
+        const now = news.get(d.name);
+        const where = `${entry}: ${d.name}`;
+        if (!now || (d.value && !now.value) || (d.type && !now.type)) {
+          add({ kit, what: where, why: !now ? 'it is gone' : d.value && !now.value ? 'it is no longer a run-time export (0434 §4: run-time exports stay)' : 'it is no longer a type' }, letThrough(kit, d));
+          continue;
+        }
+        const args = d.params ? `<${Array(d.params).fill('any').join(', ')}>` : '';
+        const assert = (from: string, to: string, why: string) => {
+          lines.push(`export function a${asserted.length}(x: ${from}): ${to} { return x; }`);
+          asserted.push({ line: lines.length, kit, what: where, why, d });
+        };
+        if (d.type) {
+          if (d.given) assert(`N${i}.${d.name}${args}`, `O${i}.${d.name}${args}`, 'an old consumer\'s view of it no longer fits (what the host gives: the new type is not assignable to the old)');
+          if (d.contributed) assert(`O${i}.${d.name}${args}`, `N${i}.${d.name}${args}`, 'an old provider\'s contribution no longer satisfies it (what components give: the old type is not assignable to the new; a member a provider must give is optional, or a major)');
+        }
+        if (d.value && !d.unique) assert(`typeof N${i}.${d.name}`, `typeof O${i}.${d.name}`, 'what an old component calls or reads of it no longer fits (the new is not assignable to the old)');
+      }
+    });
+    const check = join(work, 'check.ts');
+    writeFileSync(check, `${lines.join('\n')}\n`);
+    const withCheck = ts.createProgram({ rootNames: [check], options, oldProgram: program });
+    const diagnostics = ts.getPreEmitDiagnostics(withCheck, withCheck.getSourceFile(check));
+    const failed = new Map<number, string>();
+    for (const diag of diagnostics) {
+      if (!diag.file || diag.start === undefined) {
+        throw new Error(`compat: ${ts.flattenDiagnosticMessageText(diag.messageText, '\n')}`);
+      }
+      if (resolve(diag.file.fileName) !== resolve(check)) continue;
+      const line = diag.file.getLineAndCharacterOfPosition(diag.start).line + 1;
+      const at = asserted.find((a) => a.line === line);
+      if (!at) throw new Error(`compat: the generated file does not compile (line ${line}): ${ts.flattenDiagnosticMessageText(diag.messageText, ' ')}`);
+      // Each module by its side and name (`new:page-kit/index`), not the folder it was compared in.
+      const text = ts.flattenDiagnosticMessageText(diag.messageText, '\n').replace(/import\("[^"]*\/(old|new)\/([^"]+)"\)/g, '$1:$2');
+      failed.set(line, text.split('\n').slice(0, 4).map((l) => l.trim()).join(' / '));
+    }
+    for (const a of asserted) {
+      const said = failed.get(a.line);
+      if (!said) continue;
+      add({ kit: a.kit, what: a.what, why: `${a.why}: ${said}` }, letThrough(a.kit, a.d));
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  return out;
+}
+
+/** The breaks said in lines for people. */
+export const said = (breaks: Break[]): string => breaks.map((b) => `  ${b.what}: ${b.why}`).join('\n');
+
+async function main(args: string[]): Promise<number> {
+  const strict = args.includes('--strict');
+  const committed = join(ROOT, DECLARATIONS);
+  const work = mkdtempSync(join(tmpdir(), 'kuraa-compat-run-'));
+  try {
+    if (args.includes('--write')) {
+      await writeDeclarations(committed);
+      console.log(`compat: ${DECLARATIONS}/ written from the kits now`);
+      return 0;
+    }
+    let oldDir: string;
+    let newDir: string;
+    let against: string;
+    let packages: { old: KitPackages; new: KitPackages };
+    const release = args.indexOf('--release');
+    if (release >= 0) {
+      // pnpm release's: both as git has them.
+      const [last, commit] = [args[release + 1], args[release + 2]];
+      if (!last || !commit) throw new Error('--release <the last release> <the commit to release>');
+      newDir = join(work, 'new');
+      if (!declarationsAt(commit, newDir)) {
+        console.log(`compat: ${commit} has no ${DECLARATIONS}/: nothing to compare`);
+        return 0;
+      }
+      oldDir = join(work, 'old');
+      against = declarationsAt(last, oldDir) ? last : baselineRev() ?? commit;
+      if (against !== last && !declarationsAt(against, oldDir)) return 0;
+      packages = { old: packagesAt(against), new: packagesAt(commit) };
+    } else {
+      // The kits now, and the committed declarations the same as them.
+      newDir = join(work, 'new');
+      await writeDeclarations(newDir);
+      const stale = differences(committed, newDir);
+      if (stale.length) {
+        console.error(`compat: ${DECLARATIONS}/ is not the kits' declarations now (${stale.slice(0, 5).join(', ')}${stale.length > 5 ? ', …' : ''}): run pnpm compat --write, and commit it`);
+        return 1;
+      }
+      const given = args.indexOf('--against');
+      against = given >= 0 ? args[given + 1]! : baselineRev() ?? '';
+      oldDir = join(work, 'old');
+      if (!against || !declarationsAt(against, oldDir)) {
+        console.log(`compat: no baseline yet (no release, nor any commit, has ${DECLARATIONS}/): the kits' declarations now are the first`);
+        return 0;
+      }
+      packages = { old: packagesAt(against), new: packagesNow() };
+    }
+    const { refused, told } = compare(oldDir, newDir, { strict, packages });
+    if (told.length) console.log(`compat: against ${against}, told (${told.length}):\n${said(told)}`);
+    if (refused.length) {
+      console.error(`compat: against ${against}, these break an old component (0434 §7): a point's change that breaks is a major, with its old declarations kept beside the new and a translation (0434 §2, §4):\n${said(refused)}`);
+      return 1;
+    }
+    console.log(`compat: the kits' declarations fit ${against}'s`);
+    return 0;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await main(process.argv.slice(2));

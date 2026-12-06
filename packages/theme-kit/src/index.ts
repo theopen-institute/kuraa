@@ -142,7 +142,10 @@ export const LEGACY_SIZES = { 'doc-width': { unit: 'rem', least: 30, most: 80, s
 export type LegacySize = keyof typeof LEGACY_SIZES;
 const SIZE_BOUNDS: Record<string, { unit: string; least: number; most: number }> = { ...THEME_SIZES, ...LEGACY_SIZES };
 
-/** A theme: its name for people, and the values it gives (the app's own for the rest). */
+/**
+ * A theme: its name for people, and the values it gives (the app's own for the rest).
+ * @contributed what a theme's author writes (0434 §7: a new member a theme must give is optional, or a major)
+ */
 export interface Theme {
   label: string;
   /** What it is like, in a phrase. */

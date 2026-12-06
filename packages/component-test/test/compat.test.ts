@@ -1,0 +1,137 @@
+// The release-time compatibility check of the kits (0434 §7, scripts/compat.ts): the kits' declarations now are those
+// committed (compat/declarations/) and fit themselves; and, over a small kit of its own, each kind of break refused (a
+// point no longer served, an old consumer's view that no longer fits, an old provider's contribution that no longer
+// satisfies, a run-time export gone), what is no break let be, an unpublished kit's break told, and a break at a kit's
+// major let through where its point's old major is served.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { compare as compareWith, DECLARATIONS, differences, packagesNow, ROOT, writeDeclarations, type KitPackages, type KitsRecord } from '../../../scripts/compat.js';
+
+let dir: string;
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), 'kuraa-compat-test-'));
+});
+afterAll(() => {
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
+
+describe('the kits’ declarations now', () => {
+  it('are those committed, and fit themselves, unpublished or not', async () => {
+    const now = join(dir, 'now');
+    await writeDeclarations(now);
+    expect(differences(join(ROOT, DECLARATIONS), now), 'pnpm compat --write, and commit compat/declarations/').toEqual([]);
+    expect(compareWith(now, now, { strict: true, packages: { old: packagesNow(), new: packagesNow() } })).toEqual({ refused: [], told: [] });
+  }, 120_000);
+});
+
+/** A small page-kit at 1.2.0: a context it gives, a tab it reads (its point's), a function, its points. */
+const KIT = `
+export interface ExtensionPoint<T> { readonly id: string; readonly version: number; readonly contribution?: T }
+/** What a page half is given. */
+export interface PageContext {
+  notify(text: string): void;
+  /** @since page 5.1 */
+  budget(): number;
+}
+/** A tab a page half contributes. */
+export interface Tab {
+  id: string;
+  label: string;
+}
+export declare const SHELL_TABS: ExtensionPoint<Tab>;
+/** @since shell.tabs 1.0 */
+export interface OldPanel { id: string; frame: string }
+export declare function definePage(id: string, page: (ctx: PageContext) => void): { id: string };
+export declare const POINTS: { readonly 'kuraa.page': '5.1'; readonly 'shell.tabs': '1.0' };
+`;
+const record = (o: { version?: string; private?: boolean; points?: KitsRecord[string]['points']; served?: KitsRecord[string]['served'] } = {}): { kits: KitsRecord; packages: KitPackages } => ({
+  kits: { 'page-kit': { points: o.points ?? { 'kuraa.page': '5.1', 'shell.tabs': '1.0' }, served: o.served ?? {} } },
+  packages: { 'page-kit': { version: o.version ?? '1.2.0', private: o.private ?? false } },
+});
+
+/** Each snapshot's packages (their versions, whether published), by its folder. */
+const packagesOf = new Map<string, KitPackages>();
+
+/** A snapshot of the small kit: its declarations as given (the kit's, changed by `change`), and its record. */
+function snapshot(name: string, change: (text: string) => string = (t) => t, kits = record()): string {
+  const at = join(dir, name);
+  mkdirSync(join(at, 'page-kit'), { recursive: true });
+  writeFileSync(join(at, 'page-kit/index.d.ts'), change(KIT));
+  writeFileSync(join(at, 'kits.json'), JSON.stringify(kits.kits));
+  packagesOf.set(at, kits.packages);
+  return at;
+}
+
+/** Two snapshots compared, each with its packages. */
+const compare = (oldDir: string, newDir: string, o: { strict?: boolean } = {}) => compareWith(oldDir, newDir, { ...o, packages: { old: packagesOf.get(oldDir)!, new: packagesOf.get(newDir)! } });
+
+describe('a break of a published kit (0434 §7)', () => {
+  const old = () => snapshot('old');
+
+  it('is none where nothing changed, or where only what keeps old components working did', () => {
+    expect(compare(old(), snapshot('same'))).toEqual({ refused: [], told: [] });
+    // A member added to what the host gives; an optional one to what components give; a run-time export added.
+    const more = snapshot('more', (t) => t.replace('  budget(): number;', '  budget(): number;\n  /** @since page 5.2 */\n  moment(): void;').replace('  label: string;', '  label: string;\n  icon?: string;') + 'export declare function extra(): void;\n');
+    expect(compare(old(), more)).toEqual({ refused: [], told: [] });
+  });
+
+  it('refuses a member gone from what the host gives: an old consumer’s view', () => {
+    const { refused } = compare(old(), snapshot('given', (t) => t.replace('  /** @since page 5.1 */\n  budget(): number;\n', '')));
+    // The context itself, and the function a page half's part is given it by.
+    expect(refused.map((b) => b.what).sort()).toEqual(['page-kit/index: PageContext', 'page-kit/index: definePage']);
+    expect(refused.find((b) => b.what.endsWith('PageContext'))!.why).toMatch(/^an old consumer's view of it no longer fits .*Property 'budget' is missing in type 'new:page-kit\/index\.PageContext'/);
+  });
+
+  it('refuses a member a provider must now give: an old provider’s contribution (a type an ExtensionPoint carries)', () => {
+    const { refused } = compare(old(), snapshot('contributed', (t) => t.replace('  label: string;', '  label: string;\n  order: number;')));
+    expect(refused).toEqual([expect.objectContaining({ what: 'page-kit/index: Tab', why: expect.stringMatching(/^an old provider's contribution no longer satisfies it .*Property 'order' is missing/) })]);
+  });
+
+  it('refuses a run-time export gone, or what an old component calls changed', () => {
+    const { refused } = compare(old(), snapshot('values', (t) => t.replace(/export declare const SHELL_TABS.*\n/, '').replace('page: (ctx: PageContext) => void): { id: string }', 'page: (ctx: PageContext) => void, more: string): { id: string }')));
+    expect(refused.map((b) => [b.what, b.why.split(':')[0]])).toEqual([
+      ['page-kit/index: SHELL_TABS', 'it is gone'],
+      ['page-kit/index: definePage', 'what an old component calls or reads of it no longer fits (the new is not assignable to the old)'],
+    ]);
+  });
+
+  it('refuses a point no longer served: a component naming it would be refused', () => {
+    const tabs2 = (served: KitsRecord[string]['served']) => record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served });
+    expect(compare(old(), snapshot('point', undefined, tabs2({}))).refused).toEqual([
+      expect.objectContaining({ what: 'page-kit: shell.tabs 1.0', why: expect.stringMatching(/^a component naming shell\.tabs 1\.0 would be refused/) }),
+    ]);
+    // Its old major served, through its translation: no break.
+    expect(compare(old(), snapshot('served', undefined, tabs2({ 'shell.tabs': ['1.0'] }))).refused).toEqual([]);
+    // A minor gone back is as bad.
+    expect(compare(old(), snapshot('minor', undefined, record({ points: { 'kuraa.page': '5.0', 'shell.tabs': '1.0' } }))).refused.map((b) => b.what)).toEqual(['page-kit: kuraa.page 5.1']);
+  });
+
+  it('tells, not refuses, an unpublished kit’s break (merit over compatibility, 0434 §4), unless strict', () => {
+    const unpublished = snapshot('unpublished-old', undefined, record({ private: true }));
+    const gone = snapshot('gone', (t) => t.replace(/export declare const SHELL_TABS.*\n/, ''));
+    expect(compare(unpublished, gone)).toEqual({ refused: [], told: [expect.objectContaining({ what: 'page-kit/index: SHELL_TABS', why: expect.stringContaining('told, not refused: page-kit is not published yet') })] });
+    expect(compare(unpublished, gone, { strict: true }).refused.map((b) => b.what)).toEqual(['page-kit/index: SHELL_TABS']);
+  });
+
+  it('lets through, at the kit’s major, an old declaration gone whose point’s old major is served (0434 §2)', () => {
+    const removed = (t: string) => t.replace(/\/\*\* @since shell\.tabs 1\.0 \*\/\nexport interface OldPanel.*\n/, '');
+    const major = snapshot('major', removed, record({ version: '2.0.0', points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served: { 'shell.tabs': ['1.0'] } }));
+    const { refused, told } = compare(old(), major);
+    expect(refused).toEqual([]);
+    expect(told).toEqual([expect.objectContaining({ what: 'page-kit/index: OldPanel', why: expect.stringContaining('let through') })]);
+    // Not without the kit's major.
+    const minor = snapshot('no-major', removed, record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served: { 'shell.tabs': ['1.0'] } }));
+    expect(compare(old(), minor).refused.map((b) => b.what)).toEqual(['page-kit/index: OldPanel']);
+  });
+});
+
+describe('the committed declarations', () => {
+  it('say each kit’s points as its table has them', () => {
+    const kits = JSON.parse(readFileSync(join(ROOT, DECLARATIONS, 'kits.json'), 'utf8')) as KitsRecord;
+    expect(Object.keys(kits)).toEqual(['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit']);
+    expect(kits['page-kit']!.points['kuraa.page']).toMatch(/^5\.\d+$/);
+    expect(kits['feature-kit']!.points).toEqual({});
+  });
+});

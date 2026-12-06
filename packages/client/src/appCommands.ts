@@ -49,7 +49,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
   const { layout, showSource } = ctx;
   /**
    * What can be done now, by name (0192: Go to file's, after `>`): the core's own (a new document, Back and Forward, a
-   * pane beside, the sidebar, Settings, the shortcuts; with a document, how it is seen and what is done with it), then
+   * pane beside, navigation, Settings, the shortcuts; with a document, how it is seen and what is done with it), then
    * every component's.
    */
   function commandList(): PaletteCommand[] {
@@ -62,7 +62,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
     if (L.canGo(t, 1, ctx.stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, keys: APP_KEYS.forward, group, run: () => ctx.goTab(1) });
     out.push({ id: 'core:beside', label: two ? c.closeBeside : c.openBeside, keys: APP_KEYS.beside, group, run: () => ctx.toggleBeside() });
     if (t) out.push({ id: 'core:close-tab', label: c.closeTab, group, run: () => ctx.closeTab(layout.value.active, t.id) });
-    if (ctx.navigationDrawn()) out.push({ id: 'core:sidebar', label: ctx.navHidden.value ? c.showSidebar : c.hideSidebar, keys: APP_KEYS.navigation, group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
+    if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, keys: APP_KEYS.navigation, group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
     const type = ctx.type();
     const doc = !!ctx.path() && !!type && !ctx.viewing();
     if (doc) {

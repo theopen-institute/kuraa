@@ -7,8 +7,8 @@ carries, with the git it carries. Building it needs Rust (`rustup`), and on Linu
 development files (the Tauri workflow's list):
 
 ```sh
-pnpm --filter @kuraa/tauri build        # this platform's app and packages, in apps/tauri/src-tauri/target/release/bundle
-pnpm --filter @kuraa/tauri build:test   # the app the desktop tests drive
+pnpm --filter @kuraa-writer/tauri build        # this platform's app and packages, in apps/tauri/src-tauri/target/release/bundle
+pnpm --filter @kuraa-writer/tauri build:test   # the app the desktop tests drive
 pnpm test:e2e --project tauri           # those tests (KURAA_TAURI_BUILT=1: the app built already)
 node apps/tauri/scripts/test-linux.mjs  # the same on Linux, in a Podman container, from any computer
 ```
@@ -50,7 +50,7 @@ is in the system's folder for apps' data (`~/Library/Application Support/kuraa` 
 
 ## Package the desktop app
 
-`pnpm --filter @kuraa/tauri build` makes this platform's downloads, each needing nothing else, not
+`pnpm --filter @kuraa-writer/tauri build` makes this platform's downloads, each needing nothing else, not
 even git: on a Mac `Kuraa-<version>-mac-<arch>.dmg` (and the `.zip` and `.app.tar.gz` updates are made
 from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
 
@@ -75,7 +75,7 @@ environment, most simply a keychain profile:
 
 ```sh
 xcrun notarytool store-credentials kuraa --apple-id <apple id> --team-id <team id>
-KURAA_SIGN_IDENTITY="Developer ID Application: …" APPLE_KEYCHAIN_PROFILE=kuraa pnpm --filter @kuraa/tauri build
+KURAA_SIGN_IDENTITY="Developer ID Application: …" APPLE_KEYCHAIN_PROFILE=kuraa pnpm --filter @kuraa-writer/tauri build
 ```
 
 **Windows.** An installer, x64 (it also runs on Arm under emulation), for the person installing it
@@ -95,7 +95,7 @@ Kuraa was before 0.14, it uninstalls that first (`src-tauri/windows/hooks.nsh`).
 It needs WebKitGTK 4.1 and glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and later); not musl
 (Alpine).
 
-The app's icon is the placeholder in `apps/tauri/src-tauri/icons` (`pnpm --filter @kuraa/tauri tauri
+The app's icon is the placeholder in `apps/tauri/src-tauri/icons` (`pnpm --filter @kuraa-writer/tauri tauri
 icon <a 1024×1024 png>` makes them all).
 
 ### Updates

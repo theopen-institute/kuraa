@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/format-text",
+  "name": "@kuraa-writer/format-text",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -21,13 +21,13 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/text-type": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13"
   },
   "devDependencies": {
-    "@kuraa/format-pandoc": "workspace:*",
-    "@kuraa/format-rmarkdown": "workspace:*"
+    "@kuraa-writer/format-pandoc": "workspace:*",
+    "@kuraa-writer/format-rmarkdown": "workspace:*"
   }
 }

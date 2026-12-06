@@ -7,9 +7,9 @@ import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
-import type { ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa/run-kit';
-import { renderPagePrograms, renderPageTool } from '@kuraa/render-pandoc';
-import { pack, unpack, type DoneHead, type PageSays } from '@kuraa/render-pandoc/wire';
+import type { ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { renderPagePrograms, renderPageTool } from '@kuraa-writer/render-pandoc';
+import { pack, unpack, type DoneHead, type PageSays } from '@kuraa-writer/render-pandoc/wire';
 
 /** The most a page may send at once: what a job writes (a book as EPUB with its images). */
 const MAX_MESSAGE = 1024 * 1024 * 1024;

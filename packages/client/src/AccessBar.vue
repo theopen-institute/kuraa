@@ -3,7 +3,7 @@
 // may not change it, that it is read only and who may (0066). And, once, that
 // changes of this person's were not kept (0072), with a way to see them.
 import { computed, ref } from 'vue';
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { FileAccess } from './api.js';
 import { S } from './strings.js';
 

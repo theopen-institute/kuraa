@@ -23,9 +23,9 @@ const ROOT = resolve(import.meta.dirname, '..');
 
 /** Each kit's package, and the file its table of points (`POINTS`) is in. */
 export const KITS = [
-  { name: '@kuraa/feature-kit', pkg: 'packages/feature-kit/package.json', table: 'packages/feature-kit/src/points.ts' },
-  { name: '@kuraa/editor-kit', pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' },
-  { name: '@kuraa/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
+  { name: '@kuraa-writer/feature-kit', pkg: 'packages/feature-kit/package.json', table: 'packages/feature-kit/src/points.ts' },
+  { name: '@kuraa-writer/editor-kit', pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' },
+  { name: '@kuraa-writer/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
 ];
 
 /** A table of points as its source writes it (`'kuraa.page': '5.1',` in `export const POINTS = Object.freeze({ … })`). */

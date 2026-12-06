@@ -2,7 +2,7 @@
 // whose address is one of them goes where it says (a section of a book joined from several: `#…`), or is its words
 // alone (a document not in what is rendered, or not found); one whose text is its address (`<doc:k7f3q2>`) reads
 // as the text it gives (the document's title). Every other link is left as it is.
-import type { RenderLinks } from '@kuraa/run-kit';
+import type { RenderLinks } from '@kuraa-writer/run-kit';
 
 type Inline = { t?: string; c?: unknown };
 

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { isBlockRenderer } from '@kuraa/editor-kit';
+import { isBlockRenderer } from '@kuraa-writer/editor-kit';
 import { MERMAID_VERSION, mermaidRenderer } from '../src/index.js';
 
 describe('Mermaid’s renderer', () => {

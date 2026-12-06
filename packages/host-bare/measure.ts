@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import crypto from 'hypercore-crypto';
 import createTestnet from 'hyperdht/testnet.js';
-import { initWorkspace, personKeys, startHost } from '@kuraa/host';
+import { initWorkspace, personKeys, startHost } from '@kuraa-writer/host';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = join(HERE, 'dist');

@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/links",
+  "name": "@kuraa-writer/links",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -45,12 +45,11 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/inspector": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/inspector": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",
@@ -59,6 +58,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@kuraa/format-pandoc": "workspace:*"
+    "@kuraa-writer/format-pandoc": "workspace:*"
   }
 }

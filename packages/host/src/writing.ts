@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
 import { present, unportablePath } from './files.js';
-import { cleanImage, filesFolderOf, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa/kernel';
+import { cleanImage, filesFolderOf, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel';
 
 export { MAX_IMAGE_BYTES };
 

@@ -1,8 +1,8 @@
 // A cover by chance (0419), for Add cover: a photo from Unsplash, where the person has a key and Unsplash answers;
 // else one of the workspace's pictures; else none, and the picker is opened for one chosen. The photo is told to
 // Unsplash as it is set, as one chosen in the picker is.
-import type { PageContext } from '@kuraa/feature-kit/client';
-import { relativeTarget } from '@kuraa/kernel';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import { relativeTarget } from '@kuraa-writer/kernel';
 import { COVER, COVER_BY, COVER_BY_LINK, IMAGE, NO_COVER } from './cover.js';
 import { RANDOM, USED } from './routes.js';
 

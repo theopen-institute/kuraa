@@ -1,9 +1,9 @@
 // A feature's host half: what it brings to every host that loads it, and what it
 // does for each workspace where it is on. The host imports no feature: whoever
 // starts it passes them (the command line, the desktop app, `pnpm dev`: the
-// standard list in @kuraa/features), as run components are.
+// standard list in @kuraa-writer/features), as run components are.
 import type { Node } from 'prosemirror-model';
-import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
+import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
 import type { Budget } from './budget.js';
 import type { Notice } from './notices.js';
 import { RouteError, checked, isBytes, queryObject, queryString, type BytesReply, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from './routes.js';
@@ -357,7 +357,7 @@ export type ConvertedFile =
  * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
  * them, both together where it is on no words. The kernel's, the same as run-kit's.
  */
-export { commentMarks } from '@kuraa/kernel';
+export { commentMarks } from '@kuraa-writer/kernel';
 
 /** A new file (WorkspaceContext.create): a workspace path, and its text or its bytes. */
 export interface NewFile {
@@ -972,7 +972,7 @@ export interface WorkspaceIndexService {
 }
 
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the page's contract has it). */
-export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
+export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
 
 /**
  * A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. Where it

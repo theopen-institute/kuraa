@@ -3,7 +3,7 @@
 // the engine hyphenates in it, its spell checker and its line breaking know it; and its direction, right to left for
 // Arabic, Hebrew and the like, as the editor's `dir` (each block's own is `auto`, so a paragraph in another script
 // runs its own way).
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 
 /** A language tag as BCP 47 has it (`en-GB`, `pt-BR`, `de`), canonical (`deu` is `de`); null where it is not one. */
 export function languageTag(value: unknown): string | null {

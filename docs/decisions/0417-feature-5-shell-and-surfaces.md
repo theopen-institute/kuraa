@@ -31,10 +31,21 @@ settings schema on `defineHost`; a person part's `settings`) merged with this, a
 merged (aef5afe3), after the template's page part on `definePage` (78e44490); the wiki's page for a component's
 author, *Making components*, merged (bc764f52); the manifest's JSON Schema, written by `pnpm schemas`, followed each
 step. That finishes step 7. The credentials step (`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`,
-`network` and `hosts`; Header art's key moved) merged (a140cab8). **Left after the build**: `@kuraa/editor` and
-`@kuraa/sidebar`'s contracts are not yet published or shared with pages from elsewhere (one from elsewhere makes its own
-token for their points, `extensionPoint('editor.plugins', 1)`), nor are the kits on npm; `network` is enforced for a
+`network` and `hosts`; Header art's key moved) merged (a140cab8). **Left after the build**: the kits are not yet on npm; `network` is enforced for a
 feature's `ctx.fetch` only, a run component's declared until their own record (0418 §9).
+
+After the build, the editor's contract is published and shared, as the kits are (the sidebar's was too, until
+[0424](0424-the-sidebar-a-component-its-point-the-shells.md) moved its point to the shell, `shell.views` in
+feature-kit, and took the sidebar's contract and its publishing away):
+
+- **In the table of what is shared** (`shared-modules.json`), the page's alone: `@kuraa/editor/contract`. So the
+  page's import map gives it, a component's build leaves it out, its declarations are written as the kits'
+  (`contract-types.mjs`), `build:contracts` builds it, and the reference shows it. A component from elsewhere imports
+  its tokens and types by name, as Kuraa's own do; the example and the fixtures make no tokens of their own any more.
+- **The package publishes its `/contract` alone** (`publishConfig.exports`, `files: ["dist"]`), the kits and
+  ProseMirror its peers. `@kuraa/editor` is nothing else.
+- **`check` asks for it by point**: a component naming `editor.*` or `shown.places` names `@kuraa/editor` among its
+  `peerDependencies`.
 
 Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
 `shell.surfaces` 1.0 (merged before any release, so no minor), so:
@@ -357,7 +368,8 @@ Step 4c, as built, reads §1, §3 and §6 so:
   from a feature 4 page half's editor, deprecated.
 - **A part over the title chooses images by `window.chooseImages`**, as every page part may; the band no longer hands
   its parts the editor's dialog.
-- **`sidebar.views` is the sidebar's, gathered by the shell**: its token and types in `@kuraa/sidebar/contract`, its
+- **`sidebar.views` is the sidebar's, gathered by the shell** (since [0424](0424-the-sidebar-a-component-its-point-the-shells.md),
+  the shell's: `shell.views` in feature-kit): its token and types in `@kuraa/sidebar/contract`, its
   manifest providing it. The shell reads the views of the features whose manifests name it, keeps their keys (each a
   command, `view:<id>`) and gives them to whichever navigation is in place, as 0418 §5 lets a second navigation offer
   the same point. The core reads that one component's contract, its types and token, and nothing else of it. A view's

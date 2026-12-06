@@ -25,7 +25,7 @@ import type { KeyPair } from '../keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 
 // The events, and the texts they sign and are hashed by: the kernel's, the same in the browser (0339).
-import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa/kernel';
+import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel';
 export type { Inception, KeyEvent, Rotation };
 
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');

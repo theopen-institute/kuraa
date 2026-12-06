@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { personKeys, startHost, startHub, type RunningHost, type RunningHub } from '@kuraa/host';
+import { personKeys, startHost, startHub, type RunningHost, type RunningHub } from '@kuraa-writer/host';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -61,7 +61,7 @@ async function desktop(name: string, o: { dir?: string; invitation?: string } = 
     git(dir, '-c', `user.name=${name}`, '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'Initial');
   }
   if (o.invitation) {
-    const { joinWorkspace } = await import('@kuraa/host');
+    const { joinWorkspace } = await import('@kuraa-writer/host');
     dir = join(tmp(name.toLowerCase()), 'w');
     await joinWorkspace({ dir, invitation: o.invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing });
   }

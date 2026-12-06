@@ -3,9 +3,9 @@
 // features that keep links (the Library's notes), and the core's own (a device's notebooks, device-links.ts). Apart from
 // the banner's routes (outside-links.ts), which the host's HTTP table holds.
 import { stat } from 'node:fs/promises';
-import { fieldNames, KURAA_FIELD_PREFIX } from '@kuraa/kernel';
-import { readWorkspaceFile } from '@kuraa/run-kit/node';
-import type { LinkedDocumentsService } from '@kuraa/feature-kit/host';
+import { fieldNames, KURAA_FIELD_PREFIX } from '@kuraa-writer/kernel';
+import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import type { LinkedDocumentsService } from '@kuraa-writer/feature-kit/host';
 import type { Host } from './host.js';
 
 const headers = new Map<string, { stamp: string; fields: Record<string, unknown> | null }>();

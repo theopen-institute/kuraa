@@ -6,9 +6,9 @@
 // What a part is told of the document (it was edited, whether it may be changed)
 // goes to whoever it asked to be told.
 import { computed, onBeforeUnmount, watch } from 'vue';
-import { EDITOR_UNDER_TITLE, type TitleDocument, type UnderTitlePart } from '@kuraa/editor/contract';
+import { EDITOR_UNDER_TITLE, type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec } from '@kuraa/editor-kit';
+import type { HeaderSpec } from '@kuraa-writer/editor-kit';
 import type { ActiveFeature } from './features.js';
 import FeatureMount from './FeatureMount.vue';
 import { contributedTo } from './pointsInUse.js';

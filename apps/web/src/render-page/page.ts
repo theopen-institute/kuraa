@@ -2,8 +2,8 @@
 // has, and runs each job the hub hands it in a worker of its own, ended when the job is given up. The programs come
 // from the hub (RENDER_TOOLS_PATH), compiled once each, when first needed. Connects again whenever the hub goes (the
 // app suspended and resumed, the host started again).
-import type { ProgramRun } from '@kuraa/run-kit';
-import { pack, RENDER_PAGE_PATH, RENDER_TOOLS_PATH, unpack, type HostSays, type JobHead } from '@kuraa/render-pandoc/wire';
+import type { ProgramRun } from '@kuraa-writer/run-kit';
+import { pack, RENDER_PAGE_PATH, RENDER_TOOLS_PATH, unpack, type HostSays, type JobHead } from '@kuraa-writer/render-pandoc/wire';
 import type { WorkerAnswer, WorkerJob } from './render-worker.js';
 
 const token = new URLSearchParams(location.hash.slice(1)).get('token') ?? '';

@@ -7,16 +7,16 @@
 // nothing on disk until something is typed; the name following the template
 // renamed, forgotten when it is deleted.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { linksFeature } from '@kuraa/links';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
-import { templatesFeature } from '@kuraa/templates';
-import { ASKED_BY } from '@kuraa/feature-kit';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { linksFeature } from '@kuraa-writer/links';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { templatesFeature } from '@kuraa-writer/templates';
+import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };

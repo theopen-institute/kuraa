@@ -4,102 +4,106 @@
   "bare": ["assert", "buffer", "child_process", "crypto", "dgram", "dns", "events", "fs", "fs/promises", "http", "https", "module", "net", "os", "path", "process", "querystring", "stream", "stream/promises", "string_decoder", "timers", "tls", "tty", "url", "util", "worker_threads", "zlib"],
   "modules": [
     {
-      "name": "@kuraa/feature-kit",
+      "name": "@kuraa-writer/feature-kit",
       "host": true,
       "page": true
     },
     {
-      "name": "@kuraa/feature-kit/host",
+      "name": "@kuraa-writer/feature-kit/host",
       "host": true
     },
     {
-      "name": "@kuraa/feature-kit/client",
+      "name": "@kuraa-writer/feature-kit/client",
       "page": true
     },
     {
-      "name": "@kuraa/feature-kit/storage",
+      "name": "@kuraa-writer/feature-kit/storage",
       "host": true,
       "page": true
     },
     {
-      "name": "@kuraa/feature-kit/theme",
+      "name": "@kuraa-writer/feature-kit/theme",
       "host": true,
       "page": true
     },
     {
-      "name": "@kuraa/feature-kit/language",
+      "name": "@kuraa-writer/feature-kit/language",
       "host": true,
       "page": true
     },
     {
-      "name": "@kuraa/feature-kit/platform",
+      "name": "@kuraa-writer/feature-kit/platform",
       "host": true,
       "page": true
     },
     {
-      "name": "@kuraa/run-kit",
+      "name": "@kuraa-writer/run-kit",
       "host": true
     },
     {
-      "name": "@kuraa/run-kit/code",
+      "name": "@kuraa-writer/run-kit/code",
       "host": true
     },
     {
-      "name": "@kuraa/run-kit/syncs",
+      "name": "@kuraa-writer/run-kit/syncs",
       "host": true
     },
     {
-      "name": "@kuraa/run-kit/references",
+      "name": "@kuraa-writer/run-kit/references",
       "host": true
     },
     {
-      "name": "@kuraa/run-kit/devices",
+      "name": "@kuraa-writer/run-kit/devices",
       "host": true
     },
     {
-      "name": "@kuraa/run-kit/voices",
+      "name": "@kuraa-writer/run-kit/voices",
       "host": true
     },
     {
-      "name": "@kuraa/run-kit/formats",
+      "name": "@kuraa-writer/run-kit/formats",
       "host": true
     },
     {
-      "name": "@kuraa/run-kit/node",
+      "name": "@kuraa-writer/run-kit/node",
       "host": true
     },
     {
-      "name": "@kuraa/editor-kit",
+      "name": "@kuraa-writer/editor-kit",
       "host": true,
       "page": true
     },
     {
-      "name": "@kuraa/text-type",
+      "name": "@kuraa-writer/text-type",
       "host": true,
       "page": true
     },
     {
-      "name": "@kuraa/feature-ui",
+      "name": "@kuraa-writer/editor/contract",
       "page": true
     },
     {
-      "name": "@kuraa/feature-ui/FileIcon.vue",
+      "name": "@kuraa-writer/feature-ui",
       "page": true
     },
     {
-      "name": "@kuraa/feature-ui/FieldInput.vue",
+      "name": "@kuraa-writer/feature-ui/FileIcon.vue",
       "page": true
     },
     {
-      "name": "@kuraa/feature-ui/DocIcon.vue",
+      "name": "@kuraa-writer/feature-ui/FieldInput.vue",
       "page": true
     },
     {
-      "name": "@kuraa/feature-ui/icons",
+      "name": "@kuraa-writer/feature-ui/DocIcon.vue",
       "page": true
     },
     {
-      "name": "@kuraa/format-pdf/PdfView.vue",
+      "name": "@kuraa-writer/feature-ui/icons",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-pdf/PdfView.vue",
       "page": true,
       "published": false,
       "why": "The PDF viewer, shared so that the Library and Devices show PDFs with format-pdf's (0334); a component's, not published: a contract member is to show one (`mountShown`)"

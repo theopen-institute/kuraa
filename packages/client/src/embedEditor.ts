@@ -4,9 +4,9 @@
 import { defineComponent, getCurrentInstance, h, render } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem, ShellProviders } from '@kuraa/feature-kit/client';
-import type { TypeRegistry } from '@kuraa/kernel';
-import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
+import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem, ShellProviders } from '@kuraa-writer/feature-kit/client';
+import type { TypeRegistry } from '@kuraa-writer/kernel';
+import type { FormatEditor, Spelling } from '@kuraa-writer/editor-kit';
 import type { HostApi, RunInfo } from './api.js';
 import type { BoundCommand } from './commands.js';
 import type { ActiveFeature } from './features.js';

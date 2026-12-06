@@ -7,9 +7,9 @@
 // everyone sees and that can be undone; × takes it out again. Nothing drawn
 // where the set puts no column there.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
-import type { TitleDocument } from '@kuraa/editor/contract';
-import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { TitleDocument } from '@kuraa-writer/editor/contract';
+import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
 import { SET } from './routes.js';
 import type { DocumentSet, Property, Value } from './set.js';

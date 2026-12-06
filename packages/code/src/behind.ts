@@ -7,7 +7,7 @@
 //
 // Chunks have no ids, so a step is matched to a chunk as runs are: a labelled chunk by its label; an unlabelled one
 // by its position or its code. A chunk's latest step is the one that counts: it is what the session holds of it.
-import type { CodeChunkKey, CodeChunkState, CodeStep } from '@kuraa/feature-kit/client';
+import type { CodeChunkKey, CodeChunkState, CodeStep } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 
 /** What is said with a chunk (chunks.ts draws it). */

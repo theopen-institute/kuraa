@@ -1,6 +1,6 @@
 // The host's HTTP API's answers and requests, as the client reads and sends them (api.ts's).
-import type { ChunkRef, MadeFrom } from '@kuraa/session/model';
-import type { Json } from '@kuraa/feature-kit';
+import type { ChunkRef, MadeFrom } from '@kuraa-writer/session/model';
+import type { Json } from '@kuraa-writer/feature-kit';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -96,7 +96,7 @@ export interface ToolsInfo {
   arch: string | null;
   tools: ToolInfo[];
 }
-export type { PackageResult } from '@kuraa/kernel';
+export type { PackageResult } from '@kuraa-writer/kernel';
 export interface RunRequest { path: string; engine: string; code: string; header: string; chunk: ChunkRef; by: { name: string; email: string; color: string } }
 /** A file in the workspace. A document has a title (null if it has none yet); other files have no `title`. */
 /** How a document imported from another workspace stands against it (0415, step 2), as the hub says. */
@@ -184,7 +184,7 @@ export interface PermissionsInfo {
 }
 
 /** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
-export type { Publications as PublicationsInfo } from '@kuraa/feature-kit/client';
+export type { Publications as PublicationsInfo } from '@kuraa-writer/feature-kit/client';
 
 /** The workspace's write rules and groups (0066). */
 export interface RulesInfo {
@@ -301,7 +301,7 @@ export interface SyncTargetInfo {
   /** Saves here it does not have yet (as far as this device knows); null if unknown. */
   pending?: number | null;
 }
-/** A sync the host's components bring (the online copy, @kuraa/sync-git), and its targets. */
+/** A sync the host's components bring (the online copy, @kuraa-writer/sync-git), and its targets. */
 export interface SyncInfo {
   id: string;
   label: string;

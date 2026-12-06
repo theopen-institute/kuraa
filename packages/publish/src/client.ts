@@ -1,7 +1,7 @@
 // Publish's page part (0328; 0417 §3): Publish… in the open document's menu (`shell.menus`), where the workspace is
 // shared through a server, opening the Publish dialog (0268) over the page (`shell.surfaces`, the dialog layer).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import PublishDialog from './PublishDialog.vue';
 import { S } from './strings.js';
 

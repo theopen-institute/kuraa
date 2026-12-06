@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import pandocComponent, { pandocWasm, typstParts } from '@kuraa/render-pandoc';
+import pandocComponent, { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
 import { startHost, type RunningHost } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 

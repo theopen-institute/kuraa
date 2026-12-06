@@ -12,9 +12,9 @@
 //                        loader (host-halves.ts, 0364)
 // Once serving it says `KURAA_READY <url> <token>` on a line of its own; failing, `KURAA_FAILED <why>`.
 // First: libgit2's thread starts while the rest is evaluated (0358).
-import '@kuraa/host/early';
+import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
-import { initWorkspace, joinWorkspace, personKeys, startHost, type HostTimings } from '@kuraa/host';
+import { initWorkspace, joinWorkspace, personKeys, startHost, type HostTimings } from '@kuraa-writer/host';
 import { useBareHostHalves } from './host-halves.js';
 
 const env = process.env;

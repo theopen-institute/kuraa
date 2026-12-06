@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/device-remarkable",
+  "name": "@kuraa-writer/device-remarkable",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -19,13 +19,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "@pdf-lib/fontkit": "1.1.1",
     "pdf-lib": "1.17.1",
     "rmapi-js": "15.0.0"
   },
   "devDependencies": {
-    "@kuraa/format-pdf": "workspace:*"
+    "@kuraa-writer/format-pdf": "workspace:*"
   }
 }

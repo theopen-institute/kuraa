@@ -22,13 +22,13 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // by vue-tsc). And the test kit (step 11), not shared: its own API alone (the host it carries is built in).
 const TABLE = kits();
 const KITS = {
-  ...Object.fromEntries([...TABLE].map(([pkg, entries]) => [pkg.replace(/^@kuraa\//, ''), entries])),
+  ...Object.fromEntries([...TABLE].map(([pkg, entries]) => [pkg.replace(/^@kuraa-writer\//, ''), entries])),
   'component-test': ['index'],
 };
 /** What a kit may import in its declarations: what is published, and what its users have. */
 const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/, /^typescript$/];
 /** What is not published: its declarations taken in, from its package's source. */
-const UNPUBLISHED = { '@kuraa/kernel': 'kernel/src/index.d.ts' };
+const UNPUBLISHED = { '@kuraa-writer/kernel': 'kernel/src/index.d.ts' };
 
 const kit = process.argv[2];
 if (!KITS[kit]) throw new Error(`Which kit? One of ${Object.keys(KITS).join(', ')}`);

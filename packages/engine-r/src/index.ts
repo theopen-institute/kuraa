@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import {
   defineRunComponent,
   type ChunkOutput, type Engine, type EngineContext, type EngineSession, type RunRequest, type RunResult, type SandboxProcess,
-} from '@kuraa/run-kit';
+} from '@kuraa-writer/run-kit';
 import { R_DRIVER, REPLY_PREFIX } from './driver.js';
 import { imageRecipe } from './recipe.js';
 import { isUsed, layout, rPackages } from './packages.js';
@@ -320,7 +320,7 @@ export const rEngine: Engine = {
 };
 
 export default defineRunComponent({
-  name: '@kuraa/engine-r',
+  name: '@kuraa-writer/engine-r',
   engines: [rEngine],
   acknowledges: [{ name: 'R', licence: 'GPL-2.0 or GPL-3.0', url: 'https://www.r-project.org', about: 'Running the R code in a document.', group: 'programs' }],
 });

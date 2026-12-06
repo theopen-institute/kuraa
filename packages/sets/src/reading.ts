@@ -1,7 +1,7 @@
 // The start of a document as a reader reads it, for the line under its row in a set's list: its type's own reading
 // of the text (`parse`, the editor's), so that every mark the format knows (emphasis, lists at any depth, rules,
 // breaks, escapes, tables, divs) is a mark, not words. A type's `prose` keeps those marks, as counting words wants.
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 
 const HEADER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 /** How much of a Markdown document's text past its header is read for its start: more than a list shows, in blocks. */

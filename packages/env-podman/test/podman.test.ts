@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_POLICY, type StartRequest } from '@kuraa/run-kit';
+import { DEFAULT_POLICY, type StartRequest } from '@kuraa-writer/run-kit';
 import { imageTag, OWNER, podmanEnvironment, removeOrphans, runArgs, usage } from '../src/index.js';
 
 const base = { name: 'kuraa-r-1', tag: 'localhost/kuraa-env:abc', workspace: '/Users/p/notes', scratch: '/Users/p/notes/.git/kuraa/run/scratch/x', files: '/Users/p/notes/.git/kuraa/run/engines/r', argv: ['Rscript', '/kuraa/driver.R'], cwd: '/work' };

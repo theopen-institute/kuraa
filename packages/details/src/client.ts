@@ -3,8 +3,8 @@
 // file tree (its label and status said on pointing: a file mark, `kuraa.file-marks`, 0417 §6), and its settings
 // (`shell.settings`): the workspace's statuses, fields and keywords' colours.
 import { createApp, type Component } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa/feature-kit/client';
-import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa/inspector/contract';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import DetailsSection from './DetailsSection.vue';
 import DetailsSettings from './DetailsSettings.vue';
 import FieldsSection from './FieldsSection.vue';

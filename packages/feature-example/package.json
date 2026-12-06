@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/feature-example",
+  "name": "@kuraa-writer/feature-example",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,16 +9,15 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/text-type": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@kuraa/component-fakes": "workspace:*",
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/sidebar": "workspace:*"
+    "@kuraa-writer/component-fakes": "workspace:*"
   }
 }

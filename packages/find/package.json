@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/find",
+  "name": "@kuraa-writer/find",
   "version": "0.1.0",
   "description": "Find and replace in the open document (0160; a feature of its own since 0313).",
   "private": true,
@@ -25,8 +25,8 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
     "prosemirror-search": "1.1.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",

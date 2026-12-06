@@ -4,16 +4,16 @@
 // header (for formats with one) is edited in Document settings, through the view
 // this exposes.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem, type ShellProviders } from '@kuraa/feature-kit/client';
+import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
+import { browserStorage, FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem, type ShellProviders } from '@kuraa-writer/feature-kit/client';
 import type { BoundCommand } from './commands.js';
-import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
+import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa-writer/session/client';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
-import { DELIBERATE_EDIT, type FormatEditor, type Spelling } from '@kuraa/editor-kit';
+import { DELIBERATE_EDIT, type FormatEditor, type Spelling } from '@kuraa-writer/editor-kit';
 import type { HostApi, RunInfo } from './api.js';
 import type { Settings } from './settings.js';
 import type { EditorStatus } from './types.js';
@@ -29,7 +29,7 @@ import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
-import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa/editor-kit';
+import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa-writer/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
@@ -42,7 +42,7 @@ import { marginLayout, type ActiveFeature } from './features.js';
 import { providersFor } from './pointsInUse.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { contributes } from './pointsInUse.js';
-import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
+import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { readOnlyGuard } from './readOnly.js';
 import { editorLayer } from './editorLayer.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';

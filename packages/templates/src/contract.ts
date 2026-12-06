@@ -1,5 +1,5 @@
 // Templates' contract (docs/decisions/0211-templates.md): what other components
-// may use of @kuraa/templates. Plain data and pure functions, no framework and
+// may use of @kuraa-writer/templates. Plain data and pure functions, no framework and
 // no state.
 //
 // A templates folder is a folder whose `.kuraa-templates.yml` says
@@ -13,7 +13,7 @@
 // begins with that template's text, its title left to type. The top level's is
 // `.kuraa-templates.yml` at the top, which says only that.
 import { parse, stringify } from 'yaml';
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 
 /** The file that makes its folder a templates folder, and names the template its new documents begin with. */
 export const TEMPLATES_FILE = '.kuraa-templates.yml';

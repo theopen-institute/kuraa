@@ -9,9 +9,9 @@
 // shared has no rules), as the open document is typed in then too.
 import { useBudget } from './budget.js';
 import { onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
-import type { FeatureMenuEntry, FeatureMenuItem, ShellProviders } from '@kuraa/feature-kit/client';
-import type { DocumentType } from '@kuraa/kernel';
+import type { FormatEditor, Spelling } from '@kuraa-writer/editor-kit';
+import type { FeatureMenuEntry, FeatureMenuItem, ShellProviders } from '@kuraa-writer/feature-kit/client';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, RunInfo } from './api.js';
 import type { BoundCommand } from './commands.js';

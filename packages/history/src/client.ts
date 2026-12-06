@@ -1,7 +1,7 @@
 // History's page part (0317; 0417 §3): its surface beside the document (`shell.surfaces`), staying while a version is
 // shown in the document's place (`versions`), and Save version… in the document's menu (`shell.menus`), by name, as you.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type PageContext } from '@kuraa-writer/feature-kit/client';
 import HistoryPanel from './HistoryPanel.vue';
 import { S } from './strings.js';
 

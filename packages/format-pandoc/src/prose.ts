@@ -1,7 +1,7 @@
 // What a reader reads of a Markdown document (0094, 0123): the type's `prose`,
 // whose words the app counts everywhere (the kernel's countWords and
 // wordChange), however a document is reached (open, on the host, in a book).
-import { countWords } from '@kuraa/kernel';
+import { countWords } from '@kuraa-writer/kernel';
 
 const HEADER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 

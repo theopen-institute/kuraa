@@ -2,7 +2,7 @@
 // viewer it shares with components (./PdfView.vue, 0334), once its bytes have
 // come from the host. Browser only; the host never loads this.
 import { createApp, h } from 'vue';
-import type { FormatView } from '@kuraa/editor-kit';
+import type { FormatView } from '@kuraa-writer/editor-kit';
 import PdfFile from './PdfFile.vue';
 
 export const pdfView: FormatView = {

@@ -1,5 +1,5 @@
 // The comments and origin the "same as before" test sends the field note with (0242).
-import type { PdfOrigin, SentComment } from '@kuraa/run-kit';
+import type { PdfOrigin, SentComment } from '@kuraa-writer/run-kit';
 
 export const COMMENTS: SentComment[] = [
   { quote: { exact: 'I never trusted the council' }, by: 'Ana', text: 'Is this the 2019 council, or the new one?', replies: [{ by: 'Ben', text: 'The new one: she moved in 2021.' }] },

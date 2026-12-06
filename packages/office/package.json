@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/office",
+  "name": "@kuraa-writer/office",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -26,9 +26,9 @@
     "./sources.json": "./src/sources.json"
   },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45"
   }
 }

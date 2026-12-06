@@ -3,7 +3,7 @@
 // splitting and merging, over Pandoc markdown as the editor has it.
 import { describe, expect, it } from 'vitest';
 import type { Node } from 'prosemirror-model';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { folderTextName, isFolderText, nestedPlace, orderAfterNesting, placeAfter } from '../src/contract.js';
 import { foldersWithText } from '../src/index.js';
 import { bodyBlocks, cutNow, footnoteLabels, planSplit, relabelled, type SplitPlan } from '../src/split.js';

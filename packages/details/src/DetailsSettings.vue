@@ -4,8 +4,8 @@
 // choices, a default), kept as a set's properties are (0142); and the colours of
 // its keywords. Each saved as it is changed.
 import { computed, ref } from 'vue';
-import type { PageContext, FeatureSettings } from '@kuraa/feature-kit/client';
-import { coerce, keyFor, PROPERTY_TYPES, type Property, type PropertyType } from '@kuraa/sets/contract';
+import type { PageContext, FeatureSettings } from '@kuraa-writer/feature-kit/client';
+import { coerce, keyFor, PROPERTY_TYPES, type Property, type PropertyType } from '@kuraa-writer/sets/contract';
 import { COLOURS, keywordColourOf } from './details.js';
 import { fieldsOf, keywordColours, reservedField, statusesOf, used } from './store.js';
 import { S } from './strings.js';

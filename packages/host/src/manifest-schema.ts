@@ -5,10 +5,10 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, HOST_PATTERN, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa/feature-kit';
-import type { HostFeature } from '@kuraa/feature-kit/host';
-import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
-import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
+import { FEATURE_ID, HOST_PATTERN, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa-writer/feature-kit';
+import type { HostFeature } from '@kuraa-writer/feature-kit/host';
+import { POINTS as EDITOR_POINTS } from '@kuraa-writer/editor-kit';
+import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
 
 /** The points this host offers of its own (the core's and the device's), each at its version: the kits' tables. */
 export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
@@ -75,7 +75,11 @@ const points = (field: string, example: string) => {
 /** Feature 4's page half (defineClientFeature), gone with feature 5.0 (0417 step 4): refused by name, saying what took its place. */
 const FEATURE_4 = 'kuraa.feature';
 const FEATURE_4_GONE =
-  'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "5.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "sidebar.views", …)';
+  'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "5.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "shell.views", …)';
+/** The sidebar's views, the shell's point since 0424: refused by name, saying what it is now. */
+const SIDEBAR_VIEWS = 'sidebar.views';
+const SIDEBAR_VIEWS_GONE =
+  'it names "sidebar.views", which is the shell\'s now (0424): "shell.views" ("requires": { "shell.views": "1.0" }), its token SHELL_VIEWS from @kuraa-writer/feature-kit/client';
 
 const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
@@ -150,6 +154,7 @@ export const manifestSchema = z
     error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.page": "5.0"), with "brings" saying what it brings (0403)',
   })
   .refine((m) => !(FEATURE_4 in (m.requires ?? {})) && !(FEATURE_4 in (m.uses ?? {})), { error: FEATURE_4_GONE })
+  .refine((m) => ![m.requires, m.uses, m.provides].some((p) => SIDEBAR_VIEWS in (p ?? {})), { error: SIDEBAR_VIEWS_GONE })
   .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
     error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
   });
@@ -163,13 +168,13 @@ export const broughtBy = (m: Pick<Manifest, 'brings'>): [BringsKind, string][] =
 /** Whether an offer of a point serves one asked for: the kit's rule (0403). */
 export { serves };
 
-/** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa/…` may take an id of Kuraa's own). */
+/** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa-writer/…` may take an id of Kuraa's own). */
 export function manifestProblem(m: unknown, packageName: string | null): string | null {
   const parsed = manifestSchema.safeParse(m);
   if (!parsed.success) return parsed.error.issues[0]?.message ?? 'its "kuraa" field in package.json is not a manifest';
   const v = parsed.data;
   const publisher = publisherOf(v.id);
-  if (publisher === null && !packageName?.startsWith('@kuraa/')) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
+  if (publisher === null && !packageName?.startsWith('@kuraa-writer/')) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
   const brought = broughtBy(v);
   // From elsewhere: each id its publisher's, as its manifest's is (Kuraa's own are not for it to take).
   if (publisher !== null) {
@@ -242,13 +247,16 @@ export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): stri
  */
 export function manifestJsonSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { target: 'draft-2020-12', unrepresentable: 'any' }) as Record<string, unknown> & { properties: Record<string, Record<string, unknown>> };
-  // Feature 4's page half refused by name (FEATURE_4_GONE), in what it requires and uses.
+  // Feature 4's page half refused by name (FEATURE_4_GONE), in what it requires and uses; the sidebar's views, the
+  // shell's now (SIDEBAR_VIEWS_GONE), wherever named.
+  const gone = (...names: string[]) => ({ not: { anyOf: names.map((n) => ({ required: [n] })) } });
   schema.properties.requires = {
     ...schema.properties.requires,
-    not: { required: [FEATURE_4] },
+    ...gone(FEATURE_4, SIDEBAR_VIEWS),
     examples: [Object.fromEntries(Object.entries(OFFERED).slice(0, 1))],
   };
-  schema.properties.uses = { ...schema.properties.uses, not: { required: [FEATURE_4] } };
+  schema.properties.uses = { ...schema.properties.uses, ...gone(FEATURE_4, SIDEBAR_VIEWS) };
+  schema.properties.provides = { ...schema.properties.provides, ...gone(SIDEBAR_VIEWS) };
   return {
     title: 'A Kuraa component’s manifest ("kuraa" in its package.json)',
     ...schema,

@@ -49,7 +49,7 @@
 import { randomBytes } from '../crypto.js';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import { covers, type PresenceUser } from '@kuraa/session/server';
+import { covers, type PresenceUser } from '@kuraa-writer/session/server';
 import type { Host, RoomView } from '../host.js';
 import { first, holderAmong, readView, together, VIEW_MOST, type View } from './leadership.js';
 import { commitSigner } from '../signing.js';

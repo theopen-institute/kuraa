@@ -3,11 +3,11 @@
 // shown shows (a document's live editor, a past version in its place, a file shown as it is, a folder in a
 // component's view, a component's page). What it reads and does is the app's, given as one `app`.
 import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
-import type { DocumentType, ShownType } from '@kuraa/kernel';
-import type { FormatEditor } from '@kuraa/editor-kit';
-import type { OpenIn } from '@kuraa/feature-kit/client';
-import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
-import type { Json } from '@kuraa/feature-kit';
+import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
+import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { OpenIn } from '@kuraa-writer/feature-kit/client';
+import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
+import type { Json } from '@kuraa-writer/feature-kit';
 import type { CarriedEdits, Place } from './Editor.vue';
 import type { FeatureHost } from './featureHost.js';
 import { APP_KEYS, keyLabel } from './keys.js';

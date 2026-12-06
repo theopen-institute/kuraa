@@ -2,7 +2,7 @@
 // a search match do to the live document.
 import { describe, expect, it } from 'vitest';
 import { EditorState } from 'prosemirror-state';
-import { pandocMarkdown as md } from '@kuraa/format-pandoc';
+import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { blocksFrom, compareTexts, compareWords } from '../src/compare.js';
 import { locateMatch, replaceWithText } from '../src/docActions.js';
 

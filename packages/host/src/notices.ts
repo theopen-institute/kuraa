@@ -4,8 +4,8 @@
 // host's platform `notify`) where there is one; where there is none (a server, a browser's host), the workspace's
 // pages are told, and the component's client half shows it through the page's own. Said and forgotten.
 import { randomBytes } from './crypto.js';
-import { NOTIFICATIONS_FEATURE, noticeKindOn, noticeOf, type Notice } from '@kuraa/feature-kit';
-import type { Platform, SystemNotification } from '@kuraa/feature-kit/platform';
+import { NOTIFICATIONS_FEATURE, noticeKindOn, noticeOf, type Notice } from '@kuraa-writer/feature-kit';
+import type { Platform, SystemNotification } from '@kuraa-writer/feature-kit/platform';
 import type { YouSettings } from './you.js';
 
 export interface NoticesOptions {

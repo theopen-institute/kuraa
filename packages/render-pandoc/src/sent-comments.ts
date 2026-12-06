@@ -13,8 +13,8 @@
 // words, by whoever wrote them, after it. A comment on the whole document, or one whose passage is not in this
 // version (or is in a code block), is on the start of the text (not in a heading), saying so. A highlight with nothing
 // written is left out: a Word comment has words.
-import { findQuote } from '@kuraa/kernel';
-import type { SentComment } from '@kuraa/run-kit';
+import { findQuote } from '@kuraa-writer/kernel';
+import type { SentComment } from '@kuraa-writer/run-kit';
 
 type Node = { t: string; c?: unknown };
 type Attr = [string, string[], [string, string][]];

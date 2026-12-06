@@ -6,7 +6,7 @@
 // BibTeX and BibLaTeX (.bib), CSL JSON (.json) and CSL YAML (.yaml, .yml), and
 // `references:` in the document's own header.
 import { Document, isMap, parse as parseYaml, parseDocument } from 'yaml';
-import { bibliographyPaths } from '@kuraa/kernel';
+import { bibliographyPaths } from '@kuraa-writer/kernel';
 
 export interface BibEntry {
   key: string;

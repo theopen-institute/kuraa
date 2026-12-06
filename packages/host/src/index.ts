@@ -15,11 +15,11 @@ export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows }
 export { loadRunComponents, type RunComponents } from './components.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
-/** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
+/** The program as released, updating itself (0052), in either role (0099: @kuraa-writer/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';
 export type { ReleasedHost } from './cli-released.js';
 export { PROTOCOL } from './peers/link.js';
-/** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa/server, 0099). */
+/** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */

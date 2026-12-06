@@ -17,7 +17,7 @@ export default defineConfig({
     },
     rollupOptions: {
       // A document's icon read as the host reads it (0413): the kernel's module, carried, as the kernel is not published.
-      external: (id) => id === 'vue' || (id.startsWith('@kuraa/') && id !== '@kuraa/kernel/icons'),
+      external: (id) => id === 'vue' || (id.startsWith('@kuraa-writer/') && id !== '@kuraa-writer/kernel/icons'),
     },
   },
 });

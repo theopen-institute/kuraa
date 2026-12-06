@@ -2,9 +2,9 @@
 // screen), with typewriter scrolling and the other paragraphs faded (`editor.plugins`), and the document's words and
 // target at the page's foot (`shell.surfaces`, the foot region), as each person's settings say (prefs.ts, Settings ›
 // You: `shell.settings`). ⌥⌘P, or the ⋯ menu (`shell.menus`), turns it on and off; Escape leaves it.
-import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type PageContext, type SurfaceFrame } from '@kuraa/feature-kit/client';
-import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
-import { liveWords, targetOf } from '@kuraa/kernel';
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
+import { liveWords, targetOf } from '@kuraa-writer/kernel';
 import { fade, refresh, typewriter } from './plugins.js';
 import { onPrefs, prefs, setPref, type CompositionPrefs } from './prefs.js';
 import { S } from './strings.js';

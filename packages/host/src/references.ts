@@ -21,8 +21,8 @@
 //   with --bibliography, as Kuraa gives it), and anyone in the workspace reads
 //   only what is cited. No header names it: headers are for files people keep.
 import { dirname, join } from 'node:path';
-import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
-import type { CslItem, ReferenceAccount, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa/run-kit';
+import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
+import type { CslItem, ReferenceAccount, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa-writer/run-kit';
 import { PersonCredentials, type CredentialKeeper } from './credentials.js';
 import { personFile } from './peers/person.js';
 
@@ -222,7 +222,7 @@ export function personReferences(log?: (m: string) => void): PersonReferences {
 
 // ---------------------------------------------------------------------------
 // The workspace's bibliography, as the core reads and writes it (moving it into .kuraa: bibliography.ts). Citing into
-// it is the Library's (0196, step 10: @kuraa/library's cite.ts).
+// it is the Library's (0196, step 10: @kuraa-writer/library's cite.ts).
 
 /** The entries of a CSL JSON bibliography's text (none for no file); throws, in words, for one that is not. */
 export function readEntries(text: string | null, file: string): CslItem[] {

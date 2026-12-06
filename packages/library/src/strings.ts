@@ -1,5 +1,5 @@
 // The Library's words.
-import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/feature-kit/client';
+import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/feature-kit/client';
 
 const SETTINGS_PLACE = 'Settings › Components › Reference libraries';
 

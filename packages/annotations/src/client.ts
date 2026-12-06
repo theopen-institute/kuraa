@@ -6,8 +6,8 @@
 //
 // Yours are in the room, changed live; everyone else's are in the room while a device of theirs is, else read from
 // their files and found again by quote. Drawn with the DOM alone: a feature does not depend on the client's framework.
-import { contribute, definePage } from '@kuraa/feature-kit/client';
-import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa/editor/contract';
+import { contribute, definePage } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { STYLES, editor, shown } from './client/base.js';
 
 export const annotationsPage = definePage('annotations', (ctx) => ({

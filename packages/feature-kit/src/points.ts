@@ -22,7 +22,7 @@ export const POINTS = Object.freeze({
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 1.n`.
   'shell.surfaces': '1.0',
-  // The editor's (0417 §1, 0418 §3: built in, its points under its own name), declared in @kuraa/editor/contract; and
+  // The editor's (0417 §1, 0418 §3: built in, its points under its own name), declared in @kuraa-writer/editor/contract; and
   // the views of shown files', beside them. Their members are marked `@since editor.footer 1.n` and so on.
   'editor.plugins': '1.0', 'editor.overTitle': '1.0', 'editor.underTitle': '1.0', 'editor.footer': '1.0', 'shown.places': '1.0',
   // Their services, which a page part asks for by name (0417 §3: `ctx.service('editor.embed')`): an editor inside a
@@ -30,10 +30,12 @@ export const POINTS = Object.freeze({
   'editor.embed': '1.0', 'shown.view': '1.0',
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0',
-  // The shell's menus, settings, tabs and providers (0417 §1, step 4b; shell.ts), each marked `@since shell.<point> 1.n`.
+  // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked
+  // `@since shell.<point> 1.n`.
   'shell.menus': '1.0',
   'shell.settings': '1.0',
   'shell.tabs': '1.0',
+  'shell.views': '1.0',
   'shell.providers': '1.0',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.7',

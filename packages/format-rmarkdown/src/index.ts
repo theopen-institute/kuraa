@@ -1,6 +1,6 @@
 import type { Mark } from 'prosemirror-model';
-import type { DocumentType, NodeViewHint } from '@kuraa/kernel';
-import { createPandocType, pandocMarks, pandocNodeViews, PANDOC_VERSION } from '@kuraa/format-pandoc';
+import type { DocumentType, NodeViewHint } from '@kuraa-writer/kernel';
+import { createPandocType, pandocMarks, pandocNodeViews, PANDOC_VERSION } from '@kuraa-writer/format-pandoc';
 
 // R Markdown: Pandoc markdown plus knitr code chunks and inline R code.
 // Built only through the PandocExtension point; nothing is executed.

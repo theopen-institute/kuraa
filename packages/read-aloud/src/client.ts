@@ -3,8 +3,8 @@
 // selection: `shown.places`). The sentence and the word being said are marked as they are said, a click on a word goes
 // there, and the player sits at the page's foot while it reads (`shell.surfaces`, the foot region).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type DocumentHeader } from '@kuraa/feature-kit/client';
-import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa/editor/contract';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type DocumentHeader } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import Player from './Player.vue';
 import { FileSurface, reader } from './reader.js';

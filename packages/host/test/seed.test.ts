@@ -2,8 +2,8 @@
 // history of the text, and two histories of one text, combined, hold it twice.
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { combineStates, decodeDoc, encodeDoc, patchState } from '@kuraa/session/server';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { combineStates, decodeDoc, encodeDoc, patchState } from '@kuraa-writer/session/server';
 import { blobId } from '../src/host.js';
 
 const NOTES = '---\ntitle: Field notes\n---\n\n# Day one\n\nThe tide was out.\n\n- quadrats\n- cores\n';

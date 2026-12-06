@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/onetext",
+  "name": "@kuraa-writer/onetext",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -31,10 +31,10 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/files": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/files": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "vue": "^3.5.45"
   }
 }

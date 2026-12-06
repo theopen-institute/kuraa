@@ -6,7 +6,7 @@
 // run none: `renderFor` (its own person's devices by default). Offered to nobody, it is still said, so the others can
 // say who could do what they cannot.
 import type { Offer, OfferedFor } from './peers/offers.js';
-import type { DocumentType, NodeViewHint } from '@kuraa/kernel';
+import type { DocumentType, NodeViewHint } from '@kuraa-writer/kernel';
 import type { Runner } from './runner.js';
 
 /** What a host can do now, offered to `forWhom` (0368). */

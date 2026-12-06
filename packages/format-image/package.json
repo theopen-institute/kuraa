@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/format-image",
+  "name": "@kuraa-writer/format-image",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -20,8 +20,8 @@
     "./view": "./src/view/index.ts"
   },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "@use-gesture/vanilla": "10.3.1",
     "vue": "^3.5.45"
   }

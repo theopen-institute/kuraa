@@ -20,7 +20,7 @@
 //
 // Its manifest requires `kuraa.page` (`"requires": { "kuraa.page": "5.0" }`); members added within the major are marked
 // `@since page 5.n`.
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Budget } from './budget.js';
 import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Person } from './index.js';
 import type { PlatformServiceName, PlatformServices } from './platform.js';
@@ -112,6 +112,43 @@ export interface PageFiles {
    * `kuraa.file-marks`), in the order components are listed: what the file tree shows of it, for a surface of its own.
    */
   marks(path: string): FileMark[];
+  /**
+   * An element made a handle for dragging a workspace file or folder within the page (0424): its path (a folder's
+   * ending in `/`), or a function asked as a drag starts (null: nothing to drag now). What it drags is a file's drag
+   * as the file tree's rows make one: the main area's panes take it (opened there, or in a pane beside, 0178), as every
+   * `dropTarget` does. The core's, with the page's one copy of what drags. Returns how to stop.
+   */
+  dragFile(element: HTMLElement, path: string | (() => string | null)): () => void;
+  /**
+   * An element made a target for a workspace file or folder dragged within the page (0424): the file tree's rows, a
+   * set's, an element `dragFile` made a handle. Of targets one inside another, the innermost that accepts the drag
+   * takes it. A drag from another window of the app is none (its path is its own workspace's, 0136), nor are files
+   * dragged in from the computer (`droppedItems`). Returns how to stop.
+   */
+  dropTarget(element: HTMLElement, target: FileDropTarget): () => void;
+}
+
+/** A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`). */
+export interface FileDrag {
+  /** Its path; a folder's ends in `/`. */
+  readonly path: string;
+  /** Whether ⌥ (Alt) is held now (0182: a link made where it is dropped). */
+  readonly altKey: boolean;
+  /** Where the pointer is now, in the window (as an event's `clientX` and `clientY`). */
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What an element that takes files dragged within the page does with them (`PageFiles.dropTarget`). */
+export interface FileDropTarget {
+  /** Whether it takes this drag now (asked again as it moves, or ⌥ is pressed): every one, where not said. */
+  accepts?(drag: FileDrag): boolean;
+  /** What the pointer says a drop does: `move` where not said. */
+  effect?: 'move' | 'copy' | 'link';
+  /** A drag it takes come over it (true), or gone from it or dropped (false): for it to show it is a target. */
+  over?(on: boolean): void;
+  /** Dropped on it. */
+  drop(drag: FileDrag): void;
 }
 
 /**
@@ -180,7 +217,7 @@ export interface PageContext {
   /**
    * A service by name, only one its manifest names (0403), else it throws: the core's (`kuraa.documents`, `kuraa.renders`,
    * `kuraa.tools`, `kuraa.code`, `kuraa.publications`); the editor's (`editor.embed`: an editor inside a contribution)
-   * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa/editor/contract`;
+   * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa-writer/editor/contract`;
    * another feature's page part's (`PagePart.services`), or its own (null where that feature is not in use here); the
    * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6). Ask each time it is wanted.
    */

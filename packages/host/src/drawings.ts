@@ -1,5 +1,5 @@
 // Blocks' drawings, kept for renders (0196, §8, step 12). A block renderer draws in the page; the page sends what it
-// drew in Kuraa's own light theme, and the host checks it again (as the page did: @kuraa/drawing-check) and keeps
+// drew in Kuraa's own light theme, and the host checks it again (as the page did: @kuraa-writer/drawing-check) and keeps
 // it, by the block's language and text alone, in .git/kuraa/drawings. A render puts each block that has one in place
 // of the block (renders.ts); one no page has drawn since it last changed is its text, the render saying so.
 //
@@ -11,8 +11,8 @@ import { mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { join } from 'node:path';
-import { checkDrawing } from '@kuraa/drawing-check';
-import { BLOCK_LANGUAGE, drawingText } from '@kuraa/editor-kit';
+import { checkDrawing } from '@kuraa-writer/drawing-check';
+import { BLOCK_LANGUAGE, drawingText } from '@kuraa-writer/editor-kit';
 
 /** The most drawings a workspace keeps. */
 const MAX_KEPT = 2000;

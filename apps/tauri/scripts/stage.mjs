@@ -20,7 +20,7 @@
 //   node scripts/stage.mjs mac-x64      another's (its native addons)
 //   node scripts/stage.mjs --bridge     only the bridges and pages (enough for `cargo check`)
 //
-// Build the web client first (pnpm --filter @kuraa/web build).
+// Build the web client first (pnpm --filter @kuraa-writer/web build).
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -57,7 +57,7 @@ if (onlyBridge) {
 }
 
 const web = join(ROOT, 'apps/web/dist');
-if (!existsSync(join(web, 'index.html'))) throw new Error('Build the web client first: pnpm --filter @kuraa/web build');
+if (!existsSync(join(web, 'index.html'))) throw new Error('Build the web client first: pnpm --filter @kuraa-writer/web build');
 
 rmSync(STAGED, { recursive: true, force: true });
 const host = join(STAGED, 'host');
@@ -103,7 +103,7 @@ await build({
     bindingPlugin(ortCarried ? "require('node:path').join(__dirname, 'native', process.platform + '-' + process.arch)" : null),
     sharedExternal,
   ],
-  // Whether Kokoro fetches ONNX Runtime with its model (@kuraa/voice-kokoro's download.ts).
+  // Whether Kokoro fetches ONNX Runtime with its model (@kuraa-writer/voice-kokoro's download.ts).
   ...(ortPinned ? { define: { 'process.env.KURAA_ONNXRUNTIME_FETCHED': '"1"' } } : {}),
   // CommonJS dependencies, in an ES module: require, __dirname and __filename as they expect.
   banner: {

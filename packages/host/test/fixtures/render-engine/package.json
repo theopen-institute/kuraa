@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/fixture-render-engine",
+  "name": "@kuraa-writer/fixture-render-engine",
   "version": "1.0.0",
   "private": true,
   "type": "module",

@@ -3,7 +3,7 @@
 // its one item there, which renders it too and puts the focus on its formats to export as (PDF, Word, HTML, EPUB)
 // (0100, 0114). Offered for documents laid out as text (not line-by-line source files).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import PreviewPanel from './PreviewPanel.vue';
 import { KEYS, S } from './strings.js';
 import { askExport } from './exporting.js';

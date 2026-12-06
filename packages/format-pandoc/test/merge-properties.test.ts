@@ -3,7 +3,7 @@
 // are fixed (KURAA_FUZZ_SEED changes them), so a failure is found again.
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import type { MergeSide } from '@kuraa/kernel';
+import type { MergeSide } from '@kuraa-writer/kernel';
 import { countConflicts, pandocMarkdown } from '../src/index.js';
 
 const RUNS = Number(process.env.KURAA_FUZZ_RUNS ?? 150);

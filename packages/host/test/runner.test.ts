@@ -6,13 +6,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hashText } from '@kuraa/kernel';
-import { rmarkdown } from '@kuraa/format-rmarkdown';
-import { connectHeadless } from '@kuraa/session/testing';
-import type { ChunkOutput, RunRecord } from '@kuraa/session/model';
+import { hashText } from '@kuraa-writer/kernel';
+import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
+import { connectHeadless } from '@kuraa-writer/session/testing';
+import type { ChunkOutput, RunRecord } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost } from '../src/index.js';
-import { podmanWorks } from '@kuraa/env-podman';
-import { standardRunComponents } from '@kuraa/run-components';
+import { podmanWorks } from '@kuraa-writer/env-podman';
+import { standardRunComponents } from '@kuraa-writer/run-components';
 
 // Not on CI (GitHub's machines have Podman, but no R image yet: pulling it outlasts any test) unless KURAA_TEST_PODMAN=1.
 const PODMAN_OK = !(process.env.CI && process.env.KURAA_TEST_PODMAN !== '1') && podmanWorks();

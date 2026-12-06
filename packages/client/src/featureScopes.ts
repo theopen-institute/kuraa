@@ -7,8 +7,8 @@
 // switched is as its manifest's `onByDefault` says (chosenOn, features.ts). What the device chose for its slots (0417
 // §7: which navigation, which pop-up menus) is kept beside them, the same way.
 import { shallowRef, watch } from 'vue';
-import { isDeviceSlot, slotChoicesOf, type SlotChoices } from '@kuraa/feature-kit';
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { isDeviceSlot, slotChoicesOf, type SlotChoices } from '@kuraa-writer/feature-kit';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HubApi } from './hubApi.js';
 
 const PERSON_KEY = 'kuraa:features-person';

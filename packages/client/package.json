@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/client",
+  "name": "@kuraa-writer/client",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -20,15 +20,14 @@
     "@codemirror/search": "^6.7.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
-    "@kuraa/drawing-check": "workspace:*",
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/session": "workspace:*",
-    "@kuraa/sidebar": "workspace:*",
-    "@kuraa/text-type": "workspace:*",
+    "@kuraa-writer/drawing-check": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/session": "workspace:*",
+    "@kuraa-writer/text-type": "workspace:*",
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
     "@lezer/lr": "^1.4.12",
@@ -52,7 +51,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@kuraa/format-pandoc": "workspace:*",
+    "@kuraa-writer/format-pandoc": "workspace:*",
     "@types/markdown-it": "^14.2.0"
   }
 }

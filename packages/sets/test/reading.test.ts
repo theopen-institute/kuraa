@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { readerStart, shorten } from '../src/reading.js';
 
 const start = (text: string, chars = 400) => readerStart(pandocMarkdown, text, chars);

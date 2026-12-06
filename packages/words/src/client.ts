@@ -4,9 +4,9 @@
 // before. The document's words and target in the inspector (`inspector.sections`). Today's words come from the
 // history: asked as it comes into use, every minute, and as the menu opens.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa/feature-kit/client';
-import { EDITOR_FOOTER } from '@kuraa/editor/contract';
-import { SECTIONS } from '@kuraa/inspector/contract';
+import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
+import { SECTIONS } from '@kuraa-writer/inspector/contract';
 import WordsPanel from './WordsPanel.vue';
 import WordsSection from './WordsSection.vue';
 import { liveWords } from './count.js';

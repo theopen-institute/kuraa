@@ -24,10 +24,10 @@
 // `shown.places` is the views of shown files' (0418's table: format-pdf's and format-image's surfaces). Their frame
 // (the places a view names, the layer over it) is the client's, as the editor's is, so their point is declared beside
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
-import { extensionPoint } from '@kuraa/feature-kit';
-import type { DocumentHeader, EmbeddedEditor, EmbedOptions, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem, TextEditorHandle, TextEditorOptions } from '@kuraa/feature-kit/client';
-import type { FilePlaces, FileSelection, FormatCommands, WorkspaceFiles } from '@kuraa/editor-kit';
-import type { DocumentType, SourceMap } from '@kuraa/kernel';
+import { extensionPoint } from '@kuraa-writer/feature-kit';
+import type { DocumentHeader, EmbeddedEditor, EmbedOptions, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem, TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
+import type { FilePlaces, FileSelection, FormatCommands, WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import type { DocumentType, SourceMap } from '@kuraa-writer/kernel';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

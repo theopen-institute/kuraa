@@ -3,7 +3,7 @@
 // a room held is never lost, but kept where it went, beside where it was, or in its space.
 import { basename, dirname } from 'node:path';
 import { rm } from 'node:fs/promises';
-import type { Relay, RoomMessage } from '@kuraa/session/server';
+import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { Host } from './host.js';

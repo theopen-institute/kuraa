@@ -1,7 +1,7 @@
 // Which format editor modules (markdown cues, footnote ordering, chunk fences)
 // are off for this person: a choice kept in this browser, affecting no one else.
 
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 
 const KEY = 'kuraa:editors-off';
 

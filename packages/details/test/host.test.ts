@@ -2,8 +2,8 @@
 // or work brought in from elsewhere let go of all it knew, and the next question read every document in the
 // workspace again. Against a workspace of its own making, which counts what is read.
 import { describe, expect, it } from 'vitest';
-import type { DocumentType } from '@kuraa/kernel';
-import { callRoute, type WorkspaceContext, type FeatureEvents, type Json } from '@kuraa/feature-kit/host';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import { callRoute, type WorkspaceContext, type FeatureEvents, type Json } from '@kuraa-writer/feature-kit/host';
 import { detailsFeature } from '../src/index.js';
 import { DOCUMENTS } from '../src/routes.js';
 

@@ -21,7 +21,7 @@
 // runs for a host that runs none (0300: programs.ts); this is the same either way.
 import { appendFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
-import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from '@kuraa/run-kit';
+import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from '@kuraa-writer/run-kit';
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';

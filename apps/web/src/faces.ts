@@ -2,8 +2,8 @@
 // shown in its four styles with text from every part its files are split into (Latin, Latin Extended, Vietnamese,
 // Greek, Cyrillic, IBM's Pi), so every file a face has is asked for; then each file is listed with whether it loaded.
 // Not built into the app.
-import '@kuraa/client/style.css';
-import { BUNDLED_FACES, BUNDLED_FONTS } from '@kuraa/feature-kit/theme';
+import '@kuraa-writer/client/style.css';
+import { BUNDLED_FACES, BUNDLED_FONTS } from '@kuraa-writer/feature-kit/theme';
 
 const STYLES = [
   { label: 'Regular', weight: '400', style: 'normal' },

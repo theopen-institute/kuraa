@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderDrawingText } from '@kuraa/run-kit';
+import { renderDrawingText } from '@kuraa-writer/run-kit';
 import { drawingsLuaFilter } from '../src/lua-filters.js';
 
 const pandoc = (() => {

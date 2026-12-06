@@ -23,7 +23,7 @@ const TABLE = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../packag
 export const SHARED: { name: string; default?: true }[] = TABLE.modules.filter((m) => m.page).map((m) => (m.name.endsWith('.vue') ? { name: m.name, default: true } : { name: m.name }));
 const NAMES = new Set(SHARED.map((s) => s.name));
 
-/** A shared module's file in shared/: its name made a file's ('@kuraa/feature-kit/client' → kuraa__feature-kit__client.js). */
+/** A shared module's file in shared/: its name made a file's ('@kuraa-writer/feature-kit/client' → kuraa__feature-kit__client.js). */
 export const fileOf = (name: string) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.js`;
 
 /** The import map: each shared module's file, relative to the page (built with `base: './'`). */
@@ -37,7 +37,7 @@ function entryFiles(root: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const { name } of SHARED) {
     // Kuraa's own: its package's folder, and the file its `exports` give for the subpath.
-    const at = /^@kuraa\/([^/]+)(?:\/(.+))?$/.exec(name);
+    const at = /^@kuraa-writer\/([^/]+)(?:\/(.+))?$/.exec(name);
     if (!at) continue;
     const dir = resolve(root, '../../packages', at[1]!);
     const exports = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { exports?: Record<string, unknown> }).exports ?? {};

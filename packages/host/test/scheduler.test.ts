@@ -1,6 +1,6 @@
 // A part's clocks and queues (0417 §4: `every`, `serial`), as the host keeps them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SPEND, type Budget } from '@kuraa/feature-kit';
+import { SPEND, type Budget } from '@kuraa-writer/feature-kit';
 import { partScheduler } from '../src/scheduler.js';
 
 const OFFLINE: Budget = { ...SPEND, online: false };

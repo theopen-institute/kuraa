@@ -13,7 +13,7 @@
 // server, the command line's host), files alone: a credential in the store is not read there.
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import type { KeyStoreService } from '@kuraa/feature-kit/platform';
+import type { KeyStoreService } from '@kuraa-writer/feature-kit/platform';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 

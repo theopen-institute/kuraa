@@ -5,7 +5,7 @@
 // keeps one in a ref, draws it, and keeps it in the browser as JSON. The tree is the engine's, any shape (0178); what
 // the app offers of it now is one pane, or two side by side (0192, `MAX_GROUPS` and `beside`).
 
-import type { Json } from '@kuraa/feature-kit';
+import type { Json } from '@kuraa-writer/feature-kit';
 
 /**
  * What a tab shows: a file, a folder (or files chosen together, 0150) in one of the folder views, or a page of a

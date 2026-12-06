@@ -1,4 +1,4 @@
-# The LibreOffice @kuraa/office runs (packages/office/build/build-libreoffice.mjs):
+# The LibreOffice @kuraa-writer/office runs (packages/office/build/build-libreoffice.mjs):
 # LibreOffice's own WebAssembly build, headless, from the commit sources.json pins,
 # published as a release of its own (libreoffice-v<version>-kuraa, not a version of
 # Kuraa: release.yml looks only at v* tags), whose checksums sources.json then pins.

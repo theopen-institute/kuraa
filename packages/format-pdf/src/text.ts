@@ -8,7 +8,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // once the host is bundled into one, as the desktop app's is). pdf.js uses a worker it finds already loaded.
 import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { pdfTextOf, type PdfTextItem } from './pdfText.js';
-import type { ShownPage, ShownText } from '@kuraa/kernel';
+import type { ShownPage, ShownText } from '@kuraa-writer/kernel';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { Encodings, Font, FontNames } from '@pdf-lib/standard-fonts';
 

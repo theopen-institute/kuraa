@@ -10,9 +10,9 @@
 //   its routes   GET sets, set?folder=(&items=no); POST set, item; DELETE set?folder=: ./routes.ts
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
 //   it reads     the workspace's history, for a set showing a column from it (./history.ts, 0166)
-import { routeError, type RouteArgs } from '@kuraa/feature-kit';
-import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext, type Person } from '@kuraa/feature-kit/host';
-import { pathForTitle } from '@kuraa/kernel';
+import { routeError, type RouteArgs } from '@kuraa-writer/feature-kit';
+import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext, type Person } from '@kuraa-writer/feature-kit/host';
+import { pathForTitle } from '@kuraa-writer/kernel';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
 import { fieldsFor, type SetItem } from './values.js';

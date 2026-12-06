@@ -10,7 +10,7 @@
 import { computed, nextTick } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { FormatBarChoice, FormatBarItem } from '@kuraa/editor-kit';
+import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/editor-kit';
 import { keyLabel } from './keys.js';
 import { S } from './strings.js';
 

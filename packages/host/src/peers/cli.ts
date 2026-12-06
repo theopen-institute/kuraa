@@ -24,7 +24,7 @@
 // and passed on (records.ts), and every other device takes it.
 import { parseArgs } from 'node:util';
 import { join, resolve } from 'node:path';
-import type { RunComponent } from '@kuraa/run-kit';
+import type { RunComponent } from '@kuraa-writer/run-kit';
 import { NON_INTERACTIVE } from '../git.js';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
@@ -89,7 +89,7 @@ async function identityAt(dir: string): Promise<{ git: Repository; id: Identity 
   return { git, id: new Identity(git, join(await git.gitDir(), 'kuraa')) };
 }
 
-/** `components`: the run components the command line loads (@kuraa/run-components), for the personal backup (a sync, decisions 0059, 0115). */
+/** `components`: the run components the command line loads (@kuraa-writer/run-components), for the personal backup (a sync, decisions 0059, 0115). */
 export async function peerCommand(argv: string[], o: { components?: (RunComponent | string)[] } = {}): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -357,7 +357,7 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
     case 'online': {
       const { git } = await identityAt(values.dir!);
       const sync = (await loadRunComponents(o.components)).syncs.get('online');
-      if (!sync) throw new Error('No personal backup component is loaded (@kuraa/sync-git, in @kuraa/run-components).');
+      if (!sync) throw new Error('No personal backup component is loaded (@kuraa-writer/sync-git, in @kuraa-writer/run-components).');
       // Merging needs the host's document types: a running host brings the backup's work in, at its next sync (no bringIn).
       const online = sync.open({ git: syncGitOf(git), nonInteractive: NON_INTERACTIVE, delayMs: 0, everyMs: 0, log: () => undefined, serial: (fn) => fn() });
       if (arg === 'add') {

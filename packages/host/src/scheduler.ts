@@ -1,8 +1,8 @@
 // What a feature's part does on a clock and in turn (0417 §4: `every`, `serial`), kept by the host for each part, so
 // that no feature keeps its own loop or queue: rounds paced by the device's budget (0389), never two at once, stopped
 // as the part closes; queues that refuse work once it has.
-import { roundDue, type Budget } from '@kuraa/feature-kit';
-import type { Round, RoundOptions, Serial } from '@kuraa/feature-kit/host';
+import { roundDue, type Budget } from '@kuraa-writer/feature-kit';
+import type { Round, RoundOptions, Serial } from '@kuraa-writer/feature-kit/host';
 
 /** A part's clocks and queues. */
 export interface PartScheduler {

@@ -1,6 +1,6 @@
 // Compile's routes (0417 §8), defined once: its host part serves them (./index.ts) and its panel asks them
 // (./CompilePanel.vue, ./store.ts), each typed from the same object.
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { FORMATS, NUMBERINGS } from './settings.js';
 

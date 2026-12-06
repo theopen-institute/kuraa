@@ -12,11 +12,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
 import { isHiddenPath } from '../src/host.js';
-import syncGit from '@kuraa/sync-git';
+import syncGit from '@kuraa-writer/sync-git';
 import { GitProgram } from '../src/gitProgram.js';
 import type { Repository } from '../src/repository.js';
 
@@ -678,7 +678,7 @@ describe('host safety', () => {
     await running.host.commitRoom(record());
     expect(Date.now() - t0).toBeLessThan(2000);
     expect(git(dir, 'show', 'HEAD:notes.md')).toContain('While syncing: ');
-    // Not synced: said, not thrown (the online copy, @kuraa/sync-git).
+    // Not synced: said, not thrown (the online copy, @kuraa-writer/sync-git).
     expect((await syncing).status).toBe(409);
   });
 

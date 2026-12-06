@@ -12,7 +12,8 @@
     "packages/run-kit/src/index.ts",
     "packages/run-kit/src/node.ts",
     "packages/editor-kit/src/index.ts",
-    "packages/text-type/src/index.ts"
+    "packages/text-type/src/index.ts",
+    "packages/editor/src/contract.ts"
   ],
   "tsconfig": "tsconfig.contracts.json",
   "out": "dist/reference",

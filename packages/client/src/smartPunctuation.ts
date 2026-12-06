@@ -1,6 +1,6 @@
 // Smart punctuation (decision 0274, step 4) as each person wants it: on unless they turn it off (Settings › You), kept
 // in this browser. Given to the formats' editors (EditorContext.typing), which make it (format-pandoc's, since 0298).
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 
 const KEY = 'kuraa:smart-punctuation';
 

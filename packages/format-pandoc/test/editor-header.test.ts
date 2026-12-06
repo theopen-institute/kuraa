@@ -2,7 +2,7 @@
 // made on purpose, and other people's, go through.
 import { describe, expect, it } from 'vitest';
 import { AllSelection, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import { DELIBERATE_EDIT, type EditorContext } from '@kuraa/editor-kit';
+import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/editor-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import { pandocEditor } from '../src/editor/index.js';
 

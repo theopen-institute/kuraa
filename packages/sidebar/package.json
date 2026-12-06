@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/sidebar",
+  "name": "@kuraa-writer/sidebar",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,21 +15,15 @@
     "requires": {
       "kuraa.page": "5.0",
       "shell.surfaces": "1.0"
-    },
-    "provides": {
-      "sidebar.views": "1.0"
     }
   },
   "exports": {
     "./package.json": "./package.json",
-    "./client": "./src/client.ts",
-    "./contract": "./src/contract.ts"
+    "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
     "vue": "^3.5.45"
   }
 }

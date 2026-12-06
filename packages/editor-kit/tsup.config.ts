@@ -3,7 +3,7 @@
 // ProseMirror is the page's and the host's, never copied.
 import { defineConfig } from 'tsup';
 
-const unpublished = /^@kuraa\/kernel(\/|$)/;
+const unpublished = /^@kuraa-writer\/kernel(\/|$)/;
 
 export default defineConfig({
   entry: { index: 'src/index.ts' },

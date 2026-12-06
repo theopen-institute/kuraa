@@ -5,9 +5,9 @@
 
 import { lstatSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { DOCUMENT_ID, fieldIn, filesFolderOf, importFields, importOf, IMPORTS_FOLDER, isImportPath, kuraaField, type Imported } from '@kuraa/kernel';
-import { ownerOf } from '@kuraa/feature-kit';
-import type { PresenceUser } from '@kuraa/session/server';
+import { DOCUMENT_ID, fieldIn, filesFolderOf, importFields, importOf, IMPORTS_FOLDER, isImportPath, kuraaField, type Imported } from '@kuraa-writer/kernel';
+import { ownerOf } from '@kuraa-writer/feature-kit';
+import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 

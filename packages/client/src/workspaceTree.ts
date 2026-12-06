@@ -3,7 +3,7 @@
 // and a move shown at once while the host makes it (0093).
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
-import type { Json } from '@kuraa/feature-kit/client';
+import type { Json } from '@kuraa-writer/feature-kit/client';
 import { followChanges } from './changes.js';
 import * as L from './layout.js';
 

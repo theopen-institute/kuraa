@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A sync's settings, in its subpanel under Settings › Components (decisions 0059, 0064, 0084): places this workspace keeps a
 // copy on and syncs with, beyond its own devices, each from a component the host
-// loads. The personal backup (@kuraa/sync-git, 0115) is the one that ships: a git
+// loads. The personal backup (@kuraa-writer/sync-git, 0115) is the one that ships: a git
 // server (GitHub, GitLab, any) each save is pushed to, which every few minutes
 // brings in what this person's other computers pushed there, so they meet
 // through it when they cannot reach each other directly. Everyone sees them; adding and

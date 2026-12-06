@@ -8,7 +8,7 @@
 // minutes, when its last viewer leaves, and at once when asked. A file changed elsewhere since it was read (pulled,
 // or written by another program) is never overwritten: what was typed is saved beside it as a copy, and said.
 import { createHash, randomBytes } from 'node:crypto';
-import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa/run-kit';
+import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/run-kit';
 import { libreofficeDir, libreofficeDownload, fetchLibreoffice, fetchProgress } from './download.js';
 import { HostOfficeEngine } from './engine/host-engine.js';
 import { KEY, LOK, TILE_PX, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from './engine/protocol.js';

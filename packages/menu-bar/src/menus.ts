@@ -2,7 +2,7 @@
 // app has it in (Settings in the app's menu, New Document in File, the sidebar and a pane beside in View, Back and
 // Forward in Go, the shortcuts in Help, what is done to the open document in Document); every component's in Tools,
 // each component's together. Only what can be done now is there (`commandList`), so the menus change with it.
-import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa/feature-kit/client';
+import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 
 /** The core's commands, by id, and the menu each goes in. */
@@ -13,7 +13,7 @@ const PLACE: { readonly [id: string]: string } = {
   // In place of the webview's own (0398): the text's undo where it is typed, else the files'.
   'core:undo': 'edit',
   'core:redo': 'edit',
-  'core:sidebar': 'view',
+  'core:navigation': 'view',
   'core:beside': 'view',
   'core:source': 'view',
   'core:format-bar': 'view',

@@ -1,5 +1,5 @@
 import { Schema, type MarkSpec, type Node as PMNode, type NodeSpec } from 'prosemirror-model';
-import type { DocumentOutline, DocumentType, FileIcon, NodeViewHint } from '@kuraa/kernel';
+import type { DocumentOutline, DocumentType, FileIcon, NodeViewHint } from '@kuraa-writer/kernel';
 import { pandocMarks, pandocNodes } from './schema.js';
 import { createParser, type ParseHooks } from './parse.js';
 import { createSerializer, type SerializeHooks } from './serialize.js';

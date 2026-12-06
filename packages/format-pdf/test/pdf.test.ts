@@ -1,6 +1,6 @@
 // PDFs, a shown type (0198): which files they are, and how they are told from document types.
 import { describe, expect, it } from 'vitest';
-import { isShownType, shownTypeFor, type ShownType } from '@kuraa/kernel';
+import { isShownType, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
 import { pdfFile, pdfIcon } from '../src/index.js';
 
 describe('the PDF format', () => {

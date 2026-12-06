@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { ShownGlyph } from '@kuraa/kernel';
+import type { ShownGlyph } from '@kuraa-writer/kernel';
 import { pdfGlyphs } from './src/glyphs.ts';
 
 const key = (JSON.parse(readFileSync(join(homedir(), '.kuraa/references/zotero.json'), 'utf8')) as { credential: string }).credential;

@@ -1,7 +1,7 @@
 // The corkboard's and the outline's page part (0096; 0417 §3): two views of a folder for the main area (`shell.tabs`),
 // offered on a folder's menu; each switches to the other.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_TABS, type FolderTabFrame, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_TABS, type FolderTabFrame, type PageContext } from '@kuraa-writer/feature-kit/client';
 import CorkboardView from './CorkboardView.vue';
 import { S } from './strings.js';
 

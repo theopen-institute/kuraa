@@ -14,7 +14,7 @@
 // You, where a pack gives its words, else in this English; a message that takes values is ICU MessageFormat
 // (`message('{count, plural, one {# file} other {# files}}', 'count')`). The rest is English alone until it is
 // converted, a section at a time.
-import { message, messages } from '@kuraa/feature-kit/language';
+import { message, messages } from '@kuraa-writer/feature-kit/language';
 import { keyLabel } from './keys.js';
 
 const rules = new Intl.PluralRules('en');
@@ -118,8 +118,9 @@ export const S = {
     openBeside: 'Open a pane beside',
     closeBeside: 'Close the pane beside',
     closeTab: 'Close this tab',
-    showSidebar: 'Show the sidebar',
-    hideSidebar: 'Hide the sidebar',
+    /** Navigation's column (0168), whichever surface is in it (the sidebar, or another: 0424). */
+    showNavigation: 'Show navigation',
+    hideNavigation: 'Hide navigation',
     source: 'Show the source',
     text: 'Show the text, not its source',
     /** The formatting bar over the text, on a computer (0396). */
@@ -211,14 +212,14 @@ export const S = {
     noneOpen: 'None of this host’s workspaces can be opened now.',
     addWorkspace: 'Add a workspace…',
     openFolder: 'Open a folder…',
-    /** The quiet button where the sidebar was, while it is hidden (0168). */
-    showNavigation: 'Show the sidebar',
+    /** The quiet button where navigation was, while it is hidden (0168): the sidebar, or another surface (0424). */
+    showNavigation: 'Show navigation',
     /** The page alone (0120) left, on a touch screen, where there is no Escape key (0349). */
     leavePageAlone: 'Done',
     leavePageAloneLabel: 'Show everything again',
-    /** The edge of the sidebar's column (0186), dragged to make it wider or narrower. */
-    navigationWidth: 'Width of the sidebar',
-    navigationWidthTip: 'Drag to make the sidebar wider or narrower; double-click for its first width',
+    /** The edge of navigation's column (0186), dragged to make it wider or narrower. */
+    navigationWidth: 'Width of navigation',
+    navigationWidthTip: 'Drag to make navigation wider or narrower; double-click for its first width',
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
     versionMismatch: (label: string) => `This app and the host read ${label} documents differently, as one of them is newer. Update the app, or ask whoever runs the host to update it, before editing.`,
     versionMismatchDetails: (label: string, mine: number, theirs: number) => `${label}: version ${mine} here, ${theirs} on the host.`,
@@ -429,7 +430,7 @@ export const S = {
     app: 'Undo, settings, help',
     tree: 'File list',
     newDocument: 'New document',
-    navigation: 'Hide or show the sidebar',
+    navigation: 'Hide or show navigation',
     beside: 'A pane beside, opened or closed',
     back: 'Back, to what this tab showed before',
     forward: 'Forward again',

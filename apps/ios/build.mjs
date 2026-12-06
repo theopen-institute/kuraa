@@ -128,7 +128,7 @@ for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
 say('the host for iOS');
 run(execPath, [join(ROOT, 'packages/host-bare/build.mjs'), '--ios']);
 say('the page');
-run('pnpm', ['--filter', '@kuraa/web', 'build'], { cwd: ROOT });
+run('pnpm', ['--filter', '@kuraa-writer/web', 'build'], { cwd: ROOT });
 
 say('the app’s resources');
 rmSync(RES, { recursive: true, force: true });

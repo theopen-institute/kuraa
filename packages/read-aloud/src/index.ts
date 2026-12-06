@@ -13,9 +13,9 @@
 //
 // It keeps nothing in the workspace: the speed and the voice chosen are each person's, in their browser; what a voice
 // said, it keeps on this computer, in its own folder of the computer's cache (kept-passages.ts, 0298).
-import { codeOfStatus, routeError, RouteError, type RouteAnswer, type RouteDef } from '@kuraa/feature-kit';
-import { defineHost, route, type RouteCall } from '@kuraa/feature-kit/host';
-import { VOICES_SERVICE, type VoicesService } from '@kuraa/run-kit';
+import { codeOfStatus, routeError, RouteError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
+import { defineHost, route, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import { VOICES_SERVICE, type VoicesService } from '@kuraa-writer/run-kit';
 import { sayKept } from './kept-passages.js';
 import { CONSENT, FETCH, SAY, VOICES } from './routes.js';
 

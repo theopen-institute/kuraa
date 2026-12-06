@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/text-type",
+  "name": "@kuraa-writer/text-type",
   "version": "1.0.0",
   "description": "A Kuraa document type of lines, whose round trip is exact: what the text format is built on, and what a component makes the type of its own files with.",
   "private": true,
@@ -27,7 +27,7 @@
     "prosemirror-model": "^1.25.13"
   },
   "devDependencies": {
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13"
   }
 }

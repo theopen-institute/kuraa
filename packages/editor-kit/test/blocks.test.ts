@@ -1,5 +1,5 @@
 // Block renderers' contract (0196, step 12): a block's language read from its info string, its text as drawings are
-// kept by it (what a renderer draws is checked by the core: @kuraa/drawing-check, 0331).
+// kept by it (what a renderer draws is checked by the core: @kuraa-writer/drawing-check, 0331).
 import { describe, expect, it } from 'vitest';
 import { blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer } from '../src/index.js';
 

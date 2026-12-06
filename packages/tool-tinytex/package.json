@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/tool-tinytex",
+  "name": "@kuraa-writer/tool-tinytex",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,6 +18,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/run-kit": "workspace:*"
+    "@kuraa-writer/run-kit": "workspace:*"
   }
 }

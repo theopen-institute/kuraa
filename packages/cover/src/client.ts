@@ -3,8 +3,8 @@
 // (`shell.surfaces`, the dialog layer: Upload, In the workspace, Unsplash). The picker is told which document's band
 // opened it, for what it reaches through the band (the document's files).
 import { createApp, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa/feature-kit/client';
-import { EDITOR_OVER_TITLE, type OverTitleDocument } from '@kuraa/editor/contract';
+import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_OVER_TITLE, type OverTitleDocument } from '@kuraa-writer/editor/contract';
 import CoverBand from './CoverBand.vue';
 import CoverPicker from './CoverPicker.vue';
 import { S } from './strings.js';

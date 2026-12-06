@@ -2,7 +2,7 @@
 // callbacks say, tiles as PNGs, and where edits to a file changed elsewhere are kept.
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { isShownType, shownTypeFor } from '@kuraa/kernel';
+import { isShownType, shownTypeFor } from '@kuraa-writer/kernel';
 import { officeFile, officeFormatOf, officeIcon, sheetIcon, slidesIcon } from '../src/index.js';
 import { KEY, headersOf, keyInput, rectangle, rectangles } from '../src/engine/protocol.js';
 import { encodePng } from '../src/png.js';

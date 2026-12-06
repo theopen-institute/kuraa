@@ -25,9 +25,9 @@
 // it, and sent only from the version it was read at: changed meanwhile, merged against the text last read, a conflict
 // shown in the editor and never sent.
 import { createHash } from 'node:crypto';
-import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
-import { byView, countMarkers, fieldNames, linkerFields, linkerOf, othersLink, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type DocumentType, type Linker, type MergeResult, type MergeSide } from '@kuraa/kernel';
-import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa/run-kit';
+import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
+import { byView, countMarkers, fieldNames, linkerFields, linkerOf, othersLink, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type DocumentType, type Linker, type MergeResult, type MergeSide } from '@kuraa-writer/kernel';
+import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa-writer/run-kit';
 import { entriesText, makeKey, readEntries, withItem } from './cite.js';
 import type { Cited, LibraryAccess } from './references.js';
 import { COPY_NOTE, EDIT_NOTE, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE_KEY, SAVE_NOTE, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK } from './routes.js';

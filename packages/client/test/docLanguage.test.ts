@@ -1,6 +1,6 @@
 // A document's language (decision 0274, step 3): its header's, else its words', else unknown; and its direction.
 import { describe, expect, it } from 'vitest';
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import { detectLanguage, directionOf, languageAttributes, languageOfText, languageTag } from '../src/docLanguage.js';
 
 /** A type whose header is a `lang:` line, as far as these need. */

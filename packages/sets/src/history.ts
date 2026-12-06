@@ -2,7 +2,7 @@
 // made and last changed, and who was credited with each, from the workspace's
 // history (WorkspaceContext.history, 0125) and what is open in rooms here and not
 // committed yet. Host side; asked only for a set that shows such a column.
-import type { CommitPerson, EditedDocument, WorkspaceContext, FileChange, HistoryCommit } from '@kuraa/feature-kit/host';
+import type { CommitPerson, EditedDocument, WorkspaceContext, FileChange, HistoryCommit } from '@kuraa-writer/feature-kit/host';
 import type { FileHistory, Stamp } from './values.js';
 
 /** Who a commit credits: those it names as co-authors (an automatic save names whoever changed its documents), else its author. */

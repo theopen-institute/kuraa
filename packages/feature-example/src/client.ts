@@ -1,45 +1,18 @@
 // The example feature's page part (./index has its host half; 0417 §3): marks shown in the document and its margin,
 // Mark beside a selection (`editor.plugins`), a surface beside the document listing them (`shell.surfaces`), an item in
 // the document's menu and in a file's, and a line on the shortcuts sheet (`shell.menus`), its settings for the workspace
-// (`shell.settings`), a navigation view (`sidebar.views`) and a navigation surface of its own that is not the
+// (`shell.settings`), a navigation view (`shell.views`) and a navigation surface of its own that is not the
 // workspace's navigation (a bar of the views). Drawn with the DOM alone: a feature does not depend on the client's
 // framework.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { contribute, definePage, extensionPoint, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type FeatureMenuEntry, type FeatureState, type FileIcon, type Json, type NavigationFile, type OpenIn, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { SUFFIX, findQuote, readMarks } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
+// The editor's point, from its contract: published, and the page's own copy (0417, after its build).
+import { EDITOR_PLUGINS, type EditorDocument } from '@kuraa-writer/editor/contract';
 import type { RoomMark } from './index.js';
-
-// The editor's point and the sidebar's, declared here by their ids and versions, as their contracts declare them
-// (`@kuraa/editor/contract`, `@kuraa/sidebar/contract`): points are compared by id and version, and a component built
-// outside Kuraa has only the published kits until those contracts are published too (0417 step 7). Each with what of
-// its contract this example uses.
-
-/** An open document, as `editor.plugins` 1.0 gives it (what of it is used here). */
-interface EditorDocument {
-  type: { serialize(doc: Node): string };
-  state: FeatureState | null;
-  companions(suffix: string): Promise<{ person: string; text: string }[]>;
-  sourceMap(doc: Node): { toDoc(pos: number, assoc?: number): number };
-  redraw(): void;
-}
-const EDITOR_PLUGINS = extensionPoint<{ open(document: EditorDocument): ReturnType<typeof editor> }>('editor.plugins', 1);
-
-/** Navigation, as `sidebar.views` 1.0 gives a view (what of it is used here). */
-interface ViewNavigation {
-  files(): NavigationFile[];
-  open(path: string, o?: { in?: OpenIn }): void;
-  onChange(fn: () => void): () => void;
-}
-const SIDEBAR_VIEWS = extensionPoint<{
-  id: string;
-  label: string;
-  icon?: FileIcon;
-  mount(element: HTMLElement, navigation: ViewNavigation): () => void;
-  newItems?(navigation: ViewNavigation): FeatureMenuEntry[];
-}>('sidebar.views', 1);
 
 /** A mark as shown: where it is in the document now, and whose. */
 interface Shown {
@@ -270,7 +243,7 @@ export const marksClient = definePage('marks', (ctx) => ({
       },
     }),
     // A navigation view (0087): the workspace's documents, as a plain list, drawn wherever the navigation in use puts views.
-    contribute(SIDEBAR_VIEWS, {
+    contribute(SHELL_VIEWS, {
       id: 'marked',
       label: 'Documents (example)',
       // Its icon in the sidebar's strip (0176): a list.

@@ -1,5 +1,5 @@
 // The kinds of file offered for a new file or a file's kind (FileActions.vue, RenameDialog.vue).
-import type { TypeRegistry } from '@kuraa/kernel';
+import type { TypeRegistry } from '@kuraa-writer/kernel';
 
 export interface FileTypeChoice {
   id: string;

@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/format-pandoc",
+  "name": "@kuraa-writer/format-pandoc",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -28,8 +28,8 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "@types/mdast": "^4.0.4",
     "mdast-util-from-markdown": "^2.1.0",

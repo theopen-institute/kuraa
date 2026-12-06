@@ -4,8 +4,8 @@
 // with the core's editor, as any document is, by everyone in it at once. Until
 // something is written there is no file: a line to click, which makes it.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
-import type { EmbeddedEditor, PageContext } from '@kuraa/feature-kit/client';
-import { EDITOR_EMBED, type EditorEmbed } from '@kuraa/editor/contract';
+import type { EmbeddedEditor, PageContext } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
 import { notesOf, PROJECT_NOTES } from './contract.js';
 import { MAKE_NOTES, NOTES } from './routes.js';
 import { S } from './strings.js';

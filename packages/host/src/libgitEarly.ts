@@ -1,5 +1,5 @@
 // libgit2's thread (0266) started before the host's code is evaluated (0358): a build's entry imports this first
-// (`@kuraa/host/early`), so that the worker's engine and its bundle load while the host's code does, not after, when
+// (`@kuraa-writer/host/early`), so that the worker's engine and its bundle load while the host's code does, not after, when
 // its first call would wait for them (some 60 ms under Bare). repositoryThreaded.ts takes the worker at that call.
 // Only where a build names the worker (KURAA_GIT_WORKER); this module imports nothing of the host's, so that it runs
 // at once.

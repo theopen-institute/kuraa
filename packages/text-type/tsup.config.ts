@@ -8,7 +8,7 @@ export default defineConfig({
   target: 'es2023',
   platform: 'neutral',
   tsconfig: '../../tsconfig.contracts.json',
-  noExternal: [/^@kuraa\/kernel(\/|$)/],
+  noExternal: [/^@kuraa-writer\/kernel(\/|$)/],
   external: [/^prosemirror-/],
   // Declarations: scripts/contract-types.mjs, after.
   clean: true,

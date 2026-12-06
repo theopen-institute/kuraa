@@ -58,8 +58,8 @@ export interface WorkspaceLink {
   /** Other devices, if it syncs with any: how many there are, how many are connected now, and how many are servers' (0099). */
   devices: { online: number; total: number; servers?: number } | null;
   /**
-   * Its online copies, if it has any: the saves they lack, whether one is syncing, and the sync (its component's id)
-   * one of whose last syncs failed, if one did (why: `trouble`).
+   * Its personal backups, if it has any: the saves they lack, whether one is syncing, and the kind (`sync-git.git`, 0422)
+   * of one whose last sync failed, if one did (why: `trouble`).
    */
   online: { pending: number; busy: boolean; failed: string | null } | null;
   /** How it syncs, as facts (0417 §6: `kuraa.sync-state`): each other device's and online copy's standing; null where the host did not say. */

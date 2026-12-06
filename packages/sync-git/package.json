@@ -10,12 +10,15 @@
     "scope": "person",
     "onByDefault": true,
     "host": "./src/index.ts",
+    "page": "./src/client.ts",
     "runtimes": ["node", "bare"],
     "brings": {
       "features": ["sync-git"]
     },
     "requires": {
-      "kuraa.host": "5.0"
+      "kuraa.host": "5.0",
+      "kuraa.page": "5.0",
+      "shell.settings": "1.0"
     },
     "uses": {
       "kuraa.backups": "1.0"
@@ -23,6 +26,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./client": "./src/client.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

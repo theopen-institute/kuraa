@@ -216,6 +216,11 @@ export class Backups {
     return this.o.workspaceId();
   }
 
+  /** Whether your settings are kept here, so backups may be added and removed (not `pnpm dev`'s, nor a new computer's). */
+  kept(): boolean {
+    return !!this.o.store();
+  }
+
   /** The kinds a backup may be added as here. */
   kinds(): Promise<OfferedKind[]> {
     return this.o.kinds();

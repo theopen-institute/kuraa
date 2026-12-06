@@ -291,14 +291,9 @@ export interface CredentialsInfo {
 }
 
 /** Your personal backups of this workspace (0422, `/api/backups`): the kinds offered, and how each backup stands. */
-export interface BackupsInfo {
-  /** This host keeps your backups: you may add and remove them here. */
-  canManage: boolean;
-  kinds: { key: string; label: string; description: string; placeholder: string; help: string; credential?: boolean }[];
-  backups: (SyncTargetInfo & { kind: string; label: string })[];
-}
+export type { Backups as BackupsInfo, BackupView } from '@kuraa/feature-kit/client';
 
-/** A personal backup of this workspace (0422; an online copy's git server before it, 0059): how it stands. */
+/** How a personal backup of this workspace stands (0422; an online copy's git server before it, 0059): what the warning reads. */
 export interface SyncTargetInfo {
   name: string;
   /** Where, with any password left out. */
@@ -309,17 +304,6 @@ export interface SyncTargetInfo {
   /** Saves here it does not have yet (as far as this device knows); null if unknown. */
   pending?: number | null;
 }
-/** A sync the host's components bring (the online copy, @kuraa/sync-git), and its targets. */
-export interface SyncInfo {
-  id: string;
-  label: string;
-  description: string;
-  /** For the form that adds a target: an example address, and how to get one. */
-  placeholder: string;
-  help: string;
-  targets: SyncTargetInfo[];
-}
-
 /** An invite link this device made. */
 export interface InviteLinkInfo {
   id: string;

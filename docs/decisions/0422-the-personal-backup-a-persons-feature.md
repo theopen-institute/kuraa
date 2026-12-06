@@ -1,6 +1,6 @@
 # 0422 · The personal backup, a person's feature on the core's copying
 
-**Status: decided (2026-12-06); step 1 built, step 2 to come.** Builds 0418's worked example (*Personal backup*) and the part of 0418 §9
+**Status: built (2026-12-06).** Builds 0418's worked example (*Personal backup*) and the part of 0418 §9
 that is the syncs' (a sync is a destination for the workspace's history, so its kind is the core's point). Changes
 [0115](0115-a-personal-backup.md) (where a backup's address is kept), [0382](0382-a-seat-keeps-its-persons-backup.md)
 and [0383](0383-a-phone-keeps-a-personal-backup.md) (how a seat and a phone get it), and
@@ -92,23 +92,32 @@ The addresses are your settings (0205), one setting each, as your workspaces are
   (`online/<site>`) and the features' keys (`features.<id>/…`), so neither went to your other computers, whatever their
   switch said; both are now let through.
 - **Where no settings of yours are kept, there is no backup**: a server's own hub, as since 0115; a computer with no
-  identity yet, until it has one. **`kuraa-host backup` goes**: the command line keeps no settings of yours.
+  identity yet, until it has one; `pnpm dev`, which leaves your settings to the desktop app (0205), unless
+  `KURAA_YOU=on`. There the backups are listed, and the panel says where to add one, but offers no address
+  (`canManage` false). **`kuraa-host backup` goes**: the command line keeps no settings of yours.
 
 ### 4. The feature: a person's, with no part
 
 `@kuraa/sync-git` becomes a feature, **Personal backup** (`sync-git`), `"scope": "person"`, on by default:
 
 - **Its host module is data**: the contribution above, and nothing else. No part runs.
-- **Its page part draws the backup's settings** (`shell.settings`, place `you`): the open workspace's backups, each
-  with how it stands, an address to add, and its token, as `SyncsSection` does today, which goes.
+- **Its page part draws the backup's settings** (`shell.settings`, place `you`, opened from its row in Settings ›
+  Components › You): the open workspace's backups, each with how it stands, an address to add, and its token, as
+  `SyncsSection` did, which goes, with the Syncs kind of component in Settings.
 - **Switched off for you** (Settings › Components › You), none of your computers copies to it; the addresses stay in
   your settings.
 
 ### 5. A page service, `kuraa.backups` 1.0
 
-For the panel: the open workspace's backups and how each stands (`list`, `onChange`), `add(kind, address)` and
-`remove(name)`; refused where this host keeps no settings of yours, or is a seat that keeps no backups. How they stand
-is already a fact (`kuraa.sync-state`, 0417 §6): the warning triangle and the closing page read it as before.
+For the panel, one of the page's core services (`CoreHost.backups`, `BackupService`): the open workspace's backups,
+the kinds offered and how each stands (`now`, `onChange`, read every few seconds while a panel listens),
+`add(kind, address)` and `remove(name)`; refused where this host keeps no settings of yours, or is a seat that keeps no
+backups. How they stand is already a fact (`kuraa.sync-state`, 0417 §6): the warning triangle and the closing page read
+it as before, and the triangle opens the panel of the feature whose kind of backup failed.
+
+**The token is typed into the core's row, not the component's.** `mountCredential(element, name)` draws the core's
+credential row (0298) for that backup's site in an element the panel gives, so a secret never passes through a
+component's code, and every credential is entered in the one row Kuraa has for them.
 
 ## How it is built
 
@@ -117,7 +126,7 @@ is already a fact (`kuraa.sync-state`, 0417 §6): the warning triangle and the c
    feature with its contribution; run-kit's syncs and `kuraa-host backup` gone. The client's section reads the new
    routes (`/api/backups`), in Settings › Components › You. *Built.*
 2. **The panel in the feature** (§4–5): the page service, the panel as `shell.settings`, `SyncsSection` gone, the
-   wiki's pages.
+   wiki's pages. *Built.*
 
 ## Not decided here
 

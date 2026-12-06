@@ -10,14 +10,14 @@ let lastTier: ComponentsTier | null = null;
 const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
   host: ['formats', 'blocks', 'features', 'engines', 'environments', 'tools'],
   workspace: ['features'],
-  you: ['formats', 'features', 'syncs', 'references', 'devices', 'voices'],
+  you: ['formats', 'features', 'references', 'devices', 'voices'],
 };
 </script>
 
 <script setup lang="ts">
 // Settings › Components (decisions 0083, 0084, 0095, 0104; divided by who decides since 0201, step 1b): a tab
 // for each tier, Host, Workspace and You, and in each the kinds of component it decides about (document formats,
-// features, languages, environments, tools, syncs, reference libraries, devices) as subheadings, each with only
+// features, languages, environments, tools, reference libraries, devices) as subheadings, each with only
 // that tier's switches. A component can have settings at every tier; each is in its tier's tab alone, and what one
 // tier lacks is said in another's as a note, with a way to the tab that decides it. What each tier holds:
 //
@@ -31,13 +31,13 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 // - You: on or off for you alone, on this device (a format's editor, a feature
 //   shown or hidden), the host's owner too; and a person's feature (0417 §10),
 //   on or off for you in every workspace and with none open, kept with your
-//   settings; and your personal backups, each workspace's kept with your settings
-//   (0422). A device's feature is in Settings › This device, not here; and
+//   settings (your personal backup's among them, its panel the open workspace's
+//   backups, 0422). A device's feature is in Settings › This device, not here; and
 //   neither is listed where the workspace decides.
 //
 // A level a kind is not switched at shows a dash. A feature's own settings, for
 // the workspace or for you, open in a subpanel from its row (or are drawn under
-// it, where the feature says so); a sync's too. Which components the host has is
+// it, where the feature says so). Which components the host has is
 // decided as it starts (--component); what may not be changed here is shown, not
 // offered; a feature the workspace has on that this host lacks is said in a row
 // of its own. How many are available at the highest level this person switches
@@ -48,7 +48,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FormatEditor } from '@kuraa/editor-kit';
 import { POINTS, type FeatureStatus } from '@kuraa/feature-kit/client';
-import type { ComponentsInfo, CredentialsInfo, HostApi, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
+import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { FeatureScope } from '@kuraa/feature-kit';
 import { settingsOf } from './pointsInUse.js';
@@ -60,7 +60,6 @@ import DeviceOverride from './DeviceOverride.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
-import SyncsSection from './SyncsSection.vue';
 import CredentialRow from './CredentialRow.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import { blockRenderers, onBlockRenderers } from './blockDrawings.js';
@@ -106,8 +105,8 @@ const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: st
 const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
-// ── Subpanels: your backups of the open workspace (0422), a feature's settings for the workspace or for you.
-type Sub = { kind: 'sync' | 'references' | 'devices' | 'voices' | 'workspace' | 'you' | 'feature-key'; id: string };
+// ── Subpanels: a feature's settings for the workspace or for you, a credential's.
+type Sub = { kind: 'references' | 'devices' | 'voices' | 'workspace' | 'you' | 'feature-key'; id: string };
 const sub = ref<Sub | null>(null);
 const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
 const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
@@ -123,11 +122,6 @@ watch(subPart, (p) => {
   if (featureSub(sub.value) && !p) sub.value = null;
 });
 
-// ── Syncs (the online copy): each one's settings, for the open workspace.
-// Kept under the host with the Syncs section's own (one answer for both: forApi.ts).
-const { value: syncsSaid } = useForApi<{ canManage: boolean; syncs: SyncInfo[] } | null>('syncs', () => props.api, (api) => api.syncs(), () => null);
-const syncs = computed(() => syncsSaid.value?.syncs ?? []);
-const subSync = computed(() => (sub.value?.kind === 'sync' ? syncs.value.find((x) => x.id === sub.value!.id) ?? null : null));
 
 // ── Credentials (0298): your key, pairing or token for each component that asks for one (a reference library, a
 // device, a cloud voice), in a subpanel (yours alone), the same row for every kind. A credential added or removed
@@ -145,7 +139,7 @@ const subCredential = computed(() => {
   if (s?.kind === 'feature-key') return credentials.value?.credentials.find((c) => c.kind === 'features' && c.name === s.id) ?? null;
   return s && isCredentialKind(s.kind) ? credentialsOf(s.kind).find((c) => c.component === s.id) ?? null : null;
 });
-const subTitle = computed(() => subSync.value?.label ?? subCredential.value?.componentLabel ?? subPanel.value?.label ?? '');
+const subTitle = computed(() => subCredential.value?.componentLabel ?? subPanel.value?.label ?? '');
 /**
  * What features in use keep with a credential (0298: `beside`, the Library's libraries searched with a key), drawn
  * below it once one is added, told which component.
@@ -290,7 +284,6 @@ const kinds = computed(() => {
     ['engines', c?.engines.length ?? 0],
     ['environments', c?.environments.length ?? 0],
     ['tools', tools.value?.tools.length ?? 0],
-    ['syncs', syncs.value.length],
     ['references', credentialsOf('references').length],
     ['devices', credentialsOf('devices').length],
     ['voices', credentialsOf('voices').length],
@@ -302,9 +295,9 @@ const available = computed<ComponentsAvailable | null>(() => {
   const c = components.value;
   if (!c) return null;
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
-  // Beneath the host: what it has on (every format; the environment in use; every tool and sync, each there when needed).
+  // Beneath the host: what it has on (every format; the environment in use; every tool, each there when needed).
   const below = c.formats.length + c.engines.filter((e) => e.on).length
-    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (credentials.value?.credentials.filter((x) => x.kind !== 'backups' && x.kind !== 'features').length ?? 0);
+    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + (credentials.value?.credentials.filter((x) => x.kind !== 'backups' && x.kind !== 'features').length ?? 0);
   if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.length, level: 'workspace' };
   return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
 });
@@ -335,7 +328,6 @@ function showTier(t: ComponentsTier) {
 }
 /** Which tier a place names (0183): the one that decides about the kind, a feature's by its settings. */
 function tierOf(kind: Kind, id?: string): ComponentsTier {
-  if (kind === 'syncs') return 'you';
   if (kind === 'references' || kind === 'devices' || kind === 'voices') return 'you';
   if (kind === 'features') {
     const settings = settingsOf(id ? props.featureParts.find((p) => p.feature.id === id) : null);
@@ -349,7 +341,6 @@ function tierOf(kind: Kind, id?: string): ComponentsTier {
 /** A component's own settings, as its row opens them: a feature's for the workspace, else yours; null if none (yet). */
 function subAt(kind: Kind, id: string): Sub | null {
   switch (kind) {
-    case 'syncs': return syncs.value.some((x) => x.id === id) ? { kind: 'sync', id } : null;
     case 'references':
     case 'devices':
     case 'voices': return credentialsOf(kind).some((x) => x.component === id) ? { kind, id } : null;
@@ -367,7 +358,7 @@ if (props.at?.kind) {
   chosenTier.value = lastTier;
 }
 let waiting: { kind: Kind; id: string } | null = props.at?.kind && props.at.id ? { kind: props.at.kind, id: props.at.id } : null;
-watch([syncs, credentials, () => props.featureParts], () => {
+watch([credentials, () => props.featureParts], () => {
   const s = waiting && subAt(waiting.kind, waiting.id);
   if (!s) return;
   waiting = null;
@@ -405,11 +396,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
         <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.components) }}</button>
         <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
       </div>
-      <section v-if="sub.kind === 'sync'" class="settings-part" :data-testid="`subpanel-sync:${sub.id}`">
-        <p class="pref-note">{{ S.components.syncFor(workspaceName ?? '') }}</p>
-        <SyncsSection :api="api" :only="sub.id" />
-      </section>
-      <section v-else-if="subCredential" class="settings-part" :data-testid="`subpanel-${sub.kind}:${sub.id}`">
+      <section v-if="subCredential" class="settings-part" :data-testid="`subpanel-${sub.kind}:${sub.id}`">
         <p class="pref-note">{{ featureSettingsYou }}</p>
         <CredentialRow :api="api" :view="subCredential" :can-connect="!!credentials?.canConnect" :on-server="!!credentials?.onServer" />
         <FeatureMount v-for="b in besideCredential" :key="`${b.id}:${sub.kind}:${sub.id}`" :mount="b.mount" :testid="`beside-${b.id}`" />
@@ -702,26 +689,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                         >{{ S.components.remove }}</button>
                       </template>
                       <input v-else type="checkbox" :checked="t.state === 'ready'" disabled :aria-label="t.label">
-                    </td>
-                  </tr>
-                </tbody>
-
-                <!-- Syncs (0059): each one's settings are the open workspace's, in a subpanel. -->
-                <tbody v-else-if="kind === 'syncs'">
-                  <tr v-for="x in syncs" :key="x.id" class="component-row" :data-testid="`component-sync:${x.id}`">
-                    <td class="component-text">
-                      <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
-                      <span class="component-about">{{ x.targets.length ? S.components.syncTargets(x.targets.map((t) => t.url)) : S.components.syncNone }}</span>
-                    </td>
-                    <td class="component-cell">
-                      <button
-                        type="button"
-                        class="component-action"
-                        :disabled="!workspaceName"
-                        :title="workspaceName ? S.components.syncFor(workspaceName) : S.components.syncNoWorkspace"
-                        :data-testid="`sync-settings:${x.id}`"
-                        @click="sub = { kind: 'sync', id: x.id }"
-                      >{{ S.components.syncSettings }}</button>
                     </td>
                   </tr>
                 </tbody>

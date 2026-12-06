@@ -22,7 +22,7 @@ const peers = (devices: Device[], more: Partial<Info> = {}): Info => ({
   noContactSince: devices.some((d) => d.online) ? null : NOW - 60 * MIN,
   ...more,
 });
-const target = (t: Partial<SyncTargetInfo> = {}): SyncTargetInfo => ({ name: 'online-ada-notes', url: 'https://github.com/ada/notes', lastSync: null, error: null, busy: false, pending: 0, ...t });
+const target = (t: Partial<SyncTargetInfo> = {}): SyncTargetInfo & { kind: string } => ({ kind: 'sync-git.git', name: 'online-ada-notes', url: 'https://github.com/ada/notes', lastSync: null, error: null, busy: false, pending: 0, ...t });
 
 describe('what keeps a workspace from syncing', () => {
   it('is nothing for one in step, or with no one else', () => {
@@ -72,7 +72,7 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
       device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN }),
       device({ name: 'desk', kuraa: 'newer' }),
       device({ name: 'tablet' }),
-    ]), [{ id: 'backup', targets: [target({ error: 'fatal: no\nmore' }), target({ name: 'second', pending: 2 })] }]);
+    ]), [target({ error: 'fatal: no\nmore' }), target({ name: 'second', pending: 2 })]);
     expect(state.removed).toBe(false);
     expect(state.standings.map((s) => [s.kind, s.name, s.level, s.why?.reason ?? null])).toEqual([
       ['online', 'online-ada-notes', 'failing', 'error'],

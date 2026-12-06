@@ -96,9 +96,13 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('environment:podman')).not.toContainText('not sandboxed');
     await expect(box(page, 'In a Podman container')).not.toBeChecked();
     await expect(box(page, 'In a Podman container')).toBeDisabled();
-    // A personal backup is yours (0422), kept by your own computers: none offered on a host that isn't yours.
+    // A personal backup is yours (0422), a person's feature whose panel is in You: kept by your own computers, so none
+    // added on a host that isn't yours.
     await page.getByTestId('tier:you').click();
-    await expect(page.getByTestId('component-sync:sync-git.git')).toHaveCount(0);
+    await page.getByTestId('open-feature-you-sync-git').click();
+    await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
+    await expect(page.getByTestId('feature-you-sync-git')).toContainText('which this host doesn’t keep');
+    await expect(page.getByTestId('sync-address')).toHaveCount(0);
   } finally {
     await host.close();
   }

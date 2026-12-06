@@ -943,7 +943,8 @@ const backupsInfo = async (host: Host) => {
   const b = host.backups;
   if (!b) return { canManage: false, kinds: [], backups: [] };
   const kinds = (await b.kinds()).map(({ key, kind }) => ({ key, label: kind.label, description: kind.description ?? '', placeholder: kind.placeholder ?? '', help: kind.help ?? '', ...(kind.credential ? { credential: true } : {}) }));
-  return { canManage: true, kinds, backups: await b.list() };
+  // Added and removed only where your settings are kept: elsewhere (pnpm dev, a computer with no identity yet) shown.
+  return { canManage: b.kept(), kinds, backups: await b.list() };
 };
 const backupRoutes: Route[] = [
   route('GET', '/api/backups', async ({ host, res }) => send(res, 200, await backupsInfo(host))),

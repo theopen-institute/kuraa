@@ -8,18 +8,11 @@ import type { LanguagePack } from '@kuraa/feature-kit/language';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 import type { SentComment } from '@kuraa/feature-kit/client';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
-function syncsOf(b: BackupsInfo): { canManage: boolean; syncs: SyncInfo[] } {
-  return {
-    canManage: b.canManage,
-    syncs: b.kinds.map((k) => ({ id: k.key, label: k.label, description: k.description, placeholder: k.placeholder, help: k.help, targets: b.backups.filter((x) => x.kind === k.key) })),
-  };
-}
-const kindOf = (b: BackupsInfo, kind: string): SyncInfo => syncsOf(b).syncs.find((s) => s.id === kind) ?? { id: kind, label: kind, description: '', placeholder: '', help: '', targets: [] };
 
 export class ApiError extends Error {
   /** `body`: the whole answer, where it says more than its message. */
@@ -203,10 +196,10 @@ export class HostApi {
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.
    */
-  async syncs(): Promise<{ canManage: boolean; syncs: SyncInfo[] }> { return syncsOf(await this.json<BackupsInfo>('/api/backups')); }
+  backups() { return this.json<BackupsInfo>('/api/backups'); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
-  async addSyncTarget(sync: string, target: string): Promise<SyncInfo> { return kindOf(await this.json<BackupsInfo>('/api/backups', { method: 'POST', body: JSON.stringify({ kind: sync, target }) }), sync); }
-  async removeSyncTarget(sync: string, name: string): Promise<SyncInfo> { return kindOf(await this.json<BackupsInfo>(`/api/backups/${encodeURIComponent(name)}`, { method: 'DELETE' }), sync); }
+  addBackup(kind: string, target: string) { return this.json<BackupsInfo>('/api/backups', { method: 'POST', body: JSON.stringify({ kind, target }) }); }
+  removeBackup(name: string) { return this.json<BackupsInfo>(`/api/backups/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
   /**
    * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the
    * credential), and how it stands for sharing; with an address, the one by site for its site too (an online copy's).

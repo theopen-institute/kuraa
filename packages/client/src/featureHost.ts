@@ -28,6 +28,7 @@ import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface
 import { editorLayers, layerFor } from './editorLayer.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
+import { pageBackups } from './backupService.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
@@ -324,8 +325,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
   };
   const toolsChanged = () => tell(toolListeners, 'a tool changing');
   const codeChanged = () => tell(codeListeners, 'the code session changing');
+  /** Your personal backups of the open workspace (0422), for the panel a feature draws. */
+  const backups = pageBackups(() => api.value);
+  watch(api, () => backups.workspaceChanged());
   /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
   const coreHost: CoreHost = {
+    backups: backups.service,
     renders: {
       // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
       info: async (p) => {

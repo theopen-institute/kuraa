@@ -182,13 +182,14 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
 
   /**
    * The light's warning pressed (0377): synced again at once, and Settings opened where the trouble is seen to: the
-   * online copy whose last sync failed, else the workspace's devices and servers.
+   * panel of the feature whose kind of backup last failed to sync (0422: `sync-git.git`, sync-git's), else the workspace's
+   * devices and servers.
    */
   function showTrouble() {
     const failed = link.value?.online?.failed;
     fetched = { api: api.value, at: Date.now() };
     void syncNow();
-    ctx.openSettings(failed ? { section: 'components', kind: 'syncs', id: failed } : { section: 'workspace' });
+    ctx.openSettings(failed ? { section: 'components', kind: 'features', id: failed.slice(0, failed.indexOf('.')) } : { section: 'workspace' });
   }
 
   // The workspaces' menu, if open, follows how the open one syncs.

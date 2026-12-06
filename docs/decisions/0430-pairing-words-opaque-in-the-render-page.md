@@ -27,8 +27,9 @@ The hub gives its hosts, and its own sign-in and join, a runner that hands the s
 (`RenderPage.opaque`) when it has a render page and `typeof WebAssembly === 'undefined'`: an iPhone's. Elsewhere,
 including a computer's hub with `KURAA_RENDER_PAGE=1`, steps run in the host. On the page's socket (`render-wire.ts`):
 `{type:'opaque', id, step, input}` from the host, answered by `{type:'answer', id, output?}` or `{type:'failed', id,
-message}`. The page refuses a step not in `OPAQUE_STEPS`, and runs the rest on its main thread (each a few
-milliseconds; the light key stretching), the library a chunk of its own, loaded when first asked for. Its policy is
+message}`. The page refuses a step not in `OPAQUE_STEPS`, and runs the rest on its main thread, which nothing else
+uses: the stretched steps (the client's finish of registering and of logging in, Argon2id, `memory-constrained`) take
+up to about a second each, the rest milliseconds. The library is a chunk of its own, loaded when first asked for. Its policy is
 0300's (`'wasm-unsafe-eval'`); the app's page stays without it.
 
 A redeemer runs its first login step before it looks for the offer, so a step that cannot run (no render page) is said

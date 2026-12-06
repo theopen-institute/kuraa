@@ -16,7 +16,7 @@ import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import { FILE_DRAG, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
-import { buildTree, placeName, type Folder } from '@kuraa-writer/files/contract';
+import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
@@ -106,7 +106,7 @@ function flush() {
 /** The order of the folder's files and folders, as the file tree has it. */
 const names = computed(() => {
   void changes.value;
-  let dir: Folder | undefined = buildTree(files.value, (f) => nav.order(f));
+  let dir: Folder<NavigationFile> | undefined = buildTree(files.value, (f) => nav.order(f));
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => c.name);
 });

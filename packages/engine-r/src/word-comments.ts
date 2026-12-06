@@ -14,7 +14,7 @@
 // passage is not in this version, is on the start of the text, saying so. A
 // highlight with nothing written is left out: a Word comment has words.
 import type { SentComment } from '@kuraa-writer/run-kit';
-import { findQuote, readable } from '@kuraa-writer/kernel';
+import { findQuote, readable } from '@kuraa-writer/feature-kit/workspace';
 
 /** Where a comment's marks go in the source, and how many were placed on their words and how many at the start. */
 export interface Commented {

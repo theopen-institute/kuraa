@@ -52,16 +52,21 @@ export const POINTS = Object.freeze({
   'kuraa.workspace-index': '1.0',
   'kuraa.runs': '1.0',
   // The page's, which a page half asks for (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
+  // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2).
   'kuraa.documents': '1.0',
   'kuraa.renders': '1.0',
   'kuraa.tools': '1.0',
-  'kuraa.code': '1.0',
+  'kuraa.code': '1.1',
   'kuraa.publications': '1.0',
   // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name.
   'kuraa.sync-state': '1.0',
   // A document's live state, its room over the session (0423 §4, rooms.ts): a page part's, by name, `workspace.live` in
   // its manifest's `may`.
   'kuraa.rooms': '1.0',
+  // What a document's format does in an editor (its editor module, the languages formats give), and the blocks block
+  // renderers draw in it (0423 §4, formats.ts): page parts', by name.
+  'kuraa.formats': '1.0',
+  'kuraa.blocks': '1.0',
   // The core's own points (0417 §5): what the core asks of the features in use, contributed to as any point is.
   'kuraa.compile-folder': '1.0',
   'kuraa.new-document': '1.0',

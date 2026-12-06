@@ -3,6 +3,7 @@
 // Its version is `RUN_KINDS.code`: what is added here is marked `@since run.code 1.n`.
 import type { Readable, Writable } from 'node:stream';
 import { commentMarks, drawingText, type PackageResult, type SentComment } from '@kuraa-writer/kernel';
+import type { Download } from '@kuraa-writer/feature-kit';
 
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 export type ChunkOutput =
@@ -589,24 +590,11 @@ export interface Renderer {
   downloads?: RendererDownload[];
 }
 
-/** Something a renderer that needs no environment fetches when it is first needed (0135), kept once per computer. */
-export interface RendererDownload {
-  /** A short id: 'pandoc'. A render's `needs` names it. */
-  id: string;
-  /** Its name, as people know it: 'pandoc'. */
-  label: string;
-  /** A sentence on what it is for (the Components panel). */
-  description: string;
-  version: string;
-  /** Roughly how much it downloads, in bytes. */
-  downloadBytes: number;
-  /** Whether it is on this computer: its size there and when it came, or null. */
-  present(): Promise<{ size: number; at: string } | null>;
-  /** Fetch it (checked), saying how far it has come, in plain words. */
-  fetch(o: { progress(message: string): void; signal?: AbortSignal }): Promise<void>;
-  /** Remove what was fetched (a copy something else carries stays). */
-  remove(): Promise<void>;
-}
+/**
+ * Something a renderer that needs no environment fetches when it is first needed (0135), kept once per computer:
+ * feature-kit's `Download` since a feature's host part declares them too (0427 §5).
+ */
+export type RendererDownload = Download;
 
 /** A file to convert into Markdown (0116). */
 export interface ConvertRequest {

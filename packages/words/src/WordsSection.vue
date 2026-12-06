@@ -5,7 +5,7 @@
 import { computed, ref, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
-import { targetOf } from './count.js';
+import { targetOf, viewWords } from './count.js';
 import { useLiveWords } from './live.js';
 import { day, days, load, yours } from './session.js';
 import { S } from './strings.js';
@@ -13,7 +13,8 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: PageContext; here: InspectorHere }>();
 const here = props.here;
 const ctx = props.ctx;
-const { words, target, hasHeader, recount } = useLiveWords(ctx, here);
+// The inspector gives the open document's view (inspector.sections 1.0): its words counted from it as it is typed.
+const { words, target, hasHeader, recount } = useLiveWords(ctx, { path: here.path, header: here.header, words: () => { const path = here.path(); return viewWords(here.view(), path ? ctx.files.typeOf(path) : undefined); }, onDocument: here.onDocument });
 void load(ctx);
 
 const today = computed(() => {
@@ -35,18 +36,10 @@ function saveTarget() {
   <div class="words-section" data-testid="words-section">
     <p class="words-section-count"><strong data-testid="words-section-count">{{ (words ?? 0).toLocaleString() }}</strong> {{ S.words }}<template v-if="target"> {{ S.ofTarget(target, percent) }}</template></p>
     <div v-if="target" class="words-progress" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${percent}%` }" /></div>
-    <label class="inspector-field">
+    <label class="words-section-field">
       <span>{{ S.documentTarget }}</span>
       <input v-model="field" type="text" inputmode="numeric" :placeholder="S.none" :disabled="!hasHeader" data-testid="words-section-target" @change="saveTarget" @keydown.enter="saveTarget" />
     </label>
-    <p class="inspector-quiet">{{ S.todayLine(today.net) }} · <button type="button" class="inspector-link" data-testid="words-section-more" @click="ctx.window.open('words')">{{ S.more }}</button></p>
+    <p class="words-section-quiet">{{ S.todayLine(today.net) }} · <button type="button" class="words-section-link" data-testid="words-section-more" @click="ctx.window.open('words')">{{ S.more }}</button></p>
   </div>
 </template>
-
-<style>
-.words-section { display: grid; gap: var(--sp-8); }
-.words-section-count { margin: 0; }
-.words-section-count strong { font-size: var(--fs-18); font-weight: 600; font-variant-numeric: tabular-nums; }
-.words-section .words-progress { height: 6px; border-radius: var(--r-3); background: var(--border); overflow: hidden; }
-.words-section .words-progress > span { display: block; height: 100%; background: var(--accent); }
-</style>

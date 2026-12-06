@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "words",
     "label": "Word counts",
@@ -23,7 +22,8 @@
     "requires": {
       "kuraa.host": "5.0",
       "kuraa.page": "5.0",
-      "shell.surfaces": "1.0"
+      "shell.surfaces": "1.0",
+      "shell.tabs": "1.0"
     },
     "uses": {
       "inspector.sections": "1.0",

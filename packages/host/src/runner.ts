@@ -282,6 +282,8 @@ export class Runner {
     hidden?: (path: string) => Promise<string[]>;
     /** What code run for a document reads now: the commits, and the files that differ from them (0081). */
     madeFrom?: (path: string) => Promise<MadeFrom>;
+    /** What the features loaded here declare they fetch when first needed (0427 §5: `HostFeature.downloads`). */
+    featureDownloads?: () => RendererDownload[];
   }) {
     for (const id of o.options?.engines ?? []) if (!o.components.engines.has(id)) throw new Error(`Unknown engine "${id}". Known: ${[...o.components.engines.keys()].join(', ') || 'none'}.`);
     this.on = [...(o.options?.engines ?? [])];
@@ -616,13 +618,14 @@ export class Runner {
 
   /**
    * What renderers that need no environment (0135: pandoc, Typst) and format services (0219: LibreOffice) fetch
-   * when first needed, whether or not code runs here; and voices (0254: Kokoro's model).
+   * when first needed, whether or not code runs here; and voices (0254: Kokoro's model), and features (0427 §5).
    */
   renderDownloads(): RendererDownload[] {
     const all = [
       ...[...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []),
       ...[...(this.o.components.formats?.values() ?? [])].flatMap((f) => f.downloads ?? []),
       ...[...(this.o.components.voices?.values() ?? [])].flatMap((v) => v.downloads ?? []),
+      ...(this.o.featureDownloads?.() ?? []),
     ];
     // Once each: voice sources may share one (Kokoro's model, for its English and its other languages).
     return all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);

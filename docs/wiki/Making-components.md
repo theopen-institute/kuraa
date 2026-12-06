@@ -227,6 +227,30 @@ source of references, make a provider (contribute to the broker's point) rather 
 chosen and cited as every other is. Whether a job has a broker is decided job by job
 ([0418](../decisions/0418-the-core-the-shell-and-surfaces.md) §9).
 
+A broker and its providers are features, and what they share is the person's, so they meet in their `person` parts
+([decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)):
+
+- **The provider** contributes from its person part, as a workspace part does: `person(ctx) { return { contributes:
+  [contribute(BROKER_POINT, { … })] }; }`, its manifest naming the point (`requires`, so that it is off while its broker
+  is).
+- **The broker** reads them with `ctx.contributions(BROKER_POINT)` (the point in its `provides`), and is told by
+  `ctx.onContributions` once every person part has started. It offers its one service from its person part:
+  `return { services: { 'acme.broker.things': { … } } }`, the name under its id and in its `provides`. Any part of a
+  feature whose manifest names the service has it from `ctx.service('acme.broker.things')`, the broker's own workspace
+  part among them; ask for it as you use it, since it is null where its person part does not run (a server).
+- **A provider's credential is its own**: declared on its `defineHost`, read by its part with `ctx.credential(name)`,
+  never seen by the broker. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
+  the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.
+- **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
+  downloadBytes, present, fetch, remove }]` on `defineHost`: listed with the tools in Settings › Components, fetched
+  once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`).
+- **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
+  `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
+  host keeps nobody's.
+- **What the core renders** is the core's service `kuraa.rendered` (`ctx.service(RENDERED_SERVICE)`): a document's
+  latest PDF with its title and where it came from (`pdf(path)`), and the workspace as a PDF's origin names it
+  (`workspace()`).
+
 ## Slots: one at a time, chosen in Settings
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the
@@ -298,7 +322,9 @@ Node's network modules) without `network`, which the host cannot check in its pr
 
 A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
 label, check, hosts }]` on `defineHost`): entered in Settings › Components › You under the feature, kept with their
-other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page.
+other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. With `seat:
+true`, a person using Kuraa in a browser signed in to a server enters it in their seat there, which keeps it on the
+server (`--no-seat-credentials` turns that off).
 
 ## Where it is on: scope
 
@@ -320,7 +346,9 @@ and gives fakes for each context, so that a part can be tested without the app: 
 with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code`, made with `fakeFormats`,
 `fakeBlocks` and `fakeCode`; `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
 followed and layers over an editor recorded), `fakeHostContext` (its settings
-as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, a document tab's frame
+as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
+(`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in
+`fetchedDownloads`), `fakeRendered` for `kuraa.rendered`, a surface's frame, the editor's view, a document tab's frame
 and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), and `fakePlatform`.
 The template's test uses them.
 

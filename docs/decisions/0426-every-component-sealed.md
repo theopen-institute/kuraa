@@ -648,6 +648,59 @@ What did not fit:
   none from bundled dependencies).
 - **voice-cloud and voice-kokoro** wait for read aloud's point (H8, 0427), as the brief had it.
 
+## Step 5 (first batch), as built
+
+The editor's readers, sealed against its contract as 0423's steps 1–3 left it: each a branch of its own
+(`worktree-seal-<component>`), made from `main` and merged alone, with this note after. Where a reader reads the
+document, it reads `OpenDocument`'s common reads (path, type, header, text), and ProseMirror's view only where it needs
+it. What each needed:
+
+- **composition**: the mark, and its part of the editor's look (room below the end for typewriter scrolling, the other
+  paragraphs faded) from the client's `style.css` to its `styles.css`; its exception in `component-classes.test.ts`
+  went. The count at the page's foot reads `SurfaceDocument.opened()`: its header, and its words from ProseMirror's
+  document where the surface has a view (counted as it is typed, without writing the text out at each change), else from
+  its text as its type counts it (`proseWords`), for another engine's surface. Its plugins are ProseMirror's by nature
+  (`editor.plugins`). Typewriter scrolling found its scroller by the core's class (`.editor-scroll`); it now takes the
+  editor's nearest ancestor that scrolls, so it names no class of the core's.
+- **cover**: its two `<style>` blocks became `styles.css`; the band's `repositioning` became `cover-repositioning`, and
+  the picker's `link`, which nothing styled there (the client styles `.link` only inside its own panels), went. It reads
+  its document through `editor.overTitle`'s band (path, header, files, who may change it), never the view. Its host half
+  (Node's `crypto`, `fs`, `path`; zod built in) loads under Node and Bare as before.
+- **words**: its two `<style>` blocks became `styles.css`. Its inspector section drew the inspector's classes for what
+  sections share (`inspector-field`, `inspector-quiet`, `inspector-link`), which a sealed component may not: they are its
+  own now (`words-section-field`, `-quiet`, `-link`), with the inspector's rules. The Words panel reads `opened()` as
+  composition does (`count.ts`: `wordsOf`, `viewWords`); the ⋯ menu's foot (`editor.footer`'s `FooterDocument`) and the inspector's section
+  (`InspectorHere`) give only the view, so there it counts from the view.
+- **inspector**: its three `<style>` blocks became `styles.css`; the root `inspector` became `inspector-column`, and
+  `shut` `inspector-shut`. The client's frame drew two classes in its prefix, the column at the right edge
+  (`inspector-open` on the panes, `inspector-panel` on the panel): they are the core's, and are now `edge-open` and
+  `edge-panel`; the exception went. It reads the open document as its surface is given it (`SurfaceDocument`: path,
+  header, when it was saved) and hands its sections the view (`InspectorHere.view`) for those that count in it; it reads
+  no view itself. Its sections' shared classes stay its own sections': sets' and links' sections draw them too, and take
+  their own as each is sealed.
+
+What did not fit:
+
+- **Reading `OpenDocument` asks for `shell.tabs`.** `checkSources` reads the `@since` of each type a component names, and
+  `OpenDocument` is `shell.tabs` 1.0's, so composition and words (which reach it through `shell.surfaces`'
+  `SurfaceDocument.opened()`) now require `shell.tabs`, which they contribute nothing to.
+- **inspector.spec runs in no project, and fails.** The browser projects' list (`playwright.config.ts`' `WEB`) does
+  not name it, so it has not run, here or on CI, since the inspector was built (0210). Named and run, it fails on `main`
+  as on these branches, past the sections and the words (line 49), at the notes (line 60): the embedded editor refuses
+  the notes file the inspector has just made ("… is not a document that opens here", most likely as `embedEditor.ts`
+  asks the file list for its type before the list has it: not looked into). It stays out of the list until that is fixed, apart from these seals.
+- **Left for a later batch**: subdocuments, outline and find, which read the format's nodes, for Format 4.0's
+  `semantics` and `lines` (0428 step 1, merged while this batch was built; its step 2 switches the readers):
+  - *subdocuments*: its split and merge read Pandoc's node names (`footnote_ref`, `footnote_def`, `front_matter`,
+    `heading`), which `semantics` gives as `note`, `heading`, `header.block` and `make.heading`.
+  - *outline*: it finds headings by the node name `heading` (`semantics.heading`), and offers itself by
+    `type.editor?.layout` (0428's `lines`).
+  - *find*: it leaves a document of lines alone by `type.editor?.layout` (`lines`). Its seal also styles
+    prosemirror-search's own classes (`.ProseMirror-search-match`), which are under no class of its own: the editor
+    marked by its plugin (a `find-…` class on the view, as composition marks it) would put them under one.
+- **0428 step 2 switches readers in composition and words too** (their counts' `liveWords`, the kernel's): it is built
+  apart, against these seals.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

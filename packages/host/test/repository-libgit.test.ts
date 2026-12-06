@@ -259,6 +259,31 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(git(dir, 'verify-pack', '-v', file.replace(/\.pack$/, '.idx')).length).toBeGreaterThan(0);
   });
 
+  it('opens its repository again after so many calls, and answers the same across it (0446)', async () => {
+    const dir = history();
+    const p = ProgramRepository.at(dir);
+    let opens = 0;
+    const counted = { ...lg!, openRepository: (...a: Parameters<NonNullable<typeof lg>['openRepository']>) => (opens++, lg!.openRepository(...a)) };
+    const n = new LibgitRepository(counted as NonNullable<typeof lg>, dir);
+    opened.push(p, n);
+    const before = LibgitRepository.reopenAfter;
+    LibgitRepository.reopenAfter = 3;
+    try {
+      const names = ['HEAD:notes.md', 'HEAD', 'side'];
+      for (let i = 0; i < 4; i++) {
+        expect(await n.readMany(names)).toEqual(await p.readMany(names));
+        expect(await n.treeAt('HEAD~1')).toBe(await p.treeAt('HEAD~1'));
+        expect(await n.has('side')).toBe(true);
+      }
+      const blob = await n.writeBlob('written across a reopening\n');
+      expect(git(dir, 'cat-file', '-p', blob)).toBe('written across a reopening');
+      // Opened once at first, then again every 3 calls: never once for all of them.
+      expect(opens).toBeGreaterThan(2);
+    } finally {
+      LibgitRepository.reopenAfter = before;
+    }
+  });
+
   it('commits as the repository\'s author where none is given, at the time it is told', async () => {
     const dir = history();
     const env = { GIT_AUTHOR_NAME: 'Cy', GIT_AUTHOR_EMAIL: 'cy@example.org', GIT_COMMITTER_NAME: 'Cy', GIT_COMMITTER_EMAIL: 'cy@example.org', GIT_AUTHOR_DATE: '@1700000100 +0200', GIT_COMMITTER_DATE: '@1700000100 +0200' };

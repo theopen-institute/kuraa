@@ -68,7 +68,7 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await page.getByTestId(`bookmarks-option:${b}`).click();
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
     await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n/);
-    await page.getByTestId('bookmarks').getByTestId('bookmark').locator('.bookmarks-open').click();
+    await page.getByTestId('bookmarks').getByTestId('bookmark').locator('.links-bookmarks-open').click();
     await expect(page.getByTestId('editor').first()).toContainText('Small ones.');
     // Open as another document is: its own details now.
     await expect(inspector).toBeVisible();

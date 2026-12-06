@@ -32,8 +32,7 @@ export function dropPlugin(ctx: LinkEditor, deps: PickerDeps): Plugin {
             const [place] = kept(view, tokens);
             if (!place || view.isDestroyed) return;
             const state = view.state;
-            const { link } = state.schema.marks;
-            const node = (id ? ctx.docLink(id, '') : null) ?? state.schema.text(titleOf(file), link ? [link.create({ href: relativeTarget(ctx.path, file.path) })] : []);
+            const node = (id ? ctx.docLink(id, '') : null) ?? ctx.pathLink(relativeTarget(ctx.path, file.path), titleOf(file)) ?? state.schema.text(titleOf(file));
             view.dispatch(state.tr.insert(place.from, node).scrollIntoView());
             view.focus();
           })();

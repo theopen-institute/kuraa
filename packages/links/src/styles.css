@@ -1,0 +1,49 @@
+/* The links' look (0426 step 6): its page part's `styles`, every class links-…. A link to a document drawn in the text
+   (its title, or why it is not found), `[[` and Link to document…'s picker, the Linked from panel, the Outside filter's
+   box in Settings, and the bookmarks in the inspector. */
+.links-doc-link { color: var(--accent, #2e6b5a); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; cursor: text; }
+.links-doc-link.ProseMirror-selectednode { outline: 2px solid var(--accent-soft, #cde); border-radius: 2px; }
+.links-doc-link-text { text-decoration-style: dotted; }
+.links-doc-link-missing, .links-doc-link-missing.links-doc-link { color: var(--warn, #a15c00); text-decoration: underline wavy; text-decoration-color: var(--warn, #a15c00); }
+.links-doc-link-loading { color: var(--muted, #666); }
+.links-picker { position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 280px; overflow: auto; padding: 4px; background: var(--surface, #fff); border: 1px solid var(--border, #ddd); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); font: 13px var(--font, system-ui); }
+.links-option { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+.links-option.links-option-active { background: var(--selected, #eee); }
+.links-option-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.links-option-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; flex: none; }
+.links-none { padding: 5px 8px; color: var(--muted, #666); }
+.links-chooser { padding: 6px; }
+.links-field { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 5px 8px; font: inherit; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: inherit; }
+.links-workspace { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 4px 6px; font: inherit; font-size: 12px; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: var(--muted, #666); }
+.links-outside { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--muted, #666); }
+.links-linked-from { padding: 8px 12px 24px; font: 13px/1.45 var(--font, system-ui); }
+.links-linked-note { margin: 0; color: var(--muted, #666); }
+.links-linked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.links-linked-item { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.links-linked-item:hover, .links-linked-item:focus-visible { background: var(--selected, #eee); }
+.links-linked-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.links-linked-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What a section of the inspector says where it has nothing (as the inspector's own quiet line). */
+.links-quiet { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+/* Bookmarks (0405): a document's, and the workspace's. */
+.links-bookmarks { display: grid; gap: var(--sp-6); }
+.links-bookmarks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.links-bookmarks-list li { display: flex; align-items: center; gap: var(--sp-6); border-radius: var(--r-5); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); }
+.links-bookmarks-list li:hover { background: var(--selected); }
+.links-bookmarks-list li.links-bookmarks-missing .links-bookmarks-open { color: var(--muted); text-decoration: line-through; }
+.links-bookmarks-kind { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--accent); }
+.links-bookmarks-kind.links-bookmarks-web { background: none; border: 1px solid var(--muted); }
+.links-bookmarks-open { flex: 1; min-width: 0; border: 0; background: none; padding: var(--sp-2) 0; font: inherit; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.links-bookmarks-remove { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); visibility: hidden; }
+.links-bookmarks-list li:hover .links-bookmarks-remove, .links-bookmarks-remove:focus-visible { visibility: visible; }
+/* A touch screen points at nothing (0345): always there. */
+@media (hover: none) { .links-bookmarks-remove { visibility: visible; } }
+.links-bookmarks-add { position: relative; }
+.links-bookmarks-add input { width: 100%; box-sizing: border-box; font: inherit; }
+.links-bookmarks-options {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: var(--sp-3); list-style: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+.links-bookmarks-options li { display: grid; padding: var(--sp-3) var(--sp-6); border-radius: var(--r-4); cursor: pointer; }
+.links-bookmarks-options li.links-bookmarks-option-active { background: var(--selected); }
+.links-bookmarks-option-path { color: var(--muted); font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

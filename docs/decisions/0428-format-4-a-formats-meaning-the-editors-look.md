@@ -1,6 +1,6 @@
 # 0428 · Format 4.0: a format's meaning, apart from the editor's look
 
-**Status: decided (2026-12-06); step 1 built (the meaning added, `kuraa.format` 3.4: below, "Step 1, as built"); step 2 built (the readers switched: below, "Step 2, as built").** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
+**Status: decided (2026-12-06); step 1 built (the meaning added, `kuraa.format` 3.4: below, "Step 1, as built"); step 2 built (the readers switched: below, "Step 2, as built"); step 3 built (the major, format-kit 4.0.0: below, "Step 3, as built"; the release after it is a whole-app update).** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
 nothing. It is 0418's "What follows", 2 ("Format 4.0: §7 built"), and the record 0418 §7 names: *"Format 4.0's record
 builds this. It covers today's DocumentType semantics, one header, and `toPandoc`, from the review of 4 December."*
 
@@ -144,6 +144,89 @@ simply lack (their identifier is then made from their words).
   format-pandoc's schema (its contract, 0426 H6), not of a type's members.
 - Editor plugins that ask whether the cursor is in code by the schema's `spec.code` (find, links' picker, comments,
   coding): ProseMirror's own flag in the editor, not a member of the type.
+
+## Step 3, as built
+
+Step 3 (§9) is the major, on `main` as it stood at b9077ddc: editor-kit renamed, the old members gone, and the editor's
+part of a header the editor's. **The release after it is a whole-app update**: every format's manifest requires
+`kuraa.format` 4.0 and run-kit is 5.0.0, so no component built against 3.x or run-kit 4 loads in it, and none built
+against it loads in an app before it. No schema, file, room key or merge signature changed: the header's recorded bytes
+(§8) pass unchanged on the new paths, and the format suite runs for every format.
+
+- **format-kit 4.0.0** (`packages/format-kit`, from `packages/editor-kit`; imports, the shared table, the lint, `check`,
+  the scripts, the template and the wiki renamed; `scripts/kit-versions.mjs` reads the kit at its old path for a release
+  before the rename). Its three entries, as §7 has them: **`.`** (the type and what it is made of, `defineFormat`,
+  `isFormat`, the page half's neutral members, `FormatView`, the block renderer, `POINTS`, the kernel's functions a
+  format needs), which imports no ProseMirror editor package (the lint refuses `prosemirror-state`, `-view` and
+  `./prosemirror` in it); **`/prosemirror`** (`FormatEditor`, `EditorContext`, `NodeLook`, `FormatCommands`,
+  `FormatBarItem`, `HelpItem`, `DELIBERATE_EDIT`, and `EditorFormat`: a page half whose `editor` is checked);
+  **`/host`** (`FormatService` and its context, routes and `FormatDownload`; `HostFormat`, `isFormatService`). All
+  three are in the shared table (`/prosemirror` for the page, `/host` for the host) and published. Every 1.x–3.x `@since`
+  tag is gone from the kit and the kernel; `kuraa.block` stays 1.1.
+- **Gone**: `DocumentType.markdown`, `outline` (and `DocumentOutline`), `links`, `title`, `editor` (and
+  `EditorContribution`, `NodeViewHint`, `LayoutHint`); `HeaderSpec` and `FormatEditor.header`; `EditorContext.overTitle`,
+  `underTitle` and `references`; `FormatEditor.headerForm`, `languages` and `source` (to the page half); the header
+  field kind `'yaml'` (`'structured'` alone); `body` and `withBody` are required (§2). feature-kit no longer re-exports
+  the kernel's `EditorContribution`, `LayoutHint` and `NodeViewHint` (nothing read them).
+- **The page half** (`Format`, from the main entry): `type`, `editor?` (an object there, `FormatEditor` in
+  `/prosemirror`'s `EditorFormat`), `view?`, `headerForm?`, `languages?`, `source?`, `styles?`, and a host half's
+  `service?` (`/host`'s `HostFormat`). `HeaderFormContext.header()` gives the open document's header
+  (`OpenDocumentHeader`: `get`, `set`, its block's `text()` and `write(text)`) in place of the editor's view.
+  `kuraa.formats` 1.1 gives a page half by its type (`format(type)`), whether or not its editing is on; the client puts
+  each page half's `styles` on the page while the format is there (`formats.ts`), and `check` reads a format's page
+  half's `styles` as it reads a page part's (each selector under one of its own classes). No format of Kuraa's has
+  `styles` yet: each moves its look in its own 0426 step 6 merge.
+- **The editor's** (still the client's, until 0423 step 4): `docHeader.ts` draws the header's block as the title (a
+  node view for the block `header.block` makes, `.doc-title` as before, the rows over and under it put around it),
+  makes a header for a document with none from the first title typed, guards the block from typing and keeps the
+  cursor out of it, and gives the open document's header (`openHeader`) to features (`OpenDocument.header`,
+  `TitleDocument.header`) and to the header's form. It is format-pandoc's `editor/header.ts`, made generic over
+  `header.block` and `header.title`: the title typed is written with `header.block.title`, only the characters that
+  changed; fields with `header.block.write`; the whole block with `header.block.make`. The editor now draws the title
+  whatever editor module is on, or none (format-pandoc's drew it only while its editing was on). Its node views draw an
+  editor module's `views` (`NodeLook`: 0002's hints' look, without `run`, which is `semantics.code`'s), so a format
+  whose editing is turned off draws its code blocks plainly, as ProseMirror's `toDOM` has them.
+- **`EditorContext.service(name)`**: what the editor hands an editor module by name. Citing is the only one: the
+  provider of the shell's `citing` slot, as the Library's `library.citing` (`CITING_SERVICE`, `@since library.citing
+  1.0`, provided by the Library's manifest). Citing's types (`EditorReferences`, `ReferenceMatch`, `Quotation`,
+  `REFERENCE_DRAG_TYPE`) moved to `@kuraa-writer/library/contract`; feature-kit types the slot and
+  `TextEditorOptions.references` as `object`, since it cannot import a component's contract. format-pandoc and
+  format-rmarkdown name `library.citing` in `uses`. The editor does not check an editor module's `uses` against the name
+  asked: it answers `library.citing` to any.
+- **Office's service** is its host half's member (`defineFormat({ type: officeFile, service })` from `/host`,
+  `format-component.ts`; its run component `component.ts` gone), with LibreOffice among what it `acknowledges`; its
+  manifest `brings` only `formats`, `requires` only `kuraa.format` 4.0, and `may` `workspace.edit` (its context's
+  `write` is marked so) and `network`. The host takes a format's service from a component's host half (`take()`: a
+  shown type's only) and Kuraa's own from `@kuraa-writer/formats/host` (`standardFormatServices`), as it takes
+  `standardTypes`; the Runner lists their downloads with the tools, the hub their acknowledgments. **`kuraa.run.formats`
+  left run-kit** (its `formats.ts`, `RunComponent.formats`, the kind), so run-kit is **5.0.0**; a manifest naming it is
+  refused with where it went. Its routes are not typed as a feature's yet (§6 asks for that); the host does not enforce
+  its `may` (no format's was before).
+- **format-pandoc's contract** is published and shared, in **two modules** where §7 has one: `/contract` (host and page:
+  `createPandocType`, `PandocExtension`, `readCitation`, and `pandocMarkdown`, `pandocMarks`, `PANDOC_VERSION`, which R
+  Markdown's type is built with) and `/editor-contract` (page: `createPandocEditor`, `PandocEditorExtension`,
+  `insertNode`, `pandocViews`), because the editor module imports `prosemirror-state` and `-view`, which a host half on
+  Bare never loads. Its point is **`format-pandoc.extension`** 1.0, not §7's `pandoc.extension`: `check` finds where a
+  point is declared by its id's owner (`format-pandoc.` → `@kuraa-writer/format-pandoc/contract`). The header's form and
+  the Source view's look (`pandocPage`: Vue and CodeMirror, which `contract-build.mjs`'s tsup does not compile) are not
+  in it: R Markdown's page half takes them from format-pandoc's package (`/page`) until its seal (0426 step 6).
+  `contractBuild` takes the entries to build (`['contract', 'editor-contract']`). format-rmarkdown names the point in
+  `uses` and imports both modules; references-zotero still reads `@kuraa-writer/format-pandoc` itself (its run-component
+  lint and 0426 H6 are its seal's).
+- **format-pandoc's page half** (`editor/component.ts`): the type, its editor module and `pandocPage(type)` (the form,
+  of the type's header's `fields` and `required`, and `markdownSource`); R Markdown's the same on its own type.
+  format-text's page half gives its `languages` (BibTeX) and no editor module. The standard page halves are
+  `@kuraa-writer/formats/editor`'s `standardPages`, given to the client as `AppProps.formats` in place of `editors` and
+  `views`; each format package exports its page half as `/page-half`.
+- **`check`**: `KIT_OF` names format-kit for `kuraa.format` and `kuraa.block`, `BARE_SINCE` maps
+  `@kuraa-writer/format-kit` (all its entries) to `kuraa.format`, `KIT_MAJOR` keeps `kuraa.format` (a format's peer must
+  be `^4`), and a format's `styles` are checked (above). The kernel keeps the type's declarations, re-exported by
+  format-kit, as before, and carries no `@since` tag, so `check` reads none there.
+- **Tests moved with the code**: the header's recorded bytes (`header-recorded.test.ts` and `recorded/header-writes.txt`)
+  and the editor's header tests (`doc-header.test.ts`, with the open header's reads and writes from `header-form.test.ts`)
+  are the client's now. The format suite drops the comparisons with the old members and the chunk finder by the hints;
+  the language a block renderer would claim is checked against the editor module's `views`, which the formats' tests
+  pass in.
 
 ## Why
 

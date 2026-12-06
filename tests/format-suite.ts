@@ -7,6 +7,28 @@ import { decodeDoc, encodeDoc, patchState } from '../packages/session/src/server
 import { hasPandoc, normalise, pandocAst, randomEdit, rng, textblocks } from './format-helpers.js';
 import { collectChunks } from '../packages/client/src/chunks.js';
 import { blockLanguage } from '../packages/editor-kit/src/blocks.js';
+import type { Node as PMNode } from 'prosemirror-model';
+
+/**
+ * The chunks the editor found by a type's hints before it asked `semantics.code` (0428 step 2): each block whose `code`
+ * hint can run, its header read as the hint's `parseHeader` reads it, its engine the header's or the node's. Kept here
+ * until the hints go (step 3), so `code.run` is held to what was found by them.
+ */
+function chunksByHints(type: DocumentType, doc: PMNode): { pos: number; engine: string; label: string | null; raw: string }[] {
+  const out: { pos: number; engine: string; label: string | null; raw: string }[] = [];
+  const hints = type.editor?.nodeViews ?? {};
+  doc.descendants((node, pos) => {
+    const hint = hints[node.type.name];
+    if (hint?.kind === 'code' && hint.run) {
+      const header = hint.header ? String(node.attrs[hint.header.attr] ?? '') : '';
+      const parsed = hint.run.parseHeader ? hint.run.parseHeader(header) : { engine: (/^[A-Za-z][\w-]*/.exec(header.trim())?.[0] ?? '').toLowerCase(), label: null };
+      const engine = parsed.engine || String(node.attrs[hint.run.engineAttr] ?? '').toLowerCase();
+      out.push({ pos, engine, label: parsed.label, raw: header || engine });
+    }
+    return !node.isTextblock;
+  });
+  return out;
+}
 
 export { corpusFiles } from './format-helpers.js';
 
@@ -216,7 +238,9 @@ export function runMeaningSuite(type: DocumentType, files: { name: string; text:
 
     it('runs the chunks the editor finds, in the languages renders read', () => {
       for (const d of docs) {
-        const found = collectChunks(d.doc, type.editor?.nodeViews ?? {}).map((c) => ({ pos: c.pos, engine: c.engine, label: c.label, raw: c.header }));
+        const found = chunksByHints(type, d.doc);
+        // And what the editor's chunk finder finds now, by `semantics.code`.
+        expect(collectChunks(d.doc, sem?.code).map((c) => ({ pos: c.pos, engine: c.engine, label: c.label, raw: c.header })), d.name).toEqual(found);
         const runs: typeof found = [];
         d.doc.descendants((node, pos) => {
           const run = sem?.code?.(node)?.run;

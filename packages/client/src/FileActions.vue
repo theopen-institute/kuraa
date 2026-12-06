@@ -343,7 +343,8 @@ async function made(file: { path: string; type: string; title: string | null }) 
   creating.value = null;
   const type = props.registry.get(file.type);
   // Named or titled, it has something in it: written at once (a draft is for a document with nothing yet: 0097).
-  const content = file.title && type?.title ? type.title.write('', file.title) : '';
+  const titled = type?.header?.title;
+  const content = file.title && titled ? titled.write('', file.title) : '';
   emit('reveal', file.path);
   if (await act(() => props.api.createFile(file.path, content), file.path)) undoing.push(madeStep(S.fileUndo.newFile(file.title || nameOf(file.path)), file.path, false));
 }

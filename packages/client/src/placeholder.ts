@@ -14,14 +14,14 @@ import { defaultBlock } from './blocks.js';
 /**
  * Where the placeholder goes in `doc`: the position of its one empty text block,
  * or -1 for after the header (a document with nothing else), or null if the
- * document is not empty. `header` is the name of the node holding the header,
- * which does not count.
+ * document is not empty. `header` tells the block holding the header (its type's
+ * `header.block`, 0428 §2), which does not count.
  */
-export function emptyAt(doc: PMNode, header?: string): number | null {
+export function emptyAt(doc: PMNode, header?: (node: PMNode) => boolean): number | null {
   let at: number | null = -1;
   let blocks = 0;
   doc.forEach((node, offset) => {
-    if (at === null || (header && node.type.name === header)) return;
+    if (at === null || header?.(node)) return;
     blocks++;
     if (blocks > 1 || !node.isTextblock || node.content.size > 0 || node.type.spec.code) at = null;
     else at = offset;
@@ -29,7 +29,7 @@ export function emptyAt(doc: PMNode, header?: string): number | null {
   return at;
 }
 
-export function placeholderPlugin(text: string, header?: string): Plugin {
+export function placeholderPlugin(text: string, header?: (node: PMNode) => boolean): Plugin {
   return new Plugin({
     props: {
       attributes(state): Record<string, string> {

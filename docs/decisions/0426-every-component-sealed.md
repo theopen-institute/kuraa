@@ -349,8 +349,8 @@ The editor's track runs alongside: 0423 step 1 is already being built (`worktree
 - **Other chats in the same files.** `style.css` loses rules in nearly every merge, and so does the editor's track (its
   260 lines). The hunks are apart, but they do have to take turns. `feature-kit/src/client.ts` gains `ctx.drag` while
   0423's step 2 adds to `kuraa.page`, so the minors are numbered as they merge. `eslint.config.js` and the test read the
-  packages' marks, so no list is edited per component. The worktrees open now are the rooms (0423 step 1), the
-  personal backup (0422) and a locked feature-5-0. The backup touches syncs, which is H8.
+  packages' marks, so no list is edited per component. The rooms (0423 step 1) are being built now. The personal
+  backup (0422) merged as this was written, on the core's copying: H8's syncs point builds on it.
 - **Prefixes in specs.** A class renamed breaks the specs that locate by it (49 of 80 do, for some class). `pnpm
   e2e-for` names the specs a component's files reach, and those are run in the merge that renames them.
 

@@ -29,7 +29,9 @@ const common = { absWorkingDir: HERE, bundle: true, platform: 'node', target: 'n
 // One module, not split: the host's modules start in the order they do from source (split into chunks, the links'
 // kinds registered themselves before the list they go in was there).
 // What the host shares left out by exact name (a module of a shared package that is not itself shared, built in).
-await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: [...NATIVE, 'typescript'], plugins: [sharedExternal] });
+// The check starts a component's page part with the fakes (0426 §3), built in here, and gives its page module the
+// author's feature-kit page entry, the fakes' own: a peer, as the rest of feature-kit.
+await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: [...NATIVE, 'typescript', '@kuraa-writer/feature-kit/client'], plugins: [sharedExternal] });
 // The command, using that module beside it.
 await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
 // The fakes (0417 §12), for an author's tests in Node or a page-like environment: no host in them and nothing of Node's,

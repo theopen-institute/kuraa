@@ -10,7 +10,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorUi, FormatEditor } from '@kuraa-writer/editor-kit';
-import type { TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
+import type { BlocksService, TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
 import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { placeholderPlugin } from './placeholder.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
@@ -21,7 +21,7 @@ export function mountTextEditor(
   type: DocumentType,
   formatEditor: FormatEditor | undefined,
   o: TextEditorOptions,
-  ui: { notify?: EditorUi['notify']; spelling?: EditorUi['spelling'] } = {},
+  ui: { notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; blocks?: BlocksService | null } = {},
 ): TextEditorHandle {
   let readOnly = !!o.readOnly;
   const steps = { undo, redo };
@@ -36,7 +36,7 @@ export function mountTextEditor(
   const view = new EditorView(element, {
     state: stateOf(o.text),
     editable: () => !readOnly,
-    nodeViews: nodeViewsFor(type, ctx, formatEditor),
+    nodeViews: nodeViewsFor(type, ctx, formatEditor, { blocks: ui.blocks ?? null }),
     attributes: () => ({ class: 'prose', spellcheck: 'true', 'data-testid': 'text-editor', ...languageAttributes(language) }),
     dispatchTransaction(this: EditorView, tr) {
       if (this.isDestroyed) return;

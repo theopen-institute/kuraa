@@ -2,26 +2,28 @@
 // The live editor for one file: a ProseMirror view bound to the file's room, the
 // format's editor module, chunk running, and the editable Source view. The
 // header (for formats with one) is edited in Document settings, through the view
-// this exposes. Its room is the core's (0423 §4: `kuraa.rooms`), opened through the
-// service as a page part's context gives it, and bound with its ProseMirror adapter:
-// how the room stands, what the host says in it, and what was typed and carried
-// across a replaced room or a rename are the core's (rooms.ts), not the editor's.
+// this exposes.
+//
+// It reaches the app as a page part does (0423 §4, step 2), through its context (`ctx`, made for it by the client until
+// it is a component of its own): its room is the core's (`kuraa.rooms`), bound with its ProseMirror adapter, how the
+// room stands, what the host says in it, and what was typed and carried across a replaced room or a rename being the
+// core's (rooms.ts); its format's editor module and the languages formats give (`kuraa.formats`), the blocks drawn in
+// it (`kuraa.blocks`), its runner (`kuraa.code` 1.1), the spell checker (`platform.spelling`); its files
+// (`ctx.files.of`), a file dropped on it (`files.dropTarget`), the layer over it, links followed and the components'
+// commands (`ctx.window`), citing (`ctx.provider`); and what components add to it, its own points, read as a part reads
+// the points it provides (`ctx.contributions`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
-import { FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type MarginItem, type Room, type RoomsService, type ShellProviders } from '@kuraa-writer/feature-kit/client';
-import type { BoundCommand } from './commands.js';
+import type { DocumentFiles, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem, PageContext, Room } from '@kuraa-writer/feature-kit/client';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
-import { DELIBERATE_EDIT, type FormatEditor, type Spelling } from '@kuraa-writer/editor-kit';
-import type { HostApi } from './api.js';
-import type { Settings } from './settings.js';
+import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/editor-kit';
 import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
-import { collectChunks, type ChunkRunner } from './runs.js';
+import { collectChunks } from './chunks.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
@@ -30,62 +32,45 @@ import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa-writer/editor-kit';
-import { workspaceFiles } from './workspaceFiles.js';
-import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
-import { isMac, keyLabel } from './keys.js';
+import { setFormatLanguages } from './languages.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import UnderTitle from './UnderTitle.vue';
 import OverTitle from './OverTitle.vue';
-import { marginLayout, type ActiveFeature } from './features.js';
-import { providersFor } from './pointsInUse.js';
+import { marginLayout } from './margin.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
-import { contributes } from './pointsInUse.js';
-import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
+import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import { readOnlyGuard } from './readOnly.js';
-import { editorLayer } from './editorLayer.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
+/** Whether this is a Mac (⌘ rather than Ctrl), for ⌘-click on a link. */
+const isMac = (): boolean => typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+
 const props = defineProps<{
-  api: HostApi;
-  settings: Settings;
-  /** Documents' rooms (`kuraa.rooms`, 0423 §4), as a page part's context would give the service: made for it by the client. */
-  rooms: RoomsService;
-  /** A room's runner, where the document may have code to run: the core's, until `kuraa.code` 1.1 gives it (0423 step 2). */
-  runnerOf?: (room: Room) => ChunkRunner | null;
-  /** A note about the document in plain words (an editor module's), as a page part's `notify` says one with `document`. */
-  notify?: (text: string, kind: 'info' | 'warn') => void;
+  /**
+   * What it reaches the app by, as a page part's context (0423 step 2): made for it by the client (featureHost's
+   * `editorContext`), its rooms held by its pane, or by none inside a component's view.
+   */
+  ctx: PageContext;
   path: string;
   /** A new document with no file yet (0097): its room opens empty, its file made when there is first something in it. */
   draft?: boolean;
   type: DocumentType;
   /** Show the file's markdown source (editable) instead of the rich view. */
   showSource: boolean;
-  /** What the type does in the editor (cues, keys, behaviour), if it has an editor module. */
-  formatEditor?: FormatEditor;
   /** Go to the document's first conflict once it is open (its conflict count was clicked). */
   jumpToConflict?: boolean;
   /** Put the cursor at the start of the document's text once it is open (a new document: 0303), below its title. */
   focusText?: boolean;
   /** This person may not change the document (0066): shown, not editable (others' edits still arrive live). */
   readOnly?: boolean;
-  /** Features on (0082): what each adds to the document (plugins, the margin, actions on a selection). */
-  features?: ActiveFeature[];
-  /** Citing (0177), as the workspace's slot gives it (0417 §7: the Library's); unset, the first feature in use that cites. */
-  citing?: ShellProviders['citing'] | null;
   /**
    * The host has said which features are on (featureHost's `known`). Until then the document is not opened, for a few
    * seconds at most (FEATURES_WAIT_MS): opened before, it was opened again as they came, and what the person did in
    * between (a click, Enter) was put back where they had been. Unset: known.
    */
   featuresKnown?: boolean;
-  /** Features' `editor` commands with keys (0091): bound here, done by each one's FeatureEditor. */
-  featureCommands?: BoundCommand[];
-  /** A feature's menu entries as items to draw (commands named by their label and keys). */
-  featureItems?: (feature: string, entries: FeatureMenuEntry[]) => FeatureMenuItem[];
-  /** The shell's spell checker, for the format's own menus (a table's), where it has one. */
-  spelling?: Spelling;
   /**
    * Drawn inside a component's view, one of several (0148: `mountEditor`): no scrolling of its own, the
    * page's padding the view's; ⌘F finds in it only while it has the focus.
@@ -110,10 +95,6 @@ const emit = defineEmits<{
   icon: [icon: string | null];
   /** How many conflicts the document keeps now, for a type that counts them. */
   conflicts: [count: number];
-  /** A link ⌘-clicked: its address as written (a web address, or a path relative to this file). */
-  openLink: [href: string];
-  /** A file of the workspace to open, by its path (0209: an image the document shows). */
-  openFile: [path: string];
   /** It went to the first conflict, as asked. */
   jumped: [];
   /** It put the cursor at the start of the text, as asked. */
@@ -183,7 +164,33 @@ let room: Room | null = null;
 
 /** What the file is called, in messages: its name. */
 const name = computed(() => props.path.slice(props.path.lastIndexOf('/') + 1));
-const user = computed(() => ({ name: props.settings.name, email: props.settings.email, color: props.settings.color }));
+
+// What its format does in it (`kuraa.formats`): its editor module, none where this person turned it off, asked again as
+// one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
+const formats = props.ctx.service('kuraa.formats');
+const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(props.type.id) ?? undefined);
+setFormatLanguages(formats.languages());
+const stopFormats = formats.onChange(() => {
+  setFormatLanguages(formats.languages());
+  formatEditor.value = formats.editor(props.type.id) ?? undefined;
+});
+onBeforeUnmount(stopFormats);
+
+// What the components in use add to it, its own points as a part reads them (`ctx.contributions`): asked again as they
+// change (one turned on or off, how one stands).
+const contributed = ref(0);
+const stopContributions = props.ctx.onContributions(() => void contributed.value++);
+onBeforeUnmount(stopContributions);
+/** What each component adds to the document (0082: plugins, the margin, actions on a selection), by its feature's id. */
+const editorPlugins = () => props.ctx.contributions(EDITOR_PLUGINS);
+const underParts = computed(() => {
+  void contributed.value;
+  return props.ctx.contributions(EDITOR_UNDER_TITLE);
+});
+const overParts = computed(() => {
+  void contributed.value;
+  return props.ctx.contributions(EDITOR_OVER_TITLE);
+});
 
 /**
  * Where a point in the editor's empty space (the padding below or above the
@@ -279,7 +286,7 @@ let lastTitle: string | null | undefined;
 let lastIcon: string | null | undefined;
 /** Whether a change to the first block could change the title: it is (or was) the header, if the format says which block that is. */
 function touchesHeader(before: EditorView['state']['doc'], after: EditorView['state']['doc']) {
-  const node = props.formatEditor?.header?.node;
+  const node = formatEditor.value?.header?.node;
   return !node || before.firstChild?.type.name === node || after.firstChild?.type.name === node;
 }
 /** The header read, once its text is had: the title reported, the language it declares shown (or the words' told). */
@@ -329,7 +336,7 @@ function languageLater(ms: number) {
     const shown = view.value;
     if (!shown || shown.isDestroyed || declaredLanguage) return;
     const doc = shown.state.doc;
-    const header = props.formatEditor?.header?.node;
+    const header = formatEditor.value?.header?.node;
     const from = header && doc.firstChild?.type.name === header ? doc.firstChild.nodeSize : 0;
     void detectLanguage(doc.textBetween(from, Math.min(doc.content.size, from + 4000), ' ', ' ')).then((tag) => {
       if (shown === view.value && !declaredLanguage) showLanguage(tag);
@@ -444,7 +451,9 @@ function restorePlace(v: EditorView, place: Place) {
  * was in it, opened again; `held`: the keys they typed meanwhile (0307), typed into it once it is there.
  */
 function open(place: Place | null = null, held: (() => HeldKey[]) | null = null): () => void {
-  const { api, path, type, formatEditor } = props;
+  const { ctx, path, type } = props;
+  // Its format's editor module as it opens (opened again where it is another).
+  const fe = formatEditor.value;
   let cancelled = false;
   let pmView: EditorView | null = null;
   let disposeFiles = () => {};
@@ -458,7 +467,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   // Its room, with what was typed and never reached the host carried in as it is ready (0136); replaced (another
   // device's room taken in its place, a branch switched, the access code changed), the document is opened again where
   // the person was. Not if the editor was closed or moved on meanwhile: that would open a room nobody closes.
-  const live = props.rooms.open(path, { draft: props.draft });
+  const live = ctx.service('kuraa.rooms').open(path, { draft: props.draft });
   room = live;
   const stopReplaced = live.onReplaced(() => {
     if (!cancelled) reopen();
@@ -471,9 +480,9 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   }, () => undefined);
 
   const hints = type.editor?.nodeViews ?? {};
-  // The document's runner, where it may have code to run: the core's, told what the host runs as that changes, so it
-  // shows its chunks as they then stand without the document opened again (0134).
-  const runner = props.runnerOf?.(live) ?? null;
+  // The document's runner, where it may have code to run (`kuraa.code` 1.1): the room's, told what the host runs as that
+  // changes, so it shows its chunks as they then stand without the document opened again (0134).
+  const runner = ctx.service('kuraa.code').runner(live);
   let chunkTimer: ReturnType<typeof setTimeout> | undefined;
 
   (async () => {
@@ -487,30 +496,33 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const layout = type.editor?.layout;
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
-    const files = workspaceFiles(api, path, () => user.value);
+    const files: DocumentFiles = ctx.files.of(path);
     pageFiles.value = files;
     disposeFiles = () => {
       if (pageFiles.value === files) pageFiles.value = null;
-      files.dispose();
+      files.close();
     };
-    const notify = (text: string, kind: 'info' | 'warn' = 'info') => props.notify?.(text, kind);
-    // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
-    const storage = () => api.storage().then((r) => r.history, () => null);
+    // A note about the document (an editor module's), said as the page says one about the open document (0136).
+    const notify = (text: string, kind: 'info' | 'warn' = 'info') => ctx.notify(text, kind, { document: true });
     // Citing (0177), as the slot's provider gives it (0298: the Library's; 0417 §7); none, and nothing is cited.
-    const references = (props.citing === undefined ? providersFor(props.features ?? [], 'citing')[0]?.given.citing : props.citing ?? undefined)?.();
-    const ctx = editorContext(type, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle, overTitle }) });
-    commands = formatEditor?.commands?.(ctx) ?? {};
+    const references = ctx.provider('citing')?.();
+    // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
+    const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
+    // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
+    const ui = { askText: ctx.window.ask, askConfirm: ctx.window.confirm };
+    const ectx = editorContext(type, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), ask: ui, notify, spelling, chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), ...(props.embedded ? {} : { underTitle, overTitle }) });
+    commands = fe?.commands?.(ectx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
     try {
-      barItems = layout ? [] : (formatEditor?.bar?.(ctx) ?? []);
+      barItems = layout ? [] : (fe?.bar?.(ectx) ?? []);
     } catch (e) {
       console.error(`[kuraa] the format ${type.id} could not say its formatting bar's buttons`, e);
     }
     bar.value = markRaw({ items: barItems, ...history });
     // Features (0082): each given the room's state for it, and their plugins, each guarded (roomFeatures.ts).
     const opened = openRoomFeatures({
-      features: props.features ?? [],
+      contributions: editorPlugins(),
       room: live,
       type,
       path,
@@ -518,7 +530,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       cancelled: () => cancelled,
       reopen: () => reopen(),
       redraw: () => void featureTick.value++,
-      openLink: (href) => emit('openLink', href),
+      openLink: (href) => ctx.window.openLink(href, path),
       format: commands,
     });
     featureEditors = opened.editors;
@@ -530,15 +542,15 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     };
     const featurePlugins = opened.plugins();
     // Their commands' keys (0091), bound here once, done by the feature's editor in this document.
-    const commandKeys = Object.fromEntries((props.featureCommands ?? [])
-      .filter((c) => featureEditors.some((f) => f.id === c.feature && f.editor.commands?.[c.id]))
+    const commandKeys = Object.fromEntries(ctx.window.editorCommands()
+      .filter((c) => c.keys && featureEditors.some((f) => f.id === c.feature && f.editor.commands?.[c.id]))
       .map((c) => [c.keys!, (_state: EditorState, _dispatch?: unknown, v?: EditorView) => !!v && runFeatureCommand(c.feature, c.id, v)]));
     const featureKeys = Object.keys(commandKeys).length ? keymap(commandKeys) : null;
     if (featureKeys) featurePlugins.push(featureKeys);
     // A feature's plugins come after the format's, before the client's generic ones.
     const plugins = layout?.kind === 'lines'
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, fe?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!props.readOnly, pm.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins] });
@@ -548,7 +560,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !props.readOnly,
-      nodeViews: nodeViewsFor(type, ctx, formatEditor, { runner, keepDrawing: props.draft ? null : (d) => api.keepDrawing(d) }),
+      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service('kuraa.blocks'), keepDrawings: !props.draft, ask: ctx.window.ask }),
       // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
       // selection in it the view's, and what features offer beside it shown.
       attributes: () => ({
@@ -587,7 +599,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
           if (v.editable && (!(isMac() ? e.metaKey : e.ctrlKey) || e.button !== 0)) return false;
           if (!href || e.button !== 0) return false;
           e.preventDefault();
-          emit('openLink', href);
+          ctx.window.openLink(href, path);
           return true;
         },
       },
@@ -705,25 +717,25 @@ onMounted(() => scroller.value?.addEventListener('scroll', onScrolled, { passive
 // A file dragged from the file list and dropped on the text with ⌥ held: put in the document as its format says (0209:
 // an image shown there). Taken around the text, not on it: a document dropped so is the links component's, on the text
 // itself (0182), and only the innermost place that takes a drop acts. Without ⌥ the pane opens it (0178).
-/** The command putting in the file a drag carries, at `at`; null where none would (not a file, or nothing here for it). */
-function fileInsert(data: Record<string | symbol, unknown>, at?: number) {
-  if (data.kind !== FILE_DRAG || typeof data.path !== 'string' || data.path.endsWith('/') || data.path === props.path) return null;
+/** The command putting in the file dragged, at `at`; null where none would (a folder, itself, or nothing here for it). */
+function fileInsert(path: string, at?: number) {
+  if (path.endsWith('/') || path === props.path) return null;
   const v = view.value;
   if (!v || v.isDestroyed || !v.editable || props.showSource) return null;
-  return commands.insertFile?.(data.path, at) ?? null;
+  return commands.insertFile?.(path, at) ?? null;
 }
 let stopFileDrops: (() => void) | null = null;
 onMounted(() => {
   if (!mount.value) return;
-  stopFileDrops = dropTargetForElements({
-    element: mount.value,
-    canDrop: ({ source, input }) => input.altKey && fileInsert(source.data) !== null,
-    getDropEffect: () => 'link',
-    onDrop: ({ source, location }) => {
+  // The page's file drags (`ctx.files.dropTarget`, 0424), made with its one copy of what drags.
+  stopFileDrops = props.ctx.files.dropTarget(mount.value, {
+    accepts: (drag) => drag.altKey && fileInsert(drag.path) !== null,
+    effect: 'link',
+    drop: (drag) => {
       const v = view.value;
       if (!v) return;
-      const at = v.posAtCoords({ left: location.current.input.clientX, top: location.current.input.clientY });
-      const insert = fileInsert(source.data, at?.pos);
+      const at = v.posAtCoords({ left: drag.x, top: drag.y });
+      const insert = fileInsert(drag.path, at?.pos);
       if (insert?.(v.state, v.dispatch, v)) v.focus();
     },
   });
@@ -758,9 +770,12 @@ onMounted(() => {
 });
 // The features on that do something in a document, by id: one turned on or off opens the document again, with it
 // or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0136).
-const featureKey = computed(() => (props.features ?? []).filter((f) => contributes(f, EDITOR_PLUGINS)).map((f) => f.feature.id).join(' '));
+const featureKey = computed(() => {
+  void contributed.value;
+  return [...new Set(editorPlugins().map((c) => c.from))].join(' ');
+});
 // (The access code changed: the core replaces its rooms, and the document is opened again as for a room replaced.)
-watch([() => props.api, () => props.path, () => props.type, () => props.formatEditor, featureKey], (now, was) => {
+watch([() => props.ctx, () => props.path, () => props.type, formatEditor, featureKey], (now, was) => {
   // Not opened yet (waiting for its features): it opens with what there is then.
   if (featuresWait) return;
   // Another document: opened afresh. The same one (its features, or its format's editing changed): where the person was.
@@ -836,7 +851,7 @@ let overStops: (() => void)[] = [];
 /** The layer for the surfaces that go over an editor (0417 §2: find's bar, opened by its id over this one): over the rich view only. */
 function drawOvers(v: EditorView) {
   stopOvers();
-  if (overs.value) overStops.push(editorLayer(v, overs.value).stop);
+  if (overs.value) overStops.push(props.ctx.window.overEditor(overs.value, v));
 }
 function stopOvers() {
   for (const s of overStops.splice(0)) s();
@@ -890,8 +905,7 @@ function drawFeatures() {
   // the editor has the focus: typing elsewhere (a feature's panel), the selection stays, but what to do with it is done.
   const actions = sel.empty || !v.hasFocus() ? [] : featureEditors.flatMap((f) => {
     try {
-      const entries = f.editor.selectionActions?.(v) ?? [];
-      return props.featureItems ? props.featureItems(f.id, entries) : entries.filter((e): e is FeatureMenuItem => !('command' in e));
+      return menuItems(f.id, f.editor.selectionActions?.(v) ?? []);
     } catch (e) {
       console.error(`[kuraa] the feature ${f.id} could not say what to do with the selection`, e);
       return [];
@@ -983,7 +997,7 @@ function keepInside() {
 }
 watch([selectionBar, atCursor, barShown], keepInside, { flush: 'post' });
 // How the features stand changed (their settings, say): drawn again with it.
-watch(() => props.features, () => featureTick.value++);
+watch(contributed, () => featureTick.value++);
 let resizeObserver: ResizeObserver | null = null;
 onMounted(() => {
   if (typeof ResizeObserver === 'undefined' || !scroller.value) return;
@@ -991,6 +1005,25 @@ onMounted(() => {
   resizeObserver.observe(scroller.value);
 });
 onBeforeUnmount(() => resizeObserver?.disconnect());
+/**
+ * A feature's menu entries as items to draw (what it offers with the selection): a command it names (`{ command }`) as
+ * its `editor` command is, its label and keys, done in this document.
+ */
+function menuItems(feature: string, entries: FeatureMenuEntry[]): FeatureMenuItem[] {
+  const named = entries.some((e) => 'command' in e) ? props.ctx.window.editorCommands() : [];
+  return entries.flatMap((e): FeatureMenuItem[] => {
+    // A note is a line of the ⋯ menu's, not an item of the selection's.
+    if ('note' in e) return [];
+    if (!('command' in e)) return [e];
+    const c = named.find((x) => x.feature === feature && x.id === e.command);
+    if (!c) {
+      console.error(`[kuraa] a menu names the command ${e.command}, which its feature does not have`);
+      return [];
+    }
+    return [{ label: e.label ?? c.label, ...(c.keys ? { keys: c.keys } : {}), ...(e.testid ? { testid: e.testid } : {}), run: () => void runFeatureCommand(feature, c.id) }];
+  });
+}
+
 /** A feature's state in the open document's room, for its panels (null if it keeps none here). */
 const featureState = (id: string): FeatureState | null => featureEditors.find((f) => f.id === id)?.state ?? null;
 
@@ -1083,7 +1116,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
   (from ? from.fileText().catch(() => '') : Promise.resolve('')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage, props.formatEditor?.source?.() ?? null);
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage, formatEditor.value?.source?.() ?? null);
     source.focus();
   });
   onCleanup(() => {
@@ -1099,11 +1132,11 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <ErrorBanner v-if="error" :error="error" :lead="S.editor.couldNotOpen(name)" />
     <div v-if="loading && !error && preview === null && slow" class="loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
-      <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" />
+      <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" :blocks="ctx.service('kuraa.blocks')" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">
-      <UnderTitle :features="features ?? []" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" />
+      <UnderTitle :parts="underParts" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" />
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
@@ -1111,7 +1144,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
-      <OverTitle v-if="view && !embedded && !type.editor?.layout && formatEditor?.header?.fieldsOf" :features="features ?? []" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
+      <OverTitle v-if="view && !embedded && !type.editor?.layout && formatEditor?.header?.fieldsOf" :parts="overParts" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
       <div ref="mount" :class="type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <button
         v-for="m in margin"
@@ -1144,7 +1177,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
           v-for="a in atCursor.items"
           :key="a.label"
           type="button"
-          :title="a.title ?? (a.keys ? keyLabel(a.keys) : undefined)"
+          :title="a.title ?? (a.keys ? ctx.keyLabel(a.keys) : undefined)"
           :disabled="a.disabled"
           :data-testid="a.testid"
           @click="a.run()"
@@ -1153,10 +1186,10 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />
     <Teleport v-if="topBarShown && view && bar && barPlace" :to="barPlace">
-      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" place="top" />
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" place="top" />
     </Teleport>
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
-      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :actions="selectionBar?.items ?? []" />
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionBar?.items ?? []" />
     </Teleport>
   </div>
 </template>

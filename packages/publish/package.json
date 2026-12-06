@@ -4,6 +4,7 @@
   "description": "A document's pages published for anyone with a link: the Publish dialog, from the document's menu (0268, 0328).",
   "private": true,
   "type": "module",
+  "unsealed": "0426",
   "kuraa": {
     "id": "publish",
     "label": "Publish",

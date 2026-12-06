@@ -1,12 +1,12 @@
 // The shell's side of a document's tab (0423 §3, step 3; App.vue's): each pane's document drawn by a surface that opens
-// documents (`shell.tabs`' `shows: 'document'`, Kuraa's own editor first), given a frame (DocumentTabFrame: what it
+// documents (`shell.document-surface`, Kuraa's own editor first), given a frame (DocumentTabFrame: what it
 // shows, where the person was in its tab, its pane's Source view and formatting bar, the band over the text and the
 // pane's foot), and given back the document once it is open (OpenDocument), which everything else reads: the surfaces
 // about the document, the ⋯ menu, Document settings, versions, the core's commands, the page alone, the layer over an
 // editor. What the core asks of a document before it is open (a search match, a range of its text, its first conflict,
 // the cursor at the start of its text) is held here and given once its surface says it is open.
 import { reactive, shallowReactive, watch, type ShallowRef } from 'vue';
-import type { DocumentTab, DocumentTabFrame, DocumentVersionFrame, Json, OpenDocument, Reveal } from '@kuraa-writer/page-kit';
+import type { DocumentSurface, DocumentTabFrame, DocumentVersionFrame, Json, OpenDocument, Reveal } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type * as L from './layout.js';
 
@@ -28,7 +28,7 @@ export interface DocumentTabsContext {
   setLiveIcon: (path: string, icon: string | null) => void;
   setLiveConflicts: (path: string, n: number) => void;
   /** The surfaces that open documents, Kuraa's own editor first (a component's contribution, 0423 step 4: none while it is off). */
-  surfaces: () => readonly DocumentTab[];
+  surfaces: () => readonly DocumentSurface[];
 }
 
 /** A request held for a document until it is open in the pane worked in: and, for the start of its text, where the focus was when asked. */
@@ -51,7 +51,7 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
   const groups = new WeakMap<DocumentTabFrame, string>();
 
   /** The surface that opens a document of this type: the first that says so (Kuraa's own editor first). */
-  const surfaceFor = (type: DocumentType): DocumentTab | null => ctx.surfaces().find((s) => s.opens?.(type) ?? true) ?? null;
+  const surfaceFor = (type: DocumentType): DocumentSurface | null => ctx.surfaces().find((s) => s.opens?.(type) ?? true) ?? null;
 
   /**
    * The requests held for the open document of the pane worked in, given now where it is open. A document newly open
@@ -207,7 +207,7 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
   const versionMounts = new Map<string, (element: HTMLElement) => () => void>();
   /**
    * How a past version is drawn in a pane, in its document's place (`key`: which version, by which surface): by the
-   * surface that opens its type, where it draws past versions (`DocumentTab.version`); null where none does.
+   * surface that opens its type, where it draws past versions (`DocumentSurface.version`); null where none does.
    */
   function versionMountOf(group: string, key: string, type: DocumentType, frame: () => DocumentVersionFrame): ((element: HTMLElement) => () => void) | null {
     const surface = surfaceFor(type);

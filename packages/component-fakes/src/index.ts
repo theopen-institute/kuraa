@@ -18,7 +18,7 @@
 //   fakeNavigation        what navigation gives a view of `shell.views`
 //   fakeFooterDocument    the open document, as the foot of its ⋯ menu is made for it (`editor.footer`), and as its
 //                         entries are given it (`shell.menus`' DocumentMenuContext)
-//   fakeDocumentTabFrame  what a document's tab gives the surface showing it (`shell.tabs`, `shows: 'document'`)
+//   fakeDocumentTabFrame  what a document's tab gives the surface showing it (`shell.document-surface`)
 //   fakeOpenDocument      the open document as its surface gives it back to the shell (`OpenDocument`)
 //   fakeEditorDocument    an open document as `editor.plugins` gives it, with a view (and fakeRoomState, its room's)
 //   fakePlatform          the device's services, each recorded, each removable

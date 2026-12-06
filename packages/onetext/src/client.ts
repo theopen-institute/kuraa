@@ -9,13 +9,13 @@
 // header by its type's meaning (`header.block`), and ProseMirror's view of each embedded editor only for the arrow keys
 // that go on from one document into the next (where its text ends, a view's own question).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_TABS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
 import OneTextView from './OneTextView.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
 export const oneTextClient = definePage('onetext', (ctx) => ({
-  contributes: [contribute(SHELL_TABS, {
+  contributes: [contribute(SHELL_TABS_2, {
     shows: 'folder',
     id: 'text',
     label: S.view,

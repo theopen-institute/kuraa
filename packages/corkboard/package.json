@@ -19,7 +19,7 @@
       "kuraa.drag": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
-      "shell.tabs": "1.0"
+      "shell.tabs": "2.0"
     },
     "uses": {
       "kuraa.documents": "1.0"

@@ -1295,7 +1295,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const folderViews = computed(() => tabs.value.folders);
   /** The pages features show in the main area (0179), each by its feature's id and its own. */
   const pages = computed(() => tabs.value.pages);
-  /** The surfaces features give to open documents in a tab (0423 §2: `shows: 'document'`), after Kuraa's own editor. */
+  /** The surfaces features give to open documents in a tab (0423 §2, 0434 §5: `shell.document-surface`), after Kuraa's own editor. */
   const documentTabs = computed(() => tabs.value.documents.map((d) => d.tab));
   /** The features whose surfaces open documents: the only one may not be turned off (0423 §2). */
   const documentSurfaceOwners = computed(() => [...new Set(tabs.value.documents.map((d) => d.active.feature.id))]);

@@ -19,8 +19,8 @@
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "kuraa.prosemirror": "1.2",
-      "shell.settings": "1.0",
-      "shell.tabs": "1.0"
+      "shell.document-surface": "1.0",
+      "shell.settings": "1.0"
     },
     "uses": {
       "kuraa.rooms": "2.0",

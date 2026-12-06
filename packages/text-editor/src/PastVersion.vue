@@ -18,7 +18,7 @@ import ReadOnlyDoc from './ReadOnlyDoc.vue';
 const props = defineProps<{
   /** Its part's context (0423 step 4): its format's editor module and page half, the blocks, what components show on it. */
   ctx: PageContext;
-  /** What the shell fetched and does with it (`shell.tabs`' DocumentVersionFrame): going back, restoring it. */
+  /** What the shell fetched and does with it (`shell.document-surface`'s DocumentVersionFrame): going back, restoring it. */
   version: DocumentVersionFrame;
 }>();
 const { ctx, version } = props;

@@ -36,7 +36,8 @@ A contribution to a point the manifest does not name is refused.
 | `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) |
 | `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device |
-| `shell.tabs` | page-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
+| `shell.tabs` | page-kit | A folder's tab or a page of its own (2.0, `SHELL_TABS_2`; 1.0, which took a document's surface too, still served) |
+| `shell.document-surface` | page-kit | A document's surface: what draws a document in its tab, as Kuraa's editor does (`SHELL_DOCUMENT_SURFACE`; split out of `shell.tabs` 1) |
 | `shell.views` | page-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.search` | page-kit | The workspace's search: navigation's field and what it finds, a slot (below) |
 | `shell.citing` | page-kit | What an editor's @ searches and cites (the Library gives it), a slot |
@@ -292,15 +293,16 @@ for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s
 runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
 through the component that draws chunks (`drawer()`); what the host runs and where stays Kuraa's.
 
-A surface that draws documents contributes to `shell.tabs` with `shows: 'document'` (`opens(type)` says which; none,
-every one) and is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
+A surface that draws documents contributes to `shell.document-surface` (`opens(type)` says which; none, every one) and
+is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
 where the person was in it (`place()`, yours to `keep(place)` as JSON), whether its pane is the one worked in, its
 Source view and the formatting bar (`onChange` as they change), `known` once the components in use are said, the band
 over the text (`top()`) and the pane's foot (`foot()`). Once the document is open you give it back
 (`opened(document)`, an `OpenDocument`: its path, type, header, text and selection in its source text's positions, what
-to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's), and the shell,
-the surfaces about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`,
-`DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). A past version of the document
+to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's:
+`kuraa.prosemirror` 1.2's, so a surface giving it and a reader asking it name that point), and the shell, the surfaces
+about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`, `DocumentMenuContext.opened()`; a
+component naming the `OpenDocument` type, or any of the frame's, names `shell.document-surface`); what the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
 the shell's. Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
@@ -536,6 +538,10 @@ Once the kits are published, a point's new major is an addition, not a replaceme
   contribution, became a point each (`shell.search`, `shell.citing`, …); it is no longer offered, but a component naming
   `shell.providers` 1.0 still runs: what it gives (`contribute(SHELL_PROVIDERS, { search })`) is read as given to each
   provider's point, as if its manifest named them. `check` says to build against the new points.
+- **A point split in part moves what left it.** `shell.tabs` 2 takes a folder's tab and a page alone, a document's
+  surface now `shell.document-surface`'s: a component naming `shell.tabs` 1.0 still runs, its folder's tabs and pages
+  read as `shell.tabs` 2's and its document tab (`contribute(SHELL_TABS, { shows: 'document', … })`) as a document
+  surface, as if its manifest named `shell.document-surface` too.
 - **The exceptions**, each announced in the release's notes and here: a capability removed for safety, and a change of
   meaning with no faithful translation, where the old component works with less and Settings says what it lacks.
 

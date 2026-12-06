@@ -1,5 +1,6 @@
 // What the features in use contribute to the page's points that the core reads (0417 §1, §6, §7; step 4): the shell's
-// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.views`, and its providers, a point each since 0434 §5:
+// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.document-surface`, `shell.views`, and its providers, a point
+// each since 0434 §5:
 // `shell.popup-menus`, `shell.citing`, `shell.search`, `shell.open-link`, `shell.folder-text`, `shell.theme-editor`; its
 // surfaces are surfaces.ts's, read
 // through `refusal` here too), the editor's, the views of shown files' and file marks. Each consumer reads
@@ -11,8 +12,9 @@
 // this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first). A component
 // built against `shell.providers` 1 (retired, 0434 §5) has its contribution read as one to each point it gives to
 // (pointsServed.ts), and its manifest naming `shell.providers` names those points (namesPoint, through its retirement's
-// `names`).
-import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentTab, type ExtensionPoint, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
+// `names`). One built against `shell.tabs` 1 has its document tabs read as surfaces (`shell.document-surface`, 0434 §5),
+// and its manifest naming `shell.tabs` 1 names that point (its step's `names`).
+import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentSurface, type ExtensionPoint, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
@@ -43,7 +45,7 @@ export type SlotProvided = { [K in Exclude<ProviderSlot, 'themeEditor'>]: NonNul
 export type SlotContribution<K extends Slot> = NonNullable<(typeof SLOT_POINTS)[K]['contribution']>;
 
 /** The points read here, for what is refused of them (the editor's own its component reads: 0423 step 4). */
-export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, ...Object.values(SLOT_POINTS), EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
+export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS_2, SHELL_DOCUMENT_SURFACE, SHELL_VIEWS, ...Object.values(SLOT_POINTS), EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
 
 /**
  * Why a feature's own contributions to a point are not used, in words, or null: its manifest does not name the point
@@ -119,15 +121,20 @@ export function settingsOf(active: ActiveFeature | null | undefined): { [place i
   return out;
 }
 
-/** The tabs of the features in use, by what they show, each by its feature's id and its own (`feature:id`). */
-export function tabsOf(inUse: readonly ActiveFeature[]): { folders: { active: ActiveFeature; view: FolderTab; key: string }[]; pages: { active: ActiveFeature; page: PageTab; key: string }[]; documents: { active: ActiveFeature; tab: DocumentTab; key: string }[] } {
+/**
+ * The tabs of the features in use, by what they show, each by its feature's id and its own (`feature:id`): folders'
+ * views and pages (`shell.tabs`), and the surfaces that draw documents (`shell.document-surface`, 0434 §5).
+ */
+export function tabsOf(inUse: readonly ActiveFeature[]): { folders: { active: ActiveFeature; view: FolderTab; key: string }[]; pages: { active: ActiveFeature; page: PageTab; key: string }[]; documents: { active: ActiveFeature; tab: DocumentSurface; key: string }[] } {
   const folders: { active: ActiveFeature; view: FolderTab; key: string }[] = [];
   const pages: { active: ActiveFeature; page: PageTab; key: string }[] = [];
-  const documents: { active: ActiveFeature; tab: DocumentTab; key: string }[] = [];
-  for (const { active, value: tab } of contributedTo(inUse, SHELL_TABS)) {
+  const documents: { active: ActiveFeature; tab: DocumentSurface; key: string }[] = [];
+  for (const { active, value: tab } of contributedTo(inUse, SHELL_TABS_2)) {
     if (tab.shows === 'folder') folders.push({ active, view: tab, key: `${active.feature.id}:${tab.id}` });
     else if (tab.shows === 'page') pages.push({ active, page: tab, key: `${active.feature.id}:${tab.id}` });
-    else if (tab.shows === 'document' && typeof tab.mount === 'function') documents.push({ active, tab, key: `${active.feature.id}:${tab.id}` });
+  }
+  for (const { active, value: tab } of contributedTo(inUse, SHELL_DOCUMENT_SURFACE)) {
+    if (typeof tab.mount === 'function') documents.push({ active, tab, key: `${active.feature.id}:${tab.id}` });
   }
   return { folders, pages, documents };
 }

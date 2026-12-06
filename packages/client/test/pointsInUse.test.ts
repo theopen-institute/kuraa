@@ -1,9 +1,10 @@
 // The page's points the core reads (0417 §1, step 4): what a feature's page part contributes to the shell's points
-// (`shell.menus`, `shell.settings`, `shell.tabs`, a provider's point each: `shell.citing`, …), the shell's views, the
-// editor's and file marks, where its manifest names the point; one not named, or of another major, refused and said. A
-// component built against `shell.providers` 1 (retired, 0434 §5) gives to each provider's point through it.
+// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.document-surface`, a provider's point each: `shell.citing`, …),
+// the shell's views, the editor's and file marks, where its manifest names the point; one not named, or of another
+// major, refused and said. A component built against `shell.providers` 1 (retired, 0434 §5) gives to each provider's
+// point through it; one built against `shell.tabs` 1 gives its document tabs as surfaces (0434 §5).
 import { describe, expect, it } from 'vitest';
-import { contribute, contributionsAsNewest, definePage, extensionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
+import { contribute, contributionsAsNewest, definePage, extensionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_DOCUMENT_SURFACE, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_TABS_2, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
 import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, tabsOf } from '../src/pointsInUse.js';
 import { PAGE_SERVED, pageAsServed } from '../src/pointsServed.js';
@@ -45,24 +46,56 @@ describe('the points the core reads', () => {
   });
 
   it('fill a slot from the first feature in use that provides it; a feature’s settings panels and tabs by their places', () => {
-    const shell = (...ids: string[]) => points({ requires: Object.fromEntries(ids.map((x) => [x, '1.0'])) });
+    const shell = (...ids: string[]) => points({ requires: Object.fromEntries(ids.map((x) => [x, x === 'shell.tabs' ? '2.0' : '1.0'])) });
     const first = active('a', [contribute(SHELL_CITING, { citing: () => ({ tag: 'a' }) })], shell('shell.citing'));
     const second = active('b', [contribute(SHELL_CITING, { citing: () => ({ tag: 'b' }) }), contribute(SHELL_FOLDER_TEXT, { folderText: (_f, names) => (names.includes('index.md') ? 'index.md' : null) })], shell('shell.citing', 'shell.folder-text'));
     const neither = active('c', [
       contribute(SHELL_SETTINGS, { place: 'workspace', label: 'C', mount: () => () => undefined }),
       contribute(SHELL_SETTINGS, { place: 'workspace', label: 'Later', mount: () => () => undefined }),
-      contribute(SHELL_TABS, { shows: 'page', id: 'p', label: 'P', mount: () => () => undefined }),
-      contribute(SHELL_TABS, { shows: 'folder', id: 'board', label: 'Board', mount: () => () => undefined }),
-    ], shell('shell.settings', 'shell.tabs'));
+      contribute(SHELL_TABS_2, { shows: 'page', id: 'p', label: 'P', mount: () => () => undefined }),
+      contribute(SHELL_TABS_2, { shows: 'folder', id: 'board', label: 'Board', mount: () => () => undefined }),
+      contribute(SHELL_DOCUMENT_SURFACE, { id: 'plain', label: 'Plain', mount: () => () => undefined }),
+    ], shell('shell.settings', 'shell.tabs', 'shell.document-surface'));
     expect(providersFor([neither, first, second], 'citing').map((p) => p.active.feature.id)).toEqual(['a', 'b']);
     expect(providersFor([first, second], 'folderText')[0]!.given.folderText('ch', ['a.md', 'index.md'])).toBe('index.md');
     expect(slotProvided('folderText', providerFor([first, second], 'folderText')!.given)!('ch', ['index.md'])).toBe('index.md');
     expect(slotProvided('citing', providerFor([first, second], 'citing', 'b')!.given)!()).toEqual({ tag: 'b' });
     expect(settingsOf(neither).workspace?.label).toBe('C');
     expect(settingsOf(null)).toEqual({});
-    const { folders, pages } = tabsOf([neither]);
+    const { folders, pages, documents } = tabsOf([neither]);
     expect(pages.map((p) => p.key)).toEqual(['c:p']);
     expect(folders.map((t) => [t.key, t.view.label])).toEqual([['c:board', 'Board']]);
+    expect(documents.map((d) => d.key)).toEqual(['c:plain']);
+  });
+
+  it('take a document surface only from a feature whose manifest names shell.document-surface (0434 §5)', () => {
+    const surface = contribute(SHELL_DOCUMENT_SURFACE, { id: 'plain', label: 'Plain', mount: () => () => undefined });
+    const tabsOnly = active('tabs', [surface], points({ requires: { 'shell.tabs': '2.0' } }));
+    expect(tabsOf([tabsOnly]).documents).toEqual([]);
+    expect(pointRefusals([tabsOnly]).map((r) => r.text)).toEqual([expect.stringContaining('its manifest does not name it ("requires": { "shell.document-surface": "1.0" })')]);
+  });
+
+  it('read a component built against shell.tabs 1 as giving its document tabs as surfaces, its manifest naming the point through it (0434 §5)', () => {
+    const named = { requires: { 'kuraa.page': '6.0', 'shell.tabs': '1.0' } };
+    const mounted: string[] = [];
+    const page = pageAsServed(definePage('old', () => ({
+      contributes: [
+        contribute(SHELL_TABS, { shows: 'folder', id: 'board', label: 'Board', mount: () => () => undefined }),
+        contribute(SHELL_TABS, { shows: 'document', id: 'plain', label: 'Plain', opens: (type) => type.id === 'plain', mount: (_e, frame) => (mounted.push(frame.path), () => undefined) }),
+      ],
+    })), named);
+    const contributes = page.page({} as never)!.contributes!;
+    expect(contributes.map((c) => c.point)).toEqual([SHELL_TABS_2, SHELL_DOCUMENT_SURFACE]);
+    const old = active('old', contributes, points(named));
+    expect(pointRefusals([old])).toEqual([]);
+    const { folders, documents } = tabsOf([old]);
+    expect(folders.map((t) => t.key)).toEqual(['old:board']);
+    expect(documents.map((d) => [d.key, d.tab.label, 'shows' in d.tab])).toEqual([['old:plain', 'Plain', false]]);
+    expect(documents[0]!.tab.opens!({ id: 'plain' } as never)).toBe(true);
+    documents[0]!.tab.mount({} as never, { path: 'a.txt' } as never);
+    expect(mounted).toEqual(['a.txt']);
+    // As the page reads any half's contributions: the same through the kits' tables.
+    expect(contributionsAsNewest(PAGE_SERVED, [contribute(SHELL_TABS, { shows: 'page', id: 'p', label: 'P', mount: () => () => undefined })]).map((c) => c.point)).toEqual([SHELL_TABS_2]);
   });
 
   it('take a provider only for a point its manifest names (0434 §5)', () => {

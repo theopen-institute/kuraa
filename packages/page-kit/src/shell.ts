@@ -117,7 +117,11 @@ export interface SettingsPanel {
 /** The shell's settings (0417 §1), version 1: `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
 export const SHELL_SETTINGS = extensionPoint<SettingsPanel>('shell.settings', 1);
 
-// ── shell.tabs: what opens in a tab of the main area, by what it shows (a folder's view, a page, a document: 0423 §2).
+// ── shell.tabs: what opens in a tab of the main area beside documents, by what it shows (a folder's view, a page:
+// 0423 §2). 2.0 (0434 §5): without a document's surface, now `shell.document-surface`'s (below); 1.0 served (SERVED),
+// its document tabs read as surfaces (src/translate/shell-tabs-1.ts). Its members are marked `@since shell.tabs 2.n`;
+// 1's declarations stay beside them (`SHELL_TABS`, `Tab`, `DocumentTab`), marked `@since shell.tabs 1.0`, until a
+// planned major of page-kit (0434 §2).
 
 /**
  * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
@@ -219,7 +223,7 @@ export interface TabNavigation {
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
-/** What a folder's tab is given (0096): the folder it shows, or the files chosen, and the other views. @since shell.tabs 1.0 */
+/** What a folder's tab is given (0096): the folder it shows, or the files chosen, and the other views. @since shell.tabs 2.0 */
 export interface FolderTabFrame {
   /** The folder shown ('' the top level); '' too where it shows a selection. */
   folder(): string;
@@ -232,7 +236,7 @@ export interface FolderTabFrame {
   readonly navigation: TabNavigation;
 }
 
-/** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 1.0 */
+/** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 2.0 */
 export interface PageTabFrame {
   arg(): Json;
   readonly navigation: TabNavigation;
@@ -240,7 +244,7 @@ export interface PageTabFrame {
 
 /**
  * A view of a folder in the main area (0096: a corkboard, an outline), offered on a folder's menu, shown in place of
- * the open document until a document is opened. @since shell.tabs 1.0
+ * the open document until a document is opened. @since shell.tabs 2.0
  */
 export interface FolderTab {
   shows: 'folder';
@@ -261,7 +265,7 @@ export interface FolderTab {
 /**
  * A page of a feature's own in the main area, in a document's place (0179: an item of a reference library, whole),
  * asked for by `showPage(id, arg)`, drawn anew for another `arg`, named by `arg.title` where it has one, else by its
- * label. @since shell.tabs 1.0
+ * label. @since shell.tabs 2.0
  */
 export interface PageTab {
   shows: 'page';
@@ -271,12 +275,43 @@ export interface PageTab {
   mount(element: HTMLElement, tab: PageTabFrame): () => void;
 }
 
+/** What opens in a tab beside documents (0417 §1, §2; 0423 §2): a folder's view, or a page. @since shell.tabs 2.0 */
+export type Tab2 = FolderTab | PageTab;
+
+/** The shell's tabs (0417 §1), version 2: `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
+export const SHELL_TABS_2 = extensionPoint<Tab2>('shell.tabs', 2);
+
+/**
+ * shell.tabs 1's document tab: a document's surface, contributed to `shell.tabs` with `shows: 'document'`; since 2, a
+ * contribution to `shell.document-surface` (`DocumentSurface`). Served: a component naming `shell.tabs` 1 has its
+ * document tabs read as surfaces (0434 §5).
+ * @since shell.tabs 1.0
+ */
+export interface DocumentTab extends DocumentSurface {
+  shows: 'document';
+}
+
+/** What opens in a tab in shell.tabs 1: a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
+export type Tab = FolderTab | PageTab | DocumentTab;
+
+/**
+ * The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. Served, through its
+ * translation (0434 §4); new code contributes to `SHELL_TABS_2` and `SHELL_DOCUMENT_SURFACE`.
+ * @since shell.tabs 1.0
+ */
+export const SHELL_TABS = extensionPoint<Tab>('shell.tabs', 1);
+
+// ── shell.document-surface: what draws a document in its tab (0423 §2, §3), split out of `shell.tabs` (0434 §5): the
+// surface a component gives (`DocumentSurface`), the frame the shell gives it (`DocumentTabFrame`), the open document it
+// gives the shell back (`OpenDocument`, which other surfaces read), and a past version drawn in its place. Its members
+// are marked `@since shell.document-surface 1.n`, its .0 ones too, so that `check` sees their use.
+
 /**
  * What the shell asks an open document to show (0423 §3): a search match (0089), a range of its text (offsets in its
  * source text, as a component's `openFile` gives them, 0082), its first conflict (0192: its count clicked), or the
  * start of its text, below its title (0303: a new document, the cursor put there). Asked before the document is open,
  * it is held by the shell and given once its surface says it is (`DocumentTabFrame.opened`).
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 export type Reveal =
   | { kind: 'match'; match: MatchTarget }
@@ -291,14 +326,18 @@ export type Reveal =
  * question): its path, type, header, text, selection in its source text, what to reveal. ProseMirror's view is one
  * member beside them, `view()`, null in a surface that is not ProseMirror's: a reader that needs it says so by asking
  * for it, and does without where there is none.
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 export interface OpenDocument {
   readonly path: string;
   readonly type: DocumentType;
   /** The selection, in its source text's positions (as its source map gives them); null while it is not ready. */
   selection(): { from: number; to: number } | null;
-  /** ProseMirror's view, while it is ready; null while it opens (again), and in another engine's surface. */
+  /**
+   * ProseMirror's view, while it is ready; null while it opens (again), and in another engine's surface. ProseMirror's
+   * shape (0434 §6), so `kuraa.prosemirror`'s: a surface giving it, or a reader asking it, names that point.
+   * @since kuraa.prosemirror 1.2
+   */
   view(): EditorView | null;
   /** The Source view is shown, not the rich one. */
   source(): boolean;
@@ -334,7 +373,7 @@ export interface OpenDocument {
  * bar), and what the surface tells the shell back (the document open, its title and conflicts ahead of the host). Who
  * may change the document is its room's (`Room.mayChange`). The shell keeps the rest around it: the crumbs, the ⋯
  * button and menu, the access, link and conflicts bars, the layer over it, the pane's foot.
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 export interface DocumentTabFrame {
   readonly path: string;
@@ -373,11 +412,10 @@ export interface DocumentTabFrame {
 /**
  * A surface opening documents in a tab (0423 §2): the editor, or another kind of document surface. The shell draws a
  * document's tab by the first that opens its type (Kuraa's own editor first), keeps the frame around it, and is given
- * the open document back (`DocumentTabFrame.opened`).
- * @since shell.tabs 1.0
+ * the open document back (`DocumentTabFrame.opened`): `contribute(SHELL_DOCUMENT_SURFACE, { id, label, mount })`.
+ * @since shell.document-surface 1.0
  */
-export interface DocumentTab {
-  shows: 'document';
+export interface DocumentSurface {
   id: string;
   /** What it is called, for people: 'Editor'. */
   label: string;
@@ -392,7 +430,7 @@ export interface DocumentTab {
   version?(element: HTMLElement, version: DocumentVersionFrame): () => void;
 }
 
-/** A version from a document's history, as the shell gives a surface to draw it (`DocumentTab.version`). @since shell.tabs 1.0 */
+/** A version from a document's history, as the shell gives a surface to draw it (`DocumentSurface.version`). @since shell.document-surface 1.0 */
 export interface DocumentVersionCommit {
   hash: string;
   author: string;
@@ -406,9 +444,9 @@ export interface DocumentVersionCommit {
 }
 
 /**
- * What the shell gives a document's surface to draw a past version with (`DocumentTab.version`): the version, fetched,
+ * What the shell gives a document's surface to draw a past version with (`DocumentSurface.version`): the version, fetched,
  * and what is done with it, the shell's (going back, restoring it as an edit to the live document).
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 export interface DocumentVersionFrame {
   /** The document's path now. */
@@ -436,11 +474,12 @@ export interface DocumentVersionFrame {
   restore(): void;
 }
 
-/** What opens in a tab (0417 §1, §2; 0423 §2): a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
-export type Tab = FolderTab | PageTab | DocumentTab;
-
-/** The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. @since shell.tabs 1.0 */
-export const SHELL_TABS = extensionPoint<Tab>('shell.tabs', 1);
+/**
+ * A document's surface (0434 §5: split out of `shell.tabs`), version 1: `contribute(SHELL_DOCUMENT_SURFACE, { id, label,
+ * mount })`. The page reads it only where its component's manifest names the point.
+ * @since shell.document-surface 1.0
+ */
+export const SHELL_DOCUMENT_SURFACE = extensionPoint<DocumentSurface>('shell.document-surface', 1);
 
 // ── shell.views: the ways of seeing the workspace's files, in whichever surface is in the navigation region (0424).
 

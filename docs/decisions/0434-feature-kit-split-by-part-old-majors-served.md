@@ -3,8 +3,9 @@
 **Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the
 end); the point splits proposed in §5 and §6 are merges of their own, `kuraa.drag` the first built ("§5 split:
 `kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built"), the rest of
-`kuraa.page` the third ("§5 split: `kuraa.page.files` and `kuraa.page.window`, as built") and `kuraa.host` the fourth
-("§5 split: `kuraa.host`, as built").** The owner decided
+`kuraa.page` the third ("§5 split: `kuraa.page.files` and `kuraa.page.window`, as built"), `kuraa.host` the fourth
+("§5 split: `kuraa.host`, as built") and `shell.tabs` the fifth ("§5 split: `shell.tabs` and `shell.document-surface`,
+as built"): all five of §5's proposed splits built (`kuraa.code` left whole, as §5 says).** The owner decided
 on 6 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language
 and platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that
 once the kits are published an old major keeps working through a translation. This record says how. It changes:
@@ -624,3 +625,78 @@ the host's side:
   (2.0.0) for it, so the frozen `host-kit-1` and `host-kit-1-person` are the components built against `kuraa.host` 5.
 - **`pnpm compat`**: the declarations written again (the tags, `WorkspaceContext5`, `kits.json`'s `kuraa.host` 6.0, the
   three points and `SERVED`); host-kit's `POINTS` changing is told, not refused, as host-kit is not yet published.
+
+## §5 split: `shell.tabs` and `shell.document-surface`, as built
+
+Built on `worktree-split-tabs`, the fifth and last of the owner's ordered splits (after `kuraa.drag`, `shell.providers`,
+the rest of `kuraa.page` and `kuraa.host`, the last merged before it was begun), as §5 proposed:
+
+- **`shell.document-surface` 1.0, in page-kit**: what draws a document in its tab. A surface is now a contribution to
+  `SHELL_DOCUMENT_SURFACE` (`DocumentSurface`: `id`, `label`, `opens`, `mount`, `version`, without 1's `shows:
+  'document'`); with it the frame the shell gives it (`DocumentTabFrame`), the open document it gives back
+  (`OpenDocument`), what to reveal (`Reveal`) and a past version (`DocumentVersionFrame`, `DocumentVersionCommit`), each
+  tagged `@since shell.document-surface 1.0`. The frames keep their names: they are still a tab's, and renaming them
+  would have renamed component-test's fakes (`fakeDocumentTabFrame`) for nothing. §5's list matched the code; it did not
+  say that the open document, which other surfaces read, goes with the surface: it does, as the surface makes it.
+- **`OpenDocument.view()` is `kuraa.prosemirror` 1.2's** (§6), tagged so as the page split tagged the window's
+  `overEditor`. The other members carrying ProseMirror's view were left where they are (the last item).
+- **`shell.tabs` 2.0**: a folder's view and a page alone, `SHELL_TABS_2` and `Tab2`; `FolderTab`, `PageTab` and their
+  frames retagged `@since shell.tabs 2.0` (a 1.x tag would make them members of the served major alone). 1's
+  declarations stay beside them, tagged `@since shell.tabs 1.0` (`SHELL_TABS`, `Tab`, `DocumentTab`, now
+  `DocumentSurface` with `shows: 'document'`, the same shape), until a planned major of page-kit (§2). **The new token
+  takes the new name**, unlike the services' majors (`RoomsService`, `RoomsService1`), as §2 wrote it: `SHELL_TABS` is a
+  run-time export, the token an old component imports from the page's one copy of page-kit, so it keeps meaning
+  `shell.tabs` 1 (§4: a run-time export is never changed in meaning). `TabNavigation` stays untagged, as a navigation
+  view is given it too.
+- **The translation, a provider contract alone.** `shell.tabs` gives a component nothing but what `mount` is given, the
+  same frames in both majors; no context reaches it. So its step (`src/translate/shell-tabs-1.ts`) is `contributed` (a
+  folder's view and a page as they are) and, for the contributions that left, **`split` on an ordinary step**, which
+  0434's machinery had only for a retirement: an old contribution either moves whole to the points the step names (a
+  document tab made a contribution to `shell.document-surface`, each function asked as the old one's member) or stays
+  and is wrapped up as any other (`movedAsNewest` in feature-kit's `translate.ts`, read by `contributionsAsNewest`, which
+  every harness already calls). A retirement is told apart as a step that splits and wraps nothing up; `translation()`
+  refuses a `split` without `contributed` or `names`. One made from its component's context (`contributeOpened`) is not
+  looked into, as what it is is known only once made: it stays, so a document tab made that way under 1 is not read
+  (none of Kuraa's is). The step's `names` (`shell.document-surface` 1.0) make a manifest naming `shell.tabs` 1 name the
+  new point, so the page reads its surface (`namesPoint`, through `namedAs`) and `check` asks nothing more of it.
+- **The other direction, the open document given.** Other surfaces are given the open document through members of
+  points not majored here: `SurfaceDocument.opened()` (`shell.surfaces`), `DocumentMenuContext.opened()`
+  (`shell.menus`), and a room is opened with a document's frame (`RoomsService.open`'s `tab`, `kuraa.rooms`). They stay
+  their points' members and **are not gated at call time** by `shell.document-surface` (`ofPoint` was not needed): what
+  moved is the type, not those members, and gating them would refuse, with no translation, a component built against
+  `shell.surfaces` 1 that reads the open document without writing its type's name, which `check` never asked to name a
+  point. A component writing `OpenDocument` or a frame's name is asked by `check` to name `shell.document-surface`, as it
+  was asked to name `shell.tabs` 1 before; one built against 1 names `shell.tabs` 1 and so names the new point too.
+- **The gate, on the page**: the page reads surfaces from `shell.document-surface` alone (`tabsOf`,
+  `packages/client/src/pointsInUse.ts`; `READ_POINTS` lists both points), taking one only from a component whose
+  manifest names it, and saying so in Settings › Components otherwise, as for every point it reads; folders' views and
+  pages from `shell.tabs` 2.
+- **Which components give or use a surface.** text-editor is the only one that gives one: the formats with a view of
+  their own (format-pdf, format-image, format-office) give their format's view through `kuraa.format` (`defineFormat`'s
+  `view`, drawn by `shown.view`), and format-pandoc and format-rmarkdown an editor module (`kuraa.prosemirror`), none a
+  document surface; so their manifests are unchanged. text-editor gives `SHELL_DOCUMENT_SURFACE` and names it instead of
+  `shell.tabs`. `check` over every component found the readers: composition and words, which count the open document's
+  words (`OpenDocument`, and its `view()`), name `shell.document-surface` and `kuraa.prosemirror` 1.2 (prosemirror-kit
+  among their dependencies), words in place of `shell.tabs` 1.0. corkboard, devices, library, onetext, search and sets
+  contribute to `SHELL_TABS_2` and name `shell.tabs` 2.0.
+- **One major per release**: `shell.tabs` was 1.0 in v0.24.0's `compat/declarations/`, and no earlier split in this
+  round majored it, so 2.0 is new; page-kit already goes to its next major (2.0.0) for `kuraa.page`'s, so
+  `kit-versions.mjs` needs nothing more. A later change before the next release amends 2.0 and this step.
+- **The frozen component**: `frozen/page-kit-1-tabs`, built against page-kit 1 before this change (its own commit): a
+  folder's view and a document surface through `shell.tabs` 1.0, run by `frozen.test` through today's page harness (its
+  folder's view read as `shell.tabs` 2's, its surface as `shell.document-surface`'s, drawn with a frame and giving the
+  open document back).
+- **`pnpm compat`**: the declarations written again; nothing told of this split, as 1's declarations kept their shape
+  (feature-kit's `split` on a translation is an optional addition).
+- **Left, a recommendation for the owner: the surfaces' and the menu's views.** `SurfaceFrame.editor`,
+  `SurfaceDocument.view()` (`shell.surfaces`) and `DocumentMenuContext.view()` (`shell.menus`) still hand out
+  prosemirror-kit's `EditorView` as their points' members, so a ProseMirror major is still a major of those two points.
+  Tagging them into `kuraa.prosemirror` 1.2, as `OpenDocument.view()` now is, would take `shell.surfaces` and
+  `shell.menus` to 2.0, each with a step whose `names` give `kuraa.prosemirror` to a component naming 1 (as
+  `kuraa.rooms`' does); move 25 manifests to the new majors (21 name `shell.surfaces`, 22 `shell.menus`); and have five
+  more components name `kuraa.prosemirror`, each with prosemirror-kit among its dependencies (measured by tagging them
+  and running `check`: comments, feature-example, inspector, outline and read-aloud; find, composition and words name it
+  already); and two frozen components. Recommended: do it before the first publish, as one merge with both points, since
+  it is cheap now and a major after publishing; or drop the three members for `opened()?.view()`, which carries the same
+  view and is already `kuraa.prosemirror`'s, leaving `shell.surfaces` and `shell.menus` free of ProseMirror (the same
+  majors, fewer members).

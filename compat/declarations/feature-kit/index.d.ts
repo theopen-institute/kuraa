@@ -433,7 +433,12 @@ interface PointTranslation<New = unknown, Old = unknown> {
     readonly names?: {
         readonly [point: string]: PointVersion;
     };
-    /** A retired point's last step (`retirement`): a contribution to its last major made into contributions to the points it went into (`names`). */
+    /**
+     * A retired point's last step (`retirement`): a contribution to its last major made into contributions to the points
+     * it went into (`names`). On an ordinary step (a point split in part, 0434 §5): the contributions to the older major
+     * that the next one no longer takes, each made into contributions to the points they went into, in its place (none:
+     * it stays, and goes on through `contributed`).
+     */
     readonly split?: (older: Old) => readonly Contribution[];
 }
 /** Any step, whatever its types: what a kit's list (`TRANSLATIONS`) holds. */
@@ -457,6 +462,7 @@ declare function translation<New, Old>(point: string, from: number, o: {
     names?: {
         readonly [point: string]: PointVersion;
     };
+    split?: (older: Old) => readonly Contribution[];
 }): PointTranslation<New, Old>;
 /**
  * The last step of a retired point (0434 §5): a point split into points of its own, which no kit offers any more, its
@@ -520,8 +526,9 @@ declare function retiredInto(ps: PointsServed, point: string): readonly string[]
  */
 declare function contributionAsNewest<T = unknown>(ps: PointsServed, c: Contribution<T>): Contribution<T>;
 /**
- * A half's contributions as the brokers read them: each as contributionAsNewest makes it, and one to a retired point
- * (0434 §5) as the contributions to the points it went into.
+ * A half's contributions as the brokers read them: each as contributionAsNewest makes it, one to a retired point
+ * (0434 §5) as the contributions to the points it went into, and one to an older major of a point split in part that
+ * the newest no longer takes as the contributions to the points it went into (movedAsNewest).
  */
 declare const contributionsAsNewest: (ps: PointsServed, list: readonly Contribution[] | undefined) => Contribution[];
 /**

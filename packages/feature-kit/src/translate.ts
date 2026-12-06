@@ -14,7 +14,10 @@
 // A point split into points of its own whole (0434 §5: `shell.providers` into one point per provider) is *retired*: no
 // kit offers it (`POINTS`), its last major is still served (`SERVED`), and its last step (`retirement`) names the points
 // its members went into (`names`, as a split's step does) and makes an old contribution to it into contributions to
-// those (`split`), each then read as any contribution to them is.
+// those (`split`), each then read as any contribution to them is. A point split in part (0434 §5: `shell.tabs` 2 without
+// a document's surface, now `shell.document-surface`'s) has an ordinary step that does the same for the contributions
+// that left (`split` beside `contributed`): an old contribution either moves whole to the points it names, or stays and
+// is wrapped up as any other.
 import type { Contribution, ExtensionPoint } from './extensions.js';
 import { serves, versionParts, type PointVersion } from './points.js';
 
@@ -39,7 +42,12 @@ export interface PointTranslation<New = unknown, Old = unknown> {
    * as well, so that the host and the page give it those members as before (namedAs).
    */
   readonly names?: { readonly [point: string]: PointVersion };
-  /** A retired point's last step (`retirement`): a contribution to its last major made into contributions to the points it went into (`names`). */
+  /**
+   * A retired point's last step (`retirement`): a contribution to its last major made into contributions to the points
+   * it went into (`names`). On an ordinary step (a point split in part, 0434 §5): the contributions to the older major
+   * that the next one no longer takes, each made into contributions to the points they went into, in its place (none:
+   * it stays, and goes on through `contributed`).
+   */
   readonly split?: (older: Old) => readonly Contribution[];
 }
 
@@ -57,9 +65,11 @@ export type AnyTranslation = {
  * A step of a point's translation, its types checked against its two majors' declarations:
  * `translation<Tab2, Tab>('shell.tabs', 1, { given: (t) => ({ … }), contributed: (old) => ({ …old, frame: 'plain' }) })`.
  */
-export function translation<New, Old>(point: string, from: number, o: { given?: (newer: New) => Old; contributed?: (older: Old) => New; names?: { readonly [point: string]: PointVersion } }): PointTranslation<New, Old> {
+export function translation<New, Old>(point: string, from: number, o: { given?: (newer: New) => Old; contributed?: (older: Old) => New; names?: { readonly [point: string]: PointVersion }; split?: (older: Old) => readonly Contribution[] }): PointTranslation<New, Old> {
   if (!Number.isInteger(from) || from < 1) throw new Error(`A translation of ${point} goes from a major, a whole number from 1 (not ${from}).`);
   if (!o.given && !o.contributed) throw new Error(`The translation of ${point} ${from} → ${from + 1} says neither what is given (given) nor what is contributed (contributed).`);
+  // A point split in part (0434 §5): what stays is wrapped up (contributed), what left goes to the points it names.
+  if (o.split && (!o.contributed || !o.names)) throw new Error(`The translation of ${point} ${from} → ${from + 1} moves contributions to other points (split), but does not say how those that stay are wrapped (contributed) or which points the rest went into (names).`);
   return Object.freeze({ point, from, ...o });
 }
 
@@ -170,10 +180,14 @@ function contributedUp(ps: PointsServed, point: string, from: number, value: unk
 
 const upgraded = new WeakMap<Contribution, Contribution>();
 const splitUp = new WeakMap<Contribution, readonly Contribution[]>();
+const movedUp = new WeakMap<Contribution, readonly Contribution[] | null>();
+
+/** A retirement (`retirement`): a step that splits and wraps nothing up (an ordinary step that splits wraps up the rest). */
+const isRetirement = (t: AnyTranslation): boolean => t.split !== undefined && !t.contributed && !t.given;
 
 /** A retired point's last step (0434 §5): one served (`SERVED`) that no kit offers, its step a `retirement`. */
 const retiredStep = (ps: PointsServed, point: string): AnyTranslation | undefined =>
-  ps.offered[point] === undefined && point in ps.served ? ps.translations.find((t) => t.point === point && t.split !== undefined) : undefined;
+  ps.offered[point] === undefined && point in ps.served ? ps.translations.find((t) => t.point === point && isRetirement(t)) : undefined;
 
 /**
  * The points a retired point went into (0434 §5), or null where it is not one: a manifest naming it (`shell.providers`
@@ -226,13 +240,43 @@ export function contributionAsNewest<T = unknown>(ps: PointsServed, c: Contribut
 }
 
 /**
- * A half's contributions as the brokers read them: each as contributionAsNewest makes it, and one to a retired point
- * (0434 §5) as the contributions to the points it went into.
+ * A contribution to an older major of a point split in part (0434 §5: `shell.tabs` 1's document surfaces), as the
+ * brokers of the points it went into read it: wrapped up step by step, and at the first step whose `split` takes it,
+ * made into contributions to those points, each as `contributionAsNewest` makes it; null where no step takes it (it
+ * stays the point's, contributionAsNewest's). The same list for the same contribution. One made from its component's
+ * context (`opened`) is not looked into, as what it is is known only once made: it stays.
+ */
+function movedAsNewest(ps: PointsServed, c: Contribution): readonly Contribution[] | null {
+  if (movedUp.has(c)) return movedUp.get(c)!;
+  const offered = ps.offered[c.point.id];
+  let made: readonly Contribution[] | null = null;
+  const from = c.point.version;
+  if (offered !== undefined && !c.opened && (ps.served[c.point.id] ?? []).some((v) => versionParts(v).major === from)) {
+    const newest = versionParts(offered).major;
+    // Only where a step on the way splits: else no step is asked twice.
+    if (ps.translations.some((t) => t.point === c.point.id && t.split && t.from >= from && t.from < newest)) {
+      let value: unknown = c.contribution;
+      for (let m = from; m < newest && made === null; m++) {
+        const step = ps.translations.find((t) => t.point === c.point.id && t.from === m && t.contributed);
+        const moved = step?.split?.(value as never) ?? [];
+        if (moved.length) made = Object.freeze(moved.map((x) => contributionAsNewest(ps, x)));
+        else value = stepsOf(ps.translations, c.point.id, m, m + 1, 'contributed')[0]!(value as never);
+      }
+    }
+  }
+  movedUp.set(c, made);
+  return made;
+}
+
+/**
+ * A half's contributions as the brokers read them: each as contributionAsNewest makes it, one to a retired point
+ * (0434 §5) as the contributions to the points it went into, and one to an older major of a point split in part that
+ * the newest no longer takes as the contributions to the points it went into (movedAsNewest).
  */
 export const contributionsAsNewest = (ps: PointsServed, list: readonly Contribution[] | undefined): Contribution[] =>
   (list ?? []).flatMap((c) => {
     const step = retiredStep(ps, c.point.id);
-    return step ? splitAsNewest(ps, step, c) : [contributionAsNewest(ps, c)];
+    return step ? splitAsNewest(ps, step, c) : (movedAsNewest(ps, c) ?? [contributionAsNewest(ps, c)]);
   });
 
 /**
@@ -280,9 +324,9 @@ export function servedProblems(ps: PointsServed): string[] {
   }
   for (const t of ps.translations) {
     const offered = ps.offered[t.point];
-    if (offered !== undefined && t.split) problems.push(`${t.point} is retired (from ${t.from}), but a kit still offers it (POINTS)`);
+    if (offered !== undefined && isRetirement(t)) problems.push(`${t.point} is retired (from ${t.from}), but a kit still offers it (POINTS)`);
     else if (offered === undefined && retiredStep(ps, t.point)) {
-      if (t.split && retiredStep(ps, t.point) !== t) problems.push(`${t.point} is retired twice (its kit's TRANSLATIONS)`);
+      if (isRetirement(t) && retiredStep(ps, t.point) !== t) problems.push(`${t.point} is retired twice (its kit's TRANSLATIONS)`);
     } else if (offered === undefined) problems.push(`a translation of ${t.point} (from ${t.from}) is of no point a kit offers`);
     else if (t.from >= versionParts(offered).major) problems.push(`a translation of ${t.point} goes from ${t.from}, which is not older than its newest, ${offered}`);
     else if (!Object.entries(ps.served).some(([p, vs]) => p === t.point && vs.some((v) => (majorOf(v) ?? Infinity) <= t.from))) problems.push(`a translation of ${t.point} goes from ${t.from}, which no major served (SERVED) needs`);

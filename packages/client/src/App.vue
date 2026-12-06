@@ -191,7 +191,7 @@ const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
 const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
   standing: (group) => roomsLate.value?.standing(group) ?? null,
 });
-// Each pane's document, drawn by the surface that opens it (0423 §3: `shell.tabs`' `shows: 'document'`; Kuraa's own
+// Each pane's document, drawn by the surface that opens it (0423 §3, 0434 §5: `shell.document-surface`; Kuraa's own
 // editor a component's contribution, 0423 step 4), given its tab's frame and giving the shell back the document once it
 // is open; what the core asks of a document before it is open, held for it (documentTabs.ts).
 const docs = useDocumentTabs({
@@ -970,7 +970,7 @@ const roomsService: RoomsService = {
   open: (p, o) => rooms.serviceFor(o?.tab ? docs.groupOf(o.tab) : null).open(p, { draft: !!o?.draft }),
   opens: (p) => rooms.serviceFor(null).opens(p),
 };
-/** What a pane's past version is drawn with (`shell.tabs`' DocumentVersionFrame): what was fetched, and what is done with it. */
+/** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
 function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
   const { commit } = seen;
   return {

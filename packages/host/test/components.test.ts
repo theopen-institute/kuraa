@@ -159,7 +159,7 @@ describe('run components', () => {
 
   it('says what open-source projects each rests on (0267): Kuraa’s own theirs, one said twice once, one not what it says refused', async () => {
     const standard = await loadRunComponents(standardRunComponents);
-    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'LibreOffice', 'Pandoc', 'Typst', 'Kokoro']));
+    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'LibreOffice', 'Pandoc', 'Typst']));
     const pandocToo = defineRunComponent({ name: 'again', acknowledges: [{ name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Again.', group: 'documents' }] });
     expect((await loadRunComponents([...standardRunComponents, pandocToo])).acknowledgments.filter((a) => a.name === 'Pandoc')).toHaveLength(1);
     const odd = defineRunComponent({ name: 'odd', acknowledges: [{ name: 'X', licence: 'MIT', url: 'ftp://x', about: 'X.', group: 'documents' }] });
@@ -297,7 +297,7 @@ describe('sessions', () => {
     const messages: RoomMessage[] = [];
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] },
+      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), formats: new Map(), acknowledgments: [] },
       options: { engines: ['slow'], allowInstalls: true },
       broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
     });
@@ -363,7 +363,7 @@ describe('whether the environment is there', () => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-checks-'));
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] },
+      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), formats: new Map(), acknowledgments: [] },
       options: { engines: ['e'] },
       broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
     });

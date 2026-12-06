@@ -44,10 +44,10 @@ export const POINTS = Object.freeze({
   // A language pack's file of messages (0269).
   'kuraa.language': '1.0',
   // The core's services (0403, step 3), each a point of its own. The host's, which a host half asks for
-  // (`ctx.service`): the person's devices and voices, documents linked, the workspace's index, runs. (The person's
-  // reference libraries left the core for the References feature's `references.libraries`, 0427 §3.)
+  // (`ctx.service`): the person's devices, documents linked, the workspace's index, runs. (The person's reference
+  // libraries left the core for the References feature's `references.libraries`, 0427 §3, and their voices for read
+  // aloud's `read-aloud.speech`, 0427 §4.)
   'kuraa.devices': '1.0',
-  'kuraa.voices': '1.0',
   'kuraa.linked-documents': '1.0',
   'kuraa.workspace-index': '1.0',
   'kuraa.runs': '1.0',

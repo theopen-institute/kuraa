@@ -1,23 +1,30 @@
-// The host's voices (0254) through the reader's routes, on a host that is its person's own: a voice source a run
-// component brings, its download listed with the tools, fetched from the reader, then saying a passage (its audio as
-// base64, its marks); on a host that is not its person's own, none. Kokoro itself: packages/voice-kokoro's test.
+// The person's voices (0254; read aloud's since 0427 §4) through the reader's routes, on a host that is its person's
+// own: a voice source a provider feature contributes from its person part (read aloud's person part the broker), its
+// download the feature's own, listed with the tools, fetched from the reader, then saying a passage (its audio as
+// base64, its marks); a cloud voice's key the provider's own credential; on a host that is not its person's own, none.
+// Kokoro itself: packages/voice-kokoro's test; the broker on fakes: packages/read-aloud's.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineRunComponent, type RendererDownload, type VoiceSource } from '@kuraa-writer/run-kit';
+import { contribute, defineHost, type Download } from '@kuraa-writer/feature-kit/host';
 import { standardManifests } from '@kuraa-writer/features';
 import { readAloudFeature } from '@kuraa-writer/read-aloud';
+import { saying, VOICES, type VoiceSource } from '@kuraa-writer/read-aloud/contract';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
-function testVoices(): { source: VoiceSource; said: string[] } {
+/** A provider's manifest, of the tests' own: a person's feature requiring read aloud's point. */
+const providerManifest = (id: string) => ({ id, label: id, scope: 'person', onByDefault: true, host: './host.js', brings: { features: [id] }, requires: { 'kuraa.host': '5.0', 'read-aloud.voices': '1.0' } });
+
+/** A provider on this computer: its model the feature's own download, its source contributed from its person part. */
+function testVoices() {
   let here = false;
   const said: string[] = [];
-  const download: RendererDownload = {
+  const download: Download = {
     id: 'test-voice-model',
     label: 'Test voices',
     description: 'For the test.',
@@ -27,22 +34,28 @@ function testVoices(): { source: VoiceSource; said: string[] } {
     fetch: async () => void (here = true),
     remove: async () => void (here = false),
   };
-  return {
-    said,
-    source: {
-      id: 'test-voices',
-      label: 'Test voices',
-      description: 'Voices for the test.',
-      version: 'v1',
-      downloads: [download],
-      voices: () => [{ id: 'clear', name: 'Clear', language: 'en-GB', quality: 'enhanced' }],
-      async say(_voice, text) {
-        if (!here) throw new Error('Test voices are not on this computer yet.');
-        said.push(text);
-        return { sampleRate: 24_000, pcm: Int16Array.from([0, 1000, -1000, 0]), marks: [{ from: 0, to: 5, at: 0, kind: 'word' }, { from: 6, to: 11, at: 0.4, kind: 'word' }] };
-      },
-    },
-  };
+  const feature = defineHost({
+    id: 'test-voices',
+    downloads: [download],
+    person: (ctx) => ({
+      contributes: [contribute(VOICES, {
+        id: 'test-voices',
+        label: 'Test voices',
+        description: 'Voices for the test.',
+        version: 'v1',
+        downloads: [ctx.download('test-voice-model')],
+        voices: () => [{ id: 'clear', name: 'Clear', language: 'en-GB', quality: 'enhanced' }],
+        // Its failure given in words (`saying`): a contribution that throws is taken as saying nothing.
+        say: (_voice, text) =>
+          saying(async () => {
+            if (!here) throw new Error('Test voices are not on this computer yet.');
+            said.push(text);
+            return { sampleRate: 24_000, pcm: Int16Array.from([0, 1000, -1000, 0]), marks: [{ from: 0, to: 5, at: 0, kind: 'word' }, { from: 6, to: 11, at: 0.4, kind: 'word' }] };
+          }),
+      } satisfies VoiceSource)],
+    }),
+  });
+  return { said, feature };
 }
 
 describe('the reader’s voices on a host', () => {
@@ -54,7 +67,7 @@ describe('the reader’s voices on a host', () => {
   const post = (path: string, body: object) => api(path, { method: 'POST', body: JSON.stringify(body) });
   const start = async (managePerson: boolean) => {
     voices = testVoices();
-    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-voices', voices: [voices.source] })] } });
+    running = await startHost({ manifests: [...standardManifests, providerManifest('test-voices')], dir, timings: FAST, managePerson, features: [readAloudFeature, voices.feature], run: { engines: [] } });
   };
 
   beforeEach(() => {
@@ -105,14 +118,11 @@ describe('the reader’s voices on a host', () => {
 
   it('a cloud voice: its key kept as the person’s, its voices then listed, the text sent only once they say yes here', async () => {
     const sent: { text: string; credential: string | null | undefined; around: unknown }[] = [];
-    const cloud: VoiceSource = {
+    // Its key the feature's own credential, read by its part as each call needs it: read aloud never holds it.
+    const cloud = defineHost({
       id: 'test-cloud',
-      label: 'Test Cloud',
-      description: 'A cloud voice for the test.',
-      version: 'cloud',
-      sendsTo: 'Test Cloud',
-      privacy: 'Test Cloud keeps nothing.',
-      credential: {
+      credentials: [{
+        name: 'key',
         label: 'API key',
         placeholder: 'tc_…',
         travels: true,
@@ -120,26 +130,40 @@ describe('the reader’s voices on a host', () => {
           if (secret !== 'tc_good') throw new Error('Test Cloud did not accept your key.');
           return { credential: secret, account: { name: 'Free plan' } };
         },
+      }],
+      person: (ctx) => {
+        const key = async () => (await ctx.credential('key'))?.secret ?? null;
+        return {
+          contributes: [contribute(VOICES, {
+            id: 'test-cloud',
+            label: 'Test Cloud',
+            description: 'A cloud voice for the test.',
+            version: 'cloud',
+            sendsTo: 'Test Cloud',
+            privacy: 'Test Cloud keeps nothing.',
+            account: async () => ((await ctx.credential('key'))?.account ?? null),
+            voices: async () => ((await key()) === 'tc_good' ? [{ id: 'nova', name: 'Nova', language: 'en-US', quality: 'premium', languages: ['fr'] }] : []),
+            async say(_voice, text, o) {
+              sent.push({ text, credential: await key(), around: o?.around });
+              return { sampleRate: 24_000, pcm: Int16Array.from([1, 2]), marks: [{ from: 0, to: 5, at: 0, kind: 'word' }] };
+            },
+          } satisfies VoiceSource)],
+        };
       },
-      voices: (o) => (o?.credential === 'tc_good' ? [{ id: 'nova', name: 'Nova', language: 'en-US', quality: 'premium', languages: ['fr'] }] : []),
-      async say(_voice, text, o) {
-        sent.push({ text, credential: o?.credential, around: o?.around });
-        return { sampleRate: 24_000, pcm: Int16Array.from([1, 2]), marks: [{ from: 0, to: 5, at: 0, kind: 'word' }] };
-      },
-    };
-    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: true, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-cloud', voices: [cloud] })] } });
+    });
+    running = await startHost({ manifests: [...standardManifests, providerManifest('test-cloud')], dir, timings: FAST, managePerson: true, features: [readAloudFeature, cloud], run: { engines: [] } });
 
-    // Settings › Components › Voices: no key yet; a key refused, in the service's words; then one kept (0298: as every
-    // credential is, by its name).
+    // Settings › Components › You, under its feature: no key yet; a key refused, in the service's words; then one kept
+    // (0298: as every credential is, by its name).
     type Listed = { canConnect: boolean; credentials: { name: string; kind: string; account: { name: string } | null; credential: { label: string; placeholder: string | null }; sharing: { travels: boolean } | null }[] };
     const listed = async () => ((await (await api('/api/credentials')).json()) as Listed);
-    const voice = async () => (await listed()).credentials.find((c) => c.kind === 'voices')!;
+    const voice = async () => (await listed()).credentials.find((c) => c.name === 'features.test-cloud/key')!;
     expect(await listed()).toMatchObject({ canConnect: true });
-    expect(await voice()).toMatchObject({ name: 'voices/test-cloud', account: null, credential: { label: 'API key', placeholder: 'tc_…' } });
-    const refused = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'voices/test-cloud', secret: 'tc_bad' }) });
+    expect(await voice()).toMatchObject({ kind: 'features', account: null, credential: { label: 'API key', placeholder: 'tc_…' } });
+    const refused = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.test-cloud/key', secret: 'tc_bad' }) });
     expect(refused.status).toBe(422);
     expect(((await refused.json()) as { error: string }).error).toBe('Test Cloud did not accept your key.');
-    const ok = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'voices/test-cloud', secret: ' tc_good ' }) });
+    const ok = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.test-cloud/key', secret: ' tc_good ' }) });
     expect(await ok.json()).toMatchObject({ account: { name: 'Free plan' } });
     expect(await voice()).toMatchObject({ account: { name: 'Free plan' }, sharing: { travels: true } });
     // Never shown again.
@@ -163,7 +187,7 @@ describe('the reader’s voices on a host', () => {
     // No again: refused again. The key removed: its voices gone.
     await post('/api/features/read-aloud/consent', { source: 'test-cloud', yes: false });
     expect((await post('/api/features/read-aloud/say', { source: 'test-cloud', voice: 'nova', text: 'Again.' })).status).toBe(403);
-    expect((await api('/api/credentials?name=voices%2Ftest-cloud', { method: 'DELETE' })).status).toBe(200);
+    expect((await api('/api/credentials?name=features.test-cloud%2Fkey', { method: 'DELETE' })).status).toBe(200);
     expect((await voice()).account).toBeNull();
     expect(((await (await api('/api/features/read-aloud/voices')).json()) as { voices: unknown[] }).voices).toEqual([]);
   });

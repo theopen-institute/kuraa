@@ -618,16 +618,15 @@ export class Runner {
 
   /**
    * What renderers that need no environment (0135: pandoc, Typst) and format services (0219: LibreOffice) fetch
-   * when first needed, whether or not code runs here; and voices (0254: Kokoro's model), and features (0427 §5).
+   * when first needed, whether or not code runs here; and features' (0427 §5: Kokoro's model).
    */
   renderDownloads(): RendererDownload[] {
     const all = [
       ...[...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []),
       ...[...(this.o.components.formats?.values() ?? [])].flatMap((f) => f.downloads ?? []),
-      ...[...(this.o.components.voices?.values() ?? [])].flatMap((v) => v.downloads ?? []),
       ...(this.o.featureDownloads?.() ?? []),
     ];
-    // Once each: voice sources may share one (Kokoro's model, for its English and its other languages).
+    // Once each: components may declare the same one (its id is one download for the computer).
     return all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
   }
 

@@ -8,7 +8,6 @@
     ".": "./src/index.ts",
     "./code": "./src/code.ts",
     "./devices": "./src/devices.ts",
-    "./voices": "./src/voices.ts",
     "./formats": "./src/formats.ts",
     "./node": "./src/node.ts"
   },
@@ -29,10 +28,6 @@
       "./devices": {
         "types": "./dist/devices.d.ts",
         "import": "./dist/devices.js"
-      },
-      "./voices": {
-        "types": "./dist/voices.d.ts",
-        "import": "./dist/voices.js"
       },
       "./formats": {
         "types": "./dist/formats.d.ts",

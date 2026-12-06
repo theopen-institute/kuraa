@@ -27,7 +27,6 @@ export const BRINGS = {
   tools: { points: ['kuraa.run.code'], half: 'host', label: 'tools' },
   renderers: { points: ['kuraa.run.code'], half: 'host', label: 'renderers' },
   devices: { points: ['kuraa.run.devices'], half: 'host', label: 'devices' },
-  voices: { points: ['kuraa.run.voices'], half: 'host', label: 'voice sources' },
   // A format service (a run component's `formats`), by the shown type it serves.
   formatServices: { points: ['kuraa.run.formats'], half: 'host', label: 'format services' },
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },

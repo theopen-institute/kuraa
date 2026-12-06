@@ -12,10 +12,6 @@
 //                       paired with their own account (decision 0181)
 //   @kuraa-writer/office       office documents (.docx, .odt) edited by LibreOffice's
 //                       own WebAssembly build, run in the host (decision 0219)
-//   @kuraa-writer/voice-kokoro Kokoro, natural voices that read aloud on this computer,
-//                       its model downloaded on request (decision 0254)
-//   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
-//                       key, the text sent only once they say yes (decision 0254)
 //
 // And the features whose host half runs under Node alone (`runtimes`), so not among
 // @kuraa-writer/features (which the phone's host, under Bare, has too): passed beside
@@ -23,6 +19,10 @@
 //
 //   @kuraa-writer/references-zotero  Zotero, a reference library people cite from
 //                       with their own API key: a provider of References (0177, 0427)
+//   @kuraa-writer/voice-kokoro Kokoro, natural voices that read aloud on this computer,
+//                       its model downloaded on request: a provider of read aloud (0254, 0427)
+//   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
+//                       key, the text sent only once they say yes: a provider of read aloud (0254, 0427)
 //
 // No environment that runs code on the host's computer itself ships; one can be
 // written against @kuraa-writer/run-kit and loaded with --component (and, being
@@ -36,13 +36,15 @@ import zoteroFeature from '@kuraa-writer/references-zotero';
 import zoteroPackage from '@kuraa-writer/references-zotero/package.json' with { type: 'json' };
 import remarkableComponent from '@kuraa-writer/device-remarkable';
 import officeComponent from '@kuraa-writer/office/component';
-import kokoroComponent from '@kuraa-writer/voice-kokoro';
-import cloudVoicesComponent from '@kuraa-writer/voice-cloud';
+import kokoroFeature from '@kuraa-writer/voice-kokoro';
+import kokoroPackage from '@kuraa-writer/voice-kokoro/package.json' with { type: 'json' };
+import cloudVoicesFeature from '@kuraa-writer/voice-cloud';
+import cloudVoicesPackage from '@kuraa-writer/voice-cloud/package.json' with { type: 'json' };
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, remarkableComponent, officeComponent, kokoroComponent, cloudVoicesComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, remarkableComponent, officeComponent];
 
 /** The features that run under Node alone, passed beside @kuraa-writer/features' (`features`). */
-export const nodeFeatures = [zoteroFeature];
+export const nodeFeatures = [zoteroFeature, kokoroFeature, cloudVoicesFeature];
 
 /** Their manifests (0403), passed beside @kuraa-writer/features' (`manifests`). */
-export const nodeManifests: readonly { readonly id: string }[] = [zoteroPackage.kuraa];
+export const nodeManifests: readonly { readonly id: string }[] = [zoteroPackage.kuraa, kokoroPackage.kuraa, cloudVoicesPackage.kuraa];

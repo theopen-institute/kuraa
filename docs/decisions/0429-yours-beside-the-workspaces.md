@@ -1,6 +1,7 @@
 # 0429 · Yours beside the workspaces: the Library and Devices are the person's places
 
-**Status: decided (2026-12-06); step 1 built** (see *Step 1, as built*). The Library and Devices are not views
+**Status: decided (2026-12-06); steps 1–3 built** (see *Step 1, as built* and *Steps 2 and 3, as built*); step 4
+later. The Library and Devices are not views
 of a workspace's files but places of the person's, beside the workspaces. The sidebar's header names the place
 shown, a workspace or one of yours, and its menu is the one menu of places: the workspaces, and apart below them
 your views. At one of yours, the bar above it says which workspace what you do there goes into (*Into Thesis ▾*),
@@ -135,3 +136,31 @@ reshapes, so it goes with or after it.
   of the workspace's views alone; your view kept under `kuraa:sidebar-yours` in this browser, the workspace's view
   and whether Search is open by workspace; ⚙ gone from the foot.
 - **The Library and Devices** declare `scope: 'person'`.
+
+## Steps 2 and 3, as built
+
+The owner, of steps 2 and 3: *"do steps 2 and 3"*.
+
+- **The Library's state, yours** (`LibraryView.vue`): kept in this browser under `kuraa:library`, as the library and
+  the order were, now with what is typed, the collection, the tree open and its open collections, and how far down
+  the list was with how many items it showed. A view drawn again (a workspace switched, another view shown and back,
+  a reload) chooses the collection again once its library is shown, asks for as many items as it showed at once, and
+  scrolls back to where it was. Typing or choosing another library or collection lets that go.
+- **What it showed, at once** (`store.ts`, `lastShown`): the sources, the collections, the notes on their own and the
+  list as last drawn, kept while the page lives, drawn at once when the view is drawn again with the same choices,
+  and looked at again. The list is drawn without where the workspace cites each item, which is the workspace's: the
+  marks come with the look again.
+- **Devices' state, yours** (`DevicesView.vue`, `viewMemory.ts`): the filter, the folders open, the devices whose
+  library was listed once (Kuraa's folder opened that first time only, not again on a later visit), and how far down,
+  under `kuraa:devices-view`; the devices, their libraries and which could be changed from here, as last shown, drawn
+  at once and looked at again.
+- **Destinations named** (step 3): the open workspace's name, from navigation (`workspaceName()`, which a view and a
+  tab have), in place of *the workspace*:
+  - the Library: an item's mark in the list (*Cited as @okafor2020borders in Thesis*), where an item's page says it is
+    cited (*in Thesis's bibliography*, or *in refs.bib, in Thesis*), and a note's Copy, Link and Edit, by their
+    tooltips (the rows' words stay short);
+  - a device's notebook: **Copy into Thesis** and **Link into Thesis** on its bar, their tooltips, and *Read from your
+    reMarkable: not in Thesis.*
+- **Not named**: the note window over the page (*Keep in the workspace too…*), which is given no navigation, and the
+  citation picker's empty list (*The workspace's bibliography…*), which is the editor's, where one is writing in it.
+  *Sent from Thesis* had no place left to say it (0233 took the view's list of what was sent).

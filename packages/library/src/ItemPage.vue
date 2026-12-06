@@ -318,7 +318,7 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
 
         <!-- Where the workspace cites it, and whether the entry there differs from the library now. -->
         <p v-for="c in item.cited" :key="`${c.file} ${c.key}`" class="library-cited-in" data-testid="item-cited-in">
-          {{ S.citedIn(c.key, c.file) }}<template v-if="c.changed">: {{ S.differs }}
+          {{ S.citedIn(c.key, c.file, tab.navigation.workspaceName()) }}<template v-if="c.changed">: {{ S.differs }}
             <button type="button" class="library-link" :disabled="updating" data-testid="item-update" @click="update(c.file, c.key)">{{ S.update }}</button></template>
         </p>
 

@@ -63,7 +63,7 @@ async function remove() {
       <template v-if="shown.account">
         <p data-testid="credential-account">{{ S.credentials.kept(shown.account.name) }}<template v-if="shown.account.limits"> {{ shown.account.limits }}</template></p>
         <button type="button" :disabled="!!busy" data-testid="credential-remove" @click="remove">{{ S.credentials.remove(shown.credential.label) }}</button>
-        <!-- On all your computers (0206): sealed in your settings for your own computers alone. One switch (0439): on
+        <!-- On all your computers (0206): sealed in your settings for your own computers alone. One switch (0440): on
              unless you turn it off, or where its component asks first, off until you allow it. -->
         <template v-if="shown.sharing?.travels">
           <label class="pref-check">

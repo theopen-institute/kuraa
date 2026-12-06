@@ -171,7 +171,7 @@ describe('your workspaces between two computers (0376)', () => {
     }, 30_000, 'the laptop to offer it back, from the desktop');
   });
 
-  it('keeps a workspace’s backup on the computer that copies it from your list, with nothing to add there (0422, 0439)', async () => {
+  it('keeps a workspace’s backup on the computer that copies it from your list, with nothing to add there (0422, 0440)', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
     const desktop = await computer(ada, 'Desktop');

@@ -103,12 +103,12 @@ describe('credentials on all your computers (0206)', () => {
     const text = changeSealed('', { sealed: { 'features.test-voices/refs': 'v1.x.y.z', 'nothing/else': 'no' }, travel: { 'features.test-tablet/pairing': true } }, 1000);
     expect(readSealed(text)).toEqual({ sealed: { 'features.test-voices/refs': 'v1.x.y.z' }, travel: { 'features.test-tablet/pairing': true }, out: [] });
     expect(readYou(text)).toEqual({});
-    // Taken out: kept as such, so that the later of sealing and taking out wins, and said (0439).
+    // Taken out: kept as such, so that the later of sealing and taking out wins, and said (0440).
     expect(readSealed(changeSealed(text, { sealed: { 'features.test-voices/refs': null } }, 2000))).toMatchObject({ sealed: {}, out: ['features.test-voices/refs'] });
   });
 
   it('is shared from one computer as it is given, taken by another of yours once it has the key, and follows it', async () => {
-    // Computer A: a key given, as the routes keep it: on all your computers unless you say otherwise (0439).
+    // Computer A: a key given, as the routes keep it: on all your computers unless you say otherwise (0440).
     on(a);
     await give('features.test-voices/refs', 'key-1');
     await keptChanged(host(), named('features.test-voices/refs'));
@@ -183,7 +183,7 @@ describe('credentials on all your computers (0206)', () => {
     expect(await read('features.test-tablet/pairing')).toBeNull();
   });
 
-  it('shares one given before 0439 as its computer opens a workspace, once, unless the store held it once', async () => {
+  it('shares one given before 0440 as its computer opens a workspace, once, unless the store held it once', async () => {
     // Given on a computer and kept there alone, as before sharing was on by default: no word from the routes.
     const c = fresh();
     const refs = 'features.test-voices/refs';

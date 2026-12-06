@@ -236,7 +236,7 @@ export const CREDENTIAL_NAME = /^(references|devices|voices|online|features\.[a-
 const CREDENTIAL_PREFIX = 'credential:';
 /**
  * Whether you let a credential be on all your computers, where you said (`travel:<name>`): where you did not, its
- * component's word, yes for one that travels and no for one that asks first (0206: reMarkable's pairing; 0439).
+ * component's word, yes for one that travels and no for one that asks first (0206: reMarkable's pairing; 0440).
  */
 const TRAVEL_PREFIX = 'travel:';
 /** The most a sealed credential may take. */
@@ -244,7 +244,7 @@ const MOST_SEALED = 64 * 1024;
 
 /**
  * The credentials sealed in the store, by name (none taken out); those taken out (`out`: the store held them once, so
- * none given before 0439 is put there again by itself); and whether you let each travel (`travel`), where you said.
+ * none given before 0440 is put there again by itself); and whether you let each travel (`travel`), where you said.
  */
 export function readSealed(textOf: string): { sealed: Record<string, string>; travel: Record<string, boolean>; out: string[] } {
   const sealed: Record<string, string> = {};

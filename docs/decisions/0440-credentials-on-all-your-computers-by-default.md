@@ -1,4 +1,4 @@
-# 0439 · Credentials on all your computers by default
+# 0440 · Credentials on all your computers by default
 
 > Asked by the owner (2026-12-06): *"The setting for personal GitHub backup should also automatically sync when you
 > auto import a workspace from another device."* Then, of the way forward shown: *"Go ahead with 1–3, every travelling

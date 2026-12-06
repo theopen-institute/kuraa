@@ -653,7 +653,7 @@ export class Host {
       });
       this.backups = backups;
       this.onRefsChanged(() => backups.changed());
-      // A site's token given here, or taken from your other computers (0439): each backup there that it may let in
+      // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
       // tried again at once, not at the next round.
       this.stopTokenWatch = onCredentialChanged((name) => {
         if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);

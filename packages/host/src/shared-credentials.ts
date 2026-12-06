@@ -1,4 +1,4 @@
-// Credentials on all your computers (decision 0206, choice B; on by default since 0439): any credential a component
+// Credentials on all your computers (decision 0206, choice B; on by default since 0440): any credential a component
 // asks for (0298: a reference library's key, a device's pairing, a voice service's key, a site's token) is sealed
 // (sealing.ts) into your settings' store (0205) for your own computers alone, bound to its name, where its component
 // says it may travel (`travels`) and you have not kept it to the computer it was given to: a Zotero key, an ElevenLabs
@@ -7,11 +7,11 @@
 //
 // - Given here: sealed into the store as it is, where it goes to all your computers; your other computers take it as
 //   their own, and keep it in step as it changes (a new key given here is sealed again). So a workspace copied onto
-//   another computer of yours (0376) backs up with the token its backup needs, with nothing to give there (0439).
+//   another computer of yours (0376) backs up with the token its backup needs, with nothing to give there (0440).
 // - *Use on all my computers* (or, where its component asks first, *Allow … on all my computers*), off: remembered in
 //   the store (`travel:<name>`), and it is taken out of it; your other computers forget it (those that took it from
 //   there), this one keeps it. On again: sealed again.
-// - One given before 0439, kept on a computer and never in the store, is sealed as that computer next opens a
+// - One given before 0440, kept on a computer and never in the store, is sealed as that computer next opens a
 //   workspace, unless the store held it once (taken out, on purpose or as its key was removed): then only a key given
 //   anew goes.
 // - Taking out what a component has removed (a key removed here) is done for you: it is taken out of the store too.
@@ -45,7 +45,7 @@ export interface Sharing {
   /** Whether its component lets it travel: always, only where you allow it, or never. */
   travels: boolean | 'if-allowed';
   /**
-   * Whether it goes to all your computers: as you said, or where you said nothing, its component's word (0439: yes for
+   * Whether it goes to all your computers: as you said, or where you said nothing, its component's word (0440: yes for
    * one that travels, no for one that asks first).
    */
   allowed: boolean;
@@ -63,7 +63,7 @@ const travelsOf = (n: Named): boolean | 'if-allowed' => {
   const t = n.asker.declared.travels;
   return t === true || t === 'if-allowed' ? t : false;
 };
-/** Whether it goes to all your computers (0439): never where its component keeps it on one; else as you said, or its component's word. */
+/** Whether it goes to all your computers (0440): never where its component keeps it on one; else as you said, or its component's word. */
 const onAllOf = (n: Named, held: Held): boolean => {
   const t = travelsOf(n);
   return t !== false && (held.travel[n.name] ?? t === true);
@@ -106,7 +106,7 @@ export async function sharingOf(host: Host, n: Named): Promise<Sharing> {
 const sealedOf = (key: Buffer, n: Named, local: { credential: string; account: { name: string } }) => seal(key, { credential: local.credential, account: local.account }, n.name);
 
 /**
- * A credential on all your computers, or kept to the computer it was given to (0439: one switch, where its component
+ * A credential on all your computers, or kept to the computer it was given to (0440: one switch, where its component
  * asks first the allowing). Remembered in your store, so that a key given later, here or on another computer of yours,
  * goes or stays as you said; on, what is kept here is sealed into it now; off, taken out of it.
  */
@@ -131,7 +131,7 @@ export async function setAllowed(host: Host, n: Named, on: boolean): Promise<voi
 
 /**
  * What this computer keeps of a credential changed (a new key given, a key removed): the store's sealed copy follows,
- * where it goes to all your computers (0439) or is there already; removed here, it is taken out of the store too.
+ * where it goes to all your computers (0440) or is there already; removed here, it is taken out of the store too.
  */
 export async function keptChanged(host: Host, n: Named): Promise<void> {
   const store = host.options.managePerson ? storeOf(host) : null;
@@ -149,7 +149,7 @@ export async function keptChanged(host: Host, n: Named): Promise<void> {
 
 /**
  * Your store as it is now, taken in (at the start, and as it changes). First, each credential given here that goes to
- * all your computers and that the store has never held (one given before 0439) sealed into it. Then each sealed there
+ * all your computers and that the store has never held (one given before 0440) sealed into it. Then each sealed there
  * that this computer can open taken as its own where it differs; each this computer took from there, and that is no
  * longer there, forgotten. One only where it travels, and you allow it where it asks. One sealed before 0298 bound it
  * to its name is sealed again, bound, by the computer it was given to (which keeps it, not from the store); the
@@ -202,7 +202,7 @@ export async function takeShared(host: Host): Promise<void> {
 
 /**
  * Each credential given on this computer (not taken from the store) that goes to all your computers and that the store
- * has never held, sealed into it (0439): one given before sharing was on by default. One at a time, however many
+ * has never held, sealed into it (0440): one given before sharing was on by default. One at a time, however many
  * workspaces open at once, so that each is sealed once. `held` is kept up to date as it goes.
  */
 let sealing: Promise<void> = Promise.resolve();

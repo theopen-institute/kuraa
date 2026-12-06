@@ -343,7 +343,7 @@ export class Backups {
     return { ok: names.every((n) => !this.status.get(n)?.error), messages };
   }
 
-  /** Sync again with each backup whose last sync did not go through (a token for its site given or taken here, 0439). */
+  /** Sync again with each backup whose last sync did not go through (a token for its site given or taken here, 0440). */
   async retryFailed(): Promise<void> {
     const names = (await this.names()).filter((n) => this.status.get(n)?.error);
     await Promise.all(names.map((n) => this.sync(n)));

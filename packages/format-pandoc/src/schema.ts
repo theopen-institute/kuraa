@@ -1,5 +1,6 @@
 import type { MarkSpec, NodeSpec } from 'prosemirror-model';
 import { attrValue, cssLength } from './attributes.js';
+import { classesOf } from './looks.js';
 import { DOC_SCHEME, documentIdOf } from '@kuraa-writer/format-kit';
 
 // Schema fragments for Pandoc markdown. Exported as plain objects so that other
@@ -31,7 +32,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
     group: 'block',
     defining: true,
     parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level } })),
-    toDOM: (node) => [`h${node.attrs.level}`, node.attrs.attrs ? { 'data-attrs': node.attrs.attrs, dir: 'auto' } : { dir: 'auto' }, 0],
+    // Its classes drawn by (0439): `# Title {.text-center}` centred.
+    toDOM: (node) => [`h${node.attrs.level}`, node.attrs.attrs ? { 'data-attrs': node.attrs.attrs, 'data-classes': classesOf(String(node.attrs.attrs)) || null, dir: 'auto' } : { dir: 'auto' }, 0],
   },
 
   blockquote: {
@@ -122,7 +124,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
     group: 'block',
     defining: true,
     parseDOM: [{ tag: 'div.format-pandoc-div', getAttrs: (dom) => ({ attrs: (dom as HTMLElement).dataset.attrs ?? '' }) }],
-    toDOM: (node) => ['div', { class: 'format-pandoc-div', 'data-attrs': node.attrs.attrs }, 0],
+    // Its classes drawn by (0439): `::: text-center`, `::: red-background`.
+    toDOM: (node) => ['div', { class: 'format-pandoc-div', 'data-attrs': node.attrs.attrs, 'data-classes': classesOf(String(node.attrs.attrs)) || null }, 0],
   },
 
   definition_list: {
@@ -256,7 +259,8 @@ export const pandocMarks: Record<string, MarkSpec> = {
   span: {
     attrs: { attrs: { default: '' } },
     parseDOM: [{ tag: 'span.format-pandoc-bracketed-span', getAttrs: (dom) => ({ attrs: (dom as HTMLElement).dataset.attrs ?? '' }) }],
-    toDOM: (mark) => ['span', { class: 'format-pandoc-bracketed-span', 'data-attrs': mark.attrs.attrs }, 0],
+    // Its classes drawn by (0439): `[words]{.red}`, `{.yellow-background}`, Pandoc's `{.mark}`.
+    toDOM: (mark) => ['span', { class: 'format-pandoc-bracketed-span', 'data-attrs': mark.attrs.attrs, 'data-classes': classesOf(String(mark.attrs.attrs)) || null }, 0],
   },
   em: {
     parseDOM: [{ tag: 'i' }, { tag: 'em' }, { style: 'font-style=italic' }],

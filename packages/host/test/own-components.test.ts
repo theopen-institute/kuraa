@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { standardFeatures } from '@kuraa-writer/features';
 import { standardTypes } from '@kuraa-writer/formats';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { nodeFeatures, standardRunComponents } from '@kuraa-writer/run-components';
 import type { RunComponent } from '@kuraa-writer/run-kit';
 import { loadComponents } from '../src/component-packages.js';
 
@@ -32,7 +32,8 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     // Not tolerant: one that is not what its manifest says stops it, saying which and why.
     const loaded = await loadComponents(components);
     expect(loaded.components.filter((c) => c.problem)).toEqual([]);
-    expect(loaded.features.map((f) => f.id).sort()).toEqual(standardFeatures.map((f) => f.id).sort());
+    // The features that run under Node alone come with the run components (references-zotero, 0427), beside the rest.
+    expect(loaded.features.map((f) => f.id).sort()).toEqual([...standardFeatures, ...nodeFeatures].map((f) => f.id).sort());
     const run = loaded.run.filter((r): r is RunComponent => typeof r !== 'string');
     expect(run.map((r) => r.name).sort()).toEqual(standardRunComponents.map((r) => r.name).sort());
     expect(loaded.formats.map((t) => t.id).sort()).toEqual(standardTypes.map((t) => t.id).sort());

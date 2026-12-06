@@ -15,19 +15,27 @@ const ACCOUNT = { name: 'ana', libraries: [{ id: 'users/1', name: 'My Library', 
 
 describe('what was kept for reference libraries before 0427, moved once', () => {
   let cache: string;
+  let person: string;
   const was = process.env.KURAA_CACHE;
+  const wasPerson = process.env.KURAA_PERSON;
   const folder = () => dirname(personFile());
   const json = (...at: string[]) => JSON.parse(readFileSync(join(folder(), ...at), 'utf8')) as unknown;
 
+  // A person folder of its own: the run's (vitest.config.ts) is shared by every test file at once, and one that keeps
+  // the Library's links there first would leave nothing to move (moveTo never moves over what is there).
   beforeAll(() => {
     cache = mkdtempSync(join(tmpdir(), 'kuraa-moved-cache-'));
     process.env.KURAA_CACHE = cache;
+    person = mkdtempSync(join(tmpdir(), 'kuraa-moved-person-'));
+    process.env.KURAA_PERSON = join(person, 'person.json');
   });
   afterAll(() => {
     if (was === undefined) delete process.env.KURAA_CACHE;
     else process.env.KURAA_CACHE = was;
+    if (wasPerson === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = wasPerson;
     rmSync(cache, { recursive: true, force: true });
-    for (const f of ['references', 'features', 'features.references-zotero']) rmSync(join(folder(), f), { recursive: true, force: true });
+    rmSync(person, { recursive: true, force: true });
   });
 
   it('moves the key, its account, the choices, the links, the drafts and the copies, then leaves nothing behind', async () => {

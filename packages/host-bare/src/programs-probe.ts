@@ -1,4 +1,4 @@
-// What starting programs does here, as the host and a run component's engine (env-podman) start them (0366): run by
+// What starting programs does here, as the host and an environment (env-podman) start them (0366): run by
 // bare.test.ts under Node (Node's child_process) and under Bare (Node's names filled from bare-subprocess,
 // src/child-process.ts), each saying on one line, as JSON, what it saw, to be the same. KURAA_PROBE_NODE is a Node to
 // start, with a script, as the program (everywhere, and as Windows has no sh).

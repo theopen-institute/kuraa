@@ -2,8 +2,8 @@
 // page of its own with a policy of its own, which connects to the hub (RENDER_PAGE_PATH) with its access code and runs
 // each job it is handed in a worker. Renders are given this as their RendererContext.webAssembly. One page at a time:
 // a page that connects takes over from the one before, whose jobs fail. What the page runs, and the files it loads
-// them from, are the renderers' (their `page`, run.code 1.1, 0426 H7): the host imports none. The page also runs
-// OPAQUE's steps for pairing words (0171) where the host cannot (opaque(): @serenity-kit/opaque is WebAssembly).
+// them from, are the renderers' (their `page`, kuraa.run.renderers 1.0, 0426 H7): the host imports none. The page also
+// runs OPAQUE's steps for pairing words (0171) where the host cannot (opaque(): @serenity-kit/opaque is WebAssembly).
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';

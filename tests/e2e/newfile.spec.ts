@@ -36,7 +36,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await expect(plus).toHaveAttribute('title', /^New document \(/);
   await plus.click();
   const current = page.locator('[role="treeitem"][aria-current="page"]');
-  const title = page.getByTestId('editor').locator('h1.doc-title');
+  const title = page.getByTestId('editor').locator('h1.editor-title');
   await expect(page.getByTestId('editor')).toBeFocused();
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   await expect(untitledRows).toHaveCount(before + 1);
@@ -117,7 +117,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
 test('a new document without a title is called by when it was made, in the page and the sidebar, above the folders and the titled ones (0270, 0273)', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'New document', exact: true }).click();
-  const title = page.getByTestId('editor').locator('h1.doc-title');
+  const title = page.getByTestId('editor').locator('h1.editor-title');
   await expect(page.getByTestId('editor')).toBeFocused();
   // 'Today, 4:23pm' (0273): the placeholder, while the title is empty.
   const spoken = /^Today, \d{1,2}(:\d{2})?(am|pm)$/;
@@ -489,7 +489,7 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   // Counted once the sidebar has its files (it has none before them).
   await expect(page.locator('[role="treeitem"]').first()).toBeVisible();
   const before = await untitledRows.count();
-  const title = page.getByTestId('editor').locator('h1.doc-title');
+  const title = page.getByTestId('editor').locator('h1.editor-title');
   const current = page.locator('[role="treeitem"][aria-current="page"]');
 
   // Nothing open: a blank document, the cursor in its text (0303); no file, nothing in the tree.
@@ -556,7 +556,7 @@ test('a blank document that opens late leaves the cursor where the person has go
   // The blank document opens: its title does not take the cursor from the dialog.
   letThrough();
   await expect(page.getByTestId('status')).toContainText('Connected');
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('');
+  await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('');
   await expect(title).toBeFocused();
   await page.keyboard.type(' again');
   await expect(title).toHaveValue(`Late notes ${stamp} again`);
@@ -577,7 +577,7 @@ test('a new document still shown beside the one worked in is not left: named aft
   await expect(page.getByTestId(`file:${other}`)).toBeVisible();
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   await expect(page.getByTestId('editor')).toBeFocused();
-  await page.getByTestId('editor').locator('h1.doc-title').click();
+  await page.getByTestId('editor').locator('h1.editor-title').click();
   await page.keyboard.type(`Beside notes ${stamp}`);
   const current = page.locator('[role="treeitem"][aria-current="page"]');
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
@@ -587,14 +587,14 @@ test('a new document still shown beside the one worked in is not left: named aft
   // Another file in a pane beside it (⌥-click), and worked in: the new document is still shown, so not left.
   await page.getByTestId(`file:${other}`).click({ modifiers: ['Alt'] });
   await expect(page.getByTestId('pane')).toHaveCount(2);
-  const paneOf = (text: string) => page.getByTestId('pane').filter({ has: page.locator('h1.doc-title', { hasText: text }) });
+  const paneOf = (text: string) => page.getByTestId('pane').filter({ has: page.locator('h1.editor-title', { hasText: text }) });
   await paneOf('Other').getByTestId('editor').getByText('Its text.').click();
   await expect(paneOf('Other')).toHaveAttribute('data-active', 'true');
   await page.waitForTimeout(1500);
   expect(existsSync(join(E2E.dir, untitled))).toBe(true);
   await expect(paneOf(`Beside notes ${stamp}`)).toHaveCount(1);
   // Its own pane given another file: shown nowhere, it is left, and named after its title.
-  await paneOf(`Beside notes ${stamp}`).locator('h1.doc-title').click();
+  await paneOf(`Beside notes ${stamp}`).locator('h1.editor-title').click();
   await expect(paneOf(`Beside notes ${stamp}`)).toHaveAttribute('data-active', 'true');
   await page.getByTestId(`file:${other}`).click();
   await expect(page.getByTestId(`file:beside-notes-${stamp}.md`)).toContainText(`Beside notes ${stamp}`);

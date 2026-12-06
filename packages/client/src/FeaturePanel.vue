@@ -13,7 +13,7 @@ import { sheetSwipe } from './sheetSwipe.js';
 import { narrowQuery, type PanelFrame, type SurfacePanel } from './surfaces.js';
 import { S } from './strings.js';
 import { useDialog, useReturnFocus } from './vue.js';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 
 const props = defineProps<{
   active: ActiveFeature;

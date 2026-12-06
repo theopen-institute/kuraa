@@ -458,10 +458,10 @@ test('a set’s columns under its documents’ titles, changed there: Done check
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click();
   await page.getByTestId(`set-open:${folder}/dark.md`).click();
-  await expect(page.locator('.doc-title')).toHaveText('Dark mode');
+  await expect(page.locator('.editor-title')).toHaveText('Dark mode');
 
   // Under the title: the columns the set puts there, as the document has them; Notes not.
-  await expect(page.locator('.doc-title-block [data-testid="set-page"]')).toBeVisible();
+  await expect(page.locator('.editor-title-block [data-testid="set-page"]')).toBeVisible();
   const done = page.getByTestId('set-page-input-done').locator('input');
   await expect(done).not.toBeChecked();
   await expect(page.getByTestId('set-page-input-priority').locator('select')).toHaveValue('high');
@@ -476,6 +476,6 @@ test('a set’s columns under its documents’ titles, changed there: Done check
 
   // A document in no set: no line under its title.
   await page.getByTestId(`file:plain-${folder}.md`).click();
-  await expect(page.locator('.doc-title')).toHaveText('Plain');
-  await expect(page.locator('.doc-title-block > .under-title')).toBeHidden();
+  await expect(page.locator('.editor-title')).toHaveText('Plain');
+  await expect(page.locator('.editor-title-block > .editor-under-title')).toBeHidden();
 });

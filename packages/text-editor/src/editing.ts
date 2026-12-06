@@ -12,7 +12,6 @@ import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { buildNodeViews, type NodeViewContext } from './nodeviews.js';
 import { headerViews, type TitleRows } from './docHeader.js';
-import { smartPunctuationOn } from './smartPunctuation.js';
 
 /** The questions an editor module asks (a link's address, a table's size), as the window of the editor's part asks them. */
 export type Questions = Pick<EditorUi, 'askText' | 'askConfirm'>;
@@ -31,13 +30,13 @@ const nothing = () => false;
 export function editorContext(
   type: DocumentType,
   ui: Questions,
-  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; services?: { [name: string]: unknown }; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile'] },
+  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; services?: { [name: string]: unknown }; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile']; typing?: EditorContext['typing'] },
 ): EditorContext {
   // What the editor hands an editor module by name (0428 §1: citing, the Library's `library.citing`): none for a past version.
   const services = live?.services ?? {};
   const service = <T,>(name: string) => (services[name] ?? null) as T | null;
   return live
-    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, service, ...(live.language ? { language: live.language } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
+    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, service, ...(live.language ? { language: live.language } : {}), ...(live.typing ? { typing: live.typing } : {}) }
     : { schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui, service };
 }
 

@@ -21,8 +21,9 @@ describe('components named by package', () => {
   it('take every kind a package brings, by its manifest, in the order named', async () => {
     const loaded = await loadComponents([fixture('acme-both'), fixture('acme-cloud')]);
     expect(loaded.features.map((f) => f.id)).toEqual(['acme.both', 'acme.cloud']);
-    expect(loaded.run).toHaveLength(1);
-    expect((loaded.run[0] as { engines: { id: string }[] }).engines.map((e) => e.id)).toEqual(['acme.echo']);
+    // acme.both gives an engine (0427 §6): its feature's, no run component.
+    expect(loaded.run).toHaveLength(0);
+    expect(loaded.features[0]!.contributes?.map((c) => (c.contribution as { id: string }).id)).toEqual(['acme.echo']);
     // Its client half, for the page: the folder its module is in, served under its id and version (0196, step 6).
     expect(loaded.clients.map((c) => [c.id, c.version, c.module, clientUrl(c)])).toEqual([['acme.both', '1.0.0', 'client.mjs', '/components/acme.both/1.0.0/client.mjs']]);
   });
@@ -44,7 +45,7 @@ describe('components named by package', () => {
       expect(both.features.map((f) => f.id)).toEqual(['acme.cloud']);
       expect(both.components.map((c) => [c.id, c.problem !== null])).toEqual([['acme.cloud', false], ['acme.copy', true]]);
       // Against what the host has loaded already: a feature's file type, an engine, a component of the same id.
-      const loaded = loadedIds({ features: [{ id: 'acme.notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
+      const loaded = loadedIds({ features: [{ id: 'acme.notes', types: [{ id: 'acme.note' }] } as never, { id: 'echo', contributes: [{ point: { id: 'kuraa.run.engines', version: 1 }, contribution: { id: 'acme.echo' } }] } as never] });
       const typed = pkg('typed', 'acme.typed', "{ type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }", { formats: ['acme.note'] });
       await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
       await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
@@ -66,9 +67,10 @@ describe('components named by package', () => {
     const listed = await loadComponents([join(ECHO, 'index.mjs')], { tolerant: true });
     expect(listed.run).toEqual([]);
     expect(listed.components[0]!.problem).toMatch(/not a package with a manifest/);
-    // As a package, the run component it gives.
+    // As a package, the feature it gives, contributing its engine (0427 §6).
     const loaded = await loadComponents([ECHO]);
-    expect(loaded.run.map((r) => (r as { name: string }).name)).toEqual(['echo-engine']);
+    expect(loaded.features.map((f) => f.id)).toEqual(['fixture-echo-engine']);
+    expect(loaded.run).toEqual([]);
     // Nothing named by package: the options as they were.
     const o = { features: [], run: { components: [] } };
     expect(await withComponents(o)).toBe(o);
@@ -99,7 +101,7 @@ describe('components named by package', () => {
     expect(loaded.formats.map((t) => t.id)).toEqual(['acme.box']);
     expect(loaded.formatServices).toEqual([['acme.box', service]]);
     await expect(loadComponents([{ type: shown, service: { label: 'No open' } } as never])).rejects.toThrow(/gives a service, which is a shown type's, with a label and open\(\)/);
-    // The run kind it was before (kuraa.run.formats, 0219) is gone: a manifest naming it is told where it went.
+    // What it was before (a run component's kuraa.run.formats, 0219) is gone: a manifest naming it is told where it went.
     expect(manifestProblem({ id: 'acme.box', host: './h.js', brings: { formats: ['acme.box'] }, requires: { 'kuraa.run.formats': '1.0' } }, null)).toMatch(/kuraa\.run\.formats/);
   });
 
@@ -265,14 +267,17 @@ describe('components named by package', () => {
     // Loaded: what its host half gives, all of it as said and no more.
     const base = mkdtempSync(join(tmpdir(), 'kuraa-brings-'));
     const pkg = (brings: Record<string, string[]>) => {
-      writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/said', type: 'module', kuraa: { id: 'acme.said', host: './host.mjs', brings, requires: { ...FEATURE, 'kuraa.run.code': '1.0' } } }));
+      writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/said', type: 'module', kuraa: { id: 'acme.said', host: './host.mjs', brings, requires: { ...FEATURE, 'kuraa.run.devices': '1.0' } } }));
       return base;
     };
-    writeFileSync(join(base, 'host.mjs'), "export default [{ id: 'acme.said', workspace: () => ({}) }, { name: 'acme-run', engines: [{ id: 'acme.run', label: 'Run', handles: [], open() {} }] }];\n");
+    writeFileSync(join(base, 'host.mjs'), "export default [{ id: 'acme.said', workspace: () => ({}) }, { name: 'acme-run', devices: [{ id: 'acme.pad', label: 'Pad' }] }];\n");
     try {
-      expect((await loadComponents([pkg({ features: ['acme.said'], engines: ['acme.run'] })])).features.map((f) => f.id)).toEqual(['acme.said']);
-      await expect(loadComponents([pkg({ features: ['acme.said'] })])).rejects.toThrow(/brings what its manifest does not say \("brings"\): the engine "acme\.run"/);
-      await expect(loadComponents([pkg({ features: ['acme.said'], engines: ['acme.run', 'acme.other'] })])).rejects.toThrow(/its manifest says it brings what its host half does not give: "engines" › "acme\.other"/);
+      expect((await loadComponents([pkg({ features: ['acme.said'], devices: ['acme.pad'] })])).features.map((f) => f.id)).toEqual(['acme.said']);
+      await expect(loadComponents([pkg({ features: ['acme.said'] })])).rejects.toThrow(/brings what its manifest does not say \("brings"\): the device "acme\.pad"/);
+      await expect(loadComponents([pkg({ features: ['acme.said'], devices: ['acme.pad', 'acme.other'] })])).rejects.toThrow(/its manifest says it brings what its host half does not give: "devices" › "acme\.other"/);
+      // Engines, environments, tools and renderers as a run component's (kuraa.run.code): gone (0427 §6), saying where they went.
+      expect(manifestProblem({ id: 'acme.said', host: './h.js', brings: { features: ['acme.said'], engines: ['acme.run'] }, requires: FEATURE }, null)).toMatch(/Kuraa no longer takes \(0427\): a feature contributes each/);
+      expect(manifestProblem({ id: 'acme.said', host: './h.js', brings: { features: ['acme.said'] }, requires: { ...FEATURE, 'kuraa.run.code': '1.0' } }, null)).toMatch(/kuraa\.run\.code/);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
@@ -306,7 +311,7 @@ describe('components named by package', () => {
 
   it('show in Settings what a manifest says, loaded or not (0403)', async () => {
     const [info] = (await loadComponents([fixture('acme-both')])).components;
-    expect(info).toMatchObject({ brings: ['feature', 'run', 'client'], requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'kuraa.run.code': '1.0' }, uses: {}, provides: {}, may: [], runtimes: ['node'] });
+    expect(info).toMatchObject({ brings: ['feature', 'client'], requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'kuraa.run.engines': '1.0' }, uses: {}, provides: {}, may: [], runtimes: ['node'] });
     const [refused] = (await loadComponents([fixture('acme-wrong')], { tolerant: true })).components;
     expect(refused).toMatchObject({ brings: ['feature'], runtimes: ['node'], problem: expect.stringMatching(/not its publisher's/) });
   });

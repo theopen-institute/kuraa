@@ -1,5 +1,7 @@
 # 0276 · The sidebar's views as peers
 
+*Since [0429](0429-yours-beside-the-workspaces.md):* above the Library and Devices the bar says *Into* and the workspace instead; your view is kept for you, not by workspace.
+
 **Status: built.** Above the Library, Devices or any other view of the sidebar, the bar is the one
 above the files: the view's name, a menu of every view, at its left, and the magnifier, Search, at its
 right. There is no ‹ back to the files any more. This settles what

@@ -89,8 +89,10 @@ async function openNotes(app: Launched): Promise<void> {
   await app.waitFor(inPage(`return shown($t('editor')) && ($t('status')?.textContent ?? '').includes('Connected');`), { timeout: 20_000 });
 }
 
+/** Settings, at You: at the foot of the sidebar's header menu (0429). */
 async function openSettings(app: Launched): Promise<void> {
-  await click(app, 'sidebar-settings');
+  await click(app, 'workspace-switcher');
+  await click(app, 'workspace-settings');
 }
 
 /** Type at the end of the paragraph that has `paragraph` in it, as the system would put typed text in. */
@@ -374,7 +376,7 @@ test('flags set what runs; --format turns nothing off (0201); the window shows o
   try {
     // R Markdown stays on, whatever --format says: the file opens as R Markdown; nothing runs.
     await click(app, 'file:analysis.Rmd');
-    await app.waitFor(inPage(`return !!$t('editor') && !$t('editor').classList.contains('lines-doc');`));
+    await app.waitFor(inPage(`return !!$t('editor') && !$t('editor').classList.contains('editor-lines');`));
     await click(app, 'document-menu-button');
     expect(await app.evaluate(inPage(`return $t('r-state') === null;`))).toBe(true);
     await pressEscape(app);

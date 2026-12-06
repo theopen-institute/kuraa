@@ -6,19 +6,30 @@
   "kuraa": {
     "id": "tool-tinytex",
     "label": "TinyTeX",
+    "description": "TeX, for PDFs made with LaTeX: downloaded to this computer when first asked for, and used by renders where code runs.",
+    "scope": "device",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node"],
     "brings": {
-      "tools": ["tinytex"]
+      "features": ["tool-tinytex"]
     },
     "requires": {
-      "kuraa.run.code": "1.0"
+      "kuraa.host": "5.0",
+      "kuraa.run.tools": "1.0"
     }
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@kuraa-writer/run-kit": "workspace:*"
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": "^5.0.0"
+  },
+  "devDependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*"
   }
 }

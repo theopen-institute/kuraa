@@ -15,7 +15,7 @@ const readIn = (p: string) => (existsSync(join(E2E.dir, p)) ? readFileSync(join(
 /** The document the focus is in, among the sections, and whether it is in its title. */
 const focusIn = (page: Page) => page.evaluate(() => {
   const a = document.activeElement as HTMLElement | null;
-  return { path: a?.closest<HTMLElement>('[data-onetext]')?.dataset.path ?? null, title: !!a?.closest('.doc-title') };
+  return { path: a?.closest<HTMLElement>('[data-onetext]')?.dataset.path ?? null, title: !!a?.closest('.editor-title') };
 });
 
 test('a folder as one text: its documents as one text, each written in where it stands; the arrows go on from one into the next', async ({ page }) => {
@@ -38,7 +38,7 @@ test('a folder as one text: its documents as one text, each written in where it 
   expect(sections).toEqual([`${folder}/coast`, `${folder}/coast/c.md`, `${folder}/a.md`, `${folder}/b.md`]);
   const a = page.getByTestId(`one-text:${folder}/a.md`);
   const b = page.getByTestId(`one-text:${folder}/b.md`);
-  await expect(a.locator('h1.doc-title')).toHaveText('Arrival');
+  await expect(a.locator('h1.editor-title')).toHaveText('Arrival');
   await expect(a).toContainText('We came by sea.');
   await expect(b).toContainText('Little ones in the harbour.');
 
@@ -65,7 +65,7 @@ test('a folder as one text: its documents as one text, each written in where it 
   await b.hover();
   await page.getByTestId(`one-text-open:${folder}/b.md`).click();
   await expect(view).toHaveCount(0);
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Boats');
+  await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('Boats');
 });
 
 test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the keyboard, are one text together (0150, 0192)', async ({ page }) => {
@@ -100,7 +100,7 @@ test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the 
   // A plain click: that one alone, opened; none chosen.
   await row(`${folder}/b.md`).click();
   await expect(page.getByTestId('one-text')).toHaveCount(0);
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Boats');
+  await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('Boats');
   await expect.poll(chosenRows).toEqual([]);
 
   // From the keyboard: Shift+↓ takes the range on to the row below.

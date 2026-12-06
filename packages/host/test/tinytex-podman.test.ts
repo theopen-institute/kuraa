@@ -9,10 +9,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { podmanWorks } from '@kuraa-writer/env-podman';
-import { standardRunComponents } from '@kuraa-writer/run-components';
 import { startHost, type RunningHost } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 import type { ToolInfo } from '../src/tools.js';
+import { STANDARD_CODE, withCode } from './code-features.js';
 
 const ON = process.env.KURAA_TEST_TINYTEX === '1' && podmanWorks();
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -90,7 +90,7 @@ describe.skipIf(!ON)('PDF with LaTeX, in Podman', () => {
     writeFileSync(join(dir, 'boxed.Rmd'), BOXED);
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, allowInstalls: true, dataDir: data }, log: (m) => process.env.KURAA_TEST_LOG && console.log(m) });
+    running = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'], allowInstalls: true, dataDir: data }, log: (m) => process.env.KURAA_TEST_LOG && console.log(m) });
   }, 60_000);
 
   afterAll(async () => {

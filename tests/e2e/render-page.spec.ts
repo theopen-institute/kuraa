@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
 import { localOpaque } from '../../packages/host/src/peers/pairing.js';
 import { pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.js';
-import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -32,7 +32,7 @@ test.beforeAll(async () => {
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
     renderPage: true,
-    hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS, run: { components: standardRunComponents } },
+    hosts: { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests], timings: TIMINGS, run: { components: standardDevices } },
   });
   const w = await hub.hub.create('Renders');
   mkdirSync(join(w.path, 'art'));

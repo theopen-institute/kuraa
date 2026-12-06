@@ -40,7 +40,7 @@ import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
-import { loadRunComponents } from './components.js';
+import { loadDevices, runProviders } from './run-providers.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
@@ -183,8 +183,8 @@ export interface HostOptions {
    */
   formatServices?: [type: string, service: FormatService][];
   /**
-   * Running code chunks: the run components (engines and environments), which
-   * engines are on, and where code runs (see runner.ts). Off by default.
+   * Running code chunks: which engines are on, and where code runs (see runner.ts), of those the features contribute
+   * (0427 §6: run-providers.ts). Off by default.
    */
   run?: RunOptions;
   /**
@@ -199,6 +199,11 @@ export interface HostOptions {
    * standard list is @kuraa-writer/features). None by default: the host imports none.
    */
   features?: HostFeature[];
+  /**
+   * Whether one of the device's features is on here (0417 §10: Settings › This device), as the hub's settings say:
+   * what runs code (0427 §6) is read only from those on. Absent, each as its manifest's `onByDefault` says.
+   */
+  deviceFeatureOn?: (id: string) => boolean;
   /**
    * The manifests of the components that bring them (0403: Kuraa's own as @kuraa-writer/features gives them,
    * `standardManifests`; those named or in the Components folder as they are loaded): what each feature requires, uses,
@@ -344,7 +349,7 @@ export class Host {
   private stopOnlineBudget: (() => void) | undefined;
   /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
   backups: Backups | null = null;
-  /** Devices people send documents to (0181), by id: those the run components bring (reMarkable). */
+  /** Devices people send documents to (0181), by id: those the devices' run components bring (reMarkable), until 0427's Devices merge. */
   readonly devices = new Map<string, Device>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
@@ -378,7 +383,7 @@ export class Host {
   runner!: Runner;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
-  /** Shown types' services (0219), made with the run components. */
+  /** Shown types' services (0219), each its format's own (0428 §6). */
   formatServices!: FormatServices;
   /** Blocks' drawings, sent by pages and kept for renders (0196, step 12: drawings.ts). */
   drawings!: Drawings;
@@ -558,6 +563,7 @@ export class Host {
     return {
       engines: run.engines,
       environments: run.environments,
+      renderers: run.renderers,
       formats: [
         ...this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [] })),
         ...this.shown.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: [] })),
@@ -606,8 +612,12 @@ export class Host {
     this.coreServices.set(FORMATS_SERVICE, () => formatsService(this));
     await this.features.refresh();
     const run = this.options.run;
-    const components = await loadRunComponents(run?.components);
-    for (const [id, device] of components.devices) this.devices.set(id, device);
+    // What runs code (0427 §6): what the features on for the device contribute to the core's points for it; and the
+    // devices' run components (the bridge, until 0427's Devices merge).
+    const deviceOn = this.options.deviceFeatureOn ?? ((id: string) => this.features.loaded.get(id)?.onByDefault === true);
+    const providers = runProviders(this.options.features, this.options.manifests, { on: (id) => this.features.loaded.get(id)?.scope !== 'device' || deviceOn(id), log: (m) => this.log(m) });
+    loadDevices(run?.components, providers);
+    for (const [id, device] of providers.devices) this.devices.set(id, device);
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): the standard formats', and those of the formats components bring.
     this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? standardFormatServices));
@@ -664,7 +674,7 @@ export class Host {
     this.runner = new Runner({
       root: this.dir,
       stateDir: join(await this.git.gitDir(), 'kuraa'),
-      components,
+      providers,
       options: run,
       broadcast: (path, message) => this.broadcastPath(path, message),
       broadcastAll: (message) => {
@@ -677,7 +687,7 @@ export class Host {
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
       // What the features loaded here fetch when first needed (0427 §5), on or off, listed with the tools.
-      featureDownloads: () => [...this.features.loaded.values()].flatMap((f) => f.downloads ?? []),
+      featureDownloads: () => [...this.features.loaded.values()].flatMap((f) => (f.downloads ?? []).map((download) => ({ component: f.id, download }))),
       // And what shown types' services fetch (0428 §6: LibreOffice).
       formatDownloads: () => this.formatServices.downloads(),
     });

@@ -41,10 +41,10 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await page.getByTestId('file:trip.md').click();
     const editor = page.getByTestId('editor');
-    await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
+    await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
 
     // Add icon sets one by chance (0419), an emoji; the icon, clicked, opens the picker for one chosen.
-    await editor.locator('h1.doc-title').hover();
+    await editor.locator('h1.editor-title').hover();
     await page.getByTestId('add-icon').click();
     await expect(page.getByTestId('icon-picker')).toHaveCount(0);
     await expect.poll(onDisk(dir)).toMatch(/icon: \S/);
@@ -65,13 +65,13 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
     await expect(page.getByTestId('file:trip.md').locator('svg.doc-icon-named')).toBeVisible();
     // In its tab (shown once there are two: Notes in one of its own), and in Quick Open.
     await page.getByTestId('file:notes.md').click({ modifiers: ['ControlOrMeta'] });
-    await expect(editor.locator('h1.doc-title')).toHaveText('Notes');
+    await expect(editor.locator('h1.editor-title')).toHaveText('Notes');
     await expect(page.getByTestId('tab:trip.md').locator('svg.doc-icon-named')).toBeVisible();
     await page.keyboard.press('ControlOrMeta+p');
     await expect(page.getByTestId('quick-open-item:trip.md').locator('svg.doc-icon-named')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByTestId('tab:trip.md').click();
-    await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
+    await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
 
     // Taken away again: the type's icon is back.
     await page.getByTestId('doc-icon').click();
@@ -90,10 +90,10 @@ test('header art is set by chance, changed to one uploaded through the dialog fo
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await page.getByTestId('file:trip.md').click();
     const editor = page.getByTestId('editor');
-    await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
+    await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
 
     // Add cover sets one by chance (0419): no Unsplash key here, so the workspace's one picture, and no picker.
-    await editor.locator('h1.doc-title').hover();
+    await editor.locator('h1.editor-title').hover();
     await page.getByTestId('offer:cover:art').click();
     await expect.poll(onDisk(dir)).toMatch(/cover: pictures\/sky\.png/);
     await expect(page.getByTestId('cover-picker')).toHaveCount(0);
@@ -127,8 +127,8 @@ test('header art’s Unsplash key is entered in Settings, where the picker sends
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await page.getByTestId('file:trip.md').click();
     const editor = page.getByTestId('editor');
-    await expect(editor.locator('h1.doc-title')).toHaveText('The trip');
-    await editor.locator('h1.doc-title').hover();
+    await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
+    await editor.locator('h1.editor-title').hover();
     await page.getByTestId('offer:cover:art').click();
     await expect(page.getByTestId('cover-image')).toBeVisible();
 

@@ -11,6 +11,7 @@ import createTestnet from 'hyperdht/testnet.js';
 import { startHost, startHub } from '../../packages/host/src/index.js';
 import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { openSettings } from './settings.js';
+import { openYourSettings } from './sidebar.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -53,7 +54,7 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     expect(existsSync(join(root, 'field-notes', '.git'))).toBe(true);
     await page.getByRole('button', { name: 'New document', exact: true }).click();
     await expect(page.getByTestId('editor')).toBeFocused();
-    await page.getByTestId('editor').locator('h1.doc-title').click();
+    await page.getByTestId('editor').locator('h1.editor-title').click();
     await page.keyboard.type('Day one');
     await expect(page.locator('[data-testid^="file:untitled-"]')).toContainText('Day one');
     expect(readdirSync(join(root, 'field-notes')).some((f) => /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}\.md$/.test(f))).toBe(true);
@@ -312,7 +313,7 @@ test('a workspace given a key in Settings › You opens by it; none has one at f
     await page.keyboard.press('Control+Meta+2');
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
 
-    await page.getByTestId('sidebar-settings').click();
+    await openYourSettings(page);
     const fieldwork = page.getByTestId('workspace-key:fieldwork');
     const thesis = page.getByTestId('workspace-key:thesis');
     await expect(fieldwork).toHaveValue('0');

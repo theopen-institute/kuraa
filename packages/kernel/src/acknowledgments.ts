@@ -1,6 +1,6 @@
 // An open-source project a part of Kuraa rests on, as Settings › Acknowledgments shows it (0267): the core's own in
-// the client (acknowledgments.ts), and each component's beside them, said by the component (its run component, its
-// feature or its block renderer: `acknowledges`), so that a project comes and goes with what brings it.
+// the client (acknowledgments.ts), and each component's beside them, said by the component (its feature, its device
+// or its block renderer: `acknowledges`), so that a project comes and goes with what brings it.
 
 /** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */
 export const ACKNOWLEDGMENT_GROUPS = ['editing', 'together', 'documents', 'fonts', 'platform', 'programs'] as const;

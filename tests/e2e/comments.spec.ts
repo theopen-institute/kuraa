@@ -51,11 +51,11 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.getByTestId('annotations-comment').click();
   const box = page.getByTestId('comment-box');
   await expect(box).toBeVisible();
-  await expect(editor.locator('.kuraa-now')).toHaveText('After the flood, I never trusted the council.');
+  await expect(editor.locator('.annotations-now')).toHaveText('After the flood, I never trusted the council.');
   await page.keyboard.type('Which council: the old one or the new?');
   await page.keyboard.press('Enter');
   await expect(box).toHaveCount(0);
-  await expect(editor.locator('.kuraa-commented')).toHaveText('After the flood, I never trusted the council.');
+  await expect(editor.locator('.comments-commented')).toHaveText('After the flood, I never trusted the council.');
   // Its mark: a speech bubble drawn as line art (0129), in the commenter's colour.
   await expect(page.getByTestId('feature-mark').locator('svg path')).toHaveCount(1);
   await expect(page.getByTestId('feature-mark')).toHaveText('');
@@ -116,13 +116,13 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.keyboard.press('Enter');
   await expect(top.getByTestId('document-new')).toHaveCount(0);
   await expect(top.getByTestId('document-thread')).toContainText('A short interview: ask for more.');
-  const [topBox, title, heading] = await Promise.all([top.boundingBox(), editor.locator('h1.doc-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  const [topBox, title, heading] = await Promise.all([top.boundingBox(), editor.locator('h1.editor-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
   expect(topBox!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
   expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(heading!.y);
   // Another, from Comment under the title: shown while the title is pointed at, not in the ⋯ menu.
   const add = top.getByTestId('document-comment-add');
   await expect(add).toBeHidden();
-  await editor.locator('h1.doc-title').hover();
+  await editor.locator('h1.editor-title').hover();
   await expect(add).toBeVisible();
   await add.click();
   await expect(top.getByTestId('document-new-text')).toBeFocused();
@@ -149,7 +149,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   expect((await saved).status()).toBe(200);
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
-  await expect(editor.locator('.kuraa-commented')).toHaveCount(0);
+  await expect(editor.locator('.comments-commented')).toHaveCount(0);
   await expect(top.getByTestId('document-thread')).toHaveCount(0);
   await expect(editor.getByTestId('document-comment-add')).toBeHidden();
   await editor.locator('p', { hasText: 'council' }).selectText();
@@ -272,9 +272,9 @@ test('comments: shown as by whose own file they are in, not by the name they giv
   const panel = page.getByTestId('feature-panel-comments-surface:comments');
   const rows = panel.getByTestId('annotations-comment-row');
   await expect(rows).toHaveCount(2);
-  const yours = rows.filter({ hasText: 'Which council?' }).locator('.kuraa-meta');
+  const yours = rows.filter({ hasText: 'Which council?' }).locator('.annotations-meta');
   await expect(yours).toHaveText(/^Ada · /);
-  await expect(rows.filter({ hasText: 'Nobody at all?' }).locator('.kuraa-meta')).toHaveText(/^Ben · /);
+  await expect(rows.filter({ hasText: 'Nobody at all?' }).locator('.annotations-meta')).toHaveText(/^Ben · /);
   await page.getByTestId('feature-mark').and(page.locator('[title^="Ada"]')).click();
   await expect(page.getByTestId('comment-thread').getByTestId('thread-comment')).toContainText('You ·');
   await expect(page.getByTestId('comment-thread')).not.toContainText('Mallory');
@@ -305,7 +305,7 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
   await page.getByTestId('annotations-comment').click();
   await page.keyboard.type('Which dawn?');
   await page.keyboard.press('Enter');
-  await expect(editor.locator('.kuraa-commented')).toHaveText('The sea came in at dawn.');
+  await expect(editor.locator('.comments-commented')).toHaveText('The sea came in at dawn.');
 
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);

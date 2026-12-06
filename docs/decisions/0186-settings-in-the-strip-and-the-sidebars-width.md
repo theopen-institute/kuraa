@@ -1,5 +1,7 @@
 # 0186 · Settings in the strip, and the sidebar's width
 
+*Since [0429](0429-yours-beside-the-workspaces.md):* Settings is the last item of the sidebar's header menu, no longer at its foot.
+
 **Status: built; ⚙ moved by [0190](0190-the-sidebar-without-its-strip.md)** to the sidebar's foot, at its right (the strip gone); the width as decided here. Settings moves from ＋'s menu to an icon of its own at the foot of the sidebar's
 strip, and the sidebar is made wider or narrower by dragging its edge. It revises
 [0156](0156-the-sidebars-header.md) (Settings at the foot of ＋'s menu, the header having no ⚙ of

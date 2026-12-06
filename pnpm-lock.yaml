@@ -845,6 +845,10 @@ importers:
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+    devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/feature-example:
     dependencies:
@@ -1792,9 +1796,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2243,6 +2244,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@lezer/lr':
+        specifier: ^1.4.12
+        version: 1.4.12
       emoji-picker-element:
         specifier: ^1.30.0
         version: 1.30.0
@@ -2316,6 +2320,10 @@ importers:
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+    devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/voice-cloud:
     dependencies:

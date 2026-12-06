@@ -26,11 +26,17 @@
 .sidebar-bar-views .sidebar-bar-title { flex: 0 1 auto; color: inherit; }
 .sidebar-bar-views .sidebar-caret { flex: none; font-size: var(--fs-10_5); color: var(--muted); }
 .sidebar-bar-gap { flex: 1; }
+/* Above one of your views (0429): Into, the workspace's light and its name, a menu of the workspaces; as quiet as a view's
+   name, the light as small as in the header. */
+.sidebar-into { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
+.sidebar-into-word { flex: none; font-size: var(--fs-12); color: var(--muted); }
+.sidebar-into .sidebar-bar-views { margin-left: calc(-1 * var(--sp-4)); }
+.sidebar-into > .sidebar-bar-title { flex: 0 1 auto; }
 .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
 .sidebar-bar .sidebar-bar-button:hover:not(:disabled), .sidebar-foot .sidebar-foot-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-bar .file-icon { width: 15px; height: 15px; margin: 0; color: inherit; }
-/* Its foot (0190): the sidebar put away at its left, where the core's button brings it back (bottom 6px, left 8px);
-   Settings at its right. */
+/* Its foot (0190): the sidebar put away at its left, where the core's button brings it back (bottom 6px, left 8px).
+   Settings is in the header's menu (0429). */
 .sidebar-foot { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--sp-6) var(--sp-8); }
 .sidebar-foot .sidebar-foot-button { width: 28px; height: 28px; }
 .sidebar-foot .file-icon { width: 16px; height: 16px; margin: 0; color: inherit; }

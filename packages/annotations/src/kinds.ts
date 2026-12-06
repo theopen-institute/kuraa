@@ -5,15 +5,15 @@
 // On the page, a type is given each open document's `Store` and draws in it (KindEditor): in the text, in the
 // margin, under the title. It writes annotations only into the base's room (`store.ctx.state`), which the base writes
 // to each person's own file beside the document. Its commands, panels, settings and routes are its own component's.
-// On the host, it says which annotations it takes on a file shown as it is (0202), which only the base may write.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+// On the host (./host-kinds), it says which annotations it takes on a file shown as it is (0202), which only the base
+// may write. Each module is one half's, so that each half's files import only what its side shares (0426).
+import { extensionPoint, type Json } from '@kuraa-writer/feature-kit';
 import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import type { EditorDocument, MarginItem, ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
-import type { WorkspaceContext, Json } from '@kuraa-writer/feature-kit/host';
-import { EXTENSION, SUFFIX, readPage, type About, type Item } from './format.js';
+import type { About, Item } from './format.js';
 
 /** An annotation as shown: whose, where it is in the document now (if it is about a passage that is found). */
 /** An annotation in a room: the annotation, and while its passage is found, anchors at its ends. */
@@ -130,34 +130,5 @@ export interface ClientKind {
   shown?(ctx: AnnotatedFile): ShownParts | (() => void) | void;
 }
 
-/** A type of annotation, on the host. */
-export interface HostKind {
-  /**
-   * An annotation put on a file shown as it is (0202: a PDF): undefined where it is not of this type; null where it
-   * takes it; else why not, in words.
-   */
-  takes?(item: Item): string | null | undefined;
-}
-
 /** The base's point, on the page. */
 export const KINDS = extensionPoint<ClientKind>('annotations.kinds', 1);
-/** The base's point, on the host. */
-export const HOST_KINDS = extensionPoint<HostKind>('annotations.kinds', 1);
-
-/** The document a file of the base's is beside (one person's annotations), or null: for a type reading them on the host. */
-export function annotationsDocOf(ctx: Pick<WorkspaceContext, 'belongsTo'>, path: string): string | null {
-  const dir = path.slice(0, path.lastIndexOf('/'));
-  return dir.endsWith(SUFFIX) && path.endsWith(EXTENSION) ? ctx.belongsTo(path) : null;
-}
-
-/** Everyone's annotations on the documents asked for, this device holds: each person's file's items, by document. */
-export async function annotationsOf(ctx: Pick<WorkspaceContext, 'belongsTo' | 'list' | 'read'>, paths: Iterable<string>): Promise<Map<string, Item[][]>> {
-  const wanted = new Set(paths);
-  const out = new Map<string, Item[][]>();
-  for (const p of await ctx.list()) {
-    const doc = annotationsDocOf(ctx, p);
-    if (!doc || !wanted.has(doc)) continue;
-    out.set(doc, [...(out.get(doc) ?? []), readPage(await ctx.read(p))]);
-  }
-  return out;
-}

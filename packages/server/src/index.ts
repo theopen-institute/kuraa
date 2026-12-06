@@ -25,7 +25,7 @@ import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { nodeFeatures, nodeManifests, standardRunComponents } from '@kuraa-writer/run-components';
+import { nodeFeatures, nodeManifests, standardDevices } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
@@ -234,7 +234,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       languages: standardLanguages,
       run: {
         engines: o.runCode?.engines ?? [],
-        components: standardRunComponents,
+        components: standardDevices,
         renderFor: o.renderFor ?? 'nobody',
         // Code run for the members' devices where its operator turned it on (0368): sandboxed only (a server never takes
         // --allow-unsandboxed), for the members (a server has no person, so "its own" devices are none).

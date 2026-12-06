@@ -6,9 +6,16 @@
 //
 // Yours are in the room, changed live; everyone else's are in the room while a device of theirs is, else read from
 // their files and found again by quote. Drawn with the DOM alone: a feature does not depend on the client's framework.
+//
+// Sealed (0426): it imports only what the page shares (the kit, the editor's contract, ProseMirror) and its own files;
+// its look is its own (`styles`, from styles.css, every class starting "annotations-"), the kit's that the types draw
+// with among it. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
+// reads an open document's header by its type's meaning (`header.block`), and works in ProseMirror's view it is given
+// (`editor.plugins`), as its passages' anchors and decorations are the view's.
 import { contribute, definePage } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
-import { STYLES, editor, shown } from './client/base.js';
+import { editor, shown } from './client/base.js';
+import STYLES from './styles.css?inline';
 
 export const annotationsPage = definePage('annotations', (ctx) => ({
   contributes: [

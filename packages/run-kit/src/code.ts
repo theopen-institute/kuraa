@@ -1,6 +1,7 @@
-// Running code (run.code, 0326): engines, environments, tools and renderers, which meet through processes, policies
-// and packages; runs (RunRecord) and the core's `runs` service.
-// Its version is `RUN_KINDS.code`: what is added here is marked `@since run.code 1.n`.
+// Running code (0427 §6): engines, environments, tools and renderers, which meet through processes, policies and
+// packages; runs (RunRecord) and the core's `runs` service. Each is a point of its own (`kuraa.run.engines`, …, in
+// POINTS), contributed to by features: what is added to one is marked `@since run.<its name> 1.n`, and what they share
+// raises all four.
 import type { Readable, Writable } from 'node:stream';
 import { commentMarks, drawingText, type PackageResult, type SentComment } from '@kuraa-writer/kernel';
 import type { Download } from '@kuraa-writer/feature-kit';
@@ -93,7 +94,7 @@ const MADE_SPACE = /^[0-9a-f]{32}$/;
 /** The most files with changes not yet committed that a record names (MadeFrom.uncommitted). */
 export const MADE_FROM_NAMED = 50;
 
-/** What an output was made from (0081), read back from a file or another device: its shape checked, or null. @since 3.1 */
+/** What an output was made from (0081), read back from a file or another device: its shape checked, or null. */
 export function checkMadeFrom(v: unknown): MadeFrom | null {
   if (!v || typeof v !== 'object') return null;
   const m = v as Record<string, unknown>;
@@ -376,7 +377,7 @@ export interface Engine {
  */
 export type RenderFormat = string;
 
-/** A format as people see it and as its output is named and sent (0196, step 9). @since 1.2 */
+/** A format as people see it and as its output is named and sent (0196, step 9). */
 export interface RenderFormatInfo {
   id: RenderFormat;
   /** What people call it: 'Word', 'Slides'. */
@@ -387,7 +388,7 @@ export interface RenderFormatInfo {
   mediaType: string;
 }
 
-/** Kuraa's own formats: their names and their outputs'. @since 1.2 */
+/** Kuraa's own formats: their names and their outputs'. */
 export const STANDARD_FORMATS: readonly RenderFormatInfo[] = [
   { id: 'html', label: 'HTML', extension: '.html', mediaType: 'text/html; charset=utf-8' },
   { id: 'docx', label: 'Word', extension: '.docx', mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
@@ -489,7 +490,7 @@ export interface RenderRequest {
   /**
    * Blocks drawn by block renderers (0196, step 12): each fenced block of the language whose text is the one given
    * (renderDrawingText: its lines' ends `\n`, nothing blank at its end) shown as the drawing in place of the block,
-   * an image. A renderer that cannot leaves the blocks as text. @since 1.3
+   * an image. A renderer that cannot leaves the blocks as text.
    */
   drawings?: RenderDrawing[];
   /**
@@ -505,7 +506,7 @@ export interface RenderRequest {
    * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it as
    * comments of their own on the same words; one on the whole document, or whose words are not found, at the start of
    * the text, saying so; a highlight with nothing written left out. What a comment says is text: nothing in it is
-   * markup of the document's format. Given only for a format the renderer names in `takesComments`. @since 1.7
+   * markup of the document's format. Given only for a format the renderer names in `takesComments`.
    */
   comments?: SentComment[];
 }
@@ -529,7 +530,7 @@ export interface RenderResult {
   needs?: { tool: string };
   /**
    * Where it was given `comments`: how many it put on their words, and how many at the start (on the whole document,
-   * or their words not found). The host says so after its message. @since 1.7
+   * or their words not found). The host says so after its message.
    */
   comments?: { placed: number; atStart: number };
 }
@@ -552,12 +553,12 @@ export interface Renderer {
    * What it reads besides files of its `extensions` (0428 §4): `'pandoc'`, a document of any type that gives
    * `toPandoc`, rendered through it (the host gives the renderer the document as Pandoc's Markdown). Not a type whose
    * documents run code (a block its `semantics.code` says runs), which renders where code runs. Devices still offer
-   * renders to each other by `extensions`. @since run.code 1.1
+   * renders to each other by `extensions`.
    */
   reads?: 'pandoc'[];
   /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
-  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
+  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). */
   describes?: RenderFormatInfo[];
   /** Why it cannot render to a format here (a program it needs is not on this computer), or null. */
   unavailable(format: RenderFormat): Promise<string | null>;
@@ -566,7 +567,7 @@ export interface Renderer {
   /**
    * The formats it puts a document's comments into, as their own (`RenderRequest.comments`): ['docx']. To a renderer
    * without, the host gives none, and they are left out of what it makes: putting them in is the renderer's (0311:
-   * render-pandoc's and engine-r's each do it for Word). @since 1.7
+   * render-pandoc's and engine-r's each do it for Word).
    */
   takesComments?: RenderFormat[];
   render(ctx: RendererContext, req: RenderRequest): Promise<RenderResult>;
@@ -587,20 +588,14 @@ export interface Renderer {
    * while one it needs is not here; the host lists them with the tools, and
    * downloads one when asked (whether or not code runs here: they run none).
    */
-  downloads?: RendererDownload[];
+  downloads?: Download[];
   /**
    * What a host's render page runs for it (0300, 0426 H7), where the host runs no WebAssembly itself (an iPhone's): the
    * programs it has for the page here, and the files the hub serves the page for them. The host imports no renderer:
-   * it asks each renderer's `page`, in the order they were loaded. @since run.code 1.1
+   * it asks each renderer's `page`, in the order they were loaded.
    */
   page?: RendererPage;
 }
-
-/**
- * Something a renderer that needs no environment fetches when it is first needed (0135), kept once per computer:
- * feature-kit's `Download` since a feature's host part declares them too (0427 §5).
- */
-export type RendererDownload = Download;
 
 /** A file to convert into Markdown (0116). */
 export interface ConvertRequest {
@@ -609,12 +604,11 @@ export interface ConvertRequest {
   /**
    * Whether to keep the comments it holds (a Word document's, 0199): each marked in the Markdown where it is
    * (`commentMarks`) and given in `ConvertResult.comments`. Without it, comments are left out.
-   * @since 1.1
    */
   comments?: boolean;
 }
 
-/** A comment a converted file held (0199): its text (Markdown), who wrote it and when, where the file says. @since 1.1 */
+/** A comment a converted file held (0199): its text (Markdown), who wrote it and when, where the file says. */
 export interface ConvertedComment {
   /** As the Markdown's marks name it. */
   id: string;
@@ -626,7 +620,7 @@ export interface ConvertedComment {
 
 /**
  * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
- * them, both together where it is on no words. The kernel's, the same as feature-kit's. @since 1.1
+ * them, both together where it is on no words. The kernel's, the same as feature-kit's.
  */
 export { commentMarks };
 
@@ -636,7 +630,7 @@ export interface ConvertResult {
   markdown?: string;
   /** Media it held: each one's path as the Markdown names it, and where it is, relative to scratch. */
   media?: { name: string; file: string }[];
-  /** The comments it held, where they were asked for (`ConvertRequest.comments`), marked in `markdown`. @since 1.1 */
+  /** The comments it held, where they were asked for (`ConvertRequest.comments`), marked in `markdown`. */
   comments?: ConvertedComment[];
   /** In plain words: what was made, or why not. */
   message: string;
@@ -666,17 +660,17 @@ export interface RendererContext {
   status(message: string): void;
   /**
    * Where the host runs no WebAssembly itself (an iPhone's, whose JavaScript has no JIT): somewhere that does, running
-   * the programs it carries on files handed to it (0300). Absent, a renderer runs its WebAssembly itself. @since 2.3
+   * the programs it carries on files handed to it (0300). Absent, a renderer runs its WebAssembly itself.
    */
   webAssembly?: WebAssemblyJobs;
 }
 
-/** A program's files, by path ('work/a.md', 'out/document.typ'), as bytes (0300). @since 2.3 */
+/** A program's files, by path ('work/a.md', 'out/document.typ'), as bytes (0300). */
 export type JobFiles = Record<string, Uint8Array>;
 
 /**
  * One run of a program (0300), given these files and nothing else: its folders are those their paths begin with
- * (work/, out/), seen by it as /work and /out. @since 2.3
+ * (work/, out/), seen by it as /work and /out.
  */
 export interface ProgramJob {
   /**
@@ -690,7 +684,7 @@ export interface ProgramJob {
   files: JobFiles;
 }
 
-/** What a job came to (0300). @since 2.3 */
+/** What a job came to (0300). */
 export interface ProgramRun {
   /** Its exit status: 0, done. */
   code: number;
@@ -702,7 +696,7 @@ export interface ProgramRun {
   error?: string;
 }
 
-/** Somewhere WebAssembly runs, for a host that runs none (0300): a sealed page of the app's, its programs carried. @since 2.3 */
+/** Somewhere WebAssembly runs, for a host that runs none (0300): a sealed page of the app's, its programs carried. */
 export interface WebAssemblyJobs {
   /** The programs it has: 'pandoc', 'typst'. */
   programs: string[];
@@ -712,7 +706,7 @@ export interface WebAssemblyJobs {
 
 /**
  * A file the hub serves a render page (0300, 0426 H7), under its render tools: one of this computer's to send as it is
- * (`file`, a path), or the bytes made for it (`text`), and its media type. @since run.code 1.1
+ * (`file`, a path), or the bytes made for it (`text`), and its media type.
  */
 export interface RenderPageFile {
   file?: string;
@@ -723,7 +717,7 @@ export interface RenderPageFile {
 /**
  * What a renderer gives a host's render page (0426 H7): the programs the page runs for it (`ProgramJob.program`), and
  * the files the page loads them from. Names are one namespace for the hub's render tools: the first renderer to give
- * a name serves it. @since run.code 1.1
+ * a name serves it.
  */
 export interface RendererPage {
   /** The programs it has for the page here ('pandoc', 'typst'): what the page will say it has, once it has connected. */
@@ -738,9 +732,9 @@ export interface DocumentRenderer {
   extensions: string[];
   /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
-  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
+  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). */
   describes?: RenderFormatInfo[];
-  /** The formats it puts a document's comments into, as their own (`RenderRequest.comments`), as a Renderer's. @since 1.7 */
+  /** The formats it puts a document's comments into, as their own (`RenderRequest.comments`), as a Renderer's. */
   takesComments?: RenderFormat[];
   render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
@@ -857,11 +851,11 @@ export interface ToolParts {
  * The core's `runs` service (0319): this device's runs of code, for the component that shares them with the
  * workspace's other devices (the code component, on its shelf of the device's data), given to a feature that `uses`
  * it (`ctx.service<RunsService>(RUNS_SERVICE)`). The core runs the code and keeps each chunk's latest run; what goes
- * to the other devices, and how, is the component's. @since 3.1
+ * to the other devices, and how, is the component's.
  */
 export const RUNS_SERVICE = 'runs';
 
-/** The core's `runs` service (RUNS_SERVICE). @since 3.1 */
+/** The core's `runs` service (RUNS_SERVICE). */
 export interface RunsService {
   /**
    * The latest run of each chunk this device keeps, by document: those of documents every device of the workspace
@@ -885,7 +879,7 @@ export interface RunsService {
   share(shared: SharedRuns): () => void;
 }
 
-/** Other devices' runs, as the component sharing them has them (RunsService.share). @since 3.1 */
+/** Other devices' runs, as the component sharing them has them (RunsService.share). */
 export interface SharedRuns {
   /** Their finished runs of a document, each saying the device it ran on (`device`), less those cleared. */
   runs(path: string): Promise<RunRecord[]>;

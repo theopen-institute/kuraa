@@ -12,7 +12,7 @@ import type { OpenDocumentHeader, WorkspaceFiles } from '@kuraa-writer/format-ki
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/format-kit';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import type { Contributed, PageContext, WindowTransient } from '@kuraa-writer/feature-kit/client';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import IconPicker from './IconPicker.vue';
 import { randomIcon } from './randomIcon.js';
 import { S } from './strings.js';
@@ -69,7 +69,7 @@ function pick() {
     const app = createApp(IconPicker, { has: !!icon.value, onChosen: (value: string | null) => choose(value), onClose: () => transient.close() });
     app.mount(element);
     return () => app.unmount();
-  }, { label: S.overTitle.pickerTitle, testid: 'icon-picker', className: 'modal icon-picker', away: true });
+  }, { label: S.overTitle.pickerTitle, testid: 'icon-picker', className: 'modal editor-icon-picker', away: true });
   picker = t;
   void t.closed.then(() => {
     if (picker === t) picker = null;
@@ -124,15 +124,15 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
 </script>
 
 <template>
-  <div class="over-title-band" data-testid="over-title-band">
-    <FeatureMount v-for="p in parts" :key="`${path}|${p.key}`" class="over-title-part" :testid="`over-title:${p.key}`" :mount="p.mount" />
+  <div class="editor-over-title-band" data-testid="over-title-band">
+    <FeatureMount v-for="p in parts" :key="`${path}|${p.key}`" class="editor-over-title-part" :testid="`over-title:${p.key}`" :mount="p.mount" />
   </div>
   <Teleport :to="row">
-    <div v-if="icon" class="over-title-icon">
+    <div v-if="icon" class="editor-over-title-icon">
       <button v-if="!readOnly" type="button" :title="S.overTitle.changeIcon" :aria-label="S.overTitle.changeIcon" data-testid="doc-icon" @click="pick"><DocIcon :icon="icon" /></button>
       <span v-else data-testid="doc-icon"><DocIcon :icon="icon" /></span>
     </div>
-    <div v-if="!readOnly" class="over-title-actions">
+    <div v-if="!readOnly" class="editor-over-title-actions">
       <button v-if="!icon" type="button" data-testid="add-icon" @click="choose(randomIcon())">{{ S.overTitle.addIcon }}</button>
       <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" @click="o.run($event.currentTarget as HTMLElement)">{{ o.label }}</button>
     </div>

@@ -64,7 +64,7 @@ test('a templates folder: new documents from its templates, a document saved as 
   await expect.poll(() => readIn(`${book}/.kuraa-templates.yml`)).toContain(`new: ${kit}/scene.md`);
   await page.getByTestId(`folder:${book}`).click();
   await page.getByRole('button', { name: 'New document', exact: true }).click();
-  const title = page.getByTestId('editor').locator('h1.doc-title');
+  const title = page.getByTestId('editor').locator('h1.editor-title');
   await expect(page.getByTestId('editor')).toBeFocused();
   await expect(page.getByTestId('editor')).toContainText('Who');
   await title.click();

@@ -12,9 +12,10 @@ import { join } from 'node:path';
 import { importFeature } from '@kuraa-writer/import';
 import { annotationsFeature } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
-import pandocComponent, { pandocRenderer, pandocWasm } from '@kuraa-writer/render-pandoc';
+import { pandocRenderer, pandocWasm } from '@kuraa-writer/render-pandoc';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
+import { PANDOC, withCode } from './code-features.js';
 
 const ADA = { name: 'Ada Lima', email: 'ada@example.org', color: '#d33' };
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -51,7 +52,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
     writeFileSync(join(dir, 'books', 'keep.md'), '# Keep\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, manifests: standardManifests, features: [importFeature, annotationsFeature, commentsFeature], run: { engines: [], components: [pandocComponent] } });
+    running = await startHost({ dir, ...withCode([PANDOC], { manifests: standardManifests, features: [importFeature, annotationsFeature, commentsFeature] }), run: { engines: [] } });
   });
   afterEach(async () => {
     await running.close().catch(() => undefined);

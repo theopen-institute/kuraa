@@ -1,9 +1,9 @@
 // What other panels do to the live document: put a past version in its place
 // (as an edit, so everyone sees it and it can be undone), and find a search
-// match in it. Free of Vue; the editor calls them on its ProseMirror view. (The core keeps its own copy of how a match
-// is found in a text, for a file shown as it is, and what a restored version keeps of the header: 0423 step 4.)
+// match in it. Free of Vue; the editor calls them on its ProseMirror view. How a match is found in a text is the page's
+// one copy, feature-kit's (`matchInText`, `occurrences`, 0423 step 5), which the core reads too.
 import type { DocumentType } from '@kuraa-writer/format-kit';
-import type { MatchTarget } from '@kuraa-writer/feature-kit/client';
+import { matchInText, occurrences, type MatchTarget } from '@kuraa-writer/feature-kit/client';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection, type Transaction, type EditorState } from 'prosemirror-state';
 
@@ -27,34 +27,6 @@ export function replaceWithText(state: EditorState, type: DocumentType, text: st
 }
 
 export type { MatchTarget };
-
-/**
- * Text with case set aside, each character where it was: a character whose lower case is longer
- * (İ, a Turkish capital, becomes i and a combining dot) is kept as it is, so a place found in the
- * folded text is the same place in the text itself. With toLowerCase alone, every match after
- * such a character was a character late (0136).
- */
-export function foldCase(text: string): string {
-  const lower = text.toLowerCase();
-  if (lower.length === text.length) return lower;
-  let out = '';
-  for (const c of text) {
-    const l = c.toLowerCase();
-    out += l.length === c.length ? l : c;
-  }
-  return out;
-}
-
-/** Where `query` occurs in `text`, from `from`. */
-function occurrences(text: string, query: string, caseSensitive: boolean): number[] {
-  // Case set aside with every character where it was (foldCase, 0136).
-  const hay = caseSensitive ? text : foldCase(text);
-  const needle = caseSensitive ? query : foldCase(query);
-  const out: number[] = [];
-  if (!needle) return out;
-  for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) out.push(i);
-  return out;
-}
 
 /** The text of a node's textblocks, joined by newlines, with each character's document position (-1 between blocks). */
 function textWithPositions(node: PMNode, offset: number): { text: string; pos: number[] } {
@@ -84,25 +56,6 @@ function nthIn(node: PMNode, offset: number, query: string, caseSensitive: boole
   if (!found.length) return null;
   const i = found[Math.min(nth, found.length - 1)]!;
   return { from: pos[i]!, to: pos[i + query.length - 1]! + 1 };
-}
-
-/**
- * Where a search match is in a text (found in it, by line): on its line, or the nearest line that has the phrase,
- * the occurrence nearest where it was. Null where no line has it.
- */
-export function matchInText(text: string, target: MatchTarget): { line: number; column: number; inLine: number[]; offset: number } | null {
-  const lines = text.split('\n');
-  const has = (l: number) => l >= 0 && l < lines.length && occurrences(lines[l]!, target.query, target.caseSensitive).length > 0;
-  let line = -1;
-  for (let d = 0; d < lines.length && line < 0; d++) {
-    if (has(target.line - 1 - d)) line = target.line - 1 - d;
-    else if (has(target.line - 1 + d)) line = target.line - 1 + d;
-  }
-  if (line < 0) return null;
-  const inLine = occurrences(lines[line]!, target.query, target.caseSensitive);
-  const column = inLine.reduce((best, c) => (Math.abs(c - target.at) < Math.abs(best - target.at) ? c : best), inLine[0]!);
-  const lineStart = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0);
-  return { line, column, inLine, offset: lineStart + column };
 }
 
 /**

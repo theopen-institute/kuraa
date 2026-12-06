@@ -46,7 +46,7 @@ test('the header is edited in Document settings; the page shows only its title',
     const editor = page.getByTestId('editor');
     await expect(editor).toContainText('Introduction');
     // The title is the page's top heading; the rest of the header is not in the page.
-    await expect(editor.locator('h1.doc-title')).toHaveText('Old title');
+    await expect(editor.locator('h1.editor-title')).toHaveText('Old title');
     await expect(editor).not.toContainText('Ada Lovelace');
 
     // Typing at the very start of the text goes into the text, not the header.
@@ -83,14 +83,14 @@ test('the header is edited in Document settings; the page shows only its title',
     await expect.poll(onDisk(dir, 'paper.md')).toBe(
       '---\n# Set by the journal\ntitle: "A better title: with a colon"\nauthor:\n  - Ada Lovelace\n  - Grace Hopper\nbibliography:\n  - refs.bib\nlink-citations: true\n---\n\n# An Introduction\n\nThe text.\n',
     );
-    await expect(editor.locator('h1.doc-title')).toHaveText('A better title: with a colon');
+    await expect(editor.locator('h1.editor-title')).toHaveText('A better title: with a colon');
     // The sidebar shows the document by its new title.
     await expect(page.getByTestId('file:paper.md')).toContainText('A better title: with a colon');
 
     // The Source view shows it as text.
     await page.getByTestId('document-menu-button').click();
     await page.getByTestId('toggle-source').click();
-    await expect(page.locator('.source-view')).toContainText('title: "A better title: with a colon"');
+    await expect(page.locator('.editor-source')).toContainText('title: "A better title: with a colon"');
   } finally {
     await host.close();
   }
@@ -102,7 +102,7 @@ test('what is changed in the header is kept when the document is opened again un
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await page.getByTestId('file:paper.md').click();
     const editor = page.getByTestId('editor');
-    await expect(editor.locator('h1.doc-title')).toHaveText('Old title');
+    await expect(editor.locator('h1.editor-title')).toHaveText('Old title');
     await openHeader(page, 'paper.md');
     const dialog = page.getByTestId('header');
     await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Kept title');
@@ -178,7 +178,7 @@ test('the title is typed in the page: only the header’s title changes', async 
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await page.getByTestId('file:paper.md').click();
     const editor = page.getByTestId('editor');
-    const title = editor.locator('h1.doc-title');
+    const title = editor.locator('h1.editor-title');
     await expect(title).toHaveText('Old title');
 
     // ↑ at the start of the text goes up into the title; what is typed there is the header's title.
@@ -205,14 +205,14 @@ test('the title is typed in the page: only the header’s title changes', async 
 
     // A document with no header: an empty title to type in, which makes the header.
     await page.getByTestId('file:plain.md').click();
-    const empty = editor.locator('h1.doc-title');
+    const empty = editor.locator('h1.editor-title');
     await expect(empty).toHaveText('');
     await expect(empty).toHaveAttribute('data-placeholder', 'Title');
     await empty.click();
     await page.keyboard.type('Plain words');
     await expect.poll(onDisk(dir, 'plain.md')).toBe('---\ntitle: Plain words\n---\n\n# Plain\n\nNo header.\n');
-    await expect(editor.locator('h1.doc-title')).toBeFocused();
-    await expect(editor.locator('h1.doc-title')).toHaveText('Plain words');
+    await expect(editor.locator('h1.editor-title')).toBeFocused();
+    await expect(editor.locator('h1.editor-title')).toHaveText('Plain words');
   } finally {
     await host.close();
   }
@@ -224,11 +224,11 @@ test('the title is copied as plain text: pasted into the text, it is a paragraph
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await page.getByTestId('file:paper.md').click();
     const editor = page.getByTestId('editor');
-    await expect(editor.locator('h1.doc-title')).toHaveText('Old title');
+    await expect(editor.locator('h1.editor-title')).toHaveText('Old title');
 
     // Its whole text selected and copied: only text/plain on the clipboard, no <h1>.
     const copied = await page.evaluate(() => {
-      const h1 = document.querySelector<HTMLElement>('[data-testid=editor] h1.doc-title')!;
+      const h1 = document.querySelector<HTMLElement>('[data-testid=editor] h1.editor-title')!;
       h1.focus();
       const range = document.createRange();
       range.selectNodeContents(h1);

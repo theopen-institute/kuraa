@@ -15,7 +15,7 @@ const NOT_IN_REFERENCE = new Set(['@kuraa-writer/feature-ui']);
 
 /**
  * The reference's entry points: each kit's modules' source files, but those its main entry exports whole (`export *
- * from './x.js'`: the run kinds), which the reference shows there.
+ * from './x.js'`: run-kit's code and devices), which the reference shows there.
  */
 export function referenceEntries() {
   const out = [];

@@ -136,6 +136,16 @@ functions over data, so a test runs them as they are, with no fake:
 
 A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/editor-kit`.
 
+A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes
+(`kuraa.format` 3.4, [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)): its
+`semantics` (which nodes are headings, links, links to documents, images, footnotes, code and its runs, line breaks,
+and how to make a heading, a paragraph or a link to a document in its schema), one `header` (its fields in the text,
+its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
+are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
+its merge changes and its schema does not. Kuraa's own components start reading these in place of Pandoc's node names
+with 0428's next step; give them now, beside `outline`, `links`, `title`, `markdown` and the editor's hints, which go
+in `kuraa.format` 4.0.
+
 ## The page part's context
 
 `ctx` is the same for every page part:

@@ -144,6 +144,7 @@ function ruleFor(rules: FileRule[], path: string, head: string): FileRule | unde
 }
 
 export function createTextType(opts: TextTypeOptions): DocumentType {
+  const languageOf = (path: string, head: string) => ruleFor(opts.files, path, head)?.language;
   return {
     id: opts.id,
     version: opts.version ?? 1,
@@ -156,12 +157,9 @@ export function createTextType(opts: TextTypeOptions): DocumentType {
     schema: textSchema,
     parse: (text) => parseText(text),
     serialize: (doc) => serializeText(doc),
-    editor: {
-      layout: {
-        kind: 'lines', line: 'line', eolAttr: 'eol',
-        languageOf: (path, head) => ruleFor(opts.files, path, head)?.language,
-      },
-    },
+    // Its documents are lines (format 3.4, 0428 §1), as the editor's layout below says until 4.0.
+    lines: { line: 'line', eolAttr: 'eol', languageOf },
+    editor: { layout: { kind: 'lines', line: 'line', eolAttr: 'eol', languageOf } },
   };
 }
 

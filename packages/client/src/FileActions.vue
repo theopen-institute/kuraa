@@ -316,6 +316,13 @@ watch(() => [props.selected, props.files, props.shown] as const, ([selected, fil
   }
 });
 
+/**
+ * The names new documents are being given, until the file list has them: two left about the same time with one title
+ * (one waiting for the list, the other left just then) would otherwise both be given the first name free in a list
+ * that has neither yet, and the second refused as taken, left untitled.
+ */
+const naming = new Set<string>();
+
 async function nameAfterTitle(made: { path: string; title: string | null; api: HostApi }) {
   const { path, title } = made;
   // Left for another workspace: it keeps its name for now (this list is the other workspace's), until it is left there.
@@ -323,9 +330,11 @@ async function nameAfterTitle(made: { path: string; title: string | null; api: H
   const folder = path.slice(0, path.lastIndexOf('/') + 1);
   const name = path.slice(folder.length);
   const extension = name.slice(name.lastIndexOf('.'));
-  const to = pathForTitle(title, extension, folder, paths.value, path);
+  for (const p of naming) if (paths.value.includes(p)) naming.delete(p);
+  const to = pathForTitle(title, extension, folder, [...paths.value, ...naming], path);
   if (to === path || !paths.value.includes(path)) return;
-  await act(() => props.api.renameFile(path, to), props.selected);
+  naming.add(to);
+  if (!(await act(() => props.api.renameFile(path, to), props.selected))) naming.delete(to);
 }
 
 // New file…, from a menu: the kind chosen, and a document's title or a file's name (NewFileDialog).

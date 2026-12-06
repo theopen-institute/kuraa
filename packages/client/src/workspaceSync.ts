@@ -103,8 +103,9 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     // One of the layout's checked: the place it shows (0429), so the open workspace is not checked too.
     const hubs = hubItems({ unchecked: layoutMenuItems.some((m) => m.checked), chosen: layoutChosen });
     const more = layoutMenuItems.map((m, i): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}), divided: i === 0 && hubs.length > 0 }));
-    // At its foot, apart, Settings (0429: in place of the sidebar's ⚙), opened at You (0304), whatever is open.
-    const settings: MenuItem = { label: S.workspaceSwitcher.allSettings, run: () => ctx.openSettings({ section: 'you' }), testid: 'workspace-settings', divided: hubs.length + more.length > 0 };
+    // At its foot, Settings (0429: in place of the sidebar's ⚙), opened at You (0304), whatever is open: with the
+    // layout's items, apart from the workspaces only where there are none.
+    const settings: MenuItem = { label: S.workspaceSwitcher.allSettings, run: () => ctx.openSettings({ section: 'you' }), testid: 'workspace-settings', divided: !more.length && hubs.length > 0 };
     return [...hubs, ...more, settings];
   };
   /** The workspaces' items; `unchecked`, `chosen`: as the layout that opened the menu asked (0429), else none. */

@@ -472,6 +472,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button { border: 0; border-radius: var(--r-5); text-align: left; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); }
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
+.context-menu button.emphasis { font-style: italic; }
 .context-menu .context-divider { height: 1px; margin: 4px 6px; background: var(--border); }
 /* An item's button spans the menu's width, so the whole row takes the pointer, not only its words. */
 .context-menu .context-item { display: grid; }

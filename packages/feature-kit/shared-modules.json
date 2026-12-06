@@ -79,6 +79,14 @@
       "page": true
     },
     {
+      "name": "@kuraa/editor/contract",
+      "page": true
+    },
+    {
+      "name": "@kuraa/sidebar/contract",
+      "page": true
+    },
+    {
       "name": "@kuraa/feature-ui",
       "page": true
     },

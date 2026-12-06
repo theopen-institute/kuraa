@@ -10,7 +10,9 @@
     "onByDefault": true,
     "page": "./src/client.ts",
     "brings": {
-      "features": ["sidebar"]
+      "features": [
+        "sidebar"
+      ]
     },
     "requires": {
       "kuraa.page": "5.0",
@@ -25,7 +27,25 @@
     "./client": "./src/client.ts",
     "./contract": "./src/contract.ts"
   },
-  "dependencies": {
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "import": "./dist/contract.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs sidebar"
+  },
+  "peerDependencies": {
+    "@kuraa/feature-kit": "^5.0.0"
+  },
+  "devDependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",

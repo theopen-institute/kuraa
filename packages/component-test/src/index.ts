@@ -36,6 +36,8 @@ const KIT_OF: { [point: string]: string } = Object.fromEntries([
   ...Object.keys(FEATURE_POINTS).map((p) => [p, /^(editor|shown)\./.test(p) ? '@kuraa/editor' : '@kuraa/feature-kit']),
   ...Object.keys(EDITOR_POINTS).map((p) => [p, '@kuraa/editor-kit']),
   ...Object.keys(RUN_POINTS).map((p) => [p, '@kuraa/run-kit']),
+  // The sidebar's views (0417 §1): a component's own point, offered by the sidebar, its tokens and types in its contract.
+  ['sidebar.views', '@kuraa/sidebar'],
 ].filter(([p]) => !['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p!)));
 
 /**

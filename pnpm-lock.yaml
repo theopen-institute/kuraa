@@ -828,7 +828,7 @@ importers:
         version: 8.5.33
 
   packages/editor:
-    dependencies:
+    devDependencies:
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
@@ -838,7 +838,6 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
-    devDependencies:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -885,9 +884,15 @@ importers:
 
   packages/feature-example:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/sidebar':
+        specifier: workspace:*
+        version: link:../sidebar
       '@kuraa/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -907,12 +912,6 @@ importers:
       '@kuraa/component-fakes':
         specifier: workspace:*
         version: link:../component-fakes
-      '@kuraa/editor':
-        specifier: workspace:*
-        version: link:../editor
-      '@kuraa/sidebar':
-        specifier: workspace:*
-        version: link:../sidebar
 
   packages/feature-kit:
     dependencies:
@@ -2185,7 +2184,7 @@ importers:
         version: link:../format-pandoc
 
   packages/sidebar:
-    dependencies:
+    devDependencies:
       '@atlaskit/pragmatic-drag-and-drop':
         specifier: 4.0.0
         version: 4.0.0

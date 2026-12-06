@@ -21,7 +21,8 @@ export function referenceEntries() {
   const out = [];
   for (const [pkg, entries] of kits()) {
     if (NOT_IN_REFERENCE.has(pkg)) continue;
-    const index = readFileSync(sourceOf(pkg), 'utf8');
+    // A kit with a main entry (the contracts whose packages are only a /contract have none: the editor's, the sidebar's).
+    const index = entries.includes('index') ? readFileSync(sourceOf(pkg), 'utf8') : '';
     const whole = new Set([...index.matchAll(/^export \* from '\.\/([^']+)\.js';$/gm)].map((m) => m[1]));
     for (const e of entries) {
       const file = sourceOf(e === 'index' ? pkg : `${pkg}/${e}`);

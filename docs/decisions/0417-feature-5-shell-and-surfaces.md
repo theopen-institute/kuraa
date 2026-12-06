@@ -31,10 +31,22 @@ settings schema on `defineHost`; a person part's `settings`) merged with this, a
 merged (aef5afe3), after the template's page part on `definePage` (78e44490); the wiki's page for a component's
 author, *Making components*, merged (bc764f52); the manifest's JSON Schema, written by `pnpm schemas`, followed each
 step. That finishes step 7. The credentials step (`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`,
-`network` and `hosts`; Header art's key moved) merged (a140cab8). **Left after the build**: `@kuraa/editor` and
-`@kuraa/sidebar`'s contracts are not yet published or shared with pages from elsewhere (one from elsewhere makes its own
-token for their points, `extensionPoint('editor.plugins', 1)`), nor are the kits on npm; `network` is enforced for a
+`network` and `hosts`; Header art's key moved) merged (a140cab8). **Left after the build**: the kits are not yet on npm; `network` is enforced for a
 feature's `ctx.fetch` only, a run component's declared until their own record (0418 §9).
+
+After the build, the editor's and the sidebar's contracts are published and shared, as the kits are:
+
+- **In the table of what is shared** (`shared-modules.json`), the page's alone: `@kuraa/editor/contract` and
+  `@kuraa/sidebar/contract`. So the page's import map gives them, a component's build leaves them out, their
+  declarations are written as the kits' (`contract-types.mjs`), `build:contracts` builds them, and the reference shows
+  them. A component from elsewhere imports their tokens and types by name, as Kuraa's own do; the example and the
+  fixtures make no tokens of their own any more.
+- **Each package publishes its `/contract` alone** (`publishConfig.exports`, `files: ["dist"]`), the kits and
+  ProseMirror its peers. `@kuraa/editor` is nothing else. `@kuraa/sidebar` is the sidebar too, whose code the app builds
+  in and never installs: what that code uses is the workspace's (`devDependencies`), and whatever publishes the kits
+  leaves its `kuraa` manifest out of the package it publishes, as the component is not.
+- **`check` asks for them by point**: a component naming `editor.*` or `shown.places` names `@kuraa/editor` among its
+  `peerDependencies`, one naming `sidebar.views` `@kuraa/sidebar`.
 
 Moving the page halves showed what a surface lacked to stand in for a panel, and step 4 gave it, in
 `shell.surfaces` 1.0 (merged before any release, so no minor), so:

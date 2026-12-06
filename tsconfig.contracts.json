@@ -11,6 +11,8 @@
     "packages/feature-kit/src",
     "packages/run-kit/src",
     "packages/editor-kit/src",
+    "packages/editor/src/contract.ts",
+    "packages/sidebar/src/contract.ts",
     "packages/feature-ui/src",
     "packages/feature-ui/src/**/*.vue",
     "packages/component-test/src",

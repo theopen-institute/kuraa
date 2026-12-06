@@ -41,6 +41,9 @@ A contribution to a point the manifest does not name is refused.
 | `shown.places` | `@kuraa/editor/contract` | Where something is shown in a file's view |
 | `sidebar.views` | `@kuraa/sidebar/contract` | A view in the sidebar (the file tree, the library) |
 
+Each kit is a package to install for its types (`@kuraa/feature-kit`, `@kuraa/editor`, `@kuraa/sidebar`), named among
+`peerDependencies`; the page gives its own copy of each, which a build leaves out and imports by name.
+
 Components offer points of their own the same way (`extensionPoint(id, major)`, exported from a `/contract` entry),
 and Settings › Components says under each what adds to it.
 

@@ -1,6 +1,6 @@
 # 0427 · Run-kit's kinds become their brokers' points
 
-**Status: proposed (2026-12-06).** This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
+**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
 of its own, which decides their members". It builds [0418](0418-the-core-the-shell-and-surfaces.md) §9 (brokers,
 providers and consumers) and 0418's "What follows", 5. It changes:
 

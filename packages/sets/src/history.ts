@@ -56,20 +56,40 @@ export function withEdited(histories: Map<string, FileHistory>, edited: readonly
   return histories;
 }
 
-/** The histories of a workspace's documents, what each commit changed kept (a commit never changes). */
+/**
+ * The histories of a workspace's documents, what each commit changed kept (a commit never changes). Reading what every
+ * commit changed is most of a set's first showing (a second for a few hundred commits): `warm` reads it beforehand, and
+ * one reading at a time, so a set asked for meanwhile waits for it rather than reading it all again.
+ */
 export class Histories {
   private readonly changed = new Map<string, FileChange[]>();
+  private reading: Promise<void> = Promise.resolve();
 
   constructor(private readonly ctx: WorkspaceContext) {}
 
   async of(paths: readonly string[]): Promise<Map<string, FileHistory>> {
+    const log = await this.known();
+    return withEdited(historiesFrom(paths, log, (id) => this.changed.get(id) ?? []), await this.ctx.edited());
+  }
+
+  /** What every commit changed read now, for a set to be shown soon. */
+  async warm(): Promise<void> {
+    await this.known();
+  }
+
+  /** The commits, what each changed read where it is not yet. */
+  private async known(): Promise<readonly HistoryCommit[]> {
     // Merges left out: each change is in the commit that made it, on whichever line of work.
     const log = await this.ctx.history.log({ merges: false });
-    const todo = log.map((c) => c.id).filter((id) => !this.changed.has(id));
-    if (todo.length) {
+    const read = async () => {
+      const todo = log.map((c) => c.id).filter((id) => !this.changed.has(id));
+      if (!todo.length) return;
       const asked = await this.ctx.history.changes(todo);
       for (const id of todo) this.changed.set(id, asked[id] ?? []);
-    }
-    return withEdited(historiesFrom(paths, log, (id) => this.changed.get(id) ?? []), await this.ctx.edited());
+    };
+    const next = this.reading.then(read, read);
+    this.reading = next.catch(() => undefined);
+    await next;
+    return log;
   }
 }

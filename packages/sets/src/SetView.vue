@@ -30,21 +30,53 @@ const nav = tab.navigation;
 const folder = tab.folder();
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-// What navigation says (the files, their titles, the folder's order), asked again when it says they changed.
+// What navigation says (the files, their titles, the folder's order), asked again when it says they changed. It says
+// so for the open file too (another opened, this tab left): the set is asked again only where the files directly in
+// its folder are not those it had, and its documents' own changes are the host's to say (ctx.onMessage).
 const files = shallowRef<NavigationFile[]>(nav.files());
 const changes = ref(0);
+const prefix = folder ? `${folder}/` : '';
+const inFolder = (list: NavigationFile[]) => list.filter((f) => f.path.startsWith(prefix) && !f.path.slice(prefix.length).includes('/')).map((f) => f.path).sort().join('\n');
+let had = inFolder(files.value);
 const stopChange = nav.onChange(() => {
   files.value = nav.files();
   changes.value++;
+  const now = inFolder(files.value);
+  if (now === had) return;
+  had = now;
   void load();
 });
 
 /** The set and its documents, as the host says (undefined: not yet said; null: the folder is not a set). */
 const set = shallowRef<DocumentSet | null | undefined>(undefined);
 const items = shallowRef<SetItem[]>([]);
+/** Said a moment after the list is asked for, if the host has not answered yet: a moment's wait shows nothing. */
+const slow = ref(false);
+const slowTimer = setTimeout(() => (slow.value = true), 150);
+/** Why the list could not be had, while it has not been yet. */
+const failed = ref<string | null>(null);
 let asked = 0;
 let first = true;
-async function load() {
+/**
+ * The set asked for: one asking at a time, those wanted meanwhile (a save, then another, as someone types elsewhere)
+ * one more after it, so a list of many documents is not read again for each, each slowing the next.
+ */
+let asking: Promise<void> | null = null;
+let again: Promise<void> | null = null;
+let gone = false;
+function load(): Promise<void> {
+  if (gone) return Promise.resolve();
+  if (!asking) {
+    asking = ask().finally(() => (asking = null));
+    return asking;
+  }
+  again ??= asking.then(() => {
+    again = null;
+    return load();
+  });
+  return again;
+}
+async function ask() {
   const n = ++asked;
   try {
     const r = await ctx.route(SET, { query: { folder } });
@@ -55,8 +87,12 @@ async function load() {
     // A set with no columns yet (one just made): its columns, to choose them.
     if (first && r.set && !r.set.properties.length) showColumns.value = true;
     first = false;
+    failed.value = null;
   } catch (e) {
-    if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
+    if (n !== asked) return;
+    // Not yet shown: said where the list would be, to ask again; else as a notice, the list as it was.
+    if (set.value === undefined) failed.value = ctx.explain(e).text;
+    else ctx.notify(ctx.explain(e).text, 'warn');
   }
 }
 const stopMessage = ctx.onMessage(() => void load());
@@ -64,8 +100,10 @@ void load();
 onBeforeUnmount(() => {
   stopChange();
   stopMessage();
+  gone = true;
   asked++;
   clearTimeout(saveTimer);
+  clearTimeout(slowTimer);
 });
 
 // The set's own changes (its columns, filters, sort): shown at once, kept one at a time, a typed value a moment later.
@@ -148,8 +186,8 @@ const rows = computed(() => {
 const properties = computed(() => set.value?.properties ?? []);
 /** How many columns come before the title (more than there are: it comes last). */
 const titleAt = computed(() => Math.min(set.value?.list.titleAt ?? 0, properties.value.length));
-/** The columns in the list's order: each property, and the title (null) where the set puts it. */
-const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0, titleAt.value), null, ...properties.value.slice(titleAt.value)]);
+/** The columns in the list's order: each property not hidden (0437), and the title (null) where the set puts it. */
+const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0, titleAt.value), null, ...properties.value.slice(titleAt.value)].filter((p) => !p?.hidden));
 /**
  * One grid for the whole list, its rows sharing its columns (subgrid), so each column lines up from the heading down:
  * each property's as wide as its heading or its widest value (0278; a long text's no wider than 20em), the title
@@ -264,10 +302,14 @@ function fieldText(i: SetItem, p: Property): string {
   return k in drafts.value ? drafts.value[k]! : asPlaceholder(i, p) ? '' : shown(cell(i, p).value);
 }
 /** An innate column's value as it reads (0166): a moment here, as this place writes one, or who; '' for none. */
+/** A moment as this place writes one: one formatter for every row (each toLocaleString makes one of its own). */
+const moment = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 function innateText(i: SetItem, p: Property): string {
   const v = cell(i, p).value;
   if (typeof v !== 'string' || !v) return '';
-  return p.type === 'date' ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : v;
+  if (p.type !== 'date') return v;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? v : moment.format(d);
 }
 function saveField(i: SetItem, p: Property, text: string) {
   forgetDraft(i, p.key);
@@ -304,7 +346,9 @@ function revert(e: Event, i: SetItem, key: string) {
   forgetDraft(i, key);
   (e.target as HTMLElement).blur();
 }
-const optionsOf = (p: Property) => (p.type === 'select' || p.type === 'tags' ? usedValues(items.value, p.key, p.type, p.options) : []);
+/** Each choice's and tags' column's values to offer, worked out once for the list, not for each of its cells. */
+const options = computed(() => new Map(properties.value.filter((p) => p.type === 'select' || p.type === 'tags').map((p) => [p.key, usedValues(items.value, p.key, p.type, p.options)])));
+const optionsOf = (p: Property) => options.value.get(p.key) ?? [];
 
 // A new document, by its title, at the foot: the field kept for the next.
 const newTitle = ref('');
@@ -506,7 +550,14 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
       </span>
     </header>
 
-    <p v-if="set === null" class="sets-muted">
+    <p v-if="set === undefined && failed" class="sets-muted" role="alert" data-testid="set-failed">
+      {{ failed }} <button type="button" data-testid="set-retry" @click="load">{{ S.tryAgain }}</button>
+    </p>
+    <p v-else-if="set === undefined && slow" class="sets-loading" role="status" data-testid="set-loading">
+      <span class="sets-spinner" aria-hidden="true" />{{ S.loading }}
+    </p>
+
+    <p v-else-if="set === null" class="sets-muted">
       {{ S.notASet }} <button type="button" data-testid="set-make-again" @click="makeAgain">{{ S.makeAgain }}</button>
     </p>
 
@@ -518,7 +569,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
       </div>
       <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" @close="showFilters = false" />
       <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" @close="showSort = false" />
-      <SetColumns v-if="showColumns" :set="set" :items="items" @update="updateColumns" @close="showColumns = false" />
+      <SetColumns v-if="showColumns" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" @close="showColumns = false" />
 
       <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
         <div class="sets-row sets-rows-head" role="row" data-testid="set-head">

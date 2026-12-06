@@ -1,0 +1,25 @@
+{
+  "name": "@frozen/page-kit-1",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a page half built against page-kit 1 (kuraa.page 5.0, shell.menus 1.0), its build committed, run against today's page.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.page",
+    "label": "Frozen: a page half",
+    "description": "Built against page-kit 1, and never built again.",
+    "onByDefault": true,
+    "page": "./built/client.js",
+    "brings": {
+      "features": ["frozen.page"]
+    },
+    "requires": {
+      "kuraa.page": "5.0",
+      "shell.menus": "1.0"
+    },
+    "may": ["notify"]
+  },
+  "peerDependencies": {
+    "@kuraa-writer/page-kit": ">=1.0.0"
+  }
+}

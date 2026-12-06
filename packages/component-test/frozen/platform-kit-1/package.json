@@ -1,0 +1,26 @@
+{
+  "name": "@frozen/platform-kit-1",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a page half asking the device's service by platform-kit 1 (platform.haptics 1.0), its build committed, run against today's page.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.platform",
+    "label": "Frozen: the device's service",
+    "description": "Built against platform-kit 1, and never built again.",
+    "scope": "device",
+    "onByDefault": true,
+    "page": "./built/client.js",
+    "brings": {
+      "features": ["frozen.platform"]
+    },
+    "requires": {
+      "kuraa.page": "5.0",
+      "platform.haptics": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/page-kit": ">=1.0.0",
+    "@kuraa-writer/platform-kit": ">=1.0.0"
+  }
+}

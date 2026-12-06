@@ -1,0 +1,15 @@
+{
+  "name": "@frozen/theme-kit-1",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a theme written against theme-kit 1 (kuraa.theme 1.7), loaded by today's host.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.theme",
+    "label": "Frozen: a theme",
+    "theme": "./theme.json",
+    "requires": {
+      "kuraa.theme": "1.7"
+    }
+  }
+}

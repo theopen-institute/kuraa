@@ -2,7 +2,7 @@
 // it: block by block (paragraphs, headings, chunks), as merges see documents
 // (the kernel's matching), then word by word inside a block that changed.
 // Unchanged stretches are folded, leaving a block of context on each side.
-import { matches, wordTokens } from '@kuraa-writer/kernel';
+import { matches, wordTokens } from '@kuraa-writer/format-kit';
 
 export interface Piece {
   kind: 'same' | 'added' | 'removed';

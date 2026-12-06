@@ -4,45 +4,44 @@
 // it is now; or restored, as an edit to the live document (everyone with it open
 // sees it, it can be undone, and it is saved like any edit). The copy of an
 // outside edit the host kept beside the file (decision 0037) is shown the same
-// way, to read, compare with now, or take.
-import { computed, onMounted, ref } from 'vue';
-import type { DocumentType } from '@kuraa-writer/kernel';
-import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import type { FormatPage } from '@kuraa-writer/format-kit';
-import type { BlocksService } from '@kuraa-writer/feature-kit/client';
-import type { CommitInfo } from './api.js';
+// way, to read, compare with now, or take. Drawn by the editor's document tab in the document's place (`version`,
+// 0423 §5, step 4), given what the shell fetched and does with it.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { DocumentVersionFrame, PageContext } from '@kuraa-writer/feature-kit/client';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
+import { questionsOf } from './editing.js';
+import { pastFeatures } from './pastFeatures.js';
 import { S } from './strings.js';
 import ReadOnlyCode from './ReadOnlyCode.vue';
-import type { Node as PMNode } from 'prosemirror-model';
-import type { Plugin } from 'prosemirror-state';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 
 const props = defineProps<{
-  /** The version from the history; null for an outside edit's copy. */
-  commit: CommitInfo | null;
-  /** The path of the outside edit's copy shown, if that is what this is. */
-  outside?: string;
-  /** Open comparing with now (Compare on an outside edit's note). */
-  startComparing?: boolean;
-  /** The file's text in that version. */
-  text: string;
-  type: DocumentType;
-  /** The file's path in that commit. */
-  path: string;
-  formatEditor?: FormatEditor;
-  /** Its format's page half (0428 §1): the Source view's look. */
-  formatPage?: FormatPage | null;
-  /** Block renderers (`kuraa.blocks`), as the live editor draws its blocks. */
-  blocks?: BlocksService | null;
-  /** The document's text as it is now, in the live editor (null if it is not open). */
-  now?: () => string | null;
-  /** Whether this person may make the document read as this version (false: they may not change it, 0066). */
-  canRestore?: boolean;
-  /** What features show on it, with what was kept beside it then (0082). */
-  extend?: (doc: PMNode) => { plugins: Plugin[]; destroy(): void };
+  /** Its part's context (0423 step 4): its format's editor module and page half, the blocks, what components show on it. */
+  ctx: PageContext;
+  /** What the shell fetched and does with it (`shell.tabs`' DocumentVersionFrame): going back, restoring it. */
+  version: DocumentVersionFrame;
 }>();
-const emit = defineEmits<{ back: []; restore: [] }>();
+const { ctx, version } = props;
+const { type, text } = version;
+const commit = version.commit;
+const outside = version.outside ?? undefined;
+/** The file's path in that commit. */
+const path = commit?.path || version.path;
+const formats = ctx.service('kuraa.formats');
+const formatEditor = formats.editor(type.id) ?? undefined;
+const formatPage = formats.format(type.id);
+const blocks = ctx.service('kuraa.blocks');
+const questions = questionsOf(ctx.window);
+/** Goes up as what components contribute changes: what they show on it is made again. */
+const contributed = ref(0);
+const stopContributions = ctx.onContributions(() => contributed.value++);
+onBeforeUnmount(stopContributions);
+/**
+ * What features show on it (0082), the active pane's alone. The shell's reads (`active`, `mayRestore`) are followed as
+ * the page's state is, Vue being the page's one copy.
+ */
+const extend = computed(() => (void contributed.value, version.active() ? pastFeatures(ctx, version) : undefined));
+const canRestore = computed(() => version.mayRestore());
 
 const mode = ref<'read' | 'source' | 'compare'>('read');
 const comparison = ref<Comparison | null>(null);
@@ -53,22 +52,22 @@ function compare() {
     mode.value = 'read';
     return;
   }
-  const now = props.now?.() ?? null;
+  const now = version.now();
   if (now === null) {
     compareError.value = S.past.notOpen;
     return;
   }
-  comparison.value = compareTexts(props.text, now, blocksFrom((t) => props.type.parse(t)));
+  comparison.value = compareTexts(text, now, blocksFrom((t) => type.parse(t)));
   compareError.value = null;
   mode.value = 'compare';
 }
 
-const date = computed(() => (props.commit ? S.versions.date(props.commit.date) : null));
+const date = computed(() => (commit ? S.past.date(commit.date) : null));
 /** Who made it, and those it names as co-authors, each once. */
-const people = computed(() => (props.commit ? [...new Set([props.commit.author, ...props.commit.coAuthors.map((a) => a.name)])].join(', ') : ''));
-const outsideName = computed(() => props.outside?.slice(props.outside.lastIndexOf('/') + 1) ?? '');
+const people = computed(() => (commit ? [...new Set([commit.author, ...commit.coAuthors.map((a) => a.name)])].join(', ') : ''));
+const outsideName = computed(() => outside?.slice(outside.lastIndexOf('/') + 1) ?? '');
 onMounted(() => {
-  if (props.startComparing) compare();
+  if (version.compare) compare();
 });
 </script>
 
@@ -77,7 +76,7 @@ onMounted(() => {
     <div class="toolbar">
       <span class="past-label">
         <template v-if="commit"><strong data-testid="past-date">{{ date }}</strong> · {{ people }}</template>
-        <strong v-else data-testid="past-outside">{{ S.outside.title(outsideName) }}</strong>
+        <strong v-else data-testid="past-outside">{{ S.past.outside(outsideName) }}</strong>
         <span class="muted"> {{ mode === 'compare' ? S.past.comparedWithNow : S.past.readOnly }}</span>
       </span>
       <details v-if="commit" class="past-details">
@@ -90,8 +89,8 @@ onMounted(() => {
       <div class="toolbar-spacer" />
       <button v-if="!type.lines && mode !== 'compare'" type="button" :class="{ active: mode === 'source' }" @click="mode = mode === 'source' ? 'read' : 'source'">{{ mode === 'source' ? S.past.rendered : S.past.source }}</button>
       <button type="button" :class="{ active: mode === 'compare' }" :aria-pressed="mode === 'compare'" data-testid="compare-now" @click="compare">{{ mode === 'compare' ? S.past.showVersion : S.past.compare }}</button>
-      <button v-if="canRestore !== false" type="button" data-testid="restore-version" :title="S.past.restoreTitle" @click="emit('restore')">{{ commit ? S.past.restore : `${S.versions.useOutside}…` }}</button>
-      <button type="button" class="primary" @click="emit('back')">{{ S.past.back }}</button>
+      <button v-if="canRestore" type="button" data-testid="restore-version" :title="S.past.restoreTitle" @click="version.restore()">{{ commit ? S.past.restore : `${S.past.useOutside}…` }}</button>
+      <button type="button" class="primary" @click="version.back()">{{ S.past.back }}</button>
     </div>
     <p v-if="compareError" class="banner warn">{{ compareError }}</p>
     <p v-if="commit?.kind === 'not-kept'" class="banner info" data-testid="not-kept">{{ S.past.notKept }}</p>
@@ -111,7 +110,7 @@ onMounted(() => {
         </template>
       </div>
       <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="formatPage?.source?.()" />
-      <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :extend="extend" />
+      <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :extend="extend" :questions="questions" />
     </div>
   </div>
 </template>

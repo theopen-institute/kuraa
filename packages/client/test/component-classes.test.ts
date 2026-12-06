@@ -22,6 +22,8 @@ type Exceptions = readonly { component: string; classes: readonly string[] }[];
  */
 const STILL_THE_CLIENTS: Exceptions = [
   { component: 'code', classes: ['code-drawing', 'code-node', 'code-node-attr', 'code-node-header', 'code-node-tools'] },
+  // The editor's look stays here until it is sealed (0423 step 5): its pane, its scroll, the preview, embedded and compact.
+  { component: 'editor', classes: ['editor-compact', 'editor-embedded', 'editor-mount', 'editor-mount-lines', 'editor-pane', 'editor-preview', 'editor-scroll'] },
 ];
 
 /**

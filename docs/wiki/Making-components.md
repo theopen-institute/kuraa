@@ -38,8 +38,22 @@ A contribution to a point the manifest does not name is refused.
 | `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree, the Library), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
-| `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer` | `@kuraa-writer/editor/contract` | The editor's: ProseMirror plugins, keys and commands; a band over the title, fields under it, a line at its foot |
+| `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
+
+The editor of text documents is a component of Kuraa's own (`@kuraa-writer/text-editor`, its feature `editor`), and
+offers points of its own, provided by its manifest as any component's are, their tokens and types in
+`@kuraa-writer/editor/contract` (its `POINTS` says their versions):
+
+| Point | What a contribution is |
+|---|---|
+| `editor.plugins` | What a component does in each open document: ProseMirror plugins, what is shown at the cursor, marks in the margin, the bar beside a selection, its editor commands (and, read only, on a past version) |
+| `editor.overTitle`, `editor.underTitle` | A band over a document's title (and what it offers in the row above it), fields under it |
+
+and one service, `editor.embed` (its types `EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`,
+`TextEditorHandle`, there too): a document's live editor inside your view (`document(element, path)`), or an editor of
+text that is no file (`text(element, { type, text, onChange })`). A component that contributes to them or asks for it
+names the point in its manifest as it would another component's; with the editor turned off, it is not used.
 
 Each kit is a package to install for its types (`@kuraa-writer/feature-kit`, `@kuraa-writer/editor`), named among
 `peerDependencies`; the page gives its own copy of each, which a build leaves out and imports by name.
@@ -199,8 +213,8 @@ gives the files the page loads them from, which the hub serves it.
 - `ctx.provider(slot)`: the component that fills a slot (below), as the one you use (citing, say).
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
 - `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
-  core's: `kuraa.documents`, `editor.embed`, `kuraa.sync-state`, `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks`,
-  `kuraa.code`, …, each named in `uses`), `ctx.platform(name)` (the device's: `spelling`, `speech`, …), `ctx.moment`,
+  core's: `kuraa.documents`, `kuraa.sync-state`, `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks`,
+  `kuraa.code`, …; the editor's `editor.embed`; each named in `uses`), `ctx.platform(name)` (the device's: `spelling`, `speech`, …), `ctx.moment`,
   `ctx.explain`.
 
 `kuraa.sync-state` says how the open workspace syncs, as facts: for each other device and online copy, up to date,
@@ -209,7 +223,8 @@ and so may any surface of yours.
 
 `kuraa.rooms` opens a document live: its room, as every editor of it edits it (`open(path)`, `ready`, `standing()`,
 who is here, a component's `state(feature)`, `fileText()`, whether the person may change it (`mayChange()`, and
-`onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
+`onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`);
+opened with `{ tab }`, the document tab it is drawn in, it is held by that tab's pane, whose bars say how it stands. `opens(path)` says whether a document's room opens now (a file just made may not be listed yet). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
 `snapshot`), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
 `may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.
@@ -217,7 +232,7 @@ ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: it
 An editor of yours has the rest of what Kuraa's own editor uses the same way. `kuraa.formats` gives a document type's
 editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off), a
 format's page half (`format(type)`, 1.1: its header's form, languages, Source view's look and styles, whether or not
-its editing is on), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
+its editing is on), a document type by its id (`type(id)`, 1.1: for text that is no file), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
 which renderer `claims` a fenced block, the block drawn as the person sees it (checked before you have it), one `keep`
 for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s `runner(room)` (1.1) gives a document's
 runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
@@ -231,8 +246,14 @@ over the text (`top()`) and the pane's foot (`foot()`). Once the document is ope
 (`opened(document)`, an `OpenDocument`: its path, type, header, text and selection in its source text's positions, what
 to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's), and the shell,
 the surfaces about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`,
-`DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). Kuraa's own editor is the first
-such surface, and draws every document for now ([decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)).
+`DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). A past version of the document
+(or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
+the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
+the shell's. Kuraa's own editor is the first such surface, a component's contribution like any other, started before
+the host has said which components are in use (`definePage(…, { navigation: true })`), so a document reopened over a
+reload is drawn at once. With no surface in use for a document (the editor turned off), its tab says so, with *Open
+elsewhere* and the way to Settings › Components; the only one cannot be turned off
+([decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)).
 
 A kind of personal backup is a contribution to the core's `kuraa.backups` from a host part: what people call it, an
 example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are

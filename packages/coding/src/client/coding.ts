@@ -9,8 +9,8 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type MarginItem, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
-import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { KINDS, KIT_CSS, authorIn, button, codeOf, creator, el, namesOf, topAction, useStyle, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';

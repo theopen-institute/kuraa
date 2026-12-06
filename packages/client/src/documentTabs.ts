@@ -6,7 +6,7 @@
 // editor. What the core asks of a document before it is open (a search match, a range of its text, its first conflict,
 // the cursor at the start of its text) is held here and given once its surface says it is open.
 import { reactive, shallowReactive, watch, type ShallowRef } from 'vue';
-import type { DocumentTab, DocumentTabFrame, Json, OpenDocument, Reveal } from '@kuraa-writer/feature-kit/client';
+import type { DocumentTab, DocumentTabFrame, DocumentVersionFrame, Json, OpenDocument, Reveal } from '@kuraa-writer/feature-kit/client';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type * as L from './layout.js';
 
@@ -27,7 +27,7 @@ export interface DocumentTabsContext {
   setLiveTitle: (path: string, title: string | null) => void;
   setLiveIcon: (path: string, icon: string | null) => void;
   setLiveConflicts: (path: string, n: number) => void;
-  /** The surfaces that open documents, Kuraa's own editor first. */
+  /** The surfaces that open documents, Kuraa's own editor first (a component's contribution, 0423 step 4: none while it is off). */
   surfaces: () => readonly DocumentTab[];
 }
 
@@ -203,6 +203,35 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
     return m;
   }
 
+  /** Each pane's past version's drawing, by what it shows: made once, as a document's is. */
+  const versionMounts = new Map<string, (element: HTMLElement) => () => void>();
+  /**
+   * How a past version is drawn in a pane, in its document's place (`key`: which version, by which surface): by the
+   * surface that opens its type, where it draws past versions (`DocumentTab.version`); null where none does.
+   */
+  function versionMountOf(group: string, key: string, type: DocumentType, frame: () => DocumentVersionFrame): ((element: HTMLElement) => () => void) | null {
+    const surface = surfaceFor(type);
+    if (!surface?.version) return null;
+    const id = `${group}\u0000${key}`;
+    let m = versionMounts.get(id);
+    if (!m) {
+      m = (element) => {
+        let down: (() => void) | null = null;
+        try {
+          down = surface.version!(element, frame());
+        } catch (e) {
+          console.error(`[kuraa] the surface ${surface.id} could not draw a past version`, e);
+        }
+        return () => {
+          versionMounts.delete(id);
+          down?.();
+        };
+      };
+      versionMounts.set(id, m);
+    }
+    return m;
+  }
+
   return {
     /** A pane's open document, once its surface has said it is open. */
     of: (group: string): OpenDocument | null => documents.get(group) ?? null,
@@ -215,6 +244,8 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
     },
     reveal,
     mountOf,
+    versionMountOf,
+    surfaceFor,
     /** The pane a frame is drawn in. */
     groupOf: (frame: DocumentTabFrame): string | null => groups.get(frame) ?? null,
     /** Every pane's document's place kept now (a file renamed: its tab follows it, and its editor is a new one). */

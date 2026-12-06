@@ -21,7 +21,7 @@
 // merged as text against the source they both started from, and the user's edit
 // reaches the document just after (not inside y-prosemirror's handling of the
 // incoming change, which would ignore it).
-import type { DocumentType, ParsedDocument } from '@kuraa-writer/kernel';
+import type { DocumentType, ParsedDocument } from '@kuraa-writer/format-kit';
 import { DELIBERATE_EDIT } from '@kuraa-writer/format-kit/prosemirror';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Transaction as PMTransaction } from 'prosemirror-state';

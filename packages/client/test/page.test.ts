@@ -125,7 +125,7 @@ describe('a page part (definePage)', () => {
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
       window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
-      rooms: () => ({ open: (path) => (opened.push(path), { path } as never) }),
+      rooms: () => ({ open: (path) => (opened.push(path), { path } as never), opens: () => true }),
     });
     await vi.waitFor(() => expect(given.size).toBe(2));
     // Named, but not said it may: refused, saying the entry.

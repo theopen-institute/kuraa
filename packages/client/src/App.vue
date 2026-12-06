@@ -3,15 +3,15 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, getCurrentInstance, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type DocumentVersion, type OpenIn, type PageContext, type RoomsService } from '@kuraa-writer/feature-kit/client';
+import { computed, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { fileTypeChoices } from './tree.js';
-import { workspacePath } from '@kuraa-writer/kernel';
-import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
+import { workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
@@ -21,9 +21,8 @@ import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
 import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
-import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
-import { useVersions } from './versions.js';
+import { useVersions, type Viewing } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
@@ -36,7 +35,6 @@ import { useRooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
 import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
-import { editorTab } from './editorTab.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
 import { useBrowserTrail } from './browserTrail.js';
@@ -89,7 +87,6 @@ import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
 import { type ShownTab } from './TabStrip.vue';
 import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
-import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
@@ -106,7 +103,7 @@ for (const r of props.blocks ?? []) addBlockRenderer(r, null);
 // as they are: never proxied by Vue.
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
@@ -194,13 +191,9 @@ const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
 const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
   standing: (group) => roomsLate.value?.standing(group) ?? null,
 });
-// Each pane's document, drawn by the surface that opens it (0423 §3: `shell.tabs`' `shows: 'document'`), Kuraa's own
-// editor first, given its tab's frame and giving the shell back the document once it is open; what the core asks of a
-// document before it is open, held for it (documentTabs.ts).
-const builtInEditor = editorTab({
-  appContext: getCurrentInstance()!.appContext,
-  context: (frame) => editorCtx(docs.groupOf(frame) ?? layout.value.active),
-});
+// Each pane's document, drawn by the surface that opens it (0423 §3: `shell.tabs`' `shows: 'document'`; Kuraa's own
+// editor a component's contribution, 0423 step 4), given its tab's frame and giving the shell back the document once it
+// is open; what the core asks of a document before it is open, held for it (documentTabs.ts).
 const docs = useDocumentTabs({
   layout,
   paneOf,
@@ -212,7 +205,7 @@ const docs = useDocumentTabs({
   setLiveTitle: (p, t) => setLiveTitle(p, t),
   setLiveIcon: (p, i) => setLiveIcon(p, i),
   setLiveConflicts: (p, n) => setLiveConflicts(p, n),
-  surfaces: () => [builtInEditor, ...fh.documentTabs.value],
+  surfaces: () => fh.documentTabs.value,
 });
 /** The open document (the active pane's), as its surface gave it, once it is open. */
 const activeDoc = computed(() => docs.of(layout.value.active));
@@ -283,6 +276,7 @@ const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () =>
 onBeforeUnmount(deviceFeatures.stop);
 const fh = useFeatureHost({
   clients: () => props.features,
+  manifests: () => props.manifests ?? [],
   // The features for you and for this device, with no workspace open too (0417 §10).
   hub: () => hubApi.value,
   device: deviceFeatures,
@@ -328,22 +322,15 @@ const fh = useFeatureHost({
     await filesApi.value.deleteFile(p);
     await refreshTree();
   },
-  // A document's editor drawn by a component (0148): the app's own, embedded.
-  mountEditor: (element, p, o) => mountEmbedded(element, p, o),
-  // Text that is not a file (0177: a note in place): the type's own editor module, its own undo, no room.
-  mountTextEditor: (element, o) => {
-    const t = registry.value.get(o.type);
-    if (!t) throw new Error(S.editor.cannotEmbed(o.type));
-    return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.platform?.get('spelling') ?? undefined, blocks });
-  },
   // A file shown by its format inside a component's element (0417 §3: `shown.view`).
   shownView: () => shownView,
   // The system's voices, for reading aloud (0254): the desktop app's.
   platform: () => props.shell.platform ?? NO_PLATFORM,
   // How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`).
   syncState: () => syncState,
-  // Documents' rooms (0423 §4: `kuraa.rooms`), held by no pane.
-  rooms: () => rooms.serviceFor(null),
+  // Documents' rooms (0423 §4: `kuraa.rooms`): held by the pane whose document tab one is opened for (0423 step 4:
+  // `tab`), else by no pane.
+  rooms: () => roomsService,
   // What formats do in an editor, the blocks drawn in it, and a room's runner (0423 step 2: `kuraa.formats`,
   // `kuraa.blocks`, `kuraa.code` 1.1), the core's.
   formatsService: () => formatsService,
@@ -565,8 +552,6 @@ async function openAtText(p: string, at?: { from: number; to: number }, how?: Op
 const featureMenu = () => (path.value && type.value ? fh.documentMenu(path.value, type.value, showSource.value, activeDoc.value) : { panels: [], groups: [] });
 /** Lines features add to the ⋯ menu's foot (0094: the word count). */
 const featureFooter = () => (path.value && type.value ? fh.documentFooter(path.value, type.value, showSource.value, activeDoc.value) : []);
-/** What features show on a past version, with what was kept beside the document then. */
-const pastFeatures = computed(() => (viewing.value?.commit && path.value && type.value ? fh.pastEditors(path.value, type.value, viewing.value.commit) : undefined));
 /** The ⋯ button opens its menu, and closes it when open. */
 function openDocMenu(e: MouseEvent) {
   docMenu.value = docMenu.value ? null : { anchor: e.currentTarget as HTMLElement };
@@ -977,19 +962,31 @@ function openLink(href: string, from: string | null = path.value) {
 // the open workspace's host.
 const blocks = blocksService((d) => api.value.keepDrawing(d));
 
-// The editor's context, as a page part's would be (0423 step 2: featureHost's `editorContext`), one for each pane's
-// editor, its rooms held by the pane: the same each time, so its editor opens its document once; another once the
-// workspace's host is asked another way (its access code changed: the core replaces its rooms), so that the document
-// is opened afresh, as it was when the editor was given the host itself.
-const editorContexts = new Map<string, { api: HostApi; ctx: PageContext }>();
-function editorCtx(group: string): PageContext {
-  let c = editorContexts.get(group);
-  if (!c || c.api !== api.value) {
-    c = { api: api.value, ctx: fh.editorContext({ rooms: rooms.serviceFor(group), notify: true }) };
-    editorContexts.set(group, c);
-  }
-  return c.ctx;
+// Documents' rooms as a page part is given them (`kuraa.rooms`): one opened for a document tab held by the pane it is
+// drawn in (its standing, its access, its edits on their way, as the pane shows them), any other by none.
+const roomsService: RoomsService = {
+  open: (p, o) => rooms.serviceFor(o?.tab ? docs.groupOf(o.tab) : null).open(p, { draft: !!o?.draft }),
+  opens: (p) => rooms.serviceFor(null).opens(p),
+};
+/** What a pane's past version is drawn with (`shell.tabs`' DocumentVersionFrame): what was fetched, and what is done with it. */
+function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
+  const { commit } = seen;
+  return {
+    path: p,
+    type,
+    commit,
+    outside: seen.outside ?? null,
+    compare: !!seen.compare,
+    text: seen.text,
+    active: () => layout.value.active === group,
+    now: () => docs.of(group)?.text() ?? null,
+    mayRestore: () => !readOnlyIn(group),
+    companions: async (suffix) => (commit ? (await api.value.companions(commit.path || p, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })) : []),
+    back: () => void view(null, group),
+    restore: () => void restoreVersion(),
+  };
 }
+
 /** Objects told apart by a number, for what a pane's document is drawn by: another host or another type, drawn anew. */
 const serials = new WeakMap<object, number>();
 let lastSerial = 0;
@@ -999,15 +996,6 @@ const serialOf = (o: object): number => {
   return n;
 };
 
-// A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own, embedded (embedEditor.ts).
-const { mountEmbedded } = useEmbedEditor({
-  appContext: getCurrentInstance()!.appContext,
-  fileType: (p) => files.value.find((f) => f.path === p)?.type,
-  registry: () => registry.value,
-  rooms: () => rooms.serviceFor(null),
-  // Its notes about the document are not said: it is inside a component's view, not the document open.
-  context: (embedded: RoomsService) => fh.editorContext({ rooms: embedded, notify: false }),
-});
 
 
 
@@ -1236,8 +1224,19 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     // Its document, by the surface that opens it, drawn anew for another host, document or type (as the editor opened
     // its document afresh for another before).
     ...(() => {
-      const key = p && type ? `${api.value.baseUrl}|${p}|${type.id}|${serialOf(api.value)}|${serialOf(type)}` : '';
-      return { documentKey: key, documentMount: p && type ? docs.mountOf(id, key, tab?.id ?? null, p, type) : null };
+      const surface = type ? docs.surfaceFor(type) : null;
+      const key = p && type ? `${api.value.baseUrl}|${p}|${type.id}|${serialOf(api.value)}|${serialOf(type)}|${surface ? serialOf(surface) : ''}` : '';
+      // A past version in its place, drawn by the same surface (0423 §5), given what the shell fetched.
+      const seen = pane.viewing;
+      const versionKey = seen && p && type ? `${key}|${seen.outside ?? seen.commit?.hash ?? ''}` : '';
+      return {
+        documentKey: key,
+        documentMount: p && type ? docs.mountOf(id, key, tab?.id ?? null, p, type) : null,
+        // None in use opens it, once the host has said which are (0423 §2).
+        noSurface: !!(p && type && !surface && fh.known.value),
+        versionKey,
+        versionMount: seen && p && type ? docs.versionMountOf(id, versionKey, type, () => versionFrame(id, p, type, seen)) : null,
+      };
     })(),
     pane,
     active: id === layout.value.active,
@@ -1298,7 +1297,6 @@ const paneApp: PaneGroupApp = {
   get footPanels() { return footPanels.value; },
   get path() { return path.value; },
   get openSync() { return openSync.value; },
-  get pastFeatures() { return pastFeatures.value; },
   drops,
   fh,
   paneStyle,
@@ -1330,16 +1328,10 @@ const paneApp: PaneGroupApp = {
   linkAct,
   showPage,
   fileAt,
-  editorFor,
-  formatPage: (typeId) => formatsService.format(typeId),
   documentOf: (group) => docs.of(group),
   documentTick: (group) => docs.tick(group),
   documentView: (group) => docs.view(group),
-  blocks,
-  readOnlyIn,
-  paneText: (group) => docs.of(group)?.text() ?? null,
-  view: (commit, group) => void view(commit, group),
-  restoreVersion: () => void restoreVersion(),
+  editorSettings: () => openSettingsAt({ section: 'components', kind: 'features', id: 'editor' }),
 };
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
@@ -1555,6 +1547,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :header="header"
       :opening="!!path && !drafts.has(path) && !activeView"
       :document-view="() => activeDoc?.view() ?? null"
+      :document-header="() => activeDoc?.header() ?? null"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :can-add-workspace="canAdd"
@@ -1565,6 +1558,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
+      :kept-features="fh.documentSurfaceOwners.value.length === 1 ? fh.documentSurfaceOwners.value : []"
       :scoped-features="fh.scoped.value"
       :feature-choices="fh.choices.value"
       :device-kept-by-hub="deviceFeatures.keptByHub()"

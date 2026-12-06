@@ -10,8 +10,8 @@ import { extensionPoint } from '@kuraa-writer/feature-kit';
 import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import type { MarginItem, PageContext } from '@kuraa-writer/feature-kit/client';
-import type { EditorDocument, ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { EditorDocument, MarginItem, ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
 import type { WorkspaceContext, Json } from '@kuraa-writer/feature-kit/host';
 import { EXTENSION, SUFFIX, readPage, type About, type Item } from './format.js';
 

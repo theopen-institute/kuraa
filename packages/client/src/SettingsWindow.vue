@@ -27,7 +27,7 @@
 // stays open at that section, saying why, with Discard changes.
 import { computed, ref, useTemplateRef } from 'vue';
 import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import type { FormatPage } from '@kuraa-writer/format-kit';
+import type { FormatPage, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
@@ -75,6 +75,8 @@ const props = defineProps<{
   opening: boolean;
   /** The open document's live view (none while its editor opens it, or opens it again). */
   documentView: () => EditorView | null;
+  /** The open document's header as its surface gives it (`OpenDocument.header`), for the form Document settings draws. */
+  documentHeader: () => OpenDocumentHeader | null;
   workspace: WorkspaceInfo | null;
   canRemoveWorkspace: boolean;
   /** Workspaces may be added here: You lists yours on your other devices, to copy here (0376). */
@@ -90,6 +92,8 @@ const props = defineProps<{
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations?: Map<string, FeatureRelations>;
   hiddenFeatures?: string[];
+  /** Features that may not be turned off or hidden now (0423 §2: the only surface in use that opens documents). */
+  keptFeatures?: readonly string[];
   /**
    * The features for you and for this device (0417 §10), as they stand now (with a workspace open or none); which are
    * switched on or off; whether this device's hub keeps its choices; and switching one.
@@ -267,7 +271,7 @@ function onEscape() {
             :slot-offers="slotOffers ?? []"
             :set-slot="setSlot ?? (async () => undefined)"
           />
-          <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" />
+          <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" :open-header="documentHeader" />
           <SettingsWorkspace
             v-show="section === 'workspace'"
             :api="api"
@@ -303,6 +307,7 @@ function onEscape() {
             :feature-parts="featureParts ?? []"
             :feature-relations="featureRelations ?? new Map()"
             :hidden-features="hiddenFeatures ?? []"
+            :kept="keptFeatures ?? []"
             :scoped-features="scopedFeatures ?? []"
             :feature-choices="featureChoices ?? { person: {}, device: {} }"
             :set-person-feature="setPersonFeature ?? (() => undefined)"

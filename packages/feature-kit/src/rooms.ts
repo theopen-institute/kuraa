@@ -15,6 +15,7 @@
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
 import type { FeatureState } from './client.js';
+import type { DocumentTabFrame } from './shell.js';
 
 /** The service's name, a point of the core's (POINTS). @since kuraa.rooms 1.0 */
 export const KURAA_ROOMS = 'kuraa.rooms';
@@ -25,11 +26,18 @@ export interface RoomsService {
    * Open a document's room: its host's content, with what was typed here and never reached the host carried in (0136:
    * from a room that was replaced, from the file's room under the name it had before a rename, from a page closed
    * offline). `draft`: a new document with no file yet (0097), its room empty, its file made when there is first
-   * something in it. Close it (`close`) as it goes.
+   * something in it. `tab`: the document tab it is drawn in (0423 step 4), whose pane holds it (its standing, its
+   * access, its edits on their way, as the pane shows them); absent, held by none. Close it (`close`) as it goes.
    * @may workspace.live
    * @since kuraa.rooms 1.0
    */
-  open(path: string, options?: { draft?: boolean }): Room;
+  open(path: string, options?: { draft?: boolean; tab?: DocumentTabFrame }): Room;
+  /**
+   * Whether a document's room opens here now: the workspace lists its file, as a type the page opens. A file just made
+   * may not be listed yet (its room would not open): an editor embedded for it waits until it is.
+   * @since kuraa.rooms 1.0
+   */
+  opens(path: string): boolean;
 }
 
 /** Someone in the room: a person on a device, or this page itself (`self`, its other editors of it too). @since kuraa.rooms 1.0 */

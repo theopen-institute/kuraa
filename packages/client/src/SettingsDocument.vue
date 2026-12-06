@@ -11,11 +11,10 @@
 // view as it is by then. Another document open, the form is that one's.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { FormatPage, HeaderForm } from '@kuraa-writer/format-kit';
+import type { FormatPage, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';
-import { openHeader } from './docHeader.js';
 
 type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; version: number; hidden?: string[] };
 const props = defineProps<{
@@ -26,6 +25,8 @@ const props = defineProps<{
   opening: boolean;
   /** The open document's live view, whatever its format says of a header (none while it is being opened again). */
   view: () => EditorView | null;
+  /** The open document's header as its surface gives it (`OpenDocument.header`, 0423 step 4), as it is when asked. */
+  openHeader: () => OpenDocumentHeader | null;
 }>();
 
 /** The header the form shows: the last one given for this document, kept while the window is open on it. */
@@ -53,14 +54,10 @@ watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, dr
   form = null;
   if (!el || !path || !draw) return;
   el.replaceChildren();
-  const type = held.value!.type;
   form = draw(el, {
     path,
-    // The open document's header through the live view as it is when asked (docHeader.ts).
-    header: () => {
-      const v = props.view();
-      return v && !v.isDestroyed ? openHeader(type, v) : null;
-    },
+    // The open document's header as its surface gives it when asked (the editor's, through its live view).
+    header: () => props.openHeader(),
     onChange: (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);

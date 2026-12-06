@@ -22,9 +22,13 @@ import ts from 'typescript';
 import { POINTS as FEATURE_POINTS, serves, versionParts, type PointVersion } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_POINTS } from '@kuraa-writer/format-kit';
 import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
+import { POINTS as EDITOR_OWN_POINTS } from '@kuraa-writer/editor/contract';
 
-/** Every point the kits describe, at the version this Kuraa has. */
-const POINTS: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
+/**
+ * Every point the kits describe, at the version this Kuraa has; and the editor component's own (0423 step 4:
+ * `editor.plugins`, the bands, `editor.embed`), provided by its manifest, their versions in its contract's `POINTS`.
+ */
+const POINTS: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS, ...EDITOR_OWN_POINTS };
 
 /** The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. */
 const BARE_SINCE: { readonly [kit: string]: string | null } = {
@@ -32,7 +36,8 @@ const BARE_SINCE: { readonly [kit: string]: string | null } = {
   '@kuraa-writer/feature-kit': null,
   '@kuraa-writer/format-kit': 'kuraa.format',
   '@kuraa-writer/run-kit': null,
-  // The editor's points (0417 §1), their versions in feature-kit's table.
+  // The editor's points (0417 §1): each tag names its point (`@since editor.plugins 1.0`); their versions in its
+  // contract's `POINTS` (the editor component's own, 0423 step 4) and feature-kit's (`editor.footer`, `shown.*`).
   '@kuraa-writer/editor': null,
 };
 

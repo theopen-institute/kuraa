@@ -24,6 +24,8 @@ export interface FakeRoomsOptions {
   standing?: Partial<RoomStanding>;
   /** Whether the person may change each document (0066), by path: yes where unsaid. */
   mayChange?: { [path: string]: boolean };
+  /** Whether a document's room opens now (`opens`), by path: yes where unsaid. */
+  opens?: { [path: string]: boolean };
 }
 
 /** A fake room, as the part opened it. */
@@ -109,6 +111,7 @@ export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
   return {
     opened,
     open,
+    opens: (path) => o.opens?.[path] ?? true,
     rooms: live,
     setStanding: (path, standing) => {
       for (const r of live(path)) {

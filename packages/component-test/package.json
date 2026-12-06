@@ -39,6 +39,7 @@
     "udx-native": "1.22.1"
   },
   "peerDependencies": {
+    "@kuraa-writer/editor": "^1.0.0",
     "@kuraa-writer/format-kit": "^4.0.0",
     "@kuraa-writer/feature-kit": "^5.0.0",
     "@kuraa-writer/format-pandoc": "^0.1.0",

@@ -6,7 +6,7 @@ import type { DocumentType } from '../packages/kernel/src/index.js';
 import type { NodeLook } from '../packages/format-kit/src/prosemirror.js';
 import { decodeDoc, encodeDoc, patchState } from '../packages/session/src/server.js';
 import { hasPandoc, normalise, pandocAst, randomEdit, rng, textblocks } from './format-helpers.js';
-import { collectChunks } from '../packages/client/src/chunks.js';
+import { collectChunks } from '../packages/text-editor/src/chunks.js';
 import { blockLanguage } from '../packages/format-kit/src/blocks.js';
 import type { Node as PMNode } from 'prosemirror-model';
 

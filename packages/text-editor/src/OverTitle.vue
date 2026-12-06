@@ -3,15 +3,15 @@
 // contributions to `editor.overTitle`, 0417 §1), one above another in the order components are listed, hidden while
 // every part is empty; and the row just above the title (0413), in the element the format's editor puts there (EditorContext.overTitle): the document's icon, and
 // while the pointer is over the title's area, Add icon and what features offer there (Add cover). Add icon sets an icon
-// by chance (0419), and the icon, clicked, opens the picker for one chosen. Where the document may not be changed,
-// the icon is shown and nothing is offered.
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+// by chance (0419), and the icon, clicked, opens the picker for one chosen, in a dialog of the window's
+// (`ctx.window.dialog`, 0423 step 4). Where the document may not be changed, the icon is shown and nothing is offered.
+import { computed, createApp, onBeforeUnmount, reactive, watch } from 'vue';
 import { type OverTitleDocument, type OverTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import type { OpenDocumentHeader, WorkspaceFiles } from '@kuraa-writer/format-kit';
-import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel';
+import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/format-kit';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
-import type { Contributed } from '@kuraa-writer/feature-kit/client';
+import type { Contributed, PageContext, WindowTransient } from '@kuraa-writer/feature-kit/client';
 import FeatureMount from './FeatureMount.vue';
 import IconPicker from './IconPicker.vue';
 import { randomIcon } from './randomIcon.js';
@@ -30,6 +30,8 @@ const props = defineProps<{
   files: WorkspaceFiles | null;
   /** The row above the title, which the format's editor puts there. */
   row: HTMLElement;
+  /** The window's dialog (`ctx.window.dialog`), for the icon picker. */
+  dialog: PageContext['window']['dialog'];
 }>();
 
 const header = () => {
@@ -54,12 +56,26 @@ const icon = computed(() => {
   const i = documentIcon(header()?.get(ICON_FIELD));
   return i ? iconValue(i) : null;
 });
-const picking = ref(false);
+/** The icon picker open, in the window's dialog. */
+let picker: WindowTransient | null = null;
 function choose(value: string | null) {
-  picking.value = false;
+  picker?.close();
   if (props.readOnly) return;
   header()?.set({ [ICON_FIELD]: value });
 }
+function pick() {
+  picker?.close();
+  const t = props.dialog((element, transient) => {
+    const app = createApp(IconPicker, { has: !!icon.value, onChosen: (value: string | null) => choose(value), onClose: () => transient.close() });
+    app.mount(element);
+    return () => app.unmount();
+  }, { label: S.overTitle.pickerTitle, testid: 'icon-picker', className: 'modal icon-picker', away: true });
+  picker = t;
+  void t.closed.then(() => {
+    if (picker === t) picker = null;
+  });
+}
+onBeforeUnmount(() => picker?.close());
 
 /** What each part offers in the row (Add cover), by its key. */
 const offers = reactive(new Map<string, { label: string; run(from: HTMLElement): void }>());
@@ -113,7 +129,7 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
   </div>
   <Teleport :to="row">
     <div v-if="icon" class="over-title-icon">
-      <button v-if="!readOnly" type="button" :title="S.overTitle.changeIcon" :aria-label="S.overTitle.changeIcon" data-testid="doc-icon" @click="picking = true"><DocIcon :icon="icon" /></button>
+      <button v-if="!readOnly" type="button" :title="S.overTitle.changeIcon" :aria-label="S.overTitle.changeIcon" data-testid="doc-icon" @click="pick"><DocIcon :icon="icon" /></button>
       <span v-else data-testid="doc-icon"><DocIcon :icon="icon" /></span>
     </div>
     <div v-if="!readOnly" class="over-title-actions">
@@ -121,5 +137,4 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
       <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" @click="o.run($event.currentTarget as HTMLElement)">{{ o.label }}</button>
     </div>
   </Teleport>
-  <IconPicker v-if="picking" :has="!!icon" @chosen="choose" @close="picking = false" />
 </template>

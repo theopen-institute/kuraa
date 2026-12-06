@@ -103,6 +103,11 @@ device**, which also holds their settings for it (which notifications this devic
 every device). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
 open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
 switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
+Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
+**Which does it** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which does it
+here** in Settings › This device chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
+until something else is chosen, and where only one feature offers, there is nothing to choose and nothing is shown
+(0417 §7).
 Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
 on your computer with your other keys and pairings, never in a workspace, and on all your computers if you choose; a
@@ -333,8 +338,8 @@ Settings are in one window of four sections, each saying first who it applies to
 ([decision 0064](../decisions/0064-four-kinds-of-settings.md), [0169](../decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
 colour, your key, and how each kind of document is edited for you; on this device), **Document**
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
-workspace…**; packages, people and computers, its groups and permissions, and removing it from the
-list; in the workspace) and **Host** (its settings, only its owner changes them; and every component
+workspace…**; packages, people and computers, its groups and permissions, which feature does what where several
+offer to, and removing it from the list; in the workspace) and **Host** (its settings, only its owner changes them; and every component
 it has, the personal backup among them, with its settings for the open workspace). **Settings…** at
 the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none open, **Settings…** in the
 menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it

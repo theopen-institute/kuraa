@@ -25,8 +25,18 @@ const { drift } = (await import(join(ROOT, 'scripts/shared-lists.mjs'))) as { dr
 const nameOf = (pkg: string, sub: string) => (sub === '.' ? pkg : `${pkg}/${sub.slice(2)}`);
 /** What a kit publishes that is no module: its look's styles, the table itself. */
 const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
-/** The page's alone: a host half never imports them. */
-const PAGE_ONLY = new Set(['@kuraa-writer/feature-kit/client', '@kuraa-writer/editor/contract']);
+/**
+ * The page's alone: a host half never imports them. Of the components' contracts (0426, H3), those whose points and
+ * services are the page's: the PDF links and devices, the file tree's rows, the inspector's sections, the Library's
+ * references, the Text view's seams.
+ */
+const PAGE_ONLY = new Set([
+  '@kuraa-writer/feature-kit/client',
+  '@kuraa-writer/editor/contract',
+  ...['devices', 'files', 'inspector', 'library', 'onetext'].map((c) => `@kuraa-writer/${c}/contract`),
+]);
+/** The host's alone: Search's point, on the host (0218). */
+const HOST_ONLY = new Set(['@kuraa-writer/search/contract']);
 
 describe('the table of what is shared', () => {
   it("names each kit's published modules, and no other", () => {
@@ -41,6 +51,11 @@ describe('the table of what is shared', () => {
     const kitsModules = [...kits()].flatMap(([pkg, entries]) => (pkg === '@kuraa-writer/feature-ui' ? [] : entries.map((e) => (e === 'index' ? pkg : `${pkg}/${e}`))));
     expect(kitsModules.filter((m) => !PAGE_ONLY.has(m) && !HOST_SHARED.includes(m))).toEqual([]);
     expect(HOST_SHARED.filter((m) => PAGE_ONLY.has(m))).toEqual([]);
+  });
+
+  it('shares each contract with the page, but those whose points are the host’s alone (0426, H3)', () => {
+    const contracts = MODULES.filter((m) => /^@kuraa-writer\/[^/]+\/contract$/.test(m.name));
+    expect(contracts.filter((m) => !m.page).map((m) => m.name)).toEqual([...HOST_ONLY]);
   });
 
   it('gives each module of Kuraa’s its source file', () => {

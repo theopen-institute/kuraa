@@ -56,7 +56,7 @@ export function findCodes(all: Suggestion[], typed: string): Suggestion[] {
 
 /** Open the box. Returns how to close it (with nothing chosen, nothing typed). */
 export function openCodeBox(o: CodeBoxOptions): () => void {
-  const box = el('div', 'kuraa-codebox');
+  const box = el('div', 'annotations-box');
   box.dataset.testid = 'codebox';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', o.whole ? 'Code the document as a whole' : o.point ? 'Code this point' : 'Code the passage selected');
@@ -191,7 +191,7 @@ export interface MenuItem {
 
 /** A small menu beside an element (a tag in the margin): a heading, lines about it, and what can be done. Returns how to close it. */
 export function openMenu(at: HTMLElement, o: { title: string; color?: string; lines: string[]; items: MenuItem[] }): () => void {
-  const box = el('div', 'kuraa-codebox kuraa-codemenu');
+  const box = el('div', 'annotations-box kuraa-codemenu');
   box.dataset.testid = 'code-menu';
   box.setAttribute('role', 'menu');
   box.tabIndex = -1;

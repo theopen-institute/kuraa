@@ -16,8 +16,6 @@ import { SUFFIX, aboutOf, findPassage, isPoint, kindOf, readPage, type About } f
 import { KINDS, type AnnotatedDocument, type AnnotatedFile, type KindEditor, type RoomAnnotation, type Shown, type Store, type TopPart, type Whose } from '../kinds.js';
 import { el } from '../kit/dom.js';
 import { namesOf } from '../kit/people.js';
-import { KIT_CSS } from '../kit/style.js';
-import { LINE_ICON_CSS } from '../kit/view.js';
 
 /** The base's own, for one open document, besides what it gives the types. */
 interface Base extends Store {
@@ -121,9 +119,9 @@ interface TopBand {
 function topBand(store: Base, parts: TopPart[]): TopBand {
   if (store.top) return store.top;
   const made = parts.map((part) => ({ part, ...part.make() }));
-  const actions = el('div', { cls: 'kuraa-top-actions', testid: 'document-actions' }, ...made.map((m) => m.action));
+  const actions = el('div', { cls: 'annotations-top-actions', testid: 'document-actions' }, ...made.map((m) => m.action));
   const sections = [...made].sort((a, b) => a.part.order - b.part.order).map((m) => m.section);
-  const element = el('div', { cls: 'kuraa-top', testid: 'document-annotations' }, actions, ...sections);
+  const element = el('div', { cls: 'annotations-top', testid: 'document-annotations' }, actions, ...sections);
   element.contentEditable = 'false';
   element.setAttribute('role', 'group');
   element.setAttribute('aria-label', 'On the document as a whole');
@@ -140,7 +138,7 @@ function drawTop(store: Base, parts: TopPart[], view: EditorView, doc: Node): bo
   const band = topBand(store, parts);
   band.actions.hidden = !wants.some((w) => w.canBegin);
   // Nothing on it yet: only the actions, drawn over the space under the title, taking none of their own.
-  band.element.classList.toggle('kuraa-top-empty', !wants.some((w) => w.has));
+  band.element.classList.toggle('annotations-top-empty', !wants.some((w) => w.has));
   parts.forEach((p, i) => {
     band.parts[i]!.action.hidden = !wants[i]!.canBegin;
     p.draw(view, doc);
@@ -328,29 +326,3 @@ export function shown(ctx: AnnotatedFile): ShownParts {
     },
   };
 }
-
-
-/**
- * On the document as a whole, under its title: set apart from the text, as an inline comment's thread is. What begins
- * one is drawn in the space between the title and what is under it, taking none of its own, shown while the title (or
- * it) is pointed at or has the focus; always where nothing points (a touch screen), faintly. Each type's section is its own.
- */
-const TOP_CSS = `
-.kuraa-top { position: relative; margin: 0 0 1.2em; display: flex; flex-direction: column; gap: 8px; font: 13.5px/1.45 var(--font, system-ui); white-space: normal; cursor: default; user-select: text; }
-.kuraa-top:not(.kuraa-top-empty) { padding-top: 6px; }
-.kuraa-top.kuraa-top-empty { display: block; margin: 0; }
-.kuraa-top-actions { position: absolute; left: -6px; bottom: 100%; display: flex; gap: 2px; visibility: hidden; opacity: 0; transition: opacity 0.15s, visibility 0s 0.15s; }
-.kuraa-top-actions[hidden] { display: none; }
-.kuraa-top:has(> .kuraa-top-actions:not([hidden])) { padding-top: 10px; }
-.kuraa-top:has(> .kuraa-top-actions:not([hidden])) > .kuraa-top-actions { transform: translateY(5px); }
-.ProseMirror:has(.doc-title-block:hover) .kuraa-top-actions, .ProseMirror:has(.doc-title-block:focus-within) .kuraa-top-actions, .kuraa-top-actions:hover, .kuraa-top-actions:focus-within { visibility: visible; opacity: 1; transition: opacity 0.15s; }
-@media (hover: none) { .kuraa-top-actions { visibility: visible; opacity: 0.7; } }
-.kuraa-top-action { all: unset; display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border-radius: 6px; color: var(--muted, #666); font: 12px/18px var(--font, system-ui); cursor: pointer; white-space: nowrap; }
-.kuraa-top-action[hidden] { display: none; }
-.kuraa-top-action:hover, .kuraa-top-action:focus-visible { background: color-mix(in srgb, var(--text, #000) 8%, transparent); color: var(--text, inherit); }
-.kuraa-top-action:focus-visible { outline: 2px solid var(--accent, #4a7); outline-offset: -2px; }
-.kuraa-top-icon { width: 14px; height: 14px; ${LINE_ICON_CSS} }
-`;
-
-/** Its styles, on the page while it is in use (0417 §3): what the types share, and the band under the title. */
-export const STYLES = KIT_CSS + TOP_CSS;

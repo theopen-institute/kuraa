@@ -11,7 +11,7 @@ import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-w
 import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
-import { LINE_ICON_CSS, lineIcon } from '@kuraa-writer/annotations/contract';
+import { lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 
 /** What it shares with the rest of the client half (client.ts), given it, so neither imports the other. */
@@ -396,7 +396,7 @@ export function onShownComments(fn: () => void): () => void {
 /** The panel's list for a PDF: its comments in the order of their passages, then its highlights; those no longer found last. */
 export function mountShownComments(root: HTMLElement, e: ShownComments): () => void {
   const body = document.createElement('div');
-  body.className = 'kuraa-comments kuraa-shown-comments';
+  body.className = 'annotations-panel kuraa-shown-comments';
   body.dataset.testid = 'pdf-comments-panel';
   root.append(body);
   const byPlace = (a: ListedAnnotation, b: ListedAnnotation) => (a.at?.from ?? Infinity) - (b.at?.from ?? Infinity) || a.when.localeCompare(b.when);
@@ -408,7 +408,7 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     const about = aboutOf(a.item);
     const quote = document.createElement('button');
     quote.type = 'button';
-    quote.className = 'kuraa-quote';
+    quote.className = 'annotations-quote';
     quote.textContent = about?.kind === 'passage' ? about.exact : '';
     quote.title = a.at ? T.showIt : T.notFound;
     quote.disabled = !a.at;
@@ -466,7 +466,7 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
 export const SHOWN_CSS = `
 .kuraa-shown-said { margin: 0 0 6px; font-size: 12px; color: var(--muted, #666); }
 .kuraa-shown-chip { position: absolute; right: 20px; bottom: 14px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
-.kuraa-shown-chip-icon { width: 14px; height: 14px; ${LINE_ICON_CSS} }
+.kuraa-shown-chip-icon { width: 14px; height: 14px; }
 .kuraa-shown-chip:hover, .kuraa-shown-chip:focus-visible { color: inherit; border-color: var(--muted, #888); }
 .kuraa-shown-comments { padding: 4px 12px 12px; }
 .kuraa-shown-heading { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted, #666); }

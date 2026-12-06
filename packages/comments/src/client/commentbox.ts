@@ -50,7 +50,7 @@ export function openCard(win: FeatureWindow, o: CardOptions): Card {
   }, {
     label: o.label,
     testid: o.testid,
-    className: 'kuraa-codebox kuraa-card',
+    className: 'annotations-box kuraa-card',
     // Its box to write in, where it has one, takes focus (`data-autofocus`); else it is left in the text.
     focus: false,
     holding: () => o.holding(),

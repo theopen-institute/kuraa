@@ -11,7 +11,7 @@
 // kept, so a reply arriving does not take a reply being written away.
 import { browserStorage } from '@kuraa-writer/feature-kit/client';
 import { composer } from './commentbox.js';
-import { LINE_ICON_CSS, lineIcon } from '@kuraa-writer/annotations/contract';
+import { lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 
 export interface Message {
@@ -248,7 +248,7 @@ export function threadView(o: ThreadOptions): ThreadView {
       const meta = make('div', 'kuraa-inline-meta');
       const name = make('span', 'kuraa-inline-name', m.who);
       if (m.named) name.title = m.named;
-      meta.append(name, make('span', 'kuraa-meta', ` · ${m.when}${m.edited ? ' · edited' : ''}`));
+      meta.append(name, make('span', 'annotations-meta', ` · ${m.when}${m.edited ? ' · edited' : ''}`));
       body.append(meta);
       // Yours to edit or delete: beside who and when, shown as the message is pointed at.
       if (m.mine && t.canWrite && editing !== m.id) {
@@ -337,7 +337,7 @@ export const INLINE_CSS = `
 .kuraa-inline { --rail: var(--accent, #2f6f5e); position: relative; margin: 0.2em 0 1.1em; padding: 8px 12px 10px 14px; border: 1px solid color-mix(in srgb, var(--rail) 22%, var(--border, #ddd)); border-left: 3px solid var(--rail); border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); color: var(--text, inherit); font: 13.5px/1.45 var(--font, system-ui); font-variant-ligatures: normal; cursor: default; user-select: text; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
 .kuraa-inline.kuraa-inline-folded { padding-bottom: 8px; background: transparent; }
 .kuraa-inline-head { display: flex; align-items: center; gap: 8px; color: var(--muted, #666); font-size: 12px; min-width: 0; }
-.kuraa-inline-icon { width: 15px; height: 15px; ${LINE_ICON_CSS} }
+.kuraa-inline-icon { width: 15px; height: 15px; }
 .kuraa-inline-title { font-weight: 600; letter-spacing: 0.01em; }
 .kuraa-inline-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .kuraa-inline-fold { margin-left: auto; }
@@ -350,7 +350,7 @@ export const INLINE_CSS = `
 .kuraa-inline .kuraa-inline-message { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 0; }
 .kuraa-inline-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .kuraa-inline-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 4px; font-size: 12px; }
-.kuraa-inline-meta .kuraa-meta { white-space: pre; }
+.kuraa-inline-meta .annotations-meta { white-space: pre; }
 .kuraa-inline-name { font-weight: 600; color: color-mix(in srgb, var(--who-color, var(--accent, #2f6f5e)) 72%, var(--text, #000)); }
 .kuraa-inline-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .kuraa-inline-tools { display: inline-flex; gap: 10px; margin-left: auto; opacity: 0; transition: opacity 120ms; }

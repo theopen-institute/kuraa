@@ -24,6 +24,7 @@ import { basename, dirname, join, posix, relative, resolve, sep } from 'node:pat
 import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from '@kuraa-writer/run-kit';
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
+import { applyLooks, lookWordStyles } from './looks.js';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { Programs } from './programs.js';
 import { resolveLinks } from './links.js';
@@ -200,6 +201,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   if (meta) for (const k of ['bibliography', 'csl', 'css', 'reference-doc', 'cover-image']) delete meta[k];
   // Images placed and columns side by side, as the format can have them (0130).
   layOut(tree as { blocks?: [] }, ext);
+  // Text colours, backgrounds and alignment, as the format can have them (0439).
+  applyLooks(tree as { blocks?: [] }, ext);
   if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} could not be found in the workspace, and ${missing.size === 1 ? 'its description is' : 'their descriptions are'} shown instead: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
   await writeFile(join(out, 'tree.json'), JSON.stringify(tree));
 
@@ -242,7 +245,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   const wrote = await pandoc(args);
   if (wrote) return { ok: false, message: `The document could not be rendered: ${wrote}`, log: await log() };
 
-  // Word: the placement styles pandoc made, aligned.
+  // Word: the placement styles pandoc made, aligned; the looks' styles given their colours and alignment (0439).
   if (ext === 'docx') await alignWordFile(join(out, 'document.docx'));
 
   // 4. A PDF: Typst, on what pandoc wrote.
@@ -261,13 +264,13 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   return { ok: true, output: `out/document.${ext}`, message: [`Rendered to ${NAMES[ext]}.`, ...notes].join(' '), log: await log(), ...(commented ? { comments: commented } : {}) };
 }
 
-/** A Word file with its placement styles aligned (layout.ts), if pandoc made any. */
+/** A Word file with its placement styles aligned (layout.ts) and its looks' styles given their look (looks.ts), if pandoc made any. */
 async function alignWordFile(file: string): Promise<void> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
   const styles = files['word/styles.xml'];
   if (!styles) return;
   const before = strFromU8(styles);
-  const after = alignWordStyles(before);
+  const after = lookWordStyles(alignWordStyles(before));
   if (after === before) return;
   files['word/styles.xml'] = strToU8(after);
   await writeFile(file, zipSync(files, { level: 6 }));

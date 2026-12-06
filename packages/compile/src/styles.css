@@ -1,0 +1,34 @@
+/* Compile (0093): its surface beside the document, what goes in a folder's book and how. A row is compile-row-folder or
+   compile-row-document by its kind, and compile-row-out where it is left out. */
+.compile-panel { display: grid; gap: var(--sp-10); padding: var(--sp-10) var(--sp-12); align-content: start; }
+.compile-folder { margin: 0; font-size: var(--fs-14); font-weight: 500; }
+.compile-folder-name { font-weight: 700; }
+.compile-field { display: grid; gap: var(--sp-3); }
+.compile-field > span, .compile-formats legend { color: var(--muted); font-size: var(--fs-12); }
+.compile-formats { border: 0; margin: 0; padding: 0; display: flex; gap: var(--sp-12); flex-wrap: wrap; }
+.compile-formats legend { padding: 0; margin-bottom: 3px; }
+.compile-about { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.compile-contents { display: grid; gap: var(--sp-3); }
+.compile-contents-head { display: flex; justify-content: space-between; gap: var(--sp-8); color: var(--muted); font-size: var(--fs-12); }
+.compile-total { font-variant-numeric: tabular-nums; }
+.compile-progress { height: 4px; border-radius: var(--r-2); background: var(--border); overflow: hidden; }
+.compile-progress > span { display: block; height: 100%; background: var(--accent); }
+.compile-words { flex: none; color: var(--muted); font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
+.compile-row-out > .compile-words { opacity: 0.5; }
+.compile-target > input { max-width: 10em; }
+.compile-check { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--fs-13); }
+.compile-check > input { margin: 0; }
+.compile-field > select { max-width: 100%; }
+.compile-outline { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-4); }
+.compile-row { display: flex; align-items: center; gap: var(--sp-6); padding-top: var(--sp-2); padding-bottom: var(--sp-2); padding-right: var(--sp-6); font-size: var(--fs-13); }
+.compile-row > input { margin: 0 0 0 6px; flex: none; }
+.compile-row-folder > .compile-name { font-weight: 600; }
+.compile-row-out > .compile-name { opacity: 0.5; text-decoration: line-through; }
+.compile-level { flex: none; min-width: 2.6em; color: var(--muted); font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-11); }
+.compile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compile-heading { flex: none; display: inline-flex; align-items: center; gap: var(--sp-3); color: var(--muted); font-size: var(--fs-11); cursor: pointer; }
+.compile-heading > input { margin: 0; }
+.compile-actions { display: flex; gap: var(--sp-6); }
+.compile-status { margin: 0; font-size: var(--fs-12); }
+.compile-warn { margin: 0; color: var(--warn); font-size: var(--fs-12); }
+.compile-log { max-height: 240px; overflow: auto; font-size: var(--fs-11); white-space: pre-wrap; }

@@ -76,7 +76,7 @@ test('a folder arranged by hand in the file tree; a document left out of Compile
   await page.getByTestId(`compile-include:${folder}/tide.md`).uncheck();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toBeAttached();
   await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('exclude:\n  - tide.md\n');
-  await expect(page.getByTestId(`compile-row:${folder}/tide.md`)).toHaveClass(/\bout\b/);
+  await expect(page.getByTestId(`compile-row:${folder}/tide.md`)).toHaveClass(/\bcompile-row-out\b/);
   await page.getByTestId(`compile-include:${folder}/tide.md`).check();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toHaveCount(0);
 

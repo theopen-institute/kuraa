@@ -7,11 +7,17 @@
 // Its parts are contributions to the shell's points (0417 §1, §3): its heading on the shortcuts sheet to
 // `shell.menus`, the search to `shell.providers` (a slot, §7), the saved search's page to `shell.tabs`, each closing
 // over its context.
+//
+// Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
+// from styles.css, every class it draws starting "search-", beside feature-ui's common ones). Its host half imports the
+// kit, sets' contract (a set's columns, as search reads them) and its own libraries. packages/component-test/test/sealed.test.ts
+// builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
 import SavedPage from './SavedPage.vue';
 import SearchResults from './SearchResults.vue';
 import { KEYS, S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 export const searchClient = definePage('search', (ctx) => ({
   contributes: [
@@ -43,6 +49,7 @@ export const searchClient = definePage('search', (ctx) => ({
       },
     }),
   ],
+  styles: STYLES,
 }));
 
 // Its manifest's page module (0333): the feature's page part.

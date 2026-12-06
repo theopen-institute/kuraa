@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "engine-r",
+    "label": "R",
     "host": "./src/index.ts",
     "runtimes": ["node"],
     "brings": {
@@ -19,6 +19,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@kuraa-writer/links": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*"
   },
   "peerDependencies": {

@@ -868,6 +868,9 @@ importers:
 
   packages/engine-r:
     dependencies:
+      '@kuraa-writer/links':
+        specifier: workspace:*
+        version: link:../links
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit

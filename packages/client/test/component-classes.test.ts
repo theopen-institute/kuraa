@@ -22,7 +22,6 @@ type Exceptions = readonly { component: string; classes: readonly string[] }[];
  */
 const STILL_THE_CLIENTS: Exceptions = [
   { component: 'code', classes: ['code-drawing', 'code-node', 'code-node-attr', 'code-node-header', 'code-node-tools'] },
-  { component: 'composition', classes: ['composition-current', 'composition-fading', 'composition-typewriter'] },
   { component: 'files', classes: ['files-list', 'files-list-folder'] },
   { component: 'read-aloud', classes: ['read-aloud-sentence', 'read-aloud-word'] },
 ];

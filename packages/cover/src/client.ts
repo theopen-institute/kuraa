@@ -2,12 +2,19 @@
 // Change, Reposition, Remove; Add cover offered above the title while it has none), and the picker, a dialog
 // (`shell.surfaces`, the dialog layer: Upload, In the workspace, Unsplash). The picker is told which document's band
 // opened it, for what it reaches through the band (the document's files).
+//
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's contract, Vue) and its own
+// files; its look is its own (`styles`, from styles.css, every class it draws starting "cover-", beside feature-ui's
+// common ones). packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
+// reads its document through the band's point (`editor.overTitle`: its path, header, files and who may change it),
+// never ProseMirror's view.
 import { createApp, shallowRef } from 'vue';
 import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_OVER_TITLE, type OverTitleDocument } from '@kuraa-writer/editor/contract';
 import CoverBand from './CoverBand.vue';
 import CoverPicker from './CoverPicker.vue';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** The open document's band, while one is drawn: what the picker adds a cover through. */
 export const band = shallowRef<OverTitleDocument | null>(null);
@@ -42,6 +49,7 @@ export const coverPage = definePage('cover', (ctx) => ({
       },
     }),
   ],
+  styles: STYLES,
 }));
 
 export default coverPage;

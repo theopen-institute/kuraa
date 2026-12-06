@@ -1489,12 +1489,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .foot-panels { display: flex; justify-content: center; gap: var(--sp-16); padding: var(--sp-4) var(--sp-12) var(--sp-6); color: var(--muted); font-size: var(--fs-12); }
 .app.page-alone .foot-panels { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--surface) 40%); padding-top: var(--sp-14); }
 
-/* Composition mode (0120), its part of the editor: room below the end for typewriter scrolling; the other paragraphs faded. */
-.composition-typewriter { padding-bottom: 55vh !important; }
-.composition-fading > * { opacity: 0.3; transition: opacity 0.25s; }
-.composition-fading > .composition-current { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .composition-fading > * { transition: none; } }
-
 /* Reading aloud (0254): the sentence being said shaded, the word being said marked in it. */
 .read-aloud-sentence { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .read-aloud-word { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-2); }

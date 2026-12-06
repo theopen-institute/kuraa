@@ -25,9 +25,9 @@ function changeOrder(descending: boolean) {
 </script>
 
 <template>
-  <div class="set-sort" data-testid="set-sort">
-    <div class="set-filter">
-      <span class="set-filter-word">{{ S.sortWord }}</span>
+  <div class="sets-sort" data-testid="set-sort">
+    <div class="sets-filter">
+      <span class="sets-filter-word">{{ S.sortWord }}</span>
       <select :value="sort?.key ?? ''" :aria-label="S.sortField" data-testid="set-sort-key" @change="changeKey(($event.target as HTMLSelectElement).value)">
         <option value="">{{ S.folderOrder }}</option>
         <option v-for="x in fields" :key="x.key" :value="x.key">{{ x.name }}</option>
@@ -39,6 +39,6 @@ function changeOrder(descending: boolean) {
         <option value="descending">{{ S.orderWords(kind)[1] }}</option>
       </select>
     </div>
-    <p class="set-help">{{ sort ? S.sortHelp : S.folderOrderHelp }}</p>
+    <p class="sets-help">{{ sort ? S.sortHelp : S.folderOrderHelp }}</p>
   </div>
 </template>

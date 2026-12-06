@@ -6,6 +6,7 @@
 // a filter and a sort, kept in the set's file; a column taken away, the
 // documents' fields left as they were; the folder clicked again, the list; a box
 // checked while a list asked for before it is on its way, that list answering after;
+// a set left without columns opened again, its columns not opened then (0437: only a set just made);
 // a set's columns under its documents' titles, Done checked there (0375).
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -297,6 +298,28 @@ test('a box checked while a list asked for before it is on its way: the list, an
   await letGo();
   await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('\ndone: true\n');
   await expect(box).toBeChecked();
+});
+
+test('a set left without columns opens again as its list, its columns not opened each time', async ({ page }) => {
+  const folder = `bare-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
+  await page.getByTestId('context:make-set').click();
+  // Just made: its columns open, to choose them; closed with none chosen.
+  await expect(page.getByTestId('set-columns')).toBeVisible();
+  await page.getByTestId('set-columns-close').click();
+  await expect(page.getByTestId('set-columns')).toHaveCount(0);
+
+  // The page opened again and the set with it: its list, the columns behind their button.
+  await page.reload();
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(page.getByTestId('set-title')).toHaveText(folder);
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('set-columns')).toHaveCount(0);
+  await page.getByTestId('set-columns-toggle').click();
+  await expect(page.getByTestId('set-columns')).toBeVisible();
 });
 
 test('a document added under filters takes what they set; a default stands as a placeholder; the title takes the room left (0278)', async ({ page, browserName }) => {

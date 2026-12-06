@@ -45,6 +45,8 @@ async function host(dir: string, o: Partial<RunOptions> & { arch?: string; slowM
   const { arch, slowMs, ...run } = o;
   const running = await startHost({
     dir, port: 0,
+    // No shown types' services (0428 §6): office's LibreOffice would be listed with the fake tools.
+    formatServices: [],
     run: { engines: ['typeset'], environment: 'toolbox', components: [TOOLS], allowInstalls: true, dataDir: temp('data'), options: { toolbox: { arch, slowMs } }, ...run },
     timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 },
   });

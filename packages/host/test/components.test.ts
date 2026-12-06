@@ -14,6 +14,7 @@ import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';
 import { loadRunComponents } from '../src/components.js';
 import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
 
 const ECHO = join(import.meta.dirname, 'fixtures/echo-engine');
 const ENVS = join(import.meta.dirname, 'fixtures/environments');
@@ -159,7 +160,9 @@ describe('run components', () => {
 
   it('says what open-source projects each rests on (0267): Kuraa’s own theirs, one said twice once, one not what it says refused', async () => {
     const standard = await loadRunComponents(standardRunComponents);
-    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'LibreOffice', 'Pandoc', 'Typst', 'Kokoro']));
+    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'Pandoc', 'Typst', 'Kokoro']));
+    // LibreOffice is office's format service's now (0428 §6), not a run component's.
+    expect(standardFormatServices.flatMap(([, s]) => s.acknowledges ?? []).map((a) => a.name)).toContain('LibreOffice');
     const pandocToo = defineRunComponent({ name: 'again', acknowledges: [{ name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Again.', group: 'documents' }] });
     expect((await loadRunComponents([...standardRunComponents, pandocToo])).acknowledgments.filter((a) => a.name === 'Pandoc')).toHaveLength(1);
     const odd = defineRunComponent({ name: 'odd', acknowledges: [{ name: 'X', licence: 'MIT', url: 'ftp://x', about: 'X.', group: 'documents' }] });

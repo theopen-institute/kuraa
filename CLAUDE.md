@@ -57,7 +57,10 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
 - **Cheap checks, always, before a merge** (and after resolving a conflict): `pnpm typecheck` and
   `pnpm lint`, about 10 seconds each on the whole repository; while working, `pnpm exec eslint
   <changed files>` takes under a second. Not through the test gate: they are not tests. A branch
-  merges only once both pass.
+  merges only once both pass. And `pnpm compat`, the kits' compatibility check
+  ([0434](docs/decisions/0434-feature-kit-split-by-part-old-majors-served.md)): after changing a kit's
+  declarations or points, run `pnpm compat --write` and commit `compat/declarations/` (a conflict there
+  is resolved by running it again), or CI's Check fails.
 - **Tests, only for a real question**, through the machine's test gate (`~/.claude/CLAUDE.md`):
   - **Run a test when there is something it would answer** that reading the change can't: a
     behaviour changed and you are not sure of it, a bug fixed (the test that shows it fixed), a test

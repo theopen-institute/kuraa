@@ -22,15 +22,28 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
-import { serves, versionParts, type PointVersion } from '@kuraa-writer/feature-kit';
+import { serves, versionParts, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_OWN_POINTS } from '@kuraa-writer/editor/contract';
-import { KITS, KITS_POINTS } from './kits.js';
+import { KITS, KITS_POINTS, KITS_SERVED } from './kits.js';
 
 /**
  * Every point the kits describe, at the version this Kuraa has; and the editor component's own (0423 step 4:
  * `editor.plugins`, the bands, `editor.embed`), provided by its manifest, their versions in its contract's `POINTS`.
  */
 const POINTS: { readonly [point: string]: PointVersion } = { ...KITS_POINTS, ...EDITOR_OWN_POINTS };
+
+/** The older majors still served (0434 §2): a tag naming one is a member of that major's declarations. */
+const SERVED: ServedPoints = KITS_SERVED;
+
+/**
+ * The tables these checks read points by: every point at its newest version, and the older majors still served. The
+ * kits' (and the editor's), where unsaid; a test gives its own.
+ */
+export interface PointTables {
+  points: { readonly [point: string]: PointVersion };
+  served: ServedPoints;
+}
+const TABLES: PointTables = { points: POINTS, served: SERVED };
 
 /**
  * The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. Every kit's
@@ -56,8 +69,16 @@ const DATA_POINTS = new Set(['kuraa.theme', 'kuraa.style', 'kuraa.language']);
 
 /** What a component's code uses of Kuraa's points. */
 export interface PointsUsed {
-  /** Each point whose members it uses, at the newest minor among them, and one member that asks for it (where). */
+  /**
+   * Each point whose members of its newest major it uses, at the newest minor among them, and one member that asks for
+   * it (where).
+   */
   since: { [point: string]: { version: PointVersion; member: string; at: string } };
+  /**
+   * Each point whose members of an older major still served it uses (0434 §2: the old declarations beside the new, each
+   * member tagged with its major), by that major, at the newest minor among them.
+   */
+  older?: { [point: string]: { [major: string]: { version: PointVersion; member: string; at: string } } };
   /** The services it asks for by name, each as its point (`kuraa.runs`, `platform.menuBar`), and where. */
   asked: { [point: string]: string };
   /** Whether it asks for a service by a name that is not known as it is written (not a constant). */
@@ -165,11 +186,12 @@ function packageOf(cache: Map<string, PackageRead>, file: string): PackageRead {
 }
 
 /**
- * The point and version a declaration's `@since` asks for, if it asks for one known in the same major: a kit's
- * (`kit`, for its bare tags), or one of `points` (the kits', and a component's own where the declaration is its).
+ * The point and version a declaration's `@since` asks for, if it asks for one known in the same major or an older one
+ * still served (`older`): a kit's (`kit`, for its bare tags), or one of `points` (the kits', and a component's own where
+ * the declaration is its).
  */
-function sinceOf(decl: ts.Declaration, kit: string | null, points: { readonly [point: string]: PointVersion }): { point: string; version: PointVersion } | null {
-  let found: { point: string; version: PointVersion } | null = null;
+function sinceOf(decl: ts.Declaration, kit: string | null, points: { readonly [point: string]: PointVersion }, served: ServedPoints): { point: string; version: PointVersion; older: boolean } | null {
+  let found: { point: string; version: PointVersion; older: boolean } | null = null;
   for (const tag of ts.getJSDocTags(decl)) {
     if (tag.tagName.text !== 'since') continue;
     const text = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
@@ -178,10 +200,12 @@ function sinceOf(decl: ts.Declaration, kit: string | null, points: { readonly [p
     const point = said[1] ? pointNamed(said[1], points) : kit ? BARE_SINCE[kit] ?? null : null;
     if (!point) continue;
     const now = versionParts(points[point]!);
-    // An older major's members are all in the point's .0.
-    if (Number(said[2]) !== now.major) continue;
+    // An older major still served (0434 §2): a member of its declarations, beside the newest's. Any other older major's
+    // members are all in the point's .0.
+    const older = Number(said[2]) !== now.major;
+    if (older && !(served[point] ?? []).some((v) => versionParts(v).major === Number(said[2]))) continue;
     const version = `${said[2]}.${said[3]}` as PointVersion;
-    if (!found || versionParts(version).minor > versionParts(found.version).minor) found = { point, version };
+    if (!found || (found.older && !older) || (found.older === older && versionParts(version).minor > versionParts(found.version).minor)) found = { point, version, older };
   }
   return found;
 }
@@ -202,7 +226,7 @@ const servicePoint = (name: string) => (name.includes('.') ? name : `kuraa.${nam
  * What the code of these files uses of Kuraa's points, read with this program's checker (made over them, with the
  * kits they import).
  */
-export function pointsUsed(program: ts.Program, files: readonly string[]): PointsUsed {
+export function pointsUsed(program: ts.Program, files: readonly string[], tables: PointTables = TABLES): PointsUsed {
   const checker = program.getTypeChecker();
   const packages = new Map<string, PackageRead>();
   const used: PointsUsed = { since: {}, asked: {}, askedUnknown: false, may: {} };
@@ -235,8 +259,15 @@ export function pointsUsed(program: ts.Program, files: readonly string[]): Point
         const entries = second === 'null' ? [may.withNull!] : second === 'maybe' ? [may.entry, may.withNull!] : [may.entry];
         for (const entry of entries) used.may[entry] ??= { member: symbol.name, at: where(node) };
       }
-      const since = sinceOf(decl, kit, own ? { ...POINTS, ...own } : POINTS);
+      const since = sinceOf(decl, kit, own ? { ...tables.points, ...own } : tables.points, tables.served);
       if (!since) continue;
+      if (since.older) {
+        const major = String(versionParts(since.version).major);
+        const byMajor = ((used.older ??= {})[since.point] ??= {});
+        const was = byMajor[major];
+        if (!was || versionParts(since.version).minor > versionParts(was.version).minor) byMajor[major] = { version: since.version, member: symbol.name, at: where(node) };
+        continue;
+      }
       const had = used.since[since.point];
       if (!had || versionParts(since.version).minor > versionParts(had.version).minor) {
         used.since[since.point] = { version: since.version, member: symbol.name, at: where(node) };
@@ -305,16 +336,32 @@ export interface NamedPoints {
  * uses, a point it uses but does not name (not a data file's), a service asked for by name that it does not name, and
  * a service it names (a platform service, a core one) that its code never asks for.
  */
-export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
+export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointTables = TABLES): string[] {
   const problems: string[] = [];
   const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point];
-  for (const [point, u] of Object.entries(used.since).sort(([a], [b]) => a.localeCompare(b))) {
+  const majorOf = (version: string) => Number(/^(\d+)\./.exec(version)?.[1] ?? NaN);
+  // What its code uses of each major: a member of a major its manifest does not name is no member of what the host
+  // gives it (0434 §2: the old declarations beside the new, each served in its own major).
+  const uses = [
+    ...Object.entries(used.since),
+    ...Object.entries(used.older ?? {}).flatMap(([point, byMajor]) => Object.values(byMajor).map((u): [string, typeof u] => [point, u])),
+  ].sort(([a], [b]) => a.localeCompare(b));
+  for (const [point, u] of uses) {
     const said = named(point);
+    const field = m.requires?.[point] !== undefined ? 'requires' : 'uses';
     if (said === undefined) {
       if (!DATA_POINTS.has(point)) problems.push(`its code uses ${u.member} (${point} ${u.version}, ${u.at}), but its manifest names no ${point}: "requires" (or "uses", where it does without) { "${point}": "${u.version}" }`);
+    } else if (/^\d+\.\d+$/.test(said) && majorOf(said) !== majorOf(u.version)) {
+      problems.push(`its code uses ${u.member} (${point} ${u.version}, ${u.at}), a member of ${point} ${majorOf(u.version)}, but its manifest's "${field}" says ${point} ${said}: use ${point} ${majorOf(said)}'s members, or name the major it uses`);
     } else if (!(/^\d+\.\d+$/.test(said) && serves(said as PointVersion, u.version))) {
-      const field = m.requires?.[point] !== undefined ? 'requires' : 'uses';
       problems.push(`its code uses ${u.member} (${point} ${u.version}, ${u.at}), but its manifest's "${field}" says ${point} ${said}: say "${u.version}"`);
+    }
+  }
+  // A major the kits only serve (0434 §2): it runs, through a translation; the newest is what to build against.
+  for (const [point, said] of Object.entries({ ...m.uses, ...m.requires }).sort(([a], [b]) => a.localeCompare(b))) {
+    const newest = tables.points[point];
+    if (newest && /^\d+\.\d+$/.test(said) && majorOf(said) < versionParts(newest).major && (tables.served[point] ?? []).some((v) => serves(v, said))) {
+      problems.push(`its manifest names ${point} ${said}, a major this Kuraa serves only through a translation: build it against ${point} ${newest}, the newest`);
     }
   }
   for (const [point, at] of Object.entries(used.asked).sort(([a], [b]) => a.localeCompare(b))) {

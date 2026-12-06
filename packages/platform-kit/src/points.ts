@@ -24,3 +24,10 @@ export const POINTS = Object.freeze({
   'platform.keyStore': '1.0',
   'platform.wake': '1.0',
 } as const satisfies { readonly [id: string]: PointVersion });
+
+/**
+ * The older majors of platform-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
+ * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ */
+export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });

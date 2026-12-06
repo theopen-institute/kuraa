@@ -7,7 +7,8 @@
 // them, with --component for more) and turns running on.
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import { CODE_POINTS, POINTS as RUN_POINTS, RUN_ID, type Engine, type Environment, type Renderer, type Tool } from '@kuraa-writer/run-kit';
-import { manifestSchema, serves } from './manifest-schema.js';
+import { contributionsAsNewest, servedBy } from '@kuraa-writer/feature-kit';
+import { CORE_POINTS, manifestSchema } from './manifest-schema.js';
 
 export interface RunProviders {
   engines: Map<string, Engine>;
@@ -63,12 +64,13 @@ export function runProviders(features: readonly HostFeature[] = [], manifests: r
   }
   for (const f of features) {
     if (o.on && !o.on(f.id)) continue;
-    for (const c of f.contributes ?? []) {
+    // One written for an older major still served, wrapped into the newest's contract (0434 §4).
+    for (const c of contributionsAsNewest(CORE_POINTS, f.contributes)) {
       const code = CODE_POINTS.find((p) => p.point.id === c.point.id);
       if (!code || c.opened) continue;
       const offered = RUN_POINTS[code.point.id as keyof typeof RUN_POINTS];
       const asked = named.get(f.id)?.[code.point.id];
-      if (c.point.version !== code.point.version || !asked || !serves(offered, asked as `${number}.${number}`)) {
+      if (c.point.version !== code.point.version || !asked || !servedBy(offered, CORE_POINTS.served[code.point.id], asked)) {
         o.log?.(`the feature ${f.id} contributes to ${code.point.id}, ${asked ? `at ${asked}, which this host does not serve (${offered})` : 'which its manifest does not name'}: passed over`);
         continue;
       }

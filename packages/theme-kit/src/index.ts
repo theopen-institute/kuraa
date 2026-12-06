@@ -12,7 +12,8 @@
 
 import { POINTS, versionParts } from './points.js';
 /** The points this kit describes, each at its version (0403, 0434). */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 
 /**
  * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a

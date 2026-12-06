@@ -9,7 +9,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
-import type { Budget, Notice } from '@kuraa-writer/feature-kit';
+import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
 import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
 import { HostFeatures, keptAs } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
@@ -209,6 +209,11 @@ export interface HostOptions {
    * provides and may do. A feature no manifest brings is given nothing a manifest would name.
    */
   manifests?: readonly unknown[];
+  /**
+   * What it serves of the core's points (0434 §2, §4): the kits' newest versions, the older majors they still serve, and
+   * the translations that serve them (the kits' tables, `CORE_POINTS`, where unsaid). A test gives a point of its own.
+   */
+  points?: PointsServed;
   /**
    * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
@@ -550,7 +555,7 @@ export class Host {
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
-    this.features = new HostFeatures(this.featurePort(), options.features, options.manifests);
+    this.features = new HostFeatures(this.featurePort(), options.features, options.manifests, options.points);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);

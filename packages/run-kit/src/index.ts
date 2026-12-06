@@ -26,4 +26,5 @@
 // passes over a contribution to one it does not serve. What runs on Node alone (finding a program, the workspace's
 // files) is `@kuraa-writer/run-kit/node`'s.
 export * from './base.js';
+export { TRANSLATIONS } from './translate/index.js';
 export * from './code.js';

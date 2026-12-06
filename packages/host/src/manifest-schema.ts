@@ -5,22 +5,29 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa-writer/feature-kit';
-import { HOST_PATTERN, POINTS as HOST_POINTS } from '@kuraa-writer/host-kit';
+import { FEATURE_ID, pointOwner, pointsServed, publisherOf, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
-import { POINTS as PAGE_POINTS } from '@kuraa-writer/page-kit';
-import { POINTS as THEME_POINTS } from '@kuraa-writer/theme-kit';
-import { POINTS as LANGUAGE_POINTS } from '@kuraa-writer/language-kit';
-import { POINTS as PLATFORM_POINTS } from '@kuraa-writer/platform-kit';
-import { POINTS as FORMAT_POINTS } from '@kuraa-writer/format-kit';
-import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
-import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
+import * as pageKit from '@kuraa-writer/page-kit';
+import * as themeKit from '@kuraa-writer/theme-kit';
+import * as languageKit from '@kuraa-writer/language-kit';
+import * as platformKit from '@kuraa-writer/platform-kit';
+import * as formatKit from '@kuraa-writer/format-kit';
+import * as prosemirrorKit from '@kuraa-writer/prosemirror-kit';
+import * as runKit from '@kuraa-writer/run-kit';
+
+const { HOST_PATTERN } = hostKit;
 
 /**
- * The points this host offers of its own (the core's and the device's), each at its version: the kits' tables, one for
- * each kit (0434).
+ * What this host serves of its own points (the core's and the device's): each kit's newest versions (`POINTS`), the
+ * older majors it still serves (`SERVED`) and the translations that serve them (`TRANSLATIONS`), one table for each kit
+ * (0434 §2, §4). The host and the page speak the newest inside; a component naming an older major is given and read
+ * through the translations (translations.ts).
  */
-export const OFFERED: { readonly [point: string]: PointVersion } = { ...HOST_POINTS, ...PAGE_POINTS, ...THEME_POINTS, ...LANGUAGE_POINTS, ...PLATFORM_POINTS, ...FORMAT_POINTS, ...PROSEMIRROR_POINTS, ...RUN_POINTS };
+export const CORE_POINTS: PointsServed = pointsServed([hostKit, pageKit, themeKit, languageKit, platformKit, formatKit, prosemirrorKit, runKit]);
+
+/** The points this host offers of its own, each at its newest version: the kits' tables (0434). */
+export const OFFERED: { readonly [point: string]: PointVersion } = CORE_POINTS.offered;
 
 /**
  * What a component may bring, by kind: each kind the points it is brought under, and the half that brings it (`either`:
@@ -199,7 +206,7 @@ export const broughtBy = (m: Pick<Manifest, 'brings'>): [BringsKind, string][] =
 export { serves };
 
 /** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa-writer/…` may take an id of Kuraa's own). */
-export function manifestProblem(m: unknown, packageName: string | null): string | null {
+export function manifestProblem(m: unknown, packageName: string | null, points: PointsServed = CORE_POINTS): string | null {
   const parsed = manifestSchema.safeParse(m);
   if (!parsed.success) return parsed.error.issues[0]?.message ?? 'its "kuraa" field in package.json is not a manifest';
   const v = parsed.data;
@@ -215,7 +222,7 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   }
   // The editor's own points are its component's (0423 step 4: text-editor's manifest provides them); `editor.footer` the
   // core's still. A device's service (`platform.…`) a component may provide.
-  const kuraas = Object.keys(v.provides ?? {}).filter((p) => (p in OFFERED && !p.startsWith('platform.')) || /^(kuraa|shell|shown)\./.test(p));
+  const kuraas = Object.keys(v.provides ?? {}).filter((p) => (p in points.offered && !p.startsWith('platform.')) || /^(kuraa|shell|shown)\./.test(p));
   if (kuraas.length) return `it provides the core's points, which only Kuraa offers: ${kuraas.map((p) => `"${p}"`).join(', ')}`;
   // Each of its own points under its id or one it brings (0146: files.rows is files'), or a device's service.
   const ids = new Set([v.id, ...brought.map(([, id]) => id)]);
@@ -235,26 +242,29 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   const asked = new Set(Object.keys(v.requires ?? {}));
   for (const kind of new Set(brought.map(([k]) => k))) {
     const b = BRINGS[kind];
-    if (!b.points.some((p) => asked.has(p))) return `it brings ${b.label} but does not require "${b.points[0]}" ("requires": { "${b.points[0]}": "${OFFERED[b.points[0]]}" })`;
+    if (!b.points.some((p) => asked.has(p))) return `it brings ${b.label} but does not require "${b.points[0]}" ("requires": { "${b.points[0]}": "${points.offered[b.points[0]]}" })`;
   }
   // A feature's host part is written for kuraa.host, its page part for kuraa.page (0417 §3, §4), each required where it is.
   if (v.brings?.features?.length) {
-    if (v.host !== undefined && !asked.has('kuraa.host')) return `its host part brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${OFFERED['kuraa.host']}" })`;
-    if (v.page !== undefined && !asked.has('kuraa.page')) return `its page part brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${OFFERED['kuraa.page']}" })`;
+    if (v.host !== undefined && !asked.has('kuraa.host')) return `its host part brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${points.offered['kuraa.host']}" })`;
+    if (v.page !== undefined && !asked.has('kuraa.page')) return `its page part brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${points.offered['kuraa.page']}" })`;
   }
-  if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${OFFERED['kuraa.theme']}" })`;
-  if (v.languages !== undefined && !asked.has('kuraa.language')) return `it brings language packs but does not require "kuraa.language" ("requires": { "kuraa.language": "${OFFERED['kuraa.language']}" })`;
+  if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${points.offered['kuraa.theme']}" })`;
+  if (v.languages !== undefined && !asked.has('kuraa.language')) return `it brings language packs but does not require "kuraa.language" ("requires": { "kuraa.language": "${points.offered['kuraa.language']}" })`;
   if (v.runtimes !== undefined && v.host === undefined) return 'it says where its host half runs ("runtimes") but names no "host" module';
   // What it requires of this host's own points, at a version this host offers.
   for (const [point, version] of Object.entries(v.requires ?? {})) {
-    const offered = OFFERED[point];
+    const offered = points.offered[point];
     if (offered === undefined) {
-      if (/^(kuraa|shell|shown|platform)\./.test(point)) return `it requires "${point}", which this Kuraa does not offer (its own points are ${Object.keys(OFFERED).join(', ')})`;
+      if (/^(kuraa|shell|shown|platform)\./.test(point)) return `it requires "${point}", which this Kuraa does not offer (its own points are ${Object.keys(points.offered).join(', ')})`;
       continue;
     }
-    if (!serves(offered, version)) {
-      const sameMajor = Number(VERSION.exec(version)![1]) === versionParts(offered).major;
-      return `it requires ${point} ${version}; this Kuraa offers ${point} ${offered}${sameMajor ? ': it needs a newer Kuraa' : ''}`;
+    // The newest, or an older major still served through its translations (0434 §2, §4).
+    if (!servedBy(offered, points.served[point], version)) {
+      const major = Number(VERSION.exec(version)![1]);
+      const sameMajor = major === versionParts(offered).major || (points.served[point] ?? []).some((v) => versionParts(v).major === major);
+      const served = (points.served[point] ?? []).length ? ` (and serves ${points.served[point]!.join(', ')})` : '';
+      return `it requires ${point} ${version}; this Kuraa offers ${point} ${offered}${served}${sameMajor ? ': it needs a newer Kuraa' : ''}`;
     }
   }
   return null;

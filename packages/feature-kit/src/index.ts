@@ -34,6 +34,8 @@ export * from './routes.js';
 export * from './slots.js';
 /** How a point's version is read and served (0403): each kit's own table of its points says their versions (0434). */
 export { serves, versionParts, type PointVersion } from './points.js';
+/** A point's majors side by side, and older majors served through translations (0434 §2, §4). */
+export * from './translate.js';
 
 /**
  * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's

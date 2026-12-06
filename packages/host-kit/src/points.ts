@@ -34,3 +34,10 @@ export const POINTS = Object.freeze({
   // signs in there with); `kuraa.backups` until 0434 §5, which left that id to the page's service of them (page-kit's).
   'kuraa.backup-kinds': '1.0',
 } as const satisfies { readonly [id: string]: PointVersion });
+
+/**
+ * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
+ * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ */
+export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });

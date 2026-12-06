@@ -21,7 +21,8 @@ import {
 import { IntlMessageFormat } from 'intl-messageformat';
 import { POINTS, versionParts } from './points.js';
 /** The points this kit describes, each at its version (0403, 0434). */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 
 /** The language contract's version (0196): a manifest's `"contracts": { "language": "1.0" }`. */
 export const LANGUAGE_API_VERSION = versionParts(POINTS['kuraa.language']).major;

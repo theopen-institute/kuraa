@@ -239,6 +239,46 @@ unpublished, and the kit says what is relied on. It also takes the workspace's o
 that code into the kernel, and the kernel's images (`IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage`). A format's needs
 (parsing, merging words, widths) stay with editor-kit, as 0423 Q9 has them.
 
+*H2, as built (6 December).* `@kuraa-writer/feature-kit/workspace` is `packages/feature-kit/src/workspace.ts`: in
+the shared table for the host and the page, exported and published as `/storage` and `/theme` are, in the reference.
+It re-exports from the kernel by name, in groups, and nothing else. Checked against the code:
+
+- **What it gives**: §1's members, and what components imported of the same families: names and paths (`slugify`,
+  `pathForTitle`, `folderName`, `untitledName`, `filesFolderOf`, `isOwnFileName`, `relativeTarget`, `workspacePath`);
+  the header's fields (`KURAA_FIELD_PREFIX`, `kuraaField`, `formerFieldName`, `fieldNames`, `fieldIn`,
+  `writingFields`); ids and links (`DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf`); imports and linkers
+  (`IMPORTED_FROM`, `isImportPath`, `importOf`, `Imported`, `linkerOf`, `linkerFields`, `UNLINKED`, `whose`, `byView`,
+  `Linker`); the order (below); words (`proseWords`, `liveWords`, `targetOf`, `wordChange`); quotes (`findQuote`,
+  `readable`, `readableOf`, `readableQuote`, `FoundQuote`); merging (`mergeLines`, `diff3`, `hunksBy`, `countMarkers`,
+  `MergeChunk`, `MergeHunk`, `MergeKey`); images (`IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage`, `ImageType`).
+  `MergeResult` and `MergeSide` stay the main entry's, where they already were.
+- **Left out**: what no component needs (`createdAt`, `spokenDate`: the order's own; `HEADING_ANCHOR`: format-pandoc's),
+  what another entry gives (`WORKSPACE_BIBLIOGRAPHY`, `/client` and `/host`'s), and what is one component's: the
+  Library's banner words (`othersLink`) and former library choice (`isFormerLibraryChoice`), and `pageOf` (a shown
+  file's text, search's), for their components' steps.
+- **`@since feature-kit 5.0`** on each member, written on its declaration in the kernel, as the kernel's types carry
+  `@since 2.3 (the format contract)`: a comment on a re-export reaches neither the published declarations (they take
+  the kernel's) nor, for a constant or a type, the reference. 5.0, as no release has carried feature-kit 5.0 yet.
+- **The order moved** into the kernel (`packages/kernel/src/order.ts`), with its tests (`order.test.ts`), generic over
+  the files given (`OrderedFile`: a path and a title), since the kernel cannot name feature-kit's `NavigationFile`;
+  `buildTree` gives back the files it was given (`Folder<NavigationFile>`). `files/contract` keeps its drags
+  (`DRAGGED`) and its rows' point (`ROWS`); `folderOf` went to the tree's own `tree.ts`. The images were the kernel's
+  already, and are given as they are.
+- **Built on its own** (feature-kit's `tsup.config.ts`, a second build): built with the other entries, the kernel code
+  it carries (any-ascii's tables, 600 KB, for `slugify`) went into the chunk `host.js` and `client.js` share, as they
+  reach the same kernel modules for a constant or two.
+- **Components switched**: annotations, coding, compile, composition, corkboard, cover, devices, files, import,
+  import-notion, import-obsidian, inspector, library, links, onetext, search, sets, subdocuments, templates, words, and
+  the host halves alone engine-r, device-remarkable and render-pandoc (each naming feature-kit as a peer and a dev
+  dependency, as run-kit does, so the lint's list of features is not asked). The kernel left their `dependencies`
+  where nothing imports it, and stayed a dev dependency where a test does.
+- **Kernel imports left in components**: types (`DocumentType` in details, devices, sets, subdocuments, templates;
+  `FileIcon` in files; `ShownGlyphPage` in devices), which feature-kit's and editor-kit's main entries give already,
+  for each component's own step; the Library's `othersLink`, `isFormerLibraryChoice`, `WORKSPACE_BIBLIOGRAPHY`, and
+  search's `pageOf`, as above. The formats keep theirs: their lint lets them import the kernel and editor-kit alone, and
+  they move in step 6, through editor-kit.
+- **Faked or real**: real. No member reaches the host, so component-fakes gains nothing.
+
 **H3. Contracts published and shared.** Each `/contract` that offers points or services a component from elsewhere may
 use is published alone, as `@kuraa-writer/editor/contract` is (0417's reading: `publishConfig.exports`,
 `files: ["dist"]`, its declarations by `contract-types.mjs`). It goes into the shared table, page or host by what it

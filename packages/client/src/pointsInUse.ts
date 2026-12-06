@@ -5,10 +5,9 @@
 // manifest names the point and in the point's major. One written for another major, or not named by its manifest
 // (where the host has said its manifest), is refused, said in the console and in Settings › Components.
 //
-// The providers are slots (§7): one contribution at a time, the first feature in use that provides it, until Settings
-// chooses (step 5b). Where the core asks each in turn until one answers (a link, a menu drawn, a folder's text), it
-// still does.
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, pointKey, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa/feature-kit/client';
+// The providers are slots (§7, step 5b): one contribution at a time, the feature chosen in Settings (the workspace's, or
+// this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first).
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, chosenOf, pointKey, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa/feature-kit/client';
 import { EDITOR_FOOTER, EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, SHOWN_PLACES } from '@kuraa/editor/contract';
 import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
@@ -61,11 +60,22 @@ export function pointRefusals(features: readonly ActiveFeature[]): Refusal[] {
   }));
 }
 
-/** The features in use that fill a slot (0417 §7), in their order: the first is the one used, where one is. */
-export function providersFor<K extends ProviderSlot>(inUse: readonly ActiveFeature[], slot: K): { active: ActiveFeature; given: ShellProviders & Required<Pick<ShellProviders, K>> }[] {
+/** A provider of a slot: the feature in use whose it is, and its contribution, which fills the slot. */
+export type Provider<K extends ProviderSlot> = { active: ActiveFeature; given: ShellProviders & Required<Pick<ShellProviders, K>> };
+
+/** The features in use that fill a slot (0417 §7), in their order: its candidates. */
+export function providersFor<K extends ProviderSlot>(inUse: readonly ActiveFeature[], slot: K): Provider<K>[] {
   return contributedTo(inUse, SHELL_PROVIDERS)
     .filter((x): x is InUse<ShellProviders & Required<Pick<ShellProviders, K>>> => x.value[slot] !== undefined)
     .map(({ active, value }) => ({ active, given: value }));
+}
+
+/**
+ * The one provider a slot uses (0417 §7): the feature chosen (by its id), where it is in use and fills it; else the
+ * first that does (Kuraa's own, listed first); none where none does.
+ */
+export function providerFor<K extends ProviderSlot>(inUse: readonly ActiveFeature[], slot: K, chosen?: string): Provider<K> | null {
+  return chosenOf(providersFor(inUse, slot), chosen, (p) => p.active.feature.id) ?? null;
 }
 
 /** A feature's settings panels, the first for each place it draws one. */

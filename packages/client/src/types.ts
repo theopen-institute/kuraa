@@ -2,6 +2,7 @@
 import type { FormatType } from '@kuraa/kernel';
 import type { BlockRenderer, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import type { Page } from '@kuraa/feature-kit/client';
+import type { SyncState } from '@kuraa/feature-kit';
 import type { ConnectionStatus, Peer } from '@kuraa/session/client';
 import type { RoomInfo } from './api.js';
 import type { ChunkRunner } from './runs.js';
@@ -61,7 +62,9 @@ export interface WorkspaceLink {
    * one of whose last syncs failed, if one did (why: `trouble`).
    */
   online: { pending: number; busy: boolean; failed: string | null } | null;
-  /** What keeps it from syncing as it should (0377), a line each: none where nothing does. */
+  /** How it syncs, as facts (0417 §6: `kuraa.sync-state`): each other device's and online copy's standing; null where the host did not say. */
+  state?: SyncState | null;
+  /** What keeps it from syncing as it should (0377), a line each, read from `state`: none where nothing does. */
   trouble: string[];
 }
 

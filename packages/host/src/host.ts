@@ -281,6 +281,11 @@ export interface HostOptions {
   renameDevice?: (name: string) => Promise<unknown>;
   /** Your settings' store, for the credentials you share among your computers (0206): null where this host does not keep it. */
   youCredentials?: () => import('./shared-credentials.js').CredentialStore | null;
+  /**
+   * Your settings as the hub keeps them (0205), for a feature's part for you to read its own (`PersonContext.settings`,
+   * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
+   */
+  yourSettings?: () => Promise<{ features?: { [id: string]: unknown } } | null>;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
   timings?: Partial<HostTimings>;
@@ -494,6 +499,8 @@ export class Host {
   private leavePersonParts: (() => Promise<void>) | undefined;
   /** A feature's person part's routes here, once person parts have been joined. */
   private personRoutes: ((id: string) => readonly import('@kuraa/feature-kit/host').PartRoute[] | undefined) | undefined;
+  /** Your settings changed (0205): the features' parts for you told, each of its own (0417 §4), once they are joined. */
+  yourSettingsChanged: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -769,8 +776,9 @@ export class Host {
     if (personFolderOf(this) !== null) {
       // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
       // a seat that keeps its person's devices, theirs (0385).
-      const { joinPersonParts, personRoutesOf } = await import('./person-parts.js');
+      const { joinPersonParts, personRoutesOf, yourSettingsChanged } = await import('./person-parts.js');
       this.personRoutes = (id) => personRoutesOf(this, id);
+      this.yourSettingsChanged = () => void yourSettingsChanged(this).catch((e: Error) => this.log(`your settings, for the parts for you: ${e.message}`));
       this.leavePersonParts = await joinPersonParts(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);

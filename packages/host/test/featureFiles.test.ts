@@ -35,6 +35,14 @@ describe('.kuraa/features.json merged', () => {
     expect(mergeFeatureFile('notes.json', '{}', '{}', '{}')).toBeNull();
   });
 
+  it('merges the workspace’s slots (0417 §7) by slot, as a feature’s settings are', () => {
+    const base = { $slots: { search: 'kuraa.search' }, marks: { on: true } };
+    expect(merged(base, { $slots: { search: 'acme.find' }, marks: { on: true } }, { $slots: { search: 'kuraa.search', compileFolder: 'acme.book' }, marks: { on: false } }))
+      .toEqual({ $slots: { search: 'acme.find', compileFolder: 'acme.book' }, marks: { on: false } });
+    // Both back to Kuraa's own: nothing kept.
+    expect(merged(base, { marks: { on: true } }, { marks: { on: true } })).toEqual({ marks: { on: true } });
+  });
+
   it('takes a missing base as nothing said', () => {
     expect(JSON.parse(mergeFeaturesFile('', stable({ a: { on: true } }), stable({ b: { on: true } }))!.text)).toEqual({ a: { on: true }, b: { on: true } });
   });

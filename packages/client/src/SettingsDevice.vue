@@ -3,14 +3,17 @@
 // taps, its notifications: `"scope": "device"`), each on or off here alone, kept on this device (featureScopes.ts), with
 // a workspace open or none; under each one on, its settings for this device (`shell.settings`' `device` panels), drawn
 // in its row. What it lacks of this device (0369) and what the shell refused of it are said in its row, as Settings ›
-// Components says them.
+// Components says them. Below them, which feature fills each of its slots (0417 §7: navigation, pop-up menus) where
+// more than one offers to (SlotChoices).
 import { computed, ref } from 'vue';
 import type { FeatureStatus } from '@kuraa/feature-kit/client';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import { settingsOf } from './pointsInUse.js';
 import { S } from './strings.js';
+import type { SlotOffer } from './featureHost.js';
 import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
+import SlotChoices from './SlotChoices.vue';
 
 const props = defineProps<{
   /** This device's features, as they stand now. */
@@ -22,6 +25,9 @@ const props = defineProps<{
   /** This device's hub keeps the choices (else this browser does). */
   keptByHub: boolean;
   setFeature: (id: string, on: boolean) => Promise<void>;
+  /** The slots (0417 §7), this device's among them, and choosing what fills one. */
+  slotOffers: SlotOffer[];
+  setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
@@ -87,9 +93,6 @@ const panels = computed(() => {
       </table>
       <div v-if="error" class="components-error" role="alert">{{ error }}</div>
     </section>
-    <!--
-      0417 step 5b: this device's slot choices go here (§7: which navigation, which pop-up menus, chosen for this device
-      where more than one feature offers one), as a section of their own below its features.
-    -->
+    <SlotChoices scope="device" :offers="slotOffers" :may-choose="true" :set-slot="setSlot" />
   </div>
 </template>

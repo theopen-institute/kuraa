@@ -25,7 +25,8 @@ drawn before the host answers; haptics, links, devices, library, inspector, onet
 this, after twelve other page halves (61cabc0e). Step 4's remaining merges moved the rest, and its last (feature 4's
 page frame gone: `defineClientFeature`, its adapters and layouts; `kuraa.feature` refused by name; feature-kit 5.0.0)
 merged with this, and finishes step 4. Step 5a (§10: `scope`, Settings › This device, the four device features, the theme editor a
-person's feature on `definePage`) merged (a0de1794); step 5b, the slots' chooser (§7), is left. Step 7's fakes
+person's feature on `definePage`) merged (a0de1794). Step 5b (the slots' chooser, §7; `kuraa.sync-state` 1.0, §6; a
+settings schema on `defineHost`; a person part's `settings`) merged with this, and finishes step 5. Step 7's fakes
 (`@kuraa/component-test/fakes`, §12; used by the template's test, the feature example's and four of Kuraa's own)
 merged (aef5afe3). The credentials step (`credentials` on `defineHost`, `ctx.credential` and `ctx.fetch`, `network`
 and `hosts`; Header art's key moved)
@@ -48,6 +49,53 @@ Moving the page halves showed what a surface lacked to stand in for a panel, and
 - **The keys of what ships are checked from the points** (keys.test): each page started with a context that does
   nothing (`moduleCommands`), its commands read as the shell reads them, as a 5.0 page's commands exist only while it
   runs.
+
+Step 5b, as built, reads §7, §6's sync state and §4's `settings` so:
+
+- **The slots** are the ones §7 lists but `themeEditor` (`WORKSPACE_SLOTS` and `DEVICE_SLOTS` in feature-kit's
+  `slots.ts`): the workspace's are `citing`, `search`, `openLink`, `folderText`, `compileFolder`, `sendBack`,
+  `draftText` and `renderLinks`; the device's are `navigation` and `popupMenus`. **`folderText` is one choice** for
+  both halves, the page's provider and the host's `kuraa.folder-text`, as one answer serves the tree and Compile.
+- **The workspace's choices are kept in `.kuraa/features.json`**, under `"$slots"` (a key no feature's id can be), each
+  slot naming a feature's id. They are merged by slot, as a feature's settings are; kept as features are switched; in
+  the file's JSON Schema; read with `GET /api/slots`, chosen with `PATCH /api/slots` (`{ slot, feature, by }`) and
+  committed ("Choose Acme for compiling folders"). Whoever may change that file may choose: those who may not see the
+  choices greyed, said why.
+- **The device's are kept where its features are** (5a): by the hub, `deviceSlots` in its settings (`GET`/`PUT
+  /hub/api/device-slots`), where the page is its owner's; else in the browser (`kuraa:slots-device`). Navigation is
+  chosen by its surface's id, popup menus by a feature's. This replaces `kuraa:layout`; the panes' keys of that name
+  (`kuraa:layout:<workspace>`) are another thing, and stay.
+- **Kuraa's own is the first in use**, in the order the host lists features, which puts Kuraa's own first. It fills a
+  slot where nothing is chosen, or the one chosen is not in use; choosing it again keeps nothing.
+- **One contribution, not each in turn**: a link, a menu drawn, a folder's text, a draft's text and a render's links
+  are asked of the slot's feature alone, where 4b still asked each until one answered. Its null is the core's own
+  (the page draws the menu, the browser opens the link). `sendBack` chooses among those whose companion it is.
+  `citing` reaches the editors from the slot (an `Editor` prop), no longer from the first that cites.
+- **Settings shows a choice only where there is one**: "Which does it" in Settings › Workspace, "Which does it here"
+  in Settings › This device, a slot listed only where more than one feature in use fills it (`offeredSlots`). Of
+  Kuraa's own features, every slot has one candidate today, so neither section shows until a component adds one. The
+  marks example's bar is the second navigation, and feature-hooks.spec chooses it there.
+- **`themeEditor` is not a slot**: the theme editor is a person's feature (5a), used with no workspace open, so every
+  one in use is offered in Settings › You › Theme by its name, as before.
+- **`kuraa.sync-state` 1.0** is a point in `POINTS`, a page service asked for by name (`ctx.service('kuraa.sync-state')`,
+  typed by its overload), its manifest naming it in `uses`. `now()` gives `{ removed, offline, noContactSince,
+  standings }`, each standing a device or an online copy, `up-to-date`, `behind` or `failing`, with `why` (`sending`,
+  `error` with its first line, `away`, `lacks-yours`, `newer-kuraa`, `older-kuraa`, `full`) and `since`;
+  `onChange(fn)` tells each change, and null while there is no answer. The page makes it from what the host already
+  says of its devices and online copies (`syncStateOf`), and the triangle's lines are made from it alone
+  (`troubleOf`). **One `why` a standing**: a server both full and long behind now says only that it is full.
+- **A settings schema on `defineHost`** (`settings`, any Standard Schema; Kuraa's own use zod): `defineHost<S>` types
+  `ctx.settings()`, `onSettings` and `files(settings)` by it. A save it does not take is refused (400, "These are not
+  settings Coding takes (codebook: …)", the first three issues); a part gets the value it gives back (defaults filled
+  in). Settings kept that do not match (a hand edit, an older Kuraa) are said once in the host's log, and the part gets
+  what the schema makes of none. The page's status still carries the settings as kept. **Moved**: Coding's
+  `codebook`, Document details' `statuses`, `keywordColours` and `fields`, and the marks example's `label`.
+- **A person part's `settings()` and `onSettings`** are its feature's entry in your settings (0205: `features[id]`), read
+  as the part starts and told as your settings change, here or on another computer of yours. They are none where the
+  hub keeps none of yours (a seat). No schema checks them: `settings` is a workspace's.
+- **Fakes**: `fakeHostContext` gives its settings as the feature's schema makes them and refuses those it does not
+  take. `fakePersonContext` has `settings` and `setSettings`. `fakePageContext` takes `settingsSchema` (a save
+  refused) and `syncState` (the service, changed with `setSyncState`); `fakeSyncState(standings)` makes one.
 
 Step 4's last merge, as built, takes feature 4's page frame away so:
 

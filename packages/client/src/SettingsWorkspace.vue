@@ -11,7 +11,8 @@
 // no one is told). Its branch and version are not shown here (0230). Its name is
 // the section's heading, renamed there (SettingsWindow, 0061). Which components
 // it uses (its features, and their settings; its online copy) is in Settings ›
-// Components, in its Workspace column (0095). Each of these is done at once,
+// Components, in its Workspace column (0095); which of them fills each of its slots, where more than one offers to
+// (0417 §7: search, citing, compiling…), is chosen here, kept in the workspace for everyone in it (SlotChoices). Each of these is done at once,
 // asking first where it should, as it always was: none waits for the window to
 // close.
 import { computed, onMounted, ref, shallowRef } from 'vue';
@@ -24,12 +25,18 @@ import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
 import MemberView from './MemberView.vue';
 import type { Who } from './peopleView.js';
+import type { SlotOffer } from './featureHost.js';
+import SlotChoices from './SlotChoices.vue';
 
 const props = defineProps<{
   api: HostApi;
   workspace: WorkspaceInfo | null;
   /** The host lets people take this workspace off its list. */
   canRemove: boolean;
+  /** The slots (0417 §7), the workspace's among them; whether you may choose them (as you may its features); choosing. */
+  slotOffers: SlotOffer[];
+  mayChooseSlots: boolean;
+  setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 const emit = defineEmits<{ remove: []; invite: []; permissions: [path: string] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
@@ -77,6 +84,7 @@ async function leave() {
       <div v-show="!member" class="workspace-main">
       <DevicesSection :api="api" @invite="emit('invite')" @open="(w) => (member = w)" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
+      <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <section v-if="me || canRemove" class="settings-part settings-danger">
         <!-- The owner's Leave is greyed out; why, and what to do, sits on its line (0230). -->
         <div v-if="me" class="pref-row leave-row">

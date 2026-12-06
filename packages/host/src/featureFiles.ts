@@ -3,7 +3,7 @@
 // are merged, as JSON rather than line by line. Merged as lines, two devices turning
 // on different features at once made a conflict, its markers left the file no longer
 // JSON, and every feature went back to its default until someone mended it by hand.
-import { COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE } from '@kuraa/feature-kit/host';
+import { COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, SLOTS_KEY } from '@kuraa/feature-kit/host';
 import type { MergeResult } from '@kuraa/kernel';
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -41,7 +41,8 @@ function pick(base: unknown, a: unknown, b: unknown): unknown {
  * .kuraa/features.json merged by feature and by setting: each feature's `on` and
  * each of its settings taken from the side that changed it. An entry missing is
  * the feature as it is by default, and an entry left empty is dropped, as the
- * host writes them. Null where a side is not JSON: merged as lines, as before.
+ * host writes them. The workspace's slots (`$slots`, 0417 §7) are merged so too,
+ * by slot. Null where a side is not JSON: merged as lines, as before.
  */
 export function mergeFeaturesFile(base: string, a: string, b: string): MergeResult | null {
   const [o, x, y] = [parse(base), parse(a), parse(b)];
@@ -51,8 +52,8 @@ export function mergeFeaturesFile(base: string, a: string, b: string): MergeResu
   const out: Record<string, Record<string, unknown>> = {};
   const ids = new Set([...Object.keys(from), ...Object.keys(x), ...Object.keys(y)]);
   for (const id of ids) {
-    // Whatever is not a feature's entry (a key of another kind) as either side has it.
-    if (!FEATURE_ID.test(id) || (!isObject(x[id]) && x[id] !== undefined) || (!isObject(y[id]) && y[id] !== undefined)) {
+    // Whatever is not a feature's entry or the slots (a key of another kind) as either side has it.
+    if (!(FEATURE_ID.test(id) || id === SLOTS_KEY) || (!isObject(x[id]) && x[id] !== undefined) || (!isObject(y[id]) && y[id] !== undefined)) {
       const v = pick(from[id], x[id], y[id]);
       if (v !== undefined) (out as Record<string, unknown>)[id] = v;
       continue;

@@ -28,7 +28,7 @@ describe('a page part (definePage)', () => {
       head: { append: (el: { dataset: { feature: string }; textContent: string }) => heads.push({ css: el.textContent, feature: el.dataset.feature }) },
     });
     let list = [status('shelf', { provides: { 'shelf.books': '1.0' } }), status('acme.page', { uses: { 'shelf.books': '1.0' } }, { colour: 'red' })];
-    const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
     let given: PageContext | null = null;
     const log: string[] = [];
     const page = definePage('acme.page', (ctx) => {
@@ -87,7 +87,7 @@ describe('a page part (definePage)', () => {
 
   it('moves, deletes, makes and arranges files only as its manifest says it may (0417 §9)', async () => {
     let list = [status('acme.page', { may: ['workspace.move'] })];
-    const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
     const done: string[] = [];
     let given: PageContext | null = null;
     const page = definePage('acme.page', (ctx) => {
@@ -117,7 +117,7 @@ describe('a page part (definePage)', () => {
   });
 
   it('gives the core’s services by their points, only those its manifest names', async () => {
-    const api = shallowRef<HostApi>({ features: async () => [status('acme.page', { uses: { 'kuraa.tools': '1.0' } })] } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('acme.page', { uses: { 'kuraa.tools': '1.0' } })] } as unknown as HostApi);
     let given: PageContext | null = null;
     const page = definePage('acme.page', (ctx) => {
       given = ctx;

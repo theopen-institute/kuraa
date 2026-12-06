@@ -7,22 +7,32 @@
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
 import { routeError } from '@kuraa/feature-kit';
-import { contributeOpened, defineHost, route, type WorkspaceContext, type FeatureSettings } from '@kuraa/feature-kit/host';
+import { z } from 'zod';
+import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
 import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa/annotations/contract';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE } from './routes.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 
 export * from './codebook.js';
-/** The codebook a workspace's setting names, if it names one it may (see codebookPath); null for none. */
-const chosenCodebook = (settings: FeatureSettings): string | null =>
-  typeof settings.codebook === 'string' && (settings.codebook === CODEBOOK || settings.codebook === TOP_CODEBOOK || /^(?:[^/.\0][^\0]*\/)?[^/\0]+\.codebook\.jsonld$/.test(settings.codebook)) && !settings.codebook.split('/').includes('..') ? settings.codebook : null;
+/** A codebook's place a workspace may name: .kuraa/codebook.jsonld, codebook.jsonld at the top, or a name ending .codebook.jsonld. */
+const mayKeep = (path: string) => (path === CODEBOOK || path === TOP_CODEBOOK || /^(?:[^/.\0][^\0]*\/)?[^/\0]+\.codebook\.jsonld$/.test(path)) && !path.split('/').includes('..');
+/**
+ * The workspace's settings for coding (0417 §8: checked as saved, a save that does not match refused): where it keeps its
+ * codebook, if not in .kuraa.
+ */
+export const CodingSettings = z.object({
+  codebook: z.string().refine(mayKeep, 'a codebook is kept as .kuraa/codebook.jsonld, codebook.jsonld, or a name ending .codebook.jsonld').optional(),
+});
+export type CodingSettings = z.infer<typeof CodingSettings>;
+/** The codebook a workspace's setting names, if it names one; null for none. */
+const chosenCodebook = (settings: CodingSettings): string | null => settings.codebook ?? null;
 /**
  * Where a workspace keeps its codebook: its setting (.kuraa/codebook.jsonld, codebook.jsonld at the top, or a name ending
  * .codebook.jsonld, so that the codebook type knows it by its name and merges it as one), else .kuraa/codebook.jsonld,
  * with the workspace's other settings and records.
  */
-export const codebookPath = (settings: FeatureSettings) => chosenCodebook(settings) ?? CODEBOOK;
+export const codebookPath = (settings: CodingSettings) => chosenCodebook(settings) ?? CODEBOOK;
 
 /**
  * The codebook: shown as JSON-LD text, merged by code (everyone's, changed at once on several devices). Known by its name
@@ -59,7 +69,7 @@ async function everyonesCodings(ctx: WorkspaceContext): Promise<{ path: string; 
  * Where a workspace's codebook is now: where codebookPath says, except that one still at the top (not yet moved: this
  * device may not change .kuraa, say, or it came from a device on 0.6.0) is used until it is.
  */
-async function codebookAt(ctx: WorkspaceContext): Promise<string> {
+async function codebookAt(ctx: WorkspaceContext<CodingSettings>): Promise<string> {
   const path = codebookPath(ctx.settings());
   if (chosenCodebook(ctx.settings()) || (await ctx.read(path)) !== null) return path;
   return (await ctx.read(TOP_CODEBOOK)) !== null ? TOP_CODEBOOK : path;
@@ -102,6 +112,7 @@ function properties(ctx: WorkspaceContext): PropertySource {
 
 export const codingFeature = defineHost({
   id: 'coding',
+  settings: CodingSettings,
   types: [codebookType],
   // Where the workspace names none, the one at the top too: to move it into .kuraa.
   files: (settings) => (chosenCodebook(settings) ? [codebookPath(settings)] : [CODEBOOK, TOP_CODEBOOK]),

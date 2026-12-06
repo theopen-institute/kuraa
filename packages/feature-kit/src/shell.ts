@@ -296,16 +296,19 @@ export interface ShellSearch {
 }
 
 /**
- * What a feature provides the page (0417 §7), each a slot that one contribution fills at a time: until Settings
- * chooses (step 5), the first feature in use that provides it, as before.
+ * What a feature provides the page (0417 §7), each a slot that one contribution fills at a time: the one chosen in
+ * Settings (`popupMenus`, in Settings › This device, kept on the device; the rest in Settings › Workspace, kept in the
+ * workspace for everyone in it), or, none chosen or the chosen not in use, the first feature in use that provides it
+ * (Kuraa's own first). A slot only one feature fills offers no choice.
  *
  * - `popupMenus`: the page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`:
- *   not this one, the next is asked (the page draws it where none does).
+ *   not this one (the page draws it).
  * - `citing`: what an editor's @ searches and puts in the bibliography (0177).
  * - `search`: the workspace's search (0156).
- * - `openLink`: a link followed in a document, asked before the core opens it; true: taken (each in turn, until one is).
- * - `folderText`: which file in a folder is its text (0147), by its name among `names`; null: none (the next is asked).
- * - `themeEditor`: a theme made or changed (0212), in Settings › You › Theme.
+ * - `openLink`: a link followed in a document, asked before the core opens it; true: taken.
+ * - `folderText`: which file in a folder is its text (0147), by its name among `names`; null: none.
+ * - `themeEditor`: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no
+ *   workspace open as with one; each in use is offered there, by its name.
  *
  * @since shell.providers 1.0
  */

@@ -1257,6 +1257,30 @@ export const S = {
     deviceKeptBrowser: 'Kept in this browser.',
     deviceNone: 'No feature here is this device’s to switch.',
     deviceOn: (label: string) => `${label} · on for this device`,
+    /**
+     * The slots (0417 §7): what fills each where more than one feature offers to, chosen for the workspace (Settings ›
+     * Workspace) or for this device (Settings › This device). Kuraa's own is used where none is chosen.
+     */
+    slots: {
+      workspace: 'Which does it',
+      workspaceAbout: 'Where more than one feature offers to do the same, which one does it in this workspace, for everyone in it.',
+      device: 'Which does it here',
+      deviceAbout: 'Where more than one feature offers to do the same, which one does it on this device.',
+      mayNot: 'Only someone who may change the workspace’s settings chooses these.',
+      failed: (message: string) => `Could not choose it: ${message}`,
+      names: {
+        navigation: 'Navigation',
+        popupMenus: 'Pop-up menus',
+        search: 'Search',
+        citing: 'Citing',
+        openLink: 'Opening links',
+        folderText: 'A folder’s text',
+        compileFolder: 'Compiling a folder',
+        draftText: 'A new document’s text',
+        renderLinks: 'Links in a rendered document',
+        sendBack: 'Sending comments back',
+      } as Record<string, string>,
+    },
     /** Each kind: its name, and one line saying what a component of that kind is. */
     kinds: {
       formats: 'Document formats',

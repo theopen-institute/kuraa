@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Method } from '@kuraa/feature-kit';
+import type { FeatureSettings, Method } from '@kuraa/feature-kit';
 import type { HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa/feature-kit/host';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa/kernel';
@@ -23,6 +23,19 @@ import { featureCacheDir } from './computer-cache.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential, featureFolder, onCredentialChanged } from './credentialed.js';
 import { checkedFetch } from './network.js';
+import { stable } from './featureFiles.js';
+
+/** A feature's settings for the person (0205, part 4), as their settings keep them: none where they keep none. */
+function settingsIn(yours: { features?: { [id: string]: unknown } } | null, id: string): FeatureSettings {
+  const v = yours?.features?.[id];
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as FeatureSettings) : {};
+}
+
+/** A part's settings for the person, as last read, and who is told as they change. */
+interface PartSettings {
+  now: FeatureSettings;
+  told: Set<(s: FeatureSettings) => void | Promise<void>>;
+}
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
@@ -34,10 +47,18 @@ const SERVICES: Record<string, (host: Host) => object> = {
  * What a person part is given, through one host; `hosts`, every host that manages the person here now. A service only
  * where the host gives it (a seat its devices, never its libraries: 0385), and in a seat its own cache, in its folder.
  */
-function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[], sched: PartScheduler, stops: (() => void)[]): PersonContext {
+function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[], sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
   const seat = !host.options.managePerson;
   return {
     id: f.id,
+    // Its settings for the person (0205, part 4), read as the part starts and told as they change (yourSettingsChanged).
+    settings: () => settings.now,
+    onSettings: (fn) => {
+      settings.told.add(fn);
+      const stop = () => void settings.told.delete(fn);
+      stops.push(stop);
+      return stop;
+    },
     service: <T extends object>(name: string): T | null => {
       // Only those its manifest names (0403), each the core's point (`kuraa.references`).
       const p = host.features.pointsOf(f.id);
@@ -97,8 +118,8 @@ class PersonParts {
   private hosts: Host[] = [];
   /** The host the parts were started through, while they run. */
   private through: Host | null = null;
-  /** The parts running, by feature id, with their clocks and queues. */
-  private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler; stops: (() => void)[] }>();
+  /** The parts running, by feature id, with their clocks and queues, and their settings for the person. */
+  private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler; stops: (() => void)[]; settings: PartSettings }>();
   /** Starting and closing, one at a time. */
   private turn: Promise<void> = Promise.resolve();
 
@@ -136,6 +157,27 @@ class PersonParts {
     return this.running.get(id)?.part.routes;
   }
 
+  /** The person's settings changed (here, or on another computer of theirs): each part whose settings did told. */
+  settingsChanged(): Promise<void> {
+    return this.inTurn(async () => {
+      const through = this.through;
+      if (!through) return;
+      const yours = await through.options.yourSettings?.().catch(() => null) ?? null;
+      for (const [id, { settings }] of this.running) {
+        const next = settingsIn(yours, id);
+        if (stable(next) === stable(settings.now)) continue;
+        settings.now = next;
+        for (const fn of [...settings.told]) {
+          try {
+            await fn(next);
+          } catch (e) {
+            through.log(`${id}: told of its settings for you: ${(e as Error).message}`);
+          }
+        }
+      }
+    });
+  }
+
   private inTurn(fn: () => Promise<void>): Promise<void> {
     this.turn = this.turn.then(fn, fn);
     return this.turn;
@@ -144,13 +186,16 @@ class PersonParts {
   private async start(host: Host): Promise<void> {
     this.through = host;
     await moveKeptBefore(this.folder, (m) => host.log(m));
+    // The person's settings, where the hub keeps them (0205), for each part's own (`settings`).
+    const yours = await host.options.yourSettings?.().catch(() => null) ?? null;
     for (const f of host.features.loaded.values()) {
       if (!f.person || !host.features.onForHost(f.id)) continue;
       const sched = partScheduler(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
       const stops: (() => void)[] = [];
+      const settings: PartSettings = { now: settingsIn(yours, f.id), told: new Set() };
       try {
-        const part = f.person(contextFor(host, this.folder, f, () => this.hosts, sched, stops));
-        this.running.set(f.id, { part, sched, stops });
+        const part = f.person(contextFor(host, this.folder, f, () => this.hosts, sched, stops, settings));
+        this.running.set(f.id, { part, sched, stops, settings });
         // A workspace part already open with a route of the same place (0417 §8): the person's is served, said so.
         for (const h of this.hosts) {
           const twice = overlapping(part.routes, h.features.routesOf(f.id));
@@ -204,6 +249,12 @@ export async function joinPersonParts(host: Host): Promise<() => Promise<void>> 
     await parts.leave(host);
     if (!parts.joined) people.delete(folder);
   };
+}
+
+/** A host's person's settings changed (0205: here, or on another computer of theirs): their parts told, each of its own. */
+export function yourSettingsChanged(host: Host): Promise<void> {
+  const folder = personFolderOf(host);
+  return (folder === null ? undefined : people.get(folder)?.settingsChanged()) ?? Promise.resolve();
 }
 
 /** A person part's route, for a host that keeps its person's things; undefined where none answers it. */

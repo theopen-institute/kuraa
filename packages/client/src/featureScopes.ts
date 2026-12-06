@@ -4,13 +4,16 @@
 // (`"scope": "device"`) is switched in Settings › This device and kept on this device: by its hub, beside its name and
 // what it saves (0332, 0389), where the page is its owner's and the hub keeps settings, as the hub's notices read it
 // (0391); in this browser elsewhere (a server's page, a joined host's), the browser being the device there. One not
-// switched is as its manifest's `onByDefault` says (chosenOn, features.ts).
+// switched is as its manifest's `onByDefault` says (chosenOn, features.ts). What the device chose for its slots (0417
+// §7: which navigation, which pop-up menus) is kept beside them, the same way.
 import { shallowRef, watch } from 'vue';
+import { isDeviceSlot, slotChoicesOf, type SlotChoices } from '@kuraa/feature-kit';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import type { HubApi } from './hubApi.js';
 
 const PERSON_KEY = 'kuraa:features-person';
 const DEVICE_KEY = 'kuraa:features-device';
+const SLOTS_KEY = 'kuraa:slots-device';
 
 /** Switches as kept: each a feature's id and true or false, the rest passed over. */
 export function switchesOf(v: unknown): Record<string, boolean> {
@@ -32,7 +35,7 @@ export function savePersonFeatures(switches: Record<string, boolean>): void {
   browserStorage().local.set(PERSON_KEY, JSON.stringify(switches));
 }
 
-/** This device's features as switched, and switching one. */
+/** This device's features as switched, and switching one; what it chose for its slots, and choosing. */
 export interface DeviceFeatures {
   /** Each switched here, by id. */
   choices(): Record<string, boolean>;
@@ -40,7 +43,19 @@ export interface DeviceFeatures {
   keptByHub(): boolean;
   /** Switch one on or off here: kept at once. */
   set(id: string, on: boolean): Promise<void>;
+  /** What is chosen for each of its slots (0417 §7), by slot: a surface's id for navigation, else a feature's. */
+  slots(): SlotChoices;
+  /** Choose what one of its slots takes, or (null) Kuraa's own: kept at once. */
+  setSlot(slot: string, chosen: string | null): Promise<void>;
   stop(): void;
+}
+
+function loadSlots(): SlotChoices {
+  try {
+    return slotChoicesOf(JSON.parse(browserStorage().local.get(SLOTS_KEY) ?? '{}'), isDeviceSlot);
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -50,11 +65,17 @@ export interface DeviceFeatures {
 export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }): DeviceFeatures {
   const kept = shallowRef<Record<string, boolean> | null>(null);
   const local = shallowRef(loadSwitches(DEVICE_KEY));
+  const keptSlots = shallowRef<SlotChoices | null>(null);
+  const localSlots = shallowRef(loadSlots());
   const stop = watch([o.hub, o.owner], ([hub, owner]) => {
     kept.value = null;
+    keptSlots.value = null;
     if (!owner) return;
     hub.deviceFeatures().then((c) => {
       if (o.hub() === hub && c) kept.value = c;
+    }, () => undefined);
+    hub.deviceSlots().then((c) => {
+      if (o.hub() === hub && c) keptSlots.value = c;
     }, () => undefined);
   }, { immediate: true });
   return {
@@ -67,6 +88,18 @@ export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }
       }
       local.value = { ...local.value, [id]: on };
       browserStorage().local.set(DEVICE_KEY, JSON.stringify(local.value));
+    },
+    slots: () => keptSlots.value ?? localSlots.value,
+    setSlot: async (slot, chosen) => {
+      if (keptSlots.value) {
+        keptSlots.value = await o.hub().setDeviceSlot(slot, chosen);
+        return;
+      }
+      const next = { ...localSlots.value };
+      if (chosen === null) delete next[slot];
+      else next[slot] = chosen;
+      localSlots.value = next;
+      browserStorage().local.set(SLOTS_KEY, JSON.stringify(next));
     },
     stop,
   };

@@ -4,7 +4,7 @@
 import { defineComponent, getCurrentInstance, h, render } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem } from '@kuraa/feature-kit/client';
+import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem, ShellProviders } from '@kuraa/feature-kit/client';
 import type { TypeRegistry } from '@kuraa/kernel';
 import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
 import type { HostApi, RunInfo } from './api.js';
@@ -25,6 +25,8 @@ export interface EmbedContext {
   /** A format's editor module, unless this person turned it off. */
   formatEditor: (typeId: string) => FormatEditor | undefined;
   features: () => ActiveFeature[];
+  /** Citing, as the workspace's slot gives it (0417 §7). */
+  citing: () => ShellProviders['citing'] | null;
   featureCommands: () => BoundCommand[];
   featureItems: (feature: string, entries: FeatureMenuEntry[]) => FeatureMenuItem[];
   spelling: () => Spelling | undefined;
@@ -58,6 +60,7 @@ export function useEmbedEditor(ctx: EmbedContext) {
         run: ctx.run(),
         formatEditor: ctx.formatEditor(t.id),
         features: ctx.features(),
+        citing: ctx.citing(),
         featureCommands: ctx.featureCommands(),
         featureItems: ctx.featureItems,
         spelling: ctx.spelling(),

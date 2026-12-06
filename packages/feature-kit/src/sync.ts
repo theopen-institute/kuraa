@@ -1,0 +1,66 @@
+// Sync state as a fact (0417 §6, 0418 §6): how each of the workspace's other devices and online copies stands, up to
+// date, behind, or failing and why, read by whatever shows it (the warning triangle beside the workspace's name, 0377,
+// or a surface of a component's) without the core's words. A page part has it by name, `ctx.service('kuraa.sync-state')`,
+// its manifest naming it (`"uses": { "kuraa.sync-state": "1.0" }`).
+//
+// Plain data: no Node, no DOM.
+
+/** The service's name, a point of the core's (POINTS). @since kuraa.sync-state 1.0 */
+export const KURAA_SYNC_STATE = 'kuraa.sync-state';
+
+/** How one stands, in a word. @since kuraa.sync-state 1.0 */
+export type SyncLevel = 'up-to-date' | 'behind' | 'failing';
+
+/**
+ * Why one is behind or failing. @since kuraa.sync-state 1.0
+ *
+ * - `sending`: an online copy lacks saves on their way (`pending`), or is syncing now;
+ * - `error`: an online copy's last sync failed (`detail`, its error's first line);
+ * - `away`: a device not connected now;
+ * - `lacks-yours`: a server, connected, that has not taken in this device's latest work (since `since`);
+ * - `newer-kuraa`, `older-kuraa`: a device on a Kuraa that does not sync with this one until one is updated;
+ * - `full`: a server whose disk is nearly full, taking in no work.
+ */
+export type SyncReason = 'sending' | 'error' | 'away' | 'lacks-yours' | 'newer-kuraa' | 'older-kuraa' | 'full';
+
+/** How one other device or online copy stands. @since kuraa.sync-state 1.0 */
+export interface SyncStanding {
+  /** A device of the workspace's, or an online copy (a backup). */
+  kind: 'device' | 'online';
+  /** Its own: a device's key; an online copy's sync and name (`sync:name`). */
+  id: string;
+  /** Its name: a device's, an online copy's. */
+  name: string;
+  /** Whose device it is, by name; null for a server's or none known. */
+  person?: string | null;
+  level: SyncLevel;
+  /** Why, where it is not up to date. */
+  why?: { reason: SyncReason; detail?: string };
+  /** Since when it has been so (ms since 1970), where known: behind since, last connected. */
+  since?: number;
+  /** A device: whether it is a server's (always on), and whether it is connected now. */
+  server?: boolean;
+  connected?: boolean;
+  /** An online copy: the saves here it lacks, as far as this device knows. */
+  pending?: number;
+}
+
+/** How the open workspace syncs, as facts. @since kuraa.sync-state 1.0 */
+export interface SyncState {
+  /** This device was removed from the workspace, and syncs no more. */
+  removed: boolean;
+  /** This computer is offline: nothing reaches the others until it is back. */
+  offline: boolean;
+  /** Since when no other device has been connected here (ms since 1970); null while one is, or there are none. */
+  noContactSince: number | null;
+  /** Each other device and online copy. */
+  standings: SyncStanding[];
+}
+
+/** The service (`kuraa.sync-state` 1.0): how the open workspace syncs now, and being told as it changes. @since kuraa.sync-state 1.0 */
+export interface SyncStateService {
+  /** As last read; null before it is, or while the host does not answer. */
+  now(): SyncState | null;
+  /** Told each time it changes (another workspace opened: null, then its own). Returns how to stop. */
+  onChange(fn: (state: SyncState | null) => void): () => void;
+}

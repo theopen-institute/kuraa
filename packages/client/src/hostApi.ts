@@ -2,7 +2,7 @@
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa/session/model';
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef } from '@kuraa/feature-kit';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { LanguagePack } from '@kuraa/feature-kit/language';
 import type { OfferedLanguage } from './language.js';
@@ -279,6 +279,12 @@ export class HostApi {
   features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
   /** Features the workspace has on that this host lacks, by id (0201). */
   missingFeatures() { return this.json<{ missing?: string[] }>('/api/features').then((r) => r.missing ?? []); }
+  /** What the workspace chose for its slots (0417 §7), by slot: a feature's id; one not named is Kuraa's own. */
+  slots() { return this.json<{ slots: SlotChoices }>('/api/slots').then((r) => r.slots); }
+  /** Choose the feature a slot of the workspace's takes, or (null) Kuraa's own, for everyone in it: the choices as they are then. */
+  setSlot(slot: string, feature: string | null, by: { name: string; email: string; color: string }) {
+    return this.json<{ slots: SlotChoices }>('/api/slots', { method: 'PATCH', body: JSON.stringify({ slot, feature, by }) }).then((r) => r.slots);
+  }
   /** Turn a feature on or off for this workspace, or change its settings there: committed, for everyone in it. */
   setFeature(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: { name: string; email: string; color: string }) {
     return this.json<FeatureStatus>(`/api/features/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ ...change, by }) });

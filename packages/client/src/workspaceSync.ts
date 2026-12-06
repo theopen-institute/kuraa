@@ -5,6 +5,7 @@
 // pressed, synced again and seen to in Settings. The others' are asked as the menu opens, for their warnings.
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import type { SyncState, SyncStateService } from '@kuraa/feature-kit';
 import type { HostApi, HubApi, HubWorkspace, YourWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import { loadWorkspaceLink } from './navigation.js';
@@ -56,6 +57,8 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const asked = api.value;
     const next = await loadWorkspaceLink(asked);
     if (asked !== api.value) return;
+    // How it syncs, kept as it was where nothing changed: those told of it are told of a change alone.
+    if (next.state && link.value?.state && JSON.stringify(next.state) === JSON.stringify(link.value.state)) next.state = link.value.state;
     link.value = next;
     linkTimer = setTimeout(() => void loadLink(), document.hidden || ctx.savingBattery() ? 30_000 : 5_000);
     // Opened, it is synced with its online copies at once, not up to five minutes later (0279).
@@ -191,5 +194,27 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   // The workspaces' menu, if open, follows how the open one syncs.
   watch(link, () => redrawWorkspaceMenu());
 
-  return { link, hubItems, openWorkspaceMenu, showTrouble };
+  /**
+   * How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state` 1.0), for the page parts that ask for it and
+   * for the light's warning: as last asked, and told as it changes (another workspace opened: null, then its own).
+   */
+  const syncTold = new Set<(s: SyncState | null) => void>();
+  watch(() => link.value?.state ?? null, (s) => {
+    for (const fn of [...syncTold]) {
+      try {
+        fn(s);
+      } catch (e) {
+        console.error('[kuraa] a component failed on how the workspace syncs changing', e);
+      }
+    }
+  });
+  const syncState: SyncStateService = {
+    now: () => link.value?.state ?? null,
+    onChange: (fn) => {
+      syncTold.add(fn);
+      return () => void syncTold.delete(fn);
+    },
+  };
+
+  return { link, syncState, hubItems, openWorkspaceMenu, showTrouble };
 }

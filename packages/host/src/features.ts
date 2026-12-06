@@ -26,7 +26,7 @@ import {
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
-import { CREDENTIAL_NAME, HOST_PATTERN, SPEND, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion } from '@kuraa/feature-kit';
+import { CREDENTIAL_NAME, HOST_PATTERN, SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
@@ -209,6 +209,8 @@ export const FeatureShape = z.looseObject({
   person: fn(': its part for the person (person) is a function of their context.').optional(),
   format: z.number(formatAt).int(formatAt).positive(formatAt).optional(),
   migrate: fn(': what it does with what it kept at an older format (migrate) is a function.').optional(),
+  // What its settings are (0417 §4): a schema that speaks Standard Schema, as a route's body is.
+  settings: z.custom((v) => isStandardSchema(v), { error: ': its settings (settings) are a schema that speaks Standard Schema (zod, valibot, arktype).' }).optional(),
   deviceData: z.object({ maxBytes: z.number(deviceDataIs).int(deviceDataIs).positive(deviceDataIs) }, deviceDataIs).optional(),
   // What it asks the person for (0417's credentials step), declared as a run component declares one.
   credentials: z.array(z.looseObject({
@@ -302,6 +304,22 @@ type HostEvents = FeatureEvents & { settings: { settings: FeatureSettings } };
 
 /** One entry of .kuraa/features.json. */
 type Entry = { on?: boolean } & FeatureSettings;
+
+/** Each feature's entry in .kuraa/features.json, by its id: what is not one (the slots, `$slots`) passed over. */
+const entriesOf = (raw: Record<string, unknown>): Record<string, Entry> =>
+  Object.fromEntries(Object.entries(raw).filter(([id, e]) => FEATURE_ID.test(id) && isObject(e))) as Record<string, Entry>;
+
+/** What each of a workspace's slots does, in words, for the commit that chooses it (0417 §7). */
+const SLOT_WORDS: { readonly [slot in WorkspaceSlot]: string } = {
+  citing: 'citing',
+  search: 'the workspace’s search',
+  openLink: 'following links',
+  folderText: 'a folder’s text',
+  compileFolder: 'compiling folders',
+  sendBack: 'sending back what is beside an import',
+  draftText: 'a new document’s text',
+  renderLinks: 'links in what is rendered',
+};
 
 /** A promise, or anything that answers later as one does. */
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
@@ -406,6 +424,12 @@ export class HostFeatures {
   readonly loaded = new Map<string, KnownFeature>();
   /** What .kuraa/features.json says, by id. */
   private entries: Record<string, Entry> = {};
+  /** What the workspace chose for its slots (0417 §7): its .kuraa/features.json's `$slots`. */
+  private slots: SlotChoices = {};
+  /** Each feature's settings as its schema makes them (`HostFeature.settings`), by id: what its parts are given. */
+  private readonly parsed = new Map<string, FeatureSettings>();
+  /** The settings already said in the log not to match their feature's schema, by id: said once. */
+  private readonly saidUnparsed = new Map<string, string>();
   /** The companion suffixes .kuraa/companions.json records. */
   private recorded: string[] = [];
   /** Features open for the workspace, by id: each one's session, and what it listens to (told after things happen). */
@@ -499,26 +523,25 @@ export class HostFeatures {
 
   /** On for the workspace, here: the host has it on, and the workspace too. */
   /**
-   * A folder joined into one document to render (0126), by the first feature
-   * on that compiles folders; a string says why not.
+   * A folder joined into one document to render (0126), by the feature on that compiles folders, the one the workspace
+   * chose where several do (0417 §7); a string says why not.
    */
   async compileFolder(folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
-    const [first] = this.toCore(COMPILE_FOLDER);
-    if (first) return first.value.compile(folder, request, format);
+    const one = this.slotted('compileFolder', this.toCore(COMPILE_FOLDER));
+    if (one) return one.value.compile(folder, request, format);
     return 'Nothing here compiles folders: Compile is off for this workspace.';
   }
 
-  /** Links in what is about to be rendered, resolved by the features in use (0182), the first to resolve an address having it. */
+  /** Links in what is about to be rendered, resolved by the feature in use that does (0182), the one chosen where several do (0417 §7). */
   async renderLinks(of: RenderOf): Promise<ResolvedLinks> {
-    const out: ResolvedLinks = {};
-    for (const { from: id, value } of this.toCore(RENDER_LINKS)) {
-      try {
-        for (const [href, to] of Object.entries(await value.resolve(of))) if (!(href in out)) out[href] = to;
-      } catch (e) {
-        this.port.log(`${id}: links for a render: ${(e as Error).message}`);
-      }
+    const one = this.slotted('renderLinks', this.toCore(RENDER_LINKS));
+    if (!one) return {};
+    try {
+      return { ...(await one.value.resolve(of)) };
+    } catch (e) {
+      this.port.log(`${one.from}: links for a render: ${(e as Error).message}`);
+      return {};
     }
-    return out;
   }
 
   /**
@@ -553,7 +576,8 @@ export class HostFeatures {
    */
   async sendBack(doc: string, suffix: string, name: string, o: { mine: string | null; from: string; workspace: string }): Promise<'sent' | 'same' | 'open' | 'none'> {
     const me = await this.whoAmI();
-    const found = this.toCore(SEND_BACK).find(({ from }) => (this.loaded.get(from)?.companions ?? []).includes(suffix));
+    // The feature whose companion it is; the one chosen where several say so (0417 §7).
+    const found = this.slotted('sendBack', this.toCore(SEND_BACK).filter(({ from }) => (this.loaded.get(from)?.companions ?? []).includes(suffix)));
     if (!me || !found || ownerOf(name) !== me) return 'none';
     const { from: id, value: sending } = found;
     const path = `${companionFolder(doc, suffix)}/${name}`;
@@ -604,25 +628,25 @@ export class HostFeatures {
     return out;
   }
 
-  /** What a draft begins with (0211: its folder's template), the first feature in use to give text having it; null for none. */
+  /** What a draft begins with (0211: its folder's template), as the feature in use that gives it says, the one chosen where several do (0417 §7); null for none. */
   async draftText(path: string): Promise<string | null> {
-    for (const { from: id, value } of this.toCore(DRAFT_TEXT)) {
-      try {
-        const text = (await value.text(path)) as unknown;
-        if (typeof text === 'string') return text;
-      } catch (e) {
-        this.port.log(`${id}: the text the new document ${path} begins with: ${(e as Error).message}`);
-      }
+    const one = this.slotted('draftText', this.toCore(DRAFT_TEXT));
+    if (!one) return null;
+    try {
+      const text = (await one.value.text(path)) as unknown;
+      return typeof text === 'string' ? text : null;
+    } catch (e) {
+      this.port.log(`${one.from}: the text the new document ${path} begins with: ${(e as Error).message}`);
+      return null;
     }
-    return null;
   }
 
   /**
    * The contributions to one of the core's own points (0417 §5), from the features in use, in the order they are
-   * listed (0189): where the first to answer has it (compiling a folder, a new document's fields, a render's links), the
-   * same feature on every device, however they were turned off and on. Each feature's own (`contributes`) and its
-   * session's for this workspace, only where its manifest names the point (0403). Not guarded: each caller says what
-   * a failure is.
+   * listed (0189): the same on every device, however they were turned off and on. Where the core takes one answer, the
+   * slot's (`slotted`: 0417 §7); where it asks all (a new document's fields, links outside), each in turn. Each feature's own
+   * (`contributes`) and its session's for this workspace, only where its manifest names the point (0403). Not guarded:
+   * each caller says what a failure is.
    */
   private toCore<T>(point: ExtensionPoint<T>): { from: string; value: T }[] {
     const out: { from: string; value: T }[] = [];
@@ -634,6 +658,14 @@ export class HostFeatures {
       }
     }
     return out;
+  }
+
+  /**
+   * The one contribution a slot of the core's takes (0417 §7): the feature the workspace chose, where it is in use and
+   * contributes; else the first (Kuraa's own, listed first). The same on every device, as the choice is the workspace's.
+   */
+  private slotted<T>(slot: WorkspaceSlot, from: { from: string; value: T }[]): { from: string; value: T } | undefined {
+    return chosenOf(from, this.slots[slot], (c) => c.from);
   }
 
   /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
@@ -665,11 +697,95 @@ export class HostFeatures {
     return this.loaded.get(id)?.scope ?? 'workspace';
   }
 
-  /** Its settings for the workspace: its entry in .kuraa/features.json, without `on`; none for a person's or a device's. */
+  /**
+   * Its settings for the workspace, as its parts are given them: what its schema makes of its entry in
+   * .kuraa/features.json (`HostFeature.settings`, 0417 §4), else the entry, without `on`; none for a person's or a
+   * device's.
+   */
   settings(id: string): FeatureSettings {
+    if (this.scopeOf(id) !== 'workspace') return {};
+    return this.parsed.get(id) ?? this.keptSettings(id);
+  }
+
+  /** Its settings as the workspace keeps them: its entry, without `on` (what the page is told, and changes). */
+  keptSettings(id: string): FeatureSettings {
     if (this.scopeOf(id) !== 'workspace') return {};
     const { on: _on, ...rest } = this.entries[id] ?? {};
     return rest as FeatureSettings;
+  }
+
+  /**
+   * Each feature's settings made by its schema, where it declares one (0417 §4): what its parts are given. Settings
+   * that do not match (edited by hand, an older version's) are said in the log, once, and it is given what its schema
+   * makes of none; where that does not match either, them as they are.
+   */
+  private async parseSettings(): Promise<void> {
+    for (const f of this.loaded.values()) {
+      const schema = f.settings;
+      if (!schema || this.scopeOf(f.id) !== 'workspace') continue;
+      const kept = this.keptSettings(f.id);
+      try {
+        const r = await schema['~standard'].validate(kept);
+        if (!r.issues) {
+          this.parsed.set(f.id, r.value as FeatureSettings);
+          this.saidUnparsed.delete(f.id);
+          continue;
+        }
+        const said = stable(kept);
+        if (this.saidUnparsed.get(f.id) !== said) {
+          this.saidUnparsed.set(f.id, said);
+          this.port.log(`${FEATURES_FILE}: the settings of ${f.label} are not as it says (${issuesSaid(r.issues)}): it is given what it makes of none`);
+        }
+        const none = await schema['~standard'].validate({});
+        this.parsed.set(f.id, none.issues ? kept : (none.value as FeatureSettings));
+      } catch (e) {
+        this.port.log(`${f.id}: its settings' schema failed: ${(e as Error).message}`);
+        this.parsed.set(f.id, kept);
+      }
+    }
+  }
+
+  /** Settings to be saved, checked against the feature's schema where it declares one (0417 §4): refused, saying why. */
+  private async checkSettings(f: KnownFeature, settings: FeatureSettings): Promise<void> {
+    if (!f.settings) return;
+    let issues: ReadonlyArray<{ message: string }> | undefined;
+    try {
+      issues = (await f.settings['~standard'].validate(settings)).issues;
+    } catch (e) {
+      throw new HttpError(500, `${f.label} could not check its settings: ${(e as Error).message}`);
+    }
+    if (issues) throw new HttpError(400, `These are not settings ${f.label} takes (${issuesSaid(issues)})`);
+  }
+
+  /** What the workspace chose for each of its slots (0417 §7), by slot: a feature's id. One not named is Kuraa's own. */
+  slotChoices(): SlotChoices {
+    return { ...this.slots };
+  }
+
+  /**
+   * Choose the feature a slot of the workspace's takes (0417 §7), or (null) Kuraa's own again: written to
+   * .kuraa/features.json (`$slots`) and committed, for everyone in the workspace. Who may change that file may.
+   */
+  async setSlot(slot: string, feature: string | null, by: Person | null): Promise<SlotChoices> {
+    if (!isWorkspaceSlot(slot)) throw new HttpError(400, `"${slot}" is not one of a workspace's slots`);
+    if (feature !== null && !FEATURE_ID.test(feature)) throw new HttpError(400, `"${feature}" is not a feature's id`);
+    if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} chooses what does what for this workspace`);
+    await this.port.serial(async () => {
+      await this.port.requireWritable();
+      const raw = await this.readRaw();
+      if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
+      const slots = slotChoicesOf(raw[SLOTS_KEY], isWorkspaceSlot);
+      if (slots[slot] === (feature ?? undefined)) return;
+      if (feature === null) delete slots[slot];
+      else slots[slot] = feature;
+      if (Object.keys(slots).length) raw[SLOTS_KEY] = slots;
+      else delete raw[SLOTS_KEY];
+      await this.port.writeAtomic(this.port.resolvePath(FEATURES_FILE), stable(raw));
+      const label = feature === null ? 'Kuraa’s own' : this.loaded.get(feature)?.label ?? feature;
+      await this.port.commitPaths([FEATURES_FILE], `Choose ${label} for ${SLOT_WORDS[slot]}`, by && by.email ? [by] : []);
+    });
+    await this.refresh();
+    return this.slotChoices();
   }
 
   // ---------------------------------------------------------------------------
@@ -692,14 +808,20 @@ export class HostFeatures {
     if (this.closed) return;
     const before = this.entries;
     // A file that is not JSON (edited by hand, or merged outside the app with conflict markers) keeps what was last read.
-    const entries = await this.readEntries();
+    const raw = await this.readRaw();
     const recorded = await this.readRecorded();
     const me = await this.port.person().catch(() => null);
     // Closed meanwhile: nothing opened again after the host has closed its features.
     if (this.closed) return;
-    this.entries = entries ?? this.entries;
+    if (raw) {
+      this.entries = entriesOf(raw);
+      this.slots = slotChoicesOf(raw[SLOTS_KEY], isWorkspaceSlot);
+    }
     this.recorded = recorded ?? this.recorded;
     this.me = me;
+    // What each feature's schema makes of its settings, before a part is made or told of them.
+    await this.parseSettings();
+    if (this.closed) return;
     const wasOn = [...this.open.keys()].join(' ');
     for (const f of this.loaded.values()) {
       const on = this.isOn(f.id);
@@ -728,14 +850,17 @@ export class HostFeatures {
     }
   }
 
-  /** What .kuraa/features.json says, by id ({} where there is none); null where it is not JSON, said in the log. */
-  private async readEntries(): Promise<Record<string, Entry> | null> {
+  /**
+   * What .kuraa/features.json says, whole ({} where there is none): each feature's entry by its id, and the workspace's
+   * slots (`$slots`); null where it is not JSON, said in the log.
+   */
+  private async readRaw(): Promise<Record<string, unknown> | null> {
     const text = await readPlain(this.port.resolvePath(FEATURES_FILE));
     if (text === null) return {};
     try {
       const v = JSON.parse(text) as unknown;
       if (!isObject(v)) throw new Error('not an object');
-      return Object.fromEntries(Object.entries(v).filter(([id, e]) => FEATURE_ID.test(id) && isObject(e))) as Record<string, Entry>;
+      return v;
     } catch {
       this.port.log(`${FEATURES_FILE} is not valid JSON: features stay as they were last read until it is mended`);
       return null;
@@ -769,12 +894,16 @@ export class HostFeatures {
     await this.port.serial(async () => {
       await this.port.requireWritable();
       // Never written over while it is not JSON: everyone else's choices are in it, to be mended, not lost.
-      const entries = await this.readEntries();
-      if (!entries) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
-      const was = entries[id] ?? {};
+      const raw = await this.readRaw();
+      if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
+      // What is not a feature's entry (the slots, `$slots`) is kept as it is.
+      const entries = raw as Record<string, Entry>;
+      const was = isObject(entries[id]) ? entries[id] : {};
       const settings = change.settings !== undefined ? change.settings : this.settingsOf(was);
       if (!isObject(settings)) throw new HttpError(400, 'Settings are an object');
       if ('on' in settings) throw new HttpError(400, '“on” is not a setting');
+      // As its schema says (0417 §4), where it declares one: settings saved, not those it had.
+      if (change.settings !== undefined) await this.checkSettings(f, settings);
       const byDefault = f.onByDefault === true;
       const on = change.on ?? (typeof was.on === 'boolean' ? was.on : byDefault);
       // Said only where it differs from the feature's default (0087): a feature on by default is turned off with `"on": false`.
@@ -822,7 +951,8 @@ export class HostFeatures {
       workspace: this.onForWorkspace(f.id),
       ...(f.scope !== 'workspace' ? { scope: f.scope } : {}),
       ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),
-      settings: this.settings(f.id),
+      // As the workspace keeps them: the page changes them as they are (its parts have what the schema makes of them).
+      settings: this.keptSettings(f.id),
       mayChange,
       companions: f.companions ?? [],
       me: this.me,
@@ -1413,17 +1543,17 @@ export class HostFeatures {
     };
   }
 
-  /** The name of a folder's own text (0147), as the first feature on that says; null for none. A feature that throws says nothing. */
+  /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */
   folderText(folder: string, names: readonly string[]): string | null {
-    for (const { from, value } of this.toCore(FOLDER_TEXT)) {
-      try {
-        const name = value.of(folder, names);
-        if (typeof name === 'string' && names.includes(name)) return name;
-      } catch (e) {
-        this.port.log(`${from}: a folder's own text: ${(e as Error).message}`);
-      }
+    const one = this.slotted('folderText', this.toCore(FOLDER_TEXT));
+    if (!one) return null;
+    try {
+      const name = one.value.of(folder, names);
+      return typeof name === 'string' && names.includes(name) ? name : null;
+    } catch (e) {
+      this.port.log(`${one.from}: a folder's own text: ${(e as Error).message}`);
+      return null;
     }
-    return null;
   }
 
   // ---------------------------------------------------------------------------

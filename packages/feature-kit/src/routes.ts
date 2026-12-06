@@ -222,12 +222,22 @@ export interface RouteArgs<D extends RouteDef> {
 export async function checked<S extends StandardSchemaV1>(schema: S, value: unknown, what: 'query' | 'body' | 'reply'): Promise<StandardSchemaV1.InferOutput<S>> {
   const r = await schema['~standard'].validate(value);
   if (!r.issues) return r.value as StandardSchemaV1.InferOutput<S>;
-  const said = r.issues.slice(0, 3).map((i) => {
+  // A reply not as its route says is the feature's fault, not the page's.
+  throw new RouteError(what === 'reply' ? 'failed' : 'bad-request', `The ${what} is not as the route says (${issuesSaid(r.issues)})`);
+}
+
+/** A schema's issues in words, the first three, each with where it is (`codebook: Expected string`). */
+export function issuesSaid(issues: ReadonlyArray<StandardSchemaV1.Issue>): string {
+  return issues.slice(0, 3).map((i) => {
     const at = (i.path ?? []).map((k) => (typeof k === 'object' && k !== null ? String((k as StandardSchemaV1.PathSegment).key) : String(k))).join('.');
     return at ? `${at}: ${i.message}` : i.message;
-  });
-  // A reply not as its route says is the feature's fault, not the page's.
-  throw new RouteError(what === 'reply' ? 'failed' : 'bad-request', `The ${what} is not as the route says (${said.join('; ')})`);
+  }).join('; ');
+}
+
+/** Whether a value is a schema that speaks Standard Schema (v1). */
+export function isStandardSchema(v: unknown): v is StandardSchemaV1 {
+  const s = (v as { '~standard'?: { version?: unknown; validate?: unknown } } | null)?.['~standard'];
+  return !!s && s.version === 1 && typeof s.validate === 'function';
 }
 
 /** A path's `:params` filled in, each encoded. */

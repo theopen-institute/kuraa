@@ -359,6 +359,19 @@ export class HubApi extends HostApi {
   async setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
     return (await this.json<{ features: Record<string, boolean> }>('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id, on }) })).features;
   }
+  /** What this device chose for its slots (0417 §7), by slot; null where the hub keeps no settings or the page is not its owner's. */
+  async deviceSlots(): Promise<Record<string, string> | null> {
+    try {
+      return (await this.json<{ slots: Record<string, string> }>('/hub/api/device-slots')).slots;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Choose what one of this device's slots takes (0417 §7), or (null) Kuraa's own: kept at once; the choices as they are then. */
+  async setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
+    return (await this.json<{ slots: Record<string, string> }>('/hub/api/device-slots', { method: 'PUT', body: JSON.stringify({ slot, chosen }) })).slots;
+  }
 
   /** The people kept on this device (0402); null where it keeps one person alone, or the page is not its owner's. */
   async people(): Promise<PeopleHere | null> {

@@ -69,6 +69,7 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
+import { troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { providersFor } from './pointsInUse.js';
@@ -298,6 +299,8 @@ const fh = useFeatureHost({
   shownView: () => shownView,
   // The system's voices, for reading aloud (0254): the desktop app's.
   platform: () => props.shell.platform ?? NO_PLATFORM,
+  // How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`).
+  syncState: () => syncState,
   documentShown: () => !!(path.value && type.value && !viewing.value),
   documentPath: () => (path.value && type.value && !viewing.value ? path.value : null),
   // A version of the open document shown in its place, where History's panel stays (0317).
@@ -398,7 +401,8 @@ const oneAtATime = ref(false);
   onBeforeUnmount(() => q?.removeEventListener('change', changed));
 }
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
-const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value));
+// The light beside the workspace's name, its warning read from how it syncs as a fact (0417 §6: `kuraa.sync-state`).
+const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()) }));
 const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
@@ -843,7 +847,7 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
 // (workspaceSync.ts).
-const { link, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
+const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   hubApi,
   savingBattery,
   api,
@@ -905,6 +909,7 @@ const { mountEmbedded } = useEmbedEditor({
   run: () => workspace.value?.run ?? null,
   formatEditor: editorFor,
   features: () => features.value,
+  citing: () => fh.citing.value,
   featureCommands: () => fh.editorCommands.value,
   featureItems: fh.menuItems,
   spelling: () => props.shell.platform?.get('spelling') ?? undefined,
@@ -1490,6 +1495,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :set-person-feature="setPersonFeature"
       :set-device-feature="deviceFeatures.set"
       :theme-editors="themeEditors"
+      :slot-offers="fh.slotOffers.value"
+      :set-slot="fh.setSlot"
       :you-here="you.kept.value ? { on: Object.keys(you.here.value) as YouKey[], yours: you.everywhere.value, toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"

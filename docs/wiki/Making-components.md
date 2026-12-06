@@ -35,7 +35,7 @@ A contribution to a point the manifest does not name is refused.
 | `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | feature-kit | A folder's tab, or a page of its own |
-| `shell.providers` | feature-kit | One answer the shell asks for (search, popup menus, the theme editor…), chosen in Settings |
+| `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer` | `@kuraa/editor/contract` | The editor's: ProseMirror plugins, keys and commands; a band over the title, fields under it, a line at its foot |
 | `shown.places` | `@kuraa/editor/contract` | Where something is shown in a file's view |
@@ -57,7 +57,44 @@ DOM, inside the element given. A page part gives its CSS as `styles`, on the pag
   surfaces.
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
 - `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
-  core's: `kuraa.documents`, `editor.embed`, …, each named in `uses`), `ctx.moment`, `ctx.explain`.
+  core's: `kuraa.documents`, `editor.embed`, `kuraa.sync-state`, …, each named in `uses`), `ctx.moment`, `ctx.explain`.
+
+`kuraa.sync-state` says how the open workspace syncs, as facts: for each other device and online copy, up to date,
+behind or failing, and why (`now()`, and `onChange` as it changes). The warning beside the workspace's name reads it,
+and so may any surface of yours.
+
+## Slots: one at a time, chosen in Settings
+
+Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the
+page's providers but the theme editor (`popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
+one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
+`kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
+workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
+(navigation, popup menus) in Settings › This device. Kuraa's own fills it where nothing is chosen, or what is chosen is
+not in use; a slot only one feature fills offers no choice. Only the one chosen is asked: its `null` is the core's
+own answer, not the next feature's turn.
+
+## Settings
+
+A feature's settings for a workspace are its entry in `.kuraa/features.json`, saved from its page by
+`ctx.settings.save(…)`. Its host part declares what they are with a [Standard Schema](https://standardschema.dev),
+`settings` on `defineHost`:
+
+```ts
+export default defineHost({
+  id: 'acme.wordcount',
+  settings: z.object({ target: z.number().int().positive().default(500) }),
+  workspace(ctx) {
+    const { target } = ctx.settings(); // typed, the default filled in
+    ctx.onSettings((s) => …);
+    return {};
+  },
+});
+```
+
+A save that does not match is refused, saying why; its parts get what the schema gives back. A `person` part has
+`ctx.settings()` and `onSettings` too: its feature's settings for the person, kept with theirs on every computer of
+theirs.
 
 ## Routes, typed
 
@@ -112,8 +149,9 @@ A feature's `scope` says who switches it on, and where it runs:
 ## Testing
 
 `@kuraa/component-test` checks a built component (`checkComponent`), starts a real host with it (`startTestHost`),
-and gives fakes for each context, so that a part can be tested without the app: `fakePageContext`,
-`fakeHostContext`, `fakePersonContext`, a surface's frame, the editor's view, and `fakePlatform`.
+and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
+`settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`), `fakeHostContext` (its settings
+as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, and `fakePlatform`.
 The template's test uses them.
 
 ## The contracts' versions

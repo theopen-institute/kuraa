@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
 import { contribute, definePage, SHELL_PROVIDERS, SHELL_SURFACES, type FeatureStatus } from '@kuraa/feature-kit/client';
-import { useFeatureHost } from '../src/featureHost.js';
+import { offeredSlots, useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 
 const status = (id: string): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: true, companions: [], me: null });
@@ -21,6 +21,7 @@ describe('the features in use, as the host says', () => {
     let answers: (FeatureStatus[] | Error)[] = [[status('a')]];
     let asked = 0;
     const api = shallowRef<HostApi>({
+      slots: async () => ({}),
       features: async () => {
         asked++;
         const next = answers.shift() ?? new Error('still down');
@@ -78,7 +79,7 @@ describe('the features in use, as the host says', () => {
     const b = definePage('b', () => ({}));
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let list = [status('a')];
-    const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
     const host = useFeatureHost({
       clients: () => ({ a, b }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
       window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
@@ -105,7 +106,7 @@ describe('the features in use, as the host says', () => {
     const nav = definePage('nav', () => ({
       contributes: [contribute(SHELL_SURFACES, { id: 'nav.side', label: 'Side', place: { region: 'navigation' }, mount: () => { throw new Error('cannot draw'); } })],
     }), { navigation: true });
-    const api = shallowRef<HostApi>({ features: async () => [status('nav')] } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('nav')] } as unknown as HostApi);
     const host = useFeatureHost({
       clients: () => ({ nav }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
       window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
@@ -123,9 +124,11 @@ describe('the features in use, as the host says', () => {
 describe("a menu of the page's drawn another way (0369, step 4)", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('is drawn by the first feature in use that draws it; the page draws it where none does', async () => {
+  it('is drawn by the feature this device chose (0417 §7), else the first that draws it; the page draws it where that one does not', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const api = shallowRef<HostApi>({ features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
+    const chosen = ref<Record<string, string>>({});
+    const device = { choices: () => ({}), keptByHub: () => false, set: async () => undefined, slots: () => chosen.value, setSlot: async () => undefined, stop: () => undefined };
     const drawers = { a: () => null as Promise<string | null> | null, b: (): Promise<string | null> | null => { throw new Error('no'); }, c: (): Promise<string | null> | null => Promise.resolve('1') };
     const clients = {
       a: definePage('a', () => ({ contributes: [contribute(SHELL_PROVIDERS, { popupMenus: { draw: () => drawers.a() } })] })),
@@ -135,14 +138,68 @@ describe("a menu of the page's drawn another way (0369, step 4)", () => {
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
       window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      device,
     });
     await vi.waitFor(() => expect(host.features.value.length).toBe(3));
     const menu = { at: { x: 1, y: 2 }, items: [{ id: '0', label: 'Cut' }, { id: '1', label: 'Copy' }] };
-    // a draws none, b fails (said, and passed over): c's.
-    expect(await host.drawMenu(menu)).toBe('1');
-    expect(console.error).toHaveBeenCalledTimes(1);
-    drawers.c = () => null;
+    // None chosen: the first, a, draws none, and the page draws it (b and c are not asked).
     expect(host.drawMenu(menu)).toBeNull();
+    // This device chose c: c's.
+    chosen.value = { popupMenus: 'c' };
+    expect(await host.drawMenu(menu)).toBe('1');
+    // b, which fails: said, and the page draws it.
+    chosen.value = { popupMenus: 'b' };
+    expect(host.drawMenu(menu)).toBeNull();
+    expect(console.error).toHaveBeenCalledTimes(1);
+    // One not in use: the first's again.
+    chosen.value = { popupMenus: 'gone' };
+    drawers.a = () => Promise.resolve('0');
+    expect(await host.drawMenu(menu)).toBe('0');
+    // Offered in Settings › This device, three to choose from, the one used said.
+    expect(host.slotOffers.value.find((o) => o.slot === 'popupMenus')).toEqual({ slot: 'popupMenus', scope: 'device', candidates: [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }, { id: 'c', label: 'c' }], used: 'a' });
+  });
+});
+
+describe("the workspace's slots (0417 §7)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('take the feature the workspace chose, else the first in use; a slot one feature fills offers no choice', async () => {
+    let slots: Record<string, string> = {};
+    const setSlot = vi.fn(async (slot: string, feature: string | null) => {
+      const { [slot]: _, ...rest } = slots;
+      return (slots = feature === null ? rest : { ...rest, [slot]: feature });
+    });
+    const api = shallowRef<HostApi>({ slots: async () => slots, setSlot, features: async () => [status('kuraa'), status('acme'), status('lone')] } as unknown as HostApi);
+    const asked: string[] = [];
+    const link = (id: string) => () => {
+      asked.push(id);
+      return true;
+    };
+    const clients = {
+      kuraa: definePage('kuraa', () => ({ contributes: [contribute(SHELL_PROVIDERS, { openLink: link('kuraa') })] })),
+      acme: definePage('acme', () => ({ contributes: [contribute(SHELL_PROVIDERS, { openLink: link('acme') })] })),
+      lone: definePage('lone', () => ({ contributes: [contribute(SHELL_PROVIDERS, { citing: () => ({}) as never })] })),
+    };
+    const host = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await vi.waitFor(() => expect(host.features.value.length).toBe(3));
+    // None chosen: the first in use, Kuraa's own here, is asked, and no other.
+    expect(host.openLink('https://example.org', null)).toBe(true);
+    expect(asked).toEqual(['kuraa']);
+    expect(host.slotOffers.value.find((o) => o.slot === 'openLink')).toMatchObject({ scope: 'workspace', used: 'kuraa' });
+    // The workspace chooses acme: asked of the host (kept in the workspace, for everyone in it), and used.
+    await host.setSlot('openLink', 'acme');
+    expect(setSlot).toHaveBeenCalledWith('openLink', 'acme', expect.objectContaining({ name: 'Ada' }));
+    expect(host.openLink('https://example.org', null)).toBe(true);
+    expect(asked).toEqual(['kuraa', 'acme']);
+    expect(host.slotOffers.value.find((o) => o.slot === 'openLink')).toMatchObject({ used: 'acme' });
+    // Citing has one candidate: offered with one, so Settings shows no choice for it, only openLink's.
+    expect(host.slotOffers.value.find((o) => o.slot === 'citing')!.candidates).toEqual([{ id: 'lone', label: 'lone' }]);
+    expect(host.citing.value).toBeTypeOf('function');
+    expect(offeredSlots(host.slotOffers.value, 'workspace').map((o) => o.slot)).toEqual(['openLink']);
+    host.dispose();
   });
 });
 
@@ -151,7 +208,7 @@ describe('moments a person may feel (0369, step 4)', () => {
 
   it('are told to every feature in use that hears them, one that fails passed over, as the core or a feature says them', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const api = shallowRef<HostApi>({ features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
     const heard: string[] = [];
     const clients = {
       a: definePage('a', (ctx) => ({ close: ctx.onMoment((m) => void heard.push(`a ${m}`)) })),

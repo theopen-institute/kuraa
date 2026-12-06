@@ -8,10 +8,12 @@
 //   its room state     each person's marks, by id: anchors at their ends, live as people type
 //   its routes         GET all (everyone's marks on every document), POST clear (yours on one): ./routes.ts
 //   what it listens to renames and settings, to say so in the host's log
+//   its settings       label: the mark's label, three letters at most, checked as saved (MarksSettings, 0417 §8)
 //   its extension point marks.notes (0146, ./contract): notes other components add to each mark GET all lists
 //
 // markLengthsFeature, below, is a second example: a component that builds on
 // this one, contributing a note to each mark (its length), and nothing else.
+import { z } from 'zod';
 import { COMMIT_LINE, contribute, defineHost, route, type Json } from '@kuraa/feature-kit/host';
 import { createTextType } from '@kuraa/text-type';
 import { MARK_NOTES } from './contract.js';
@@ -35,8 +37,14 @@ const marksType = {
   conflicts: () => 0,
 };
 
+/** The workspace's settings for marks (0417 §8): a save that does not match is refused, saying why. */
+export const MarksSettings = z.object({
+  label: z.string().max(3, 'a label is three letters at most').optional(),
+});
+
 export const marksFeature = defineHost({
   id: 'marks',
+  settings: MarksSettings,
   types: [marksType],
   companions: [SUFFIX],
   room: {

@@ -1,0 +1,99 @@
+// Kuraa's sealed components (0424, 0426 §3), each checked as one from elsewhere is. A component is sealed where its
+// package has a component's manifest (a host or a page half) and no `"unsealed": "0426"` mark: read from the packages
+// themselves, as the lint reads them, so a new one is sealed from its first commit. For each:
+//
+// - its halves are built by the template's build (templates/component/build.mjs: with Vite and Vue's plugin, what
+//   feature-kit's table shares left out by exact name, everything else built in), so what is checked is what an
+//   author gets;
+// - the bundle brings no stylesheet (its look is its page part's `styles`, from its styles.css) and its page half
+//   imports nothing of Kuraa's the page does not share;
+// - checkComponent passes on it, as on one from elsewhere: what its halves import against what is shared (and against
+//   Bare's modules, where its `runtimes` names bare), its class names (each its own, every selector of its styles under
+//   one), its kits among its peers, the host loading its manifest; and its sources are read for the versions they use.
+//
+// Each component has a `describe` of its own, so that one is run alone: `vitest run packages/component-test -t sidebar`.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
+import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
+import { checkComponent, checkSources } from '../src/index.js';
+
+const PACKAGES = join(import.meta.dirname, '../..');
+const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
+
+interface Manifest { id: string; host?: string; page?: string; runtimes?: string[]; requires?: { [p: string]: string } }
+interface Package { name: string; version: string; kuraa?: Manifest; unsealed?: string; dependencies?: { [name: string]: string } }
+
+/** The template's build (templates/component/build.mjs), as an author runs it. */
+type BuildComponent = (root: string, o: { outDir: string; host?: string; page?: string }) => Promise<void>;
+
+const read = (dir: string) => JSON.parse(readFileSync(join(PACKAGES, dir, 'package.json'), 'utf8')) as Package;
+const SEALED = readdirSync(PACKAGES).flatMap((dir) => {
+  let pkg: Package;
+  try {
+    pkg = read(dir);
+  } catch {
+    return [];
+  }
+  return pkg.kuraa && (pkg.kuraa.host || pkg.kuraa.page) && !('unsealed' in pkg) ? [{ dir, pkg, m: pkg.kuraa }] : [];
+});
+
+const modules = table.modules as { name: string; host?: boolean; page?: boolean; range?: string }[];
+/** What the page shares with every component, by exact name (its import map). */
+const PAGE = new Set(modules.filter((m) => m.page).map((m) => m.name));
+const packageOf = (spec: string) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]!);
+
+/**
+ * Its peers as a component from elsewhere names them: each package it depends on that the host or the page shares, at
+ * the range the table says, else at its own version's major (a kit's).
+ */
+function peers(pkg: Package): { [name: string]: string } {
+  const out: { [name: string]: string } = {};
+  for (const name of Object.keys(pkg.dependencies ?? {})) {
+    if (!modules.some((m) => packageOf(m.name) === name)) continue;
+    const own = name.startsWith('@kuraa-writer/') ? read(name.slice('@kuraa-writer/'.length)).version : null;
+    out[name] = modules.find((m) => packageOf(m.name) === name && m.range)?.range ?? `^${own}`;
+  }
+  return out;
+}
+
+it('finds the sealed components by their packages: the sidebar among them', () => {
+  expect(SEALED.map((s) => s.dir)).toContain('sidebar');
+});
+
+for (const { dir, pkg, m } of SEALED) {
+  describe(`${m.id}, sealed (0426)`, () => {
+    let out: string;
+
+    beforeAll(async () => {
+      out = mkdtempSync(join(tmpdir(), `kuraa-sealed-${m.id}-`));
+      const { buildComponent } = (await import(pathToFileURL(TEMPLATE).href)) as { buildComponent: BuildComponent };
+      await buildComponent(join(PACKAGES, dir), { outDir: join(out, 'dist'), ...(m.host ? { host: m.host } : {}), ...(m.page ? { page: m.page } : {}) });
+      // Its package as it would be published: its halves built, its kits and shared libraries its peers.
+      const kuraa = { ...m, ...(m.host ? { host: './dist/host.js' } : {}), ...(m.page ? { page: './dist/client.js' } : {}) };
+      writeFileSync(join(out, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, type: 'module', kuraa, peerDependencies: peers(pkg) }, null, 2));
+    }, 120_000);
+
+    afterAll(() => {
+      if (out) rmSync(out, { recursive: true, force: true });
+    });
+
+    it('built as a component from elsewhere, brings no stylesheet, and its page half imports nothing of Kuraa’s the page does not share', () => {
+      // Its look is in its page part's `styles` (0417 §3, 0426 §3), not a stylesheet the page would never load.
+      expect(readdirSync(join(out, 'dist')).sort()).toEqual([...(m.page ? ['client.js'] : []), ...(m.host ? ['host.js'] : [])]);
+      if (m.page) {
+        const imports = ts.preProcessFile(readFileSync(join(out, 'dist/client.js'), 'utf8'), true, true).importedFiles.map((f) => f.fileName);
+        expect(imports.filter((spec) => !PAGE.has(spec))).toEqual([]);
+      }
+    });
+
+    it('passes kuraa-component check, as a component from elsewhere does', async () => {
+      expect(await checkComponent(out, { sources: false })).toEqual([]);
+      // Its sources, read for the versions of the points they use against those its manifest requires.
+      expect(checkSources(join(PACKAGES, dir), m)).toEqual([]);
+    });
+  });
+}

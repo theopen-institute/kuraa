@@ -49,11 +49,40 @@ against a Kuraa of that major. A theme, a style or a language pack is data and n
 
 ## Building
 
-`build.mjs` makes each half one module in `dist/`. It leaves out what Kuraa shares, as the table in
+`build.mjs` makes each half one module in `dist/`, with Vite (and Vue's plugin, so a page part may draw with
+single-file components, `.vue`). It leaves out what Kuraa shares, as the table in
 `@kuraa-writer/feature-kit/shared-modules.json` says for each side (the contracts, ProseMirror, and in the page Yjs, Vue and
 CodeMirror's core): the host and the page give their own copies, one of each, so that what your component makes (a
 ProseMirror plugin, a document's nodes, a format's Source view) is the app's own kind. Anything else you use is built
-in, a module of Kuraa's that is not shared too.
+in, a module of Kuraa's that is not shared too. Kuraa's own components are built by this same `build.mjs` in their
+test, so what Kuraa checks of its own is what you get.
+
+## Its look
+
+A page part's look is its own, in one stylesheet, `src/styles.css`, imported as a string and returned as the part's
+`styles` (the page puts it on while the part runs, and takes it away as it stops):
+
+```ts
+import STYLES from './styles.css?inline';   // Vite gives its text (src/env.d.ts tells TypeScript so)
+
+export default definePage('acme.wordcount', (ctx) => ({ contributes: [/* … */], styles: STYLES }));
+```
+
+No `<style>` blocks in its `.vue` files: built so, they would be a stylesheet the page never loads. The page's class
+names are one namespace, shared with the app and every other component, so:
+
+- **every class it draws starts with its id and `-`**, a dot in the id made a dash: `acme-wordcount-total`;
+- **every selector in its styles names one of its own classes**: `.acme-wordcount-panel button` is its own, a bare
+  `button {}` or `.ProseMirror p` would restyle what others draw. A class only inside `:not()`, `:has()` or `:is()` does
+  not count;
+- the theme's CSS variables (`--text`, `--muted`, `--accent`, `--sp-8`, …) and the page's common classes, which
+  `@kuraa-writer/feature-ui` lists (`COMMON_CLASSES`: `muted`, `primary`, `banner`, `field`, `dot`, `sr-only`, …), are free
+  to draw and to use under a class of its own.
+
+`checkComponent` checks both: it reads the classes your built page half draws (Vue's compiled templates: a `class`
+attribute's names, and the static names in a `:class`), and it starts your page part with the fakes to read its
+`styles`. A class made as it runs (`` `${kind}-row` ``) is checked by its start alone, so give it your prefix first
+(`` `acme-wordcount-${kind}` ``).
 
 The page allows a page part no Web Workers, no frames and no WebAssembly (its Content-Security-Policy: `worker-src
 'none'`, `frame-src 'none'`, no `'wasm-unsafe-eval'`), kept for sandboxed kinds of component later (0196): do such work
@@ -68,7 +97,8 @@ and a schema, as `src/routes.ts` does).
   against its `peerDependencies`, its files, what its built halves import against what Kuraa shares (and, where
   `runtimes` names `bare`, against Node's modules Bare gives), the versions its manifest says against the members its
   sources use (`src`, read with TypeScript's checker: the newest `@since` of each point, the services it asks for by
-  name), and whether a host can load it. `npx kuraa-component check` says the same.
+  name), its class names (each its own, every selector of its `styles` under one of them: above), and whether a host
+  can load it. `npx kuraa-component check` says the same.
 - `startTestHost({ components: [dir], files })`: a real Kuraa host on a workspace of its own, with your component
   and nothing else of Kuraa's but its formats. Ask its API as the app does (`host.json('/api/features')`, your
   routes at `/api/features/<id>/…`), turn your feature on (`host.turnOn(id)`), write files into its workspace.

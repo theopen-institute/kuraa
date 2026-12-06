@@ -12,7 +12,7 @@
 // finds for what is typed there. At its foot, the button that puts the sidebar
 // away (at its left, where the core's button that brings it back is drawn) and
 // ⚙, Settings (at its right). A file dragged onto the header goes to the top level. Sealed (0424): the app reached
-// only through its frame (`nav`) and its context (`ctx`); its look its own (styles.ts).
+// only through its frame (`nav`) and its context (`ctx`); its look its own (styles.css, every class it draws starting "sidebar-").
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, type FileIcon as FileIconType, type NavigationRegion, type PageContext, type SearchField, type WindowMenuItem } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
@@ -240,15 +240,15 @@ onBeforeUnmount(() => stopDrop());
 
 <template>
   <div class="sidebar-surface" data-testid="sidebar">
-    <div ref="header" :class="['sidebar-header', { 'drop-target': over }]">
+    <div ref="header" :class="['sidebar-header', { 'sidebar-drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
            Its menu: the workspaces (the views are in the bar's, 0232). -->
       <div class="sidebar-title">
         <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
-        <button v-if="hasMenu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="nav.workspaceMenu($event.currentTarget as HTMLElement)">
-          <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
+        <button v-if="hasMenu" type="button" class="sidebar-workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="nav.workspaceMenu($event.currentTarget as HTMLElement)">
+          <span class="sidebar-workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
         </button>
-        <span v-else class="workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
+        <span v-else class="sidebar-workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
         <template v-if="workspace.open">
           <!-- The workspace's panels that have an icon, as buttons. -->
           <button
@@ -262,10 +262,10 @@ onBeforeUnmount(() => stopDrop());
             @click="nav.askPanel(b.feature, b.id)"
           ><FileIcon :icon="b.icon" /></button>
           <!-- ＋, a new document at once (0097), solid; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). -->
-          <span class="new-split">
+          <span class="sidebar-new-split">
             <button
               type="button"
-              class="new-main"
+              class="sidebar-new-main"
               :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(nav.newDocumentKeys()))"
               :aria-label="S.newDocument"
               data-testid="new-menu"
@@ -274,7 +274,7 @@ onBeforeUnmount(() => stopDrop());
             ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
             <button
               type="button"
-              class="new-more"
+              class="sidebar-new-more"
               :title="S.newMore"
               :aria-label="S.newMore"
               aria-haspopup="menu"

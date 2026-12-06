@@ -4,6 +4,7 @@
   "description": "Find and replace in the open document (0160; a feature of its own since 0313).",
   "private": true,
   "type": "module",
+  "unsealed": "0426",
   "kuraa": {
     "id": "find",
     "label": "Find and replace",

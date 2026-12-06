@@ -7,12 +7,13 @@
 // Sealed (0424), a component like any other: it imports only what the page shares with every component (the kits,
 // feature-ui, Vue) and its own files, and reaches the app only through its frame (the core's navigation, the views of
 // `shell.views` among it) and its context (`ctx.files.dropTarget` for files dragged onto it). Its look is its own
-// (`styles`); packages/component-test/test/sidebar.test.ts builds it as a component from elsewhere is built, and checks it so.
+// (`styles`, from styles.css, every class it draws starting "sidebar-": 0426 §3); packages/component-test/test/sealed.test.ts
+// builds it as a component from elsewhere is built, and checks it so.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import SidebarLayout from './SidebarLayout.vue';
 import { S } from './strings.js';
-import { STYLES } from './styles.js';
+import STYLES from './styles.css?inline';
 
 export const sidebarClient = definePage('sidebar', (ctx) => ({
   contributes: [contribute(SHELL_SURFACES, {

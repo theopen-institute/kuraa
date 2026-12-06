@@ -18,15 +18,15 @@ const trouble = computed(() => props.info.trouble.length > 0 && props.info.state
 </script>
 
 <template>
-  <button v-if="trouble" type="button" class="connection-light trouble" :title="info.title" :aria-label="info.title" data-testid="connection-light" @click="emit('trouble')">
+  <button v-if="trouble" type="button" class="sidebar-connection-light sidebar-trouble" :title="info.title" :aria-label="info.title" data-testid="connection-light" @click="emit('trouble')">
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2 14.5 13.5h-13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="8" cy="11.6" r="0.9" fill="currentColor" /></svg>
     <span class="sr-only" data-testid="status">{{ info.label }}</span>
     <span class="sr-only" data-testid="workspace-link">{{ info.syncing.join('. ') }}</span>
     <span class="sr-only" data-testid="sync-trouble">{{ info.trouble.join(' ') }}</span>
     <span class="sr-only" data-testid="peers">{{ info.peers.join(', ') }}</span>
   </button>
-  <span v-else class="connection-light" :title="info.title" role="status" data-testid="connection-light">
-    <span :class="`connection-dot conn-${info.state}`" aria-hidden="true" />
+  <span v-else class="sidebar-connection-light" :title="info.title" role="status" data-testid="connection-light">
+    <span :class="`sidebar-connection-dot sidebar-conn-${info.state}`" aria-hidden="true" />
     <!-- For screen readers and tests: the connection, and who is here, by name. -->
     <span class="sr-only" data-testid="status">{{ info.label }}</span>
     <span class="sr-only" data-testid="workspace-link">{{ info.syncing.join('. ') }}</span>

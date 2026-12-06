@@ -1,6 +1,6 @@
 # 0426 · Every component sealed, reaching the app only through hooks
 
-**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end); for the eleventh, references-file stays the host test's fixture until a CSL JSON file on the computer is wanted as a library. Built in the order of §4, from step 0.
+**Status: decided (2026-12-06); step 0 built ("Step 0, as built", below).** The owner took every recommendation (the questions at the end); for the eleventh, references-file stays the host test's fixture until a CSL JSON file on the computer is wanted as a library. Built in the order of §4, from step 0.
 
 It carries [0424](0424-the-sidebar-a-component-its-point-the-shells.md)'s seal from the sidebar to every other
 component, by [0418](0418-the-core-the-shell-and-surfaces.md)'s model: the core holds the fundamentals, and a component
@@ -50,7 +50,7 @@ Lines are the component's source, both halves.
 
 | Component | Lines | Halves | Distance | What blocks it |
 |---|---:|---|---|---|
-| sidebar | 584 | page | **sealed** (0424) | its class names are not yet prefixed (`.connection-dot`) |
+| sidebar | 584 | page | **sealed** (0424) | its class names were not yet prefixed (`.connection-dot`): prefixed in step 0 |
 | popup-menus | 16 | page | near | its test |
 | haptics | 35 | page | near | its test |
 | menu-bar | 98 | page | near | its test |
@@ -201,6 +201,38 @@ client's `style.css` for feature-ui's `COMMON_STYLES`, which the core puts on th
 them. A new common class is a feature-ui minor. The touch-screen rules for them (0294: what shows on hover shown, a
 field's text at 16px) move with them.
 
+*H1, as built (6 December).* `COMMON_CLASSES` and `COMMON_STYLES` are in `packages/feature-ui/src/common.ts`, which
+imports nothing (so a check in Node reads the list as the page does), exported from `@kuraa-writer/feature-ui`'s main
+entry; feature-ui is 0.2.0, and its comment says the rest of what a component may rely on. The client's `mountApp`
+puts `COMMON_STYLES` on the page once (`putCommonStyles`, a `<style>` first in the head), before the client's
+`style.css` and every component's `styles`, which come after and win where they say more. Checked against the code:
+
+- **Added**: `pad`, `file-icon` (with `file-icon-dot`), which feature-ui 0.1 already said a component may rely on
+  (preview draws `pad`; `file-icon` is what feature-ui's own icons draw, so their look is feature-ui's); `error-line`
+  (sync-git), `menu-facts` (theme-editor), `pref-group` (theme-editor), `pref-note` and `pref-row` (code), of the same
+  families as the list's; and the modifiers the moved rules name, `warn`, `info` (a banner's, a hint's, a note's) and
+  `flag` (a hint's).
+- **Kept though no component draws it**: `empty` and `dot`, which feature-ui 0.1 said a component may rely on; only the
+  client draws them now. Dropping either would be a major, for nothing.
+- **Left out**: classes of the client's that a few components draw but are no common vocabulary, each for its
+  component's step: publish's `naming-hint` and `naming-error`, sync-git's `components-group`, `components-note`,
+  `menu-devices`, `device-state`, `device-who` and `person-row`, code's `chunk-button`. The frame (`pane`,
+  `pane-header`, …), which feature-ui 0.1 listed, stays the core's (§3): no component draws it.
+- **What left `style.css`**: the rules of these classes alone (`button.primary`, `.muted`, `.banner…`, `.field…`,
+  `.pref-…` and the rest); the rules that style one inside the client's own classes stay (`.settings .danger`,
+  `.tab :is(.file-icon, .doc-icon)`). `.pref-status.no` is split from the hints' warning, and `.components-group h4`
+  from `.pref-group h4`. A test (`packages/feature-ui/test/common.test.ts`) keeps the list and the rules the same, and
+  `style.css` from styling a common class by itself; `scripts/theme-scale.mjs --check` reads `COMMON_STYLES` too.
+- **The same look, by the cascade.** First on the page, a moved rule now loses a tie of specificity to a rule of
+  `style.css` that came before it there. Two such ties were real, and are kept as they were: a danger button pointed
+  at stays the warning's colour (`button.primary.danger:hover:not(:disabled)`, in `COMMON_STYLES`, against the page's
+  `button:hover`), and Settings' fieldsets that are both a part and a group keep the group's spacing
+  (`.settings-part.pref-group`, in `style.css`).
+- **The touch-screen rules stay the page's**: those that reach these classes (a field's text at 16px, a finger's
+  44px) are written for every input, select and button on the page, not for a class, and no rule showing what shows on
+  hover names a common class. They are the page's look of an element, as `button {}` is, which the client gives every
+  element, a component's too.
+
 **H2. The workspace's conventions.** A new shared entry of feature-kit, given to both halves. It **re-exports by name**
 the kernel's members listed in §1, as editor-kit re-exports the kernel's types, so the kernel keeps the code and stays
 unpublished, and the kit says what is relied on. It also takes the workspace's order from `files/contract`, by moving
@@ -321,6 +353,64 @@ The editor's track runs alongside: 0423 step 1 is already being built (`worktree
    contract), format-image, format-pdf, office, format-pandoc.
 7. **The end**: no `unsealed` mark left; `contractOnly`, `CLIENT_EXTRA` and the `FEATURES` list's exceptions go from
    the lint; the wiki's *Making components* says that Kuraa's own components pass the same check as anyone's.
+
+## Step 0, as built
+
+- **The mark.** `"unsealed": "0426"` is in 52 packages: each with a component's manifest that has code (a `host` or a
+  `page`), but the sidebar's, and feature-example, which has no manifest yet. `language-en` is data, and
+  references-file has no manifest (Q11), so neither has one.
+- **The lint** (`eslint.config.js`, `SEALED`) reads `packages/*/package.json`: a package with a component's manifest and
+  no mark is sealed. Its halves are told apart by what each reaches from its manifest's entry by relative imports (a
+  `.vue` file by its scripts): a file only the page half reaches may import, of Kuraa's, the page's modules of the
+  shared table; one only the host half reaches, the host's; one both reach, or neither, only what is in both. Its
+  `contract.ts` is held to both, and to plain data. Modules the table marks `published: false` (`PdfView.vue`) are not
+  allowed, as a component from elsewhere cannot have them. Pragmatic drag and drop is refused in every file of it.
+  `contractOnly` and `CLIENT_EXTRA` are unchanged.
+- **The test** (`packages/component-test/test/sealed.test.ts`, which replaces `sidebar.test.ts`) finds the sealed
+  components the same way, and for each, in a `describe` of its own: builds its halves with the template's own
+  `buildComponent` into a folder of its own, writes the package as it would be published (its halves built, its
+  shared packages as peers), and checks that the build brings no stylesheet, that its page half imports only what the
+  page shares, that `checkComponent` passes (its imports, Bare's modules where `runtimes` names bare, its class names,
+  its kits, the host loading it), and that `checkSources` passes on its sources.
+- **The template's build** (`templates/component/build.mjs`) is Vite's, with Vue's plugin, in place of esbuild: the page
+  half a library build, the host half a server build (Node's modules left as imported, for Node or Bare), each one
+  module (`codeSplitting: false`), what is shared left out by exact name. It takes where to build from and to
+  (`outDir`, `host`, `page`), so Kuraa's own components, whose manifests point at their sources, are built by it too. A
+  stylesheet imported `?inline` is Vite's own; `src/env.d.ts` gives TypeScript Vite's types (the sidebar, which does
+  not depend on Vite, declares `*.css?inline` itself).
+- **The prefix check** (`packages/component-test/src/classes.ts`, in `checkComponent`) reads the static class names of
+  Vue's compiled templates in the page half (a `class` property's string; the strings, keys and branches given to
+  `normalizeClass`; a template string's head, as a start that must be the prefix) and refuses one that is neither the
+  component's (its id's prefix, or a feature's it brings) nor common. It then runs the page module in Node (transpiled
+  to CommonJS by TypeScript and run with `vm`, given the check's own feature-kit, the fakes', each other shared module
+  as Node finds it, and a stand-in for a `.vue` file or what Node cannot load), starts each part made with
+  `definePage` with `fakePageContext`, and parses its `styles` with PostCSS and `postcss-selector-parser`: each
+  selector must name one of its own classes outside a pseudo-class's argument. Keyframes' steps are not selectors.
+  The common classes are feature-ui's `COMMON_CLASSES` (H1, merged before this step), built into the published
+  component-test. Fixtures: `acme-styled` passes, `acme-unprefixed` fails six ways (`classes.test.ts`).
+- **The other way** (`packages/client/test/component-classes.test.ts`): the client's `style.css` names no class with
+  the prefix of any component's id (read from the manifests), but 14 still the client's, each listed with its
+  component: code (`code-drawing`, `code-node`, `code-node-attr`, `code-node-header`, `code-node-tools`), composition
+  (`composition-current`, `-fading`, `-typewriter`), files (`files-list`, `files-list-folder`), inspector
+  (`inspector-open`, `inspector-panel`) and read-aloud (`read-aloud-sentence`, `read-aloud-word`). The test refuses an
+  exception for a sealed component, and one style.css no longer has, so the list only shrinks.
+- **The sidebar**: `styles.ts` became `styles.css`, imported `?inline`, and every class it draws starts `sidebar-`
+  (`sidebar-connection-dot`, `sidebar-conn-…`, `sidebar-connection-light`, `sidebar-trouble`, `sidebar-workspace-name`,
+  `sidebar-workspace-switcher`, `sidebar-new-split`, `-new-main`, `-new-more`, `sidebar-drop-target`). The client's
+  touch rule named `.new-main`, a button its `button` already covers: the name went. No spec located these classes
+  (they use test ids), so none changed.
+
+What did not fit as written:
+
+- **A page half is run in Node to read its styles.** One whose module or part's function touches the DOM as it starts,
+  or uses top-level await, fails the check with what it threw, rather than being skipped: its styles could not be read.
+  Kuraa's components start without the DOM today (they draw in `mount`), and the fakes run without a page, so this is
+  the fakes' own bar.
+- **Only Vue's compiled class names are read.** Names set by DOM code (`classList.add`, `className`) and those a bundled
+  library draws (`prosemirror-search`'s matches in find) are left to review, as dynamic names are: reading every string
+  in a bundle would refuse what a library draws under its own names.
+- **A class inside `:is()` or `:where()` does not count** as naming the component's own, as one inside `:not()` or
+  `:has()` cannot: `:is(.a-x, .other)` would reach others. Two selectors say it instead.
 
 ## What it costs
 

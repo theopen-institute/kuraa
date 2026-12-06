@@ -1,0 +1,5 @@
+.acme-unprefixed-body { padding: var(--sp-8); }
+button { border-radius: 0; }
+.panel, .acme-unprefixed-body .panel { color: var(--text); }
+.ProseMirror p { margin: 0; }
+div:not(.acme-unprefixed-body) { opacity: 0.5; }

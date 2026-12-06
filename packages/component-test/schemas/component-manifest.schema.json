@@ -264,6 +264,7 @@
           "workspace.create",
           "workspace.move",
           "workspace.delete",
+          "workspace.live",
           "notify",
           "network"
         ]

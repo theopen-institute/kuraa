@@ -28,6 +28,7 @@ import type { InputOptional, RouteDef, RouteInput, RouteReply } from './routes.j
 import type { FeatureWindow } from './window.js';
 import type { FileMark } from './marks.js';
 import type { SyncStateService } from './sync.js';
+import type { RoomsService } from './rooms.js';
 import type { CoreHost, CoreService, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, PaletteCommand, SettingsPlace } from './client.js';
 
 /** A feature's settings for the workspace (its manifest's own), committed for everyone in it. */
@@ -219,9 +220,11 @@ export interface PageContext {
    * `kuraa.tools`, `kuraa.code`, `kuraa.publications`); the editor's (`editor.embed`: an editor inside a contribution)
    * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa-writer/editor/contract`;
    * another feature's page part's (`PagePart.services`), or its own (null where that feature is not in use here); the
-   * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6). Ask each time it is wanted.
+   * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6); documents' rooms
+   * (`kuraa.rooms`, 0423 §4: a document's live state, `workspace.live` in its `may`). Ask each time it is wanted.
    */
   service(name: 'kuraa.sync-state'): SyncStateService;
+  service(name: 'kuraa.rooms'): RoomsService;
   service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
   service<T extends object = object>(name: FeatureServiceName): T | null;
   /** What the device may spend now (0389): whether to save its battery, its data, whether it is online. */

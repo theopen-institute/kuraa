@@ -127,14 +127,19 @@ computer, which their identity vouches for, so `git log --show-signature` and th
 wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)). Your identity is made for
 you, from your name, the first time the app knows it; Settings › **You** says whom you are signed in
 as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)). It
-lists **your devices** by name, with when each was last seen; **Add a device…** copies your identity, or
-shows it as three words, for another computer or phone; **Remove…** beside one of your devices asks first,
+lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
+([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone it copies your identity, or
+shows it as three words; for a browser on a server it takes the four words that server's sign-in page shows,
+and vouches for the key the server keeps for you, never giving it your identity; **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (the words another device of yours shows, your identity, or
-your recovery key) gives it a new key and brings its workspaces back. Ticking **It may be in someone else's
-hands** also gives each workspace it is in a new secret, so it can come back only by joining each again;
-as it still holds your identity, recovering your identity is what shuts it out for good. Your identity is a
+your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
+red, also gives each workspace it is in a new secret, so it can come back only by joining each again; and, as
+it still holds your identity, the same dialog recovers your identity at once
+([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
+other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
+blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
 stable ID whose key can change: You shows that its **recovery key** is on this device only, with
 **Save it…**, until you say it is saved somewhere safe (then it is removed from the computer), and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key

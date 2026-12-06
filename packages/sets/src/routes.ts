@@ -20,6 +20,7 @@ const DocumentSet = z.object({
     options: z.array(z.string()),
     finishes: z.boolean(),
     page: z.boolean().optional(),
+    hidden: z.boolean().optional(),
   })),
   list: z.object({
     body: z.boolean(),

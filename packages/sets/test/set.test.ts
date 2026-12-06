@@ -136,6 +136,24 @@ describe('a set’s file', () => {
     expect(odd.properties.map((p) => p.page ?? false)).toEqual([false, false]);
   });
 
+  it('says a column is hidden from the list, its settings kept, only where so, an innate one too (0437)', () => {
+    const s: DocumentSet = {
+      ...emptySet('requests'),
+      properties: [
+        { key: 'done', name: 'Done', type: 'checkbox', default: false, options: [], finishes: true, page: true, hidden: true },
+        { key: 'notes', name: 'Notes', type: 'text', default: null, options: [], finishes: false },
+        { key: 'file.modified', name: 'Modified', type: 'date', default: null, options: [], finishes: false, hidden: true },
+      ],
+    };
+    const text = writeSet(s);
+    expect(text).toContain('    page: true\n    hidden: true\n');
+    expect(text).toContain('  - key: file.modified\n    hidden: true\n');
+    expect(text.match(/hidden:/g)).toHaveLength(2);
+    expect(readSet('requests', text)).toEqual(s);
+    const odd = readSet('x', 'properties: [{ key: due, type: date, hidden: "yes" }]');
+    expect(odd.properties[0]!.hidden).toBeUndefined();
+  });
+
   it('keeps innate columns by key alone, among the properties, sorted and filtered on as they are (0166)', () => {
     const s = readSet('x', [
       'properties:',

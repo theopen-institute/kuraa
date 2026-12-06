@@ -10,6 +10,7 @@
 //       default: false        what a document without the field is taken to have
 //       finishes: true        a checkbox's: checked, the document is finished (0165)
 //       page: true            shown under each document's title, and edited there (0375)
+//       hidden: true          not a column of the list, its settings kept (0437)
 //     - key: priority
 //       type: select
 //       options: [low, high]  a select's choices (any value used is offered too)
@@ -66,6 +67,8 @@ export interface Property {
   finishes: boolean;
   /** Shown on the line under each document's title, and edited there (0375); absent, not. A header field's alone. */
   page?: boolean;
+  /** Not shown as a column of the list, its settings kept (0437): still filtered and sorted by, and under the title where `page`. */
+  hidden?: boolean;
 }
 
 /** How a condition compares (by the kind of value: OPS). */
@@ -153,11 +156,12 @@ const words = (v: unknown): string | null => (typeof v === 'string' && v.trim() 
 export function readProperty(v: unknown): Property | null {
   const o = obj(v);
   const key = typeof o.key === 'string' ? o.key.trim() : '';
-  if (isInnate(key)) return innateProperty(key);
+  const hidden = o.hidden === true ? { hidden: true } : {};
+  if (isInnate(key)) return { ...innateProperty(key), ...hidden };
   if (!KEY.test(key) || (OWN_KEYS as readonly string[]).includes(key)) return null;
   const type = PROPERTY_TYPES.includes(o.type as PropertyType) ? (o.type as PropertyType) : 'text';
   const options = Array.isArray(o.options) ? [...new Set(o.options.map(words).filter((x): x is string => !!x))] : [];
-  return { key, name: words(o.name) ?? key, type, default: 'default' in o ? coerce(o.default, type) : null, options, finishes: type === 'checkbox' && o.finishes === true, ...(o.page === true ? { page: true } : {}) };
+  return { key, name: words(o.name) ?? key, type, default: 'default' in o ? coerce(o.default, type) : null, options, finishes: type === 'checkbox' && o.finishes === true, ...(o.page === true ? { page: true } : {}), ...hidden };
 }
 
 /** A condition as the file says it; null where it cannot be one. */
@@ -211,8 +215,8 @@ export function readSet(folder: string, text: string): DocumentSet {
 
 /** A property as the file has it: only what is not as it would be taken to be. */
 function propertyBody(p: Property): Record<string, unknown> {
-  // An innate column: its key alone, the rest Kuraa's.
-  if (isInnate(p.key)) return { key: p.key };
+  // An innate column: its key alone (and whether it is hidden), the rest Kuraa's.
+  if (isInnate(p.key)) return p.hidden ? { key: p.key, hidden: true } : { key: p.key };
   const body: Record<string, unknown> = { key: p.key };
   if (p.name !== p.key) body.name = p.name;
   body.type = p.type;
@@ -220,6 +224,7 @@ function propertyBody(p: Property): Record<string, unknown> {
   if (p.type === 'select' && p.options.length) body.options = p.options;
   if (p.type === 'checkbox' && p.finishes) body.finishes = true;
   if (p.page) body.page = true;
+  if (p.hidden) body.hidden = true;
   return body;
 }
 

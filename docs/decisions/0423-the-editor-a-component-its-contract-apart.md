@@ -1,6 +1,6 @@
 # 0423 · The editor a component of its own, its contract apart
 
-**Status: decided (2026-12-06); steps 1 and 2 built (the room the core's, the editor's other services: below, "Step 1, as built" and "Step 2, as built").** The owner took every recommendation (the questions at the end), with
+**Status: decided (2026-12-06); steps 1 to 3 built (the room the core's, the editor's other services, the shell's document tab and the open document: below, "Step 1, as built", "Step 2, as built" and "Step 3, as built").** The owner took every recommendation (the questions at the end), with
 one caveat on the third: *keep the possibility of other editors open*. So "the editor" is ProseMirror's text editor;
 another engine is another kind of document surface, with its own name and points, in the same slot (Q7); and what
 every editor would share is engine-neutral at its base: the room (§4) and the open document's common reads (§3). Built
@@ -211,6 +211,101 @@ for each runner, and what the context gives is read as a document opens, not as 
 
 What is left for step 3: the shell's side (§3), with the pane's props, events and exposed members, and who may change
 a document as the room's (`mayChange`), its banners the frame's.
+
+## Step 3, as built
+
+Step 3 reads §2 and §3 so:
+
+- **`shell.tabs` takes `shows: 'document'`** (`DocumentTab`: `id`, `label`, `opens?(type)`, `mount(element, frame)`,
+  with `Reveal`, `DocumentTabFrame` and `OpenDocument`, in feature-kit's `shell.ts`, each `@since shell.tabs 1.0`).
+  The client's `documentTabs.ts` is the shell's side: each pane's document drawn by the first surface that opens its
+  type, Kuraa's own editor first (`editorTab.ts`, the built-in contribution, `EDITOR_PART`'s id, which now `requires`
+  `shell.tabs`), then components' (`pointsInUse.ts`' `tabsOf` reads `documents`); `PaneGroup.vue` draws it in a
+  `FeatureMount`, its mount kept for each pane and document so that it is drawn once, and drawn afresh where the
+  editor was opened afresh before (another host, another type object: `documentKey`).
+- **The frame** (`DocumentTabFrame`), in place of `Editor.vue`'s props and events: `path`, `type`, `tab`, `draft()`;
+  `place()` and `keep(place)` (JSON the surface's own: `tabPlaces.ts` keeps `Json`, its `Place` gone, the focus left
+  out of a pane not worked in); `active()`, `source()` and `formatBar()` with one `onChange` (the pane worked in, its
+  Source view, the formatting bar, as the person has it); `known`, a promise kept once the host has said which
+  components are in use (in place of `featuresKnown`; 0341's wait stays the editor's, with its time limit);
+  `opened(document | null)`; `said({ title, icon, conflicts })`; `top()` and `foot()` (`.format-bar-place` and
+  `.pane-body`, found by the shell, no longer by the editor).
+- **What the core asks before the document is open is held by the shell** (`reveal(path, at)`): a search match, a
+  range of its text, its first conflict, the cursor at the start of its text, given to the active pane's document of
+  that path once its surface says `opened`, or at once where it is open. A match or range asked of another document
+  is dropped as a new one is asked (as `openAtText` and `openMatch` did); the start of the text only while the focus
+  is still where it was asked. The props `jumpToConflict` and `focusText`, and the events `jumped` and `textFocused`,
+  went, and so did App.vue's `conflictJump`, `textFocus` handling of them and the `nextTick` before a range.
+- **The open document** (`OpenDocument`), which the editor gives back: `path`, `type`, `selection()` (in its source
+  text's positions, through the type's source map, as `selectionText` reads it), `view()` (ProseMirror's, while it is
+  ready), `source()`, `header()`, `state(feature)`, `onChange` (edited, the selection moved, a state or the Source view
+  changed, the view made again; called from the same `dispatchTransaction`, no transaction added), `reveal(at)`,
+  `command(name)`, `run(feature, id)`, `text()`, `replaceText(text)`, `focus()`, `place()`. One object for each opening,
+  `markRaw`, made once. `defineExpose` went: `App.vue`, `PaneGroup.vue`, `versions.ts`, `appCommands.ts`, featureHost
+  (the surfaces' document, the ⋯ menu and its foot), Document settings (`documentView`), the page alone and the core's
+  commands read it (`docs.of(group)`, `activeDoc`), as `useDocumentTabs` keeps it for each pane.
+- **Its readers read it**: `SurfaceDocument` and `DocumentMenuContext` gained `opened()` (none while a past version is
+  shown in its place); `FeaturePanel.vue` takes `open: () => OpenDocument | null` where it took `view`, `state` and
+  `headerSpec`, and a surface's `view()` and `header()` come from it; the client's `PanelFrame` has `open()`. The
+  readers in the components (the outline, words, read aloud, the inspector, find, comments) keep `view()` as they read
+  it now: moving each to the common reads is theirs, as 0426 seals each (the editor's readers after step 3).
+- **Who may change a document is its room's** (`Room.mayChange()`, `onMayChange(fn)`, `kuraa.rooms` 1.0, unreleased):
+  a pane's room reads the pane's access (`paneAccess.ts`, which still draws the access bar: `RoomsContext.paneMayChange`,
+  followed while the pane shows that document); a room held by no pane (an embedded editor's, a component's) asks the
+  host itself (`api.access`, now and every 10 s, a minute while the battery is saved: what `EmbeddedEditor.vue` did),
+  writable until it knows where nothing is shared. The editor reads `readOnly` from its room and opens its features
+  again, told anew, as it changes (`mayChanged`, where it watched the prop).
+- **The embedded editor is the same editor** (`embedEditor.ts` renders `Editor.vue` with a frame made for it: no tab,
+  no place, never active, no Source view or formatting bar, its foot the pane's, `embedded: true`); `EmbeddedEditor.vue`
+  went, and with it its own access polling and `useBudget`.
+- **A modal open is the page context's**: `ctx.window.modalOpen()` (`kuraa.page` 5.0, unreleased: by 0426 §2 no
+  `@since`), `focus.ts`' `dialogOpen` behind it. `Editor.vue` asks it before it gives the focus back as a document
+  opens, and `heldKeys.ts`' `holdTyping` is given it. `openModal` (`ask.ts` for a read-only document's questions,
+  `ModalDialog.vue` for the icon picker) stays the client's until step 4, as said.
+- **The fakes and the checks**: `fakeDocumentTabFrame` (the pane's state as the test says, `set`, `know`; what is kept,
+  said and given back recorded) and `fakeOpenDocument` (its reads as the test says, `change`; what is revealed,
+  commanded, run, replaced and focused recorded); `fakeRooms` takes `mayChange` by path and `setMayChange`;
+  `fakeSurfaceDocument` takes `opened`; `fakeFooterDocument` is a `DocumentMenuContext` too; `fakePageContext` takes
+  `modalOpen` and `setModalOpen`. `check` needed nothing new: the new members carry `@since` or join unreleased
+  points, none says a `may` (who may change a document is the page's to read), and `may-lists` and the schemas are
+  unchanged.
+
+Where the code said otherwise than §3, it was built so:
+
+- **`shell.tabs` stays 1.0**, not 1.1: no release has carried it (0426 §2), so `shows: 'document'` is 1.0's.
+- **The frame says more than the table**: `source()` and `formatBar()` (the pane's Source view and the formatting bar
+  are the pane's, shown by its menu), `known` (the host's word on the components in use), and one `onChange` in place
+  of `onActive`. It has no `readOnly`: the room says it (above), so a component's surface reads it where the editor
+  does.
+- **`OpenDocument` has `place()`**, where the person is now: the shell asks it as a file is renamed (`keepPlaces`), as
+  a renamed document's editor is a new one, opened where its tab says.
+- **`OpenDocument` has no `showVersion`**: a past version is still the pane's (`PastVersion.vue`, `versions.ts`'
+  `showVersion`), drawn in the document's place, not by its surface; `SurfaceDocument.showVersion` goes through
+  `versions.ts` as before.
+- **`embedded` is still a prop** of `Editor.vue`, beside `ctx` and `frame`: an embedded editor is no tab, and what
+  it leaves out (the title's bands, the formatting bar's place) is the editor's own business, until `editor.embed`
+  is the component's (step 4).
+- **The over layer (the Outline) is the shell's**, drawn by `PaneGroup.vue` in `.document-surface` over the mount,
+  where the editor's `#over` slot drew it; shown while the active pane's document has a view, out of the Source view
+  and for a type with no layout of its own, as before.
+- **Not in this step**: `shell.menus`' `documentFoot` (`editor.footer` stays), `shown.places` and `shown.view` to
+  feature-kit, and the core's last imports of `@kuraa-writer/editor/contract`: the contracts' move is 0426's H3,
+  built apart. Without an editor in use a document's tab is empty: the editor cannot be switched off yet, and the
+  slot's choice in Settings waits for a second surface (§2, step 4).
+
+What the editor still reaches outside its context and its frame: its words, smart punctuation, the client's shared
+pieces, the kernel's functions and its own modules, as step 2 says; `openModal` for its two dialogs; and
+`PastVersion.vue` and `textEditor.ts`, given a format's editor module by the app. The pane's props, events and
+exposed members are gone.
+
+Nothing on the hot path changed: a keystroke's transaction is dispatched as before; `onChange`'s listeners are told
+from the same `dispatchTransaction` (the shell's one bumps a counter its panels read), and no state is read for them
+until a reader asks.
+
+What is left for step 4: the code moves (`packages/text-editor`, its tab contributed by its `definePage` part, its
+context and frame no longer made by the client), `editor.embed` the component's (with `PastVersion.vue` and
+`textEditor.ts`), `openModal` through `ctx.window.dialog`, a document's tab without an editor in use, and the choice
+of the surface that opens a document (the slot) once there is a second.
 
 ## Why
 

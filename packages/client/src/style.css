@@ -262,8 +262,10 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 @media (pointer: coarse) {
   .centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: 56px; }
 }
-/* While a surface's bar is at the pane's foot (the editor's formatting bar on a touch screen, over the keyboard: its
-   frame's `foot()`), the drawer's button is not, over the text being written; the keyboard put away, it is back. */
+/* While a surface's bar is at the pane's foot (the editor's formatting bar on a touch screen, over the keyboard: at
+   the foot of what the surface draws, or of its frame's `foot()` where it is part of a page of several), the drawer's
+   button is not, over the text being written; the keyboard put away, it is back. */
+.panes.nav-drawer:has(.document-mount > * > [role="toolbar"]) .nav-show,
 .panes.nav-drawer:has(.pane-body > [role="toolbar"]) .nav-show { display: none; }
 
 

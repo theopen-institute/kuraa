@@ -442,7 +442,8 @@ Step 5 seals the editor, as §8 says, and reads §4, §5 and §8 so:
 - **The frame is the core's.** The client keeps the pane's top band where a surface puts its bar
   (`.format-bar-place`): below the crumbs, faded while the page is alone. It tells what is put there how far to keep
   clear of Back and Forward by a variable, `--format-bar-start`, which the editor's bar reads. A narrow window hides the
-  drawer's button over a touch bar by `[role="toolbar"]`, not by the editor's class. The banner's top margin reads
+  drawer's button while a surface has a toolbar at its foot (`.document-mount > * > [role="toolbar"]`, or one at the
+  frame's `foot()`), not by the editor's class. The banner's top margin reads
   whether the band holds anything (`:has(> *)`), not the editor's bar. `.toolbar-spacer` stays the client's, as
   format-pandoc's header form uses it.
 - **A chunk's run controls are the code component's classes.** `code`'s `drawChunk` adds `chunk-actions` and

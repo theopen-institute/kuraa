@@ -19,44 +19,26 @@ const merge = (...rules) => {
 const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
 const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
 const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
-// The features (decisions 0082, 0091): the standard list's (what @kuraa-writer/features depends on) and the
-// example, and the features passed only where the host runs under Node (@kuraa-writer/run-components' nodeFeatures,
-// 0427: what runs code, Zotero, Kokoro, the cloud voices, the reMarkable) or by tests (references-file, a provider of References from a
-// file). Every package that depends on
-// the feature contract is one of these or the core: a new feature not in the list is said here, so the rules below
-// never miss one.
 const pkg = (dir) => JSON.parse(readFileSync(new URL(`./packages/${dir}/package.json`, import.meta.url), 'utf8'));
 // The kits a component is written against (0434): feature-kit, what every one shares, and each part's.
 const COMPONENT_KITS = ['@kuraa-writer/feature-kit', '@kuraa-writer/host-kit', '@kuraa-writer/page-kit'];
 // The core itself, by name: the host and the host for Bare (never the host's kit, host-kit, 0434).
 const HOST = ['@kuraa-writer/host', '@kuraa-writer/host/*', '@kuraa-writer/host-bare', '@kuraa-writer/host-bare/*'];
-const FEATURES = [
-  ...Object.keys(pkg('features').dependencies).filter((n) => n.startsWith('@kuraa-writer/') && !n.endsWith('-kit')).map((n) => n.slice('@kuraa-writer/'.length)),
-  'feature-example',
-  'engine-r',
-  'env-podman',
-  'tool-tinytex',
-  'render-pandoc',
-  'references-zotero',
-  'references-file',
-  'voice-kokoro',
-  'voice-cloud',
-  'device-remarkable',
-];
-// The editor's contract (0417 §1, 0418 §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are.
+const PACKAGES = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir) => {
+  try { return [{ dir, p: pkg(dir) }]; } catch { return []; }
+});
+// The core (0418): what may read the component kits without being a component. The editor's contract (0417 §1, 0418
+// §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are.
 const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-kit', 'platform-kit', 'features', 'editor'];
-for (const dir of readdirSync(new URL('./packages', import.meta.url))) {
-  let deps;
-  try { deps = pkg(dir).dependencies ?? {}; } catch { continue; }
-  const kit = COMPONENT_KITS.find((k) => k in deps);
-  if (kit && !FEATURES.includes(dir) && !CORE_USES_CONTRACT.includes(dir)) {
-    throw new Error(`packages/${dir} depends on ${kit} but is not a feature the lint rules know: add it to @kuraa-writer/features (or to FEATURES in eslint.config.js).`);
-  }
-}
-// Components import each other only through a /contract entry (0146): types, extension points'
-// tokens and pure functions, said to be relied on. Merged into each feature's own blocks below, as a
-// later block's no-restricted-imports replaces an earlier one's.
-const contractOnly = (f) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa-writer/(${FEATURES.filter((x) => x !== f).join('|')})(?!/contract$)(/.*)?$`, message: 'A component imports another only through its contract (@kuraa-writer/<component>/contract, decision 0146).' }] }] });
+// Components (0426, every one sealed): every package with a component's manifest that has code (a host or a page half),
+// read from the packages themselves, so that a new one is kept to the rules below from its first commit and no list is
+// edited for it.
+const COMPONENTS = PACKAGES.filter(({ p }) => p.kuraa && (p.kuraa.host || p.kuraa.page));
+// What depends on a component kit and is neither a component nor the core (references-file, a host test's provider of
+// References from a file, 0426 Q11): held to a feature's rules, and never imported by the core.
+const FEATURE_CODE = PACKAGES.filter(({ dir, p }) => COMPONENT_KITS.some((k) => k in (p.dependencies ?? {})) && !COMPONENTS.some((c) => c.dir === dir) && !CORE_USES_CONTRACT.includes(dir)).map(({ dir }) => dir);
+// The features (0082, 0091): the components whose manifest brings some, and that code.
+const FEATURES = [...COMPONENTS.filter(({ p }) => p.kuraa.brings?.features?.length).map(({ dir }) => dir), ...FEATURE_CODE];
 // A feature's host half may use run-kit's services and their types (0196 §5, step 10: the person's reference libraries
 // and devices, as the run contract defines them), reached through ctx.service, never the core's own modules.
 const featureCore = restrict([...HOST, '@kuraa-writer/client*', '@kuraa-writer/session*', '@codemirror/*'], 'Features reach the core only through the kits, @kuraa-writer/feature-kit, host-kit and page-kit (and the kernel, format-kit, feature-ui and formats; run-kit for the services it defines).');
@@ -64,33 +46,27 @@ const featureClient = merge(
   restrict([...HOST, '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa-writer/page-kit.'),
   restrict(['@kuraa-writer/host-kit'], 'A feature’s page half is written against @kuraa-writer/page-kit (and feature-kit, which both halves share), never the host half’s kit (0434).'),
 );
-// Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
-const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.ts'] };
 // The core imports no feature: whoever starts it passes them. Their contract
 // (the kits) and what they draw with (@kuraa-writer/feature-ui) it may. A point the shell gathers (its views, 0424)
 // is the shell's, in page-kit: no component's contract is the core's to read.
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa-writer/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa-writer/features). Their contract, @kuraa-writer/feature-kit, and @kuraa-writer/feature-ui, it may.' }] }] };
-// Sealed components (0424, 0426 §3): every package with a component's manifest (code: a host or a page half) whose
-// package.json has no `"unsealed": "0426"` mark, read from the packages themselves, so that a new one is sealed from its
-// first commit and no list is edited as each is sealed. Of Kuraa's, a sealed component imports only what is shared with
-// every component (the host's table, shared-modules.json, the modules not `published: false`): a page half the page's,
-// a host half the host's, as one from elsewhere has; the rest through its frame and ctx, its drags through ctx.files.
-// Its test (packages/component-test/test/sealed.test.ts) builds it as a third party would and checks the bundle.
+// Every component is sealed (0424, 0426 §3). Of Kuraa's, it imports only what is shared with every component
+// (the host's table, shared-modules.json, the modules not `published: false`): a page half the page's, a host half
+// the host's, as one from elsewhere has; another component only through what the table shares of it (its contract), the
+// rest through its frame and ctx, its drags through ctx.drag and ctx.files. Its test
+// (packages/component-test/test/sealed.test.ts) builds it as a third party would and checks the bundle.
 const SHARED = JSON.parse(readFileSync(new URL('./packages/host/shared-modules.json', import.meta.url), 'utf8')).modules.filter((m) => m.published !== false);
 const sealedTo = (side) => {
   const allowed = SHARED.filter((m) => m[side] && m.name.startsWith('@kuraa-writer/')).map((m) => m.name.slice('@kuraa-writer/'.length).replace(/\./g, '\\.'));
   const where = side === 'page' ? 'a page half imports only what the page shares with every component (@kuraa-writer/page-kit, feature-kit, the other kits the page shares, @kuraa-writer/feature-ui, the editor’s and the components’ contracts the page shares)' : 'a host half imports only what the host shares with every component (@kuraa-writer/host-kit, feature-kit, run-kit, format-kit, text-type, the components’ contracts the host shares)';
   return { 'no-restricted-imports': ['error', { patterns: [
-    { regex: `^@kuraa-writer/(?!(${allowed.join('|')})$)`, message: `This component is sealed (0426): of Kuraa, ${where}, and reaches the rest through its frame and ctx. Not yet sealed? Its package.json says "unsealed": "0426".` },
+    { regex: `^@kuraa-writer/(?!(${allowed.join('|')})$)`, message: `Every component is sealed (0426): of Kuraa, ${where}, and reaches the rest through its frame and ctx.` },
   ] }] };
 };
 const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed component drags and drops through ctx.drag (0426 H4), and files through ctx.files.dragFile and ctx.files.dropTarget (0424): the page’s one copy of what drags.');
 // Each half's files are those it reaches from its entry by relative imports (scripts/sealed-reach.mjs), a type's import
 // (`import type`) not among them.
-const SEALED = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir) => {
-  let p;
-  try { p = pkg(dir); } catch { return []; }
-  if (!p.kuraa || !(p.kuraa.host || p.kuraa.page) || 'unsealed' in p) return [];
+const SEALED = COMPONENTS.map(({ dir, p }) => {
   const root = fileURLToPath(new URL(`./packages/${dir}/`, import.meta.url));
   const rel = (files) => [...files].map((f) => `packages/${dir}/${relative(root, f)}`);
   const page = p.kuraa.page ? reachedFrom(root, p.kuraa.page) : new Set();
@@ -99,7 +75,7 @@ const SEALED = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir)
   // one not in the table, to both.
   const shared = SHARED.find((m) => m.name === `@kuraa-writer/${dir}/contract`);
   const contract = shared ? ['page', 'host'].filter((s) => shared[s]) : ['page', 'host'];
-  return [{ dir, page: rel([...page].filter((f) => !host.has(f))), host: rel([...host].filter((f) => !page.has(f))), contract }];
+  return { dir, page: rel([...page].filter((f) => !host.has(f))), host: rel([...host].filter((f) => !page.has(f))), contract };
 });
 
 // What the host core may not import (its blocks below).
@@ -250,8 +226,8 @@ export default tseslint.config(
     files: ['packages/{feature,host,page,platform}-kit/src/**', 'packages/features/src/**'],
     rules: merge(featureCore, noYjs),
   },
-  // Each feature's own: the same, and other features only through their contracts (0146).
-  ...FEATURES.map((f) => ({ files: [`packages/${f}/src/**`], rules: merge(featureCore, noYjs, contractOnly(f)) })),
+  // What reads the feature contract and is no component (references-file, a host test's): a feature's rules.
+  ...FEATURE_CODE.map((f) => ({ files: [`packages/${f}/src/**`], rules: merge(featureCore, noYjs) })),
   {
     // The kits (0434): free of any framework, and of the core. feature-kit, what every component shares, names no other
     // kit; host-kit names neither the page's kit nor the platform's (a host-only component depends on feature-kit and
@@ -281,17 +257,7 @@ export default tseslint.config(
     files: ['packages/page-kit/src/**'],
     rules: merge(featureClient, restrict(['vue'], 'The kits are free of any framework, and of the core.'), noYjs),
   },
-  ...FEATURES.map((f) => ({
-    files: ['client.ts', 'client/**', '**/*.vue', ...(CLIENT_EXTRA[f] ?? [])].map((g) => `packages/${f}/src/${g}`),
-    rules: merge(featureClient, noYjs, contractOnly(f)),
-  })),
-  // A component's contract (0146) is used by other components' halves, in the browser and on the host:
-  // plain data and pure functions, no framework, no Node, no core.
-  ...FEATURES.map((f) => ({
-    files: [`packages/${f}/src/contract.ts`],
-    rules: merge(restrict(['vue', 'node:*', ...HOST, '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, contractOnly(f)),
-  })),
-  // Each sealed component's (0426 §3), after its blocks above, so that its rules are these: a file that only its page half
+  // Each component's (every one sealed, 0426 §3), after the blocks above, so that its rules are these: a file that only its page half
   // reaches the page's, one only its host half reaches the host's, and any other (both reach it, or neither) both; its
   // contract (others' halves read it) the sides the table shares it on, and plain data and pure functions.
   ...SEALED.flatMap(({ dir, page, host, contract }) => [

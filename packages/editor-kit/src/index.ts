@@ -9,7 +9,7 @@
 //
 // The client keeps only what is generic: the editor shell, code blocks and
 // running chunks, plain chips, the source-file layout, where clicks go.
-import type { FormatType } from '@kuraa-writer/kernel';
+import type { FormatType, HeaderField } from '@kuraa-writer/kernel';
 import { POINTS, versionParts } from './points.js';
 import type { Schema } from 'prosemirror-model';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
@@ -411,30 +411,6 @@ export interface HeaderSpec {
   required?: string[];
 }
 
-/** A header field the format knows: how it is called, what it does, and how it is edited. */
-export interface HeaderField {
-  /** The YAML key: 'title', 'link-citations'. */
-  key: string;
-  /** What people see: 'Title', 'Link citations'. */
-  label: string;
-  /** What it does, in a sentence. */
-  description?: string;
-  /** Where it is listed among the fields to add: 'Title and authors', 'Citations', … */
-  group: string;
-  /**
-   * How its value is edited. text: a line; paragraph: several lines; date: a
-   * line, with today's date a click away; list: several lines of text; boolean:
-   * on or off; number; yaml: the value as YAML (anything structured). A value
-   * that does not fit (a list of authors with affiliations, say) is edited as YAML.
-   */
-  kind: 'text' | 'paragraph' | 'date' | 'list' | 'boolean' | 'number' | 'yaml';
-  /** Usual values, suggested as people type (others are allowed). */
-  choices?: string[];
-  /** Its value when added. Without one: empty, or true for a boolean. */
-  initial?: unknown;
-}
-
-
 /**
  * What a shown type does in the client (0198): draws a file shown as it is (a
  * PDF), never edited. The format's view module (`@kuraa-writer/format-pdf/view`)
@@ -564,7 +540,9 @@ export const FORMAT_API_VERSION = versionParts(POINTS['kuraa.format']).major;
  * what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316); 2.4: the formatting
  * bar's buttons (0315: `bar`). 3.1: the core's line under the title, `EditorContext.underTitle` (0375). 3.2: the bar's
  * buttons' keys and a list to choose from (0396: `FormatBarItem.keys`, `choices`), for the bar over the text. 3.3: the core's row above the title,
- * `EditorContext.overTitle` (0413).
+ * `EditorContext.overTitle` (0413). 3.4: a format's meaning, added beside what it had (0428, step 1): the type's
+ * `semantics`, `lines`, `toPandoc` and `mergeVersion`, its header's `title`, `block`, `fields` and `required`, a field's
+ * kind `structured`, and a reference's `write`; nothing reads them yet, and nothing is taken away until 4.0.
  */
 export const FORMAT_API_MINOR = versionParts(POINTS['kuraa.format']).minor;
 
@@ -594,8 +572,9 @@ export function isFormat(v: unknown): v is Format {
  * kit. A document type of lines whose round trip is exact (`createTextType`) is @kuraa-writer/text-type's (0245).
  */
 export type {
-  Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
-  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownPage, ShownType, SourceMap,
+  Acknowledgment, AcknowledgmentGroup, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType,
+  EditorContribution, FileIcon, FormatType, HeaderField, LayoutHint, MergeResult, MergeSide, NodeViewHint, ParsedDocument, Reference, ShownPage, ShownType,
+  SourceMap,
 } from '@kuraa-writer/kernel';
 
 // Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.

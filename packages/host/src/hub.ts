@@ -191,10 +191,11 @@ export interface HubOptions {
    */
   seatBackups?: { credentials: string };
   /**
-   * A seat's (0385): its person's devices paired in it, as on a computer of theirs, kept in `folder`
-   * (HostOptions.seatDevices); let go of as the hub stops.
+   * A seat's (0385, 0427 §5): the credentials its person keeps in it (their devices' pairings, a feature's that says
+   * `seat: true`), as on a computer of theirs, kept in `folder` (HostOptions.seatCredentials); the devices let go of as
+   * the hub stops.
    */
-  seatDevices?: { folder: string };
+  seatCredentials?: { folder: string };
   /**
    * On a device that several people use (0402): whose hub this is (their folder; `FIRST` for the first person), the
    * people kept there, and the switch to another, which the app's host makes by starting their hub in place of this
@@ -1102,7 +1103,7 @@ export class Hub {
         ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
         yourBackups: () => this.you ?? null,
         // A seat's person's devices, paired in it (0385).
-        ...(this.o.seatDevices ? { seatDevices: this.o.seatDevices } : {}),
+        ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
         youSource: async () => (await this.you?.source()) ?? null,
@@ -2618,7 +2619,7 @@ export class Hub {
     this.hosts.clear();
     // A seat's person's devices (0385): not heard or held open while nobody uses the seat. On a device several people
     // use (0402), its person's, as another may be signed in next.
-    if (this.o.seatDevices) letGoOfDevices(this.o.seatDevices.folder);
+    if (this.o.seatCredentials) letGoOfDevices(this.o.seatCredentials.folder);
     if (this.personDir) letGoOfDevices(this.personDir);
   }
 }

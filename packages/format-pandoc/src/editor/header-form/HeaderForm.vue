@@ -325,7 +325,7 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
           </template>
           <p v-if="e.error" class="header-error">{{ e.error }}</p>
           <p v-else-if="missing.includes(e.key)" class="header-error" data-testid="header-required">{{ needs([e.key]) }}</p>
-          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'yaml'" class="header-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
+          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'yaml' && e.field.kind !== 'structured'" class="header-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
           <p v-else-if="e.field?.description" class="header-help">{{ e.field.description }}</p>
           <p v-else-if="!e.field" class="header-help">{{ S.own }}</p>
         </div>

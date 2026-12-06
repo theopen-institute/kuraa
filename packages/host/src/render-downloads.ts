@@ -5,6 +5,7 @@
 // anyone's runs with them, so they are downloadable whether or not code runs
 // here. Kept once per computer: one download (or removal) of each at a time, for
 // every host in this process, whoever asks for one under way joining it.
+import type { DownloadState, GivenDownload } from '@kuraa-writer/feature-kit';
 import type { RendererDownload } from '@kuraa-writer/run-kit';
 import type { ToolInfo, ToolResult } from './tools.js';
 
@@ -86,4 +87,25 @@ export function startRemove(d: RendererDownload, log: (m: string) => void): { ok
   ).finally(() => busy.delete(d.id));
   busy.set(d.id, entry);
   return { ok: true, message: `Removing ${d.label}…`, done: entry.done };
+}
+
+/**
+ * One of a feature's downloads as its part has it (0427 §5, `ctx.download(id)`): how it stands, as the tools' list says,
+ * and fetching it, joining one under way. Throws for an id the feature does not declare.
+ */
+export function givenDownload(f: { id: string; downloads?: RendererDownload[] }, id: string, log: (m: string) => void): GivenDownload {
+  const d = f.downloads?.find((x) => x.id === id);
+  if (!d) throw new Error(`The feature ${f.id} asks for a download "${id}" it does not declare (downloads: [{ id: "${id}", … }]).`);
+  return {
+    id,
+    state: async () => {
+      const i = await downloadInfo(d);
+      // A download is never 'adding' (a tool's, in an environment).
+      return { state: i.state as DownloadState['state'], progress: i.progress, error: i.error, unavailable: i.unavailable };
+    },
+    fetch: async () => {
+      const r = await startDownload(d, log).done;
+      if (!r.ok) throw new Error(r.message);
+    },
+  };
 }

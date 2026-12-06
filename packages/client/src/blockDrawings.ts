@@ -1,9 +1,10 @@
-// Blocks drawn by block renderers in the editor (0196, §8, step 12). The page has the renderers its shell passes in
+// Blocks drawn by block renderers in the editor (0196, §8, step 12; given an editor as `kuraa.blocks`, 0423 §4). The page has the renderers its shell passes in
 // (0242: Mermaid, in Kuraa's own shells) and those of components' client halves; a fenced block whose language one claims is drawn by it, what it draws checked
 // before it is shown (`@kuraa-writer/drawing-check`, the core's). Drawn in the person's scheme and theme to show; and, for renders,
 // in Kuraa's own light theme, sent to the host, which checks it again and keeps it (0196: the page draws, the host
 // keeps), so that an export or Preview shows the block as it is drawn here.
 import { blockLanguage, drawingText, type BlockRenderer, type BlockRenderOptions } from '@kuraa-writer/editor-kit';
+import type { BlocksService } from '@kuraa-writer/feature-kit/client';
 import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 
@@ -129,10 +130,32 @@ export async function keepBlock(r: BlockRenderer, language: string, text: string
 /** Told when the theme shown changes (the system's scheme, or the person's theme): blocks are drawn again. */
 export const onDrawingTheme = onThemeShown;
 
-/** A checked drawing as elements of the page: parsed as SVG (as it was checked), not as HTML. */
-export function drawingElement(svg: string): Element | null {
-  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
-  const root = doc.documentElement;
-  if (!root || root.nodeName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;
-  return document.importNode(root, true);
+/**
+ * The blocks block renderers draw, as an editor is given them (0423 §4: `kuraa.blocks` 1.0): the registry and the check
+ * of what is drawn stay here, the core's; `send` keeps a render's drawing at the host (the workspace's open now).
+ */
+export function blocksService(send: (d: KeptDrawing) => Promise<unknown>): BlocksService {
+  const byId = (id: string) => renderers.find((r) => r.id === id) ?? null;
+  return {
+    claims: (info, engineRuns) => {
+      const c = rendererFor(info, engineRuns);
+      return c ? { renderer: c.renderer.id, label: c.renderer.label, language: c.language } : null;
+    },
+    draw: async (claim, text, width) => {
+      const r = byId(claim.renderer);
+      return r ? drawShown(r, claim.language, text, width) : { error: `${claim.label} draws nothing here now.` };
+    },
+    keep: (claim, text) => {
+      const r = byId(claim.renderer);
+      if (r) void keepBlock(r, claim.language, text, send);
+    },
+    onChange: (fn) => {
+      const themes = onDrawingTheme(fn);
+      const added = onBlockRenderers(fn);
+      return () => {
+        themes();
+        added();
+      };
+    },
+  };
 }

@@ -17,7 +17,7 @@
 //                each defined once in ./routes.ts, for the host part and its pages
 import { routeError } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
-import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa-writer/kernel';
+import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa-writer/feature-kit/workspace';
 import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';

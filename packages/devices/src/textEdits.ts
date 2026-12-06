@@ -17,7 +17,7 @@
 //   a write is not taken (`epoch`).
 // - A write that fails is said, and the pages read again, as the device has them.
 import { reactive, ref, type ShallowRef } from 'vue';
-import { diff3 } from '@kuraa-writer/kernel';
+import { diff3 } from '@kuraa-writer/feature-kit/workspace';
 
 import type { DevicePage, DevicePageEdit, DevicePages } from './contract.js';
 import { textEdit, type Base, type Paragraph, type Style } from './notebookText.js';

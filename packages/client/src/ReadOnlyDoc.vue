@@ -3,6 +3,7 @@
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { BlocksService } from '@kuraa-writer/feature-kit/client';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorView } from 'prosemirror-view';
@@ -15,6 +16,8 @@ const props = defineProps<{
   type: DocumentType;
   path: string;
   formatEditor?: FormatEditor;
+  /** Block renderers (`kuraa.blocks`): a block one claims shown drawn, as in the live editor; none, and it is its code. */
+  blocks?: BlocksService | null;
   /** What features show on it (0082: a past version, with what was kept beside it then): their plugins, and how to let go of them. */
   extend?: (doc: PMNode) => { plugins: Plugin[]; destroy(): void };
 }>();
@@ -49,7 +52,7 @@ function render() {
         return true;
       },
     },
-    nodeViews: nodeViewsFor(type, ctx, formatEditor),
+    nodeViews: nodeViewsFor(type, ctx, formatEditor, { blocks: props.blocks ?? null }),
     attributes: () => (layout ? { class: 'lines-doc' } : { class: 'prose', ...languageAttributes(language) }),
   });
   if (layout) return;
@@ -62,7 +65,7 @@ function render() {
 }
 
 onMounted(render);
-watch([() => props.text, () => props.type, () => props.path, () => props.formatEditor, () => props.extend], render);
+watch([() => props.text, () => props.type, () => props.path, () => props.formatEditor, () => props.blocks, () => props.extend], render);
 onBeforeUnmount(() => {
   view?.destroy();
   extended?.destroy();

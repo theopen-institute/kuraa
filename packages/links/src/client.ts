@@ -12,7 +12,7 @@
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
-import { documentLinkOf } from '@kuraa-writer/kernel';
+import { documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
 import { bookmarkKind, webText } from './bookmarks.js';

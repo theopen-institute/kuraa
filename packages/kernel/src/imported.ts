@@ -5,7 +5,7 @@
 /** Where a workspace keeps what it imported from others. */
 export const IMPORTS_FOLDER = '.kuraa/imports';
 
-/** The header fields an import carries, beside the document's own. */
+/** The header fields an import carries, beside the document's own: the workspace it is from first. @since feature-kit 5.0 */
 export const IMPORTED_FROM = 'kuraa-imported-from';
 export const IMPORTED_WORKSPACE = 'kuraa-imported-workspace';
 export const IMPORTED_PATH = 'kuraa-imported-path';
@@ -14,7 +14,7 @@ export const IMPORTED_AT = 'kuraa-imported-at';
 export const IMPORTED_BY = 'kuraa-imported-by';
 export const IMPORTED_BY_ID = 'kuraa-imported-by-id';
 
-/** What an import's header says of it. */
+/** What an import's header says of it. @since feature-kit 5.0 */
 export interface Imported {
   /** The other workspace's key (its own ID, or `root-` and its first commit's start). */
   from: string;
@@ -29,7 +29,7 @@ export interface Imported {
   by: { name: string; id: string | null } | null;
 }
 
-/** Whether a path is in the imports folder. */
+/** Whether a path is in the imports folder. @since feature-kit 5.0 */
 export const isImportPath = (path: string): boolean => path.startsWith(`${IMPORTS_FOLDER}/`);
 
 /** A field's value as words: a time read from YAML as a date given back as it was written. */
@@ -38,7 +38,7 @@ const str = (v: unknown): string | null => {
   return typeof v === 'string' && v.trim() ? v.trim() : null;
 };
 
-/** What a header says of an import; null where it names none (no workspace, or no commit). */
+/** What a header says of an import; null where it names none (no workspace, or no commit). @since feature-kit 5.0 */
 export function importOf(fields: Record<string, unknown> | null | undefined): Imported | null {
   const from = str(fields?.[IMPORTED_FROM]);
   const commit = str(fields?.[IMPORTED_COMMIT]);

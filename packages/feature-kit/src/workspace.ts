@@ -1,0 +1,43 @@
+// The workspace's conventions (0426, H2; 0418 §1): what two devices, or two components, have to do alike, or one
+// workspace breaks. How a title becomes a path and a link is written, the header's field names, a document's id and
+// the link scheme, imports and linkers, the order of files, how words are counted, how a quoted passage is found, how
+// text is merged, and which images a workspace keeps.
+//
+// The core's code, given here by name: each member is the kernel's (which stays the core's to change, unpublished),
+// and this module says which of it components rely on. Each is documented where it is written, with the version of
+// this kit that first gave it (`@since feature-kit 5.0`), which is what the published declarations carry. Shared by the
+// host and the page (shared-modules.json), so a component's halves use the app's own copy, never one of their own that
+// could disagree. Pure functions over data: none reaches the host, so a test runs them as they are.
+//
+// A format's needs (parsing, merging by words, widths) are editor-kit's (0423 Q9), not these. The types a merge's
+// result is told in (MergeResult, MergeSide) are the main entry's, as they were.
+
+// Names and paths: a title's filename, a document's own files, a path written in a document (0109, 0270).
+export { filesFolderOf, folderName, isOwnFileName, pathForTitle, relativeTarget, slugify, untitledName, workspacePath } from '@kuraa-writer/kernel';
+
+// The header's fields: those Kuraa keeps for itself, by their names now and before 0207.
+export { fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from '@kuraa-writer/kernel';
+
+// A document's id and the link scheme (0182).
+export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf } from '@kuraa-writer/kernel';
+
+// Imports from other workspaces (0415), and who links a document (0191).
+export { byView, importOf, IMPORTED_FROM, isImportPath, linkerFields, linkerOf, UNLINKED, whose, type Imported, type Linker } from '@kuraa-writer/kernel';
+
+// The order of files (0093, 0270, 0273, 0306): folders and files as every view of them shows them.
+export {
+  arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, placeName, shownName,
+  type Child, type Folder, type FolderTexts, type OrderedFile, type Orders,
+} from '@kuraa-writer/kernel';
+
+// Words (0094): counted alike in the open document, in a file on the host, in a folder's book.
+export { liveWords, proseWords, targetOf, wordChange } from '@kuraa-writer/kernel';
+
+// A quoted passage found (0251): a device's highlight in a source, a comment's words in a render.
+export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from '@kuraa-writer/kernel';
+
+// Text merged, as git merges it, and the conflicts it keeps.
+export { countMarkers, diff3, hunksBy, mergeLines, type MergeChunk, type MergeHunk, type MergeKey } from '@kuraa-writer/kernel';
+
+// Images (0108): which a workspace keeps, known by their bytes.
+export { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type ImageType } from '@kuraa-writer/kernel';

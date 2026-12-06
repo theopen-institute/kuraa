@@ -6,7 +6,7 @@
 // Pure functions: what a query's conditions are, and whether a file's facts hold to them. Nothing here reads files.
 import { coerce, valueOf, type FileHistory, type Property, type Value } from '@kuraa-writer/sets/contract';
 import type { Json } from '@kuraa-writer/feature-kit/host';
-import { KURAA_FIELD_PREFIX } from '@kuraa-writer/kernel';
+import { KURAA_FIELD_PREFIX } from '@kuraa-writer/feature-kit/workspace';
 import { fold } from './analyze.js';
 import { builtIn, HEADER_PREFIX, HISTORY, type Comparison, type Condition, type PropertyKind } from './keys.js';
 

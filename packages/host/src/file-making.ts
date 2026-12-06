@@ -7,7 +7,7 @@ import { mkdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs
 import { basename, dirname, extname, join } from 'node:path';
 import { cleanImage, filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import type { ConvertedFile } from '@kuraa-writer/feature-kit/host';
+import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { HttpError } from './errors.js';
 import { present, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';

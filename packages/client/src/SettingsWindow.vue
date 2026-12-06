@@ -26,7 +26,7 @@
 // workspace, so said by Done once changed). Refused (a value not valid), it
 // stays open at that section, saying why, with Discard changes.
 import { computed, ref, useTemplateRef } from 'vue';
-import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
+import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import type { FormatPage, FormatPageContext, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
@@ -47,7 +47,7 @@ import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
-import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/feature-kit/client';
+import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { DeviceOverrides } from './you.js';
 import type { YourWorkspace } from './hubApi.js';

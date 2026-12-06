@@ -1,6 +1,6 @@
 // Features that run code (0427 §6), for tests: what a test gives the core's points for running code (an engine, an
 // environment, a tool, a renderer), as a device's feature with its manifest, and Kuraa's own, for host options.
-import { contribute, defineHost, type HostFeature } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, type HostFeature } from '@kuraa-writer/host-kit';
 import { ENGINES, ENVIRONMENTS, RENDERERS, TOOLS, type Engine, type Environment, type Renderer, type Tool } from '@kuraa-writer/run-kit';
 import { codeFeatures, codeManifests } from '@kuraa-writer/run-components';
 import pandocFeature from '@kuraa-writer/render-pandoc';

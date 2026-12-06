@@ -5,13 +5,22 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, HOST_PATTERN, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa-writer/feature-kit';
-import type { HostFeature } from '@kuraa-writer/feature-kit/host';
-import { POINTS as EDITOR_POINTS } from '@kuraa-writer/format-kit';
+import { FEATURE_ID, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa-writer/feature-kit';
+import { HOST_PATTERN, POINTS as HOST_POINTS } from '@kuraa-writer/host-kit';
+import type { HostFeature } from '@kuraa-writer/host-kit';
+import { POINTS as PAGE_POINTS } from '@kuraa-writer/page-kit';
+import { POINTS as THEME_POINTS } from '@kuraa-writer/theme-kit';
+import { POINTS as LANGUAGE_POINTS } from '@kuraa-writer/language-kit';
+import { POINTS as PLATFORM_POINTS } from '@kuraa-writer/platform-kit';
+import { POINTS as FORMAT_POINTS } from '@kuraa-writer/format-kit';
+import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
 import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
 
-/** The points this host offers of its own (the core's and the device's), each at its version: the kits' tables. */
-export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
+/**
+ * The points this host offers of its own (the core's and the device's), each at its version: the kits' tables, one for
+ * each kit (0434).
+ */
+export const OFFERED: { readonly [point: string]: PointVersion } = { ...HOST_POINTS, ...PAGE_POINTS, ...THEME_POINTS, ...LANGUAGE_POINTS, ...PLATFORM_POINTS, ...FORMAT_POINTS, ...PROSEMIRROR_POINTS, ...RUN_POINTS };
 
 /**
  * What a component may bring, by kind: each kind the points it is brought under, and the half that brings it (`either`:
@@ -72,11 +81,11 @@ const FEATURE_4_GONE =
 /** The sidebar's views, the shell's point since 0424: refused by name, saying what it is now. */
 const SIDEBAR_VIEWS = 'sidebar.views';
 const SIDEBAR_VIEWS_GONE =
-  'it names "sidebar.views", which is the shell\'s now (0424): "shell.views" ("requires": { "shell.views": "1.0" }), its token SHELL_VIEWS from @kuraa-writer/feature-kit/client';
+  'it names "sidebar.views", which is the shell\'s now (0424): "shell.views" ("requires": { "shell.views": "1.0" }), its token SHELL_VIEWS from @kuraa-writer/page-kit';
 /** A run component's syncs, gone with 0422: refused by name, saying what took their place. */
 const SYNCS = 'kuraa.run.syncs';
 const SYNCS_GONE =
-  'it brings syncs ("kuraa.run.syncs"), which Kuraa no longer takes (0422): the core does the copying, and a feature describes a kind of personal backup by contributing to "kuraa.backups" from its host module (contribute(BACKUPS, { id, label, … }); "uses": { "kuraa.backups": "1.0" })';
+  'it brings syncs ("kuraa.run.syncs"), which Kuraa no longer takes (0422): the core does the copying, and a feature describes a kind of personal backup by contributing to "kuraa.backup-kinds" from its host module (contribute(BACKUPS, { id, label, … }); "uses": { "kuraa.backup-kinds": "1.0" })';
 /** A run component's code (0326's one point for engines, environments, tools and renderers), gone with 0427 §6: refused by name, saying what took its place. */
 const CODE = 'kuraa.run.code';
 const CODE_KINDS = ['engines', 'environments', 'tools', 'renderers'] as const;

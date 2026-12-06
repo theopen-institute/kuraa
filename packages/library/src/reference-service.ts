@@ -2,7 +2,7 @@
 // page part offers (`library.references`, ./contract), made from its own context and asking its own routes (its
 // workspace part's, references.ts and links.ts), told by its part for the person (person-part.ts) as the libraries
 // switched on change.
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import { citeInOpenDocument, quoteInOpenDocument } from './citing.js';
 import type { ReferenceService } from './contract.js';
 import { CITED, COLLECTIONS, COPY_NOTE, EDIT_NOTE, FILE, ITEM, ITEMS, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE, NOTE_KEY, NOTES, SAVE_NOTE, SEARCH, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK, UPDATE_CITED, YOUR_SOURCES, LIBRARIES_CHANGED } from './routes.js';

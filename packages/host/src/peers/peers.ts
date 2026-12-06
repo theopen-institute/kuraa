@@ -44,7 +44,7 @@ import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js
 import { WaitingRuns } from './waiting.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/session/server';
-import type { Publications } from '@kuraa-writer/feature-kit/client';
+import type { Publications } from '@kuraa-writer/page-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../budget.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */

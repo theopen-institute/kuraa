@@ -7,7 +7,7 @@
 // way, to read, compare with now, or take. Drawn by the editor's document tab in the document's place (`version`,
 // 0423 §5, step 4), given what the shell fetched and does with it.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { DocumentVersionFrame, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { DocumentVersionFrame, PageContext } from '@kuraa-writer/page-kit';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
 import { questionsOf } from './editing.js';
 import { pastFeatures } from './pastFeatures.js';

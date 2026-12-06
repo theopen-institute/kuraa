@@ -7,11 +7,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./fakes": "./src/fakes.ts",
-    "./schemas/*": "./schemas/*"
+    "./schemas/*": "./schemas/*",
+    "./shared-modules.json": "./shared-modules.json"
   },
   "files": [
     "dist",
-    "schemas"
+    "schemas",
+    "shared-modules.json"
   ],
   "bin": {
     "kuraa-component": "./dist/cli.js"
@@ -27,7 +29,8 @@
         "types": "./dist/fakes.d.ts",
         "import": "./dist/fakes.js"
       },
-      "./schemas/*": "./schemas/*"
+      "./schemas/*": "./schemas/*",
+      "./shared-modules.json": "./shared-modules.json"
     }
   },
   "scripts": {
@@ -40,11 +43,17 @@
   },
   "peerDependencies": {
     "@kuraa-writer/editor": "^1.0.0",
-    "@kuraa-writer/format-kit": "^4.0.0",
-    "@kuraa-writer/feature-kit": "^5.0.0",
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/format-kit": ">=5.0.0",
     "@kuraa-writer/format-pandoc": "^0.1.0",
+    "@kuraa-writer/host-kit": ">=1.0.0",
+    "@kuraa-writer/language-kit": ">=1.0.0",
+    "@kuraa-writer/page-kit": ">=1.0.0",
+    "@kuraa-writer/platform-kit": ">=1.0.0",
+    "@kuraa-writer/prosemirror-kit": ">=1.0.0",
     "@kuraa-writer/run-kit": "^5.0.0",
     "@kuraa-writer/text-type": "^1.0.0",
+    "@kuraa-writer/theme-kit": ">=1.0.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.5",
@@ -53,13 +62,19 @@
   "devDependencies": {
     "@kuraa-writer/component-fakes": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
-    "@kuraa-writer/format-kit": "workspace:*",
-    "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
+    "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/language-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/platform-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*",
     "@kuraa-writer/text-type": "workspace:*",
+    "@kuraa-writer/theme-kit": "workspace:*",
     "@types/semver": "7.8.0",
     "@vitejs/plugin-vue": "^6.0.11",
     "es-module-lexer": "^2.3.2",

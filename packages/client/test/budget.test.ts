@@ -1,8 +1,8 @@
 // The page's budget (0389, step 2): the device's facts and this device's choices, kept by its hub, made one.
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { makePlatform, type DeviceFacts, type DeviceService } from '@kuraa-writer/feature-kit/platform';
-import type { Budget, SaveChoices } from '@kuraa-writer/feature-kit/client';
+import { makePlatform, type DeviceFacts, type DeviceService } from '@kuraa-writer/platform-kit';
+import type { Budget, SaveChoices } from '@kuraa-writer/page-kit';
 import { useDeviceBudget } from '../src/budget.js';
 import type { HubApi } from '../src/hubApi.js';
 

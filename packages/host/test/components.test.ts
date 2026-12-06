@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
-import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENGINES, ENVIRONMENTS, type Engine, type EngineSession, type Environment } from '@kuraa-writer/run-kit';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';

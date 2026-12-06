@@ -1,5 +1,5 @@
-// The table of what the host and the page share with components (packages/feature-kit/shared-modules.json, 0403 step
-// 1), as the repository's builds read it: the host's list, the page's, the kits whose declarations are built, and
+// The table of what the host and the page share with components (packages/host/shared-modules.json, 0403 step 1; the
+// host's since 0434), as the repository's builds read it: the host's list, the page's, the kits whose declarations are built, and
 // each shared module of Kuraa's own as its source file (from its package's `exports`), so that a build that meets the
 // file, imported from within its package, takes the shared module for it.
 import { existsSync, readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ export const ROOT = resolve(import.meta.dirname, '..');
 
 /** @typedef {{ name: string; host?: boolean; page?: boolean; range?: string; published?: boolean; why?: string }} SharedModule */
 
-const TABLE = JSON.parse(readFileSync(join(ROOT, 'packages/feature-kit/shared-modules.json'), 'utf8'));
+const TABLE = JSON.parse(readFileSync(join(ROOT, 'packages/host/shared-modules.json'), 'utf8'));
 
 /** @type {SharedModule[]} Every module shared, as the table has it. */
 export const SHARED = TABLE.modules;

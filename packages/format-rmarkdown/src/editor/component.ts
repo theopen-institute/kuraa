@@ -3,7 +3,7 @@
 // (`format-pandoc.page`, 0426 step 6), asked for by name as a component asks for another's service, so that nothing
 // format-pandoc draws is bundled here or drawn outside its own prefix.
 import type { HeaderForm } from '@kuraa-writer/format-kit';
-import { defineFormat } from '@kuraa-writer/format-kit/prosemirror';
+import { defineFormat } from '@kuraa-writer/prosemirror-kit';
 import { PANDOC_PAGE, type PandocPage } from '@kuraa-writer/format-pandoc/editor-contract';
 import { rmarkdown } from '../index.js';
 import { rmarkdownEditor } from './index.js';

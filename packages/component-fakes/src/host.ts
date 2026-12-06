@@ -2,9 +2,10 @@
 // budget and the clock the test's. Its part is made from it as the host makes one (`feature.workspace(ctx)`), and
 // asked by its routes with `callRoute`. What the host checks beyond `may` (which files are a feature's own, who may
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
-import { documentOf, hostListed, ownFile, SPEND, type Budget, type Contributed, type DownloadState, type ExtensionPoint, type FeatureSettings, type GivenDownload, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
-import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/feature-kit/host';
-import { KEPT_NAME } from '@kuraa-writer/feature-kit/host';
+import { documentOf, ownFile, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
+import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
+import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
+import { KEPT_NAME } from '@kuraa-writer/host-kit';
 import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal, settingsBySchema } from './base.js';
 
 type DocumentType = NonNullable<ReturnType<WorkspaceContext['typeOf']>>;

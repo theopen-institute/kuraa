@@ -2,7 +2,7 @@
 // The player (0254), at the page's foot while a document is read: pause and go on, a sentence back and forward,
 // the speed, the voice, back to the reading once the page was scrolled away, and stop.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { SurfaceFrame } from '@kuraa-writer/page-kit';
 import { reader, type Shown } from './reader.js';
 import { SPEEDS } from './prefs.js';
 import { voiceGroups, type Voice } from './voices.js';

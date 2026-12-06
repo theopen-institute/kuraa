@@ -3,7 +3,7 @@
 // draws chunks' run controls and outputs (0322). The chunks and their run keys
 // stay the core's; their controls, running all, stopping, restarting and the
 // workspace's packages are a component's (@kuraa-writer/code), through this.
-import type { CodeChunkView, CodeSession } from '@kuraa-writer/feature-kit/client';
+import type { CodeChunkView, CodeSession } from '@kuraa-writer/page-kit';
 import type { ChunkRunner } from './runs.js';
 
 type ChunkDrawer = (chunk: CodeChunkView) => () => void;

@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BYTES, defineRoute, RouteError } from '@kuraa-writer/feature-kit';
-import { defineHost, route } from '@kuraa-writer/feature-kit/host';
-import { definePage, SHELL_MENUS, type DocumentVersion, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { defineHost, route } from '@kuraa-writer/host-kit';
+import { definePage, SHELL_MENUS, type DocumentVersion, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
 import { contributionsOf, fakeBlocks, fakeCode, fakeDocumentTabFrame, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakeOpenDocument, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';

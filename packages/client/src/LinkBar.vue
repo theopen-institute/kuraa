@@ -5,7 +5,7 @@
 // on the document's commit, and every minute), so the ways left are to keep it in step on this computer and to unlink
 // it (the document then the workspace's own).
 import { computed, ref, watch } from 'vue';
-import { openIn } from '@kuraa-writer/feature-kit/client';
+import { openIn } from '@kuraa-writer/page-kit';
 import type { OutsideLinkView } from './api.js';
 import type { OpenIn } from './layout.js';
 import { S } from './strings.js';

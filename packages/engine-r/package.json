@@ -28,10 +28,12 @@
     "@kuraa-writer/run-kit": "workspace:*"
   },
   "peerDependencies": {
-    "@kuraa-writer/feature-kit": "^5.0.0"
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/host-kit": ">=1.0.0"
   },
   "devDependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/render-pandoc": "workspace:*"
   }
 }

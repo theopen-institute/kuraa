@@ -9,7 +9,7 @@
 // documents are those whose type gives Pandoc's Markdown (`toPandoc`), each joined through it, never read by its nodes.
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import CompilePanel from './CompilePanel.vue';
 import { excludedBy, isBookDocument } from './settings.js';
 import { forget, known, load, settingsOf, target } from './store.js';

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
 import { loadedIds } from '../src/component-packages.js';
 import { setHostHalfLoader } from '../src/host-halves.js';
-import { POINTS } from '@kuraa-writer/feature-kit';
+import { OFFERED as POINTS } from '../src/manifest-schema.js';
 import { FORMAT_API_MINOR } from '@kuraa-writer/format-kit';
 import type { FormatType } from '@kuraa-writer/kernel';
 

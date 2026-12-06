@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { defineRoute } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, route, type RenderedService } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, route, type RenderedService } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 

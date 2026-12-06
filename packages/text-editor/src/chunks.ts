@@ -3,7 +3,7 @@
 // header as its format reads them), its code as it reads now. Their hashes, which runs name them by, are the runner's
 // to make.
 import type { DocumentSemantics } from '@kuraa-writer/format-kit';
-import type { CodeChunkFound } from '@kuraa-writer/feature-kit/client';
+import type { CodeChunkFound } from '@kuraa-writer/page-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 
 /** What a type says of a block of code (`semantics.code`). */

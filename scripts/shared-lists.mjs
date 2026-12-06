@@ -1,11 +1,12 @@
-// The lists made from the table of what is shared (packages/feature-kit/shared-modules.json, 0403 step 1) that are
-// files of their own, not read from it as a build runs: the reference's entry points (typedoc.json) and the kits the
-// root's build:contracts builds (package.json).
+// The lists made from the table of what is shared (packages/host/shared-modules.json, 0403 step 1, 0434) that are
+// files of their own, not read from it as a build runs: the reference's entry points (typedoc.json), the kits the
+// root's build:contracts builds (package.json), and component-test's copy of the table, which it publishes for an
+// author's build (the component template's build.mjs reads it there: 0434 §1).
 //
 //   node scripts/shared-lists.mjs           says whether they are as the table makes them (exit 1 if not)
 //   node scripts/shared-lists.mjs --write   writes them so
 import console from 'node:console';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import process from 'node:process';
 import { ROOT, kits, packageDir, sourceOf } from './shared-table.mjs';
@@ -39,6 +40,8 @@ export const buildContracts = () => `pnpm ${[...kits().keys()].map((pkg) => `--f
 
 const TYPEDOC = join(ROOT, 'typedoc.json');
 const PACKAGE = join(ROOT, 'package.json');
+const TABLE = join(ROOT, 'packages/host/shared-modules.json');
+const TABLE_COPY = join(ROOT, 'packages/component-test/shared-modules.json');
 
 /** What differs from the table: one line each. */
 export function drift() {
@@ -47,6 +50,7 @@ export function drift() {
   if (JSON.stringify(typedoc.entryPoints) !== JSON.stringify(referenceEntries())) out.push("typedoc.json's entryPoints");
   const pkg = JSON.parse(readFileSync(PACKAGE, 'utf8'));
   if (pkg.scripts['build:contracts'] !== buildContracts()) out.push("package.json's build:contracts");
+  if (!existsSync(TABLE_COPY) || readFileSync(TABLE_COPY, 'utf8') !== readFileSync(TABLE, 'utf8')) out.push("component-test's copy of the table");
   return out;
 }
 
@@ -57,6 +61,7 @@ function write() {
   const pkg = JSON.parse(readFileSync(PACKAGE, 'utf8'));
   pkg.scripts['build:contracts'] = buildContracts();
   writeFileSync(PACKAGE, `${JSON.stringify(pkg, null, 2)}\n`);
+  writeFileSync(TABLE_COPY, readFileSync(TABLE, 'utf8'));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -64,7 +69,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   else {
     const off = drift();
     if (off.length) {
-      console.error(`Not as packages/feature-kit/shared-modules.json makes them: ${off.join(', ')}. Run node scripts/shared-lists.mjs --write.`);
+      console.error(`Not as packages/host/shared-modules.json makes them: ${off.join(', ')}. Run node scripts/shared-lists.mjs --write.`);
       process.exit(1);
     }
   }

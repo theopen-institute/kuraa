@@ -1,0 +1,91 @@
+// What a document's format does in an editor, and the blocks drawn in it (0423 §4, step 2): the core's, as formats and
+// their editor modules are the workspace's file types (0418 §7). A page part has each by name, its manifest naming it
+// in `uses`: `ctx.service('kuraa.formats')`, `ctx.service('kuraa.blocks')`.
+//
+// The registries stay the core's: which formats the page has (its own, and those components bring), which editor
+// modules this person turned off (Settings › Components), the block renderers and the check of what they draw
+// (`@kuraa-writer/drawing-check`). An editor asks them as it opens a document and as they change; the node view that
+// draws a block, and the editor module's plugins, are the editor's.
+import type { DocumentType, FormatPage, HighlightLanguage } from '@kuraa-writer/format-kit';
+import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
+
+/** The formats' service, a point of the core's (POINTS). @since kuraa.formats 1.0 */
+export const KURAA_FORMATS = 'kuraa.formats';
+
+/** What a document's format does in an editor (`kuraa.formats` 1.0). @since kuraa.formats 1.0 */
+export interface FormatsService {
+  /**
+   * A document type's editor module (format-kit's `FormatEditor` from its `/prosemirror` entry: its cues, keys,
+   * behaviour, the looks of its nodes), by the type's id; null where it has none, or this person turned it off
+   * (Settings › Components). A file's type is `ctx.files.typeOf(path)`.
+   */
+  editor(type: string): FormatEditor | null;
+  /**
+   * What a document type's or a shown type's page half gives every surface showing its files (0428 §1: format-kit's
+   * `FormatPage`: its header's form, its languages, its source's look, its `styles`), by the type's id, whether or not
+   * its editing is on; null where the page has no format of that id.
+   * @since kuraa.formats 1.1
+   */
+  format(type: string): FormatPage | null;
+  /**
+   * How a type's text looks as text (its page half's `source`, given the page's context, so that a format may draw it
+   * by another's service: R Markdown's by format-pandoc's `format-pandoc.page`, 0426 step 6); null where it gives none,
+   * or the page has no format of that id.
+   * @since kuraa.formats 1.1
+   */
+  source(type: string): unknown;
+  /**
+   * A document type the page has, by its id (`pandoc-markdown`): its schema, parse and serialize, for text that is no
+   * workspace file (0177: `editor.embed`'s `text`); null where the page has none of that id. A file's is
+   * `ctx.files.typeOf(path)`.
+   * @since kuraa.formats 1.1
+   */
+  type(id: string): DocumentType | null;
+  /**
+   * The languages the formats give to highlight in (0298: BibTeX, a format's own), by name, whether or not their editing
+   * is on: the first format's where two give one name.
+   */
+  languages(): { readonly [name: string]: HighlightLanguage };
+  /**
+   * Be told when an editor module was turned on or off, or a format's page half came (a component's, loaded after the
+   * page started): `editor` may say otherwise now. Returns how to stop.
+   */
+  onChange(fn: () => void): () => void;
+}
+
+/** The block renderers' service, a point of the core's (POINTS). @since kuraa.blocks 1.0 */
+export const KURAA_BLOCKS = 'kuraa.blocks';
+
+/** A block a renderer draws (`BlocksService.claims`): the renderer, and the language it draws the block as. @since kuraa.blocks 1.0 */
+export interface BlockClaim {
+  /** The renderer's id (`mermaid`), and what people call it. */
+  readonly renderer: string;
+  readonly label: string;
+  /** The block's language, as its info string says it (`mermaid` for ```mermaid and ```{mermaid}). */
+  readonly language: string;
+}
+
+/** A block drawn (`BlocksService.draw`): SVG, checked, or what is wrong (the block's, or the renderer's). @since kuraa.blocks 1.0 */
+export type BlockDrawn = { readonly svg: string } | { readonly error: string };
+
+/** The blocks drawn by block renderers (`kuraa.blocks` 1.0, 0196 §8, 0242). @since kuraa.blocks 1.0 */
+export interface BlocksService {
+  /**
+   * The renderer that draws a fenced block with this info string, if one does: its first class's language, or, written as
+   * a chunk (```{mermaid}), only where no engine here runs that language (`engineRuns`).
+   */
+  claims(info: string, engineRuns?: (language: string) => boolean): BlockClaim | null;
+  /**
+   * The block drawn as the person sees it now (their scheme and theme), at a width, what is drawn checked before it is
+   * given: the same drawing once for each text and theme while the page is open.
+   */
+  draw(claim: BlockClaim, text: string, width: number): Promise<BlockDrawn>;
+  /**
+   * The block drawn for renders (Kuraa's light theme, a page of text's width) and kept at the host, which checks it again,
+   * so that an export or the preview shows it as it is drawn here: once for each text while the page is open. Not for a
+   * document with no file yet; what fails to draw is not kept (the block is rendered as its text).
+   */
+  keep(claim: BlockClaim, text: string): void;
+  /** Be told when a renderer came, or the theme shown changed (the system's scheme, the person's theme): drawn again. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+}

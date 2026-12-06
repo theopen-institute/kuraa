@@ -8,7 +8,7 @@ import { clients as exampleClients } from '@kuraa-writer/feature-example/client'
 import { standardPages } from '@kuraa-writer/formats/editor';
 import { claimKeys, takenKeys } from '@kuraa-writer/client/commands';
 import { moduleCommands } from '@kuraa-writer/client/module-commands';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 
 /**
  * A context that does nothing and answers anything: each answer callable, empty as text, and awaited as one more such

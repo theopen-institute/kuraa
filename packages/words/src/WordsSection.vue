@@ -3,7 +3,7 @@
 // header, target-words, for everyone) with how far along it is, and your total
 // today; the Words panel a click away, for the days before and a day's target.
 import { computed, ref, watch } from 'vue';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import { targetOf, viewWords } from './count.js';
 import { useLiveWords } from './live.js';

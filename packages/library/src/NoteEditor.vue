@@ -9,7 +9,7 @@
 // Keep in the workspace too… links a document to it (both ways).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { EditorReferences } from './contract.js';
-import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type EditorEmbed, type TextEditorHandle } from '@kuraa-writer/editor/contract';
 import { editing } from './store.js';
 import { S } from './strings.js';

@@ -2,8 +2,8 @@
 // A document rendered by its type, not editable.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { DocumentType } from '@kuraa-writer/format-kit';
-import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import type { BlocksService } from '@kuraa-writer/feature-kit/client';
+import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import type { BlocksService } from '@kuraa-writer/page-kit';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorView } from 'prosemirror-view';

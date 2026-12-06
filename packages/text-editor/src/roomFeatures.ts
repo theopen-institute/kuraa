@@ -5,9 +5,9 @@
 // fails never keeping the others from it.
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { sourceMapOf } from '@kuraa-writer/format-kit';
-import type { Contributed, FeatureState, Room } from '@kuraa-writer/feature-kit/client';
+import type { Contributed, FeatureState, Room } from '@kuraa-writer/page-kit';
 import type { EditorParts, EditorPlugins } from '@kuraa-writer/editor/contract';
-import type { FormatCommands } from '@kuraa-writer/format-kit/prosemirror';
+import type { FormatCommands } from '@kuraa-writer/prosemirror-kit';
 import type { Plugin } from 'prosemirror-state';
 import { guardPlugin } from './guardPlugin.js';
 

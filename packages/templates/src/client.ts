@@ -8,7 +8,7 @@
 // written as its type writes it (`header.title`), never by its nodes. packages/component-test/test/sealed.test.ts builds
 // and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import NewFromTemplate from './NewFromTemplate.vue';
 import { inTemplates } from './contract.js';
 import { MAKE_FOLDER, SAVE, UNMAKE_FOLDER } from './routes.js';

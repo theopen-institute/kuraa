@@ -19,12 +19,12 @@
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
-import type { DocumentFiles, DocumentTabFrame, FeatureMenuEntry, FeatureMenuItem, FeatureState, Json, OpenDocument, PageContext, Reveal, Room } from '@kuraa-writer/feature-kit/client';
+import type { DocumentFiles, DocumentTabFrame, FeatureMenuEntry, FeatureMenuItem, FeatureState, Json, OpenDocument, PageContext, Reveal, Room } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
-import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
+import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { headerPlugins, openHeader } from './docHeader.js';
 import { SourceEditor } from './SourceEditor.js';
@@ -37,7 +37,7 @@ import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
 import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
-import type { FormatBarItem, FormatCommands } from '@kuraa-writer/format-kit/prosemirror';
+import type { FormatBarItem, FormatCommands } from '@kuraa-writer/prosemirror-kit';
 import { placeholderPlugin } from './placeholder.js';
 import { setFormatLanguages } from './languages.js';
 import { S } from './strings.js';

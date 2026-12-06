@@ -294,12 +294,21 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../../packages/page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../../packages/platform-kit
       '@kuraa-writer/render-pandoc':
         specifier: workspace:*
         version: link:../../packages/render-pandoc
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../../packages/run-kit
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../../packages/theme-kit
       '@noble/ed25519':
         specifier: ^3.2.0
         version: 3.2.0
@@ -328,6 +337,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -394,12 +409,27 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa-writer/language-kit':
+        specifier: workspace:*
+        version: link:../language-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@kuraa-writer/session':
         specifier: workspace:*
         version: link:../session
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
       '@lezer/common':
         specifier: ^1.5.5
         version: 1.5.5
@@ -470,9 +500,12 @@ importers:
 
   packages/code:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -491,6 +524,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
@@ -528,6 +567,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
@@ -552,6 +597,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -574,6 +625,15 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -617,12 +677,30 @@ importers:
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../host
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/language-kit':
+        specifier: workspace:*
+        version: link:../language-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
       '@types/semver':
         specifier: 7.8.0
         version: 7.8.0
@@ -671,6 +749,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -692,6 +773,12 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -710,6 +797,12 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -725,9 +818,15 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
@@ -746,6 +845,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@pdf-lib/fontkit':
         specifier: 1.1.1
         version: 1.1.1
@@ -771,6 +873,12 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
@@ -808,6 +916,12 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -830,6 +944,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc
@@ -840,9 +957,9 @@ importers:
         specifier: workspace:*
         version: link:../run-kit
     devDependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
 
   packages/feature-example:
     dependencies:
@@ -852,6 +969,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -873,16 +996,6 @@ importers:
         version: link:../component-fakes
 
   packages/feature-kit:
-    dependencies:
-      '@formatjs/icu-messageformat-parser':
-        specifier: 3.5.23
-        version: 3.5.23
-      '@kuraa-writer/format-kit':
-        specifier: workspace:*
-        version: link:../format-kit
-      intl-messageformat:
-        specifier: 12.1.5
-        version: 12.1.5
     devDependencies:
       '@kuraa-writer/kernel':
         specifier: workspace:*
@@ -890,12 +1003,6 @@ importers:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
-      prosemirror-state:
-        specifier: ^1.4.4
-        version: 1.4.4
-      prosemirror-view:
-        specifier: ^1.42.9
-        version: 1.42.9
 
   packages/feature-ui:
     dependencies:
@@ -948,9 +1055,6 @@ importers:
       '@kuraa-writer/devices':
         specifier: workspace:*
         version: link:../devices
-      '@kuraa-writer/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
@@ -963,6 +1067,9 @@ importers:
       '@kuraa-writer/history':
         specifier: workspace:*
         version: link:../history
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/import':
         specifier: workspace:*
         version: link:../import
@@ -993,6 +1100,9 @@ importers:
       '@kuraa-writer/outline':
         specifier: workspace:*
         version: link:../outline
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/popup-menus':
         specifier: workspace:*
         version: link:../popup-menus
@@ -1047,6 +1157,9 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1059,6 +1172,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1099,12 +1215,6 @@ importers:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
-      prosemirror-state:
-        specifier: ^1.4.4
-        version: 1.4.4
-      prosemirror-view:
-        specifier: ^1.42.9
-        version: 1.42.9
 
   packages/format-office:
     dependencies:
@@ -1142,6 +1252,9 @@ importers:
       '@kuraa-writer/library':
         specifier: workspace:*
         version: link:../library
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@lezer/common':
         specifier: ^1.5.5
         version: 1.5.5
@@ -1277,6 +1390,9 @@ importers:
       '@kuraa-writer/library':
         specifier: workspace:*
         version: link:../library
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1333,20 +1449,26 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
 
   packages/git-native: {}
 
   packages/haptics:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/page-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
 
   packages/history:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/page-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1374,12 +1496,27 @@ importers:
       '@kuraa-writer/git-native':
         specifier: workspace:*
         version: link:../git-native
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../language-en
+      '@kuraa-writer/language-kit':
+        specifier: workspace:*
+        version: link:../language-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@kuraa-writer/run-components':
         specifier: workspace:*
         version: link:../run-components
@@ -1392,6 +1529,9 @@ importers:
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
       '@scure/bip39':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1434,6 +1574,9 @@ importers:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
       protomux:
         specifier: ^3.13.1
         version: 3.13.1
@@ -1610,6 +1753,18 @@ importers:
         specifier: 1.22.1
         version: 1.22.1(bare-abort-controller@1.1.3)(bare-url@2.5.8)
 
+  packages/host-kit:
+    devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+
   packages/import:
     dependencies:
       '@kuraa-writer/annotations':
@@ -1624,6 +1779,15 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
       '@xmldom/xmldom':
         specifier: ^0.9.12
         version: 0.9.12
@@ -1645,9 +1809,15 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/import':
         specifier: workspace:*
         version: link:../import
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -1670,12 +1840,18 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/import':
         specifier: workspace:*
         version: link:../import
       '@kuraa-writer/links':
         specifier: workspace:*
         version: link:../links
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -1688,6 +1864,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1722,9 +1904,18 @@ importers:
 
   packages/language-en:
     devDependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/language-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../language-kit
+
+  packages/language-kit:
+    dependencies:
+      '@formatjs/icu-messageformat-parser':
+        specifier: 3.5.23
+        version: 3.5.23
+      intl-messageformat:
+        specifier: 12.1.5
+        version: 12.1.5
 
   packages/library:
     dependencies:
@@ -1737,6 +1928,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
@@ -1758,9 +1955,15 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1789,15 +1992,21 @@ importers:
 
   packages/menu-bar:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/page-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../page-kit
 
   packages/notifications:
     dependencies:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
 
   packages/onetext:
     dependencies:
@@ -1807,6 +2016,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1816,6 +2028,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1829,41 +2047,104 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
-  packages/popup-menus:
-    dependencies:
+  packages/page-kit:
+    devDependencies:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+
+  packages/platform-kit:
+    devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+
+  packages/popup-menus:
+    dependencies:
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
 
   packages/preview:
     dependencies:
       '@kuraa-writer/devices':
         specifier: workspace:*
         version: link:../devices
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/prosemirror-kit:
+    devDependencies:
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+
   packages/publish:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
   packages/quickopen:
     dependencies:
-      '@kuraa-writer/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       fuzzysort:
         specifier: ^4.0.2
         version: 4.0.2
@@ -1883,6 +2164,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1911,6 +2198,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1921,9 +2214,9 @@ importers:
 
   packages/references-file:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
@@ -1936,6 +2229,9 @@ importers:
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
@@ -1974,6 +2270,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
 
   packages/run-components:
     dependencies:
@@ -2011,6 +2310,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -2023,6 +2325,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
@@ -2123,9 +2431,15 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2142,12 +2456,12 @@ importers:
 
   packages/sidebar:
     dependencies:
-      '@kuraa-writer/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2163,9 +2477,15 @@ importers:
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/onetext':
         specifier: workspace:*
         version: link:../onetext
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -2185,15 +2505,24 @@ importers:
 
   packages/sync-git:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
 
   packages/templates:
     dependencies:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2231,15 +2560,21 @@ importers:
       '@kuraa-writer/editor':
         specifier: workspace:*
         version: link:../editor
-      '@kuraa-writer/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
+      '@kuraa-writer/language-kit':
+        specifier: workspace:*
+        version: link:../language-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@lezer/common':
         specifier: ^1.5.5
         version: 1.5.5
@@ -2304,9 +2639,15 @@ importers:
 
   packages/theme-editor:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/language-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../language-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
       '@pdf-lib/fontkit':
         specifier: 1.1.1
         version: 1.1.1
@@ -2317,21 +2658,23 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/theme-kit: {}
+
   packages/tool-tinytex:
     dependencies:
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
     devDependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
 
   packages/voice-cloud:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
       '@kuraa-writer/read-aloud':
         specifier: workspace:*
         version: link:../read-aloud
@@ -2342,9 +2685,9 @@ importers:
 
   packages/voice-kokoro:
     dependencies:
-      '@kuraa-writer/feature-kit':
+      '@kuraa-writer/host-kit':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../host-kit
       '@kuraa-writer/read-aloud':
         specifier: workspace:*
         version: link:../read-aloud
@@ -2367,9 +2710,18 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
+      '@kuraa-writer/language-kit':
+        specifier: workspace:*
+        version: link:../language-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -2396,6 +2748,12 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../../packages/feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../../packages/host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../../packages/page-kit
       '@vitejs/plugin-vue':
         specifier: ^6.0.11
         version: 6.0.11(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))

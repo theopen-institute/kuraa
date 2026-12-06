@@ -13,7 +13,7 @@
 // What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
 // step and the notebook's text then, each character with its id) is beside the person's keys (`kept('links', { yours:
 // true })`, `features/devices/links/`), never in the workspace.
-import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
+import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/host-kit';
 import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { Capture, DeviceCaptures, DeviceConnections, DrawnDocument, PageTextEdit } from './contract.js';
 import { readBody, textEdit, type Base, type Style } from './notebookText.js';

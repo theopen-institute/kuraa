@@ -17,6 +17,6 @@
     }
   },
   "devDependencies": {
-    "@kuraa-writer/feature-kit": "workspace:*"
+    "@kuraa-writer/language-kit": "workspace:*"
   }
 }

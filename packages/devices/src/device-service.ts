@@ -2,7 +2,7 @@
 // offers (`devices.devices`, ./contract), made from its own context and asking its own routes (its workspace part's,
 // index.ts; its part for the person's, person-part.ts). A device that synced is told by its person part to every page
 // (`{ type: 'changed' }`, PageContext.onMessage): what shows its marks asks again.
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import type { DeviceDocument, DevicePageEdit, DevicePages, DeviceService, DeviceView } from './contract.js';
 import { CAPTURES, DOCUMENT, EDIT, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, PAIRED, SEND, TAKE } from './routes.js';
 

@@ -3,7 +3,7 @@
 // match in it. Free of Vue; the editor calls them on its ProseMirror view. How a match is found in a text is the page's
 // one copy, feature-kit's (`matchInText`, `occurrences`, 0423 step 5), which the core reads too.
 import type { DocumentType } from '@kuraa-writer/format-kit';
-import { matchInText, occurrences, type MatchTarget } from '@kuraa-writer/feature-kit/client';
+import { matchInText, occurrences, type MatchTarget } from '@kuraa-writer/page-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection, type Transaction, type EditorState } from 'prosemirror-state';
 

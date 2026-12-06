@@ -3,7 +3,7 @@
 // opening Settings there (Components › You › Reference libraries: References' panel, 0427, which leads on to each
 // source's key).
 import { computed } from 'vue';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; text: string }>();

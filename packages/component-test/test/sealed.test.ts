@@ -17,8 +17,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { checkComponent, checkSources, importsOf } from '../src/index.js';
+import { KITS } from '../src/kits.js';
 
 const PACKAGES = join(import.meta.dirname, '../..');
 const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
@@ -47,15 +48,16 @@ const packageOf = (spec: string) => (spec.startsWith('@') ? spec.split('/').slic
 
 /**
  * Its peers as a component from elsewhere names them: each package it depends on, or names as a peer already (a host
- * half alone names feature-kit so, as run-kit does), that the host or the page shares, at the range the table says,
- * else at its own version's major (a kit's).
+ * half alone names feature-kit so, as run-kit does), that the host or the page shares, at the range the table says;
+ * a kit `>=` its major (0434 §3: its points say where it runs, not the kit's number); else at its own version's major
+ * (a component's contract).
  */
 function peers(pkg: Package): { [name: string]: string } {
   const out: { [name: string]: string } = {};
   for (const name of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
     if (!modules.some((m) => packageOf(m.name) === name)) continue;
     const own = name.startsWith('@kuraa-writer/') ? read(name.slice('@kuraa-writer/'.length)).version : null;
-    out[name] = modules.find((m) => packageOf(m.name) === name && m.range)?.range ?? `^${own}`;
+    out[name] = modules.find((m) => packageOf(m.name) === name && m.range)?.range ?? (KITS.includes(name) ? `>=${own!.split('.')[0]}.0.0` : `^${own}`);
   }
   return out;
 }

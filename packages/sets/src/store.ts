@@ -3,7 +3,7 @@
 // offered. Asked as it comes into use, and again whenever its host half says
 // something changed.
 import { shallowRef } from 'vue';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import { SETS } from './routes.js';
 
 export const sets = shallowRef<ReadonlySet<string>>(new Set());

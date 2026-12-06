@@ -1,0 +1,29 @@
+{
+  "name": "@kuraa-writer/language-kit",
+  "version": "1.0.0",
+  "description": "The kit a Kuraa language pack is written against: a pack's file of messages (kuraa.language) and their checks. Depends on no other kit.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs language-kit"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "3.5.23",
+    "intl-messageformat": "12.1.5"
+  }
+}

@@ -9,6 +9,12 @@
   },
   "include": [
     "packages/feature-kit/src",
+    "packages/host-kit/src",
+    "packages/page-kit/src",
+    "packages/theme-kit/src",
+    "packages/language-kit/src",
+    "packages/platform-kit/src",
+    "packages/prosemirror-kit/src",
     "packages/run-kit/src",
     "packages/format-kit/src",
     "packages/editor/src/contract.ts",

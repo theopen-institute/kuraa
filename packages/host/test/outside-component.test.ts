@@ -12,13 +12,13 @@ import { build } from 'esbuild';
 
 const ROOT = join(import.meta.dirname, '../../..');
 // The contracts, and the type of lines the example feature makes its files' type with (0245): published as they are.
-const CONTRACTS = ['editor', 'format-kit', 'feature-kit', 'run-kit', 'text-type'];
+const CONTRACTS = ['editor', 'format-kit', 'prosemirror-kit', 'feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'run-kit', 'text-type'];
 const PROSEMIRROR = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view'];
 
 let work: string;
 
 /** A package's folder as the repository has it installed (its real path, so its own dependencies resolve beside it). */
-function installed(name: string, from = 'feature-kit'): string {
+function installed(name: string, from = 'page-kit'): string {
   let dir = dirname(realpathSync(createRequire(join(ROOT, 'packages', from, 'package.json')).resolve(name)));
   while (!existsSync(join(dir, 'package.json')) || (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string }).name !== name) dir = dirname(dir);
   return dir;
@@ -47,7 +47,7 @@ beforeAll(() => {
     if (name.startsWith('@kuraa-writer/') || existsSync(join(modules, name))) continue;
     symlinkSync(installed(name, 'feature-example'), join(modules, name), 'dir');
   }
-  // And the contracts' own dependencies, as npm would install them with the contracts (feature-kit's intl-messageformat,
+  // And the contracts' own dependencies, as npm would install them with the contracts (language-kit's intl-messageformat,
   // for its languages: 0269).
   for (const kit of readdirSync(join(modules, '@kuraa-writer'))) {
     const pkg = JSON.parse(readFileSync(join(modules, '@kuraa-writer', kit, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };

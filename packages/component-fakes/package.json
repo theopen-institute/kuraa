@@ -8,7 +8,10 @@
     ".": "./src/index.ts"
   },
   "peerDependencies": {
-    "@kuraa-writer/feature-kit": "^5.0.0",
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/host-kit": ">=1.0.0",
+    "@kuraa-writer/page-kit": ">=1.0.0",
+    "@kuraa-writer/platform-kit": ">=1.0.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9"
@@ -16,6 +19,9 @@
   "devDependencies": {
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/platform-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9"

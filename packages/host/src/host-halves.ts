@@ -1,6 +1,6 @@
 // How a component's host half is loaded (0196's step 6; 0364): one function, with the runtime's own way behind it.
 //
-// Under Node, Node's: the module imported by its address, the shared modules (feature-kit's shared-modules.json) given to it by the
+// Under Node, Node's: the module imported by its address, the shared modules (the host's shared-modules.json) given to it by the
 // resolve hook (host-shared.ts), at an address of its own when loaded fresh (an author's quick loop, 0196 step 11).
 // A runtime without that hook sets its own (Bare's: host-bare's host-halves.ts, a module loader given the host's
 // copies by name). Either way a host half is given, by name, the host's copies of the shared modules; under Bare it is

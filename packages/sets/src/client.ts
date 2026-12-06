@@ -13,7 +13,7 @@
 // type's meaning (reading.ts: `semantics`, `header.body`). packages/component-test/test/sealed.test.ts builds and
 // checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_TABS, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_TABS, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import { SECTIONS } from '@kuraa-writer/inspector/contract';
 import SetSection from './SetSection.vue';

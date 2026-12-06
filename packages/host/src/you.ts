@@ -2,7 +2,7 @@
 // identity and kept in step among your computers as any workspace is. This module is its file: one JSON object,
 // `settings.json`, each setting with the time it was set, so that two computers that changed the same setting
 // apart are merged to the later change, the same on every device (0025), from the files alone.
-import { FEATURE_ID } from '@kuraa-writer/feature-kit/host';
+import { FEATURE_ID } from '@kuraa-writer/host-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
 

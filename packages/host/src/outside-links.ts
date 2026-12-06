@@ -22,7 +22,7 @@ import type { Host } from './host.js';
 import { personFolderOf } from './kept-files.js';
 import type { ShownOutsideLink } from './features.js';
 
-export type { OutsideLinkView } from '@kuraa-writer/feature-kit/host';
+export type { OutsideLinkView } from '@kuraa-writer/host-kit';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, UNLINKED, whose, type Linker } from '@kuraa-writer/kernel';
 export { linkedBy } from './linked-documents.js';
 

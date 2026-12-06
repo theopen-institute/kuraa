@@ -30,7 +30,9 @@
   },
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/import": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "fflate": "^0.8.3",
     "linkedom": "^0.18.15",
     "papaparse": "^5.7.1",

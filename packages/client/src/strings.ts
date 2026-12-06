@@ -14,7 +14,7 @@
 // You, where a pack gives its words, else in this English; a message that takes values is ICU MessageFormat
 // (`message('{count, plural, one {# file} other {# files}}', 'count')`). The rest is English alone until it is
 // converted, a section at a time.
-import { message, messages } from '@kuraa-writer/feature-kit/language';
+import { message, messages } from '@kuraa-writer/language-kit';
 import { keyLabel } from './keys.js';
 
 const rules = new Intl.PluralRules('en');

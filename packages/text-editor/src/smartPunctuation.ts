@@ -3,7 +3,7 @@
 // turned on and off in the editor's own panel of them (Settings › Components, yours, under Editor: `settingsPanel`).
 // Given to the formats' editors (EditorContext.typing), which make it (format-pandoc's, since 0298), asked at each
 // character typed, so a change reaches the documents open at once.
-import type { PageYou } from '@kuraa-writer/feature-kit/client';
+import type { PageYou } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 
 /** Its key in the editor's settings for you: false where it is turned off; absent, on. */

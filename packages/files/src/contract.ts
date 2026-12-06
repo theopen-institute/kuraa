@@ -5,7 +5,7 @@
 // core's, in @kuraa-writer/feature-kit/workspace (0426, H2). A component imports
 // another only through its /contract.
 import { extensionPoint } from '@kuraa-writer/feature-kit';
-import { FILE_DRAG } from '@kuraa-writer/feature-kit/client';
+import { FILE_DRAG } from '@kuraa-writer/page-kit';
 
 /**
  * What a drag of the tree carries (the page's drags, `ctx.drag`, 0426 H4: kept in the page, never in the drag's data):

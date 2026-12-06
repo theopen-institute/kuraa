@@ -9,7 +9,7 @@
 // a folder's, and never opened here. A document with an icon of its own (0413)
 // is drawn by it, and a folder with text by its text's.
 import { computed, inject, type Directive } from 'vue';
-import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa-writer/feature-kit/client';
+import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa-writer/page-kit';
 import { shownName } from '@kuraa-writer/feature-kit/workspace';
 import { TREE, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';

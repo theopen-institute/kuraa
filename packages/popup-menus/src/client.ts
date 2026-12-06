@@ -2,7 +2,7 @@
 // own (`shell.providers`' `popupMenus`), the item chosen told back. Started only where the device offers it (its
 // manifest requires it). Sealed (0426): it imports only the page's kit and draws nothing of its own;
 // packages/component-test/test/sealed.test.ts checks it as a component from elsewhere.
-import { contribute, definePage, SHELL_PROVIDERS } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_PROVIDERS } from '@kuraa-writer/page-kit';
 
 export const popupMenusClient = definePage('popup-menus', (ctx) => ({
   contributes: [contribute(SHELL_PROVIDERS, {

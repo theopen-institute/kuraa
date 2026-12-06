@@ -11,7 +11,7 @@
 // saved), never ProseMirror's view itself: it hands its sections the view (`InspectorHere.view`, inspector.sections
 // 1.0) for those that count in it.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
 import InspectorPanel from './InspectorPanel.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HapticsService } from '@kuraa-writer/feature-kit/platform';
+import type { HapticsService } from '@kuraa-writer/platform-kit';
 import { feel } from '../src/feel.js';
 
 describe('how each moment feels (0369, step 4)', () => {

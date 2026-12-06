@@ -5,7 +5,7 @@
 // from anyone (it goes on by itself), so only what is wrong is said, and only what is wrong for longer than a moment: a
 // server a moment behind is work on its way, other devices that are all off are not, unless a server, which is always
 // on, is among them.
-import type { SyncStanding, SyncState } from '@kuraa-writer/feature-kit';
+import type { SyncStanding, SyncState } from '@kuraa-writer/page-kit';
 import type { PeersInfo, SyncTargetInfo } from './api.js';
 import { time } from './labels.js';
 import { label, LONG_BEHIND_MS, NO_CONTACT_MS, type Device, type Info } from './peopleView.js';

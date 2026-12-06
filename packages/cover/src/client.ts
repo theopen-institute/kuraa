@@ -9,7 +9,7 @@
 // reads its document through the band's point (`editor.overTitle`: its path, header, files and who may change it),
 // never ProseMirror's view.
 import { createApp, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/page-kit';
 import { EDITOR_OVER_TITLE, type OverTitleDocument } from '@kuraa-writer/editor/contract';
 import CoverBand from './CoverBand.vue';
 import CoverPicker from './CoverPicker.vue';

@@ -2,7 +2,7 @@
 // `devices.pdf-links`, made from its own context and asking its own routes (its part for the person, pdf-link-part.ts).
 // What is done through it is said to whoever listens, so every view of links looks again: the Devices view's, a
 // device's document's page, the Library's item page.
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import type { PdfLinkService, PdfLinkTarget } from './contract.js';
 import { PDF_LINK_COPY, PDF_LINK_KEEP, PDF_LINK_LINK, PDF_LINK_MATCH, PDF_LINK_SEND, PDF_LINK_UNLINK, PDF_LINKS } from './routes.js';
 

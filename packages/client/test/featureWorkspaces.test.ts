@@ -2,7 +2,7 @@
 // asked of one is never given once another is open, and what an activation
 // subscribed to is undone with it.
 import { describe, expect, it } from 'vitest';
-import { type CoreHost, type PageContext, type ToolService } from '@kuraa-writer/feature-kit/client';
+import { type CoreHost, type PageContext, type ToolService } from '@kuraa-writer/page-kit';
 import { forThisWorkspace, servicesFor, trackedContext, WorkspaceChanged } from '../src/features.js';
 
 describe('a feature’s context across workspaces', () => {

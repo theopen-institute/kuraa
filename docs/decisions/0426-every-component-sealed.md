@@ -452,6 +452,67 @@ What did not fit as written:
 - **A class inside `:is()` or `:where()` does not count** as naming the component's own, as one inside `:not()` or
   `:has()` cannot: `:is(.a-x, .other)` would reach others. Two selectors say it instead.
 
+## Step 2 (near), as built
+
+Each component a branch of its own (`worktree-seal-<component>`), made from `main` and merged alone, with one branch
+before them for the test (`worktree-seal-host-halves`) and this note after. What each needed:
+
+- **popup-menus, haptics, menu-bar, notifications**: the mark alone. They import only the page's kit and their own
+  files, and draw nothing of their own but notifications' settings, whose classes are its own (`notifications-…`) or
+  common (`pref-check`, `pref-hint`, H1). None brings styles.
+- **tool-tinytex, env-podman**: the mark, and a `label` in the manifest (`TinyTeX`, `Podman`), which `checkComponent`
+  asks of every component. A `description` it refuses where a component brings no feature, so they have none. Their
+  host halves import only run-kit (and `run-kit/node`), which the host shares, and Node's own modules.
+- **publish**: its dialog's scoped `<style>` became `styles.css`; the root `publish` became `publish-dialog` (a class
+  that is the id alone is not prefixed), and the client's `naming-hint` and `naming-error`, which it borrowed (H1 left
+  them out), became its own `publish-hint` and `publish-error`, with the client's rules (the client keeps its own for
+  its dialogs). `primary`, `danger`, `modal-actions` and `warn` are common.
+- **history**: its `<style>` became `styles.css`; the list `history` became `history-list`, and `selected`
+  `history-selected`.
+- **quickopen**: its `<style>` became `styles.css`. Its classes were `quick-open-…` though its id is `quickopen`, so all
+  are renamed (`quickopen-dialog`, `-list`, `-shown`, `-where`, `-keys`, `-empty`, `-commands`, and `chosen`
+  `quickopen-chosen`). Its test ids (`quick-open…`) and its list's element id stay: specs and `aria-controls` read them.
+- **sync-git**: its point, syncs, is the core's `kuraa.backups` since 0422, so it was near. It drew the client's Settings
+  classes (`components-group`, `components-note`, `menu-devices`, `device-dot` with `online`, `device-who`,
+  `device-state`, `person-row`) and had no styles of its own. They became its own (`sync-git-group`, `-note`, `-list`,
+  `-dot`, `-online`, `-who`, `-state`, `-add`), in a new `styles.css` with the rules as Settings applied them where its
+  panel is drawn (`.settings-content .components-group`'s padding and `.settings-components .components-note`'s grid
+  folded in). `muted` and `error-line` are common.
+- **feature-example**: it got the manifest it lacked, as the host's tests had written one for it (id `marks`, bringing
+  the features `marks` and `mark-lengths` and the format `marks`, `runtimes` node and bare, the points it requires,
+  `uses` `kuraa.commit-line`, `provides` `marks.notes`, `may` `workspace.delete` and `notify`), with a label and a
+  description, and a host module of its own, `src/host.ts`, giving both features, as the template's is
+  (outside-component.test wrote that file itself; it now copies it with the rest). Its page part became `client.ts`'s
+  default export. Its classes became `marks-…` (`marks-mark`, `marks-mark-mine`, `marks-list`, for `example-…`),
+  renamed in features.spec and feature-hooks.spec, which locate the decoration by it. `RoomMark` moved from `index.ts`
+  to `marks.ts`, which both halves share: the page half imported the type from the host's module, and the lint counts
+  a type's import as reaching the file, so it held `index.ts` to the page's modules.
+- **theme-editor**: its scoped `<style>` became `styles.css`; `te-…` became `theme-editor-…`, the root
+  `theme-editor-panel`, and `over`, `given`, `bad` and `check` prefixed. The scheme's pressed button, which the client's
+  `button.active` drew, is `theme-editor-active`, with that rule written `button.theme-editor-active` so that the page's
+  hover still wins over it as before. Without `scoped` its selectors lost an attribute's specificity; where they meet
+  the page's rules (`.menu-facts`' margin, `.pref-group`'s gap) they still win, later on the page at equal specificity.
+
+What did not fit:
+
+- **sealed.test could not load a host half** (`worktree-seal-host-halves`, merged first). It builds a component into a
+  folder of the temporary directory, with no node_modules, and the host gives a host half what it shares through Node's
+  resolve hook (`host-shared.ts`), which vitest's module runner does not take: every host half failed with "Cannot find
+  package '@kuraa-writer/feature-kit/host'" (or `run-kit`). Step 0 sealed only the sidebar, which has none. The
+  component's own `node_modules` is now linked beside its build when it has a host half: the workspace's copies, the
+  ones the host runs with. The other branches' sealed tests pass with it, and fail without it.
+- **blocks-mermaid is not sealed**: the check refuses what Mermaid bundles, not anything of the renderer's. Built as
+  one module, its page half carries Mermaid and its dependencies, and (a) `importProblems` and sealed.test read imports
+  with TypeScript's `preProcessFile` in its JavaScript mode, which takes guarded CommonJS and AMD calls in bundled code
+  (`require("util")` in lodash's Node check, `require("web-worker")` and `./elk-worker.min.js` in elkjs's fallback,
+  `define(["layout-base"])` in cytoscape's UMD wrappers) for imports the page does not share; (b) the prefix check reads
+  every `class:` property in the bundle as a Vue template's, so Mermaid's own objects (`{ class: "actor" }`, `task`,
+  `rect`, …) are refused as unprefixed classes, though the record means to leave a bundled library's names to review.
+  Its manifest also lacks a `label`. Sealing it waits for the check to read only real imports (ES `import`,
+  `import()`, and `require` only in a host half) and only Vue's compiled names (the calls Vue's compiler makes, or
+  none from bundled dependencies).
+- **voice-cloud and voice-kokoro** wait for read aloud's point (H8, 0427), as the brief had it.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

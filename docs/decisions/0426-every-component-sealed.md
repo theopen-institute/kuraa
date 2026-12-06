@@ -1242,6 +1242,57 @@ format-rmarkdown's and format-pandoc's suites, component-test's and component-fa
 added and written, and its Source view's look) and source (web, 8 passed), header (WebKit, 6 passed). run.spec, which
 `e2e-for` also names, runs R in Podman, which this computer has not.
 
+## The end, as built
+
+§4's step 7, on its own branch (`worktree-426-end`), after format-rmarkdown's seal (the last mark) and the kits' split
+(0434), both merged into it:
+
+- **No `unsealed` mark is left**, and nothing reads one. The lint's components are every package with a component's
+  manifest that has code (`COMPONENTS`, from the packages), each held by its sealed blocks; sealed.test checks every one
+  (its first test now asks for the sidebar, the editor and both Pandoc formats among them); `component-classes.test.ts`
+  lost its two exception lists and the test that kept them to unsealed components: the client styles and draws no
+  component's class, with nothing excepted.
+- **From the lint**: `contractOnly` (a component reaching another's package but its contract), which `sealedTo` says
+  for every component, as the table shares only contracts; `CLIENT_EXTRA` (files run in the browser beside a client
+  half), which the halves' reach says; the `FEATURES` list's ten names and the throw that kept it complete, and with them
+  the three per-feature blocks (a feature's files, its client files, its contract), which the sealed blocks replaced for
+  every component. `FEATURES` is now read from the manifests (a component bringing features), for the core's rule that
+  it imports no feature. What depends on a component kit and is neither a component nor the core (references-file, the
+  host test's provider, Q11) is found the same way, held to a feature's rules and kept from the core, without its name.
+- **The manifest schema had no field for the mark**: the mark was a `package.json` field beside `kuraa`, read only by
+  the lint and the two tests, so nothing in the host or its schema changed. Nothing else of the core kept anything for
+  unsealed components.
+- **The wiki's *Making components*** says that Kuraa's own components pass the same check as anyone's, every one, with
+  nothing to list for a new one.
+- **touch.spec's "a finger's targets"** (failing on `main` since 0417 step 5a, a0de1794, not since the seals): the
+  test, not the page. Settings › This device draws the device's features with Components' `.component-check`, earlier
+  in the window and hidden while another section shows, so `.first()` found a hidden box while Components' were seen
+  and 44px. It takes the box seen now, and checks This device's targets in their own section
+  (`worktree-fix-touch-targets`).
+
+`unsealed` is now in the records alone, but for apps/web's identity code, whose `Unsealed` is a person's keys opened
+from their sealed box, another sense of the word, left as it is.
+
+**What is left**: nothing of the seal. **What the batches deferred**, from their notes, for later work:
+
+- **Class names a component's DOM code sets** (`classList`, `className`, a bundled library's own) are not read by the
+  prefix check, only Vue's compiled names; they are left to review (step 0).
+- **A page half that touches the DOM as it starts**, or uses top-level await, fails the styles check rather than being
+  skipped (step 0): the fakes' own bar.
+- **`ctx.drag`'s `over` is told only as the hitbox's place changes**: the file tree works out a document's halves again on
+  `onDrag`'s `move`; a target told of every move would save that, if a second component needs it. And the computer's
+  files are told only to targets, so the folder shown follows the innermost target, not the pointer between rows (drags).
+- **The app's render worker still imports render-pandoc's jobs** (`pandocJob`, `typstJob`); a renderer whose page
+  programs need other code in the worker would need the worker's code served too: left until a second renderer wants the
+  page (H7).
+- **Reading `OpenDocument` asks for `shell.tabs`** (now page-kit's), so composition and words name a point they contribute
+  nothing to (first batch).
+- **A format's page half is not asked for by its manifest in the page**: `FormatPageContext.service`, like
+  `EditorContext.service`, gives any service a format offers by name, and the manifest's `uses` is checked by
+  `checkSources` (a known name) and by the host's manifest checks, not as the page answers (format-rmarkdown's seal).
+- **Two libraries are bundled by one component each** (`prosemirror-search` by find, `prosemirror-tables` by
+  format-pandoc): a second user of either makes it a shared module (Risks).
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

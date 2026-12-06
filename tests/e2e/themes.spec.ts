@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
-import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { BUNDLED_FONTS } from '../../packages/feature-kit/src/theme.js';
 import { openSettings } from './settings.js';
@@ -29,7 +29,7 @@ async function withTheme(): Promise<RunningHub> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS, run: { components: [...standardRunComponents, SEPIA, FRAKTUR, COMPACT] } },
+    hosts: { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests], timings: TIMINGS, run: { components: [...standardDevices, SEPIA, FRAKTUR, COMPACT] } },
   });
   await hub.hub.create('Notes');
   return hub;

@@ -1,5 +1,8 @@
-// The run contract's base (0326): its version and the kinds' (RUN_KINDS), ids, what a component asks the person
-// for (credentials declared), the component itself (defineRunComponent) and the helpers every kind may use.
+// The kit for running programs (0427 §6): its points, ids, the extension points the core reads its providers' features
+// by, and the helpers every provider may use. Engines, environments, tools and renderers are features (`defineHost`)
+// contributing to these points, with the core their broker; devices are the one kind still brought by a run component,
+// until 0427's Devices merge (below).
+import { extensionPoint, type ExtensionPoint } from '@kuraa-writer/feature-kit';
 import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 import type { Device } from './devices.js';
@@ -11,14 +14,17 @@ export type PointVersion = `${number}.${number}`;
 
 /**
  * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
- * RUN_KINDS is read from here; what each minor added is said where it was added (`@since run.<kind> 1.n`). The run
- * contract's own version (RUN_API_VERSION) is no point: it goes in a later step of 0403. The services' kinds
- * (devices) keep these ids until they move to their consumers' points; syncs moved to the core's `kuraa.backups`
- * (0422), reference sources to the References feature's `references.sources` (0427 §3), and voices to read aloud's
- * `read-aloud.voices` (0427 §4).
+ * What each minor adds is marked where it is added (`@since run.engines 1.1`, …). The four code points (0427 §6) share
+ * their processes, policies and packages: a change to what they share raises all four, a change to one alone only it.
+ * `kuraa.run.devices` is the devices' bridge, until they move to Devices' `devices.kinds` (0427 §4); syncs moved to the
+ * core's `kuraa.backups` (0422), reference sources to `references.sources`, voices to `read-aloud.voices` (0427), and
+ * format services to their formats (0428).
  */
 export const POINTS = Object.freeze({
-  'kuraa.run.code': '1.1',
+  'kuraa.run.engines': '1.0',
+  'kuraa.run.environments': '1.0',
+  'kuraa.run.tools': '1.0',
+  'kuraa.run.renderers': '1.0',
   'kuraa.run.devices': '1.1',
 } as const satisfies { readonly [id: string]: PointVersion });
 
@@ -29,104 +35,59 @@ export function versionParts(version: PointVersion): { major: number; minor: num
   return { major: Number(at[1]), minor: Number(at[2]) };
 }
 
-/**
- * The run contract's major version: of its base (0326: the component's shape, ids, credentials declared,
- * acknowledgments, the helpers), bumped whenever the base changes incompatibly; a component written for another is
- * refused. Each kind of component has a version of its own besides (RUN_KINDS), so that a change to one refuses only
- * the components that bring it. 4 since 0326: the kinds' versions, the Node-only helpers in `@kuraa-writer/run-kit/node`, the
- * Pandoc Lua filters engine-r's. 3 since 0298: what a component asks the person for is declared one way by every kind
- * (`CredentialDeclaration`). 2 since 0242: a device draws a document's comments. Members marked `@since 1.n` to `3.n`
- * were added before 4 and are all there, in the base and in every kind's 1.0.
- */
-export const RUN_API_VERSION = 4;
-/**
- * The base's minor version (0196; RUN_API_VERSION is its major): bumped by what is added to the base, each addition
- * marked `@since 4.n`. A component written for 4.n (its manifest's `requires`, 0403) is refused by a host whose minor
- * is older.
- */
-export const RUN_API_MINOR = 0;
+// ---------------------------------------------------------------------------
+// The code points (0427 §6). A feature contributes to them from its host half, `defineHost({ id, contributes:
+// [contribute(ENGINES, rEngine)] })`, its manifest saying `"scope": "device"` and requiring the point. The core is their
+// broker: it reads each from the features loaded and on for the device, and calls them with the contexts it makes.
+
+/** Languages: how to run a chunk's code, and report what it produced. */
+export const ENGINES: ExtensionPoint<Engine> = extensionPoint<Engine>('kuraa.run.engines', versionParts(POINTS['kuraa.run.engines']).major);
+/** Places processes run, and what they may touch there. */
+export const ENVIRONMENTS: ExtensionPoint<Environment> = extensionPoint<Environment>('kuraa.run.environments', versionParts(POINTS['kuraa.run.environments']).major);
+/** Toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
+export const TOOLS: ExtensionPoint<Tool> = extensionPoint<Tool>('kuraa.run.tools', versionParts(POINTS['kuraa.run.tools']).major);
+/** Renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
+export const RENDERERS: ExtensionPoint<Renderer> = extensionPoint<Renderer>('kuraa.run.renderers', versionParts(POINTS['kuraa.run.renderers']).major);
+
+/** The code points, each with what one contribution to it is called. */
+export const CODE_POINTS = [
+  { point: ENGINES, what: 'engine' },
+  { point: ENVIRONMENTS, what: 'environment' },
+  { point: TOOLS, what: 'tool' },
+  { point: RENDERERS, what: 'renderer' },
+] as const;
 
 /**
- * The kinds of run component, each with its own `major.minor` (0326): what a component brings is checked against
- * these, and only that. The major is bumped by a change that breaks components of the kind, the minor by what is added
- * (marked `@since run.<kind> 1.n`). `code`: engines, environments, tools and renderers, which meet through processes,
- * policies and packages, and runs (`RunRecord`, the `runs` service).
- */
-export const RUN_KINDS = {
-  code: versionParts(POINTS['kuraa.run.code']),
-  devices: versionParts(POINTS['kuraa.run.devices']),
-} as const;
-
-/** A kind of run component (RUN_KINDS). */
-export type RunKind = keyof typeof RUN_KINDS;
-
-/** Which kind each of a component's lists is (RunComponent's `engines` … `devices`). */
-export const RUN_KIND_OF = {
-  engines: 'code',
-  environments: 'code',
-  tools: 'code',
-  renderers: 'code',
-  devices: 'devices',
-} as const satisfies Record<string, RunKind>;
-
-/**
- * The id of a tool, a renderer or a device: it names folders, files and
- * the API's paths.
- * One of Kuraa's own is lower-case letters, digits and dashes ('zotero'); one from elsewhere is its publisher's, a
- * dot, and its own (0196: 'acme.mendeley'), so that components nobody coordinated do not take each other's ids.
+ * The id of an engine, an environment, a tool, a renderer or a device: it names folders, files and the API's paths.
+ * One of Kuraa's own is lower-case letters, digits and dashes ('podman'); one from elsewhere is its publisher's, a dot,
+ * and its own (0196: 'acme.docker'), so that components nobody coordinated do not take each other's ids.
  */
 export const RUN_ID = /^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/;
 
 // ---------------------------------------------------------------------------
-// Credentials (decision 0298, step 3)
-//
-// What a component asks the person for to reach something of theirs outside Kuraa: a reference library's key, a
-// device's pairing, a voice service's key, an online copy's token for its site. Declared by the component, one way for
-// every kind, and for a feature's host part (whose kit has the declaration): the core keeps it on this computer beside
-// the person's key, never in a workspace; shares it among their computers where they say so (0206), sealed; and shows
-// one row for it in Settings, the same for every kind. The component checks what was entered, and is given what was
-// kept wherever it reaches the person's things.
+// The devices' bridge (0427 §7), until 0427's Devices merge, which waits for 0423 step 4. device-remarkable is the one
+// run component left: it brings devices, its manifest requiring `kuraa.run.devices`. The Devices merge takes away
+// `RunComponent`, `defineRunComponent`, `./devices` (to `devices.kinds`), the point, and the host's loader of them.
 
 /**
- * The declaration is feature-kit's (0417's credentials step), one shape for a run component's kinds and a feature's
- * host part: `CredentialDeclaration`, `CredentialAccount`, `CredentialContext`. Re-exported here, so that a run
- * component needs only this kit. @since 3.0
- */
-export type { CredentialAccount, CredentialContext, CredentialDeclaration } from '@kuraa-writer/feature-kit';
-
-// ---------------------------------------------------------------------------
-// Components
-
-/**
- * A run component: what it brings, by kind. The version of each kind it was written for is its manifest's
- * (`requires` `kuraa.run.devices`, …, 0403): nothing in it says one.
+ * A run component, as device-remarkable is until 0427's Devices merge: its devices, and the projects it rests on. Its
+ * manifest says the version (`requires` `kuraa.run.devices`). Going in the Devices merge.
  */
 export interface RunComponent {
   name: string;
-  /** Languages. */
-  engines?: Engine[];
-  /** Places to run processes. */
-  environments?: Environment[];
-  /** Toolchains processes may use, downloaded on request (decision 0045). */
-  tools?: Tool[];
-  /** Renderers of documents that need no environment (decision 0107). */
-  renderers?: Renderer[];
   /** Devices people send documents to, by their own pairing (decision 0181). */
   devices?: Device[];
-  /**
-   * The open-source projects it rests on, for Settings › Acknowledgments (0267): a library it brings, or a program it
-   * runs where it is installed (`group: 'programs'`). Shown while it is loaded. @since 3.0
-   */
+  /** The open-source projects it rests on, for Settings › Acknowledgments (0267), shown while it is loaded. */
   acknowledges?: Acknowledgment[];
 }
 
-/** A run component, its type checked: it stamps nothing (0403), the manifest says its versions. */
+/** A run component, its type checked (device-remarkable's, until 0427's Devices merge). */
 export function defineRunComponent(component: RunComponent): RunComponent {
   return component;
 }
 
 // ---------------------------------------------------------------------------
-// Helpers for components
+// Helpers for providers
 
 /** A size as policies give them ('2g', '512m', '100k', or bytes), in bytes; null if it is not one. */
 export function parseSize(size: string): number | null {

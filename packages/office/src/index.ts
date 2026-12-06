@@ -1,7 +1,7 @@
 // Office documents in the workspace (decision 0219): a shown type (0198) whose view edits, the file kept as it is,
 // in its own format, by LibreOffice. The core says which files it claims and how they look in the file list; the
-// host and the client both load this. What runs LibreOffice in the host is ./service (a run component's format
-// service), what draws a document in the page ./view: neither is loaded where it is not used.
+// host and the client both load this. What runs LibreOffice in the host is ./service (the format's service, 0428
+// §6), what draws a document in the page ./view: neither is loaded where it is not used.
 import type { FileIcon, ShownType } from '@kuraa-writer/kernel';
 
 /** The formats it opens, by extension, and the format LibreOffice saves each back in (as its saveAs names them). */

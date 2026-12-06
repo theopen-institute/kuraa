@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
-import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
 import { openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
@@ -24,7 +24,7 @@ async function yourWorkspaces(): Promise<{ hub: RunningHub; app: string }> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS, run: { components: standardRunComponents } },
+    hosts: { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests], timings: TIMINGS, run: { components: standardDevices } },
   });
   const w = await hub.hub.create('Notes');
   writeFileSync(join(w.path, 'analysis.Rmd'), '# Chunks\n\n```{r}\n1 + 1\n```\n');
@@ -69,8 +69,8 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('tier:you').click();
     await expect(page.getByTestId('components-features').getByTestId('column:you')).toBeVisible();
     await page.getByTestId('tier:host').click();
-    await expect(page.getByTestId('components-run').getByTestId('column:host')).toHaveText(/This computer/);
-    await expect(switches.getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
+    // Whether code runs, and where: with the features (0427 §6), what gives a language among them.
+    await expect(switches.getByTestId('components-features').getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
     await expect(switches.getByTestId('pref-environments')).not.toBeEmpty();
     await page.getByTestId('settings-tab-host').click();
 

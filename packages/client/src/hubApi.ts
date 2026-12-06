@@ -132,7 +132,7 @@ export interface ComponentInfo {
   funding: string | null;
   from: 'flag' | 'folder';
   path: string;
-  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'run' | 'block' | 'client')[];
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'device' | 'block' | 'client')[];
   /** Its manifest's points (0403), each `major.minor`. */
   requires: { [point: string]: string };
   uses: { [point: string]: string };

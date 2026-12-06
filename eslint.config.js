@@ -21,13 +21,18 @@ const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
 const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
 // The features (decisions 0082, 0091): the standard list's (what @kuraa-writer/features depends on) and the
 // example, and the features passed only where the host runs under Node (@kuraa-writer/run-components' nodeFeatures,
-// 0427: Zotero, Kokoro, the cloud voices) or by tests (references-file, a provider of References from a file). Every package that depends on
+// 0427: what runs code, Zotero, Kokoro, the cloud voices) or by tests (references-file, a provider of References from a
+// file). Every package that depends on
 // the feature contract is one of these or the core: a new feature not in the list is said here, so the rules below
 // never miss one.
 const pkg = (dir) => JSON.parse(readFileSync(new URL(`./packages/${dir}/package.json`, import.meta.url), 'utf8'));
 const FEATURES = [
   ...Object.keys(pkg('features').dependencies).filter((n) => n.startsWith('@kuraa-writer/') && n !== '@kuraa-writer/feature-kit').map((n) => n.slice('@kuraa-writer/'.length)),
   'feature-example',
+  'engine-r',
+  'env-podman',
+  'tool-tinytex',
+  'render-pandoc',
   'references-zotero',
   'references-file',
   'voice-kokoro',
@@ -52,7 +57,7 @@ const featureCore = restrict(['@kuraa-writer/host*', '@kuraa-writer/client*', '@
 const featureClient = restrict(['@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa-writer/feature-kit/client.');
 // Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
 const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.ts'] };
-// The core imports no feature: whoever starts it passes them, as run components. Their contract
+// The core imports no feature: whoever starts it passes them. Their contract
 // (@kuraa-writer/feature-kit) and what they draw with (@kuraa-writer/feature-ui) it may. A point the shell gathers (its views, 0424)
 // is the shell's, in feature-kit: no component's contract is the core's to read.
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa-writer/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa-writer/features). Their contract, @kuraa-writer/feature-kit, and @kuraa-writer/feature-ui, it may.' }] }] };
@@ -94,7 +99,7 @@ const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography go
 const noPrograms = restrict(['node:child_process', 'child_process'], 'The host starts programs only through ./programs.ts (0321), which says where none starts (a phone).');
 const hostCore = [
   restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
-  restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/render-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no run component (a renderer gives its render page\'s programs as its `page`, 0426 H7); the program that starts it passes them.'),
+  restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/render-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no feature that runs code (a renderer gives its render page\'s programs as its `page`, 0426 H7); the program that starts it passes them.'),
   restrictRegex(FORMAT_PACKAGE, 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa-writer/formats.'),
   noFeatures,
   noYjs,
@@ -218,13 +223,12 @@ export default tseslint.config(
     ),
   },
   {
-    // Run components and their contract: host side (Node), never the client or editor.
-    // Engines (languages), environments (places to run), tools (toolchains) and syncs
-    // (the online copy) are separate components that meet only through @kuraa-writer/run-kit:
-    // none imports another.
+    // What runs code and its kit: host side (Node), never the client or editor. Engines (languages), environments
+    // (places to run) and tools (toolchains) are separate features (0427 §6) that meet only through
+    // @kuraa-writer/run-kit: none imports another.
     files: ['packages/run-kit/src/**', 'packages/engine-*/src/**', 'packages/env-*/src/**', 'packages/tool-*/src/**', 'packages/sync-*/src/**'],
     rules: merge(
-      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/format-kit', '@kuraa-writer/format-*', 'vue', '@codemirror/*', 'prosemirror-*'], 'Run components depend on @kuraa-writer/run-kit only.'),
+      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/format-kit', '@kuraa-writer/format-*', 'vue', '@codemirror/*', 'prosemirror-*'], 'What runs code depends on @kuraa-writer/run-kit and feature-kit only.'),
       restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'Engines, environments, tools and syncs meet only through @kuraa-writer/run-kit.'),
       noYjs,
     ),
@@ -316,7 +320,7 @@ export default tseslint.config(
     ),
   },
   {
-    // The host core knows no language, no place to run code and no online copy: run components are
+    // The host core knows no language, no place to run code and no online copy: the features that give them are
     // passed in by whoever starts it (the command line here, the desktop app, tests).
     files: ['packages/host/src/**'],
     ignores: ['packages/host/src/cli.ts', 'packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],

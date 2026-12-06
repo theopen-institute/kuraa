@@ -11,7 +11,7 @@
 // that says `seat: true` (0427 §5: a tablet's pairing) is kept in a seat too, in the seat's own folder, where the
 // server lets its seats keep credentials (`--no-seat-credentials`), as a device's pairing is (0385).
 import { dirname, join } from 'node:path';
-import type { CredentialDeclaration } from '@kuraa-writer/run-kit';
+import type { CredentialDeclaration } from '@kuraa-writer/feature-kit';
 import type { FeatureCredential } from '@kuraa-writer/feature-kit/host';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
 import type { Host } from './host.js';
@@ -33,7 +33,7 @@ export interface Asker {
   description: string;
   declared: CredentialDeclaration;
   keeper: CredentialKeeper;
-  /** The network, as what checks its credential reaches it: a feature's as its parts may (0417 §9), a run component's the platform's. */
+  /** The network, as what checks its credential reaches it: a feature's as its parts may (0417 §9), a device's the platform's. */
   fetch: (input: string | URL, init?: RequestInit) => Promise<Response>;
 }
 
@@ -79,7 +79,7 @@ const seatKept = (a: Asker): boolean => a.kind === 'features' && (a.declared as 
 /** Whether this host is a seat, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
 export const inSeat = (host: Host): boolean => !host.options.managePerson && !!(host.options.seatBackups || host.options.seatCredentials);
 
-/** The platform's own network, for what checks a run component's credential (until its own record, 0418 §9). */
+/** The platform's own network, for what checks a device's credential (until its own record, 0418 §9). */
 const platformFetch = (input: string | URL, init?: RequestInit): Promise<Response> => globalThis.fetch(input, init);
 
 /** The folder a feature's credentials are kept in, beside the person's key (`features.cover`). */

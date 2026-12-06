@@ -5,14 +5,17 @@
   "type": "module",
   "kuraa": {
     "id": "fixture-tools",
+    "scope": "device",
+    "onByDefault": true,
     "host": "./index.mjs",
     "brings": {
-      "tools": ["fakepdf"],
-      "environments": ["toolbox"],
-      "engines": ["typeset"]
+      "features": ["fixture-tools"]
     },
     "requires": {
-      "kuraa.run.code": "1.0"
+      "kuraa.host": "5.0",
+      "kuraa.run.tools": "1.0",
+      "kuraa.run.environments": "1.0",
+      "kuraa.run.engines": "1.0"
     }
   }
 }

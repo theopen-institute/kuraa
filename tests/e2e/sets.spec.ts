@@ -147,6 +147,16 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await page.getByTestId('set-column-open:due').press('Alt+ArrowDown');
   await expect.poll(heads).toBe('done title due');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    titleAt: 1\n');
+  // Due hidden by its switch (0437): out of the list, kept in the box and the set's file; shown again. The title's
+  // switch is always on.
+  await expect(page.getByTestId('set-column-shown:title')).toBeDisabled();
+  await page.getByTestId('set-column-shown:due').uncheck();
+  await expect.poll(heads).toBe('done title');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    type: date\n    hidden: true\n');
+  await expect(page.getByTestId('set-column:due')).toBeVisible();
+  await page.getByTestId('set-column-shown:due').check();
+  await expect.poll(heads).toBe('done title due');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('hidden');
   // One grid: each column's cells start where its heading does, row after row.
   const lefts = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Math.round(e.closest('[role="columnheader"], [role="cell"]')!.getBoundingClientRect().left)));
   for (const [head, cells] of [['done', 'set-check:'], ['title', 'set-item-title:'], ['due', 'set-field:']] as const) {

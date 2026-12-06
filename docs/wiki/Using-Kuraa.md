@@ -264,7 +264,8 @@ documents' headers (a checkbox, text, a number, a date, a choice, tags), with a 
 without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's
 header only when someone sets it in the list (× clears it, back to the default). **Columns** lists them:
-drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, click one for its settings (its name, kind,
+drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn its switch off to hide it from the list
+(its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
 every condition holds for, and a column's heading sorts by it. The set is kept in the folder's

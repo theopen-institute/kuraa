@@ -7,9 +7,9 @@
 // fields the documents' headers have that the set does not show. Each may be
 // shown under every document's title too, and changed there (0375).
 //
-// Shown as a short list (0437): each column a row with a grip to drag it by (or Alt+↑/↓ on it), its kind's icon and
-// its name; a row clicked shows that column's settings in the box instead, and ＋ Add a column the ways to add one,
-// each with a way back to the list.
+// Shown as a short list (0437): each column a row with a grip to drag it by (or Alt+↑/↓ on it), its kind's icon, its
+// name and a switch to show it in the list or hide it (its settings kept); a row clicked shows that column's settings
+// in the box instead, and ＋ Add a column the ways to add one, each with a way back to the list.
 import { computed, nextTick, onBeforeUnmount, ref, type Directive } from 'vue';
 import { Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Clock, GripVertical, Hash, Heading, Plus, SquareCheck, Tags, Text, Trash2, User } from 'lucide';
 import type { PageDrag } from '@kuraa-writer/page-kit';
@@ -295,7 +295,7 @@ function setOptions(at: number, text: string) {
           v-for="p in entries"
           :key="keyOf(p)"
           v-arrange="keyOf(p)"
-          :class="['sets-column-row', dropClass(keyOf(p)), { 'sets-dragging': dragging === keyOf(p) }]"
+          :class="['sets-column-row', dropClass(keyOf(p)), { 'sets-dragging': dragging === keyOf(p), 'sets-column-hidden': p?.hidden }]"
           :data-row="keyOf(p)"
           :data-testid="`set-column:${keyOf(p)}`"
         >
@@ -310,6 +310,18 @@ function setOptions(at: number, text: string) {
             <span v-if="p.page" class="sets-column-note">{{ S.onPage }}</span>
             <svg class="sets-icon sets-column-chevron" viewBox="0 0 24 24" aria-hidden="true"><component :is="tag" v-for="([tag, attrs], j) in ICONS.open" :key="j" v-bind="attrs" /></svg>
           </button>
+          <input v-if="!p" type="checkbox" role="switch" class="sets-switch" checked disabled :title="S.titleAlwaysShown" :aria-label="S.titleAlwaysShown" data-testid="set-column-shown:title" />
+          <input
+            v-else
+            type="checkbox"
+            role="switch"
+            class="sets-switch"
+            :checked="!p.hidden"
+            :title="p.hidden ? S.showColumn(p.name) : S.hideColumn(p.name)"
+            :aria-label="S.shownInList(p.name)"
+            :data-testid="`set-column-shown:${p.key}`"
+            @change="change(indexOf(p), { hidden: !($event.target as HTMLInputElement).checked })"
+          />
         </li>
       </ul>
       <button type="button" class="sets-column-add-open" data-testid="set-column-add-open" @click="showing = { at: 'add' }">

@@ -18,7 +18,12 @@ documents have, the history's columns, and *Show each document's text*.
 - **A short list** (at most 24 rem wide): a row for each column, the title among them, each with a **grip** on its left,
   its kind's icon (Lucide's: the title's a heading, a checkbox's a ticked square, text's lines, a number's #, a date's
   calendar, a choice's a chevron in a circle, tags' tags, the history's a clock or a person) and its name; *Under the
-  title* beside it, muted, where so; a › on hover.
+  title* beside it, muted, where so; a › on hover; and on its right a **switch**, on where it is shown in the list.
+- **A column hidden, its settings kept** (asked by the owner after the first build: *"yes, add a hide switch"*): its
+  switch turned off, it is no column of the list, its name muted in the box; still filtered and sorted by (Filter and
+  Sort offer it), still under each document's title where *Under the title* says, a checkbox still marking documents
+  finished, and still in the inspector's Document set section. The set's file says `hidden: true` on the property (an
+  innate column's too, beside its key); absent, shown. The title's switch is always on.
 - **Arranged by dragging** a row (by its grip, or anywhere on it) above or below another, with the page's drag
   ([0426](0426-every-component-sealed.md) H4) as the set's own rows are: a line where it would land, the row dragged
   faded meanwhile. **Alt+↑ / Alt+↓** on a focused row moves it, as on the set's rows. The arrows are gone.
@@ -31,13 +36,9 @@ documents have, the history's columns, and *Show each document's text*.
   next, for its default. A new set, with no columns yet, opens at adding.
 - *Show each document's text* stays at the list's foot: it is the list's, not a column's.
 
-## Not done
-
-- **Columns hidden but kept**, Notion's switches: a set's column is shown or taken away. A column kept for its
-  settings (under the title, or marking a document finished) but out of the list would be a new property of the
-  set's file; asked separately if wanted.
-
 ## How
 
-`SetColumns.vue` alone, given the page's drag (`ctx.drag`) by `SetView`; `lucide` a dependency of the sets package
-for its few icons (tree-shaken, as feature-ui's own). The set's file and every contract are unchanged.
+`SetColumns.vue`, given the page's drag (`ctx.drag`) by `SetView`; `lucide` a dependency of the sets package for its
+few icons (tree-shaken, as feature-ui's own). `Property.hidden` (optional) in `set.ts`, read and written only where
+true; `SetView` leaves hidden properties out of its columns. Older Kuraa reading a set's file passes over `hidden` and
+shows the column.

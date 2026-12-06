@@ -101,33 +101,33 @@ function setOptions(at: number, text: string) {
 </script>
 
 <template>
-  <div class="set-columns" data-testid="set-columns">
-    <p class="set-help">{{ S.columnsHelp }}</p>
+  <div class="sets-columns" data-testid="set-columns">
+    <p class="sets-help">{{ S.columnsHelp }}</p>
     <template v-for="(p, i) in entries" :key="p?.key ?? ' title'">
-      <div v-if="!p" class="set-column set-column-title" data-testid="set-column:title">
-        <span class="set-column-name">{{ S.title }}</span>
-        <span class="set-help">{{ S.titleColumn }}</span>
-        <span class="set-column-tools">
-          <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" data-testid="set-column-up:title" @click="move(i, -1)">↑</button>
-          <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" data-testid="set-column-down:title" @click="move(i, 1)">↓</button>
-          <span class="set-x set-x-space" aria-hidden="true">×</span>
+      <div v-if="!p" class="sets-column sets-column-title" data-testid="set-column:title">
+        <span class="sets-column-name">{{ S.title }}</span>
+        <span class="sets-help">{{ S.titleColumn }}</span>
+        <span class="sets-column-tools">
+          <button type="button" class="sets-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" data-testid="set-column-up:title" @click="move(i, -1)">↑</button>
+          <button type="button" class="sets-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" data-testid="set-column-down:title" @click="move(i, 1)">↓</button>
+          <span class="sets-x sets-x-space" aria-hidden="true">×</span>
         </span>
       </div>
-      <div v-else-if="isInnate(p.key)" class="set-column set-column-title" :data-testid="`set-column:${p.key}`">
-        <span class="set-column-name">{{ p.name }}</span>
-        <span class="set-help">{{ S.innateHelp }}</span>
-        <span class="set-column-tools">
-          <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
-          <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" :data-testid="`set-column-down:${p.key}`" @click="move(i, 1)">↓</button>
-          <button type="button" class="set-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
+      <div v-else-if="isInnate(p.key)" class="sets-column sets-column-title" :data-testid="`set-column:${p.key}`">
+        <span class="sets-column-name">{{ p.name }}</span>
+        <span class="sets-help">{{ S.innateHelp }}</span>
+        <span class="sets-column-tools">
+          <button type="button" class="sets-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
+          <button type="button" class="sets-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" :data-testid="`set-column-down:${p.key}`" @click="move(i, 1)">↓</button>
+          <button type="button" class="sets-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
         </span>
       </div>
-      <div v-else class="set-column" :data-testid="`set-column:${p.key}`">
-        <input class="set-column-name" :value="p.name" :aria-label="S.columnName" :title="S.columnKey(p.key)" :data-testid="`set-column-name:${p.key}`" @change="change(indexOf(p), { name: ($event.target as HTMLInputElement).value.trim() || p.key })" />
+      <div v-else class="sets-column" :data-testid="`set-column:${p.key}`">
+        <input class="sets-column-name" :value="p.name" :aria-label="S.columnName" :title="S.columnKey(p.key)" :data-testid="`set-column-name:${p.key}`" @change="change(indexOf(p), { name: ($event.target as HTMLInputElement).value.trim() || p.key })" />
         <select :value="p.type" :aria-label="S.columnType" :data-testid="`set-column-type:${p.key}`" @change="changeType(indexOf(p), ($event.target as HTMLSelectElement).value as PropertyType)">
           <option v-for="t in PROPERTY_TYPES" :key="t" :value="t">{{ S.types[t] }}</option>
         </select>
-        <label class="set-column-default">
+        <label class="sets-column-default">
           <span>{{ S.columnDefault }}</span>
           <select v-if="p.type === 'checkbox'" :value="p.default === null ? '' : String(p.default)" :data-testid="`set-column-default:${p.key}`" @change="setDefault(indexOf(p), ($event.target as HTMLSelectElement).value)">
             <option value="">{{ S.noDefault }}</option>
@@ -146,39 +146,39 @@ function setOptions(at: number, text: string) {
           />
           <datalist v-if="p.type === 'select'" :id="`set-column-options-${p.key}`"><option v-for="o in usedValues(items, p.key, 'select', p.options)" :key="o" :value="o" /></datalist>
         </label>
-        <input v-if="p.type === 'select'" class="set-column-options" :value="optionsText(p)" :placeholder="S.columnOptions" :aria-label="S.columnOptions" :data-testid="`set-column-options:${p.key}`" @change="setOptions(indexOf(p), ($event.target as HTMLInputElement).value)" />
-        <label v-if="p.type === 'checkbox'" class="set-column-finishes" :title="S.finishesHelp">
+        <input v-if="p.type === 'select'" class="sets-column-options" :value="optionsText(p)" :placeholder="S.columnOptions" :aria-label="S.columnOptions" :data-testid="`set-column-options:${p.key}`" @change="setOptions(indexOf(p), ($event.target as HTMLInputElement).value)" />
+        <label v-if="p.type === 'checkbox'" class="sets-column-finishes" :title="S.finishesHelp">
           <input type="checkbox" :checked="p.finishes" :data-testid="`set-column-finishes:${p.key}`" @change="setFinishes(indexOf(p), ($event.target as HTMLInputElement).checked)" />
           {{ S.finishes }}
         </label>
-        <label class="set-column-finishes" :title="S.onPageHelp">
+        <label class="sets-column-finishes" :title="S.onPageHelp">
           <input type="checkbox" :checked="!!p.page" :data-testid="`set-column-page:${p.key}`" @change="change(indexOf(p), { page: ($event.target as HTMLInputElement).checked })" />
           {{ S.onPage }}
         </label>
-        <span class="set-column-tools">
-          <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
-          <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" :data-testid="`set-column-down:${p.key}`" @click="move(i, 1)">↓</button>
-          <button type="button" class="set-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
+        <span class="sets-column-tools">
+          <button type="button" class="sets-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
+          <button type="button" class="sets-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" :data-testid="`set-column-down:${p.key}`" @click="move(i, 1)">↓</button>
+          <button type="button" class="sets-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
         </span>
       </div>
     </template>
-    <form class="set-column set-column-new" @submit.prevent="addNamed">
+    <form class="sets-column sets-column-new" @submit.prevent="addNamed">
       <input v-model="newName" :placeholder="S.columnName" :aria-label="S.columnName" data-testid="set-column-new-name" @input="problem = ''" />
       <select v-model="newType" :aria-label="S.columnType" data-testid="set-column-new-type">
         <option v-for="t in PROPERTY_TYPES" :key="t" :value="t">{{ S.types[t] }}</option>
       </select>
       <button type="submit" data-testid="set-column-add">{{ S.addColumn }}</button>
-      <span v-if="problem" class="set-problem" role="alert">{{ problem }}</span>
+      <span v-if="problem" class="sets-problem" role="alert">{{ problem }}</span>
     </form>
-    <div v-if="found.length" class="set-found">
-      <span class="set-found-head">{{ S.found }}</span>
-      <button v-for="f in found" :key="f.key" type="button" class="set-chip" :title="S.types[f.type]" :data-testid="`set-found:${f.key}`" @click="addFound(f.key, f.type)">＋ {{ S.foundIn(f.key, f.count) }}</button>
+    <div v-if="found.length" class="sets-found">
+      <span class="sets-found-head">{{ S.found }}</span>
+      <button v-for="f in found" :key="f.key" type="button" class="sets-chip" :title="S.types[f.type]" :data-testid="`set-found:${f.key}`" @click="addFound(f.key, f.type)">＋ {{ S.foundIn(f.key, f.count) }}</button>
     </div>
-    <div v-if="innateMissing.length" class="set-found">
-      <span class="set-found-head">{{ S.innateFound }}</span>
-      <button v-for="k in innateMissing" :key="k" type="button" class="set-chip" :data-testid="`set-innate-add:${k}`" @click="addInnate(k)">＋ {{ S.innate[k] }}</button>
+    <div v-if="innateMissing.length" class="sets-found">
+      <span class="sets-found-head">{{ S.innateFound }}</span>
+      <button v-for="k in innateMissing" :key="k" type="button" class="sets-chip" :data-testid="`set-innate-add:${k}`" @click="addInnate(k)">＋ {{ S.innate[k] }}</button>
     </div>
-    <label class="set-body-toggle">
+    <label class="sets-body-toggle">
       <input type="checkbox" :checked="set.list.body" data-testid="set-show-body" @change="emit('update', { body: ($event.target as HTMLInputElement).checked })" />
       {{ S.showBody }}
     </label>

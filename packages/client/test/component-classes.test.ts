@@ -22,14 +22,14 @@ type Exceptions = readonly { component: string; classes: readonly string[] }[];
  */
 const STILL_THE_CLIENTS: Exceptions = [
   { component: 'code', classes: ['code-drawing', 'code-node', 'code-node-attr', 'code-node-header', 'code-node-tools'] },
-  { component: 'files', classes: ['files-list', 'files-list-folder'] },
   { component: 'read-aloud', classes: ['read-aloud-sentence', 'read-aloud-word'] },
 ];
 
-/** What the client's templates still draw of components not yet sealed: the files list, drawn by the client (FilesList.vue). */
-const STILL_DRAWN_BY_THE_CLIENT: Exceptions = [
-  { component: 'files', classes: ['files-list', 'files-list-folder', 'files-list-name'] },
-];
+/**
+ * What the client's templates still draw of components not yet sealed: none since the files list's (FilesList.vue, the
+ * core's dialog) became the core's `file-list…` as the file tree was sealed.
+ */
+const STILL_DRAWN_BY_THE_CLIENT: Exceptions = [];
 
 const packages = readdirSync(PACKAGES).flatMap((dir) => {
   try {

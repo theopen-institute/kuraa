@@ -1,10 +1,18 @@
 // The file tree's page part (0087): a navigation view, drawn wherever the
 // navigation in use gives it room (`shell.views`); and its keys on the Markdown and shortcuts sheet (`shell.menus`).
 // Started before the host has said how features stand (`navigation: true`), so that the tree is drawn meanwhile.
+//
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Vue) and its own files; its
+// look is its own (`styles`, from styles.css, every class it draws starting "files-"). Its rows are dragged with the
+// page's drags (`ctx.drag`: each row an item carrying its file's drag and a target with a tree's hitbox, the space
+// below them the top level's, all taking the computer's files too; the list scrolled near its edges), never a copy
+// of Pragmatic drag and drop of its own. packages/component-test/test/sealed.test.ts builds and checks it as a
+// component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
 import FilesView from './FilesView.vue';
 import { KEYS, S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 const h = S.help;
 
@@ -36,6 +44,7 @@ export const filesClient = definePage('files', (ctx) => ({
       ],
     }),
   ],
+  styles: STYLES,
 }), { navigation: true });
 
 // Its manifest's page module (0333): the feature's page part.

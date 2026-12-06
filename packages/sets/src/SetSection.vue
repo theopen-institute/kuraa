@@ -73,10 +73,10 @@ const suggestions = (p: Property) => (p.type === 'tags' || p.type === 'text' ? u
 </script>
 
 <template>
-  <div class="set-section" data-testid="set-section">
-    <button type="button" class="inspector-link" data-testid="set-section-show" @click="ctx.window.showFolder(folder, 'sets:list')">{{ S.inSet(name) }}</button>
-    <p v-if="set && !set.properties.length" class="inspector-quiet">{{ S.noColumnsHere }}</p>
-    <div v-for="p in editable" :key="p.key" class="inspector-field" :data-testid="`set-section-field-${p.key}`">
+  <div class="sets-section" data-testid="set-section">
+    <button type="button" class="sets-section-link" data-testid="set-section-show" @click="ctx.window.showFolder(folder, 'sets:list')">{{ S.inSet(name) }}</button>
+    <p v-if="set && !set.properties.length" class="sets-section-quiet">{{ S.noColumnsHere }}</p>
+    <div v-for="p in editable" :key="p.key" class="sets-section-field" :data-testid="`set-section-field-${p.key}`">
       <span :title="p.key">{{ p.name }}</span>
       <FieldInput
         :kind="p.type"
@@ -90,13 +90,9 @@ const suggestions = (p: Property) => (p.type === 'tags' || p.type === 'text' ? u
         @set="(v) => setValue(p, v === null ? null : coerce(v, p.type))"
       />
     </div>
-    <div v-for="p in innate" :key="p.key" class="inspector-field">
+    <div v-for="p in innate" :key="p.key" class="sets-section-field">
       <span>{{ p.name }}</span>
       <span>{{ innateValue(p) || '—' }}</span>
     </div>
   </div>
 </template>
-
-<style>
-.set-section { display: grid; gap: var(--sp-10); }
-</style>

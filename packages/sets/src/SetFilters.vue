@@ -56,9 +56,9 @@ const valueText = (f: Filter) => (f.value === null ? '' : Array.isArray(f.value)
 </script>
 
 <template>
-  <div class="set-filters" data-testid="set-filters">
-    <div v-for="(f, i) in set.list.filters" :key="i" class="set-filter" :data-testid="`set-filter:${i}`">
-      <span class="set-filter-word">{{ i === 0 ? S.where : S.and }}</span>
+  <div class="sets-filters" data-testid="set-filters">
+    <div v-for="(f, i) in set.list.filters" :key="i" class="sets-filter" :data-testid="`set-filter:${i}`">
+      <span class="sets-filter-word">{{ i === 0 ? S.where : S.and }}</span>
       <select :value="f.key" :aria-label="S.filter" :data-testid="`set-filter-key:${i}`" @change="changeKey(i, ($event.target as HTMLSelectElement).value)">
         <option v-for="x in fields" :key="x.key" :value="x.key">{{ x.name }}</option>
         <!-- A condition on a column taken away: kept, and doing nothing, until it is changed or removed. -->
@@ -89,8 +89,8 @@ const valueText = (f: Filter) => (f.value === null ? '' : Array.isArray(f.value)
         />
         <datalist v-if="fieldOf(f.key)?.options.length" :id="`set-filter-options-${i}`"><option v-for="o in fieldOf(f.key)!.options" :key="o" :value="o" /></datalist>
       </template>
-      <button type="button" class="set-x" :title="S.removeFilter" :aria-label="S.removeFilter" :data-testid="`set-filter-remove:${i}`" @click="remove(i)">×</button>
+      <button type="button" class="sets-x" :title="S.removeFilter" :aria-label="S.removeFilter" :data-testid="`set-filter-remove:${i}`" @click="remove(i)">×</button>
     </div>
-    <button type="button" class="set-link" data-testid="set-filter-add" @click="add">{{ S.addFilter }}</button>
+    <button type="button" class="sets-link" data-testid="set-filter-add" @click="add">{{ S.addFilter }}</button>
   </div>
 </template>

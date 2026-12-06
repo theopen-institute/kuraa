@@ -727,7 +727,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 @media (hover: none) {
   :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .format-bar, button, label, summary,
     [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"],
-    .tree-file, .tree-dir-row, .tree-space, .tab, .new-main) {
+    .tree-file, .tree-dir-row, .tree-space, .tab) {
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   }
   :where(input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]) {

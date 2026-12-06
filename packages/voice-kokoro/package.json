@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "unsealed": "0426",
   "kuraa": {
     "id": "voice-kokoro",
     "host": "./src/index.ts",

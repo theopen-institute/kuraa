@@ -59,6 +59,8 @@ export interface FakeBlocks extends BlocksService {
   changed(): void;
 }
 
+const ESCAPED: { [c: string]: string } = { '<': '&lt;', '>': '&gt;', '&': '&amp;' };
+
 /** The blocks drawn by renderers (`kuraa.blocks`), as the test says: claimed by a fence's first word (```mermaid, ```{mermaid}). */
 export function fakeBlocks(o: FakeBlocksOptions = {}): FakeBlocks {
   const renderers = o.renderers ?? {};
@@ -78,7 +80,7 @@ export function fakeBlocks(o: FakeBlocksOptions = {}): FakeBlocks {
       drawn.push({ claim, text, width });
       const r = renderers[claim.language];
       if (!r) return { error: `${claim.label} draws nothing here now.` };
-      return r.draw?.(text, width) ?? { svg: `<svg xmlns="http://www.w3.org/2000/svg"><text>${text.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</text></svg>` };
+      return r.draw?.(text, width) ?? { svg: `<svg xmlns="http://www.w3.org/2000/svg"><text>${text.replace(/[<>&]/g, (c) => ESCAPED[c]!)}</text></svg>` };
     },
     keep: (claim, text) => void kept.push({ claim, text }),
     onChange: (fn) => told.add(fn),

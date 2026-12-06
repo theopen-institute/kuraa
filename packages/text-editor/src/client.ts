@@ -1,0 +1,40 @@
+// The editor of text documents, a component (0423 step 4): Kuraa's own surface for documents, its page part made with
+// `definePage` as any component's is, started before the host has said how features stand (`navigation: true`, as
+// navigation's is: 0423 §2), so a document restored over a reload is drawn at once. It contributes its document tab
+// (`shell.tabs`, `shows: 'document'`), drawn into a pane's element and given the tab's frame, giving the shell back the
+// document once it is open, and a past version in its place (`version`); and it offers `editor.embed`, the editor inside
+// a component's view (embed.ts). It reaches the app only through its context, and reads its own points itself
+// (`ctx.contributions`: `editor.plugins`, the bands over and under the title).
+//
+// Not sealed yet (0426, step 5): its look is still the client's style.css, and its commands (Source, the formatting bar,
+// Next conflict) the shell's menus'.
+import { createApp } from 'vue';
+import { contribute, definePage, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
+import Editor from './Editor.vue';
+import PastVersion from './PastVersion.vue';
+import { editorEmbed } from './embed.js';
+import { S } from './strings.js';
+
+export const editorPage = definePage('editor', (ctx) => ({
+  contributes: [
+    contribute(SHELL_TABS, {
+      shows: 'document',
+      id: 'editor',
+      label: S.editor.label,
+      mount(element, frame) {
+        const app = createApp(Editor, { ctx, frame });
+        app.mount(element);
+        return () => app.unmount();
+      },
+      version(element, version) {
+        const app = createApp(PastVersion, { ctx, version });
+        app.mount(element);
+        return () => app.unmount();
+      },
+    }),
+  ],
+  services: { [EDITOR_EMBED]: editorEmbed(ctx) satisfies EditorEmbed },
+}), { navigation: true });
+
+export default editorPage;

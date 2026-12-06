@@ -14,7 +14,7 @@
 //
 // That code stays the client's until the editor is a component of its own (0423 step 4). A header that is no block
 // (none, or a format's that keeps it elsewhere) has none of this.
-import { untitledName, type DocumentHeader, type DocumentHeaderBlock, type DocumentType } from '@kuraa-writer/kernel';
+import { untitledName, type DocumentHeader, type DocumentHeaderBlock, type DocumentType } from '@kuraa-writer/format-kit';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/format-kit/prosemirror';
 import type { Node as PMNode } from 'prosemirror-model';

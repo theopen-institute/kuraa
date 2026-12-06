@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { E2E, KEYS } from './env.js';
+import { E2E } from './env.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
 const withoutId = (text: string) => text.replace(/^kuraa-document-id: [a-z0-9]{8}\n/m, '');
 
@@ -84,11 +84,15 @@ test('Split at cursor (its keys) makes what follows a new document after this on
   // The cursor at the start of the heading: what follows goes, titled by the heading (in the live editor, once it is
   // there: not the file as read from disk, shown while it opens).
   await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
-  // The caret there, as the keys are pressed: an editor made again as it settles (its components loaded) is clicked again.
+  // The caret there, as the keys are pressed: put by one click at the heading's left edge, and ProseMirror's own selection
+  // there, as the formatting bar's style shows it. ProseMirror reads the page's selection a moment after it moves (as
+  // the browser says it moved): keys pressed before then found the cursor where the document opened, at the start of
+  // its text, and the split was refused (`Put the cursor in the text…`).
+  const heading = editor.getByText('The second');
   await expect(async () => {
-    await editor.getByText('The second').click();
-    await page.keyboard.press(KEYS.lineStart);
+    await heading.click({ position: { x: 1, y: Math.round((await heading.boundingBox())!.height / 2) } });
     expect(await page.evaluate(() => [getSelection()?.anchorNode?.textContent, getSelection()?.anchorOffset])).toEqual(['The second', 0]);
+    await expect(page.getByTestId('format-bar-top').getByTestId('format-bar:heading')).toHaveValue('h2', { timeout: 1000 });
   }).toPass();
   // Not in the ⋯ menu (0192): at the cursor, by its keys.
   await expect(page.getByTestId('menu-split')).toHaveCount(0);

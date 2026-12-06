@@ -10,10 +10,9 @@ import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, t
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
-import type { BlockClaim, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeChunkView, DocumentRunner } from '@kuraa-writer/feature-kit/client';
+import { CODE_RUN_KEYS, type BlockClaim, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/feature-kit/client';
 import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
-import { APP_KEYS } from './keys.js';
 import { S } from './strings.js';
 
 /** What node views can use besides the document: its runner, when its type runs code; the blocks block renderers draw. */
@@ -475,8 +474,8 @@ class CodeView implements NodeView {
       { key: 'ArrowDown', run: () => this.escape('line', 1) },
       { key: 'ArrowRight', run: () => this.escape('char', 1) },
       // In a runnable chunk ⌘↩ runs the line (as in RStudio); elsewhere it leaves the block.
-      { key: APP_KEYS.runLine, run: () => (this.drawnBy && this.runnable() ? this.runLine() : this.exitBelow()) },
-      { key: APP_KEYS.runChunk, run: () => this.runChunk() },
+      { key: CODE_RUN_KEYS.line, run: () => (this.drawnBy && this.runnable() ? this.runLine() : this.exitBelow()) },
+      { key: CODE_RUN_KEYS.chunk, run: () => this.runChunk() },
       // Backspace in a block with nothing in it takes the block away, as in a word processor's empty list item.
       { key: 'Backspace', run: () => this.cm.state.doc.length === 0 && this.remove(true) },
       {

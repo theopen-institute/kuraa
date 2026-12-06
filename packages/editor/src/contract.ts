@@ -25,7 +25,8 @@
 // (the places a view names, the layer over it) is the client's, as the editor's is, so their point is declared beside
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
 import { extensionPoint } from '@kuraa-writer/feature-kit';
-import type { DocumentHeader, EmbeddedEditor, EmbedOptions, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem, TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
+import type { DocumentHeader, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/feature-kit/client';
+import type { FileIcon } from '@kuraa-writer/kernel';
 import type { FilePlaces, FileSelection, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { FormatCommands } from '@kuraa-writer/format-kit/prosemirror';
 import type { DocumentType, SourceMap } from '@kuraa-writer/kernel';
@@ -33,8 +34,65 @@ import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
+/**
+ * The editor component's own points and service (0423 step 4), at their versions: provided by its manifest
+ * (`@kuraa-writer/text-editor`'s `provides`), as a component's own points are, no longer the core's. `editor.footer`,
+ * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
+ */
+export const POINTS = Object.freeze({
+  'editor.plugins': '1.0',
+  'editor.overTitle': '1.0',
+  'editor.underTitle': '1.0',
+  'editor.embed': '1.0',
+} as const);
+
 // ---------------------------------------------------------------------------------------------------------------
 // editor.plugins
+
+/** What a feature shows beside the cursor (`EditorParts.atCursor`): a few words, then what can be done. @since editor.plugins 1.0 */
+export interface FeatureAtCursor {
+  /** The place in the document it is beside. */
+  pos: number;
+  /** What it is, for those who cannot see it (its toolbar's label): 'Link'. */
+  label: string;
+  /** What it says, cut short where it is long: where the link goes. */
+  text: string;
+  /** Its words in full, when pointed at. */
+  title?: string;
+  /** What can be done there. */
+  items: FeatureMenuItem[];
+  testid?: string;
+  /** Its words' test id. */
+  textTestid?: string;
+}
+
+/** A mark in the margin, beside the line its place is on. The client keeps marks clear of each other. @since editor.plugins 1.0 */
+export interface MarginItem {
+  /** Stable while it stays, so it is drawn once. */
+  key: string;
+  /** Its place in the document. */
+  pos: number;
+  /** What it says: a few characters, or for a tag a short name. */
+  label: string;
+  /**
+   * A mark drawn as line art in place of its label (0129): strokes in a 16×16
+   * box, as a file's icon is, in its `color` (the text's where it has none). */
+  icon?: FileIcon;
+  /** What it says when pointed at. */
+  title?: string;
+  color?: string;
+  /**
+   * How it is drawn: a mark (a few characters: the default), or a tag (a short
+   * name, as a code's, as wide as it needs up to the room beside the text, cut
+   * short there, its title saying it in full). */
+  kind?: 'mark' | 'tag';
+  /** Drawn as pointed at: what it is about is pointed at in the text, say. */
+  active?: boolean;
+  /** Pointed at, and then no longer: to show what it is about. */
+  hover?(on: boolean): void;
+  /** Clicked: given the mark as drawn, to open something beside it. */
+  run?(element: HTMLElement): void;
+}
 
 /**
  * An open document, as a contribution to `editor.plugins` is given it: the live one, or a past version (read only).
@@ -265,6 +323,50 @@ export interface EditorEmbed {
    * person's, never co-edited live; the text is the component's to load and keep.
    */
   text(element: HTMLElement, options: TextEditorOptions): TextEditorHandle;
+}
+
+/** How a document's live editor is drawn in a component's element (`editor.embed`'s `document`). @since editor.embed 1.0 */
+export interface EmbedOptions {
+  /** It was renamed (to this path) or deleted (null): its room is closed. */
+  onGone?(to: string | null): void;
+  /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). */
+  compact?: boolean;
+}
+
+/** What an editor of text that is not a file is given (`editor.embed`'s `text`, 0177). @since editor.embed 1.0 */
+export interface TextEditorOptions {
+  /** The document type whose editor it is ('pandoc-markdown'). */
+  type: string;
+  text: string;
+  readOnly?: boolean;
+  /**
+   * Citing from reference libraries, as a document's editor does (`@`), where the text cites: the Library's contract's
+   * `EditorReferences` (0428 §1: citing's types are its provider's), handed to the type's editor module as its
+   * `CITING_SERVICE`. */
+  references?: object;
+  /** The text, as the type writes it, after each change. */
+  onChange(text: string): void;
+}
+
+/** An editor of text that is not a file. @since editor.embed 1.0 */
+export interface TextEditorHandle {
+  /** The text as it is now, as the type writes it. */
+  text(): string;
+  /** Its text replaced (a merge come back): its undo begins again. */
+  setText(text: string): void;
+  setReadOnly(on: boolean): void;
+  focus(): void;
+  destroy(): void;
+}
+
+/** A document's editor drawn by a component (`editor.embed`'s `document`, 0148). @since editor.embed 1.0 */
+export interface EmbeddedEditor {
+  /** Its view, once the document is open; null until then (and after it is taken down). */
+  view(): EditorView | null;
+  /** The cursor put in it: at its start (its title, where it shows one) or its end. Once it is open, if it is not yet. */
+  focus(at?: 'start' | 'end'): void;
+  /** Taken down: its room left, its element emptied. */
+  destroy(): void;
 }
 
 /** The editor inside a contribution, by its service's name: `ctx.service<EditorEmbed>(EDITOR_EMBED)`. @since editor.embed 1.0 */

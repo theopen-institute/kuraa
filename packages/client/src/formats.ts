@@ -107,6 +107,7 @@ export function useFormats(ctx: FormatsContext) {
   const service: FormatsService = {
     editor: (typeId) => editorFor(typeId) ?? null,
     format: (typeId) => allPages.value[typeId] ?? null,
+    type: (typeId) => registry.value.get(typeId) ?? null,
     languages: () => formatLanguages.value,
     onChange: (fn) => watch([allPages, editorsOff], () => fn()),
   };

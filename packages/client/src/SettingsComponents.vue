@@ -87,6 +87,8 @@ const props = defineProps<{
   featureRelations: Map<string, FeatureRelations>;
   /** The features you hid, in this browser. */
   hiddenFeatures: string[];
+  /** Features that may not be turned off or hidden now (0423 §2: the only surface in use that opens documents). */
+  kept?: readonly string[];
   /** The features for you and for this device (0417 §10), with a workspace open or none; which are switched; switching one for you. */
   scopedFeatures?: FeatureStatus[];
   featureChoices?: FeatureChoices;
@@ -604,9 +606,9 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                           <input
                             type="checkbox"
                             :checked="x.status.workspace"
-                            :disabled="!x.status.mayChange || featureBusy !== null"
+                            :disabled="!x.status.mayChange || featureBusy !== null || (x.status.workspace && !!kept?.includes(x.id))"
                             :aria-label="S.components.forLevel(x.label, L.workspace)"
-                            :title="x.status.mayChange ? undefined : S.components.workspaceMayNot"
+                            :title="x.status.workspace && kept?.includes(x.id) ? S.components.onlyEditor : x.status.mayChange ? undefined : S.components.workspaceMayNot"
                             :data-testid="`feature-${x.id}`"
                             @change="setFeature(x, checked($event))"
                           >
@@ -631,9 +633,9 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                           <input
                             type="checkbox"
                             :checked="!hiddenFeatures.includes(x.id)"
-                            :disabled="!x.part"
+                            :disabled="!x.part || (!hiddenFeatures.includes(x.id) && !!kept?.includes(x.id))"
                             :aria-label="S.components.forLevel(x.label, L.you)"
-                            :title="x.part ? undefined : S.components.shownWhenOn"
+                            :title="!x.part ? S.components.shownWhenOn : kept?.includes(x.id) ? S.components.onlyEditor : undefined"
                             :data-testid="`feature-shown-${x.id}`"
                             @change="toggleShown(x.id, checked($event))"
                           >

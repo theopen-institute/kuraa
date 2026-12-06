@@ -1,35 +1,43 @@
 // What every view of a document builds the same way, live or past: the context
 // a format's editor module is handed (decision 0012), the node views (the
 // editor's, for the looks the module gives its nodes, with the module's own over
-// them, and the header's title), and the keys for the session's undo and redo. A
-// live one asks its questions through the window its context gives (0423 step 2:
-// `ctx.window.ask`, `confirm`).
-import type { DocumentType } from '@kuraa-writer/kernel';
+// them, and the header's title), and the keys for the session's undo and redo. Every
+// one asks its questions through the window its part's context gives (0423 step 2,
+// step 4: `ctx.window.ask`, `confirm`), a past version's too.
+import type { DocumentType } from '@kuraa-writer/format-kit';
 import type { EditorUi } from '@kuraa-writer/format-kit';
 import type { EditorContext, FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 import { Plugin } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
-import { askConfirm, askText } from './ask.js';
 import { buildNodeViews, type NodeViewContext } from './nodeviews.js';
 import { headerViews, type TitleRows } from './docHeader.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
 
+/** The questions an editor module asks (a link's address, a table's size), as the window of the editor's part asks them. */
+export type Questions = Pick<EditorUi, 'askText' | 'askConfirm'>;
+
+/** The questions as a page part's window asks them (`ctx.window.ask`, `confirm`). */
+export const questionsOf = (window: { ask(message: string, value?: string, ok?: string): Promise<string | null>; confirm(message: string, ok?: string, danger?: boolean): Promise<boolean> }): Questions => ({
+  askText: (message, value, ok) => window.ask(message, value, ok),
+  askConfirm: (message, ok, danger) => window.confirm(message, ok, danger),
+});
+
 type History = EditorContext['history'];
 
-const ui = { askText, askConfirm };
 const nothing = () => false;
 
 /** The context for a live document (its room's undo and remote check), or a read-only one for a past version. */
 export function editorContext(
   type: DocumentType,
-  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; services?: { [name: string]: unknown }; ask?: Pick<EditorUi, 'askText' | 'askConfirm'>; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile'] },
+  ui: Questions,
+  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; services?: { [name: string]: unknown }; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile'] },
 ): EditorContext {
   // What the editor hands an editor module by name (0428 §1: citing, the Library's `library.citing`): none for a past version.
   const services = live?.services ?? {};
   const service = <T,>(name: string) => (services[name] ?? null) as T | null;
   return live
-    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...(live.ask ?? ui), notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, service, ...(live.language ? { language: live.language } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
+    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, service, ...(live.language ? { language: live.language } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
     : { schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui, service };
 }
 

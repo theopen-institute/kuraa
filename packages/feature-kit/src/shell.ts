@@ -8,6 +8,7 @@
 // tab with what it shows, a search with its field. It does not take its feature's context: it closes over
 // `definePage`'s.
 import type { DocumentType, FileIcon } from '@kuraa-writer/kernel';
+import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { HelpItem } from '@kuraa-writer/format-kit/prosemirror';
 import type { EditorView } from 'prosemirror-view';
 import { extensionPoint } from './extensions.js';
@@ -302,8 +303,12 @@ export interface OpenDocument {
   view(): EditorView | null;
   /** The Source view is shown, not the rich one. */
   source(): boolean;
-  /** Its header (front matter), where its format has one and it is ready: changing it is an edit as any other. */
-  header(): DocumentHeader | null;
+  /**
+   * Its header (front matter), where its format has one and it is ready: changing it is an edit as any other. Its
+   * block's text too (format-kit's `OpenDocumentHeader`), as a format's header form reads and writes it (Document
+   * settings, 0423 step 4).
+   */
+  header(): OpenDocumentHeader | null;
   /** A component's state in its room (0082), as the room keeps it for the person; null where it keeps none. */
   state(feature: string): FeatureState | null;
   /** Be told when it changes: edited, the selection moved, a component's state changed, opened again. Returns how to stop. */
@@ -380,6 +385,56 @@ export interface DocumentTab {
   /** Whether it opens documents of this type: absent, every type. */
   opens?(type: DocumentType): boolean;
   mount(element: HTMLElement, tab: DocumentTabFrame): () => void;
+  /**
+   * A past version of a document, or the copy of an outside edit the host kept beside it (0037), drawn in the tab in its
+   * place (0423 §5: read-only views are the editor's), given what the shell fetched: read, compared with now, restored
+   * by the shell. Absent: the shell says no surface in use shows past versions.
+   */
+  version?(element: HTMLElement, version: DocumentVersionFrame): () => void;
+}
+
+/** A version from a document's history, as the shell gives a surface to draw it (`DocumentTab.version`). @since shell.tabs 1.0 */
+export interface DocumentVersionCommit {
+  hash: string;
+  author: string;
+  date: string;
+  subject: string;
+  coAuthors: { name: string }[];
+  /** The file's path in it; another than the document's before a rename. */
+  path: string;
+  /** Changes not kept (0072: made by someone who may not change the file), and the rest. */
+  kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
+}
+
+/**
+ * What the shell gives a document's surface to draw a past version with (`DocumentTab.version`): the version, fetched,
+ * and what is done with it, the shell's (going back, restoring it as an edit to the live document).
+ * @since shell.tabs 1.0
+ */
+export interface DocumentVersionFrame {
+  /** The document's path now. */
+  path: string;
+  type: DocumentType;
+  /** The version from its history; null for an outside edit's copy. */
+  commit: DocumentVersionCommit | null;
+  /** The path of the outside edit's copy shown, where that is what this is. */
+  outside: string | null;
+  /** Shown compared with now at once (Compare on an outside edit's note). */
+  compare: boolean;
+  /** The document's text in that version. */
+  text: string;
+  /** Whether it is the active pane's (what features show on it is drawn only there). */
+  active(): boolean;
+  /** The document's text as it is now, in its pane; null where it is not open. */
+  now(): string | null;
+  /** Whether this person may make the document read as this version (0066). */
+  mayRestore(): boolean;
+  /** A file kept beside the document then, by its suffix, for what features show on it (`companions`). */
+  companions(suffix: string): Promise<{ person: string; text: string }[]>;
+  /** Back to the document as it is now. */
+  back(): void;
+  /** The document made to read as this version (asked first), as an edit to the live document. */
+  restore(): void;
 }
 
 /** What opens in a tab (0417 §1, §2; 0423 §2): a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */

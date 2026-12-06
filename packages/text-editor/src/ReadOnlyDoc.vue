@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // A document rendered by its type, not editable.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
-import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/format-kit';
 import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 import type { BlocksService } from '@kuraa-writer/feature-kit/client';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorView } from 'prosemirror-view';
 import { highlightPlugin } from './lines.js';
-import { editorContext, nodeViewsFor } from './editing.js';
+import { editorContext, nodeViewsFor, type Questions } from './editing.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
 
 const props = defineProps<{
@@ -18,6 +18,8 @@ const props = defineProps<{
   formatEditor?: FormatEditor;
   /** Block renderers (`kuraa.blocks`): a block one claims shown drawn, as in the live editor; none, and it is its code. */
   blocks?: BlocksService | null;
+  /** The questions its format's editor module asks, as the editor's part's window asks them. */
+  questions: Questions;
   /** What features show on it (0082: a past version, with what was kept beside it then): their plugins, and how to let go of them. */
   extend?: (doc: PMNode) => { plugins: Plugin[]; destroy(): void };
 }>();
@@ -33,7 +35,7 @@ function render() {
   extended = null;
   const { type, text, path, formatEditor } = props;
   const layout = type.lines;
-  const ctx = editorContext(type);
+  const ctx = editorContext(type, props.questions);
   const doc = type.parse(text).doc;
   language = null;
   const extra = props.extend?.(doc) ?? null;

@@ -14,7 +14,7 @@ type DocumentType = EditorDocument['type'];
 type SourceMap = ReturnType<EditorDocument['sourceMap']>;
 
 /** A document's header in memory: its fields read and set. */
-export function fakeHeader(fields: { [key: string]: unknown } = {}): DocumentHeader & { fields: { [key: string]: unknown } } {
+export function fakeHeader(fields: { [key: string]: unknown } = {}): DocumentHeader & { fields: { [key: string]: unknown }; text(): string | null; write(text: string | null): void } {
   const now = { ...fields };
   return {
     fields: now,
@@ -24,6 +24,12 @@ export function fakeHeader(fields: { [key: string]: unknown } = {}): DocumentHea
         if (v === undefined || v === null) delete now[k];
         else now[k] = v;
       }
+    },
+    // Its block's text, as JSON here (a format writes YAML, Pandoc's): written whole, read back.
+    text: () => (Object.keys(now).length ? JSON.stringify(now) : null),
+    write: (text) => {
+      for (const k of Object.keys(now)) delete now[k];
+      if (text) Object.assign(now, JSON.parse(text) as { [key: string]: unknown });
     },
   };
 }

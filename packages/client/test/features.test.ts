@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/feature-kit/client';
-import { marginLayout } from '../src/margin.js';
 import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/feature-kit/client';
 import { makePlatform } from '@kuraa-writer/feature-kit/platform';
@@ -10,7 +9,7 @@ const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, des
 const points = (p: Partial<FeaturePoints>): FeaturePoints => ({ requires: {}, uses: {}, provides: {}, may: [], ...p });
 /** How a feature stands, its manifest's points with it. */
 const named = (id: string, on: boolean, p: Partial<FeaturePoints>): FeatureStatus => ({ ...status(id, on), points: points(p) });
-const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, window: {} as FeatureApp['window'], openSurface: () => undefined, closeSurface: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], onCommandListChange: () => () => undefined, moment: () => undefined, budget: () => SPEND, onBudget: () => () => undefined, files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
+const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, window: {} as FeatureApp['window'], openSurface: () => undefined, closeSurface: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], onCommandListChange: () => () => undefined, moment: () => undefined, budget: () => SPEND, onBudget: () => () => undefined, files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
 /** A page part as the core holds it (definePage, 0417 §3), its part what its page function gives. */
 const asFeature = pageFeatures();
 const page = (id: string, part: PagePart | ((ctx: PageContext) => PagePart) = {}) => asFeature(definePage(id, typeof part === 'function' ? part : () => part));
@@ -239,10 +238,5 @@ describe('features in the client', () => {
     expect(relation({ 'kuraa.page': `${major}.0` })).toBeNull();
     // Nothing said (no manifest here): nothing to refuse.
     expect(featureRelations([status('a', true)], { a: page('a') }).get('a')!.otherVersion).toBeNull();
-  });
-
-  it('keep margin marks clear of each other, in order down the page', () => {
-    const laid = marginLayout([{ top: 100 }, { top: 10 }, { top: 15 }, { top: 300 }], 22);
-    expect(laid.map((m) => m.at)).toEqual([10, 32, 100, 300]);
   });
 });

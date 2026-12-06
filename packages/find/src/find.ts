@@ -6,8 +6,9 @@
 // a code block (they have their own editors), and with case set aside by
 // Unicode's case folding, which keeps each character where it is (İ, whose lower
 // case is two characters, put every match after it one late: 0136); and what
-// replaces a match is inserted as typed.
-import { type Command, type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+// replaces a match is inserted as typed. What is code is its type's to say (0428 §3: `semantics.code`), where it says.
+import type { Node } from 'prosemirror-model';
+import { type Command, type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from 'prosemirror-state';
 import { findNext, findPrev, getMatchHighlights, getSearchState, search, SearchQuery, setSearchState } from 'prosemirror-search';
 import type { EditorView } from 'prosemirror-view';
 
@@ -16,8 +17,25 @@ export interface Match { from: number; to: number }
 /** The query's characters, each as itself in a regular expression (the `u` flag's rules). */
 const literally = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 
+/** What says a block is code: the document's type's meaning (`semantics.code`), kept in the editor's state by `codeIn`. */
+const codeKey = new PluginKey<((node: Node) => boolean) | null>('find-code');
+
+/**
+ * The editor's blocks of code as its document's type says (`semantics.code`); without a type that says, ProseMirror's
+ * own flag (`spec.code`). Before `findPlugin` among the editor's plugins: prosemirror-search marks the matches as its
+ * state is made, which reads this one's.
+ */
+export const codeIn = (code: ((node: Node) => unknown) | undefined) => new Plugin({
+  key: codeKey,
+  state: { init: () => (code ? (node: Node) => !!code(node) : null), apply: (_tr, v) => v },
+});
+
 /** Not in a code block. */
-const notInCode = (state: EditorState, m: Match) => !state.doc.resolve(m.from).parent.type.spec.code;
+const notInCode = (state: EditorState, m: Match) => {
+  const parent = state.doc.resolve(m.from).parent;
+  const code = codeKey.getState(state);
+  return !(code ? code(parent) : parent.type.spec.code);
+};
 
 /**
  * The query for `text`: a regular expression of its characters, as the

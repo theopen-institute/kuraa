@@ -628,6 +628,8 @@ test('a document on a phone never scrolls sideways (0343): a wide table scrolls 
     await page.getByTestId('cork-view:onetext:text').tap();
     const doc = page.getByTestId(`one-text:${folder}/b.md`);
     await expect(doc).toContainText('The end.');
+    // The live editor, not the preview drawn while it opens (which has the text too, and a mount of its own).
+    await expect(doc.getByTestId('editor-preview')).toHaveCount(0);
     expect(await doc.locator('.editor-mount').evaluate((e) => getComputedStyle(e).paddingLeft)).toBe('18px');
   } finally {
     await turn(false);

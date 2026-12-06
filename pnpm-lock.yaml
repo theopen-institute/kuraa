@@ -364,18 +364,9 @@ importers:
       '@codemirror/autocomplete':
         specifier: ^6.20.4
         version: 6.20.4
-      '@codemirror/commands':
-        specifier: ^6.11.1
-        version: 6.11.1
       '@codemirror/language':
         specifier: ^6.13.1
         version: 6.13.1
-      '@codemirror/language-data':
-        specifier: ^6.5.2
-        version: 6.5.2
-      '@codemirror/search':
-        specifier: ^6.7.2
-        version: 6.7.2
       '@codemirror/state':
         specifier: ^6.7.6
         version: 6.7.6
@@ -418,18 +409,9 @@ importers:
       '@tanstack/vue-query':
         specifier: ^5.108.4
         version: 5.108.4(vue@3.5.45(typescript@6.0.3))
-      emoji-picker-element:
-        specifier: ^1.30.0
-        version: 1.30.0
-      emoji-picker-element-data:
-        specifier: ^1.9.0
-        version: 1.9.0
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
-      franc:
-        specifier: ^6.2.0
-        version: 6.2.0
       markdown-it:
         specifier: ^14.3.3
         version: 14.3.3
@@ -567,9 +549,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -746,9 +725,6 @@ importers:
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
@@ -1056,6 +1032,9 @@ importers:
       '@kuraa-writer/templates':
         specifier: workspace:*
         version: link:../templates
+      '@kuraa-writer/text-editor':
+        specifier: workspace:*
+        version: link:../text-editor
       '@kuraa-writer/theme-editor':
         specifier: workspace:*
         version: link:../theme-editor
@@ -1083,6 +1062,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
       prosemirror-search:
         specifier: 1.1.1
         version: 1.1.1
@@ -1095,10 +1077,6 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
-    devDependencies:
-      prosemirror-model:
-        specifier: ^1.25.13
-        version: 1.25.13
 
   packages/format-image:
     dependencies:
@@ -2043,9 +2021,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
@@ -2186,9 +2161,6 @@ importers:
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/onetext':
         specifier: workspace:*
         version: link:../onetext
@@ -2220,12 +2192,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2239,6 +2205,88 @@ importers:
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+
+  packages/text-editor:
+    dependencies:
+      '@codemirror/commands':
+        specifier: ^6.11.1
+        version: 6.11.1
+      '@codemirror/language':
+        specifier: ^6.13.1
+        version: 6.13.1
+      '@codemirror/language-data':
+        specifier: ^6.5.2
+        version: 6.5.2
+      '@codemirror/search':
+        specifier: ^6.7.2
+        version: 6.7.2
+      '@codemirror/state':
+        specifier: ^6.7.6
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: ^6.43.15
+        version: 6.43.15
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
+      '@lezer/common':
+        specifier: ^1.5.5
+        version: 1.5.5
+      '@lezer/highlight':
+        specifier: ^1.2.5
+        version: 1.2.5
+      emoji-picker-element:
+        specifier: ^1.30.0
+        version: 1.30.0
+      emoji-picker-element-data:
+        specifier: ^1.9.0
+        version: 1.9.0
+      franc:
+        specifier: ^6.2.0
+        version: 6.2.0
+      prosemirror-commands:
+        specifier: ^1.7.2
+        version: 1.7.2
+      prosemirror-history:
+        specifier: ^1.5.1
+        version: 1.5.1
+      prosemirror-keymap:
+        specifier: ^1.2.3
+        version: 1.2.3
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-transform:
+        specifier: ^1.12.5
+        version: 1.12.5
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
+      '@kuraa-writer/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/text-type:
     devDependencies:

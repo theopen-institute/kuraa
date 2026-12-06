@@ -39,8 +39,11 @@ import { themeEditorClient } from '@kuraa-writer/theme-editor/client';
 import { readAloudClient } from '@kuraa-writer/read-aloud/client';
 import { coverPage } from '@kuraa-writer/cover/client';
 import { syncGitPage } from '@kuraa-writer/sync-git/client';
+import { editorPage } from '@kuraa-writer/text-editor/client';
 
 export const standardFeatureClients: Record<string, Page> = {
+  // Kuraa's own editor of text documents (0423 step 4): the surface that opens documents, a component as the rest are.
+  editor: editorPage,
   sidebar: sidebarClient,
   files: filesClient,
   compile: compilePage,

@@ -8,7 +8,7 @@
 // The providers are slots (§7, step 5b): one contribution at a time, the feature chosen in Settings (the workspace's, or
 // this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first).
 import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, chosenOf, pointKey, type DocumentTab, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/feature-kit/client';
-import { EDITOR_FOOTER, EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
+import { EDITOR_FOOTER, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
 
@@ -18,8 +18,8 @@ export interface InUse<T> {
   value: T;
 }
 
-/** The points read here, for what is refused of them. */
-export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, SHELL_PROVIDERS, EDITOR_PLUGINS, EDITOR_OVER_TITLE, EDITOR_UNDER_TITLE, EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
+/** The points read here, for what is refused of them (the editor's own its component reads: 0423 step 4). */
+export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, SHELL_PROVIDERS, EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
 
 /**
  * Why a feature's own contributions to a point are not used, in words, or null: its manifest does not name the point

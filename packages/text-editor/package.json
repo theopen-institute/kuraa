@@ -1,0 +1,74 @@
+{
+  "name": "@kuraa-writer/text-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "unsealed": "0426",
+  "kuraa": {
+    "id": "editor",
+    "label": "Editor",
+    "description": "Edits text documents, live with everyone in them: the text, its title, its Source view and its past versions.",
+    "onByDefault": true,
+    "page": "./src/client.ts",
+    "brings": {
+      "features": [
+        "editor"
+      ]
+    },
+    "requires": {
+      "kuraa.page": "5.0",
+      "shell.tabs": "1.0"
+    },
+    "uses": {
+      "kuraa.rooms": "1.0",
+      "kuraa.formats": "1.1",
+      "kuraa.blocks": "1.0",
+      "kuraa.code": "1.1",
+      "platform.spelling": "1.0"
+    },
+    "provides": {
+      "editor.plugins": "1.0",
+      "editor.overTitle": "1.0",
+      "editor.underTitle": "1.0",
+      "editor.embed": "1.0"
+    },
+    "may": [
+      "workspace.live",
+      "notify"
+    ]
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
+    "@lezer/common": "^1.5.5",
+    "@lezer/highlight": "^1.2.5",
+    "emoji-picker-element": "^1.30.0",
+    "emoji-picker-element-data": "^1.9.0",
+    "franc": "^6.2.0",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.1",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.5",
+    "prosemirror-view": "^1.42.9",
+    "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*",
+    "@kuraa-writer/format-pandoc": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*"
+  }
+}

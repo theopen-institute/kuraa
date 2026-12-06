@@ -121,7 +121,7 @@ function all() {
       <span class="find-count" data-testid="find-count">{{ query ? (counts.total ? S.of(counts.current || '–', counts.total) : S.none) : '' }}</span>
       <button
         type="button"
-        :class="['find-case', { active: caseSensitive }]"
+        :class="['find-case', { 'find-active': caseSensitive }]"
         :aria-pressed="caseSensitive"
         :title="S.matchCase"
         data-testid="find-case"
@@ -129,7 +129,7 @@ function all() {
       >Aa</button>
       <button type="button" :title="`${S.previous} (${SAID.shiftEnter})`" :aria-label="S.previous" data-testid="find-previous" :disabled="!counts.total" @click="go(-1)">↑</button>
       <button type="button" :title="`${S.next} (${SAID.enter})`" :aria-label="S.next" data-testid="find-next" :disabled="!counts.total" @click="go(1)">↓</button>
-      <button v-if="props.editable" type="button" :class="{ active: replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.replace }}</button>
+      <button v-if="props.editable" type="button" :class="{ 'find-active': replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.replace }}</button>
       <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="find-close" @click="emit('close')">✕</button>
     </div>
     <div v-if="replacing && props.editable" class="find-row">
@@ -139,18 +139,3 @@ function all() {
     </div>
   </div>
 </template>
-
-<style>
-/* Find's matches (prosemirror-search's classes: 0160), the selected one darker. */
-.ProseMirror-search-match { background: rgb(250 204 21 / 0.35); border-radius: var(--r-2); }
-.ProseMirror-active-search-match { background: rgb(250 160 21 / 0.7); border-radius: var(--r-2); }
-.find-bar {
-  position: absolute; top: 8px; right: 16px; z-index: 20; display: grid; gap: var(--sp-6); padding: var(--sp-6) var(--sp-8);
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font-size: var(--fs-13);
-}
-.find-row { display: flex; align-items: center; gap: var(--sp-4); }
-.find-row input { width: 14rem; font: inherit; padding: var(--sp-3) var(--sp-6); }
-.find-row button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-7); }
-.find-row button.active { background: var(--accent-soft); }
-.find-count { min-width: 4.5em; color: var(--muted); font-size: var(--fs-12); text-align: right; }
-</style>

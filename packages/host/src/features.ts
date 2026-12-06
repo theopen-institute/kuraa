@@ -33,7 +33,7 @@ import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
-import { manifestSchema, scopeProblem, serves, type Manifest } from './manifest-schema.js';
+import { manifestSchema, OFFERED, scopeProblem, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
@@ -189,11 +189,12 @@ const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}
 const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
 /**
- * The core's points, its shell's (0417 §1: `shell.surfaces`), the editor's and the views of shown files' (built in,
- * offered under their own names: `editor.footer`, `shown.places`) and the device's, which no feature provides (0403):
- * checked as a component loads, and on the page.
+ * The core's points, its shell's (0417 §1: `shell.surfaces`), the ⋯ menu's foot and the views of shown files' (offered
+ * under their own names: `editor.footer`, `shown.places`) and the device's, which no feature provides (0403): checked as
+ * a component loads, and on the page. The editor's own (`editor.plugins`, `editor.embed`, …) are its component's (0423
+ * step 4), a feature's points as any other's.
  */
-const isCorePoint = (point: string) => /^(kuraa|shell|editor|shown|platform)\./.test(point);
+const isCorePoint = (point: string) => point in OFFERED || /^(kuraa|shell|shown|platform)\./.test(point);
 const formatAt = { error: ': the format of what it keeps (format) is a whole number from 1.' };
 /** What a host half of the feature contract 4 said that kuraa.host 5.0 says elsewhere (0417 §4), and where. */
 const MOVED: { [was: string]: string } = {

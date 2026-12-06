@@ -10,6 +10,7 @@ import { mountApp, type Page } from '@kuraa-writer/client';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardPages } from '@kuraa-writer/formats/editor';
 import { standardFeatureClients } from '@kuraa-writer/features/client';
+import { standardManifests } from '@kuraa-writer/features/manifests';
 import { mermaidRenderer } from '@kuraa-writer/blocks-mermaid';
 import { resolveShell } from './shell.js';
 
@@ -22,4 +23,5 @@ const { shell, overrides, defaults: given } = resolveShell();
 // Someone added to a device several people use (0402), or the device signed out: no name taken from the computer (its
 // git identity, a link's): the welcome asks who it is, and offers those kept here.
 const defaults = personHere() ? {} : given;
-mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, blocks: [mermaidRenderer], shell, overrides, defaults });
+// Their manifests with them (0403), for the parts started before the host has said (the editor's: 0423 step 4).
+mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: standardManifests, blocks: [mermaidRenderer], shell, overrides, defaults });

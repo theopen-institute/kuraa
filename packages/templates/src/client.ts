@@ -2,6 +2,11 @@
 // dialog for that folder (`shell.surfaces`, the dialog layer), and Template for new documents… there, the same dialog
 // choosing what a draft there begins with; a folder made a templates folder, or an ordinary one again, from its menu,
 // and marked in the file tree (`kuraa.file-marks`); Save as template on a document's menu in the tree (`shell.menus`).
+//
+// Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
+// from styles.css, every class it draws starting "templates-", beside feature-ui's common ones). A template's title is
+// written as its type writes it (`header.title`), never by its nodes. packages/component-test/test/sealed.test.ts builds
+// and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
 import NewFromTemplate from './NewFromTemplate.vue';
@@ -9,6 +14,7 @@ import { inTemplates } from './contract.js';
 import { MAKE_FOLDER, SAVE, UNMAKE_FOLDER } from './routes.js';
 import { count, folders, forget, into, load, mode } from './store.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** Two pages, one before the other: a page to copy. */
 const PAGES = { paths: ['M5.5 2.5h5l3 3v8h-8z', 'M10.5 2.5v3h3', 'M3.5 5v9h7'] };
@@ -109,6 +115,7 @@ export const templatesClient = definePage('templates', (ctx) => {
         },
       }),
     ],
+    styles: STYLES,
     close: forget,
   };
 });

@@ -8,8 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { standardFeatures } from '@kuraa-writer/features';
 import { standardTypes } from '@kuraa-writer/formats';
-import { nodeFeatures, standardDevices } from '@kuraa-writer/run-components';
-import type { RunComponent } from '@kuraa-writer/run-kit';
+import { nodeFeatures } from '@kuraa-writer/run-components';
 import { loadComponents } from '../src/component-packages.js';
 
 /** A package of this repository's, by its name: its folder (as a component's folder is named, `--component <path>`). */
@@ -33,16 +32,14 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     const loaded = await loadComponents(components);
     expect(loaded.components.filter((c) => c.problem)).toEqual([]);
     // The features for every host, and those that run under Node alone (run-components' nodeFeatures: R, Podman, Pandoc,
-    // TinyTeX, Zotero, Kokoro, Cloud voices); the devices' run component the bridge's (0427 §7).
+    // TinyTeX, Zotero, Kokoro, Cloud voices, reMarkable).
     expect(loaded.features.map((f) => f.id).sort()).toEqual([...standardFeatures, ...nodeFeatures].map((f) => f.id).sort());
-    const run = loaded.run.filter((r): r is RunComponent => typeof r !== 'string');
-    expect(run.map((r) => r.name).sort()).toEqual(standardDevices.map((r) => r.name).sort());
     expect(loaded.formats.map((t) => t.id).sort()).toEqual(standardTypes.map((t) => t.id).sort());
     expect(loaded.languages.map((l) => l.pack.locale)).toContain('en');
     // Each feature's client half, and each format's page half, found; the block renderer the page's alone.
     const clients = new Set(loaded.clients.map((c) => c.id));
     for (const f of standardFeatures) expect(clients.has(f.id), f.id).toBe(true);
-    for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
+    for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'format-office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
     expect(loaded.components.filter((c) => c.brings.includes('client')).length).toBe(loaded.clients.length);
   });
 

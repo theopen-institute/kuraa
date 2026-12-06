@@ -42,7 +42,7 @@ const state = () => {
 </script>
 
 <template>
-  <BarMenu class="pdf-link-menu" :class="`pdf-link-${kind()}`" :win="win" :label="state()" bare data-testid="device-pdf-link" :data-state="kind()">
+  <BarMenu class="devices-pdf-link-menu" :class="`devices-pdf-link-${kind()}`" :win="win" :label="state()" bare data-testid="device-pdf-link" :data-state="kind()">
     <template #button>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
@@ -51,11 +51,11 @@ const state = () => {
         </g>
       </svg>
       <!-- Not kept in step: a mark of warning; a link to be made: a plus. -->
-      <span v-if="kind() !== 'linked'" class="pdf-link-badge" aria-hidden="true">{{ kind() === 'stopped' ? '!' : '+' }}</span>
+      <span v-if="kind() !== 'linked'" class="devices-pdf-link-badge" aria-hidden="true">{{ kind() === 'stopped' ? '!' : '+' }}</span>
     </template>
     <template #default="{ close }">
       <template v-if="link">
-        <p class="pdf-link-said" :class="{ 'pdf-link-warn': link.state === 'stopped' }" data-testid="device-pdf-link-menu">
+        <p class="devices-pdf-link-said" :class="{ 'devices-pdf-link-warn': link.state === 'stopped' }" data-testid="device-pdf-link-menu">
           {{ S.pdfLink.from(source()) }} ·
           <template v-if="link.state === 'stopped'">{{ S.pdfLink.stopped }}: {{ link.why.join(' ') }}</template>
           <template v-else>{{ S.pdfLink.marks(link.marks.written, source()) }} · <span :title="link.at ? new Date(link.at).toLocaleString() : ''">{{ link.at ? S.pdfLink.inStep(when(link.at)) : S.pdfLink.notYet }}</span></template>
@@ -64,7 +64,7 @@ const state = () => {
         <button type="button" role="menuitem" :disabled="!!busy" :title="S.pdfLink.unlinkTitle(source())" data-testid="device-pdf-unlink" @click="close(); emit('act', 'unlink')">{{ S.pdfLink.unlink }}</button>
       </template>
       <template v-else-if="match">
-        <p class="pdf-link-said" data-testid="device-pdf-link-menu">{{ S.pdfLink.same(match.title, source(), match.libraryName) }}<span v-if="match.mayWrite" class="muted"> · {{ match.mayWrite }}</span></p>
+        <p class="devices-pdf-link-said" data-testid="device-pdf-link-menu">{{ S.pdfLink.same(match.title, source(), match.libraryName) }}<span v-if="match.mayWrite" class="muted"> · {{ match.mayWrite }}</span></p>
         <template v-if="!match.mayWrite">
           <button type="button" role="menuitem" :disabled="!!busy" :title="S.pdfLink.copyTitle(source())" data-testid="device-pdf-copy" @click="close(); emit('act', 'copy')">{{ S.pdfLink.copyTo(source()) }}</button>
           <button type="button" role="menuitem" :disabled="!!busy" :title="S.pdfLink.linkTitle(label, source())" data-testid="device-pdf-link-it" @click="close(); emit('act', 'link')">{{ S.pdfLink.linkTo(source()) }}</button>
@@ -73,14 +73,3 @@ const state = () => {
     </template>
   </BarMenu>
 </template>
-
-<style>
-.pdf-link-menu { margin-left: auto; }
-.pdf-link-menu .bar-menu-button { position: relative; padding: var(--sp-4) var(--sp-6); }
-.pdf-link-linked .bar-menu-button { color: var(--accent); }
-.pdf-link-stopped .bar-menu-button { color: var(--warn, #b45309); }
-.pdf-link-available .bar-menu-button { color: var(--muted, currentColor); }
-.pdf-link-badge { position: absolute; right: 1px; top: 0; font-size: var(--fs-9); font-weight: 700; line-height: 1; }
-.pdf-link-warn { color: var(--warn, #b45309); }
-.pdf-link-said { margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-6); white-space: normal; overflow-wrap: anywhere; }
-</style>

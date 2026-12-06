@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub } from '../../packages/host/src/index.js';
-import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { openSettings } from './settings.js';
 
@@ -27,7 +27,7 @@ test('components from elsewhere: one that failed listed with why, one added from
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
     componentsDir: folder,
-    hosts: { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests], timings: TIMINGS, run: { components: standardDevices } },
+    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests], timings: TIMINGS },
   });
   await hub.hub.create('Notes');
   try {

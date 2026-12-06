@@ -9,6 +9,6 @@ import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { textTypes } from '@kuraa-writer/format-text';
 import { pdfFile } from '@kuraa-writer/format-pdf';
 import { imageFile } from '@kuraa-writer/format-image';
-import { officeFile } from '@kuraa-writer/office';
+import { officeFile } from '@kuraa-writer/format-office';
 
 export const standardTypes: FormatType[] = [pandocMarkdown, rmarkdown, ...textTypes, pdfFile, imageFile, officeFile];

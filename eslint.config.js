@@ -21,7 +21,7 @@ const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
 const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
 // The features (decisions 0082, 0091): the standard list's (what @kuraa-writer/features depends on) and the
 // example, and the features passed only where the host runs under Node (@kuraa-writer/run-components' nodeFeatures,
-// 0427: what runs code, Zotero, Kokoro, the cloud voices) or by tests (references-file, a provider of References from a
+// 0427: what runs code, Zotero, Kokoro, the cloud voices, the reMarkable) or by tests (references-file, a provider of References from a
 // file). Every package that depends on
 // the feature contract is one of these or the core: a new feature not in the list is said here, so the rules below
 // never miss one.
@@ -37,6 +37,7 @@ const FEATURES = [
   'references-file',
   'voice-kokoro',
   'voice-cloud',
+  'device-remarkable',
 ];
 // The editor's contract (0417 §1, 0418 §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are.
 const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'features', 'editor'];
@@ -198,16 +199,16 @@ export default tseslint.config(
   {
     // Office documents (0219): a shown type (its core and its engine's shapes, loaded by the host and the client:
     // headless), its view module (the browser), and its format service in the host (its host half's, 0428 §6, Node).
-    files: ['packages/office/src/index.ts', 'packages/office/src/engine/protocol.ts'],
+    files: ['packages/format-office/src/index.ts', 'packages/format-office/src/engine/protocol.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/run-kit', '@kuraa-writer/format-kit'], "The office format's core and its engine's shapes import kernel only."),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/run-kit', '@kuraa-writer/kernel'], "The office format's core and its engine's shapes import format-kit's types only (sealed, 0426)."),
       restrict(['vue', 'node:*', '@codemirror/*', 'prosemirror-*'], "The office format's core runs on the host and in the page."),
       restrict(['./view', './view/*', '../view/*', './service', './service.js', './download', './download.js'], "The office format's core loads neither its view nor its service."),
       noYjs,
     ),
   },
   {
-    files: ['packages/office/src/view/**'],
+    files: ['packages/format-office/src/view/**'],
     rules: merge(
       restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/feature-kit*', '@kuraa-writer/run-kit'], 'View modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['@codemirror/*', 'prosemirror-*', 'node:*'], 'View modules draw a file; they do not edit one as text.'),
@@ -215,7 +216,7 @@ export default tseslint.config(
     ),
   },
   {
-    files: ['packages/office/src/service.ts', 'packages/office/src/download.ts', 'packages/office/src/png.ts', 'packages/office/src/format-component.ts', 'packages/office/src/engine/host-engine.ts', 'packages/office/src/engine/worker-script.ts'],
+    files: ['packages/format-office/src/service.ts', 'packages/format-office/src/download.ts', 'packages/format-office/src/png.ts', 'packages/format-office/src/format-component.ts', 'packages/format-office/src/engine/host-engine.ts', 'packages/format-office/src/engine/worker-script.ts'],
     rules: merge(
       restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/run-kit*', 'vue', '@codemirror/*', 'prosemirror-*'], "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),
       restrictRegex('^@kuraa-writer/format-(?!kit(/host)?$)', "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),
@@ -256,13 +257,6 @@ export default tseslint.config(
     files: ['client.ts', 'client/**', '**/*.vue', ...(CLIENT_EXTRA[f] ?? [])].map((g) => `packages/${f}/src/${g}`),
     rules: merge(featureClient, noYjs, contractOnly(f)),
   })),
-  // The editor of text documents (0423 step 4, §7, §8): a component whose page part is all of it, in the browser, with a
-  // feature's page rules, and CodeMirror its own (its Source view, code blocks, past versions' source), as no other
-  // component's.
-  {
-    files: ['packages/text-editor/src/**'],
-    rules: merge(restrict(['@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', 'node:*'], 'The editor’s page part runs in the browser, and reaches the client only through @kuraa-writer/feature-kit/client (CodeMirror its own: 0423 §7).'), noYjs, contractOnly('text-editor')),
-  },
   // A component's contract (0146) is used by other components' halves, in the browser and on the host:
   // plain data and pure functions, no framework, no Node, no core.
   ...FEATURES.map((f) => ({
@@ -278,9 +272,22 @@ export default tseslint.config(
     ...(host.length ? [{ files: host, rules: merge(featureCore, noYjs, noPragmatic, sealedTo('host')) }] : []),
     { files: [`packages/${dir}/src/contract.ts`], rules: merge(restrict(['vue', 'node:*', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0146).'), noYjs, noPragmatic, ...contract.map(sealedTo)) },
   ]),
+  // format-pandoc's Source view look (0428 §1, FormatPage.source), sealed (0426 step 6): CodeMirror's language, tags and
+  // decorations, which the page shares (@codemirror/* in feature-kit's table), as the editor's Source view takes them.
   {
-    // The editor's points (0417 §1, 0418 §3): types and tokens, used by components' halves and by the client. The
-    // editor's code stays in the client.
+    files: ['packages/format-pandoc/src/editor/source.ts'],
+    rules: merge(restrict(['node:*'], 'The Source view’s look runs in the browser.'), noYjs, noPragmatic, sealedTo('page')),
+  },
+  // The editor of text documents (0423 steps 4 and 5, §7, §8), sealed: its page part is all of it, with a sealed page
+  // half's rules, after its blocks above, and CodeMirror its own (its Source view, code blocks, past versions' source)
+  // as no other component's (the page shares it, @codemirror/* in feature-kit's table).
+  {
+    files: ['packages/text-editor/src/**'],
+    rules: merge(restrict(['node:*'], 'The editor’s page part runs in the browser.'), noYjs, noPragmatic, sealedTo('page')),
+  },
+  {
+    // The editor's points (0417 §1, 0418 §3): types and tokens, used by components' halves and by the client; the
+    // editor itself is @kuraa-writer/text-editor (0423 step 5).
     files: ['packages/editor/src/**'],
     rules: merge(restrict(['vue', 'node:*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', '@codemirror/*'], "The editor's contract is types and tokens: no framework, no Node, no core (0418 §3)."), noYjs, noFeatures),
   },

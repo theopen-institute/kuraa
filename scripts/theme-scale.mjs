@@ -4,7 +4,7 @@
 // app's own stays as it was. Run once over the sources to sweep them; `--check` says, without changing anything, where
 // a size is still written as a number (a test runs it, so none comes back), and writes nothing.
 //
-// What it leaves as written: a document's own styles (`.prose`: its text is the theme's `doc-text`, its headings
+// What it leaves as written: a document's own styles (`.editor-prose`, 0423 step 5: its text is the theme's `doc-text`, its headings
 // `doc-headings`), a size in anything but px, a radius of 100px or more (a pill, a circle), a negative or zero one,
 // margins (they hold alignments a factor could undo), and a value with calc() or a variable in it.
 //
@@ -56,7 +56,7 @@ const left = [];
 
 /** A rule's or at-rule's selectors, from the declaration up: whether any is a document's own. */
 function inDocument(decl) {
-  for (let p = decl.parent; p; p = p.parent) if (p.type === 'rule' && /\.prose\b/.test(p.selector)) return true;
+  for (let p = decl.parent; p; p = p.parent) if (p.type === 'rule' && /\.(editor-)?prose\b/.test(p.selector)) return true;
   return false;
 }
 

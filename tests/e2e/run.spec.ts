@@ -50,8 +50,8 @@ async function open(browser: Browser, name: string, path: string): Promise<Page>
   return page;
 }
 
-const chunk = (page: Page, i: number) => page.locator('.code-node-code_chunk').nth(i);
-const output = (page: Page, i: number) => chunk(page, i).locator('.chunk-output');
+const chunk = (page: Page, i: number) => page.locator('.editor-code-node-code_chunk').nth(i);
+const output = (page: Page, i: number) => chunk(page, i).locator('.code-chunk-output');
 
 test('chunks run on the host, and everyone sees the outputs', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -68,14 +68,14 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
   // Run one chunk with its button: text output, credited to who ran it.
   await chunk(ada, 0).getByRole('button', { name: '▶ Run' }).click();
   await expect(output(ada, 0)).toContainText('[1] 42', { timeout: 30_000 });
-  await expect(output(ada, 0).locator('.chunk-meta')).toContainText('Ada');
+  await expect(output(ada, 0).locator('.code-chunk-meta')).toContainText('Ada');
   // Bo sees it too, without running anything.
   await expect(output(bo, 0)).toContainText('[1] 42');
 
   // ⇧⌘↩ in the next chunk; the session keeps x from the first one.
   await chunk(ada, 1).locator('.cm-content').click();
   await ada.keyboard.press(`${MOD}+Shift+Enter`);
-  const table = output(ada, 1).locator('.out-table');
+  const table = output(ada, 1).locator('.code-out-table');
   await expect(table).toBeVisible({ timeout: 30_000 });
   await expect(table.locator('thead')).toContainText('letter');
   await expect(table.locator('td.na')).toHaveText('NA');
@@ -83,14 +83,14 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
 
   // A plot, at the chunk's fig.width (4 in at 96 px per inch).
   await chunk(bo, 2).getByRole('button', { name: '▶ Run' }).click();
-  const img = output(ada, 2).locator('img.out-image');
+  const img = output(ada, 2).locator('img.code-out-image');
   await expect(img).toBeVisible({ timeout: 30_000 });
   await expect(img).toHaveAttribute('width', '384');
 
   // ⌘↩ runs just the current line.
   await chunk(ada, 0).locator('.cm-line').first().click();
   await ada.keyboard.press(`${MOD}+Enter`);
-  await expect(output(ada, 0).locator('.chunk-meta')).toContainText('Ran part', { timeout: 30_000 });
+  await expect(output(ada, 0).locator('.code-chunk-meta')).toContainText('Ran part', { timeout: 30_000 });
 
   // Every chunk above ran as it reads (a line run again does not change that): nothing to rebuild.
   for (const i of [1, 2]) await expect(chunk(ada, i).getByRole('button', { name: /above/ })).toHaveCount(0);
@@ -99,25 +99,25 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
   await chunk(ada, 1).locator('.cm-line').first().click();
   await ada.keyboard.press('End');
   await ada.keyboard.type(' # edited');
-  await expect(output(ada, 1).locator('.chunk-stale')).toHaveText('code changed since');
-  await expect(output(ada, 2).locator('.chunk-stale.upstream')).toHaveText('chunk “table” changed since');
-  await expect(output(bo, 2).locator('.chunk-stale.upstream')).toHaveText('chunk “table” changed since');
+  await expect(output(ada, 1).locator('.code-chunk-stale')).toHaveText('code changed since');
+  await expect(output(ada, 2).locator('.code-chunk-stale.code-chunk-upstream')).toHaveText('chunk “table” changed since');
+  await expect(output(bo, 2).locator('.code-chunk-stale.code-chunk-upstream')).toHaveText('chunk “table” changed since');
   // Rebuild above runs again from the changed chunk, and only that far.
   await chunk(bo, 2).getByRole('button', { name: 'Rebuild above' }).click();
-  await expect(output(ada, 1).locator('.chunk-stale')).toHaveCount(0, { timeout: 30_000 });
+  await expect(output(ada, 1).locator('.code-chunk-stale')).toHaveCount(0, { timeout: 30_000 });
   await expect(chunk(ada, 2).getByRole('button', { name: /above/ })).toHaveCount(0);
-  await expect(output(ada, 0).locator('.chunk-meta')).toContainText('Ran part');
+  await expect(output(ada, 0).locator('.code-chunk-meta')).toContainText('Ran part');
   // The plot still came from the old table until it runs again.
-  await expect(output(ada, 2).locator('.chunk-stale.upstream')).toBeVisible();
+  await expect(output(ada, 2).locator('.code-chunk-stale.code-chunk-upstream')).toBeVisible();
   await chunk(ada, 2).getByRole('button', { name: '▶ Run' }).click();
-  await expect(output(ada, 2).locator('.chunk-stale')).toHaveCount(0, { timeout: 30_000 });
+  await expect(output(ada, 2).locator('.code-chunk-stale')).toHaveCount(0, { timeout: 30_000 });
 
   // A long run can be interrupted, and the session carries on.
   await chunk(ada, 0).locator('.cm-line').first().click();
   await ada.keyboard.press('End');
   await ada.keyboard.type('; Sys.sleep(30)');
   await chunk(ada, 0).getByRole('button', { name: '▶ Run' }).click();
-  await expect(chunk(ada, 0).locator('.chunk-status')).toContainText('Running', { timeout: 30_000 });
+  await expect(chunk(ada, 0).locator('.code-chunk-status')).toContainText('Running', { timeout: 30_000 });
   await chunk(ada, 0).getByRole('button', { name: 'Stop' }).click();
   await expect(output(ada, 0)).toContainText('Interrupted.', { timeout: 10_000 });
   await ada.getByTestId('document-menu-button').click();
@@ -128,8 +128,8 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
   // Outputs come back after a reload; the file holds only what was typed.
   await bo.reload();
   await bo.getByTestId(`file:${path}`).click();
-  await expect(output(bo, 2).locator('img.out-image')).toBeVisible();
-  await expect(output(bo, 1).locator('.out-table')).toBeVisible();
+  await expect(output(bo, 2).locator('img.code-out-image')).toBeVisible();
+  await expect(output(bo, 1).locator('.code-out-table')).toBeVisible();
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('# edited');
   const text = readFileSync(join(E2E.dir, path), 'utf8');
   expect(text).not.toContain('[1] 42');
@@ -164,7 +164,7 @@ test('the Packages panel installs and removes packages for the workspace', async
   await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('R packages');
   await dialog.getByLabel('Packages to install').fill('hellno');
   await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(dialog.locator('.packages-result')).toHaveText('Installed hellno.', { timeout: 240_000 });
+  await expect(dialog.locator('.code-packages-result')).toHaveText('Installed hellno.', { timeout: 240_000 });
   await expect(dialog.locator('section', { hasText: 'In this workspace' }).locator('tr', { hasText: 'hellno' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
 
@@ -182,9 +182,9 @@ test('the Packages panel installs and removes packages for the workspace', async
   await page.getByTestId('document-menu').getByRole('menuitem', { name: 'Packages…' }).click();
   await dialog.getByLabel('Packages to install').fill('https://example.org/evil.tar.gz');
   await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(dialog.locator('.packages-result.warn')).toContainText('Not a package name this host installs');
+  await expect(dialog.locator('.code-packages-result.warn')).toContainText('Not a package name this host installs');
 
   await dialog.locator('tr', { hasText: 'hellno' }).getByRole('button', { name: 'Remove' }).click();
-  await expect(dialog.locator('.packages-result')).toContainText('Removed hellno');
+  await expect(dialog.locator('.code-packages-result')).toContainText('Removed hellno');
   await expect(dialog.locator('tr', { hasText: 'hellno' })).toHaveCount(0);
 });

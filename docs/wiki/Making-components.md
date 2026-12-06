@@ -1,8 +1,9 @@
 # Making components
 
 Kuraa is built of components, and anyone may write one: a feature (something you switch on), a format (a kind of
-document), a theme, a language pack, or a device (a reMarkable). What runs code (a language, where it runs, a tool, a
-renderer) is a feature's too, a device's ([below](#running-code-a-devices-feature)). This page
+document), a theme or a language pack. A kind of device people send documents to (a reMarkable) is a feature too, a
+provider of Devices ([below](#brokers-and-providers)); what runs code (a language, where it runs, a tool, a renderer)
+is a feature's, a device's ([below](#running-code-a-devices-feature)). This page
 is the map for a feature's author; the [component template](../../templates/component/README.md) is where to start,
 and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
 [0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
@@ -36,7 +37,7 @@ A contribution to a point the manifest does not name is refused.
 | `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | feature-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
-| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree, the Library), shown by whichever surface is in navigation (the sidebar, or another) |
+| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
@@ -77,7 +78,7 @@ component that names it.
 | `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
-| `@kuraa-writer/devices/contract` | The services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library) | page |
+| `@kuraa-writer/devices/contract` | `devices.kinds` (a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
 | `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
@@ -133,6 +134,13 @@ its page part returns, started with the fakes. A class name made as it runs is c
 other way, the app's own stylesheet styles, and its own templates draw, no class with a component's prefix (a test in
 the client keeps it so).
 
+What you draw in a document's text (an `editor.plugins` decoration, a mark in the margin, what is shown at the cursor)
+is styled the same way, by your classes. The editor's own classes are `editor-…` (its text `editor-prose`, a source
+file's lines `editor-lines`, the title `editor-title`): yours may name them beside one of your own
+(`.editor-prose .acme-wordcount-mark`), never alone. A document surface of yours that puts a bar in the band over the
+text (its frame's `top()`) keeps clear of the pane's Back and Forward by `--format-bar-start`, which the band sets, as
+Kuraa's editor does.
+
 ## The workspace's conventions
 
 What two components must do alike, or one workspace breaks, is Kuraa's own code, given to both parts by
@@ -143,6 +151,7 @@ functions over data, so a test runs them as they are, with no fake:
 | What | Members |
 |---|---|
 | Names and paths | `slugify`, `pathForTitle`, `folderName`, `untitledName`; a document's own files (`filesFolderOf`, `isOwnFileName`); a path written in a document (`relativeTarget`, `workspacePath`) |
+| The bibliography | `isFormerLibraryChoice` (what `.kuraa/references.json` held before it was the workspace's bibliography, read as none yet); its path is `WORKSPACE_BIBLIOGRAPHY`, from the kit's `/host` and `/client` |
 | The header's fields | `KURAA_FIELD_PREFIX`, `kuraaField`, `formerFieldName`, `fieldNames`, `fieldIn`, `writingFields` |
 | A document's id and links to it | `DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf` |
 | Imports and linkers | `IMPORTED_FROM`, `isImportPath`, `importOf`; `linkerOf`, `linkerFields`, `UNLINKED`, `whose`, `byView` |
@@ -165,7 +174,12 @@ A format is a component of two halves, each made with `defineFormat`: its host h
 type the host does more for, its `service`); its page half gives the type and what it does in the page: its editor
 module (`editor`) or a shown type's `view`, its header's form (`headerForm`, drawn into an element, reading and writing
 the open document's header that the editor gives it, `ctx.header()`), the languages it highlights in (`languages`),
-the Source view's look (`source`) and its `styles`, which are on the page while the format is in use. The title, the
+the Source view's look (`source`) and its `styles`, which are on the page while the format is in use. Its `styles`
+style everything it draws, its node views, its plugins' decorations, its schema's `toDOM` and a shown type's view alike,
+by classes prefixed with its component's id as any component's (`format-pandoc-citation`, `format-pdf-page`); where a
+rule is the document's as a whole, a plugin of its editor module may class the editor's view of its documents
+(format-pandoc's `format-pandoc-doc`). A library's own stylesheet goes under its class too (format-pdf's copy of pdf.js's,
+every selector under `.format-pdf-view`). The title, the
 header kept out of the page and the open document's header are the editor's, made from the type's `header`: a format
 draws none of them. A format built on Pandoc's Markdown builds on format-pandoc's contract
 (`@kuraa-writer/format-pandoc/contract`, its type: `createPandocType`; `/editor-contract`, its editor module:
@@ -173,8 +187,11 @@ draws none of them. A format built on Pandoc's Markdown builds on format-pandoc'
 manifest requires `kuraa.format` 4.0 and its peer is `@kuraa-writer/format-kit` `^4.0.0`.
 
 A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes: its
-`semantics` (which nodes are headings, links, links to documents, images, footnotes, code and its runs, line breaks,
-and how to make a heading, a paragraph or a link to a document in its schema), one `header` (its fields in the text,
+`semantics` (which nodes are headings and a heading's own identifier, `headingId`; links, links to documents, a link
+written over words and its address, `link`; images, footnotes, code and its runs, line breaks; and how to make a
+heading, a paragraph, a link to a document, words linked by a path or an address, `make.link`, or a link to put over
+words already there, `make.linkMark`, in its schema: the links component reads a type's links by these alone), one
+`header` (its fields in the text,
 its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
 are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
 its merge changes and its schema does not. Kuraa's own components read these, not Pandoc's node names: a type without
@@ -250,7 +267,8 @@ the surfaces about the document and the ⋯ menu read it from there (`SurfaceDoc
 `DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
-the shell's. Kuraa's own editor is the first such surface, a component's contribution like any other, started before
+the shell's. Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
+settings its own; [decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md), step 5), started before
 the host has said which components are in use (`definePage(…, { navigation: true })`), so a document reopened over a
 reload is drawn at once. With no surface in use for a document (the editor turned off), its tab says so, with *Open
 elsewhere* and the way to Settings › Components; the only one cannot be turned off
@@ -268,7 +286,8 @@ Where several components could do one job interchangeably (a source of reference
 **broker**: the component, or the core, that owns a **provider contract** (a point), gathers the components that
 contribute to it, its **providers**, and offers one service for the rest, its **consumers**, who never see a provider.
 References is a broker, Zotero a references provider, the Library view and the editor's @ consumers; read aloud a
-broker of voices, Kokoro and Cloud voices its providers. To add another
+broker of voices, Kokoro and Cloud voices its providers; Devices a broker of kinds of device, reMarkable
+(`device-remarkable`) its provider. To add another
 source of references, make a provider (contribute to the broker's point) rather than a feature of its own: it is listed,
 chosen and cited as every other is. Whether a job has a broker is decided job by job
 ([0418](../decisions/0418-the-core-the-shell-and-surfaces.md) §9).

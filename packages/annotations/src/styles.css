@@ -39,7 +39,7 @@
 .annotations-top-actions[hidden] { display: none; }
 .annotations-top:has(> .annotations-top-actions:not([hidden])) { padding-top: 10px; }
 .annotations-top:has(> .annotations-top-actions:not([hidden])) > .annotations-top-actions { transform: translateY(5px); }
-.ProseMirror:has(.doc-title-block:hover) .annotations-top-actions, .ProseMirror:has(.doc-title-block:focus-within) .annotations-top-actions, .annotations-top-actions:hover, .annotations-top-actions:focus-within { visibility: visible; opacity: 1; transition: opacity 0.15s; }
+.ProseMirror:has(.editor-title-block:hover) .annotations-top-actions, .ProseMirror:has(.editor-title-block:focus-within) .annotations-top-actions, .annotations-top-actions:hover, .annotations-top-actions:focus-within { visibility: visible; opacity: 1; transition: opacity 0.15s; }
 @media (hover: none) { .annotations-top-actions { visibility: visible; opacity: 0.7; } }
 .annotations-top-action { all: unset; display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border-radius: 6px; color: var(--muted, #666); font: 12px/18px var(--font, system-ui); cursor: pointer; white-space: nowrap; }
 .annotations-top-action[hidden] { display: none; }

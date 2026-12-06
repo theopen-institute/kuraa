@@ -11,7 +11,7 @@
 // (or an emoji) is two wide, a combining mark none. (The kernel's count, which it
 // keeps a table's lines by when a file a cell names moves: 0136.)
 
-import { charWidth, displayWidth } from '@kuraa-writer/kernel';
+import { charWidth, displayWidth } from '@kuraa-writer/format-kit';
 
 export { displayWidth };
 

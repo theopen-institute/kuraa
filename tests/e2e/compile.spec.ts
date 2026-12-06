@@ -322,9 +322,9 @@ test('what is new in an arranged folder goes at its top and stays there, given a
   await page.keyboard.type('In the middle of it.');
   await expect.poll(orderOf(folder)).toMatch(/^untitled-\S+ zebra\.md b\.md a\.md$/);
   await expect.poll(rowsIn(page, folder)).toMatch(/^untitled-\S+ zebra\.md b\.md a\.md$/);
-  await page.getByTestId('editor').locator('h1.doc-title').click();
+  await page.getByTestId('editor').locator('h1.editor-title').click();
   await page.keyboard.type('Middle');
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Middle');
+  await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('Middle');
   await page.getByTestId(`file:${folder}/a.md`).click();
   await expect.poll(orderOf(folder)).toBe('middle.md zebra.md b.md a.md');
   await expect.poll(rowsIn(page, folder)).toBe('middle.md zebra.md b.md a.md');

@@ -193,6 +193,34 @@ export interface FormatViewContext {
   place?: unknown;
   /** Say where it is now, as JSON (as it is scrolled, zoomed), to be given back as `place`. Kept with its tab, in this browser. */
   keep?(place: unknown): void;
+  /**
+   * A layer of whoever showed the file over each of its pages (0426 H9, `shown.view` 1.1: a device's ink over a PDF's
+   * pages), where the view lays the file out in pages: called as each page is drawn, and again each time it is drawn
+   * anew (zoomed), what it returned called as the page is drawn again, let go, or the file closed. A view that has no
+   * pages calls it never.
+   */
+  layer?(page: PageLayer): (() => void) | void;
+}
+
+/**
+ * A page of a file shown, as a layer over it is given it (`FormatViewContext.layer`, 0426 H9): an element of its own
+ * over the page, as large as the page is drawn, above its text and taking no pointer itself (what is drawn in it takes
+ * the pointer where it says so: `pointer-events`), and how the view lays the page out.
+ */
+export interface PageLayer {
+  /** The page, from 1. */
+  page: number;
+  /** The element over it, empty, its own to fill: as large as the page is drawn, whatever the zoom. */
+  element: HTMLElement;
+  /** The page's size in its own units (a PDF's points), unzoomed. */
+  size: { width: number; height: number };
+  /** How many of the screen's pixels a unit of `size` is drawn at now. */
+  scale(): number;
+  /**
+   * This page's share of what is selected in the view now: its words, and a rectangle for each piece of them, in the
+   * page's units from its top left; null where nothing on this page is selected.
+   */
+  selection(): { text: string; rects: { x: number; y: number; w: number; h: number }[] } | null;
 }
 
 /**
@@ -359,11 +387,12 @@ export type {
 
 /**
  * The kernel's functions a format needs, by name (0423 Q9, 0428 §7): merging by words and lines, a document's
- * conflicts' markers, widths, word counts, the bibliography's paths, documents' ids and links, images' kinds.
+ * conflicts' markers, widths, word counts, the bibliography's paths, documents' ids and links, images' kinds, and a
+ * path in the workspace from a document's link and back (`workspacePath`, `relativeTarget`: @since 4.0, 0426 step 6).
  */
 export {
   bibliographyPaths, charWidth, countWords, diff3, displayWidth, DOC_SCHEME, documentIdOf, documentLinkOf, formerFieldName, hunksBy, IMAGE_MIME, matches, matchesBy,
-  MAX_IMAGE_BYTES, mergeWords, ORIGINAL, WORKSPACE_BIBLIOGRAPHY,
+  MAX_IMAGE_BYTES, mergeWords, ORIGINAL, relativeTarget, WORKSPACE_BIBLIOGRAPHY, workspacePath,
 } from '@kuraa-writer/kernel';
 
 /**

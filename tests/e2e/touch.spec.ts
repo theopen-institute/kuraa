@@ -275,9 +275,16 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await expect(page.getByTestId(`file:${path}`)).toBeVisible();
   expect(await small(page)).toEqual([]);
 
-  await page.getByTestId('sidebar-views').tap();
+  // The header's menu of places (0429), and one of yours from it: Into ▾ above it.
+  await page.getByTestId('workspace-switcher').tap();
   expect(await small(page)).toEqual([]);
-  await page.keyboard.press('Escape');
+  await page.getByTestId('sidebar-view:library:library').tap();
+  await expect(page.getByTestId('sidebar-into')).toBeVisible();
+  expect(await small(page)).toEqual([]);
+  const open = ((await page.getByTestId('sidebar-into-name').textContent()) ?? '').trim();
+  await page.getByTestId('workspace-switcher').tap();
+  await page.getByTestId('context-menu').locator('[data-testid^="workspace:"]').filter({ hasText: open }).first().tap();
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
   await page.getByTestId('sidebar-search').tap();
   expect(await small(page)).toEqual([]);
   await page.keyboard.press('Escape');
@@ -290,7 +297,8 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await page.keyboard.press('Escape');
 
   await page.getByTestId('show-navigation').tap();
-  await page.getByTestId('sidebar-settings').tap();
+  await page.getByTestId('workspace-switcher').tap();
+  await page.getByTestId('workspace-settings').tap();
   await expect(page.getByTestId('settings-tab-you')).toBeVisible();
   expect(await small(page)).toEqual([]);
   // Each tab its whole name, none over the next.
@@ -771,14 +779,14 @@ test('a pinch zooms an image and a PDF, each its own (0345); the page itself is 
   const view = page.getByTestId('pdf-view');
   const fit = view.getByRole('button', { name: 'Fit width' });
   await expect(fit).toHaveAttribute('aria-pressed', 'true');
-  const canvas = view.locator('.pdf-page canvas').first();
+  const canvas = view.locator('.format-pdf-page canvas').first();
   await expect(canvas).toBeVisible();
   const before = (await canvas.boundingBox())!.width;
-  await pinch(view.locator('.pdf-pages'), 80, 160);
+  await pinch(view.locator('.format-pdf-pages'), 80, 160);
   await expect(fit).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(async () => (await view.locator('.pdf-page canvas').first().boundingBox())?.width ?? 0).toBeGreaterThan(before * 1.6);
+  await expect.poll(async () => (await view.locator('.format-pdf-page canvas').first().boundingBox())?.width ?? 0).toBeGreaterThan(before * 1.6);
   // Its pages no longer scaled for the pinch, but drawn again.
-  expect(await view.locator('.pdf-pages').evaluate((el) => el.style.transform)).toBe('');
+  expect(await view.locator('.format-pdf-pages').evaluate((el) => el.style.transform)).toBe('');
 });
 
 /** A finger held on `from` till its menu opens, drawn to (x, y) in `steps` moves, and let go there (or the touch cancelled). */

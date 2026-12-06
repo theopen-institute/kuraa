@@ -85,7 +85,7 @@ class ColumnsView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
   constructor() {
-    this.dom = this.contentDOM = el('div', 'columns-block');
+    this.dom = this.contentDOM = el('div', 'format-pandoc-columns');
     this.dom.dataset.testid = 'columns';
   }
   update(node: PMNode): boolean {
@@ -104,11 +104,11 @@ class ColumnView implements NodeView {
   private gutter: HTMLElement | null = null;
 
   constructor(private node: PMNode, private readonly view: EditorView, private readonly getPos: () => number | undefined) {
-    this.dom = el('div', 'column-block');
+    this.dom = el('div', 'format-pandoc-column');
     this.dom.dataset.testid = 'column';
-    this.contentDOM = el('div', 'column-body');
+    this.contentDOM = el('div', 'format-pandoc-column-body');
     if (view.editable) {
-      const gutter = el('div', 'column-gutter');
+      const gutter = el('div', 'format-pandoc-column-gutter');
       gutter.contentEditable = 'false';
       gutter.dataset.testid = 'column-gutter';
       gutter.title = 'Drag to change the columns’ widths';
@@ -147,7 +147,7 @@ class ColumnView implements NodeView {
     const startX = e.clientX;
     let a = widths[index - 1]!;
     gutter.setPointerCapture(e.pointerId);
-    this.dom.parentElement?.classList.add('columns-resizing');
+    this.dom.parentElement?.classList.add('format-pandoc-columns-resizing');
     const move = (ev: PointerEvent) => {
       a = Math.round(Math.min(sum - 10, Math.max(10, widths[index - 1]! + (ev.clientX - startX) / pxPerPct)));
       this.flex(a, prevDom);
@@ -158,7 +158,7 @@ class ColumnView implements NodeView {
       gutter.removeEventListener('pointermove', move);
       gutter.removeEventListener('pointerup', done);
       gutter.removeEventListener('pointercancel', done);
-      this.dom.parentElement?.classList.remove('columns-resizing');
+      this.dom.parentElement?.classList.remove('format-pandoc-columns-resizing');
       delete gutter.dataset.widths;
       const at = this.getPos();
       if (at === undefined || this.view.isDestroyed) return;
@@ -519,7 +519,7 @@ export function columnsPlugin(ctx: Pick<EditorContext, 'isRemote'>): Plugin {
             hide();
             return false;
           }
-          line ??= Object.assign(document.createElement('div'), { className: 'column-drop' });
+          line ??= Object.assign(document.createElement('div'), { className: 'format-pandoc-column-drop' });
           line.dataset.testid = 'column-drop';
           const r = target.rect;
           Object.assign(line.style, { top: `${r.top}px`, height: `${r.height}px`, left: `${(target.side === 'left' ? r.left : r.right) - 2}px` });

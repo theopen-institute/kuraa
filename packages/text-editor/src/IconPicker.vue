@@ -26,7 +26,7 @@ onMounted(async () => {
   const { Picker } = await import('emoji-picker-element');
   if (!emojiHost.value) return;
   picker = new Picker({ dataSource: emojiData, locale: 'en' }) as unknown as HTMLElement;
-  picker.classList.add('icon-picker-emoji');
+  picker.classList.add('editor-icon-picker-emoji');
   picker.addEventListener('emoji-click', onEmoji);
   emojiHost.value.append(picker);
 });
@@ -53,29 +53,29 @@ const more = computed(() => {
 </script>
 
 <template>
-      <div class="icon-picker-head">
+      <div class="editor-icon-picker-head">
         <h2 id="icon-picker-title">{{ S.overTitle.pickerTitle }}</h2>
-        <div class="icon-picker-tabs" role="tablist">
+        <div class="editor-icon-picker-tabs" role="tablist">
           <button type="button" role="tab" :aria-selected="tab === 'emoji'" data-testid="icon-tab-emoji" @click="tab = 'emoji'">{{ S.overTitle.emoji }}</button>
           <button type="button" role="tab" :aria-selected="tab === 'icons'" data-testid="icon-tab-icons" @click="showIcons">{{ S.overTitle.icons }}</button>
         </div>
-        <button v-if="has" type="button" class="icon-picker-remove" data-testid="icon-remove" @click="emit('chosen', null)">{{ S.common.remove }}</button>
+        <button v-if="has" type="button" class="editor-icon-picker-remove" data-testid="icon-remove" @click="emit('chosen', null)">{{ S.common.remove }}</button>
       </div>
-      <div v-show="tab === 'emoji'" ref="emojiHost" class="icon-picker-emoji-host" />
-      <div v-show="tab === 'icons'" class="icon-picker-icons">
-        <input v-model="query" type="search" class="icon-picker-search" :placeholder="S.overTitle.searchIcons" :aria-label="S.overTitle.searchIcons" spellcheck="false" data-testid="icon-search">
+      <div v-show="tab === 'emoji'" ref="emojiHost" class="editor-icon-picker-emoji-host" />
+      <div v-show="tab === 'icons'" class="editor-icon-picker-icons">
+        <input v-model="query" type="search" class="editor-icon-picker-search" :placeholder="S.overTitle.searchIcons" :aria-label="S.overTitle.searchIcons" spellcheck="false" data-testid="icon-search">
         <p v-if="!icons" class="muted">{{ S.overTitle.loading }}</p>
         <p v-else-if="!found.length" class="muted">{{ S.overTitle.noIcons }}</p>
-        <ul v-else class="icon-picker-grid">
+        <ul v-else class="editor-icon-picker-grid">
           <li v-for="i in found" :key="i.name">
             <button type="button" :title="i.name" :aria-label="i.name" :data-testid="`icon:${i.name}`" @click="emit('chosen', i.name)">
-              <svg class="file-icon" viewBox="0 0 24 24" style="stroke-width: 1.65" aria-hidden="true" focusable="false">
+              <svg class="file-icon editor-icon-picker-glyph" viewBox="0 0 24 24" style="stroke-width: 1.65" aria-hidden="true" focusable="false">
                 <component :is="tag" v-for="([tag, attrs], n) in i.node" :key="n" v-bind="attrs" />
               </svg>
             </button>
           </li>
         </ul>
-        <p v-if="more" class="muted icon-picker-more">{{ S.overTitle.moreIcons(more) }}</p>
+        <p v-if="more" class="muted editor-icon-picker-more">{{ S.overTitle.moreIcons(more) }}</p>
       </div>
       <div class="modal-actions">
         <button type="button" @click="emit('close')">{{ S.common.close }}</button>

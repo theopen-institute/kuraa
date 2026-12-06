@@ -1,4 +1,4 @@
-// Builds the LibreOffice @kuraa-writer/office runs: LibreOffice's own WebAssembly build
+// Builds the LibreOffice @kuraa-writer/format-office runs: LibreOffice's own WebAssembly build
 // (static/README.wasm.md, "Building headless LibreOffice as WASM for use in another
 // product"), from the commit sources.json's tag names, headless (no Qt: Kuraa draws
 // the window, LibreOfficeKit paints the document), with Writer, Calc and Impress,
@@ -7,8 +7,8 @@
 // handled in one pass of the main loop (02), and LibreOfficeKit's callbacks queued in
 // the module's memory for a JavaScript client on any thread (03).
 //
-//   node packages/office/build/build-libreoffice.mjs [--minutes <n>]
-//     → packages/office/build/out/: soffice.js.br, soffice.wasm.br, soffice.data.br,
+//   node packages/format-office/build/build-libreoffice.mjs [--minutes <n>]
+//     → packages/format-office/build/out/: soffice.js.br, soffice.wasm.br, soffice.data.br,
 //       soffice.data.js.metadata.br, the licences, SHA256SUMS and manifest.json
 //
 // On Linux only, with Emscripten's SDK active (emcc on the PATH, the version

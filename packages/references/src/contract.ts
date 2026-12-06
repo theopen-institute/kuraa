@@ -12,8 +12,7 @@
 // Items are given as CSL JSON, so nothing outside a provider depends on its source's own schema. Plain types, two
 // constants and a pure function: no framework, no state. Members added within 1.x say `@since references.sources 1.n`
 // or `@since references.libraries 1.n`.
-import { extensionPoint, type Json, type ShownGlyphPage } from '@kuraa-writer/feature-kit';
-import type { DeviceHighlight, DeviceInk } from '@kuraa-writer/run-kit';
+import { extensionPoint, type DeviceHighlight, type DeviceInk, type Json, type ShownGlyphPage } from '@kuraa-writer/feature-kit';
 
 /** An item as CSL JSON: `type`, `title`, `author`, `issued`, … (only what a source has). */
 export type CslItem = Record<string, unknown>;

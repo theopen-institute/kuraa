@@ -4,9 +4,11 @@
 //
 // What is done with the devices is this feature's (0196, step 10; the core's before): sending a document, the marks
 // made on what was sent placed in its document, the overview and the device's library, notebooks brought in and
-// linked. The devices and their pairings are the person's, the core's (Settings › Components › Devices), given to it
-// as the core's `devices` service (only on a host that is the person's own, or their seat on a server: 0385), with the
-// PDF a document is sent as and a PDF's text, which rendering makes.
+// linked. Since 0427 §4 it is the broker of devices: its person part (person-part.ts, broker.ts) reads the kinds of
+// device its providers contribute (`devices.kinds`: a reMarkable, device-remarkable's, with that provider's own pairing)
+// and offers them as its service (`devices.connections`), which this workspace part asks for (only on a host that is the
+// person's own, or their seat on a server: 0385). The PDF a document is sent as, and where it came from, are the core's
+// (`kuraa.rendered`), as rendering is.
 //
 // Its routes, defined once in ./routes.ts (0417 §8) and asked by its page from the same definitions:
 //
@@ -34,8 +36,8 @@
 //                   new version and the ids of the strokes and highlights added; refused while the person has not
 //                   allowed it
 import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
-import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, type RouteCall } from '@kuraa-writer/feature-kit/host';
-import { DEVICES_SERVICE, type DevicesService, type PageEdit } from '@kuraa-writer/run-kit';
+import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import { DEVICE_CONNECTIONS, type DeviceConnections, type PageEdit } from './contract.js';
 import { CAPTURES, DOCUMENT, EDIT, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
 import { served as servedAs } from './served.js';
 import { SentMarks } from './marks.js';
@@ -52,7 +54,7 @@ export const sentStamp = (d: Date) =>
   `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** What is said where changing a device from Kuraa is off (0252, 0390). */
-const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Switch it on in Settings › Components › Devices.`;
+const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Switch it on in Settings › Components › You.`;
 
 /** A folder a request names ('' the top level), as a prefix of paths in it; null where it is no folder of the workspace. */
 function folderOf(given: string): string | null {
@@ -63,13 +65,19 @@ function folderOf(given: string): string | null {
 
 export const devicesFeature = defineHost({
   id: 'devices',
-  // The person's devices (0196, step 10: the core's service), and the documents linked to their notebooks; a linked
-  // notebook's document and drawings made again as it changes. Their reference libraries, for their PDFs linked to a
-  // library's (0251), in the part that is theirs (0298).
+  // The person's devices, its providers' (0427 §4: its own service, `devices.connections`), and the documents linked to
+  // their notebooks; a linked notebook's document and drawings made again as it changes. Their reference libraries, for
+  // their PDFs linked to a library's (0251), in the part that is theirs (0298).
   person: devicesPart,
   workspace(ctx) {
-    const devices = () => ctx.service<DevicesService>(DEVICES_SERVICE);
-    const marks = new SentMarks(devices, (p) => ctx.typeOf(p));
+    const devices = () => ctx.service<DeviceConnections>(DEVICE_CONNECTIONS);
+    /** The core's renders (`kuraa.rendered`): the PDF a document is sent as, and this workspace as an origin names it. */
+    const rendered = (): RenderedService => {
+      const r = ctx.service<RenderedService>(RENDERED_SERVICE);
+      if (!r) throw routeError('not-found', 'This host renders nothing for a workspace.');
+      return r;
+    };
+    const marks = new SentMarks(devices, async () => (await ctx.service<RenderedService>(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
     const books = notebooks(ctx, devices);
     // Each device listened to once it is first seen (the host has its devices only once its components are loaded,
     // after its features open): what it sent let go as it says it changed, its marks read afresh when next asked, and
@@ -88,26 +96,26 @@ export const devicesFeature = defineHost({
     books.onRound(listen);
 
     /** The person's devices, for a route only they may use; a refusal on a host that is not theirs. */
-    const personal = (): DevicesService => {
+    const personal = (): DeviceConnections => {
       const s = devices();
       if (!s) throw routeError('not-found', NOT_HERE);
       return s;
     };
     /** A route of the person's devices: its devices listened to first, its failure said as a route's (`saidAs`). */
-    const served = <D extends RouteDef>(def: D, handle: (call: RouteCall<D>, s: DevicesService) => RouteAnswer<D> | Promise<RouteAnswer<D>>) =>
+    const served = <D extends RouteDef>(def: D, handle: (call: RouteCall<D>, s: DeviceConnections) => RouteAnswer<D> | Promise<RouteAnswer<D>>) =>
       servedAs(def, (call) => {
         listen();
         return handle(call, personal());
       });
     /** The connection of a device the host has, paired here. */
-    const connected = async (s: DevicesService, id: string) => {
+    const connected = async (s: DeviceConnections, id: string) => {
       const device = s.devices().find((d) => d.id === id);
       if (!device) throw routeError('not-found', 'This host has no such device.');
       const c = await s.connection(id);
-      if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
+      if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › You.`);
       return { device, c };
     };
-    const browsable = async (s: DevicesService, id: string) => {
+    const browsable = async (s: DeviceConnections, id: string) => {
       const { device, c } = await connected(s, id);
       if (!c.library) throw new Error(`A ${device.label}’s library cannot be browsed.`);
       return c.library;
@@ -144,7 +152,7 @@ export const devicesFeature = defineHost({
           if (!c.send) throw new Error(`Documents cannot be sent to a ${device.label}.`);
           if (!c.send.formats.includes('pdf')) throw new Error(`A ${device.label} does not take PDFs.`);
           // The PDF as rendered; where it came from and its comments written and drawn in by the device (0242).
-          const made = await s.rendered(body.path);
+          const made = await rendered().pdf(body.path);
           const name = `${nameable(made.title)}${comments.length ? ' (with comments)' : ''} · ${sentStamp(new Date())}`;
           const item = await c.send.send(made.pdf, 'pdf', name, [nameable(made.workspace)], { origin: made.origin, ...(comments.length ? { comments } : {}) });
           return { name: item.name, folder: item.folder, device: device.label, ...(item.inMargin !== undefined ? { inMargin: item.inMargin, atEnd: item.atEnd ?? 0 } : {}) };
@@ -169,7 +177,7 @@ export const devicesFeature = defineHost({
         // Every device the host has, as the Devices view shows it: those not paired here with nothing but their name.
         served(OVERVIEW, async ({ query }, s) => {
           const fresh = query.fresh === '1';
-          const workspace = await s.workspace();
+          const workspace = await rendered().workspace();
           const files = await ctx.list();
           const out = [];
           for (const device of s.devices()) {
@@ -268,8 +276,8 @@ export const devicesFeature = defineHost({
           if (!c.pages) return null;
           const doc = await c.pages.read(id);
           const linked = doc.format === 'notebook' ? (await books.linksByNotebook()).get(`${device}:${id}`) ?? null : null;
-          // Whether its pages may be written from here (0252): the device can, and the person allows it (the core gives
-          // `edit` only then). An EPUB's pages are the tablet's own layout: not written.
+          // Whether its pages may be written from here (0252): the device can, and the person allows it (Devices' broker
+          // gives `edit` only then). An EPUB's pages are the tablet's own layout: not written.
           return { ...doc, linked, editable: !!c.pages.edit && doc.format !== 'epub' };
         }),
 

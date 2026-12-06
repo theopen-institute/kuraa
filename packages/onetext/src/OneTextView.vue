@@ -159,11 +159,11 @@ function onKey(e: KeyboardEvent) {
     void goTo(next, 'start');
     return;
   }
-  const inTitle = !!(e.target as HTMLElement).closest('.doc-title');
+  const inTitle = !!(e.target as HTMLElement).closest('.editor-title');
   // Its header block (0428 §2: its type's `header.block`), before which there is nothing to go up to.
   const first = view.state.doc.firstChild;
   const headerEnd = first && ctx.files.typeOf(path)?.header?.block?.is(first) ? first.nodeSize : 0;
-  const top = !inTitle && view.hasFocus() && !view.dom.querySelector('.doc-title') && view.state.selection.empty && view.endOfTextblock('up') && view.state.selection.$head.before(1) <= headerEnd;
+  const top = !inTitle && view.hasFocus() && !view.dom.querySelector('.editor-title') && view.state.selection.empty && view.endOfTextblock('up') && view.state.selection.$head.before(1) <= headerEnd;
   const before = inTitle || top ? nextDocument(list.value, path, -1) : null;
   if (!before) return;
   e.preventDefault();

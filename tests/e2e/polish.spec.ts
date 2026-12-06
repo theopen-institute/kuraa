@@ -45,7 +45,7 @@ test('an empty document says how to start; ⌘/ lists the cues and keys, from th
   await expect(page.getByTestId('editor')).toBeFocused();
 
   await openFile(page, path);
-  const placeholder = page.getByTestId('editor').locator('.empty-placeholder');
+  const placeholder = page.getByTestId('editor').locator('.editor-placeholder');
   await expect(placeholder).toHaveAttribute('data-placeholder', 'Start writing…');
   // Drawn, but not text for screen readers and apps that read the screen: the editor's placeholder (0118).
   const editor = page.getByTestId('editor');
@@ -135,7 +135,7 @@ test('tasks: a box to tick by a click, "- [ ] " and "[x] " typed, a new one afte
   await openApp(page);
   await openFile(page, path);
   const saved = () => readFileSync(join(E2E.dir, path), 'utf8');
-  const boxes = page.getByTestId('editor').locator('li.task > input.task-box');
+  const boxes = page.getByTestId('editor').locator('li.format-pandoc-task > input.format-pandoc-task-box');
   await expect(boxes).toHaveCount(2);
   await expect(boxes.nth(0)).not.toBeChecked();
   await expect(boxes.nth(1)).toBeChecked();

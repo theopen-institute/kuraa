@@ -50,10 +50,6 @@
       "host": true
     },
     {
-      "name": "@kuraa-writer/run-kit/devices",
-      "host": true
-    },
-    {
       "name": "@kuraa-writer/run-kit/node",
       "host": true
     },
@@ -96,6 +92,7 @@
     },
     {
       "name": "@kuraa-writer/devices/contract",
+      "host": true,
       "page": true
     },
     {
@@ -167,14 +164,16 @@
       "page": true
     },
     {
-      "name": "@kuraa-writer/feature-ui/icons",
+      "name": "@kuraa-writer/feature-ui/ErrorBanner.vue",
       "page": true
     },
     {
-      "name": "@kuraa-writer/format-pdf/PdfView.vue",
-      "page": true,
-      "published": false,
-      "why": "The PDF viewer, shared so that the Library and Devices show PDFs with format-pdf's (0334); a component's, not published: a contract member is to show one (`mountShown`)"
+      "name": "@kuraa-writer/feature-ui/FeatureMount.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/icons",
+      "page": true
     },
     {
       "name": "vue",

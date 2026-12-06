@@ -97,35 +97,34 @@ class CodeView implements NodeView {
 
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
-    this.dom.className = `code-node code-node-${node.type.name}`;
+    this.dom.className = `editor-code-node editor-code-node-${node.type.name}`;
     this.isEditable = view.editable;
     const header = document.createElement('div');
-    header.className = 'code-node-header';
+    header.className = 'editor-code-node-header';
     const h = hint.header;
     const editableAttr = h?.attr || hint.languageAttr;
     if (editableAttr) {
-      if (h?.prefix) header.append(Object.assign(document.createElement('span'), { className: 'code-node-affix', textContent: h.prefix }));
+      if (h?.prefix) header.append(Object.assign(document.createElement('span'), { className: 'editor-code-node-affix', textContent: h.prefix }));
       this.input = document.createElement('input');
-      this.input.className = 'code-node-attr';
+      this.input.className = 'editor-code-node-attr';
       this.input.spellcheck = false;
       this.input.value = String(node.attrs[editableAttr] ?? '');
       this.input.placeholder = hint.languageAttr ? S.code.language : '';
       this.input.readOnly = !this.isEditable;
       this.input.addEventListener('change', () => this.setAttr(editableAttr, this.input!.value));
       header.append(this.input);
-      if (h?.suffix) header.append(Object.assign(document.createElement('span'), { className: 'code-node-affix', textContent: h.suffix }));
+      if (h?.suffix) header.append(Object.assign(document.createElement('span'), { className: 'editor-code-node-affix', textContent: h.suffix }));
     } else if (h?.prefix) {
-      this.label = Object.assign(document.createElement('span'), { className: 'code-node-label', textContent: h.prefix });
+      this.label = Object.assign(document.createElement('span'), { className: 'editor-code-node-label', textContent: h.prefix });
       header.append(this.label);
     }
     // At the header's right: a chunk's run controls (a component's to draw), then Copy and Delete, which every block has.
     const tools = document.createElement('span');
-    tools.className = 'code-node-tools';
+    tools.className = 'editor-code-node-tools';
     this.code = ctx.code;
     if (this.code?.(node)?.run && ctx.runner) {
       this.runner = ctx.runner;
       this.actions = document.createElement('span');
-      this.actions.className = 'chunk-actions';
       tools.append(this.actions);
     }
     this.deleteBtn = this.deleteButton();
@@ -160,6 +159,7 @@ class CodeView implements NodeView {
     mine.add(this);
     if (this.runner) {
       this.output = document.createElement('div');
+      this.output.className = 'editor-chunk-output';
       this.output.contentEditable = 'false';
       this.dom.append(this.output);
       this.unsubscribe = this.runner.onChange(() => this.tell());
@@ -179,20 +179,20 @@ class CodeView implements NodeView {
     this.blocks = blocks;
     this.keepDrawings = keep;
     this.drawing = document.createElement('div');
-    this.drawing.className = 'code-drawing';
+    this.drawing.className = 'editor-code-drawing';
     this.drawing.contentEditable = 'false';
     this.drawing.hidden = true;
     this.drawing.title = S.code.drawingTitle;
     // A click on the drawing shows the code, to change it.
     this.drawing.addEventListener('mousedown', (e) => {
       e.preventDefault();
-      this.dom.classList.add('editing');
+      this.dom.classList.add('editor-editing');
       this.cm.focus();
     });
     this.dom.append(this.drawing);
-    this.dom.addEventListener('focusin', () => this.dom.classList.add('editing'));
+    this.dom.addEventListener('focusin', () => this.dom.classList.add('editor-editing'));
     this.dom.addEventListener('focusout', (e) => {
-      if (!this.dom.contains(e.relatedTarget as Node | null)) this.dom.classList.remove('editing');
+      if (!this.dom.contains(e.relatedTarget as Node | null)) this.dom.classList.remove('editor-editing');
     });
     this.stopDrawing.push(blocks.onChange(() => this.draw()));
     this.draw();
@@ -219,12 +219,12 @@ class CodeView implements NodeView {
     const ticket = ++this.drawTicket;
     const claim = this.claimed();
     if (!claim) {
-      this.dom.classList.remove('drawn', 'draw-failed');
+      this.dom.classList.remove('editor-drawn', 'editor-draw-failed');
       box.hidden = true;
       box.replaceChildren();
       return;
     }
-    this.dom.classList.add('drawn');
+    this.dom.classList.add('editor-drawn');
     box.hidden = false;
     const text = this.node.textContent;
     void this.blocks!.draw(claim, text, this.dom.clientWidth || 680).then((d) => {
@@ -232,11 +232,11 @@ class CodeView implements NodeView {
       const el = 'svg' in d ? drawingElement(d.svg) : null;
       if (el) {
         box.replaceChildren(el);
-        this.dom.classList.remove('draw-failed');
+        this.dom.classList.remove('editor-draw-failed');
         this.keepSoon(claim, text);
       } else {
-        box.replaceChildren(Object.assign(document.createElement('pre'), { className: 'out-error', textContent: 'error' in d ? d.error : S.code.drawingUnreadable }));
-        this.dom.classList.add('draw-failed');
+        box.replaceChildren(Object.assign(document.createElement('pre'), { className: 'editor-drawing-error', textContent: 'error' in d ? d.error : S.code.drawingUnreadable }));
+        this.dom.classList.add('editor-draw-failed');
       }
     });
   }
@@ -275,7 +275,8 @@ class CodeView implements NodeView {
     this.changed.clear();
     this.actions.replaceChildren();
     this.output.replaceChildren();
-    this.output.className = 'chunk-output';
+    // Its own class alone again: what the component that draws it added (its own, and how the run stands) taken away.
+    this.output.className = 'editor-chunk-output';
     this.output.hidden = true;
     this.drawnBy = this.runner?.drawer() ?? null;
     if (!this.drawnBy) return;
@@ -360,7 +361,7 @@ class CodeView implements NodeView {
   private button(label: string, title: string, onClick: () => void, className = ''): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `chunk-button ${className}`;
+    b.className = `editor-chunk-button ${className}`;
     b.textContent = label;
     b.title = title;
     // Focus stays where it is: a drawn block's header, shown while its code has focus, is not hidden under the press
@@ -396,7 +397,7 @@ class CodeView implements NodeView {
 
   /** Delete: the whole block, code and header, gone from the document (⌘Z brings it back). */
   private deleteButton(): HTMLButtonElement {
-    const b = this.button(S.common.delete, S.code.deleteTitle, () => this.remove(false), 'delete');
+    const b = this.button(S.common.delete, S.code.deleteTitle, () => this.remove(false), 'editor-chunk-delete');
     b.dataset.testid = 'code-delete';
     b.hidden = !this.isEditable;
     return b;
@@ -594,7 +595,7 @@ class AtomView implements NodeView {
   dom: HTMLElement;
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'atom' }>, ask?: NodeViewContext['ask']) {
     this.dom = document.createElement('span');
-    this.dom.className = `atom ${hint.className ?? ''}`;
+    this.dom.className = `editor-atom ${hint.className ?? ''}`;
     this.render();
     this.dom.title = S.code.doubleClick;
     this.dom.addEventListener('dblclick', (e) => {

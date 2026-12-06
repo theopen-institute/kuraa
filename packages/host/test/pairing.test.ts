@@ -3,7 +3,7 @@
 // one of the code's few tries; an offer ends when taken, refused or expired.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { ATTEMPTS, PairError, WORDS, formatCode, makeCode, offerPairing, parseCode, redeemPairing } from '../src/peers/pairing.js';
+import { ATTEMPTS, PairError, WORDS, formatCode, localOpaque, makeCode, offerPairing, parseCode, redeemPairing, type OpaqueRunner } from '../src/peers/pairing.js';
 
 let testnet: Testnet;
 beforeAll(async () => {
@@ -90,6 +90,35 @@ describe('pairing', () => {
     expect(((await redeemPairing('guitar sunset').catch((x: unknown) => x)) as PairError).reason).toBe('code');
     expect(() => offerPairing('invite', identity)).toThrow('kuraa-invite:');
   });
+
+  // As an iPhone's host has them run, in its render page (0300): each step's input and output as JSON, a while later.
+  const copied = (v: unknown) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)) as unknown);
+  const away: OpaqueRunner = async (step, input) => {
+    await new Promise((r) => setTimeout(r, 5));
+    return copied(await localOpaque(step, copied(input)));
+  };
+
+  it('pairs with OPAQUE’s steps run elsewhere, on either side, and still refuses wrong words', async () => {
+    const offer = offerPairing('identity', identity, { bootstrap: bootstrap(), opaque: away });
+    await offer.ready;
+    expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'identity', line: identity });
+    expect(await offer.done).toBe('paired');
+
+    const other = offerPairing('invite', invite, { bootstrap: bootstrap() });
+    await other.ready;
+    const e = await redeemPairing(wrongWords(other.code), { bootstrap: bootstrap(), ms: 20_000, opaque: away }).catch((x: unknown) => x);
+    expect((e as PairError).reason).toBe('words');
+    expect(await redeemPairing(other.code, { bootstrap: bootstrap(), ms: 20_000, opaque: away })).toEqual({ kind: 'invite', line: invite });
+    expect(await other.done).toBe('paired');
+  }, 60_000);
+
+  it('says at once when OPAQUE’s steps cannot run (no render page), and an offer ends', async () => {
+    const none: OpaqueRunner = () => Promise.reject(new Error('the render page is not open'));
+    await expect(redeemPairing(formatCode(makeCode()), { bootstrap: bootstrap(), ms: 20_000, opaque: none })).rejects.toThrow('the render page is not open');
+    const offer = offerPairing('invite', invite, { bootstrap: bootstrap(), opaque: none });
+    await expect(offer.ready).rejects.toThrow('the render page is not open');
+    expect(await offer.done).toBe('cancelled');
+  }, 20_000);
 
   it('expires, or is called off', async () => {
     const short = offerPairing('invite', invite, { bootstrap: bootstrap(), ms: 500 });

@@ -74,14 +74,14 @@ const widthItems = (): WindowMenuItem[] =>
 </script>
 
 <template>
-  <div class="ink-bar" data-testid="ink-bar">
+  <div class="devices-ink-bar" data-testid="ink-bar">
     <!-- What is in hand, as icons (their names on hovering, and to assistive technology). -->
-    <span class="ink-modes" role="group" :aria-label="S.ink.tools">
+    <span class="devices-ink-modes" role="group" :aria-label="S.ink.tools">
       <button
         v-for="m in MODES"
         :key="m.mode"
         type="button"
-        class="ink-mode"
+        class="devices-ink-mode"
         :aria-pressed="tool.mode === m.mode"
         :aria-label="m.label"
         :title="m.title"
@@ -93,7 +93,7 @@ const widthItems = (): WindowMenuItem[] =>
     </span>
     <!-- The highlighter's colour, or the pen's kind, colour and width: each a dropdown. -->
     <BarMenu v-if="tool.mode === 'highlighter'" :win="win" :items="() => colourItems(MARKERS, tool.marker, 'marker', 'ink-marker')" :label="`${S.ink.colour}: ${nameOf(MARKERS, tool.marker)}`" data-testid="ink-marker-menu">
-      <template #button><span class="ink-colour" :style="{ '--ink': tool.marker }" data-testid="ink-marker-now" /></template>
+      <template #button><span class="devices-ink-colour" :style="{ '--ink': tool.marker }" data-testid="ink-marker-now" /></template>
     </BarMenu>
     <select
       v-if="tool.mode === 'text'"
@@ -111,30 +111,18 @@ const widthItems = (): WindowMenuItem[] =>
         <option v-for="p in PENS" :key="p.id" :value="p.id">{{ p.label }}</option>
       </select>
       <BarMenu :win="win" :items="() => colourItems(COLOURS, tool.colour, 'colour', 'ink-colour')" :label="`${S.ink.colour}: ${nameOf(COLOURS, tool.colour)}`" data-testid="ink-colour-menu">
-        <template #button><span class="ink-colour" :style="{ '--ink': tool.colour }" data-testid="ink-colour-now" /></template>
+        <template #button><span class="devices-ink-colour" :style="{ '--ink': tool.colour }" data-testid="ink-colour-now" /></template>
       </BarMenu>
       <BarMenu :win="win" :items="widthItems" :label="`${S.ink.width}: ${WIDTHS.find((w) => w.w === tool.width)?.label ?? tool.width}`" data-testid="ink-width-menu">
-        <template #button><span class="ink-width" :style="lineOf(tool.width)" /></template>
+        <template #button><span class="devices-ink-width" :style="lineOf(tool.width)" /></template>
       </BarMenu>
     </template>
-    <button v-if="tool.mode !== 'text'" type="button" class="ink-mode" :disabled="!undoable" :aria-label="S.ink.undo" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">
+    <button v-if="tool.mode !== 'text'" type="button" class="devices-ink-mode" :disabled="!undoable" :aria-label="S.ink.undo" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3M2.8 6.5h6.7a3.8 3.8 0 0 1 0 7.5H7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" /></svg>
     </button>
-    <span class="ink-said muted" data-testid="ink-state" aria-live="polite">{{ failed ? '' : writing ? S.ink.writing(label) : '' }}</span>
-    <span v-if="failed" class="ink-failed" role="alert" data-testid="ink-failed">{{ S.ink.failed(failed) }}</span>
+    <span class="devices-ink-said muted" data-testid="ink-state" aria-live="polite">{{ failed ? '' : writing ? S.ink.writing(label) : '' }}</span>
+    <span v-if="failed" class="devices-ink-failed" role="alert" data-testid="ink-failed">{{ S.ink.failed(failed) }}</span>
     <!-- The caller's, at the bar's end (a PDF's link to a library, 0251). -->
     <slot />
   </div>
 </template>
-
-<style>
-.ink-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
-.ink-bar button, .ink-bar select { font-size: var(--fs-12); }
-.ink-modes { display: inline-flex; gap: var(--sp-2); }
-.ink-mode { display: inline-flex; align-items: center; justify-content: center; padding: var(--sp-4) var(--sp-6); }
-.ink-bar button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
-.ink-colour { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--border); }
-.ink-width { display: block; flex: none; width: 16px; background: currentColor; border-radius: var(--r-2); }
-.ink-said { min-width: 0; }
-.ink-failed { color: var(--warn, #b45309); }
-</style>

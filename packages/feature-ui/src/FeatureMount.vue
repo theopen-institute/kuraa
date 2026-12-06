@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// An element a feature draws into (0082): a panel or a part of Settings. The
-// feature's `mount` is given it once it is on the page, and what it returns
-// takes it down when this goes, or when what is mounted changes.
+// An element a component draws into (0082): a panel, a part of Settings, a band over or under a document's title
+// (0375, 0414). Its `mount` is given it once it is on the page, and what it returns takes it down when this goes, or when
+// what is mounted changes. The page's one copy (0423 step 5), the core's and the editor's. It draws no class of its own:
+// whoever draws it gives it theirs (`class="…"`, on its element).
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 
 const props = defineProps<{ mount: (element: HTMLElement) => () => void; testid?: string }>();
@@ -32,5 +33,5 @@ onBeforeUnmount(take);
 </script>
 
 <template>
-  <div ref="root" class="feature-mount" :data-testid="testid" />
+  <div ref="root" :data-testid="testid" />
 </template>

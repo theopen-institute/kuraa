@@ -2,20 +2,22 @@
 // page of its own with a policy of its own, which connects to the hub (RENDER_PAGE_PATH) with its access code and runs
 // each job it is handed in a worker. Renders are given this as their RendererContext.webAssembly. One page at a time:
 // a page that connects takes over from the one before, whose jobs fail. What the page runs, and the files it loads
-// them from, are the renderers' (their `page`, kuraa.run.renderers 1.0, 0426 H7): the host imports none.
+// them from, are the renderers' (their `page`, kuraa.run.renderers 1.0, 0426 H7): the host imports none. The page also
+// runs OPAQUE's steps for pairing words (0171) where the host cannot (opaque(): @serenity-kit/opaque is WebAssembly).
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { ProgramJob, ProgramRun, RendererPage, RenderPageFile, WebAssemblyJobs } from '@kuraa-writer/run-kit';
-import { pack, unpack, type DoneHead, type PageSays } from '@kuraa-writer/kernel/render-wire';
+import { pack, unpack, type DoneHead, type OpaqueStep, type PageSays } from '@kuraa-writer/kernel/render-wire';
 
 /** The most a page may send at once: what a job writes (a book as EPUB with its images). */
 const MAX_MESSAGE = 1024 * 1024 * 1024;
 
+/** A job's run, or an OPAQUE step's output, awaited. */
 interface Waiting {
-  resolve(run: ProgramRun): void;
+  resolve(answer: unknown): void;
   reject(e: Error): void;
 }
 
@@ -113,11 +115,12 @@ export class RenderPage implements WebAssemblyJobs {
     } catch {
       return;
     }
-    if (said?.type === 'failed') {
+    if (said?.type === 'failed' || said?.type === 'answer') {
       const w = this.waiting.get(said.id);
       if (!w) return;
       this.waiting.delete(said.id);
-      w.reject(new Error(String(said.message)));
+      if (said.type === 'answer') w.resolve(said.output);
+      else w.reject(new Error(String(said.message)));
     }
   }
 
@@ -159,7 +162,7 @@ export class RenderPage implements WebAssemblyJobs {
       this.waiting.set(id, {
         resolve: (r) => {
           signal.removeEventListener('abort', stop);
-          resolve(r);
+          resolve(r as ProgramRun);
         },
         reject: (e) => {
           signal.removeEventListener('abort', stop);
@@ -172,6 +175,25 @@ export class RenderPage implements WebAssemblyJobs {
         const w = this.waiting.get(id);
         this.waiting.delete(id);
         w?.reject(new Error(`the render page could not be given the job: ${e.message}`));
+      });
+    });
+  }
+
+  /**
+   * One of OPAQUE's steps (pairing words, 0171), run in the page: for a host with no WebAssembly, where
+   * @serenity-kit/opaque cannot run. The page waited for a while if it is not there yet, like a job's.
+   */
+  async opaque(step: OpaqueStep, input: unknown): Promise<unknown> {
+    if (this.closed) throw new Error('The host is closing.');
+    const ws = await this.pageNow(new AbortController().signal);
+    if (!ws) throw new Error('Pairing words need the app open on this device (its render page is not open)');
+    const id = this.nextId++;
+    return new Promise<unknown>((resolve, reject) => {
+      this.waiting.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ type: 'opaque', id, step, input }), (e) => {
+        if (!e) return;
+        this.waiting.delete(id);
+        reject(new Error(`the render page could not be given the step: ${e.message}`));
       });
     });
   }

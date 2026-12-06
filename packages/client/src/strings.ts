@@ -1258,13 +1258,11 @@ export const S = {
       formats: 'Document formats',
       blocks: 'Blocks',
       features: 'Features',
-      devices: 'Devices',
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
       blocks: 'Blocks in documents shown as what they describe, a diagram or a chart, by the language their fence names (```mermaid). Drawn in the app from the block’s text, and kept for exports; nothing is added to the document.',
       features: 'What workspaces, people and devices can do beyond writing, each said under where it is switched: a workspace turns on those it uses, keeping what they make in files beside the documents; you, yours; each device, its own, among them the languages code runs in, where it runs, and the tools it downloads when needed, kept once on this computer.',
-      devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
@@ -1485,12 +1483,6 @@ export const S = {
     scheme: 'Appearance',
     schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
   }, 'theme'),
-  /** Settings › You › Typing (0274, step 4): smart punctuation, for this person in this browser. */
-  smart: messages('core', {
-    legend: 'Typing',
-    label: 'Smart punctuation',
-    about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. In this browser, for you alone.',
-  }, 'smart'),
   /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
   workspaceKeys: messages('core', {
     legend: 'Workspace keys',

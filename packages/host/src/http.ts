@@ -1031,11 +1031,11 @@ const offers = new Map<string, Offered>();
 const OFFER_KEPT_MS = 15 * 60_000;
 
 /** The line a pairing code carries, fetched: refused if it is not of the kind wanted (the code is spent then). */
-export async function redeemed(host: Host | { bootstrap?: unknown[] }, typed: string, kind: 'invite' | 'identity'): Promise<string> {
+export async function redeemed(host: Host | import('./peers/pairing.js').PairOptions, typed: string, kind: 'invite' | 'identity'): Promise<string> {
   const { PairError, redeemPairing } = await pairing();
   let got;
   try {
-    got = await redeemPairing(typed, { bootstrap: 'options' in host ? bootstrapOf(host) : host.bootstrap });
+    got = await redeemPairing(typed, 'options' in host ? { bootstrap: bootstrapOf(host), opaque: host.options.opaque } : host);
   } catch (e) {
     throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e;
   }
@@ -1066,7 +1066,7 @@ const pairingRoutes: Route[] = [
     const now = Date.now();
     for (const [id, o] of offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) offers.delete(id);
     const { OFFER_MS, offerPairing } = await pairing();
-    const offer = offerPairing(kind, shown, { bootstrap: bootstrapOf(host) });
+    const offer = offerPairing(kind, shown, { bootstrap: bootstrapOf(host), opaque: host.options.opaque });
     const id = randomBytes(16).toString('base64url');
     const entry: Offered = { offer, state: 'waiting', at: now };
     offers.set(id, entry);

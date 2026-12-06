@@ -7,7 +7,7 @@
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDict, PDFDocument, PDFName, PDFNumber } from 'pdf-lib';
-import type { ShownGlyph, ShownGlyphPage } from '@kuraa-writer/kernel';
+import type { ShownGlyph, ShownGlyphPage } from '@kuraa-writer/format-kit';
 import { eachPage } from './text.js';
 
 type Matrix = [number, number, number, number, number, number];

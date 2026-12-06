@@ -115,10 +115,10 @@ const removing = shallowRef<Row | null>(null);
 async function removeIt(elsewhere: boolean): Promise<string | null> {
   return person.value && removing.value ? person.value.revoke(removing.value.key, elsewhere) : null;
 }
-async function removed(elsewhere: boolean) {
+async function removed(elsewhere: boolean, recovered: boolean) {
   const name = removing.value?.name ?? '';
   removing.value = null;
-  await done(null, elsewhere ? S.account.removedElsewhere(name) : S.account.removed(name));
+  await done(null, recovered ? S.account.removedRecovered(name) : elsewhere ? S.account.removedElsewhere(name) : S.account.removed(name));
 }
 
 // Add a device: your identity, copied or shown as words (0171) ------------------
@@ -369,7 +369,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     </template>
 
     <p v-if="message" :class="['menu-facts', message.ok ? '' : 'person-error']" data-testid="person-status" role="status">{{ message.text }}</p>
-    <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" @cancel="removing = null" @removed="removed" />
+    <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" :device-key="removing.key" :person="person" @cancel="removing = null" @removed="removed" />
   </div>
 </template>
 

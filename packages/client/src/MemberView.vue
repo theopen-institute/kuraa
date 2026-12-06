@@ -13,6 +13,8 @@ import { computed, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { S } from './strings.js';
+import { personShellFor } from './hostPerson.js';
+import type { PersonShell } from './shell.js';
 import { time } from './labels.js';
 import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
@@ -74,6 +76,8 @@ async function lostOrStolen(d: Device) {
   // One of yours (0433): removed, not blocked, by Account's dialog.
   if (m.value.p.you) {
     note.value = null;
+    // You on this device, for the dialog to recover your identity where the device is lost or stolen (0435).
+    ownPerson.value ??= await personShellFor(props.api).catch(() => null);
     removingOwn.value = d;
     return;
   }
@@ -85,6 +89,7 @@ async function lostOrStolen(d: Device) {
 
 /** One of your own computers being removed (0433), in RemoveDeviceDialog. */
 const removingOwn = shallowRef<Device | null>(null);
+const ownPerson = shallowRef<PersonShell | null>(null);
 async function removeOwn(elsewhere: boolean): Promise<string | null> {
   const d = removingOwn.value;
   if (!d) return null;
@@ -96,7 +101,8 @@ async function removeOwn(elsewhere: boolean): Promise<string | null> {
     return (e as Error).message;
   }
 }
-async function ownRemoved() {
+async function ownRemoved(_elsewhere: boolean, recovered: boolean) {
+  if (recovered && removingOwn.value) note.value = S.account.removedRecovered(removingOwn.value.name);
   removingOwn.value = null;
   await load();
 }
@@ -180,7 +186,7 @@ async function rename(current: string) {
         <li v-if="!devices.length && !you" class="muted">{{ S.people.noComputers }}</li>
       </ul>
       <p v-if="note" class="menu-facts" role="status" data-testid="device-note">{{ note }}</p>
-      <RemoveDeviceDialog v-if="removingOwn" :name="removingOwn.name" :seen="removingOwn.lastSeen ?? null" :remove="removeOwn" @cancel="removingOwn = null" @removed="ownRemoved" />
+      <RemoveDeviceDialog v-if="removingOwn" :name="removingOwn.name" :seen="removingOwn.lastSeen ?? null" :remove="removeOwn" :device-key="removingOwn.key" :person="ownPerson" @cancel="removingOwn = null" @removed="ownRemoved" />
 
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">

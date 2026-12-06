@@ -150,6 +150,8 @@ export interface PersonShell {
   again(line: string): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */
   copyRecovery(): Promise<boolean>;
+  /** Your recovery key, where it is still on this device, to recover with at once (0435); else null. */
+  recoveryLine(): Promise<string | null>;
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */
   recoverySaved(): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */

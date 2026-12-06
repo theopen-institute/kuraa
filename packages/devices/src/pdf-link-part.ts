@@ -12,7 +12,7 @@
 //   POST   pdf-links/keep     { id }: kept in step now (a stopped one tried again)
 //   POST   pdf-links/unlink   { id }: the link ended; what was written stays in the library
 import { createHash } from 'node:crypto';
-import type { PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
+import type { PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { REFERENCE_LIBRARIES, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import type { DeviceConnections } from './contract.js';
 import { PdfLinks, type PdfLinkWorld } from './pdf-links.js';

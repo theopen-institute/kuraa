@@ -3,7 +3,7 @@
 // workspace again. Against a workspace of its own making, which counts what is read.
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
-import { callRoute, type WorkspaceContext, type FeatureEvents, type Json } from '@kuraa-writer/feature-kit/host';
+import { callRoute, type WorkspaceContext, type FeatureEvents, type Json } from '@kuraa-writer/host-kit';
 import { detailsFeature } from '../src/index.js';
 import { DOCUMENTS } from '../src/routes.js';
 

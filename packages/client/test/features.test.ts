@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
 import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
-import type { CoreHost } from '@kuraa-writer/feature-kit/client';
-import { makePlatform } from '@kuraa-writer/feature-kit/platform';
+import type { CoreHost } from '@kuraa-writer/page-kit';
+import { makePlatform } from '@kuraa-writer/platform-kit';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
 /** A manifest's points (0403), as the host says them: what is not said, none. */

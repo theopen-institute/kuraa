@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { contribute, defineHost, type Download } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, type Download } from '@kuraa-writer/host-kit';
 import { standardManifests } from '@kuraa-writer/features';
 import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { saying, VOICES, type VoiceSource } from '@kuraa-writer/read-aloud/contract';

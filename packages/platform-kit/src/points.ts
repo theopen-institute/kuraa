@@ -1,0 +1,26 @@
+// The points platform-kit describes (0403 step 5; its own table since 0434, moved from feature-kit's), each at its
+// version, `major.minor`: the one place a version of them is written, and where it goes up. Each member added within
+// a major is marked `@since platform.<name> 1.n`.
+//
+// Plain data: no Node, no DOM, nothing imported but a type, so that every module of the kit may read it.
+import type { PointVersion } from '@kuraa-writer/feature-kit';
+
+/** platform-kit's points, by id. */
+export const POINTS = Object.freeze({
+  // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
+  'platform.spelling': '1.0',
+  'platform.speech': '1.0',
+  'platform.save': '1.0',
+  'platform.share': '1.0',
+  'platform.open': '1.0',
+  'platform.menuBar': '1.0',
+  'platform.pick': '1.0',
+  'platform.popupMenus': '1.1',
+  'platform.haptics': '1.0',
+  'platform.device': '1.0',
+  'platform.notify': '1.1',
+  'platform.links': '1.0',
+  'platform.searchIndex': '1.0',
+  'platform.keyStore': '1.0',
+  'platform.wake': '1.0',
+} as const satisfies { readonly [id: string]: PointVersion });

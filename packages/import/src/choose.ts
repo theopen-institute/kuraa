@@ -7,7 +7,7 @@
 // whether it is one of its own and what of it to send.
 import { unzipSync } from 'fflate';
 import type { Contributed } from '@kuraa-writer/feature-kit';
-import type { PickedFile } from '@kuraa-writer/feature-kit/platform';
+import type { PickedFile } from '@kuraa-writer/platform-kit';
 import type { ImportSource, Offered, SourceEntry } from './contract.js';
 
 export interface Chosen {

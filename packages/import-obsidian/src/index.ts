@@ -5,7 +5,7 @@
 // its page half says which of what is dropped or chosen is a vault (./client,
 // SOURCES); this, its host half, plans the folder from what is sent (PLANS),
 // which Import writes and adds at once. Nothing without Import.
-import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { PLANS } from '@kuraa-writer/import/contract';
 import { planVault } from './plan.js';
 

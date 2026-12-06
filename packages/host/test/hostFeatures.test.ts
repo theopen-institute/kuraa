@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa-writer/feature-kit/host';
+import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa-writer/host-kit';
 
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value: value as string }) } } });
 import { manifestOf } from './manifest-of.js';

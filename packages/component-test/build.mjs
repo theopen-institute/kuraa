@@ -30,13 +30,13 @@ const common = { absWorkingDir: HERE, bundle: true, platform: 'node', target: 'n
 // kinds registered themselves before the list they go in was there).
 // What the host shares left out by exact name (a module of a shared package that is not itself shared, built in).
 // The check starts a component's page part with the fakes (0426 §3), built in here, and gives its page module the
-// author's feature-kit page entry, the fakes' own: a peer, as the rest of feature-kit.
-await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: [...NATIVE, 'typescript', '@kuraa-writer/feature-kit/client'], plugins: [sharedExternal] });
+// author's page-kit, the fakes' own: a peer, as the other kits.
+await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: [...NATIVE, 'typescript', '@kuraa-writer/page-kit'], plugins: [sharedExternal] });
 // The command, using that module beside it.
 await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
 // The fakes (0417 §12), for an author's tests in Node or a page-like environment: no host in them and nothing of Node's,
 // @kuraa-writer/component-fakes built in, every package it imports the author's own (the kits, ProseMirror: peers).
-await build({ absWorkingDir: HERE, bundle: true, platform: 'neutral', target: 'es2023', format: 'esm', logLevel: 'warning', entryPoints: { fakes: 'src/fakes.ts' }, outdir: 'dist', external: ['@kuraa-writer/feature-kit', '@kuraa-writer/feature-kit/*', 'prosemirror-*'] });
+await build({ absWorkingDir: HERE, bundle: true, platform: 'neutral', target: 'es2023', format: 'esm', logLevel: 'warning', entryPoints: { fakes: 'src/fakes.ts' }, outdir: 'dist', external: ['@kuraa-writer/feature-kit', '@kuraa-writer/feature-kit/*', ...['host', 'page', 'platform', 'theme', 'language', 'format', 'prosemirror'].map((k) => `@kuraa-writer/${k}-kit`), 'prosemirror-*'] });
 cpSync(join(ROOT, 'packages/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));
 // libgit2: this computer's, as the host finds it in the checkout (packages/git-native/src/index.ts, libgitPath).
 const platformArch = `${platform}-${arch}`;

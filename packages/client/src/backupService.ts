@@ -3,7 +3,7 @@
 // panel listens, and as each change returns it. The credential a backup signs in with is entered in the core's own row
 // (0298), drawn where the panel says, so what is typed there never passes through a component.
 import { createApp } from 'vue';
-import type { Backups, BackupService } from '@kuraa-writer/feature-kit/client';
+import type { Backups, BackupService } from '@kuraa-writer/page-kit';
 import type { HostApi } from './api.js';
 import SiteCredential from './SiteCredential.vue';
 

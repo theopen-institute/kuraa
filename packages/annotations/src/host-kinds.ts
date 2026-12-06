@@ -1,7 +1,7 @@
 // The base's point on the host, `annotations.kinds` (docs/decisions/0299-comments-and-coding-on-one-base.md): what a
 // type of annotation says there, and what it reads of the base's files. The page's half of the point is ./kinds.
 import { extensionPoint } from '@kuraa-writer/feature-kit';
-import type { WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import { EXTENSION, SUFFIX, readPage, type Item } from './format.js';
 
 /** A type of annotation, on the host. */

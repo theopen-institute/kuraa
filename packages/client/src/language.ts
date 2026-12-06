@@ -8,7 +8,7 @@
 // entry); choosing another loads the page again. The choice is kept with its packs as they were, so the page opens in
 // it at once; the host's are brought up to date once it has said what it offers, for the next time the page opens.
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { canonicalLocale, currentLanguage, LANGUAGE_LIMITS, languagePackProblem, SOURCE_LOCALE, useLanguage, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/feature-kit/language';
+import { canonicalLocale, currentLanguage, LANGUAGE_LIMITS, languagePackProblem, SOURCE_LOCALE, useLanguage, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/language-kit';
 
 /** A language pack the host offers, without its messages (GET /api/languages). */
 export interface OfferedLanguage {

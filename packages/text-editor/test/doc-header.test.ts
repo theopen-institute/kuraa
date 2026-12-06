@@ -2,7 +2,7 @@
 // cursor and of typing; edits made on purpose, and other people's, go through. Made from the type's header alone.
 import { describe, expect, it } from 'vitest';
 import { AllSelection, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/format-kit/prosemirror';
+import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { headerPlugins, headerViews, openHeader } from '../src/docHeader.js';
 

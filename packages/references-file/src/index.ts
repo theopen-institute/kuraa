@@ -13,7 +13,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { contribute, defineHost, type PersonContext } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, type PersonContext } from '@kuraa-writer/host-kit';
 import { REFERENCE_SOURCES, type CslItem, type ReferenceItem, type ReferenceLibrary, type ReferenceQuery, type ReferenceSource } from '@kuraa-writer/references/contract';
 
 /** The most a file is read at. */

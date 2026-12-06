@@ -12,7 +12,7 @@
 // with among it. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It
 // reads an open document's header by its type's meaning (`header.block`), and works in ProseMirror's view it is given
 // (`editor.plugins`), as its passages' anchors and decorations are the view's.
-import { contribute, definePage } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { editor, shown } from './client/base.js';
 import STYLES from './styles.css?inline';

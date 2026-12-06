@@ -10,7 +10,7 @@
 // packages/component-test/test/sealed.test.ts builds and checks it so.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/page-kit';
 import { SUFFIX, findQuote, readMarks, type RoomMark } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';

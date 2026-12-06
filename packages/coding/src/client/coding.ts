@@ -9,7 +9,7 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';

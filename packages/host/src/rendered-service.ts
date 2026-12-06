@@ -1,7 +1,7 @@
 // The core's `rendered` service (0427 §5, `kuraa.rendered` 1.0): what the core renders, as a feature sends it on (the
 // PDF a document is sent to a tablet as, 0242), and the workspace as such a PDF's origin names it (its first commit,
 // 0181). Rendering is the core's, so these are, whoever sends (the Devices feature, since 0427 §4 the broker of devices).
-import type { RenderedService } from '@kuraa-writer/feature-kit/host';
+import type { RenderedService } from '@kuraa-writer/host-kit';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { Host } from './host.js';
 import { HttpError } from './errors.js';

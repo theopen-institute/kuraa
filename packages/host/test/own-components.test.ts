@@ -19,7 +19,7 @@ const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/pa
 const LISTS = ['@kuraa-writer/features', '@kuraa-writer/run-components', '@kuraa-writer/formats'];
 const named = [...new Set([...LISTS.flatMap((l) => Object.keys(packageJson(l).dependencies ?? {})), '@kuraa-writer/blocks-mermaid', '@kuraa-writer/language-en'])].filter((n) => n.startsWith('@kuraa-writer/'));
 /** Contracts and the kernel, which the lists' packages depend on and which are no components. */
-const KITS = ['@kuraa-writer/format-kit', '@kuraa-writer/feature-kit', '@kuraa-writer/feature-ui', '@kuraa-writer/kernel', '@kuraa-writer/run-kit'];
+const KITS = ['@kuraa-writer/format-kit', '@kuraa-writer/feature-kit', '@kuraa-writer/feature-ui', '@kuraa-writer/kernel', '@kuraa-writer/run-kit', ...['host', 'page', 'theme', 'language', 'platform', 'prosemirror'].map((k) => `@kuraa-writer/${k}-kit`)];
 
 describe('Kuraa’s own components, as components from elsewhere (0333)', () => {
   it('each has a manifest, but the contracts and the kernel', () => {

@@ -3,7 +3,8 @@
 //
 //   checkComponent(dir)      what is wrong with a built component's package before anyone adds it: its manifest, the
 //                            points it names against the kits and contracts its package depends on (a point's
-//                            contract told by its id, 0426 H3: `inspector.sections`'s is @kuraa-writer/inspector's),
+//                            contract told by its id, 0426 H3: `inspector.sections`'s is @kuraa-writer/inspector's;
+//                            the kits named loosely, `>=` a major, as its points alone say where it runs: 0434 §3),
 //                            its files, what its built halves import against what the host and the page share
 //                            (0403, step 6), the versions
 //                            its manifest says against the members its sources use (their `@since`, read with
@@ -19,13 +20,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import semver from 'semver';
-import { POINTS as FEATURE_POINTS } from '@kuraa-writer/feature-kit';
-import { POINTS as EDITOR_POINTS } from '@kuraa-writer/format-kit';
-import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
-import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 import { importProblems } from './built.js';
 import { classProblems } from './classes.js';
+import { KIT_POINTS, KITS } from './kits.js';
 import { checkSources } from './sources.js';
 
 export { importProblems, type BuiltParts } from './built.js';
@@ -34,17 +33,22 @@ export { classPrefixes, classProblems, drawnClasses, stylesProblems, type DrawnC
 export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoints, type PointsUsed } from './sources.js';
 
 /**
- * The kit that describes each of Kuraa's points (its `POINTS`, 0403): what a component's `peerDependencies` should
- * name for a point it requires or uses. Not a theme's, a style's or a language pack's: data, depending on no package.
- * A point declared in a contract is found by its id instead (declaredIn).
+ * The kits that declare each of Kuraa's points (their `POINTS`, 0403, 0434): what a component's `peerDependencies`
+ * should name one of for a point it requires or uses. Not a theme's, a style's or a language pack's: data, depending on
+ * no package. A point declared in a contract is found by its id instead (declaredIn).
  */
-const KIT_OF: { [point: string]: string } = Object.fromEntries([
-  // The views of shown files' points (0417 §1): their versions in feature-kit's table, their tokens and types in the
-  // editor's contract, whose id they do not start with.
-  ...Object.keys(FEATURE_POINTS).map((p) => [p, /^shown\./.test(p) ? '@kuraa-writer/editor' : '@kuraa-writer/feature-kit']),
-  ...Object.keys(EDITOR_POINTS).map((p) => [p, '@kuraa-writer/format-kit']),
-  ...Object.keys(RUN_POINTS).map((p) => [p, '@kuraa-writer/run-kit']),
-].filter(([p]) => !['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p!)));
+const KIT_OF: { [point: string]: string[] } = Object.fromEntries(
+  Object.entries(KIT_POINTS).flatMap(([kit, points]) => Object.keys(points).flatMap((p) => {
+    if (['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p)) return [];
+    // The views of shown files' points (0417 §1): their versions in page-kit's table, their tokens and types in the
+    // editor's contract, whose id they do not start with.
+    if (/^shown\./.test(p)) return [[p, ['@kuraa-writer/editor']]];
+    // The device's services, which a page half is given through page-kit's context (`ctx.platform`), their types
+    // re-exported there.
+    if (kit === '@kuraa-writer/platform-kit') return [[p, [kit, '@kuraa-writer/page-kit']]];
+    return [[p, [kit]]];
+  })),
+);
 
 /**
  * The packages of Kuraa's whose `/contract` is published and shared (0426, H3: the table of what is shared): the
@@ -59,21 +63,20 @@ const CONTRACTS = new Set(
 /**
  * Where a point is declared, from its id (0426, H3): a point `<owner>.<name>` whose owner has a published contract is
  * declared in it (`inspector.sections` in @kuraa-writer/inspector/contract, `editor.plugins` in the editor's), whatever
- * its version is kept in; else in the kit whose `POINTS` describe it. Null for a point of a component from elsewhere,
- * whose package its id does not say.
+ * its version is kept in; else in the kits whose `POINTS` describe it (any of them will do). Null for a point of a
+ * component from elsewhere, whose package its id does not say.
  */
-function declaredIn(point: string): string | null {
+function declaredIn(point: string): string[] | null {
   const owner = `@kuraa-writer/${point.slice(0, point.indexOf('.'))}`;
-  if (point.includes('.') && CONTRACTS.has(owner)) return owner;
+  if (point.includes('.') && CONTRACTS.has(owner)) return [owner];
   return KIT_OF[point] ?? null;
 }
 
 /**
- * The points whose major is their kit's package's, so a peer range of another major is not of the point. The others (a
- * point for running code's, the platform's services, the block renderer's) have majors of their own; their kit's major goes up with
- * any of theirs (scripts/kit-versions.mjs, 0403 step 7), so a peer range names a kit that has them, not their major.
+ * Whether a peer range of a kit has an upper bound (`^1.0.0`, `1.x`, `<2`): it would keep the component off a later
+ * kit that still serves its points (0434 §3), as no kit's major decides whether a component runs.
  */
-const KIT_MAJOR = new Set(['kuraa.host', 'kuraa.page', 'kuraa.format']);
+const bounded = (range: string) => !semver.validRange(range) || !semver.satisfies('9999.0.0', range);
 
 /**
  * What is wrong with a built component (its folder), each in words; none where it is ready to add. Its host half is
@@ -98,23 +101,22 @@ export async function checkComponent(dir: string, o: { sources?: boolean } = {})
     const file = m[part];
     if (file && !existsSync(join(at, file))) problems.push(`its "${part}" (${file}) is not there: build it first`);
   }
-  // The kits and contracts of the points it names, among the packages it depends on: what npm installs it against. Of the same major
-  // where the point's is its kit's; the minor a component needs is the manifest's to say, and the host's to check.
+  // The kits and contracts of the points it names, among the packages it depends on: what npm installs it against. Any
+  // version from the major it was built with: the points its manifest names decide where it runs, which the host checks
+  // (0434 §3), never the kit's number.
   const peers = (pkg.peerDependencies ?? {}) as { [name: string]: string };
   const named = new Set<string>();
   for (const [point, version] of Object.entries({ ...m.uses, ...m.requires })) {
-    const name = declaredIn(point);
-    if (!name) continue;
-    const major = Number(version.split('.')[0]);
-    const range = peers[name];
-    if (!range) {
-      if (!named.has(name)) problems.push(`it names ${point} ${version}, but no "${name}" in its peerDependencies${KIT_MAJOR.has(point) ? ` ("^${major}.0.0")` : ''}`);
-      named.add(name);
-      continue;
-    }
-    const least = semver.minVersion(range);
-    if (KIT_MAJOR.has(point) && (!least || least.major !== major)) {
-      problems.push(`its peerDependencies' "${name}": "${range}" is not of the ${point} it requires, ${version} ("^${major}.0.0")`);
+    const names = declaredIn(point);
+    if (!names || names.some((n) => peers[n])) continue;
+    const name = names[0]!;
+    if (!named.has(name)) problems.push(`it names ${point} ${version}, but no "${name}" in its peerDependencies (">=" the major it is built with)`);
+    named.add(name);
+  }
+  for (const [name, range] of Object.entries(peers).sort(([a], [b]) => a.localeCompare(b))) {
+    if (KITS.includes(name) && bounded(range)) {
+      const least = semver.validRange(range) ? semver.minVersion(range) : null;
+      problems.push(`its peerDependencies' "${name}": "${range}" has an upper bound, which would keep it off a later kit that still serves its points: say ">=${least ? `${least.major}.0.0` : '<the major it is built with>'}" (its manifest's points say where it runs)`);
     }
   }
   const built = !problems.some((p) => p.includes('is not there'));

@@ -13,10 +13,10 @@
 // and again as they close.
 import { join } from 'node:path';
 import { contributionsTo, versionParts, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
-import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
+import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
-import { FORMATS_SERVICE } from '@kuraa-writer/feature-kit/host';
+import { DOCUMENT_TYPES_SERVICE } from '@kuraa-writer/host-kit';
 import type { Host } from './host.js';
 import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
@@ -45,7 +45,7 @@ interface PartSettings {
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
-  [FORMATS_SERVICE]: formatsService,
+  [DOCUMENT_TYPES_SERVICE]: formatsService,
 };
 
 /**
@@ -67,7 +67,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       return stop;
     },
     service: <T extends object>(name: string): T | null => {
-      // Only those its manifest names (0403), each a point: the core's (`kuraa.formats`), else a feature's whose
+      // Only those its manifest names (0403), each a point: the core's (`kuraa.document-types`), else a feature's whose
       // person part provides it (0427 §5: `references.libraries`), its own among them; never a workspace's.
       const p = host.features.pointsOf(f.id);
       const point = name.includes('.') ? name : `kuraa.${name}`;

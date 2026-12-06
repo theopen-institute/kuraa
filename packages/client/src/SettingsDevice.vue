@@ -6,7 +6,7 @@
 // Components says them. Below them, which feature fills each of its slots (0417 §7: navigation, pop-up menus) where
 // more than one offers to (SlotChoices).
 import { computed, ref } from 'vue';
-import type { FeatureStatus } from '@kuraa-writer/feature-kit/client';
+import type { FeatureStatus } from '@kuraa-writer/page-kit';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import { settingsOf } from './pointsInUse.js';
 import { S } from './strings.js';

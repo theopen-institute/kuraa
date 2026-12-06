@@ -11,7 +11,7 @@
 // formatting bar, Insert table, Next conflict) stay the shell's menus' (0423 §5), each reading or asking the open
 // document through its frame.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SETTINGS, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_SETTINGS, SHELL_TABS } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
 import Editor from './Editor.vue';
 import PastVersion from './PastVersion.vue';

@@ -1,7 +1,7 @@
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178, App.vue's): read as a
 // workspace is shown, written as they change, followed through a rename or move, and put back as a tab is shown.
 import { nextTick, onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import { browserStorage, type Json } from '@kuraa-writer/feature-kit/client';
+import { browserStorage, type Json } from '@kuraa-writer/page-kit';
 import type { HostApi } from './api.js';
 import * as L from './layout.js';
 

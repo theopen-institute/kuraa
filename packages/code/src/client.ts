@@ -9,7 +9,7 @@
 // output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
 // shares. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
 import { S } from './strings.js';

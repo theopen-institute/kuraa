@@ -3,7 +3,7 @@
 // space; ⌥⌘I inserts an empty R chunk. Running chunks is the editor's (what a chunk runs is the type's
 // `semantics.code`, 0428 §3); how a chunk looks is this module's (`views`).
 import { createPandocEditor, insertNode } from '@kuraa-writer/format-pandoc/editor-contract';
-import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
+import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 
 const chunkAttrs = (header: string) => ({ header, engine: /^\s*([A-Za-z][\w-]*)/.exec(header)?.[1] ?? 'r' });
 

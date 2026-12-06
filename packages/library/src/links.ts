@@ -24,7 +24,7 @@
 // into the workspace; what is typed is kept beside the person's key (`features/library/drafts/`, by its person part's service) until the library has taken
 // it, and sent only from the version it was read at: changed meanwhile, merged against the text last read, a conflict
 // shown in the editor and never sent.
-import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type LinkedDocumentsService, type MergeResult, type MergeSide, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
+import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type LinkedDocumentsService, type MergeResult, type MergeSide, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/host-kit';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { byView, countMarkers, fieldNames, linkerFields, linkerOf, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { CslItem, OpenedLibrary } from '@kuraa-writer/references/contract';

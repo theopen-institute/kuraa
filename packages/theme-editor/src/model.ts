@@ -1,5 +1,5 @@
 // The theme editor's model (0212): a theme as it is being made (a draft), and the theme it makes. Plain data, no DOM.
-import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa-writer/feature-kit/theme';
+import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa-writer/theme-kit';
 
 /** The page's colours as people think of them, each in one group. A test keeps every colour in exactly one. */
 export const GROUPS: { id: 'page' | 'text' | 'accent' | 'warnings' | 'code'; colours: ThemeColour[] }[] = [

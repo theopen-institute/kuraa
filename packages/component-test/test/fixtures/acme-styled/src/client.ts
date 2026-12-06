@@ -1,7 +1,7 @@
 // Its page part: a surface beside the document (Panel.vue), its look its own (styles.css, every class it draws starting
 // "acme-styled-", 0426 §3), with feature-ui's common `sr-only`.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/page-kit';
 import Panel from './Panel.vue';
 import STYLES from './styles.css?inline';
 

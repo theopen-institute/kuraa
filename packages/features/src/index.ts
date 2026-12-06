@@ -44,7 +44,7 @@
 //   @kuraa-writer/read-aloud    a document read aloud, each word marked as it is said, a click moving the reading (0254; on by default)
 //   @kuraa-writer/cover         header art: a picture across the top of a document, uploaded or from Unsplash (0414; on by default)
 //   @kuraa-writer/sync-git      your personal backup: a kind of backup the core copies each workspace to, a person's (0422; on by default)
-import type { HostFeature } from '@kuraa-writer/feature-kit/host';
+import type { HostFeature } from '@kuraa-writer/host-kit';
 import { annotationsFeature } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
 import { codingFeature } from '@kuraa-writer/coding';

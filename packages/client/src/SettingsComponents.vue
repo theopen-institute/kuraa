@@ -50,8 +50,8 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 // in use beneath the host; to anyone else, those on for them.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import { POINTS, type FeatureStatus } from '@kuraa-writer/feature-kit/client';
+import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import { POINTS, type FeatureStatus } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';

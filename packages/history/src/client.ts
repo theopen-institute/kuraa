@@ -5,7 +5,7 @@
 // from styles.css, every class it draws starting "history-"). packages/component-test/test/sealed.test.ts builds and
 // checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type PageContext } from '@kuraa-writer/page-kit';
 import HistoryPanel from './HistoryPanel.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';

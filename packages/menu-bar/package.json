@@ -24,6 +24,6 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa-writer/feature-kit": "workspace:*"
+    "@kuraa-writer/page-kit": "workspace:*"
   }
 }

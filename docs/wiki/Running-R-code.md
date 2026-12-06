@@ -91,7 +91,7 @@ field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere
 (`host`, `page`), where its host half runs (`runtimes`: `node`, `bare` for phones; Node alone where unsaid), what it
 brings by id (`brings`: `features`, `formats`, `blocks`, `devices`), and the points it requires (`requires`, each `major.minor`: `kuraa.host` for a
 feature's host part, `kuraa.page` and each point it contributes to, such as `shell.surfaces`, for its page part, `kuraa.format`, `kuraa.run.engines`, …), uses and provides. The
-host module's default export is a feature's host part (`defineHost` from `@kuraa-writer/feature-kit/host`:
+host module's default export is a feature's host part (`defineHost` from `@kuraa-writer/host-kit`:
 what it brings, and its parts, `workspace` for each workspace where it is on and `person` for its person), a format,
 or a list of them: what `brings` says, all of it and nothing more. A feature's name for people, a sentence on what it does and whether a workspace has
 it on until someone turns it off are its manifest's (`label`, `description`, `onByDefault`); a feature whose work is all

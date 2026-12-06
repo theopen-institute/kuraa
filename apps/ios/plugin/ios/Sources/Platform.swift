@@ -4,7 +4,7 @@
 // method is a command of the crate's, by the desktop's names, given to the host's page by the capabilities
 // (capabilities/ios.json), which the crate passes on to the plugin's `platform` (KuraaPlugin.swift), answered here.
 // The page makes the catalog features are given from it (feature-kit's makePlatform); the contract is
-// packages/feature-kit/src/platform.ts, and each service's methods here are the ones it names.
+// packages/platform-kit/src/index.ts, and each service's methods here are the ones it names.
 //
 // The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
 // told by `window.__kuraaShell.emit('platform', …)`, as the desktop app tells its pages (PlatformTeller).

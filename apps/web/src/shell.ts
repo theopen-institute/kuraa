@@ -9,7 +9,7 @@
 //                 for this tab so reloads work
 import { webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { makePlatform, reportFor, type Platform } from '@kuraa-writer/feature-kit/platform';
+import { makePlatform, reportFor, type Platform } from '@kuraa-writer/platform-kit';
 import { leaveGuard } from './leave.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';

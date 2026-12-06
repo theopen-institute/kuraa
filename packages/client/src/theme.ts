@@ -7,7 +7,7 @@
 // system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa-writer/feature-kit/theme';
+import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
 

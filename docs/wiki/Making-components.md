@@ -16,11 +16,11 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
-  `@kuraa-writer/feature-kit/client`. It is started when the feature is on, and closed when it is turned off or the
+  `@kuraa-writer/page-kit`. It is started when the feature is on, and closed when it is turned off or the
   workspace closes.
 - **A host part** (`"host"`), in the background, beside the workspace's files: `defineHost({ id, types, companions,
   …, workspace(ctx) { return { routes, services, contributes, close }; }, person(ctx) { … } })` from
-  `@kuraa-writer/feature-kit/host`. What it declares (`types`, `companions`, `names`, …) is read without running anything; its
+  `@kuraa-writer/host-kit`. What it declares (`types`, `companions`, `names`, …) is read without running anything; its
   `workspace` part is made for each open workspace, its `person` part for its person.
 
 A feature with nothing to do in the background has no host part; one with nothing to show has no page part.
@@ -33,13 +33,13 @@ A contribution to a point the manifest does not name is refused.
 
 | Point | Its kit | What a contribution is |
 |---|---|---|
-| `shell.surfaces` | feature-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) |
-| `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
-| `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
-| `shell.tabs` | feature-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
-| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
-| `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
-| `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
+| `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) |
+| `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
+| `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device |
+| `shell.tabs` | page-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
+| `shell.views` | page-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
+| `shell.providers` | page-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
+| `kuraa.file-marks` | page-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
 
@@ -57,8 +57,24 @@ and one service, `editor.embed` (its types `EmbeddedEditor`, `EmbedOptions`, `Te
 text that is no file (`text(element, { type, text, onChange })`). A component that contributes to them or asks for it
 names the point in its manifest as it would another component's; with the editor turned off, it is not used.
 
-Each kit is a package to install for its types (`@kuraa-writer/feature-kit`, `@kuraa-writer/editor`), named among
-`peerDependencies`; the page gives its own copy of each, which a build leaves out and imports by name.
+Each kit is a package to install for its types, named among `peerDependencies`; the page and the host give their own
+copy of each, which a build leaves out and imports by name. Since [decision
+0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) there is one kit for each part of Kuraa:
+
+| Kit | What it holds | Its points |
+|---|---|---|
+| `@kuraa-writer/feature-kit` | the base both halves share: `extensionPoint`, `contribute`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
+| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), credentials and downloads; it re-exports feature-kit | `kuraa.host` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
+| `@kuraa-writer/page-kit` | a page part: `definePage`, its context, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
+| `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
+| `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
+| `@kuraa-writer/platform-kit` | the device's services (`ctx.platform`) | `platform.*` |
+| `@kuraa-writer/format-kit`, `@kuraa-writer/prosemirror-kit` | a format's type, and its editor module (below) | `kuraa.format`, `kuraa.prosemirror` |
+| `@kuraa-writer/run-kit` | the brokers' points for running code | `kuraa.run.*` |
+| `@kuraa-writer/editor` | the editor's points (its `/contract`) | `editor.*` |
+
+A library's types are only in the kit whose users need them: ProseMirror's editor (`prosemirror-state`,
+`prosemirror-view`) in prosemirror-kit, not format-kit, which a host half imports too.
 
 Components offer points of their own the same way (`extensionPoint(id, major)`, exported from a `/contract` entry),
 and Settings › Components says under each what adds to it.
@@ -151,7 +167,7 @@ functions over data, so a test runs them as they are, with no fake:
 | What | Members |
 |---|---|
 | Names and paths | `slugify`, `pathForTitle`, `folderName`, `untitledName`; a document's own files (`filesFolderOf`, `isOwnFileName`); a path written in a document (`relativeTarget`, `workspacePath`) |
-| The bibliography | `isFormerLibraryChoice` (what `.kuraa/references.json` held before it was the workspace's bibliography, read as none yet); its path is `WORKSPACE_BIBLIOGRAPHY`, from the kit's `/host` and `/client` |
+| The bibliography | `isFormerLibraryChoice` (what `.kuraa/references.json` held before it was the workspace's bibliography, read as none yet); its path is `WORKSPACE_BIBLIOGRAPHY`, from host-kit and page-kit |
 | The header's fields | `KURAA_FIELD_PREFIX`, `kuraaField`, `formerFieldName`, `fieldNames`, `fieldIn`, `writingFields` |
 | A document's id and links to it | `DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf` |
 | Imports and linkers | `IMPORTED_FROM`, `isImportPath`, `importOf`; `linkerOf`, `linkerFields`, `UNLINKED`, `whose`, `byView` |
@@ -162,12 +178,14 @@ functions over data, so a test runs them as they are, with no fake:
 | Images | `IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage` |
 
 A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.0,
-[decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)), in three entries:
+[decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)), its editor module in a kit of its
+own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.0, [decision
+0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md)):
 
 | Entry | Holds | Imported by |
 |---|---|---|
 | `@kuraa-writer/format-kit` | the type and what it is made of (`DocumentType`, `ShownType`, `DocumentHeader`, `DocumentSemantics`, `HeaderField`, …), `defineFormat`, the page half's neutral members (`headerForm` and its `HeaderFormContext`, `languages`, `source`, `styles`), a shown type's `view`, the block renderer (`kuraa.block`), and the kernel's functions a format needs | host and page halves (it imports `prosemirror-model` alone) |
-| `@kuraa-writer/format-kit/prosemirror` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
+| `@kuraa-writer/prosemirror-kit` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
 | `@kuraa-writer/format-kit/host` | a shown type's service in the host (`FormatService`: routes under `/api/formats/<type>/…`, downloads, what it acknowledges) | host halves |
 
 A format is a component of two halves, each made with `defineFormat`: its host half gives the type (and, for a shown
@@ -184,7 +202,8 @@ header kept out of the page and the open document's header are the editor's, mad
 draws none of them. A format built on Pandoc's Markdown builds on format-pandoc's contract
 (`@kuraa-writer/format-pandoc/contract`, its type: `createPandocType`; `/editor-contract`, its editor module:
 `createPandocEditor`), naming `format-pandoc.extension` in `uses`, as R Markdown does. Since format 4.0 a format's
-manifest requires `kuraa.format` 4.0 and its peer is `@kuraa-writer/format-kit` `^4.0.0`.
+manifest requires `kuraa.format` 4.0, and its peer is `@kuraa-writer/format-kit` `>=5.0.0`; one with an editor module
+requires `kuraa.prosemirror` 1.0 too, its peer `@kuraa-writer/prosemirror-kit` `>=1.0.0`.
 
 A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes: its
 `semantics` (which nodes are headings and a heading's own identifier, `headingId`; links, links to documents, a link
@@ -332,7 +351,7 @@ when needed (`TOOLS`, `kuraa.run.tools`), a renderer (`RENDERERS`, `kuraa.run.re
 points from `@kuraa-writer/run-kit`:
 
 ```js
-import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENGINES } from '@kuraa-writer/run-kit';
 
 export default defineHost({ id: 'acme-julia', contributes: [contribute(ENGINES, julia)] });
@@ -457,6 +476,15 @@ first commit; the mark goes from each existing one in the merge that seals it.
 ## The contracts' versions
 
 Each point has a `major.minor`. A minor adds (each member it adds is marked `@since` in the kit, and `check` reads
-them); a major may break, and is a new major of the kit that carries it, so that `peerDependencies` keep a component
-off a Kuraa it would not work on. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
+them); a major may break. Whether a Kuraa runs a component is for its points alone to say, from its manifest's
+`requires`: a host refuses a component whose point it does not have at that major, or has only at an older minor
+than the one named. A
+kit's own version says only which points its types describe, so a component's `peerDependencies` name each kit from
+the major it was written against, with no upper bound (`">=1.0.0"`, never `"^1.0.0"`), and `check` says so of a range
+that has one ([decision 0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §3).
+
+Once the kits are published, a point's new major is an addition, not a replacement: its kit declares both, the old
+one listed in `SERVED` beside `POINTS`, and the host and the page give a component asking for the old major what a
+translation makes of the new, so that it keeps working without a change (§2 and §4 of the decision; the first
+translation and the tests of old majors come in its next step). The JSON Schemas of the manifest, a theme, a language pack and a workspace's
 `features.json` are in `@kuraa-writer/component-test/schemas`.

@@ -3,7 +3,7 @@
 // waits between building the index and asking for the workspace's sets while the PDF's text is put in, held where its
 // language is told.
 import { describe, expect, it, vi } from 'vitest';
-import type { WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 
 /** Each gate: open() lets what waits on it go; `reached` once something waits. */
 function gate() {

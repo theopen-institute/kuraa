@@ -1,0 +1,215 @@
+// ProseMirror's editor module (0428 §1, §7): what a document type does in the one editor of text documents, the page's,
+// on `prosemirror-state` and `prosemirror-view` (typing cues, key bindings, commands, behaviour like keeping footnotes
+// in order, its own node views, the look of the editor's views of its nodes). The type's meaning (its schema, what its
+// nodes mean, its header) is @kuraa-writer/format-kit's, read by every engine; the title, the rows over and under it,
+// the header kept out of the page and the open document's header are the editor's, made from the type's `header` (0428
+// §2).
+//
+// A kit of its own since 0434 §6 (format-kit's `/prosemirror` until then), its point `kuraa.prosemirror` 1.0, so that a
+// ProseMirror major is a major of this kit alone, not of every format's.
+//
+// A format's page half gives its module (`defineFormat({ type, editor })`, made here); the shell passes the modules to
+// the editor by type id, and the editor calls them when it opens a document of that type.
+import type { Schema } from 'prosemirror-model';
+import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
+import type { NodeViewConstructor } from 'prosemirror-view';
+import type { EditorUi, Format, WorkspaceFiles } from '@kuraa-writer/format-kit';
+/** The points this kit describes, each at its version (0434): `kuraa.prosemirror`. */
+export { POINTS } from './points.js';
+
+export interface EditorContext {
+  schema: Schema;
+  /** A past version, shown read-only: contribute display only (no keys, no edits). */
+  readOnly: boolean;
+  /** Undo and redo for the shared document (they are the session's, not ProseMirror's history). */
+  history: { undo: Command; redo: Command };
+  /**
+   * Whether a transaction came from someone else (or undo/redo) rather than this
+   * user's own editing. Behaviour that tidies the document after an edit should
+   * act only on the user's own edits, so two clients never make the same change.
+   */
+  isRemote(tr: Transaction): boolean;
+  ui: EditorUi;
+  /** The document's path in the workspace (`chapters/one.md`), where it has one. */
+  path?: string;
+  /** The workspace's files, as the document reaches them: absent where there is no host to ask. */
+  files?: WorkspaceFiles;
+  /**
+   * The document's language as the editor has it (0274, step 3: its header's, or its words'), a BCP 47 tag; null where
+   * it is not known. Asked each time it is wanted: it may change as the document is written.
+   */
+  language?(): string | null;
+  /**
+   * How the person typing wants their typing taken (Settings › You), asked each time: `smartPunctuation`, quotation
+   * marks, apostrophes, dashes and the ellipsis made as they are typed (0274, step 4), where the format makes them.
+   * Absent: as it would be by default, on.
+   */
+  typing?(): { smartPunctuation: boolean };
+  /**
+   * A service by name (0428 §1), as a feature's part asks one: one the format's manifest names in `uses`, where
+   * something in use offers it; null where none does, or the manifest names none. Citing (the Library's contract's
+   * `CITING_SERVICE`, its `EditorReferences`: what @ searches and puts in the bibliography) is the editor's to hand on,
+   * from the provider the workspace has chosen (0417 §7), and absent where nothing cites (a component's own editor of
+   * a note gives its own). Asked each time: what is in use may change.
+   */
+  service<T = unknown>(name: string): T | null;
+}
+
+/**
+ * Commands a format offers the client by name, for its menu and for links
+ * elsewhere in the app (a file's conflict count opens it at the first conflict).
+ * Each is an ordinary ProseMirror command, or makes one; a format offers those it has.
+ */
+export interface FormatCommands {
+  /** Put a small table at the cursor. */
+  insertTable?: Command;
+  /** Move to the next conflict a merge kept in the document, wrapping round to the first. */
+  nextConflict?: Command;
+  /**
+   * Put a file of the workspace in the document, by its path in the workspace, at `at` (else at the selection): an
+   * image dragged from the file list and dropped on the text with ⌥ held is shown there (0209). The command; null for
+   * a file the format puts nothing in for. A document dropped so is a link, the links component's (0182), not this.
+   */
+  insertFile?(path: string, at?: number): Command | null;
+  /**
+   * Change the address of the link the cursor is in, or take the link away; with words selected, link them (asking for
+   * the address): as the format's own key for it does (⌘K). The bubble beside a link (0250) offers it as Edit (0316).
+   */
+  editLink?: Command;
+}
+
+/**
+ * A button of the formatting bar a touch screen shows above its keyboard (0315), where there are no keys to press and
+ * typing markdown is slow: what the format's keys do, a finger's tap away. On a keyboard the bar is not shown (0008).
+ */
+export interface FormatBarItem {
+  /** Its id among the format's (`bold`), for tests (`format-bar:bold`). */
+  id: string;
+  /** What it does, in words: its button's name to a screen reader, and its tooltip. */
+  label: string;
+  /** What the button shows: a few characters (`B`), or an icon on a 16 by 16 grid (thin strokes, as a file's). */
+  glyph: string | { paths: string[] };
+  /** The glyph's style, for a mark shown as itself: bold `B`, italic `I`. */
+  style?: 'bold' | 'italic' | 'strike' | 'mono';
+  /** What a tap does; asked without dispatch, whether it can be done here (the button dimmed where not). */
+  run: Command;
+  /** Whether what it makes is where the cursor is (bold text, a heading): the button shown pressed. */
+  active?(state: EditorState): boolean;
+  /** A line before it, between kinds of items. */
+  divided?: boolean;
+  /** Its keys, as key bindings write them (`Mod-b`): shown in its tooltip, so the bar teaches them. */
+  keys?: string;
+  /**
+   * Where the bar has room for a list to choose from (the bar over the text on a computer, 0396), what it may be made
+   * instead of a tap's `run`: a text's style (Normal text, Heading 1, 2, …), each with what it does and whether it is
+   * what is where the cursor is. A bar with no room for one (a touch screen's) taps `run`.
+   */
+  choices?: FormatBarChoice[];
+}
+
+/** One of a bar item's `choices` (0396): a text's style, say. */
+export interface FormatBarChoice {
+  /** Its id among the item's (`h2`), for tests (`format-bar:style` chosen `h2`). */
+  id: string;
+  /** What it is, in words: `Heading 2`. */
+  label: string;
+  /** What choosing it does; asked without dispatch, whether it can be chosen here. */
+  run: Command;
+  /** Whether it is what is where the cursor is: the one shown chosen. */
+  active?(state: EditorState): boolean;
+  /** Its keys, as key bindings write them (`Mod-Alt-2`). */
+  keys?: string;
+}
+
+/**
+ * How the editor's own node views draw one of a format's nodes (0428 §1, §3: the look of 0002's hints; what they meant,
+ * a block's language and its run, is the type's `semantics.code`), as data: a block of code, edited as text in the
+ * page's CodeMirror, highlighted, run where the type's `semantics.code` says it runs; or a chip, a node shown as one of
+ * its attributes' value.
+ */
+export type NodeLook =
+  | {
+      kind: 'code';
+      /** The language it is highlighted in where no attribute says (`latex` for display maths). */
+      language?: string;
+      /** The attribute its info string is in (`info`): its language read from it for highlighting, and edited above it. */
+      languageAttr?: string;
+      /** A line above it: the attribute it edits (`header`, or none: `''`), and what is shown around it (`{` … `}`). */
+      header?: { attr: string; prefix?: string; suffix?: string };
+      /** Wrap long lines (the default), or keep each line on one line and scroll sideways. */
+      wrap?: boolean;
+    }
+  | {
+      kind: 'atom'; attr: string; className?: string; display?: 'inline' | 'block';
+      /** Shown around the value, e.g. `$` … `$` for inline math. */
+      prefix?: string;
+      suffix?: string;
+    };
+
+export interface FormatEditor {
+  /** What it is called where people turn it on or off (the Components panel): 'Markdown editing'. */
+  label?: string;
+  /** A sentence on what it does. */
+  description?: string;
+  /**
+   * ProseMirror plugins for documents of this type: input rules, key bindings,
+   * behaviour. They come before the client's generic ones (undo/redo and
+   * ProseMirror's base keymap), so their key bindings win.
+   */
+  plugins?(ctx: EditorContext): Plugin[];
+  /** Node views the format draws itself. They take precedence over the editor's own, drawn as `views` says. */
+  nodeViews?(ctx: EditorContext): Record<string, NodeViewConstructor>;
+  /** How the editor's own node views draw its nodes, by node name: its code blocks and chips (`NodeLook`). */
+  views?: Record<string, NodeLook>;
+  /** Commands the client may offer by name (FormatCommands). */
+  commands?(ctx: EditorContext): FormatCommands;
+  /**
+   * The formatting bar's buttons, in order (0315): shown on a touch screen above its keyboard while the text is edited,
+   * and on a computer over the text, while the person has it shown (0396). Without it, the bar has the client's own
+   * alone (undo, redo, the keyboard put away).
+   */
+  bar?(ctx: EditorContext): FormatBarItem[];
+  /**
+   * What people can type and press in documents of this type, for the client's
+   * Markdown and shortcuts sheet. Listed from the same data that makes the key
+   * bindings, where that is practical, so the sheet says what the keys do.
+   */
+  help?: HelpItem[];
+}
+
+/**
+ * One line of the Markdown and shortcuts sheet: one thing, with what to type for
+ * it and the keys for it side by side (either, or both).
+ */
+export interface HelpItem {
+  /** The heading it is listed under: 'Text', 'Paragraphs', 'Editing'. Lines with the same heading are listed together. */
+  group: string;
+  /** What it is, in a word or two: 'Bold', 'Block quote'. */
+  does: string;
+  /** What to type for it, shown as written: '# ', '**bold**'. */
+  type?: string;
+  /** Whether the typed cue takes effect with Enter (``` then Enter), shown after it. */
+  enter?: boolean;
+  /** The keys for it, as key bindings write them ('Mod-b', 'Mod-Alt-1'); the client shows them for the system. */
+  keys?: string[];
+  /** A word more, shown quietly after what it is: 'or paste or drop one'. */
+  note?: string;
+}
+
+/**
+ * Transactions that change the document's text on purpose rather than by typing
+ * in the page (the Source view, Document settings, the title typed) carry this
+ * meta, set to true, so the editor's guard (keeping the header out of reach of
+ * typing) lets them through.
+ */
+export const DELIBERATE_EDIT = 'kuraa:deliberate-edit';
+
+/** A format's page half, its editor module ProseMirror's. */
+export interface EditorFormat extends Format {
+  editor?: FormatEditor;
+}
+
+/** A format's page half, its type and editor module checked: it stamps nothing (0403), the manifest says its version. */
+export function defineFormat<F extends EditorFormat>(format: F): F {
+  return format;
+}

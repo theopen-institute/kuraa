@@ -2,7 +2,7 @@
 // documents all through it, in the tree's order; folders with text by their text,
 // folders without by a heading; nothing for a folder with no documents.
 import { describe, expect, it } from 'vitest';
-import type { NavigationFile } from '@kuraa-writer/feature-kit/client';
+import type { NavigationFile } from '@kuraa-writer/page-kit';
 import { chosenSections, nextDocument, sections } from '../src/sections.js';
 
 const doc = (path: string, title: string): NavigationFile => ({ path, type: 'pandoc-markdown', title });

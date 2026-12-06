@@ -7,7 +7,7 @@
 // Kuraa (0390), a folder can be made at its top or in any folder, and a folder or
 // a document moved to its trash, asked first, never deleted for good.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { openIn, type PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import type { DeviceLibraryEntry, DeviceOverview, DeviceService, PdfLinkService } from './contract.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';

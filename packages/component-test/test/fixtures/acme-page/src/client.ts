@@ -1,5 +1,5 @@
 // Its page part (kuraa.page 5.0): a folder kept in order, its new documents made in it, through the page's files.
-import { definePage } from '@kuraa-writer/feature-kit/client';
+import { definePage } from '@kuraa-writer/page-kit';
 
 export default definePage('acme.page', (ctx) => {
   const stop = ctx.files.onChange(() => {

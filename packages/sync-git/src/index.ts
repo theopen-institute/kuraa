@@ -1,10 +1,10 @@
 // A personal backup, as a feature (0422; before it a run component, 0059, 0115): one person's copy of each of their
 // workspaces on a git server (GitHub, GitLab, any) or in a folder. The core does the copying: each save pushed, what is
 // there fetched and merged every few minutes and on Sync, never forced, and what comes from it counted as the person's
-// own work. This feature describes the kind (`kuraa.backups`): what people call it, how to get an address, and the
+// own work. This feature describes the kind (`kuraa.backup-kinds`): what people call it, how to get an address, and the
 // token it signs in to a site with. Which backups there are is the person's settings, by workspace, kept on each of
 // their computers; it is a person's feature (`"scope": "person"`), on for them everywhere unless they turn it off.
-import { BACKUPS, contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { BACKUPS, contribute, defineHost } from '@kuraa-writer/host-kit';
 
 /**
  * The user name a site takes with a token where none is given: most hosts take any name with a token, and some (GitLab)

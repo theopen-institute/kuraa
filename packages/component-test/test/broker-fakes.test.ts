@@ -1,7 +1,7 @@
 // The fakes of the core's hooks for brokers (0427 §5, H8a): a person part's points read and told, a part's downloads,
 // a workspace part's file beside the person's keys, and the core's `kuraa.rendered`, each as the host has them.
 import { describe, expect, it } from 'vitest';
-import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, type RenderedService } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, type RenderedService } from '@kuraa-writer/host-kit';
 import { fakeHostContext, fakePersonContext, fakeRendered } from '../src/fakes.js';
 
 interface Kind {

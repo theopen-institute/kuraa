@@ -14,7 +14,7 @@
 //                POST split {path,title,text}  the new document a split makes, after the one split
 //                POST text {folder}         a folder given a text of its own, titled by its name
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { arranged, byShownName, draftNames } from '@kuraa-writer/feature-kit/workspace';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { folderTextName, placeAfter } from './contract.js';

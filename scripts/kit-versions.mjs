@@ -7,8 +7,10 @@
 //   - else as it was.
 //
 // From the version the kit had at the last release (or has now, where that is newer: set by hand, with its peer
-// ranges, for a major). Where the last release has no table (before 0403), each kit takes its next minor.
-// text-type, feature-ui and component-test carry no point: versioned on their own, by hand.
+// ranges, for a major). Where the last release has no table (before 0403), each kit takes its next minor; a kit that
+// was not there at the last release (host-kit and the rest, 0434) is released at its own version, as it was made.
+// feature-kit (since 0434 it describes no point), text-type, feature-ui and component-test carry no point: versioned on
+// their own, by hand.
 //
 //   node scripts/kit-versions.mjs [<since> [<at>]]   what each kit would be released at: since the newest version tag
 //                                                    (or <since>), at HEAD (or <at>)
@@ -23,7 +25,8 @@ const ROOT = resolve(import.meta.dirname, '..');
 
 /** Each kit's package, and the file its table of points (`POINTS`) is in. */
 export const KITS = [
-  { name: '@kuraa-writer/feature-kit', pkg: 'packages/feature-kit/package.json', table: 'packages/feature-kit/src/points.ts' },
+  // Each part's kit (0434), its points moved from feature-kit's table.
+  ...['host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit'].map((k) => ({ name: `@kuraa-writer/${k}`, pkg: `packages/${k}/package.json`, table: `packages/${k}/src/points.ts` })),
   // editor-kit until 0428 step 3: read where it was at a release before the rename.
   { name: '@kuraa-writer/format-kit', pkg: 'packages/format-kit/package.json', table: 'packages/format-kit/src/points.ts', former: { pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' } },
   { name: '@kuraa-writer/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
@@ -70,6 +73,8 @@ export function pointsChange(before, after) {
 export function kitVersions(read, since, at) {
   return KITS.filter((kit) => read(at, kit.pkg) !== null).map((kit) => {
     const now = JSON.parse(read(at, kit.pkg)).version;
+    // A kit new since the last release: at its own version, as made.
+    if (since && read(since, kit.pkg) === null && !(kit.former && read(since, kit.former.pkg) !== null)) return { ...kit, from: now, to: now, why: ['new since the last release'] };
     // At the last release under its former name, where it was renamed since.
     const was = since && read(since, kit.pkg) === null && kit.former ? kit.former : kit;
     const thenText = since ? read(since, was.pkg) : null;

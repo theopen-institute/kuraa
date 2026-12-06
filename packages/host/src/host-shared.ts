@@ -6,9 +6,9 @@
 // (their builds: scripts/host-shared.mjs). A host run from source (pnpm dev, the tests run in a process of their own)
 // registers it here, with the copies it uses itself, found as it finds them.
 import { register } from 'node:module';
-import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 
-/** The modules shared with host halves, by name: the table's (feature-kit's shared-modules.json, 0403) given to the host. */
+/** The modules shared with host halves, by name: the table's (the host's shared-modules.json, 0403) given to the host. */
 export const HOST_SHARED: readonly string[] = (table.modules as { name: string; host?: boolean }[]).filter((m) => m.host).map((m) => m.name);
 
 /** Set by whoever registers the hook (the shipped entry, or shareWithComponents), so that it is registered once. */
@@ -20,7 +20,8 @@ export function shareWithComponents(): void {
   if (g[REGISTERED]) return;
   g[REGISTERED] = true;
   const shared: { [name: string]: string } = {};
-  // What the host does not take itself (format-kit, prosemirror-state) it has through the feature contract: found from there.
+  // The host takes each itself (prosemirror-state too, since 0434: feature-kit, which brought it, no longer does); one
+  // it does not is looked for through the feature contract.
   const contract = import.meta.resolve('@kuraa-writer/feature-kit');
   for (const name of HOST_SHARED) {
     try {

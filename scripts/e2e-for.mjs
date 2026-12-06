@@ -43,6 +43,12 @@ const AREAS = {
   'env-podman': ['run', 'render', 'components'],
   'tool-tinytex': ['tools', 'export'],
   'feature-kit': ['features', 'feature-hooks', 'feature-contexts'],
+  'host-kit': ['features', 'feature-hooks', 'feature-contexts'],
+  'page-kit': ['features', 'feature-hooks', 'feature-contexts'],
+  'theme-kit': ['themes', 'features'],
+  'language-kit': ['languages', 'features'],
+  'platform-kit': ['features', 'touch'],
+  'prosemirror-kit': ['cues', 'click', 'find', 'notes', 'tables'],
   'feature-example': ['features', 'feature-hooks', 'feature-contexts'],
   features: ['features', 'feature-hooks', 'feature-contexts'],
 };

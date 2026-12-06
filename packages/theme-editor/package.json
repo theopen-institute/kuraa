@@ -27,7 +27,9 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/language-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/theme-kit": "workspace:*",
     "@pdf-lib/fontkit": "1.1.1",
     "fflate": "^0.8.3",
     "vue": "^3.5.45"

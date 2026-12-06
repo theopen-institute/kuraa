@@ -1,7 +1,7 @@
 // The editor's words (0423 step 5), in English: the language chosen in Settings › You where a pack gives them (0269),
 // in its own namespace of the packs (`editor`). Messages that take values are ICU MessageFormat; a date is said by the
 // browser in the page's language (code, untranslated, as a table may hold).
-import { message, messages } from '@kuraa-writer/feature-kit/language';
+import { message, messages } from '@kuraa-writer/language-kit';
 
 const dateTime = (d: Date | string) => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Transform } from 'prosemirror-transform';
 import type { DocumentType } from '../packages/kernel/src/index.js';
-import type { NodeLook } from '../packages/format-kit/src/prosemirror.js';
+import type { NodeLook } from '../packages/prosemirror-kit/src/index.js';
 import { decodeDoc, encodeDoc, patchState } from '../packages/session/src/server.js';
 import { hasPandoc, normalise, pandocAst, randomEdit, rng, textblocks } from './format-helpers.js';
 import { collectChunks } from '../packages/text-editor/src/chunks.js';

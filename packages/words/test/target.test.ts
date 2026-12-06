@@ -2,7 +2,7 @@
 // of yours sets reaches the panel.
 import { describe, expect, it } from 'vitest';
 import { fakePageContext } from '@kuraa-writer/component-fakes';
-import { route, type FeatureSettings } from '@kuraa-writer/feature-kit/host';
+import { route, type FeatureSettings } from '@kuraa-writer/host-kit';
 import { DAYS_WRITTEN } from '../src/routes.js';
 import { dayTarget, follow, setDayTarget } from '../src/session.js';
 

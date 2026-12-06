@@ -5,7 +5,7 @@
 // the workspace; everyone sees the result. While one is under way, the dialog
 // stays open.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { CodeSession, PackageInfo, PackageResult, PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { CodeSession, PackageInfo, PackageResult, PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();

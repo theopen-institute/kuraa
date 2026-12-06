@@ -3,8 +3,8 @@
 // it end to end in the host's own tests (packages/host/test/features.test.ts).
 import { describe, expect, it, vi } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
-import { callRoute } from '@kuraa-writer/feature-kit/host';
-import { SHELL_MENUS, SHELL_VIEWS, type FeatureMenuItem } from '@kuraa-writer/feature-kit/client';
+import { callRoute } from '@kuraa-writer/host-kit';
+import { SHELL_MENUS, SHELL_VIEWS, type FeatureMenuItem } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakeRoomState, FAKE_ME } from '@kuraa-writer/component-fakes';
 import { markLengthsFeature, marksFeature, writeMarks } from '../src/index.js';

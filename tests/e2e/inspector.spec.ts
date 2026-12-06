@@ -85,9 +85,11 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
 
     // The workspace's notes, at its top.
     await page.getByTestId('inspector-heading-inspector:project-notes').click();
+    // Made at a click where there are none yet (another spec may have written some): once the section has asked.
     const fresh = page.getByTestId('inspector-project-notes-new');
-    if (await fresh.isVisible()) await fresh.click();
     const projectNotes = page.getByTestId('inspector-project-notes').getByTestId('editor');
+    await expect(fresh.or(projectNotes)).toBeVisible();
+    if (await fresh.isVisible()) await fresh.click();
     await projectNotes.click();
     await page.keyboard.type(`Style: British spelling ${folder}.`);
     await expect.poll(() => readIn('.kuraa-notes.md'), { timeout: 15_000 }).toContain(`Style: British spelling ${folder}.`);

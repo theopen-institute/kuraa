@@ -1,0 +1,12 @@
+{
+  "name": "@acme/kuraa-type-import",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "acme.type-import",
+    "label": "Type import",
+    "host": "./src/host.ts",
+    "page": "./src/client.ts"
+  }
+}

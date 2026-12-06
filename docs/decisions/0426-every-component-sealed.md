@@ -452,6 +452,43 @@ What did not fit as written:
 - **A class inside `:is()` or `:where()` does not count** as naming the component's own, as one inside `:not()` or
   `:has()` cannot: `:is(.a-x, .other)` would reach others. Two selectors say it instead.
 
+### Step 0's checks, corrected
+
+Sealing the near components found four places where the checks read more than this record says
+(`worktree-426-check-fixes`, merged before blocks-mermaid was sealed):
+
+- **Imports are a module's real imports.** `importProblems`, the prefix check's walk and sealed.test read imports with
+  TypeScript's `preProcessFile`, which takes any `require("…")`, `define([…])` or worker's file in a bundled
+  dependency for an import. They now share `component-test/src/imports.ts`: a module's ES imports (static, `export …
+  from`, and `import()` by a literal string), read with es-module-lexer, the lexer Vite reads modules with (a
+  devDependency, built into the published kit). In a host half a `require` by a literal string (or the `__require` a
+  bundler makes with `createRequire`) counts too, as Node resolves it from the component's folder; it is read from
+  TypeScript's syntax tree. A module that cannot be read is said to be so. Tests: `bundled.test.ts` passes a page half
+  carrying lodash's, elkjs's and cytoscape's guarded calls, and still refuses a page half's `import` and `import()` of
+  what the page does not share, and a host half's `require` of a package not among its dependencies.
+- **Class names are Vue's.** The prefix check read every `class:` property in the bundle. It now reads what is given
+  to Vue's own functions, known by what the module imports from `vue` (shared, so always imported by name): the props
+  of `createElementVNode`, `createElementBlock`, `createVNode`, `createBlock` and `h` (a hoisted `_hoisted_1` followed
+  to its object, `mergeProps` and its kin opened), `normalizeClass`'s arguments, and the `class` attributes of a static
+  tree given to `createStaticVNode`. A module that imports nothing from `vue` is not parsed. The bundle and not the
+  component's `.vue` sources, compiled again: what is checked is what is published, which need not carry its sources,
+  built by whatever the author builds with; and a module's boundaries in a bundle are only a bundler's comments, gone
+  when it is minified. A bundled Vue library's classes would be read as the component's: none is bundled today.
+  Tests: `bundled.test.ts` (a library's `{ class: "actor" }` passes, a class `createElementVNode` draws that is not its
+  own is refused), with `acme-unprefixed` still failing six ways.
+- **A type's import reaches nothing, in the lint.** The walk from each manifest entry (now `scripts/sealed-reach.mjs`,
+  used by `eslint.config.js`) followed `import type`. It no longer follows `import type …` or `export type … from`, nor,
+  in a `.vue` file, an import whose every member is a type written inline (`import { type X }`), which Vue's compiler
+  drops. In a `.ts` file that one still reaches: the repository's `verbatimModuleSyntax` keeps it as `import {} from`,
+  and a build carries the module and runs it (tried with the template's build). feature-example's moved `RoomMark`
+  stays where step 2 put it. Test: `sealed-reach.test.ts`, on the fixture `acme-type-import`, whose page half takes a
+  type from its host module and is not held to it, and whose inline type import in a `.ts` file still reaches.
+- **The client drew a component's class.** `ThemeEditorMount.vue` drew `theme-editor-mount`, in theme-editor's prefix:
+  it is the core's `theme-panel-mount` (nothing styled it). `component-classes.test.ts` now also reads the static
+  classes of the client's `.vue` templates, with Vue's compiler: none has a component's prefix but the files list's
+  (`files-list`, `files-list-folder`, `files-list-name`, FilesList.vue), listed as style.css's exceptions are, for a
+  component not yet sealed, and refused once files is sealed.
+
 ## Step 2 (near), as built
 
 Each component a branch of its own (`worktree-seal-<component>`), made from `main` and merged alone, with one branch
@@ -492,6 +529,10 @@ before them for the test (`worktree-seal-host-halves`) and this note after. What
   `button.active` drew, is `theme-editor-active`, with that rule written `button.theme-editor-active` so that the page's
   hover still wins over it as before. Without `scoped` its selectors lost an attribute's specificity; where they meet
   the page's rules (`.menu-facts`' margin, `.pref-group`'s gap) they still win, later on the page at equal specificity.
+- **blocks-mermaid**, after step 0's checks were corrected (above), which it waited for: the mark, and a `label`
+  (`Mermaid`). It draws nothing with Vue and has no look of its own (Mermaid's SVG is styled by its theme variables),
+  so no `styles.css`. Mermaid stays bundled into its page half, as nothing else shares it: built as one module, the
+  page half imports only editor-kit, which the page shares.
 
 What did not fit:
 
@@ -501,14 +542,14 @@ What did not fit:
   package '@kuraa-writer/feature-kit/host'" (or `run-kit`). Step 0 sealed only the sidebar, which has none. The
   component's own `node_modules` is now linked beside its build when it has a host half: the workspace's copies, the
   ones the host runs with. The other branches' sealed tests pass with it, and fail without it.
-- **blocks-mermaid is not sealed**: the check refuses what Mermaid bundles, not anything of the renderer's. Built as
+- **blocks-mermaid was not sealed with the others** (sealed since, above): the check refused what Mermaid bundles, not anything of the renderer's. Built as
   one module, its page half carries Mermaid and its dependencies, and (a) `importProblems` and sealed.test read imports
   with TypeScript's `preProcessFile` in its JavaScript mode, which takes guarded CommonJS and AMD calls in bundled code
   (`require("util")` in lodash's Node check, `require("web-worker")` and `./elk-worker.min.js` in elkjs's fallback,
   `define(["layout-base"])` in cytoscape's UMD wrappers) for imports the page does not share; (b) the prefix check reads
   every `class:` property in the bundle as a Vue template's, so Mermaid's own objects (`{ class: "actor" }`, `task`,
   `rect`, …) are refused as unprefixed classes, though the record means to leave a bundled library's names to review.
-  Its manifest also lacks a `label`. Sealing it waits for the check to read only real imports (ES `import`,
+  Its manifest also lacked a `label`. Sealing it waited for the check to read only real imports (ES `import`,
   `import()`, and `require` only in a host half) and only Vue's compiled names (the calls Vue's compiler makes, or
   none from bundled dependencies).
 - **voice-cloud and voice-kokoro** wait for read aloud's point (H8, 0427), as the brief had it.

@@ -4,9 +4,9 @@
   "description": "Kuraa's first block renderer (0196, step 12): a ```mermaid block drawn as its diagram, in the page.",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "blocks-mermaid",
+    "label": "Mermaid",
     "page": "./src/index.ts",
     "brings": {
       "blocks": ["mermaid"]

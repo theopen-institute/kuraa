@@ -17,9 +17,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
 import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
-import { checkComponent, checkSources } from '../src/index.js';
+import { checkComponent, checkSources, importsOf } from '../src/index.js';
 
 const PACKAGES = join(import.meta.dirname, '../..');
 const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
@@ -89,7 +88,7 @@ for (const { dir, pkg, m } of SEALED) {
       // Its look is in its page part's `styles` (0417 §3, 0426 §3), not a stylesheet the page would never load.
       expect(readdirSync(join(out, 'dist')).sort()).toEqual([...(m.page ? ['client.js'] : []), ...(m.host ? ['host.js'] : [])]);
       if (m.page) {
-        const imports = ts.preProcessFile(readFileSync(join(out, 'dist/client.js'), 'utf8'), true, true).importedFiles.map((f) => f.fileName);
+        const imports = importsOf(readFileSync(join(out, 'dist/client.js'), 'utf8'));
         expect(imports.filter((spec) => !PAGE.has(spec))).toEqual([]);
       }
     });

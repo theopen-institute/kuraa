@@ -5,6 +5,8 @@ import type { Mark, Node as PMNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { findWrapping } from 'prosemirror-transform';
+import { TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart } from 'lucide';
+import type { IconNode } from '@kuraa-writer/prosemirror-kit';
 import { ALIGNS, ALIGN_NAMES, COLOURS, COLOUR_NAMES, alignOf, colourOf, withAlign, withColour, type Align, type Colour, type ColourKind } from '../looks.js';
 
 const spanAttrs = (marks: readonly Mark[], span: Mark['type']): string => String(span.isInSet(marks)?.attrs.attrs ?? '');
@@ -137,25 +139,25 @@ function ownAlign(view: EditorView): Align {
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** An icon on a 16 by 16 grid, thin strokes, as the bar's. */
-function icon(paths: string[]): SVGSVGElement {
+/** One of Lucide's icons (24 by 24, stroked), as the bar's. */
+function icon(node: IconNode): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  for (const d of paths) {
-    const p = document.createElementNS(SVG, 'path');
-    p.setAttribute('d', d);
-    svg.append(p);
+  for (const [tag, attrs] of node) {
+    const el = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== undefined) el.setAttribute(k, String(v));
+    svg.append(el);
   }
   return svg;
 }
 
-/** The alignment icons, by alignment: lines of a paragraph, set so. */
-export const ALIGN_ICONS: Record<Align, string[]> = {
-  left: ['M2 3.5h12', 'M2 6.5h8', 'M2 9.5h12', 'M2 12.5h8'],
-  center: ['M2 3.5h12', 'M4 6.5h8', 'M2 9.5h12', 'M4 12.5h8'],
-  right: ['M2 3.5h12', 'M6 6.5h8', 'M2 9.5h12', 'M6 12.5h8'],
-  justify: ['M2 3.5h12', 'M2 6.5h12', 'M2 9.5h12', 'M2 12.5h12'],
+/** The alignment icons, by alignment: Lucide's lines of a paragraph, set so. */
+export const ALIGN_ICONS: Record<Align, IconNode> = {
+  left: TextAlignStart,
+  center: TextAlignCenter,
+  right: TextAlignEnd,
+  justify: TextAlignJustify,
 };
 
 interface Item { el: HTMLButtonElement; run: Command }

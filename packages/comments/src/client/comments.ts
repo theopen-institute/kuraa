@@ -1264,8 +1264,8 @@ function ownEditor(): EditorParts {
 export const commentsKind: ClientKind = {
   editor: (base) => editor(base),
   // A file shown as it is (0202: a PDF), with the base's context (whose route writes the files there): its passages
-  // highlighted and commented on.
-  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, openPanel: (id) => ownCtx?.window.open(id) }),
+  // highlighted and commented on. Its panels and what it tells, by its own context.
+  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, openPanel: (id) => ownCtx?.window.open(id), notify: (text, kind) => ownCtx?.notify(text, kind) }),
 };
 
 // Its page part (0417 §3). Marks made on a device (0181), shown as the person's own layer and kept as highlights; the

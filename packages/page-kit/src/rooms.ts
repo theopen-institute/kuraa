@@ -1,6 +1,6 @@
 // A document's live state, the core's (0423 §4, step 1): its room over the session, which every editor opens, whatever
 // its engine. A page part has it by name, `ctx.service('kuraa.rooms')`, its manifest naming it (`"uses": {
-// "kuraa.rooms": "1.0" }`) and saying it may (`"may": ["workspace.live"]`): whoever opens a room sees the document live
+// "kuraa.rooms": "2.0" }`) and saying it may (`"may": ["workspace.live"]`): whoever opens a room sees the document live
 // and every component's state in it, and changes it as the person may.
 //
 // Its base is any editor's (the owner's caveat on 0423's third question): opening the room, its readiness, who is here,
@@ -12,15 +12,15 @@
 // The core keeps every room's standing, which the shell shows (the connection's sign, the offline banner, the ⋯ menu's
 // Saved), and handles what the host says in it (a commit, the file gone and followed, an outside edit, saving paused,
 // a component's word, tools changed). An editor reads none of it to do its work.
-import type { Node as PMNode, Schema } from 'prosemirror-model';
-import type { Command, Plugin, Transaction } from 'prosemirror-state';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
 import type { FeatureState } from './index.js';
 import type { DocumentTabFrame } from './shell.js';
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.rooms 1.0 */
+/** The service's name, a point of the core's (POINTS). @since kuraa.rooms 2.0 */
 export const KURAA_ROOMS = 'kuraa.rooms';
 
-/** The documents' rooms (`kuraa.rooms` 1.0). @since kuraa.rooms 1.0 */
+/** The documents' rooms (`kuraa.rooms` 2.0). @since kuraa.rooms 2.0 */
 export interface RoomsService {
   /**
    * Open a document's room: its host's content, with what was typed here and never reached the host carried in (0136:
@@ -29,18 +29,18 @@ export interface RoomsService {
    * something in it. `tab`: the document tab it is drawn in (0423 step 4), whose pane holds it (its standing, its
    * access, its edits on their way, as the pane shows them); absent, held by none. Close it (`close`) as it goes.
    * @may workspace.live
-   * @since kuraa.rooms 1.0
+   * @since kuraa.rooms 2.0
    */
   open(path: string, options?: { draft?: boolean; tab?: DocumentTabFrame }): Room;
   /**
    * Whether a document's room opens here now: the workspace lists its file, as a type the page opens. A file just made
    * may not be listed yet (its room would not open): an editor embedded for it waits until it is.
-   * @since kuraa.rooms 1.0
+   * @since kuraa.rooms 2.0
    */
   opens(path: string): boolean;
 }
 
-/** Someone in the room: a person on a device, or this page itself (`self`, its other editors of it too). @since kuraa.rooms 1.0 */
+/** Someone in the room: a person on a device, or this page itself (`self`, its other editors of it too). @since kuraa.rooms 2.0 */
 export interface RoomPeer {
   name: string;
   color: string;
@@ -48,7 +48,7 @@ export interface RoomPeer {
   self: boolean;
 }
 
-/** How a room stands, as the core keeps it (what the shell shows). @since kuraa.rooms 1.0 */
+/** How a room stands, as the core keeps it (what the shell shows). @since kuraa.rooms 2.0 */
 export interface RoomStanding {
   connection: 'connecting' | 'connected' | 'disconnected' | 'unauthorized';
   /** Who is here (awareness). */
@@ -64,9 +64,10 @@ export interface RoomStanding {
 }
 
 /**
- * A document's room, open (`kuraa.rooms` 1.0): its base, engine-neutral, and ProseMirror's adapter over it. The same
+ * A document's room, open (`kuraa.rooms` 2.0): its base, engine-neutral, and ProseMirror's adapter over it
+ * (`kuraa.prosemirror`'s, 0434 §6). The same
  * object until it is closed; replaced (`onReplaced`), it is closed and opened again.
- * @since kuraa.rooms 1.0
+ * @since kuraa.rooms 2.0
  */
 export interface Room {
   readonly path: string;
@@ -111,25 +112,20 @@ export interface Room {
    * file where it went as this one is closed. Returns how to stop.
    */
   onGone(fn: (to: string | null) => void): () => void;
-  /** ProseMirror's binding to the room, for a document of this schema: the core's one copy of y-prosemirror. Once `ready`. */
-  prosemirror(options: { schema: Schema }): ProseMirrorRoom;
+  /**
+   * ProseMirror's binding to the room, for a document of this schema: the core's one copy of y-prosemirror. Once
+   * `ready`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.rooms` 1 had it.
+   * @since kuraa.prosemirror 1.2
+   */
+  prosemirror(options: { schema: DocumentType['schema'] }): ProseMirrorRoom;
   /** Close it: the connection let go of; a room gone hands what was typed to the file where it went. */
   close(): void;
 }
 
-/** ProseMirror's binding to a room (`room.prosemirror`). @since kuraa.rooms 1.0 */
-export interface ProseMirrorRoom {
-  /** The binding, the others' cursors, undo: first among a view's plugins. Made anew each time asked. */
-  plugins(): Plugin[];
-  /** Undo and redo of this person's own edits in the room. */
-  undo: Command;
-  redo: Command;
-  /**
-   * Whether a transaction came from the room (another client, the host) or from undo and redo, rather than this
-   * person's own editing: a plugin tidying after an edit acts only on this person's, so two clients never make the same
-   * change at once.
-   */
-  isRemote(tr: Transaction): boolean;
-  /** The room's content now, as a document of this schema. */
-  snapshot(): PMNode;
-}
+/**
+ * The rooms' service in `kuraa.rooms` 1 (0434 §2, §6): the same shape as 2's, a room's `prosemirror` given whatever
+ * its manifest names, where 2 has it `kuraa.prosemirror`'s. What a part whose manifest names `kuraa.rooms` 1 is given,
+ * through its translation (translate/kuraa-rooms-1.ts).
+ * @since kuraa.rooms 1.0
+ */
+export type RoomsService1 = RoomsService;

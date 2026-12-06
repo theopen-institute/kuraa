@@ -138,6 +138,29 @@ describe('features in the client', () => {
     for (const id of ['rows', 'old', 'unsaid']) expect(() => ctx(id).drag.onDrag(() => undefined), id).not.toThrow();
   });
 
+  it('are given the files and the window only where their manifests name them, or kuraa.page 5, which gave them (0434 §5)', () => {
+    const all = [
+      named('both', true, { requires: { 'kuraa.page': '6.0', 'kuraa.page.files': '1.0', 'kuraa.page.window': '1.0' } }),
+      named('old', true, { requires: { 'kuraa.page': '5.0' } }),
+      named('plain', true, { requires: { 'kuraa.page': '6.0' } }),
+    ];
+    const list = activeFeatures({ both: page('both'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], [], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
+    const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
+    // Refused, saying so, as each is used (its file drags with its files), the rest of its context as it was.
+    expect(() => ctx('plain').files.list()).toThrow('The feature plain uses the workspace’s files without its manifest saying so ("requires": { "kuraa.page.files": "1.0" }).');
+    expect(() => ctx('plain').files.dragFile({} as HTMLElement, 'a.md')).toThrow(/plain uses the workspace’s files without/);
+    expect(() => ctx('plain').window.pageAlone()).toThrow('The feature plain uses the window without its manifest saying so ("requires": { "kuraa.page.window": "1.0" }).');
+    expect(() => ctx('plain').window.showFolder('')).toThrow(/plain uses the window without/);
+    expect(ctx('plain').keyLabel('Mod-b')).toBeTypeOf('string');
+    // Named, or named by kuraa.page 5's step (with the window's ProseMirror view, kuraa.prosemirror's), or unsaid: given.
+    for (const point of ['kuraa.page.files', 'kuraa.page.window', 'kuraa.prosemirror']) expect(namesPoint(all[1]!.points, point), point).toBe(true);
+    expect(namesPoint(all[2]!.points, 'kuraa.page.files')).toBe(false);
+    for (const id of ['both', 'old', 'unsaid']) {
+      expect(() => ctx(id).files.list(), id).not.toThrow();
+      expect(() => ctx(id).window.pageAlone(), id).not.toThrow();
+    }
+  });
+
   it('hear what their host parts tell them, each its own', () => {
     const bus = new FeatureMessages();
     const heard: unknown[] = [];

@@ -3,18 +3,25 @@
 // it closes, closes it on Escape, keeps one at a time, and draws it in its narrow form on a small screen; a menu and a
 // choice are the System's pop-up menus where the device offers them (0369), the page's own menu otherwise. What is
 // inside a popover or a dialog is the feature's, drawn into the element it is given, as any `mount` is.
+//
+// The point `kuraa.page.window` (0434 §5), apart from `kuraa.page`: each type here marked `@since kuraa.page.window 1.n`,
+// so that `check` sees its use; the page gives `ctx.window` only to a part whose manifest names it.
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
-import type { EditorView } from 'prosemirror-view';
+import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 
 /**
  * Where something the window opens is put: under an element (a button's menu), at a point of the page (a right-click's,
  * in CSS pixels from its top left), or by a line of text (`left` at its start, below its `bottom`, else above its
  * `top`: a passage's).
+ * @since kuraa.page.window 1.0
  */
 export type WindowAnchor = HTMLElement | { x: number; y: number } | { left: number; top: number; bottom: number };
 
-/** An item of a menu the window opens (`ctx.window.menu`). */
+/**
+ * An item of a menu the window opens (`ctx.window.menu`).
+ * @since kuraa.page.window 1.0
+ */
 export interface WindowMenuItem {
   label: string;
   /** What it does, chosen: after the menu has closed and focus has gone back where it was. */
@@ -39,7 +46,10 @@ export interface WindowMenuItem {
   testid?: string;
 }
 
-/** One of the things `ctx.window.choose` offers: its words, and what choosing it gives. */
+/**
+ * One of the things `ctx.window.choose` offers: its words, and what choosing it gives.
+ * @since kuraa.page.window 1.0
+ */
 export interface WindowChoice<T> {
   label: string;
   value: T;
@@ -56,10 +66,14 @@ export interface WindowChoice<T> {
  * How a popover or a dialog closed: by Escape (`escape`, focus given back where it was), by a press outside it
  * (`away`, focus left where that press put it), by another opened in its place (`replaced`), or by its own `close`
  * (`done`, focus given back).
+ * @since kuraa.page.window 1.0
  */
 export type WindowClosing = 'escape' | 'away' | 'replaced' | 'done';
 
-/** A popover or a dialog the window shows: closed by the shell (Escape, a press outside, another opened) or by `close`. */
+/**
+ * A popover or a dialog the window shows: closed by the shell (Escape, a press outside, another opened) or by `close`.
+ * @since kuraa.page.window 1.0
+ */
 export interface WindowTransient {
   /** Its element: what `mount` drew into. */
   readonly element: HTMLElement;
@@ -77,10 +91,14 @@ export interface WindowTransient {
  * What a popover or a dialog draws, into the element it is given, and how to stop: told how it closed, at once as it
  * closes (once it is off the page and focus is back where the shell gives it), before `closed` is told. The element
  * is the popover or the dialog's box itself: its contents are the feature's.
+ * @since kuraa.page.window 1.0
  */
 export type WindowMount = (element: HTMLElement, transient: WindowTransient) => ((how: WindowClosing) => void) | void;
 
-/** How a popover is shown (`ctx.window.popover`). */
+/**
+ * How a popover is shown (`ctx.window.popover`).
+ * @since kuraa.page.window 1.0
+ */
 export interface PopoverOptions {
   /** What it is, said to a screen reader (its label). */
   label: string;
@@ -103,7 +121,10 @@ export interface PopoverOptions {
   narrow?: 'sheet' | 'popover';
 }
 
-/** How a dialog is shown (`ctx.window.dialog`). */
+/**
+ * How a dialog is shown (`ctx.window.dialog`).
+ * @since kuraa.page.window 1.0
+ */
 export interface DialogOptions {
   /** What it is, said to a screen reader (its label). */
   label: string;
@@ -120,6 +141,7 @@ export interface DialogOptions {
  * The window's primitives (0417 §3, 0418 §4), the shell's: what a page half opens over the page. One transient at a
  * time: a menu, a popover or a dialog opened closes the one before (`replaced`), but for a menu opened from inside
  * one, and the questions (`ask`, `confirm`, `chooseImages`), which come over whatever is open.
+ * @since kuraa.page.window 1.0
  */
 export interface FeatureWindow {
   /**
@@ -153,7 +175,10 @@ export interface FeatureWindow {
    * open already. One over an editor is opened over `o.editor`, else over the editor with focus, else the open
    * document's. Nothing where no surface in use has that id, or its narrow form is `hidden` and the window narrow.
    */
-  open(surfaceId: string, arg?: Json, o?: { editor?: EditorView }): void;
+  open(surfaceId: string, arg?: Json, o?: {
+    /** The editor it goes over (ProseMirror's view, so `kuraa.prosemirror`'s, 0434 §6). @since kuraa.prosemirror 1.2 */
+    editor?: EditorView;
+  }): void;
   /** A surface closed, by its id, where it is open (over every editor, in the over-editor layer). */
   close(surfaceId: string): void;
 }

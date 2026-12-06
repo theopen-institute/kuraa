@@ -1,11 +1,11 @@
-import { Schema } from 'prosemirror-model';
+import { Schema, Node } from 'prosemirror-model';
 import { Command, Transaction, Plugin, EditorState } from 'prosemirror-state';
-import { NodeViewConstructor } from 'prosemirror-view';
+import { NodeViewConstructor, EditorView as EditorView$1 } from 'prosemirror-view';
 import { EditorUi, WorkspaceFiles, Format } from '../format-kit/index.js';
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.1";
+    readonly 'kuraa.prosemirror': "1.2";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -230,6 +230,32 @@ interface EditorFormat extends Format {
 }
 /** A format's page half, its type and editor module checked: it stamps nothing (0403), the manifest says its version. */
 declare function defineFormat<F extends EditorFormat>(format: F): F;
+/**
+ * ProseMirror's view of a document, as the page gives an editor's (the window's layer over an editor, the open
+ * document's, a surface's): `prosemirror-view`'s `EditorView`, by this kit's name.
+ * @since kuraa.prosemirror 1.2
+ */
+type EditorView = EditorView$1;
+/**
+ * ProseMirror's binding to a document's room (page-kit's `kuraa.rooms`: `room.prosemirror({ schema })`), the core's one
+ * copy of y-prosemirror.
+ * @since kuraa.prosemirror 1.2
+ */
+interface ProseMirrorRoom {
+    /** The binding, the others' cursors, undo: first among a view's plugins. Made anew each time asked. */
+    plugins(): Plugin[];
+    /** Undo and redo of this person's own edits in the room. */
+    undo: Command;
+    redo: Command;
+    /**
+     * Whether a transaction came from the room (another client, the host) or from undo and redo, rather than this
+     * person's own editing: a plugin tidying after an edit acts only on this person's, so two clients never make the same
+     * change at once.
+     */
+    isRemote(tr: Transaction): boolean;
+    /** The room's content now, as a document of this schema. */
+    snapshot(): Node;
+}
 
 export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, defineFormat };
-export type { EditorContext, EditorFormat, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, IconNode, NodeLook };
+export type { EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, IconNode, NodeLook, ProseMirrorRoom };

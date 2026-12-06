@@ -10,9 +10,9 @@
 //
 // A format's page half gives its module (`defineFormat({ type, editor })`, made here); the shell passes the modules to
 // the editor by type id, and the editor calls them when it opens a document of that type.
-import type { Schema } from 'prosemirror-model';
+import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
-import type { NodeViewConstructor } from 'prosemirror-view';
+import type { EditorView as PMEditorView, NodeViewConstructor } from 'prosemirror-view';
 import type { EditorUi, Format, WorkspaceFiles } from '@kuraa-writer/format-kit';
 /** The points this kit describes, each at its version (0434): `kuraa.prosemirror`. */
 export { POINTS, SERVED } from './points.js';
@@ -223,4 +223,38 @@ export interface EditorFormat extends Format {
 /** A format's page half, its type and editor module checked: it stamps nothing (0403), the manifest says its version. */
 export function defineFormat<F extends EditorFormat>(format: F): F {
   return format;
+}
+
+// ── The ProseMirror shapes the page gives (0434 §6, with `kuraa.page`'s split): page-kit names ProseMirror's types only
+// through these, so that ProseMirror is in no kit but this one (and format-kit's `prosemirror-model`, a document type's
+// schema), and a ProseMirror major majors `kuraa.prosemirror` alone. The page's members that carry them (the window's
+// `overEditor` and `open`'s `editor`, a room's `prosemirror`, the formats' `editor`) are marked `@since
+// kuraa.prosemirror 1.2` where they are declared, in page-kit.
+
+/**
+ * ProseMirror's view of a document, as the page gives an editor's (the window's layer over an editor, the open
+ * document's, a surface's): `prosemirror-view`'s `EditorView`, by this kit's name.
+ * @since kuraa.prosemirror 1.2
+ */
+export type EditorView = PMEditorView;
+
+/**
+ * ProseMirror's binding to a document's room (page-kit's `kuraa.rooms`: `room.prosemirror({ schema })`), the core's one
+ * copy of y-prosemirror.
+ * @since kuraa.prosemirror 1.2
+ */
+export interface ProseMirrorRoom {
+  /** The binding, the others' cursors, undo: first among a view's plugins. Made anew each time asked. */
+  plugins(): Plugin[];
+  /** Undo and redo of this person's own edits in the room. */
+  undo: Command;
+  redo: Command;
+  /**
+   * Whether a transaction came from the room (another client, the host) or from undo and redo, rather than this
+   * person's own editing: a plugin tidying after an edit acts only on this person's, so two clients never make the same
+   * change at once.
+   */
+  isRemote(tr: Transaction): boolean;
+  /** The room's content now, as a document of this schema. */
+  snapshot(): PMNode;
 }

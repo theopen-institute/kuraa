@@ -4,10 +4,10 @@
 // members as though its manifest named them (feature-kit's `namedAs`, read wherever the page asks whether a manifest
 // names a point). The context itself is the same object: its shape did not change, only who is given what.
 //
-// Built to be extended: the next split out of `kuraa.page` (0434 §5: `kuraa.page.files`, `kuraa.page.window`), made
-// before a release carries 6.0, amends 6.0 and this step. It adds its points to `MOVED`, gates their members on the
-// page as `drag` is gated (packages/client/src/features.ts, `pageContext`), and changes `given` only where 6's shape
-// is no longer 5's (a member renamed or reshaped, not just moved to a point of its own).
+// Amended by each split made before a release carries 6.0 (0434 §5: `kuraa.drag` first, then `kuraa.page.files` and
+// `kuraa.page.window`): each adds its points to `MOVED`, gates their members on the page as `drag`, `files` and `window`
+// are gated (packages/client/src/features.ts, `ofPoint`), and changes `given` only where 6's shape is no longer 5's (a
+// member renamed or reshaped, not just moved to a point of its own).
 import { translation } from '@kuraa-writer/feature-kit';
 import type { PageContext, PageContext5 } from '../page.js';
 
@@ -15,6 +15,12 @@ import type { PageContext, PageContext5 } from '../page.js';
 export const MOVED = Object.freeze({
   // `ctx.drag` and its types (0426 H4): Pragmatic drag and drop's shapes, the likeliest to break.
   'kuraa.drag': '1.0',
+  // `ctx.files` and its types: the tree, files opened and changed, file drags within the page, what was dropped.
+  'kuraa.page.files': '1.0',
+  // `ctx.window` and its types: menus, popovers, dialogs, questions, surfaces opened, what the main area shows.
+  'kuraa.page.window': '1.0',
+  // The window's ProseMirror view (`overEditor`, `open`'s `editor`, 0434 §6): ProseMirror's shape.
+  'kuraa.prosemirror': '1.2',
 } as const);
 
 /** The step: the same context, and the points it named in 5 without saying so. */

@@ -3,15 +3,24 @@
 // menu opens; clicking it opens the Words panel (`shell.surfaces`, beside the document), for the targets and the days
 // before. The document's words and target in the inspector (`inspector.sections`). Today's words come from the
 // history: asked as it comes into use, every minute, and as the menu opens.
+//
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's and the inspector's
+// contracts, Vue) and its own files; its look is its own (`styles`, from styles.css, every class it draws starting
+// "words-", beside feature-ui's common ones). packages/component-test/test/sealed.test.ts builds and checks it as a
+// component from elsewhere. The panel reads the open document's common reads (`OpenDocument`: path, header, and its
+// text where its surface has no ProseMirror view); ProseMirror's view is read to count as it is typed, and where a
+// point gives nothing else: the ⋯ menu's foot (`editor.footer`'s document) and the inspector's section
+// (`inspector.sections`' `here`).
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
 import { SECTIONS } from '@kuraa-writer/inspector/contract';
 import WordsPanel from './WordsPanel.vue';
 import WordsSection from './WordsSection.vue';
-import { liveWords } from './count.js';
+import { viewWords } from './count.js';
 import { day, follow, load, yours } from './session.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** The Words panel's id: the feature's own. */
 const SURFACE = 'words';
@@ -47,14 +56,15 @@ export const wordsClient = definePage('words', (ctx) => {
       }),
       contribute(EDITOR_FOOTER, {
         line(document) {
-          const view = document.view();
-          if (!view) return null;
+          const words = viewWords(document.view());
+          if (words === null) return null;
           // Asked again, for the next time the menu opens.
           void load(ctx);
-          return { text: S.footer(liveWords(view.state.doc), yours(ctx, day()).net), testid: 'words-footer', title: S.footerTitle, run: () => ctx.window.open(SURFACE) };
+          return { text: S.footer(words, yours(ctx, day()).net), testid: 'words-footer', title: S.footerTitle, run: () => ctx.window.open(SURFACE) };
         },
       }),
     ],
+    styles: STYLES,
     close: stop,
   };
 });

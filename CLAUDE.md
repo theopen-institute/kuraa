@@ -56,8 +56,11 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
 
 - **Cheap checks, always, before a merge** (and after resolving a conflict): `pnpm typecheck` and
   `pnpm lint`, about 10 seconds each on the whole repository; while working, `pnpm exec eslint
-  <changed files>` takes under a second. Not through the test gate: they are not tests. A branch
-  merges only once both pass. And `pnpm compat`, the kits' compatibility check
+  <changed files>` takes under a second. Not through the test gate, as they are not tests, but
+  through the machine's check gate, one at a time (`~/.claude/bin/check-gate pnpm typecheck`, in
+  the foreground: it waits at most 100 s for its turn), as a whole-repo typecheck takes ~2.5 GB and
+  three at once pushed the Mac into swap; `eslint <changed files>` needs no gate. A branch merges
+  only once both pass. And `pnpm compat`, the kits' compatibility check
   ([0434](docs/decisions/0434-feature-kit-split-by-part-old-majors-served.md)): after changing a kit's
   declarations or points, run `pnpm compat --write` and commit `compat/declarations/` (a conflict there
   is resolved by running it again), or CI's Check fails.

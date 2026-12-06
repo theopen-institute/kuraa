@@ -18,7 +18,7 @@ import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
 import type { Person } from './peers/person.js';
 import { seal, unseal } from './sealing.js';
-import { holderSetting, workspaceSetting, type StoredWorkspace } from './you.js';
+import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
 
 /** The key the entries are sealed with: made from your identity's secret key, the same on each computer of yours. */
 export function workspacesKey(person: Pick<Person, 'secretKey'>): Buffer {
@@ -39,18 +39,22 @@ export interface HeldHere extends YourWorkspace {
   inside: boolean;
 }
 
-/** A workspace offered here: listed in your store, held by a computer of yours, not by this one. */
+/** A workspace offered here: listed in your store, held by a computer of yours or kept in a backup of yours, not by this one. */
 export interface Offered {
   id: string;
   name: string;
   /** The computers of yours that hold it, by name, the latest to say so first. */
   on: string[];
+  /** Where your personal backups of it are (0422), as shown (no password): what it is copied from where none of those answers (0445). */
+  backups?: string[];
 }
 
 /** Your settings' store, as far as the workspaces go (the hub's YouKeeper): null where it is not open here. */
 export interface WorkspaceStore {
   workspaces(): Promise<Record<string, StoredWorkspace> | null>;
   changeWorkspaces(change: WorkspacesChange): Promise<void>;
+  /** Your personal backups, by workspace (0422): what a workspace no computer of yours answers for is copied from (0445). */
+  backups?(): Promise<StoredBackup[] | null>;
 }
 
 export interface WorkspacesChange {
@@ -113,16 +117,25 @@ function holdersOf(key: Buffer, id: string, s: StoredWorkspace): { key: string; 
     .map(({ key: k, name }) => ({ key: k, name }));
 }
 
-/** The workspaces your store lists that this computer does not hold (by workspace id) and a computer of yours does. */
-export function offered(key: Buffer, stored: Record<string, StoredWorkspace>, heldHere: Set<string>): Offered[] {
+/**
+ * The workspaces your store lists that this computer does not hold (by workspace id) and a computer of yours does, or
+ * that a backup of yours keeps (`backups`, by workspace id: 0445).
+ */
+export function offered(key: Buffer, stored: Record<string, StoredWorkspace>, heldHere: Set<string>, backups: ReadonlyMap<string, string[]> = new Map()): Offered[] {
   const out: Offered[] = [];
   for (const [id, s] of Object.entries(stored)) {
     if (heldHere.has(id)) continue;
     const entry = opened(key, id, s);
     const on = entry ? holdersOf(key, id, s) : [];
-    if (entry && on.length) out.push({ id, name: entry.name, on: on.map((h) => h.name) });
+    const kept = backups.get(id) ?? [];
+    if (entry && (on.length || kept.length)) out.push({ id, name: entry.name, on: on.map((h) => h.name), ...(kept.length ? { backups: kept } : {}) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+}
+
+/** A workspace's entry in your store, where it opens and is not marked out. */
+export function entryOf(key: Buffer, stored: Record<string, StoredWorkspace>, id: string): YourWorkspace | null {
+  return opened(key, id, stored[id]);
 }
 
 /** What a workspace in your store is copied by: its entry, and the computers of yours to copy it from, the latest first. */
@@ -144,8 +157,13 @@ export interface YourWorkspacesOptions {
   held: () => Promise<HeldHere[]>;
   /** The ids of the workspaces this computer holds, shared or not. */
   heldIds: () => Promise<Set<string>>;
+  /** Whether a kind of backup (`sync-git.git`) is on for you here: those a workspace may be copied from (0445). All, where not said. */
+  backupOn?: () => Promise<(kind: string) => boolean>;
   log: (m: string) => void;
 }
+
+/** A backup's address as the list shows it: the site and path, with no scheme, password or `.git`. */
+export const shownBackup = (url: string): string => url.replace(/^[a-z+]+:\/\/(?:[^@/]*@)?/i, '').replace(/\.git$/, '');
 
 /** The hub's side: the store kept saying what this computer holds, and what it does not offered. */
 export class YourWorkspaces {
@@ -202,15 +220,32 @@ export class YourWorkspaces {
     const store = this.o.store();
     const key = await this.key();
     const stored = await store?.workspaces();
-    if (!key || !stored) return null;
-    return offered(key, stored, await this.o.heldIds());
+    if (!store || !key || !stored) return null;
+    const backups = new Map<string, string[]>();
+    for (const b of await this.backups(store)) backups.set(b.workspace, [...(backups.get(b.workspace) ?? []), shownBackup(b.url)]);
+    return offered(key, stored, await this.o.heldIds(), backups);
   }
 
-  /** What one is copied by, or null where it is not offered (not listed, not held by a computer of yours, held here). */
-  async source(id: string): Promise<ReturnType<typeof copySource>> {
+  /**
+   * What one is copied by: from the computers of yours that hold it (`devices`, null where none does), else from its
+   * backups (0445). Null where it is not offered (not listed, held by no computer of yours and in no backup, held here).
+   */
+  async source(id: string): Promise<{ entry: YourWorkspace; devices: ReturnType<typeof copySource>; backups: StoredBackup[] } | null> {
     const key = await this.key();
-    const stored = await this.o.store()?.workspaces();
-    if (!key || !stored || (await this.o.heldIds()).has(id)) return null;
-    return copySource(key, stored, id);
+    const store = this.o.store();
+    const stored = await store?.workspaces();
+    if (!store || !key || !stored || (await this.o.heldIds()).has(id)) return null;
+    const entry = entryOf(key, stored, id);
+    if (!entry) return null;
+    const devices = copySource(key, stored, id);
+    const backups = (await this.backups(store)).filter((b) => b.workspace === id);
+    return devices || backups.length ? { entry, devices, backups } : null;
+  }
+
+  /** Your backups, of the kinds a backup may be copied from here (`backupKinds`). */
+  private async backups(store: WorkspaceStore): Promise<StoredBackup[]> {
+    const all = (await store.backups?.().catch(() => null)) ?? [];
+    const on = await this.o.backupOn?.();
+    return on ? all.filter((b) => on(b.kind)) : all;
   }
 }

@@ -19,6 +19,7 @@ import type { Host } from './host.js';
 import { isoTime } from './repository.js';
 import type { Context, Route } from './http.js';
 import { z } from 'zod';
+import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
 import { present, unportablePath } from './files.js';
@@ -130,7 +131,7 @@ export async function addImage(host: Host, doc: string, name: string, given: Buf
         await writeFile(abs, bytes, { flag: 'wx' });
         // In the document's space (a document of its own audience), else where a file made there goes (0069).
         const space = host.spaceOf(docPath) ?? (host.peers ? await host.peers.spaceForNew(path) : null);
-        const coAuthors = by && by.email ? [by] : [];
+        const coAuthors = creditFor(by);
         if (space) await host.commitIntoSpace(space, [path], `Add image ${path}`, coAuthors);
         else await host.commitPaths([path], `Add image ${path}`, coAuthors);
         break;

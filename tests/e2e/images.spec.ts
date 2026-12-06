@@ -87,6 +87,68 @@ test('a pasted image is kept with the document and shown; a typed one too; both 
   await expect(page.getByTestId(`folder:${dir}/findings.md.files`)).toHaveCount(0);
 });
 
+test('an image dropped beside or below the text goes into it; files dropped where nothing takes them are refused, not opened', async ({ page }) => {
+  // 0447: the text is a column narrower than its pane, and only the column took a drop; one beside it opened the file.
+  const dir = `drop-${Date.now().toString(36)}`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path: `${dir}/notes.md`, content: '# Notes\n\nFirst line.\n\nLast line.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Image%20Tester&email=img%40example.org`);
+  await page.getByTestId(`file:${dir}/notes.md`).click();
+  const editor = page.getByTestId('editor');
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await expect(editor.locator('p', { hasText: 'Last line.' })).toBeVisible();
+  await expect(page.getByTestId('format-bar-top')).toBeVisible();
+
+  /** An image file dragged to a point and dropped there, as the computer's are: whether the drag and the drop were taken. */
+  const dropAt = (name: string, where: 'beside' | 'below' | 'bar') =>
+    page.evaluate(
+      async ({ hex, name, where }) => {
+        const pm = document.querySelector('.ProseMirror')!.getBoundingClientRect();
+        const first = [...document.querySelectorAll('.ProseMirror p')].find((p) => p.textContent?.includes('First line.'))!.getBoundingClientRect();
+        const bar = document.querySelector('[data-testid=format-bar-top]')!.getBoundingClientRect();
+        const at = where === 'beside' ? { x: pm.left - 40, y: first.top + first.height / 2 } : where === 'below' ? { x: pm.left + 40, y: pm.bottom + 150 } : { x: bar.left + 2, y: bar.top + bar.height / 2 };
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)))], name, { type: 'image/png' }));
+        const el = document.elementFromPoint(at.x, at.y)!;
+        const send = (type: string) => !el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, dataTransfer: data }));
+        const over = send('dragover');
+        // The caret drawn as the page draws next.
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+        const caret = !!document.querySelector('[data-testid=drop-caret]');
+        const effect = data.dropEffect;
+        return { over, caret, effect, drop: send('drop'), inText: !!el.closest('.ProseMirror') };
+      },
+      { hex: PNG, name, where },
+    );
+
+  // Beside the first line, in the margin: a caret shows where, and it goes in at that line.
+  expect(await dropAt('Beside.png', 'beside')).toMatchObject({ over: true, caret: true, drop: true, inText: false });
+  const dialog = page.getByTestId('add-images');
+  await expect(dialog.getByTestId('add-image-alt')).toHaveValue('Beside');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  // Below the text: at its end.
+  expect(await dropAt('Below.png', 'below')).toMatchObject({ over: true, caret: true, drop: true, inText: false });
+  await expect(dialog.getByTestId('add-image-alt')).toHaveValue('Below');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.getByTestId('image')).toHaveCount(2);
+  const file = join(E2E.dir, dir, 'notes.md');
+  await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 10_000 }).toContain('below.png');
+  const text = readFileSync(file, 'utf8');
+  expect(text).toMatch(/!\[Beside\]\(notes\.md\.files\/beside\.png\)\s*First line\./);
+  expect(text).toMatch(/Last line\.\s*!\[Below\]\(notes\.md\.files\/below\.png\)/);
+
+  // Over the bar at the top, which takes no files: shown as refused, and the drop cancelled, so the browser does not open it.
+  expect(await dropAt('Stray.png', 'bar')).toMatchObject({ over: true, caret: false, effect: 'none', drop: true, inText: false });
+  await page.waitForTimeout(300);
+  await expect(dialog).toHaveCount(0);
+});
+
 test('an image at a web address is shown only once asked for', async ({ page }) => {
   const path = `remote-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {

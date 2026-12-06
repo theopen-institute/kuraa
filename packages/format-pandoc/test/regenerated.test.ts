@@ -7,6 +7,12 @@ import { pandocMarkdown as md } from '../src/index.js';
 import { described } from '../src/attributes.js';
 import { hasPandoc, normalise, pandocAst } from '../../../tests/format-helpers.js';
 
+/**
+ * Time enough to read a long file once, on a busy computer too (KURAA_TEST_SLOW=2 on CI: twice as long). What is read in
+ * time that grows as its square takes far longer than this either way, so the tests keep their meaning.
+ */
+const LINEAR_MS = 10_000 * (Number(process.env.KURAA_TEST_SLOW ?? 1) || 1);
+
 /** The document's blocks, by kind. */
 const kinds = (text: string) => {
   const out: string[] = [];
@@ -311,7 +317,7 @@ describe('constructs written again from the document', () => {
     for (const text of ['a\n\n---\n'.repeat(30000), '::: x\n\ntext\n\n'.repeat(30000), 'a\n\n' + '---\n\n'.repeat(30000) + '\n\nend\n']) {
       const t = Date.now();
       expect(md.parse(text).doc.childCount).toBeGreaterThan(30000);
-      expect(Date.now() - t).toBeLessThan(10000);
+      expect(Date.now() - t).toBeLessThan(LINEAR_MS);
     }
     // What such lines do make is still made: a table of several lines after rules, a div after fences never closed.
     expect(texts('a\n\n---\n\nb\n\n---\n\n\n-------\n a    b\n---- ----\n 1    2\n-------\n\nc\n')).toEqual(['paragraph', 'horizontal_rule', 'paragraph', 'horizontal_rule', 'raw_block', 'paragraph']);
@@ -327,7 +333,7 @@ describe('constructs written again from the document', () => {
       const text = unit.repeat(20000);
       const t = Date.now();
       const parsed = md.parse(text);
-      expect(Date.now() - t).toBeLessThan(10000);
+      expect(Date.now() - t).toBeLessThan(LINEAR_MS);
       expect(parsed.doc.firstChild!.type.name).not.toBe('raw_block');
       let maths = 0;
       parsed.doc.descendants((node) => { if (node.type.name === 'math_inline') maths++; });

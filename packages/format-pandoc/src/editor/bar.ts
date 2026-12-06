@@ -1,12 +1,14 @@
 // The formatting bar of a Pandoc document (0315): on a touch screen, above its keyboard, what the keys do a tap away.
 // Each button does what its key does (the same commands, from `pandocKeys`), so the bar and the keys never differ;
 // where a key has no meaning on its own (a heading's level, a list), the button turns it off again where it is on.
-import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/prosemirror-kit';
+import type { FormatBarChoice, FormatBarItem, IconNode } from '@kuraa-writer/prosemirror-kit';
 import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import { lift, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { Selection, type Command, type EditorState } from 'prosemirror-state';
+import { Baseline, Link, List, ListIndentDecrease, ListIndentIncrease, ListOrdered, SeparatorHorizontal, Table, TextQuote } from 'lucide';
 import { cellAt, insertTable } from './tables.js';
+import { ALIGN_ICONS, alignAt, colourAt, openAlignMenu, openColourMenu } from './looks.js';
 
 /** Whether a mark is on where the cursor is (what will be typed), or over all of what is selected. */
 function markOn(state: EditorState, type: MarkType): boolean {
@@ -36,7 +38,8 @@ function inList(state: EditorState, type: NodeType | undefined, lists: (NodeType
 /** Either: the first command that can be done here. */
 const either = (...commands: Command[]): Command => (state, dispatch, view) => commands.some((c) => c(state, dispatch, view));
 
-const icon = (...paths: string[]) => ({ paths });
+/** The bar's icons are Lucide's (kuraa.prosemirror 1.1). */
+const icon = (node: IconNode) => ({ icon: node });
 
 /**
  * A line across the page (`---`) after the paragraph the cursor is in (no text split), in the nearest place that may
@@ -98,7 +101,17 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
     m.subscript ? { id: 'subscript', label: 'Subscript', glyph: 'x₂', run: toggleMark(m.subscript), active: (s) => markOn(s, m.subscript!) } : null,
     m.link ? {
       id: 'link', label: 'Link', keys: 'Mod-k', run: keys['Mod-k']!, active: (s) => markOn(s, m.link!),
-      glyph: icon('M6.5 9.5a3 3 0 0 0 4.24 0l2.5-2.5a3 3 0 0 0-4.24-4.24l-.75.75', 'M9.5 6.5a3 3 0 0 0-4.24 0l-2.5 2.5a3 3 0 0 0 4.24 4.24l.75-.75'),
+      glyph: icon(Link),
+    } : null,
+    // Colour and alignment (0439): each a small menu at the selection, as a table's.
+    m.span ? {
+      id: 'colour', label: 'Colour', divided: true, run: openColourMenu,
+      active: (s) => colourAt(s, 'text') !== null || colourAt(s, 'background') !== null,
+      glyph: icon(Baseline),
+    } : null,
+    n.fenced_div ? {
+      id: 'align', label: 'Alignment', run: openAlignMenu, active: (s) => alignAt(s) !== null,
+      glyph: icon(ALIGN_ICONS.center),
     } : null,
     // A heading, a level smaller at each tap: 1, 2, 3, then a paragraph again.
     n.heading && n.paragraph ? {
@@ -116,37 +129,37 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
     n.bullet_list && n.list_item ? {
       id: 'bullets', label: 'Bullet list', keys: 'Mod-Shift-8', active: (s) => inList(s, n.bullet_list, lists),
       run: (state, dispatch, view) => (inList(state, n.bullet_list, lists) ? liftListItem(n.list_item!) : keys['Mod-Shift-8']!)(state, dispatch, view),
-      glyph: icon('M6 4h8', 'M6 8h8', 'M6 12h8', 'M2.5 4h.01', 'M2.5 8h.01', 'M2.5 12h.01'),
+      glyph: icon(List),
     } : null,
     n.ordered_list && n.list_item ? {
       id: 'numbers', label: 'Numbered list', keys: 'Mod-Shift-7', active: (s) => inList(s, n.ordered_list, lists),
       run: (state, dispatch, view) => (inList(state, n.ordered_list, lists) ? liftListItem(n.list_item!) : keys['Mod-Shift-7']!)(state, dispatch, view),
-      glyph: icon('M6 4h8', 'M6 8h8', 'M6 12h8', 'M2 3l1-.5v3', 'M2 7.5h1.5L2 10h1.6', 'M2 11.5h1.5l-.8 1 .8 1H2'),
+      glyph: icon(ListOrdered),
     } : null,
     n.blockquote ? {
       id: 'quote', label: 'Block quote', keys: 'Mod-Shift-.', active: (s) => depthOf(s, n.blockquote) > 0,
       run: (state, dispatch, view) => (depthOf(state, n.blockquote) > 0 ? lift : keys['Mod-Shift-.']!)(state, dispatch, view),
-      glyph: icon('M3 3v10', 'M6 5h7', 'M6 8h7', 'M6 11h5'),
+      glyph: icon(TextQuote),
     } : null,
     n.list_item ? {
       id: 'outdent', label: 'Out a level', keys: 'Shift-Tab', run: either(liftListItem(n.list_item), keys['Mod-[']!),
-      glyph: icon('M7 4h7', 'M7 8h7', 'M7 12h7', 'M4.5 6 2.5 8l2 2'),
+      glyph: icon(ListIndentDecrease),
     } : null,
     n.list_item ? {
       id: 'indent', label: 'In a level', keys: 'Tab', run: sinkListItem(n.list_item),
-      glyph: icon('M7 4h7', 'M7 8h7', 'M7 12h7', 'M2.5 6l2 2-2 2'),
+      glyph: icon(ListIndentIncrease),
     } : null,
     keys['Mod-Alt-f'] ? { id: 'footnote', label: 'Footnote', glyph: '¹', divided: true, keys: 'Mod-Alt-f', run: keys['Mod-Alt-f'] } : null,
     n.horizontal_rule ? {
       id: 'rule', label: 'Line across the page', run: insertRule(n.horizontal_rule),
-      glyph: icon('M2 8h12', 'M5 4.5h6', 'M5 11.5h6'),
+      glyph: icon(SeparatorHorizontal),
     } : null,
     // A table; in one, its menu (rows and columns), as Shift+F10 or a long press opens it.
     n.table ? {
       id: 'table', label: 'Table; in one, its rows and columns', keys: 'Mod-Alt-t', active: (s) => !!cellAt(s),
       // Asked whether it can be (no dispatch), the menu is not opened.
       run: (state, dispatch, view) => (cellAt(state) ? !dispatch || keys['Shift-F10']!(state, dispatch, view) : insertTable(state, dispatch, view)),
-      glyph: icon('M2.5 3.5h11v9h-11z', 'M2.5 6.5h11', 'M2.5 9.5h11', 'M8 3.5v9'),
+      glyph: icon(Table),
     } : null,
   ];
   return items.filter((i): i is FormatBarItem => !!i && !!i.run);

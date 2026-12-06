@@ -35,10 +35,16 @@ async function select(page: Page, words: string) {
   }, words);
 }
 
-/** Click a mark drawn over the page, where it is. */
+/**
+ * Click a mark drawn over the page, where it is: once it has a box, as the marks are drawn anew while the annotations
+ * come in, and one found a moment before may be gone (drawn again in the same place).
+ */
 async function clickMark(page: Page, id: string) {
-  const box = (await page.getByTestId(`pdf-mark:annotations:${id}`).first().boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const mark = page.getByTestId(`pdf-mark:annotations:${id}`).first();
+  const seen: { box?: { x: number; y: number; width: number; height: number } | null } = {};
+  await expect.poll(async () => (seen.box = await mark.boundingBox())).not.toBeNull();
+  const { x, y, width, height } = seen.box!;
+  await page.mouse.click(x + width / 2, y + height / 2);
 }
 
 test('a PDF’s passages highlighted and commented on, kept beside it in your own file, drawn over its pages', async ({ page }) => {
@@ -73,6 +79,9 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     await expect.poll(() => kinds(path)).toEqual(['commenting', 'highlighting']);
     const c = annotations(path).find((a) => a.motivation === 'commenting')!;
     expect(c.body?.value).toBe('Which winter?');
+    // Drawn from the host's answer: nothing of it still on its way when the page is loaded anew (Firefox fails a fetch
+    // the reload cuts short, and the comment's card says it was not kept).
+    await expect(shown.getByTestId(`pdf-mark:annotations:${c.id}`).first()).toBeVisible();
 
     // Loaded anew: both drawn again, from the file.
     await page.reload();

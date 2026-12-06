@@ -32,6 +32,14 @@ const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null',
 for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete ENV[k];
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: ENV, stdio: 'pipe' }).trim();
 
+const COMPAT_STUB = `import { spawnSync } from 'node:child_process';
+const [, , flag, last, commit] = process.argv;
+console.log(\`compat: \${flag} \${last} \${commit}\`);
+if (spawnSync('git', ['cat-file', '-e', \`\${commit}:Breaks.md\`]).status === 0) {
+  console.log('compat: a break');
+  process.exit(1);
+}
+`;
 /** A checkout at version 0.1.0 with the release script in it, and its origin; `other`: a second checkout of the same origin. */
 function repository(): { dir: string; origin: string; other: string } {
   const base = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
@@ -49,6 +57,9 @@ function repository(): { dir: string; origin: string; other: string } {
   cpSync(PINS_SCRIPT, join(dir, 'packages/git-native/build/pins.mjs'));
   writeFileSync(join(dir, 'packages/git-native/build/es-git.patch'), PATCH);
   writeFileSync(join(dir, 'packages/git-native/build/sources.json'), pinnedSources());
+  // The kits' check against the last release (0434 §7), standing in for scripts/compat.ts: it says what it was
+  // asked, and finds a break where the commit has Breaks.md.
+  writeFileSync(join(dir, 'scripts/compat.ts'), COMPAT_STUB);
   // What it imports (semver), from this repository's packages, not committed.
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   writeFileSync(join(dir, '.gitignore'), 'node_modules\n.claude/worktrees/\n');
@@ -123,75 +134,96 @@ describe('pnpm release', () => {
   it('sets the kits’ versions from their tables of points since the last release, in the release commit (0403, step 7)', async () => {
     const { dir, origin } = repository();
     const table = (points: string) => `export const POINTS = Object.freeze({\n${points}\n} as const satisfies { readonly [id: string]: string });\n`;
-    mkdirSync(join(dir, 'packages/feature-kit/src'), { recursive: true });
+    mkdirSync(join(dir, 'packages/page-kit/src'), { recursive: true });
     mkdirSync(join(dir, 'packages/format-kit/src'), { recursive: true });
-    writeFileSync(join(dir, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/feature-kit', version: '4.0.0' }, null, 2)}\n`);
-    writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.17',\n  'platform.notify': '1.0',"));
+    writeFileSync(join(dir, 'packages/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.0',\n  'shell.views': '1.0',"));
     writeFileSync(join(dir, 'packages/format-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/format-kit', version: '3.0.0' }, null, 2)}\n`);
     writeFileSync(join(dir, 'packages/format-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
     commit(dir, 'Kits', true);
     git(dir, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(dir, 'push', '-q', 'origin', 'v0.1.0');
-    // feature-kit's points move a minor; format-kit's stay.
-    writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',\n  'platform.notify': '1.1',"));
+    // page-kit's points move a minor (since 0434 feature-kit has none); format-kit's stay.
+    writeFileSync(join(dir, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',\n  'shell.views': '1.1',"));
     const tested = commit(dir, 'Points', true);
     const r = await release(dir, '0.2.0');
-    expect(r.said).toContain("@kuraa-writer/feature-kit's 4.0.0 → 4.1.0 (kuraa.feature 4.17 → 4.18, platform.notify 1.0 → 1.1)");
+    expect(r.said).toContain("@kuraa-writer/page-kit's 4.0.0 → 4.1.0 (kuraa.page 5.0 → 5.1, shell.views 1.0 → 1.1)");
     expect(r.status).toBe(0);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
-    expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'packages/feature-kit/package.json']);
-    expect((JSON.parse(git(origin, 'show', `${released}:packages/feature-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
+    expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'packages/page-kit/package.json']);
+    expect((JSON.parse(git(origin, 'show', `${released}:packages/page-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
     // Still a commit of versions alone, which Tauri and Browsers skip.
     expect(versionOnly(join(dir, '.claude/worktrees/candidate-v0.2.0'))).toBe(0);
 
     // A point's new major is the kit's: refused while the repository's peer ranges of it do not take it.
     const { dir: next } = repository();
-    mkdirSync(join(next, 'packages/feature-kit/src'), { recursive: true });
+    mkdirSync(join(next, 'packages/page-kit/src'), { recursive: true });
     mkdirSync(join(next, 'packages/acme'), { recursive: true });
-    writeFileSync(join(next, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/feature-kit', version: '4.1.0' }, null, 2)}\n`);
-    writeFileSync(join(next, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',"));
-    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa-writer/feature-kit': '^4.0.0' } }, null, 2)}\n`);
+    writeFileSync(join(next, 'packages/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.1.0' }, null, 2)}\n`);
+    writeFileSync(join(next, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',"));
+    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa-writer/page-kit': '^4.0.0' } }, null, 2)}\n`);
     commit(next, 'Kits', true);
     git(next, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(next, 'push', '-q', 'origin', 'v0.1.0');
-    writeFileSync(join(next, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '5.0',"));
-    commit(next, 'Feature 5', true);
+    writeFileSync(join(next, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '6.0',"));
+    commit(next, 'Page 6', true);
     const refused = await release(next, '0.2.0');
     expect(refused.status).not.toBe(0);
-    expect(refused.said).toContain('@kuraa-writer/feature-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
+    expect(refused.said).toContain('@kuraa-writer/page-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
+  });
+
+  it('holds the kits to the last release’s, and stops at a break (0434 §7)', async () => {
+    const { dir, origin } = repository();
+    // No release before it: nothing to hold them to.
+    const first = await release(dir, '0.2.0');
+    expect(first.status).toBe(0);
+    expect(first.said).not.toContain('compat:');
+    const broken = commit(dir, 'Breaks', true);
+    const r = await release(dir, '0.3.0');
+    expect(r.said).toContain(`compat: --release v0.2.0 ${broken}`);
+    expect(r.said).toContain(`the kits at ${broken.slice(0, 8)} break an old component against v0.2.0's`);
+    expect(r.status).toBe(1);
+    expect(git(origin, 'tag', '--list')).toBe('v0.2.0');
   });
 
   it('leaves out what was merged after the commit released', async () => {
     const { dir, origin, other } = repository();
     const tested = git(dir, 'rev-parse', 'HEAD');
-    // Pushed by another computer after the commit tested, and merged here but not pushed.
+    // Pushed by another computer after the commit tested, and brought in here; and one here, not pushed.
     commit(other, 'More', true);
+    git(dir, 'pull', '-q', '--ff-only', 'origin', 'main');
     commit(dir, 'Later');
     const r = await release(dir, '0.2.0', '--at', tested);
     expect(r.status).toBe(0);
-    expect(r.said).toContain("release: leaving out what origin's main has after it, for the next release (1):");
+    // Main here pushed as the release starts (0416), and what it has after the commit left out.
+    expect(r.said).toContain('release: pushed main (1 commits) to origin, as a release starts');
+    expect(r.said).toContain("release: leaving out what origin's main has after it, for the next release (2):");
     expect(r.said).toMatch(/ More\n/);
+    expect(r.said).toMatch(/ Later\n/);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
     expect(git(origin, 'rev-parse', `${released}^`)).toBe(tested);
     expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/More|Later/);
     // Main here keeps what it had, untouched.
-    expect(git(dir, 'log', '--first-parent', '--format=%s', '-2')).toBe('Later\nInitial');
-    // Without --at (no GitHub to ask): origin's main as it is, More with it, never what is only here.
+    expect(git(dir, 'log', '--first-parent', '--format=%s', '-3')).toBe('Later\nMore\nInitial');
+    // Without --at (no GitHub to ask): origin's main as it is once main here is pushed, Next with it.
+    commit(dir, 'Next');
     const next = await release(dir, '0.3.0', '--untested');
     expect(next.status).toBe(0);
     const third = git(origin, 'rev-parse', 'v0.3.0^{commit}');
-    expect(git(origin, 'ls-tree', '--name-only', third)).toMatch(/More/);
-    expect(git(origin, 'ls-tree', '--name-only', third)).not.toMatch(/Later/);
+    expect(git(origin, 'ls-tree', '--name-only', third)).toMatch(/More[\s\S]*Next/);
   });
 
   it('releases only a commit of origin’s main or a candidate, and a version above the last released', async () => {
     const { dir } = repository();
+    // On a branch of its own: main here is pushed as a release starts (0416), and this with it if it were on main.
+    git(dir, 'checkout', '-q', '-b', 'aside');
     const here = commit(dir, 'Unpushed');
+    git(dir, 'checkout', '-q', 'main');
     const r = await release(dir, '0.2.0', '--at', here);
     expect(r.status).toBe(1);
     expect(r.said).toContain("is not on origin's main, nor on a candidate branch pushed to origin");
     expect(git(dir, 'tag', '--list')).toBe('');
-    expect((await release(dir, '0.2.0', '--at', 'HEAD~1')).status).toBe(0);
+    expect((await release(dir, '0.2.0', '--at', 'main')).status).toBe(0);
     // 0.2.0 is out, but released from a commit before the version was in main: still not to be released again.
     const again = await release(dir, '0.2.0', '--at', 'origin/main');
     expect(again.said).toContain('v0.2.0 is a tag already');
@@ -284,19 +316,30 @@ describe('pnpm release', () => {
 
   it('makes a candidate from main here, pushed for CI, and releases its tip once fixed (0237, 0272)', async () => {
     const { dir, origin, other } = repository();
-    commit(other, 'Elsewhere', true); // on origin's main, after
+    commit(other, 'Elsewhere', true); // on origin's main, not here
     git(dir, 'fetch', '-q', 'origin');
-    const tested = commit(dir, 'Unpushed'); // main here: never pushed to main
+    commit(dir, 'Unpushed'); // main here: never pushed to main
+    // Only forward (0416): where origin's main has what main here lacks, it stops, pushing nothing.
+    const behind = await release(dir, '--candidate', '0.2.0');
+    expect(behind.said).toContain("origin's main has commits main here lacks");
+    expect(behind.status).toBe(1);
+    git(dir, 'merge', '-q', '--no-edit', 'origin/main');
+    const tested = git(dir, 'rev-parse', 'HEAD');
     const c = await release(dir, '--candidate', '0.2.0');
+    expect(c.said).toContain('release: pushed main (2 commits) to origin, as a release starts');
     expect(c.said).toContain('release: candidate/v0.2.0 is at');
     expect(c.said).toContain('and pushed');
     expect(c.status).toBe(0);
     expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(tested);
-    expect(git(origin, 'rev-parse', 'main')).not.toBe(tested);
+    expect(git(origin, 'rev-parse', 'main')).toBe(tested);
     const tree = join(dir, '.claude/worktrees/candidate-v0.2.0');
     expect(git(tree, 'rev-parse', 'HEAD')).toBe(tested);
-    // Once more: there is one already.
+    // Once more: there is one already. In origin's main as it is, but not released: kept there.
     expect((await release(dir, '--candidate', '0.2.0')).said).toContain('there is a branch candidate/v0.2.0 here already');
+    expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(tested);
+    // Pushed to origin's main by another computer after the candidate: not the release's.
+    git(other, 'pull', '-q', '--ff-only');
+    commit(other, 'After', true);
     // The fix, committed there and pushed: what CI tests.
     const fixed = commit(tree, 'Fix');
     git(tree, 'push', '-q', 'origin', 'candidate/v0.2.0');
@@ -310,7 +353,7 @@ describe('pnpm release', () => {
     expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(released);
     expect(git(origin, 'rev-parse', `${released}^`)).toBe(fixed);
     expect(git(origin, 'ls-tree', '--name-only', released)).toMatch(/Fix\.md/);
-    expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/Elsewhere/);
+    expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/After/);
     // The candidate here is at the release, for merge-to-main to bring both; main is left to it.
     expect(git(tree, 'rev-parse', 'HEAD')).toBe(released);
     expect(git(tree, 'status', '--porcelain')).toBe('');

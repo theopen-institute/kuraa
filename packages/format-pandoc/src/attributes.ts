@@ -105,6 +105,52 @@ export function withImageAlign(raw: string, align: ImageAlign): string {
   return withAttr(raw, 'fig-align', align === 'center' ? null : align);
 }
 
+/** What is cut from each side of an image, as shares (0–1) of its own width or height. */
+export interface ImageCrop {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** The least of an image left showing by a crop, as a share of its width or height. */
+export const MIN_CROP_LEFT = 0.03;
+
+/**
+ * An image's crop (`crop="10% 0% 25% 5%"`: top, right, bottom, left, in percentages of
+ * its own size, as CSS writes an inset; one to four values, as CSS repeats them), or
+ * null when it says none, none it can read, or one that would leave nothing showing.
+ */
+export function imageCrop(raw: string): ImageCrop | null {
+  const v = attrValue(raw, 'crop');
+  if (!v) return null;
+  const parts = v.trim().split(/\s+/);
+  if (parts.length > 4) return null;
+  const shares: number[] = [];
+  for (const p of parts) {
+    const m = /^(\d+(?:\.\d+)?|\.\d+)(%?)$/.exec(p);
+    if (!m || (!m[2] && Number(m[1]) !== 0)) return null;
+    shares.push(Number(m[1]) / 100);
+  }
+  const [top, right = top, bottom = top, left = right] = shares as [number, ...number[]];
+  const crop = { top, right, bottom, left };
+  if (top + bottom > 0.99 || left + right > 0.99) return null;
+  return top || right || bottom || left ? crop : null;
+}
+
+/** A crop as the attribute's value (tenths of a percent at most), or null for none. */
+export function formatCrop(crop: ImageCrop | null): string | null {
+  if (!crop) return null;
+  const pct = (share: number) => `${Math.round(Math.max(0, share) * 1000) / 10}%`;
+  const sides = [crop.top, crop.right, crop.bottom, crop.left].map(pct);
+  return sides.every((s) => s === '0%') ? null : sides.join(' ');
+}
+
+/** The attribute text with the image cropped so, or its crop taken away (null, or nothing cut). */
+export function withImageCrop(raw: string, crop: ImageCrop | null): string {
+  return withAttr(raw, 'crop', formatCrop(crop));
+}
+
 /**
  * An image's attributes with its description changed (its dialog): the words given are its
  * description, as text, and what the file had there (`altSource`, where a caption's citations,

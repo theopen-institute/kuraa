@@ -51,7 +51,7 @@
   },
   "theme-kit": {
     "points": {
-      "kuraa.theme": "1.7",
+      "kuraa.theme": "1.8",
       "kuraa.style": "1.0"
     },
     "served": {}
@@ -84,7 +84,7 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.0"
+      "kuraa.prosemirror": "1.1"
     },
     "served": {}
   },

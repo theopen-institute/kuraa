@@ -34,8 +34,9 @@ import { bootstrapNode, useDht } from './dht.js';
 export const PAIR_PROTOCOL = 'kuraa-pair/1';
 
 /** What a code can hand over, by the line's prefix. */
-export type PairKind = 'invite' | 'identity';
-const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:' };
+export type PairKind = 'invite' | 'identity' | 'server';
+/** A server's line (0442): its name, where to reach it, and a pairing with it (serverAdd.ts). */
+const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:', server: 'kuraa-server:' };
 
 /** How many secret words a code has after its nameplate: 2 of 2048 (22 bits), against at most ATTEMPTS tries. */
 export const WORDS = PAIR_CODE_WORDS - 1;
@@ -164,7 +165,7 @@ export interface PairOffer {
  * without it being taken.
  */
 export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms?: number } = {}): PairOffer {
-  if (!line.startsWith(PREFIX[kind])) throw new Error(`Not ${kind === 'invite' ? 'an invite link' : 'an identity'} (it starts with ${PREFIX[kind]})`);
+  if (!line.startsWith(PREFIX[kind])) throw new Error(`Not ${kind === 'invite' ? 'an invite link' : kind === 'server' ? 'a server’s line' : 'an identity'} (it starts with ${PREFIX[kind]})`);
   const code = makeCode();
   let finish!: (end: OfferEnd) => void;
   const done = new Promise<OfferEnd>((resolve) => (finish = resolve));
@@ -327,7 +328,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
               }
               keys = keysOf(r.sessionKey);
               ch.send({ t: 'finish', request: r.finishLoginRequest });
-            } else if (m?.t === 'line' && keys && (m.kind === 'invite' || m.kind === 'identity') && typeof m.nonce === 'string' && typeof m.box === 'string') {
+            } else if (m?.t === 'line' && keys && (m.kind === 'invite' || m.kind === 'identity' || m.kind === 'server') && typeof m.nonce === 'string' && typeof m.box === 'string') {
               const line = open(keys.box, m.kind, m.nonce, m.box);
               if (line === null || !line.startsWith(PREFIX[m.kind])) return done(false);
               ch.send({ t: 'got', mac: gotMac(keys.got).toString('base64url') });

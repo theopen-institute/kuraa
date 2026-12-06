@@ -315,8 +315,9 @@ function saveField(i: SetItem, p: Property, text: string) {
   forgetDraft(i, p.key);
   const was = cell(i, p);
   const next = parseInput(text, p.type);
-  // Unchanged, or the default left as it was (its field left empty): nothing written.
-  if (JSON.stringify(next) === JSON.stringify(was.value) || (was.imputed && next === null)) return;
+  // Unchanged, or the default left as it was (its field left empty): nothing written. The default itself, picked or
+  // typed where it stood in only as a placeholder, is written: it is chosen now.
+  if (was.imputed ? next === null : JSON.stringify(next) === JSON.stringify(was.value)) return;
   void setField(i, p.key, next);
 }
 function titleText(i: SetItem): string {

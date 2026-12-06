@@ -47,6 +47,10 @@
 //                                      workspace's members online, latest work brought in, size (0112)
 // server remove <id> [--data <folder>] let go of a workspace (its copy here taken away; still in it until its owner takes it out)
 // server key [--data <folder>]         its key: what workspaces know it by
+// server pair [--data <folder>]        pair it with a person (0442): three words to type in the app (Settings ›
+//                                      You › Your servers), who then hands it workspaces from any computer of theirs
+// server paired [--data <folder>]      its pairings: each by id, when made, when last used and by which computer
+// server unpair <id> [--data <folder>] end a pairing
 // server new-key [--force]             a new key (0112): run while it runs, it blocks its own key in every
 //                                      workspace it holds; run again once stopped, it puts the old key aside
 //                                      and deletes every copy, to be invited again with the new one
@@ -58,7 +62,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { EMPTY_TOKEN, gitInUse, gitWarning, lastResort, onNewerRelease, onNewerVersion } from '@kuraa-writer/host';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
-import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
+import { LockHeld, defaultServerData, joinServer, listServer, pairServer, pairedServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unpairServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
   /** How it is called, in what it says: `kuraa-server` (default), or `kuraa-host server` released. */
@@ -142,6 +146,29 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       console.log((await serverKey(data)).publicKey.toString('hex'));
       process.exit(0);
     }
+    // Your servers (0442): paired with a person, who then hands it workspaces from the app; listed; ended.
+    if (command === 'pair') {
+      const { code, until } = await pairServer(data);
+      say(`in the Kuraa app, choose Settings › You › Your servers › Pair a server…, and type: ${code}`);
+      say('(the words last ten minutes, and allow three tries)');
+      const end = await until;
+      if (end === 'paired') say(`paired: workspaces can now be handed to this server from the app (${name} paired lists its pairings)`);
+      else fail(end === 'expired' ? 'no one typed the words in time: run it again' : end === 'refused' ? 'the words were typed wrong too many times: run it again for new ones' : 'the pairing was called off');
+      process.exit(0);
+    }
+    if (command === 'paired') {
+      const list = await pairedServer(data);
+      if (!list.length) say(`not paired with anyone: ${name} pair`);
+      for (const p of list) console.log(`${p.id}  paired ${new Date(p.at).toISOString()}${p.used ? `; last used ${new Date(p.used).toISOString()}${p.by ? ` by ${p.by}` : ''}` : '; not used yet'}`);
+      process.exit(0);
+    }
+    if (command === 'unpair') {
+      const id = rest[0];
+      if (!id) fail(`${name} unpair <id>: the pairing's id, as ${name} paired says it`, 2);
+      await unpairServer(id, data);
+      say(`ended ${id}: workspaces can no longer be handed to this server with it`);
+      process.exit(0);
+    }
     if (command === 'status') {
       // How it stands (0112): what it runs, since when, how it updates; each workspace's members, latest work and size.
       const st = await statusServer(data);
@@ -172,7 +199,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       if (held.length) say(`ask each workspace's owner for a new link for a server (People › Add a server…), then ${name} join it: ${held.join(', ')}`);
       process.exit(0);
     }
-    if (command !== undefined) fail(`No command ${command}: ${name}, ${name} join <link>, list, status, remove <id>, key, new-key`, 2);
+    if (command !== undefined) fail(`No command ${command}: ${name}, ${name} join <link>, list, status, remove <id>, key, new-key, pair, paired, unpair <id>`, 2);
   } catch (e) {
     fail((e as Error).message);
   }

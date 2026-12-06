@@ -62,6 +62,31 @@ loginctl enable-linger "$USER"                                         # to run 
 ~/.kuraa/server/kuraa-host server remove <id>                          # let a workspace go (its copy here taken away)
 ```
 
+### Your server: paired once, it takes your new workspaces
+
+Rather than a link given to `server join` for each workspace, a server can be paired with you once
+([decision 0442](../decisions/0442-your-servers-take-your-new-workspaces.md)):
+
+```sh
+~/.kuraa/server/kuraa-host server pair        # shows three words, for ten minutes
+~/.kuraa/server/kuraa-host server paired      # its pairings: when made, when last used and from which computer
+~/.kuraa/server/kuraa-host server unpair <id> # end one
+```
+
+In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
+every device of yours (it is kept, sealed, in your settings), and:
+
+- **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
+  is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server
+  join` would: your browsers signed in to that server see it there.
+- **Workspace settings › People** has *Add “…”* for each server of yours not in the workspace yet (the owner's).
+- **Remove…** in Settings › You ends the pairing on the server too.
+
+Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
+own computer. A pairing lets a device hand the server invite links for a server, nothing else: the workspace's
+devices still check that each is the owner's. The server keeps only a hash of each pairing's secret, in
+`paired.json`.
+
 Before running one for others, read [Running a server](../running-a-server.md): what it holds
 (everything, every space too), who can read it, what to back up, and what to do when its key or its
 disk is lost.

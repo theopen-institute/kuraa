@@ -299,6 +299,7 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: TEXT, does: 'Code', type: '`code`', keys: ['Mod-e'] },
   { group: TEXT, does: 'Link', type: '[text](url)', keys: ['Mod-k', 'Mod-Shift-k'], note: '{Mod-Click} opens it' },
   { group: TEXT, does: 'Subscript, superscript', type: 'H~2~O x^2^' },
+  { group: TEXT, does: 'Colour, background', type: '[words]{.red}', note: 'or .red-background; nine colours; or the formatting bar’s Colour' },
 
   { group: BLOCKS, does: 'Heading 1, 2, 3', type: '# ## ###', keys: ['Mod-Alt-1', 'Mod-Alt-2', 'Mod-Alt-3'] },
   { group: BLOCKS, does: 'Plain paragraph', keys: ['Mod-Alt-0'] },
@@ -308,6 +309,7 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: BLOCKS, does: 'Block quote', type: '> ', keys: ['Mod-Shift-.'] },
   { group: BLOCKS, does: 'Code block', type: '```', enter: true, keys: ['Mod-Alt-c'], note: '```python for a language' },
   { group: BLOCKS, does: 'Line across the page', type: '---' },
+  { group: BLOCKS, does: 'Centred, right, justified', type: '::: text-center', note: 'or text-right, text-justify, closed with :::; or the formatting bar’s Alignment' },
 
   { group: INSERT, does: 'Footnote', type: '[^label]', keys: ['Mod-Alt-f'] },
   { group: INSERT, does: 'Inline note', type: '^[text]' },

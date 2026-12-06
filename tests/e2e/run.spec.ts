@@ -78,7 +78,7 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
   const table = output(ada, 1).locator('.code-out-table');
   await expect(table).toBeVisible({ timeout: 30_000 });
   await expect(table.locator('thead')).toContainText('letter');
-  await expect(table.locator('td.na')).toHaveText('NA');
+  await expect(table.locator('td.code-out-na')).toHaveText('NA');
   await expect(table).toContainText('3 rows · 2 columns');
 
   // A plot, at the chunk's fig.width (4 in at 96 px per inch).

@@ -242,13 +242,23 @@ export function needed<T>(found: T | null, what: string): T {
   return found;
 }
 
-/** A commit message with its trailers: co-authors (those with an email), then any others, each once. */
+/**
+ * Who a change is credited to, as its commit's co-author: whoever made it, by name or email. One with a name and no
+ * email (a phone's, a browser's, whose settings say none) is credited still: left out, the change read as the
+ * device's own, its git author's (a set's Created by, 0166).
+ */
+export function creditFor<P extends { name: string; email: string }>(by: P | null | undefined): P[] {
+  return by && (by.name.trim() || by.email.trim()) ? [by] : [];
+}
+
+/** A commit message with its trailers: co-authors (those with a name or an email; `<>` where there is none), then any others, each once. */
 export function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[]): string {
   // Only the host's own trailers are trailers (0136): a name is one line, and no line of the message's own
   // words (a named version's, a file's name) reads as one.
   const trailers = coAuthors
-    .filter((u) => u.email)
-    .map((u) => `Co-authored-by: ${oneLine(u.name.replace(/[<>]/g, ''))} <${u.email.replace(/[<>\s\p{Cc}\p{Zl}\p{Zp}]/gu, '')}>`);
+    .map((u) => ({ name: oneLine(u.name.replace(/[<>]/g, '')).trim(), email: u.email.replace(/[<>\s\p{Cc}\p{Zl}\p{Zp}]/gu, '') }))
+    .filter((u) => u.name || u.email)
+    .map((u) => `Co-authored-by: ${u.name || u.email} <${u.email}>`);
   const unique = [...new Set([...trailers, ...extra])];
   const words = ownWords(message);
   return unique.length ? `${words}\n\n${unique.join('\n')}` : words;

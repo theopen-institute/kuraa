@@ -179,13 +179,13 @@ functions over data, so a test runs them as they are, with no fake:
 
 A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.0,
 [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)), its editor module in a kit of its
-own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.0, [decision
+own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.1, [decision
 0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md)):
 
 | Entry | Holds | Imported by |
 |---|---|---|
 | `@kuraa-writer/format-kit` | the type and what it is made of (`DocumentType`, `ShownType`, `DocumentHeader`, `DocumentSemantics`, `HeaderField`, …), `defineFormat`, the page half's neutral members (`headerForm` and its `HeaderFormContext`, `languages`, `source`, `styles`), a shown type's `view`, the block renderer (`kuraa.block`), and the kernel's functions a format needs | host and page halves (it imports `prosemirror-model` alone) |
-| `@kuraa-writer/prosemirror-kit` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
+| `@kuraa-writer/prosemirror-kit` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, each a few characters or an icon, Lucide's since 1.1, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
 | `@kuraa-writer/format-kit/host` | a shown type's service in the host (`FormatService`: routes under `/api/formats/<type>/…`, downloads, what it acknowledges) | host halves |
 
 A format is a component of two halves, each made with `defineFormat`: its host half gives the type (and, for a shown

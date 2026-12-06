@@ -30,14 +30,17 @@
     "@kuraa-writer/run-kit": "workspace:*",
     "@myriaddreamin/typst-ts-web-compiler": "0.8.0-rc4",
     "fflate": "^0.8.3",
+    "image-size": "^2.3.0",
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
     "@kuraa-writer/feature-kit": ">=6.0.0",
-    "@kuraa-writer/host-kit": ">=1.0.0"
+    "@kuraa-writer/host-kit": ">=1.0.0",
+    "@kuraa-writer/theme-kit": ">=1.0.0"
   },
   "devDependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
-    "@kuraa-writer/host-kit": "workspace:*"
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/theme-kit": "workspace:*"
   }
 }

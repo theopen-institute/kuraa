@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, Format } from '../format-kit/index.js';
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.0";
+    readonly 'kuraa.prosemirror': "1.1";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -87,6 +87,11 @@ interface FormatCommands {
     editLink?: Command;
 }
 /**
+ * An icon as Lucide gives it (the `lucide` package's `IconNode`): its elements, each a tag and its attributes, on a 24
+ * by 24 grid, stroked. @since kuraa.prosemirror 1.1
+ */
+type IconNode = readonly (readonly [tag: string, attrs: Readonly<Record<string, string | number | undefined>>])[];
+/**
  * A button of the formatting bar a touch screen shows above its keyboard (0315), where there are no keys to press and
  * typing markdown is slow: what the format's keys do, a finger's tap away. On a keyboard the bar is not shown (0008).
  */
@@ -95,9 +100,15 @@ interface FormatBarItem {
     id: string;
     /** What it does, in words: its button's name to a screen reader, and its tooltip. */
     label: string;
-    /** What the button shows: a few characters (`B`), or an icon on a 16 by 16 grid (thin strokes, as a file's). */
+    /**
+     * What the button shows: a few characters (`B`); an icon on a 16 by 16 grid (thin strokes, as a file's); or one of
+     * Lucide's, on its 24 by 24 grid, as the `lucide` package gives it (`{ icon: ListOrdered }`, @since kuraa.prosemirror
+     * 1.1).
+     */
     glyph: string | {
         paths: string[];
+    } | {
+        icon: IconNode;
     };
     /** The glyph's style, for a mark shown as itself: bold `B`, italic `I`. */
     style?: 'bold' | 'italic' | 'strike' | 'mono';
@@ -221,4 +232,4 @@ interface EditorFormat extends Format {
 declare function defineFormat<F extends EditorFormat>(format: F): F;
 
 export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, defineFormat };
-export type { EditorContext, EditorFormat, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, NodeLook };
+export type { EditorContext, EditorFormat, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, IconNode, NodeLook };

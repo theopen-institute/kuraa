@@ -346,6 +346,54 @@ export function moveToSide(l: Layout, from: string, tab: string, beside: string,
   return { ...close(next, from, tab), active: made };
 }
 
+/** A pane's tabs taken into another by `join`, the one it showed, and on which side of that other it was. */
+export interface Joined {
+  tabs: string[];
+  shown: string | null;
+  side: 'left' | 'right';
+}
+
+/**
+ * Every pane's tabs in the active one (0443: where one pane is seen at a time), after its own, each pane's in order; what
+ * it showed still shown. With what was joined, for `unjoin`.
+ */
+export function join(l: Layout): { layout: Layout; joined: Joined[] } {
+  const order = groupOrder(l);
+  const into = l.active;
+  const at = order.indexOf(into);
+  let next = l;
+  const joined: Joined[] = [];
+  order.forEach((g, i) => {
+    if (g === into) return;
+    const tabs = l.groups[g]!.tabs.map((t) => t.id);
+    for (const t of tabs) next = move(next, g, t, into);
+    joined.push({ tabs, shown: l.groups[g]!.shown, side: i < at ? 'left' : 'right' });
+  });
+  return { layout: activate({ ...next, active: into }, into, l.groups[into]!.shown ?? undefined), joined };
+}
+
+/**
+ * What `join` took in, in panes of their own again beside the active one (0443: room for them again), each tab as it
+ * was (its way back too): those still open there, while it keeps one of its own. The tab shown stays shown, in whichever
+ * pane it is now.
+ */
+export function unjoin(l: Layout, joined: Joined[]): Layout {
+  const home = l.active;
+  const was = l.groups[home]?.shown ?? null;
+  let next = l;
+  for (const j of joined) {
+    const g = next.groups[home];
+    const tabs = j.tabs.filter((t) => g?.tabs.some((x) => x.id === t));
+    if (!g || !tabs.length || tabs.length === g.tabs.length) continue;
+    next = split(next, home, j.side, null);
+    const made = next.active;
+    for (const t of tabs) next = move(next, home, t, made);
+    next = activate(next, made, j.shown && tabs.includes(j.shown) ? j.shown : tabs[0]);
+  }
+  const holder = Object.values(next.groups).find((g) => g.tabs.some((t) => t.id === was));
+  return holder ? activate(next, holder.id, was!) : next;
+}
+
 /** A split's shares changed (a divider dragged): the split found by its path of child indexes from the root. */
 export function resize(l: Layout, at: number[], sizes: number[]): Layout {
   const set = (n: Node, depth: number): Node => {

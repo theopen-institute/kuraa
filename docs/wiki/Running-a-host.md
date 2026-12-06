@@ -69,5 +69,5 @@ Settings says so. The last column says where. What stays on the command line, an
 personal backup and your identity follow from where the host listens.
 
 Everyone who has the URL and token can edit. The first time, the app welcomes each person and asks
-what to call them, with an email (for co-author credit) and a cursor colour; the menu's **You**
-section changes them. In the app the URL and token are the **host address** and **access code**.
+what to call them, with an email if they like and a cursor colour: each change is credited to them by name
+(and email, where they gave one). The menu's **You** section changes them. In the app the URL and token are the **host address** and **access code**.

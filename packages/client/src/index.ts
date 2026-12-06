@@ -6,6 +6,7 @@ import { makeQueryClient } from './forApi.js';
 import { longPress } from './longPress.js';
 import { keyboardFit } from './keyboard.js';
 import { putCommonStyles } from './style.js';
+import { refuseStrayDrops } from './strayDrops.js';
 import type { AppProps } from './types.js';
 
 export { App };
@@ -31,9 +32,12 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   app.mount(element);
   // The page fitted above the on-screen keyboard (0314).
   const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);
+  // Files dropped where nothing takes them refused, not opened in place of the app (0447).
+  const stopStrayDrops = refuseStrayDrops(element.ownerDocument.defaultView ?? window);
   return () => {
     stopLongPress();
     stopKeyboard();
+    stopStrayDrops();
     app.unmount();
   };
 }

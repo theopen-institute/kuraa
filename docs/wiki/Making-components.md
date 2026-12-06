@@ -1,8 +1,9 @@
 # Making components
 
 Kuraa is built of components, and anyone may write one: a feature (something you switch on), a format (a kind of
-document), a theme, a language pack, or a device (a reMarkable). What runs code (a language, where it runs, a tool, a
-renderer) is a feature's too, a device's ([below](#running-code-a-devices-feature)). This page
+document), a theme or a language pack. A kind of device people send documents to (a reMarkable) is a feature too, a
+provider of Devices ([below](#brokers-and-providers)); what runs code (a language, where it runs, a tool, a renderer)
+is a feature's, a device's ([below](#running-code-a-devices-feature)). This page
 is the map for a feature's author; the [component template](../../templates/component/README.md) is where to start,
 and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
 [0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
@@ -77,7 +78,7 @@ component that names it.
 | `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
-| `@kuraa-writer/devices/contract` | The services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library) | page |
+| `@kuraa-writer/devices/contract` | `devices.kinds` (a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
 | `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
@@ -268,7 +269,8 @@ Where several components could do one job interchangeably (a source of reference
 **broker**: the component, or the core, that owns a **provider contract** (a point), gathers the components that
 contribute to it, its **providers**, and offers one service for the rest, its **consumers**, who never see a provider.
 References is a broker, Zotero a references provider, the Library view and the editor's @ consumers; read aloud a
-broker of voices, Kokoro and Cloud voices its providers. To add another
+broker of voices, Kokoro and Cloud voices its providers; Devices a broker of kinds of device, reMarkable
+(`device-remarkable`) its provider. To add another
 source of references, make a provider (contribute to the broker's point) rather than a feature of its own: it is listed,
 chosen and cited as every other is. Whether a job has a broker is decided job by job
 ([0418](../decisions/0418-the-core-the-shell-and-surfaces.md) §9).

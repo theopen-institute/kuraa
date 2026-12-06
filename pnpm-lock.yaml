@@ -1079,6 +1079,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
       prosemirror-search:
         specifier: 1.1.1
         version: 1.1.1
@@ -1091,10 +1094,6 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
-    devDependencies:
-      prosemirror-model:
-        specifier: ^1.25.13
-        version: 1.25.13
 
   packages/format-image:
     dependencies:

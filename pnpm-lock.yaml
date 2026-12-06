@@ -1175,6 +1175,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

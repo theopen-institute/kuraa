@@ -1,0 +1,5 @@
+/* Composition mode (0120), its part of the editor: room below the end for typewriter scrolling; the other paragraphs faded. */
+.composition-typewriter { padding-bottom: 55vh !important; }
+.composition-fading > * { opacity: 0.3; transition: opacity 0.25s; }
+.composition-fading > .composition-current { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .composition-fading > * { transition: none; } }

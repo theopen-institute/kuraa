@@ -2,7 +2,7 @@
 // the file's text without parsing the whole document (the host lists titles
 // for every file), and written by changing that one field.
 import { isMap, parseDocument, Document } from 'yaml';
-import type { DocumentTitle } from '@kuraa/kernel';
+import type { DocumentTitle } from '@kuraa-writer/kernel';
 
 /** The header at the very top: `---`, YAML, then `---` (or `...`) on a line of its own. */
 const HEADER = /^(\uFEFF?)---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/;

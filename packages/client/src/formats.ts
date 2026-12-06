@@ -2,8 +2,8 @@
 // client halves bring (0196, step 7); which of them the open workspace's host has on; which editor modules this person
 // turned off (Components); and a file's type by them.
 import { computed, markRaw, ref, shallowRef, watchEffect } from 'vue';
-import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa/kernel';
-import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
+import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
+import type { Format, FormatEditor, FormatView } from '@kuraa-writer/editor-kit';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { loadEditorsOff } from './editor-choices.js';
 import { setFormatLanguages } from './languages.js';

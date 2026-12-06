@@ -9,7 +9,7 @@
 // to a workspace not on this computer opens nothing here. Kept in this browser too, for a host that does not keep your
 // settings.
 import { computed, ref, type InjectionKey, type Ref } from 'vue';
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HubWorkspace } from './api.js';
 import { keyMatches, WORKSPACE_NUMBERS, workspaceKeySpec } from './keys.js';
 

@@ -1,5 +1,5 @@
 {
-  "$comment": "What @kuraa/render-pandoc fetches when it is first needed (decision 0135), and scripts/fetch-render-tools.mjs in a checkout: each checked against its checksum here. bytes: roughly what is downloaded.",
+  "$comment": "What @kuraa-writer/render-pandoc fetches when it is first needed (decision 0135), and scripts/fetch-render-tools.mjs in a checkout: each checked against its checksum here. bytes: roughly what is downloaded.",
   "pandoc": {
     "version": "3.14",
     "url": "https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-wasm.zip",

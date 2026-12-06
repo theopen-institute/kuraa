@@ -2,7 +2,7 @@
 // file's name and its path. The letters need only come in order (qo finds QuickOpen), words in any order, accents
 // not minded (cafe finds Café); the best first.
 import fuzzysort from 'fuzzysort';
-import type { NavigationFile, PaletteCommand } from '@kuraa/feature-kit/client';
+import type { NavigationFile, PaletteCommand } from '@kuraa-writer/feature-kit/client';
 
 /** The most files listed. */
 export const MAX_LISTED = 50;

@@ -1,7 +1,7 @@
 // File icons come from the type: each kind of text file has its own.
 import { describe, expect, it } from 'vitest';
 import { textFile, textIcons } from '../src/index.js';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 
 describe('file icons', () => {
   it('match what a text file holds', () => {

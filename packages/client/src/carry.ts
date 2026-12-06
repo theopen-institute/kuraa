@@ -1,5 +1,5 @@
 // Edits a room never had, carried to the room that replaced it.
-import { mergeLines, type DocumentType, type MergeSide } from '@kuraa/kernel';
+import { mergeLines, type DocumentType, type MergeSide } from '@kuraa-writer/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 
 /**

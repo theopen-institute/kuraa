@@ -3,7 +3,7 @@
 // imports none: whoever starts it passes their host halves (HostOptions.features),
 // and this is all the host does with them:
 //
-// - loads them, checked against the contract (@kuraa/feature-kit/host);
+// - loads them, checked against the contract (@kuraa-writer/feature-kit/host);
 // - registers their file types, on or off, so merging does not depend on it;
 // - keeps which are on for the workspace, and each one's settings, in
 //   .kuraa/features.json (committed), with the host's own choice (`on`);
@@ -20,15 +20,15 @@ import { lstat, mkdir, open, readdir, readFile, rm, rmdir } from 'node:fs/promis
 import { writeAtomic } from './files.js';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join, posix } from 'node:path';
-import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
+import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
-} from '@kuraa/feature-kit/host';
-import { CREDENTIAL_NAME, HOST_PATTERN, SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa/feature-kit';
-import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa/feature-kit/host';
-import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
+} from '@kuraa-writer/feature-kit/host';
+import { CREDENTIAL_NAME, HOST_PATTERN, SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/feature-kit/host';
+import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';

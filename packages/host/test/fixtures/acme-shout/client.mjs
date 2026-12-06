@@ -1,6 +1,6 @@
 // A block renderer from a package (0196, step 12): a ```shout block drawn as its text in capitals, in a box of the
 // theme's accent; a block saying "fail" is one it cannot draw.
-import { defineBlockRenderer } from '@kuraa/editor-kit';
+import { defineBlockRenderer } from '@kuraa-writer/editor-kit';
 
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

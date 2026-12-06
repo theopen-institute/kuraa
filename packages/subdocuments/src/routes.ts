@@ -1,6 +1,6 @@
 // Documents in documents' routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks
 // them (./client.ts), each typed from the same object.
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 const DOCUMENT_SAID = 'path: a document of the workspace';

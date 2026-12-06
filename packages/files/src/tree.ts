@@ -3,8 +3,8 @@
 // tree's contract (./contract, 0146), for other components to use; this module
 // adds what only the tree's own view uses.
 import type { InjectionKey, Ref } from 'vue';
-import type { FileIcon } from '@kuraa/kernel';
-import type { FileMark, NavigationFile, OpenIn } from '@kuraa/feature-kit/client';
+import type { FileIcon } from '@kuraa-writer/kernel';
+import type { FileMark, NavigationFile, OpenIn } from '@kuraa-writer/feature-kit/client';
 import type { Folder } from './contract.js';
 
 export * from './contract.js';

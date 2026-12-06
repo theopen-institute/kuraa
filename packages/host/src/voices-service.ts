@@ -5,7 +5,7 @@
 // voice said is kept by the reader (read aloud's, since 0298), not here: each passage asked for is said.
 import { hashing } from './crypto.js';
 import { dirname, join } from 'node:path';
-import type { RendererDownload, VoiceSource, VoiceSourceState, VoicesService } from '@kuraa/run-kit';
+import type { RendererDownload, VoiceSource, VoiceSourceState, VoicesService } from '@kuraa-writer/run-kit';
 import type { CredentialKeeper } from './credentials.js';
 import { plainAt } from './credentialed.js';
 import { HttpError } from './errors.js';

@@ -9,11 +9,11 @@
 // a folder's, and never opened here. A document with an icon of its own (0413)
 // is drawn by it, and a folder with text by its text's.
 import { computed, inject, type Directive } from 'vue';
-import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa/feature-kit/client';
+import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa-writer/feature-kit/client';
 import { shownName, TREE, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
-import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
-import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
+import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
+import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 
 /** A document with documents in it (0147): a page over another. */
 const PAGES = { paths: ['M5.5 14.5h8v-10l-2.5-2.5h-5.5z', 'M11 2v2.5h2.5', 'M3.5 12.5v-11h5'] };

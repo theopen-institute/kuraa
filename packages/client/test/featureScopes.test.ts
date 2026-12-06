@@ -3,7 +3,7 @@
 // by the browser, so that one browser's choice is not another's.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { definePage, SPEND, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { definePage, SPEND, type FeatureStatus } from '@kuraa-writer/feature-kit/client';
 import { activeFeatures, chosenOn, FeatureContexts, FeatureMessages, pageFeatures, type FeatureApp } from '../src/features.js';
 import { loadPersonFeatures, savePersonFeatures, useDeviceFeatures } from '../src/featureScopes.js';
 import type { HubApi } from '../src/hubApi.js';

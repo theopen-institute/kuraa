@@ -4,7 +4,7 @@
 // while one plays, and a passage said sooner is no use to it.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SaidPassage } from '@kuraa/run-kit';
+import type { SaidPassage } from '@kuraa-writer/run-kit';
 import { createBart, createG2P, createTagger, createTokenizer, Lexicon, normalize } from 'misaki-js';
 import { runtimeDir, runtimeFetched } from './download.js';
 import { Espeak, espeakAsk, LANGUAGES } from './espeak.js';

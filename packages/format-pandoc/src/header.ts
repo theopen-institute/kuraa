@@ -5,7 +5,7 @@
 // the rest of the header (comments, order, how each is written) and the
 // document after it stay as they were.
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
-import { formerFieldName, type DocumentHeaderFields } from '@kuraa/kernel';
+import { formerFieldName, type DocumentHeaderFields } from '@kuraa-writer/kernel';
 
 const HEADER = /^(\uFEFF?)---[ \t]*\r?\n([\s\S]*?)(\r?\n)(---|\.\.\.)([ \t]*)(?:\r?\n|$)/;
 

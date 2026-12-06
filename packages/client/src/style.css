@@ -545,7 +545,7 @@ html.keyboard .format-bar { padding-bottom: 0; }
 .ProseMirror-yjs-selection { opacity: 0.25; }
 
 
-/* What every component may rely on (@kuraa/feature-ui says so): a small round light; text only screen readers read. */
+/* What every component may rely on (@kuraa-writer/feature-ui says so): a small round light; text only screen readers read. */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -789,7 +789,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .inline-note::before { content: none; }
 .note-label.unused { color: var(--muted); }
 
-/* The Packages dialog and the code session's line in the menu are Running code's (@kuraa/code, 0092). */
+/* The Packages dialog and the code session's line in the menu are Running code's (@kuraa-writer/code, 0092). */
 
 /* Components: one row per component, a box to turn it on, what it is beneath its name. */
 .components-group { display: grid; gap: var(--sp-6); padding-top: var(--sp-10); border-top: 1px solid var(--border); }

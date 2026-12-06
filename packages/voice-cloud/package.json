@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/voice-cloud",
+  "name": "@kuraa-writer/voice-cloud",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -19,6 +19,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/run-kit": "workspace:*"
+    "@kuraa-writer/run-kit": "workspace:*"
   }
 }

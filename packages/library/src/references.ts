@@ -17,8 +17,8 @@
 //   POST cited/update { entries? }: those (else every one that does) made as the item is now, their keys kept
 //   GET  notes       ?item= (or ?source=&library=): its notes
 //   GET  note        ?id=: one read: as Markdown, as safe HTML, what it cites, what a document cannot hold the same
-import { route, routeError, RouteError, WORKSPACE_BIBLIOGRAPHY, type PartRoute, type Person, type WorkspaceContext } from '@kuraa/feature-kit/host';
-import { REFERENCES_SERVICE, type CslItem, type OpenedLibrary, type ReferenceItem, type ReferencesService } from '@kuraa/run-kit';
+import { route, routeError, RouteError, WORKSPACE_BIBLIOGRAPHY, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { REFERENCES_SERVICE, type CslItem, type OpenedLibrary, type ReferenceItem, type ReferencesService } from '@kuraa-writer/run-kit';
 import { citedEntry, citedFrom, entriesText, readEntries, summary, withItem } from './cite.js';
 import { CITE, CITED, COLLECTIONS, FILE, ITEM, ITEMS, NOTE, NOTES, SEARCH, UPDATE_CITED } from './routes.js';
 

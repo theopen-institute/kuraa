@@ -7,9 +7,9 @@
 import { hashing } from './crypto.js';
 import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
-import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath, type DocumentType } from '@kuraa/kernel';
-import { readWorkspaceFile } from '@kuraa/run-kit/node';
-import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa/feature-kit/host';
+import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
 import type { Host } from './host.js';
 
 /** The most of a document read for the index: larger ones are listed by their path alone. */

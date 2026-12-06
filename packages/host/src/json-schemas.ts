@@ -9,9 +9,9 @@
 //   would then carry (the second core review's §4). A file a schema passes may still be refused; one it refuses
 //   always is.
 // - A workspace's .kuraa/features.json: each feature's `on` and its settings, by its id, as the host reads it.
-import { FEATURE_ID, SLOTS_KEY, WORKSPACE_SLOTS } from '@kuraa/feature-kit';
-import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa/feature-kit/theme';
-import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa/feature-kit/language';
+import { FEATURE_ID, SLOTS_KEY, WORKSPACE_SLOTS } from '@kuraa-writer/feature-kit';
+import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa-writer/feature-kit/theme';
+import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa-writer/feature-kit/language';
 import { manifestJsonSchema } from './manifest-schema.js';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';

@@ -1,11 +1,11 @@
 // The file tree's contract (docs/decisions/0146-components-own-extension-points.md):
-// what other components may use of @kuraa/files. Plain data and pure functions,
+// what other components may use of @kuraa-writer/files. Plain data and pure functions,
 // no framework and no state: the folders and files in the order the tree shows
 // them (0093), for a corkboard, a set's list, a book. A component imports
 // another only through its /contract.
-import { extensionPoint } from '@kuraa/feature-kit';
-import { createdAt, untitledName } from '@kuraa/kernel';
-import { FILE_DRAG, type NavigationFile } from '@kuraa/feature-kit/client';
+import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { createdAt, untitledName } from '@kuraa-writer/kernel';
+import { FILE_DRAG, type NavigationFile } from '@kuraa-writer/feature-kit/client';
 
 type TreeFile = NavigationFile;
 

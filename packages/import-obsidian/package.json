@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/import-obsidian",
+  "name": "@kuraa-writer/import-obsidian",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -29,10 +29,10 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/import": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/links": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/import": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/links": "workspace:*",
     "yaml": "^2.9.1"
   }
 }

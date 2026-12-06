@@ -49,12 +49,12 @@
 //                                      workspace it holds; run again once stopped, it puts the old key aside
 //                                      and deletes every copy, to be invited again with the new one
 // First: libgit2's thread starts while the rest is evaluated (0358).
-import '@kuraa/host/early';
+import '@kuraa-writer/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { EMPTY_TOKEN, gitInUse, gitWarning, lastResort, onNewerRelease, onNewerVersion } from '@kuraa/host';
+import { EMPTY_TOKEN, gitInUse, gitWarning, lastResort, onNewerRelease, onNewerVersion } from '@kuraa-writer/host';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
 import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
 

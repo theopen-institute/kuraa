@@ -1,6 +1,6 @@
 // libgit2 carried by a shipped host (the desktop app's stage.mjs, the server's build-server.mjs): each platform's build
 // from the release sources.json pins (release.mjs), checked, unpacked into <host>/native/<platform>/ as es-git.node,
-// with its licences beside it (es-git.LICENSES.txt), where @kuraa/git-native looks in a shipped host. Each file is
+// with its licences beside it (es-git.LICENSES.txt), where @kuraa-writer/git-native looks in a shipped host. Each file is
 // fetched once per computer, into the user's cache folder (kuraa/git-native/<tag>/), and checked again each time.
 //
 // libgit2 is the host's only git (0346), and the app brings no git program (0288): a host is never built without it.

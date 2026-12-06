@@ -1,7 +1,7 @@
 // The Library's routes (0417 §8), defined once: its host parts serve them (the workspace's: ./index.ts,
 // ./references.ts, ./links.ts; the person's: ./person-part.ts) and its page asks them (./reference-service.ts,
 // ./citing.ts, ./quote.ts, ./LibrarySettings.vue). What they answer is what the page's service gives (./contract.ts).
-import { BYTES, defineRoute } from '@kuraa/feature-kit';
+import { BYTES, defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 // ── What the replies are made of

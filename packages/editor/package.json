@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/editor",
+  "name": "@kuraa-writer/editor",
   "version": "1.0.0",
   "description": "The editor's points (0417 §1, 0418 §3): what a component contributes to the editor of text documents, and to the views of shown files. Types and tokens only: the editor's code is the client's. Published, and shared with components' page parts by the page.",
   "private": true,
@@ -24,16 +24,16 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@kuraa/editor-kit": "^3.0.0",
-    "@kuraa/feature-kit": "^5.0.0",
+    "@kuraa-writer/editor-kit": "^3.0.0",
+    "@kuraa-writer/feature-kit": "^5.0.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9"
   },
   "devDependencies": {
-    "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9"

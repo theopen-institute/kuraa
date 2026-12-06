@@ -1,6 +1,6 @@
 // Read aloud's routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
 // (./client.ts, through ./voices.ts), each typed from the same object.
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** A voice source of the host's, as it stands (run-kit's VoiceSourceState; the page's HostVoiceSource). */

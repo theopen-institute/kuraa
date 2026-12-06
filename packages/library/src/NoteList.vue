@@ -6,7 +6,7 @@
 // Link (a document made from it, kept in step) and Copy. Its text is read in the
 // window Edit opens; whether it can be linked is said when Link is asked.
 import { ref } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import { editing, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';

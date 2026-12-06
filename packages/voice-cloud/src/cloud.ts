@@ -2,7 +2,7 @@
 // key comes with each call (the host keeps it); a passage longer than the service takes at once is said in chunks,
 // split at sentences, each told the text around it; the chunks' audio is decoded and joined, and their timings
 // become a mark at every word of the passage.
-import type { SaidPassage, VoiceInfo, VoiceSource } from '@kuraa/run-kit';
+import type { SaidPassage, VoiceInfo, VoiceSource } from '@kuraa-writer/run-kit';
 import { joinPcm, toPcm, type Pcm } from './audio.js';
 import { http, VoiceServiceError } from './http.js';
 import type { CloudProvider } from './provider.js';

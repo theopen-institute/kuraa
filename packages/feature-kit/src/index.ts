@@ -4,9 +4,9 @@
 //
 // A feature has two parts (0417), as a format has a core and an editor module:
 //
-//   @kuraa/feature-kit/host     its host part: its data and its parts, for a workspace
+//   @kuraa-writer/feature-kit/host     its host part: its data and its parts, for a workspace
 //                                and for its person (defineHost, `kuraa.host` 5.0)
-//   @kuraa/feature-kit/client   its page part: a function of the page's context that
+//   @kuraa-writer/feature-kit/client   its page part: a function of the page's context that
 //                                contributes to the shell's points, the editor's and
 //                                others' (definePage, `kuraa.page` 5.0)
 //
@@ -45,7 +45,7 @@ export { POINTS, serves, versionParts, type PointVersion } from './points.js';
 export type {
   Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, LayoutHint, MergeResult, MergeSide,
   NodeViewHint, ParsedDocument, Reference, ShownText, SourceMap,
-} from '@kuraa/kernel';
+} from '@kuraa-writer/kernel';
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

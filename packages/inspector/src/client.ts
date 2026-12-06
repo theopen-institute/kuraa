@@ -3,7 +3,7 @@
 // and its own sections: the document's notes and the workspace's (each a document of its own, edited live where it is,
 // by the core's editor: `editor.embed`), and its history.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import InspectorPanel from './InspectorPanel.vue';
 import { S } from './strings.js';
 

@@ -12,7 +12,7 @@
 // - Highlights (glyph items) have their words and a rectangle per line.
 // - Typed text: its paragraphs in their styles (`typedText`, which bringing a notebook
 //   in reads too), and where its block is.
-import type { DrawnPage, PageGroup, PageHighlight, PageParagraph, PageStroke } from '@kuraa/run-kit';
+import type { DrawnPage, PageGroup, PageHighlight, PageParagraph, PageStroke } from '@kuraa-writer/run-kit';
 import { COLOURS, isEraser, strokeWidth } from './ink.js';
 import { colourName, key, penName, pointsOf, type BlockOf, type Scene } from './scene.js';
 

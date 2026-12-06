@@ -1,8 +1,8 @@
 // A folder compiled in Compile's host half (0126), through the feature contract
 // alone: here a contract of a few files in memory.
 import { describe, expect, it } from 'vitest';
-import type { WorkspaceContext } from '@kuraa/feature-kit/host';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
+import type { WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { bookContents, compileFolder, optionsOf } from '../src/compiling.js';
 
 function fakeContext(files: Record<string, string>, live: Record<string, string> = {}): WorkspaceContext {

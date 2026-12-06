@@ -22,7 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createBrotliDecompress } from 'node:zlib';
-import type { RendererDownload } from '@kuraa/run-kit';
+import type { RendererDownload } from '@kuraa-writer/run-kit';
 import sources from './sources.json' with { type: 'json' };
 
 /** Each file: where it is, its sha256 and size as fetched; Brotli-compressed where its address ends in .br, unpacked as it comes. */

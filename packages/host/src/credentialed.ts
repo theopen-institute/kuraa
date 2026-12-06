@@ -9,7 +9,7 @@
 // each by a name of its own, kept in a folder for the feature (`features.cover/unsplash`) and given to its parts by
 // `credential(name)` (featureCredential); what checks one reaches the network only as the feature's parts may.
 import { dirname, join } from 'node:path';
-import type { CredentialDeclaration } from '@kuraa/run-kit';
+import type { CredentialDeclaration } from '@kuraa-writer/run-kit';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
 import type { Host } from './host.js';
 import { personFile } from './peers/person.js';

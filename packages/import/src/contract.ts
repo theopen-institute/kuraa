@@ -1,5 +1,5 @@
 // Import's contract (docs/decisions/0116-importing.md, 0146, 0194): what other
-// components may rely on of @kuraa/import. Types, its two extension points and
+// components may rely on of @kuraa-writer/import. Types, its two extension points and
 // nothing of its own state.
 //
 // A component that brings another kind of thing to import contributes to both:
@@ -11,8 +11,8 @@
 //                 (PlannedFolder), which Import names, writes and adds at once
 //
 // The two halves are matched by the contributing component's id.
-import { extensionPoint } from '@kuraa/feature-kit';
-import type { FolderCompile } from '@kuraa/compile/contract';
+import { extensionPoint } from '@kuraa-writer/feature-kit';
+import type { FolderCompile } from '@kuraa-writer/compile/contract';
 
 /** A document's details (0094), as its header keeps them. */
 export interface Details {

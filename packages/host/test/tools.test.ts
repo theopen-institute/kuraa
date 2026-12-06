@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { DATA_MARKER, startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 import { PassThrough } from 'node:stream';
-import { DEFAULT_POLICY, type Environment, type Tool } from '@kuraa/run-kit';
+import { DEFAULT_POLICY, type Environment, type Tool } from '@kuraa-writer/run-kit';
 import { ToolStore, type ToolInfo } from '../src/tools.js';
 
 const TOOLS = join(import.meta.dirname, 'fixtures/tools');

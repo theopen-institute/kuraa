@@ -8,7 +8,7 @@
 // `shell.menus`, the search to `shell.providers` (a slot, §7), the saved search's page to `shell.tabs`, each closing
 // over its context.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_TABS } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
 import SavedPage from './SavedPage.vue';
 import SearchResults from './SearchResults.vue';
 import { KEYS, S } from './strings.js';

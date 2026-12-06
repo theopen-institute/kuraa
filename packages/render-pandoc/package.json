@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/render-pandoc",
+  "name": "@kuraa-writer/render-pandoc",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -22,8 +22,8 @@
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "@myriaddreamin/typst-ts-web-compiler": "0.8.0-rc4",
     "fflate": "^0.8.3",
     "yaml": "^2.9.1"

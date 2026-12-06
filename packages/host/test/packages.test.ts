@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { podmanWorks } from '@kuraa/env-podman';
-import { standardRunComponents } from '@kuraa/run-components';
-import type { RunRecord } from '@kuraa/session/model';
+import { podmanWorks } from '@kuraa-writer/env-podman';
+import { standardRunComponents } from '@kuraa-writer/run-components';
+import type { RunRecord } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

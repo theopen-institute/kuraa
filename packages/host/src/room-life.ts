@@ -1,8 +1,8 @@
 // A room's life in the relay (0077, 0082, 0136): its first client here (a session started from the file, or another
 // device's joined), what is typed in it (written and committed after waits, by the device that leads it), its last
 // client gone (saved, and kept warm a while), and its session left; and what a room holds, as its document now.
-import type { ParsedDocument } from '@kuraa/kernel';
-import { decodeDoc, encodeDoc, featuresOfState, vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSeed } from '@kuraa/session/server';
+import type { ParsedDocument } from '@kuraa-writer/kernel';
+import { decodeDoc, encodeDoc, featuresOfState, vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSeed } from '@kuraa-writer/session/server';
 import type { Host } from './host.js';
 import type { RoomCache } from './room-cache.js';
 import { clearTimers, joinSession, leads, leaveSession, roomKey, startSession, type RoomRecord, type RoomTable } from './room-records.js';

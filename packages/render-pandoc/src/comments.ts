@@ -13,8 +13,8 @@
 // Each comment's text is put at the document's end as a div of its own
 // (`::: {#kuraa-comment-N .kuraa-comment}`), for pandoc to write as Markdown
 // with the rest, and taken out of the Markdown after (takeComments).
-import type { ConvertedComment } from '@kuraa/run-kit';
-import { commentMarks } from '@kuraa/run-kit';
+import type { ConvertedComment } from '@kuraa-writer/run-kit';
+import { commentMarks } from '@kuraa-writer/run-kit';
 
 type Node = { t: string; c?: unknown };
 type Attr = [string, string[], [string, string][]];

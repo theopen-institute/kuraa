@@ -15,7 +15,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { ApnsClient, ApnsError, Errors, Host, SilentNotification } from 'apns2';
-import { writePrivate } from '@kuraa/host';
+import { writePrivate } from '@kuraa-writer/host';
 
 /** The least time between two pushes to one phone: Apple's guidance is no more than two or three background pushes an hour. */
 export const WAKE_GAP_MS = 20 * 60_000;

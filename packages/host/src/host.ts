@@ -4,11 +4,11 @@ import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa/kernel';
-import { standardTypes } from '@kuraa/formats';
-import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa/session/server';
-import type { Budget, Notice } from '@kuraa/feature-kit';
-import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
+import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa-writer/kernel';
+import { standardTypes } from '@kuraa-writer/formats';
+import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
+import type { Budget, Notice } from '@kuraa-writer/feature-kit';
+import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
@@ -71,7 +71,7 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -170,7 +170,7 @@ export interface HostOptions {
   /**
    * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
    * them on (0201: no host turns one off). Clients must load the same ones. Default: `standardTypes` from
-   * @kuraa/formats.
+   * @kuraa-writer/formats.
    */
   types?: FormatType[];
   /**
@@ -185,11 +185,11 @@ export interface HostOptions {
   webAssembly?: WebAssemblyJobs;
   /**
    * Features (0082): their host halves, passed by whoever starts the host (the
-   * standard list is @kuraa/features). None by default: the host imports none.
+   * standard list is @kuraa-writer/features). None by default: the host imports none.
    */
   features?: HostFeature[];
   /**
-   * The manifests of the components that bring them (0403: Kuraa's own as @kuraa/features gives them,
+   * The manifests of the components that bring them (0403: Kuraa's own as @kuraa-writer/features gives them,
    * `standardManifests`; those named or in the Components folder as they are loaded): what each feature requires, uses,
    * provides and may do. A feature no manifest brings is given nothing a manifest would name.
    */
@@ -205,7 +205,7 @@ export interface HostOptions {
    */
   styles?: HostStyle[];
   /**
-   * Language packs (0269): Kuraa's own English, passed by whoever starts the host (@kuraa/language-en), then those of
+   * Language packs (0269): Kuraa's own English, passed by whoever starts the host (@kuraa-writer/language-en), then those of
    * components the owner named, checked (languagePackProblem). Offered to everyone using the host, each choosing their
    * language in Settings › You.
    */
@@ -243,7 +243,7 @@ export interface HostOptions {
   opensFiles?: boolean;
   /**
    * People using the app may add and remove online copies (syncs, from
-   * components such as @kuraa/sync-git): git servers synced with this computer's credentials. A hub turns it on while it
+   * components such as @kuraa-writer/sync-git): git servers synced with this computer's credentials. A hub turns it on while it
    * listens only on this computer (0047). Everyone sees them, and Sync syncs with them.
    */
   manageOnline?: boolean;
@@ -330,7 +330,7 @@ export class Host {
   private stopOnlineBudget: (() => void) | undefined;
   /**
    * Places this workspace keeps a copy on and syncs with, by id: the syncs the
-   * run components bring (the online copy, @kuraa/sync-git, decision 0059),
+   * run components bring (the online copy, @kuraa-writer/sync-git, decision 0059),
    * opened for this workspace at start. None without such a component.
    */
   readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
@@ -498,7 +498,7 @@ export class Host {
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private leavePersonParts: (() => Promise<void>) | undefined;
   /** A feature's person part's routes here, once person parts have been joined. */
-  private personRoutes: ((id: string) => readonly import('@kuraa/feature-kit/host').PartRoute[] | undefined) | undefined;
+  private personRoutes: ((id: string) => readonly import('@kuraa-writer/feature-kit/host').PartRoute[] | undefined) | undefined;
   /** Your settings changed (0205): the features' parts for you told, each of its own (0417 §4), once they are joined. */
   yourSettingsChanged: (() => void) | undefined;
 
@@ -1704,7 +1704,7 @@ export class Host {
 
   /**
    * A folder compiled (0093: '' the top level), to render: joined by the
-   * feature on that compiles folders (0126: @kuraa/compile), its folders and
+   * feature on that compiles folders (0126: @kuraa-writer/compile), its folders and
    * files resolved here, inside the workspace and never through a link. A
    * string says why there is nothing.
    */

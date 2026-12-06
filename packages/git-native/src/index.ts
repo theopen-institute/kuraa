@@ -38,7 +38,7 @@ export function libgit(): Libgit | null {
   if (!loaded && isBare() && !process.env.KURAA_GIT_NATIVE) {
     try {
       // Literal, for the packer to see: `require` is the bundle's own (CommonJS) under Bare, never reached under Node.
-      loaded = { module: (require as unknown as { addon(s: string): unknown }).addon('@kuraa/git-native') as Libgit, error: null };
+      loaded = { module: (require as unknown as { addon(s: string): unknown }).addon('@kuraa-writer/git-native') as Libgit, error: null };
     } catch (e) {
       loaded = { module: null, error: `this package's addon did not load: ${(e as Error).message}` };
     }

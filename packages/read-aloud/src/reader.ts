@@ -6,7 +6,7 @@
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { Mapping } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import type { FilePlaces, SystemSpeech } from '@kuraa/feature-kit/client';
+import type { FilePlaces, SystemSpeech } from '@kuraa-writer/feature-kit/client';
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText } from './text.js';
 import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type Around, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';

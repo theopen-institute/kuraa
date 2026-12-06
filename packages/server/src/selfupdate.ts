@@ -34,7 +34,7 @@ import { promisify } from 'node:util';
 import { chmodSync, closeSync, cpSync, existsSync, fsyncSync, openSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { compareVersions, isVersion, PROTOCOL } from '@kuraa/host';
+import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 
 /** What a server build knows of itself (scripts/build-server.mjs). */
 export interface ServerBuild {

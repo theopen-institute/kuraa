@@ -9,7 +9,7 @@
 // `shell.views` among it) and its context (`ctx.files.dropTarget` for files dragged onto it). Its look is its own
 // (`styles`); packages/component-test/test/sidebar.test.ts builds it as a component from elsewhere is built, and checks it so.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import SidebarLayout from './SidebarLayout.vue';
 import { S } from './strings.js';
 import { STYLES } from './styles.js';

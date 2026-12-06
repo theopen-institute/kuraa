@@ -1,8 +1,8 @@
 // What can be done now, by name (0192: Go to file's, after `>`, App.vue's): the core's own commands, then every
 // component's.
 import type { Ref } from 'vue';
-import type { PaletteCommand } from '@kuraa/feature-kit/client';
-import type { DocumentType } from '@kuraa/kernel';
+import type { PaletteCommand } from '@kuraa-writer/feature-kit/client';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type Editor from './Editor.vue';
 import { APP_KEYS } from './keys.js';
 import * as L from './layout.js';

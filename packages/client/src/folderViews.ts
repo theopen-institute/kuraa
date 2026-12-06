@@ -2,8 +2,8 @@
 // (0096: a corkboard, an outline), files chosen together (0150), or a component's own page (0179); each pane's drawn
 // once for each, and the way back from a document in a folder shown in a view of its own (0167).
 import { computed, type ShallowRef } from 'vue';
-import { browserStorage, type OpenIn } from '@kuraa/feature-kit/client';
-import type { Json } from '@kuraa/feature-kit';
+import { browserStorage, type OpenIn } from '@kuraa-writer/feature-kit/client';
+import type { Json } from '@kuraa-writer/feature-kit';
 import type { FeatureHost } from './featureHost.js';
 import * as L from './layout.js';
 import { cachedMount, keepMount } from './mountCache.js';

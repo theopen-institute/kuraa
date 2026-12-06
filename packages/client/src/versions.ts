@@ -2,7 +2,7 @@
 // copy of an outside edit the host kept beside the file, shown in a pane in its live editor's place, compared with now
 // and restored. Saving a version by name is History's (DocumentService.saveVersion).
 import type { Ref } from 'vue';
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { CommitInfo, HostApi } from './api.js';
 import { askConfirm } from './ask.js';
 import { keepingFields } from './docActions.js';

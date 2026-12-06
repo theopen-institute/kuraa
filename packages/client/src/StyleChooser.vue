@@ -2,7 +2,7 @@
 // Settings › You › Style (0212, step 4): a style the host's owner added, chosen by this person to show, or none (the
 // default). Shown only where the host offers one. A style is CSS, full access, as code is: said plainly beside it.
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import type { NamedStyle } from '@kuraa/feature-kit/theme';
+import type { NamedStyle } from '@kuraa-writer/feature-kit/theme';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';

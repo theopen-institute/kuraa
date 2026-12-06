@@ -33,10 +33,10 @@ beforeAll(() => {
   for (const kit of CONTRACTS) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: join(ROOT, 'packages', kit), stdio: 'pipe' });
   // What a third party would have installed: the contracts from their tarballs, and ProseMirror (their peer).
   const modules = join(work, 'node_modules');
-  mkdirSync(join(modules, '@kuraa'), { recursive: true });
+  mkdirSync(join(modules, '@kuraa-writer'), { recursive: true });
   for (const tgz of readdirSync(packs)) {
-    const name = /^kuraa-(.+)-\d+\.\d+\.\d+\.tgz$/.exec(tgz)![1]!;
-    const to = join(modules, '@kuraa', name);
+    const name = /^kuraa-writer-(.+)-\d+\.\d+\.\d+\.tgz$/.exec(tgz)![1]!;
+    const to = join(modules, '@kuraa-writer', name);
     mkdirSync(to);
     execFileSync('tar', ['-xzf', join(packs, tgz), '-C', to, '--strip-components=1']);
   }
@@ -44,15 +44,15 @@ beforeAll(() => {
   // And what the example itself depends on besides them (zod, for its routes' schemas: 0417 §6), bundled into it.
   const own = JSON.parse(readFileSync(join(ROOT, 'packages/feature-example/package.json'), 'utf8')) as { dependencies: Record<string, string> };
   for (const name of Object.keys(own.dependencies)) {
-    if (name.startsWith('@kuraa/') || existsSync(join(modules, name))) continue;
+    if (name.startsWith('@kuraa-writer/') || existsSync(join(modules, name))) continue;
     symlinkSync(installed(name, 'feature-example'), join(modules, name), 'dir');
   }
   // And the contracts' own dependencies, as npm would install them with the contracts (feature-kit's intl-messageformat,
   // for its languages: 0269).
-  for (const kit of readdirSync(join(modules, '@kuraa'))) {
-    const pkg = JSON.parse(readFileSync(join(modules, '@kuraa', kit, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
+  for (const kit of readdirSync(join(modules, '@kuraa-writer'))) {
+    const pkg = JSON.parse(readFileSync(join(modules, '@kuraa-writer', kit, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
     for (const name of Object.keys(pkg.dependencies ?? {})) {
-      if (name.startsWith('@kuraa/') || existsSync(join(modules, name))) continue;
+      if (name.startsWith('@kuraa-writer/') || existsSync(join(modules, name))) continue;
       mkdirSync(dirname(join(modules, name)), { recursive: true });
       symlinkSync(installed(name, kit), join(modules, name), 'dir');
     }
@@ -94,12 +94,12 @@ describe('a component built outside the repository (0196)', () => {
       bundle: true,
       format: 'esm',
       platform: 'neutral',
-      external: ['@kuraa/*', 'prosemirror-*'],
+      external: ['@kuraa-writer/*', 'prosemirror-*'],
       logLevel: 'silent',
     });
     // Kuraa's own example, so its ids have no publisher.
     writeFileSync(join(pkg, 'package.json'), JSON.stringify({
-      name: '@kuraa/feature-example',
+      name: '@kuraa-writer/feature-example',
       version: '1.0.0',
       type: 'module',
       kuraa: { id: 'marks', host: './dist/host.js', page: './dist/client.js', brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] },

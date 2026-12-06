@@ -2,7 +2,7 @@
 // edited it: "Edit Field notes: Methods, Results (Ada, Bo)". The parts are the
 // headings over the blocks that changed, so a history reads as a list of what
 // was worked on rather than of saves.
-import { matches, type DocumentType } from '@kuraa/kernel';
+import { matches, type DocumentType } from '@kuraa-writer/kernel';
 
 /** The trailer that marks a commit the host made on its own (not a named version). */
 export const AUTOSAVE_TRAILER = 'Kuraa-Kind: autosave';

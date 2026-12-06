@@ -4,8 +4,8 @@
 // Where the device holds other workspaces (0415), a choice of workspace above the field: a document of another is
 // imported into this one, and the link made to the import. A popover of the window's (0417): the shell places it at the
 // cursor, gives its field focus and the text it back, and closes it on Escape, a press elsewhere or another opened.
-import type { Elsewhere, NavigationFile, WindowTransient } from '@kuraa/feature-kit/client';
-import { relativeTarget } from '@kuraa/kernel';
+import type { Elsewhere, NavigationFile, WindowTransient } from '@kuraa-writer/feature-kit/client';
+import { relativeTarget } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { docHref } from './contract.js';
 import { idFor, keep, kept, optionElement, optionsFor, titleOf, type LinkEditor, type Option, type PickerDeps } from './picker.js';

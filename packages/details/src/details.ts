@@ -12,7 +12,7 @@
 //
 // A document's type reads its header (DocumentType.header, 0123): YAML front
 // matter, for Pandoc's Markdown and R Markdown.
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 
 export interface Details {
   synopsis: string | null;

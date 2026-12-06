@@ -1,7 +1,7 @@
 // The core's voices service (0254): a voice source's state as the reader is shown it (ready, what it would fetch and
 // how far that has come), its voices only once it can say them; what it says is kept by read aloud (0298).
 import { describe, expect, it } from 'vitest';
-import type { RendererDownload, SaidPassage, VoiceSource } from '@kuraa/run-kit';
+import type { RendererDownload, SaidPassage, VoiceSource } from '@kuraa-writer/run-kit';
 import { voicesService } from '../src/voices-service.js';
 
 function fakeSource() {

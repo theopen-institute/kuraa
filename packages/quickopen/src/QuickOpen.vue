@@ -4,8 +4,8 @@
 // opened by ⇧⌘P), the commands there are now, by name, with their keys (0192): Enter or a click does one. The dialog
 // is the shell's frame (a surface in the dialog layer, 0417 §2): Escape or a click outside closes it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type Json, type NavigationFile, type OpenIn, type PageContext, type PaletteCommand, type SurfaceFrame } from '@kuraa/feature-kit/client';
-import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
+import { openIn, type Json, type NavigationFile, type OpenIn, type PageContext, type PaletteCommand, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import { find, findCommands, parts } from './match.js';
 import { S } from './strings.js';
 

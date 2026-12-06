@@ -14,7 +14,7 @@ client. It does for the editor what 0424 does for the sidebar (`sidebar.views` b
 revises:
 
 - 0417 §1 and its reading "After the build, …": `editor.footer`, `shown.places` and `shown.view` leave
-  `@kuraa/editor/contract`, and the editor's points leave feature-kit's table;
+  `@kuraa-writer/editor/contract`, and the editor's points leave feature-kit's table;
 - [0148](0148-a-folder-as-one-text.md) and [0177](0177-reference-libraries.md): `editor.embed` becomes the
   editor component's service.
 
@@ -30,7 +30,7 @@ The owner, 6 December, deciding that the sidebar becomes a clean, separated unit
 0418 §3 lets an element of the core be built in, offering its hooks under its own name, and move out "when a second
 one is wanted, or when someone must be able to replace it". The editor was named the first case. 0417 gave it points
 (`editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer`) and services (`editor.embed`), declared in
-`@kuraa/editor/contract` and now published and shared. Its code stayed in the client, and so did everything it
+`@kuraa-writer/editor/contract` and now published and shared. Its code stayed in the client, and so did everything it
 touches.
 
 **The editor is the client's, in some 4,800 lines.** `Editor.vue` (1,338 lines: the ProseMirror view, its room,
@@ -48,7 +48,7 @@ component (`embedEditor.ts`, `EmbeddedEditor.vue`, `textEditor.ts`); what other 
 | It reaches | How, today |
 |---|---|
 | The host | `HostApi` itself: `room`, `fileText`, `companions`, `storage`, `keepDrawing`, the runs' routes (`ChunkRunner`), images and bibliographies (`workspaceFiles`) |
-| Live sync | `connectRoom` from `@kuraa/session/client`, with the person's token, name and colour from the client's `Settings`, and the browser's cache (`browserStorage`) |
+| Live sync | `connectRoom` from `@kuraa-writer/session/client`, with the person's token, name and colour from the client's `Settings`, and the browser's cache (`browserStorage`) |
 | Formats | its type and its format's editor module as props, from `formats.ts` (`editorFor`, which leaves out the modules this person turned off); block renderers from `blockDrawings.ts`, checked there |
 | The features | `ActiveFeature[]` as a prop, read through `pointsInUse.ts`; citing from the slot's provider (`providersFor`); the features' `editor` commands and menu items from `featureHost.ts` |
 | The shell | `ask.ts`, `chooseImages.ts`, `focus.ts` (`dialogOpen`), `keys.ts`, `strings.ts`, `editorLayer.ts`; the pane's DOM (`.centre-stack > .format-bar-place`, `.pane-body`) for the formatting bar |
@@ -96,13 +96,13 @@ Three homes, by who reads what:
 
 | What | Who reads it | Its home |
 |---|---|---|
-| What components give the editor and ask of it: `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.embed`, their types | the editor, and the components contributing | **`@kuraa/editor/contract`**, as now: a package of types and tokens alone, published and shared |
+| What components give the editor and ask of it: `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.embed`, their types | the editor, and the components contributing | **`@kuraa-writer/editor/contract`**, as now: a package of types and tokens alone, published and shared |
 | What the shell gives a surface that opens documents, and what that surface gives the shell back: the document tab, the open document | the core, and any editor | **feature-kit**, the shell's (§3) |
-| The editor's code | nobody but itself | **a package of its own**, `@kuraa/text-editor` (Q10): a component as any other, Kuraa's own built in |
+| The editor's code | nobody but itself | **a package of its own**, `@kuraa-writer/text-editor` (Q10): a component as any other, Kuraa's own built in |
 
 - **The contract keeps its own package.** A second editor (0418 §5: a point may be offered by any surface that keeps
   to it) provides the same points without depending on Kuraa's editor, and a component contributing to them names
-  `@kuraa/editor` among its peers, as `check` asks today. It is never the component: `@kuraa/editor` stays "nothing
+  `@kuraa-writer/editor` among its peers, as `check` asks today. It is never the component: `@kuraa-writer/editor` stays "nothing
   else", as 0417's reading has it.
 - **What the core reads moves to the shell**, as 0424 moves `sidebar.views` there: the core then imports nothing of
   the editor's, and `editor` leaves the lint's `CORE_USES_CONTRACT`. Unlike the sidebar, the editor keeps a contract of
@@ -236,7 +236,7 @@ Each named and versioned, a page part's (0417 §3), in the editor's manifest's `
   off, or a format's page half come (the editor opens its documents again where the person was, as now). A file's
   type is `ctx.files.typeOf(path)` already.
 - **`kuraa.blocks` 1.0, new: block renderers** (0196 §8, 0242): `claims(language)`, `draw(language, text, theme)`,
-  which checks what is drawn (`@kuraa/drawing-check`, the core's) and keeps a render's drawing at the host, and
+  which checks what is drawn (`@kuraa-writer/drawing-check`, the core's) and keeps a render's drawing at the host, and
   `onChange(fn)`. The registry and the check stay the core's (`blockDrawings.ts`); the node view that draws a block is
   the editor's.
 - **`kuraa.code` 1.1: a document's runner.** `open(path)` gives the runner for it: what the host runs and where (0368),
@@ -336,8 +336,8 @@ As 0424's for the sidebar:
   `checkComponent` passing on it: its manifest's `requires` (`kuraa.page`, `shell.tabs`, `shell.menus`), `uses` (the
   services of §4), `provides` (`editor.*`) and `may` (`workspace.live`) as its code says.
 - **The lint keeps it so**: `packages/text-editor/src/**` with a feature's page rules, CodeMirror's shared modules
-  allowed (as a format's Source look is), and no `@kuraa/client`, `@kuraa/session`, `@kuraa/kernel` or Yjs.
-- **The client imports nothing of it**: it comes to the page among the features (`@kuraa/features`), as the sidebar.
+  allowed (as a format's Source look is), and no `@kuraa-writer/client`, `@kuraa-writer/session`, `@kuraa-writer/kernel` or Yjs.
+- **The client imports nothing of it**: it comes to the page among the features (`@kuraa-writer/features`), as the sidebar.
 - **Its look is its own** (a page part's `styles`, with the theme's variables): the client's style.css styles none of
   its classes. **Its words are its own** (`messages('editor', …)`, 0269), in the language packs.
 - **Its test ids stay**: 63 of the 80 browser specs read `editor`, and none needs to change.
@@ -361,10 +361,10 @@ so that the move itself is mechanical. Nothing is published between them.
    feature-kit; `PaneGroup.vue` draws a document's tab by its contribution, the built-in editor the first; the
    surfaces' document, Document settings, versions, matches, the page alone and the ⋯ menu read `OpenDocument`;
    `shell.menus` 1.1 with `documentFoot` (`editor.footer` gone); `shown.places` and `shown.view` to feature-kit. The
-   core stops importing `@kuraa/editor/contract`.
+   core stops importing `@kuraa-writer/editor/contract`.
 4. **The code moves.** `packages/text-editor`, a `definePage` part started before the host has said, contributing its
    tab, its commands, its styles and `editor.embed`, reading its points itself; the editor's points out of
-   feature-kit's table, provided by its manifest; the embed types into `@kuraa/editor/contract`; editor-kit's
+   feature-kit's table, provided by its manifest; the embed types into `@kuraa-writer/editor/contract`; editor-kit's
    re-exports. Its unit tests move with it (`lines`, `compare`, `docLanguage`, `guardPlugin`, `readOnly`; `runs` split
    with the runner, its chunks' half the editor's).
 5. **The seal** (§8): the bundle's test, the lint, its look and words its own, `checkComponent` on it; the wiki's
@@ -401,7 +401,7 @@ so that the move itself is mechanical. Nothing is published between them.
 
 ## Questions for the owner
 
-1. **The contract's home** (§1): `@kuraa/editor` stays the editor's contract, types and tokens alone, and the
+1. **The contract's home** (§1): `@kuraa-writer/editor` stays the editor's contract, types and tokens alone, and the
    component goes to a package of its own; what the core reads (the document tab, the open document) goes to the
    shell, in feature-kit. Or the points move to a kit (feature-kit, as `sidebar.views` goes), or contract and
    component share one package with two entries (as the sidebar had). *Recommended: the contract apart, what the
@@ -431,7 +431,7 @@ so that the move itself is mechanical. Nothing is published between them.
    and shown files' views are the core's.*
 9. **The kernel's functions the editor needs, through editor-kit** (§7), or the kernel a shared module. *Recommended:
    editor-kit. It re-exports the kernel's types for formats already, and the kernel is not published.*
-10. **Names**: the component `@kuraa/text-editor`, its feature `editor` (Settings › Components: *Editor*), so its
+10. **Names**: the component `@kuraa-writer/text-editor`, its feature `editor` (Settings › Components: *Editor*), so its
     services (`editor.embed`) are under its own id by 0417's rule; a second editor offering them waits for a rule that a
     part may offer the services of a point it provides. *Recommended.*
 11. **The order of the steps**, after 0424, the room first and the move last. *Recommended: steps 1–3 inside the

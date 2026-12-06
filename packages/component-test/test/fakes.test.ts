@@ -2,10 +2,10 @@
 // what the host and the page refuse refused the same way.
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { BYTES, defineRoute, RouteError } from '@kuraa/feature-kit';
-import { defineHost, route } from '@kuraa/feature-kit/host';
-import { definePage, SHELL_MENUS, type PageContext } from '@kuraa/feature-kit/client';
-import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
+import { BYTES, defineRoute, RouteError } from '@kuraa-writer/feature-kit';
+import { defineHost, route } from '@kuraa-writer/feature-kit/host';
+import { definePage, SHELL_MENUS, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
 import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME } from '../src/fakes.js';
 

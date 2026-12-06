@@ -2,14 +2,14 @@
 // pandoc, in Podman containers, to HTML, Word and PDF (Typst). Skipped unless
 // Podman is installed and running; the first render builds the R image.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { podmanWorks } from '@kuraa/env-podman';
-import { linksFeature } from '@kuraa/links';
-import { standardRunComponents } from '@kuraa/run-components';
+import { podmanWorks } from '@kuraa-writer/env-podman';
+import { linksFeature } from '@kuraa-writer/links';
+import { standardRunComponents } from '@kuraa-writer/run-components';
 import { startHost, type RunningHost } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 

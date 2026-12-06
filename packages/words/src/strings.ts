@@ -1,6 +1,6 @@
 // Word counts' words, in English: the language chosen in Settings › You where a pack gives them (0269). Messages
 // that take values are ICU MessageFormat (`{net, number, ::sign-except-zero}`: +12, 0, −3).
-import { message, messages } from '@kuraa/feature-kit/language';
+import { message, messages } from '@kuraa-writer/feature-kit/language';
 
 export const S = messages('words', {
   panel: 'Words',

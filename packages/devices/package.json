@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/devices",
+  "name": "@kuraa-writer/devices",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -42,14 +42,14 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@kuraa/format-pdf": "workspace:*"
+    "@kuraa-writer/format-pdf": "workspace:*"
   }
 }

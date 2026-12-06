@@ -5,20 +5,20 @@
 //
 // Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
 // through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
-import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa/editor-kit';
+import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa-writer/editor-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
-import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa/feature-kit/client';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa/feature-kit';
+import { sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
+import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa-writer/feature-kit/client';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { FilePlaces, FileSelection } from '@kuraa/editor-kit';
+import type { FilePlaces, FileSelection } from '@kuraa-writer/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa/editor/contract';
+import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
 import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, tabsOf } from './pointsInUse.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
@@ -31,8 +31,8 @@ import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
-import type { PopupMenu } from '@kuraa/feature-kit/platform';
-import { POINTS as FEATURE_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa/feature-kit/client';
+import type { PopupMenu } from '@kuraa-writer/feature-kit/platform';
+import { POINTS as FEATURE_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa-writer/feature-kit/client';
 
 /** The core's points this page offers (0403), the device's apart (the app says those): what a component's page half may require. */
 const PAGE_POINTS: { readonly [point: string]: PointVersion } = Object.fromEntries(

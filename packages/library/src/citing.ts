@@ -2,8 +2,8 @@
 // through the Library's routes, and the editors open that can cite or quote at their cursor, so an item cited from the
 // Library (its row, its page, a PDF's Quote) goes into the document last written in. One set for the page, whichever
 // context made the citing: the Library gives every editor theirs (shell.providers' citing).
-import type { EditorReferences, Quotation } from '@kuraa/editor-kit';
-import type { PageContext } from '@kuraa/feature-kit/client';
+import type { EditorReferences, Quotation } from '@kuraa-writer/editor-kit';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import { CITE, SEARCH } from './routes.js';
 
 /** The editors open that can cite an item at their cursor (0177, step 2), each with when it last had focus. */

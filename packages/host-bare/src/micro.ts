@@ -17,8 +17,8 @@ import { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Worker } from 'node:worker_threads';
 import { hashing } from '../../host/src/crypto.js';
-import { initWorkspace, repositoryAt } from '@kuraa/host';
-import { libgit } from '@kuraa/git-native';
+import { initWorkspace, repositoryAt } from '@kuraa-writer/host';
+import { libgit } from '@kuraa-writer/git-native';
 
 const env = process.env;
 const ROUNDS = Number(env.KURAA_MICRO_ROUNDS) || 5;

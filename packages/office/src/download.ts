@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createBrotliDecompress } from 'node:zlib';
-import type { RendererDownload } from '@kuraa/run-kit';
+import type { RendererDownload } from '@kuraa-writer/run-kit';
 import sources from './sources.json' with { type: 'json' };
 
 const LO = sources.libreoffice;

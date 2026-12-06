@@ -1,9 +1,9 @@
 // Types shared by the client's components.
-import type { FormatType } from '@kuraa/kernel';
-import type { BlockRenderer, FormatEditor, FormatView } from '@kuraa/editor-kit';
-import type { Page } from '@kuraa/feature-kit/client';
-import type { SyncState } from '@kuraa/feature-kit';
-import type { ConnectionStatus, Peer } from '@kuraa/session/client';
+import type { FormatType } from '@kuraa-writer/kernel';
+import type { BlockRenderer, FormatEditor, FormatView } from '@kuraa-writer/editor-kit';
+import type { Page } from '@kuraa-writer/feature-kit/client';
+import type { SyncState } from '@kuraa-writer/feature-kit';
+import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';
 import type { RoomInfo } from './api.js';
 import type { ChunkRunner } from './runs.js';
 import type { Settings } from './settings.js';

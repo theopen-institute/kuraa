@@ -7,13 +7,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
-import { defineRunComponent, type Engine, type EngineSession, type Environment } from '@kuraa/run-kit';
-import { standardRunComponents } from '@kuraa/run-components';
+import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
+import { defineRunComponent, type Engine, type EngineSession, type Environment } from '@kuraa-writer/run-kit';
+import { standardRunComponents } from '@kuraa-writer/run-components';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';
 import { loadRunComponents } from '../src/components.js';
-import { standardTypes } from '@kuraa/formats';
+import { standardTypes } from '@kuraa-writer/formats';
 
 const ECHO = join(import.meta.dirname, 'fixtures/echo-engine');
 const ENVS = join(import.meta.dirname, 'fixtures/environments');

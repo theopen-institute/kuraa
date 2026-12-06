@@ -1,6 +1,6 @@
 // Fakes for a component's own tests (0417 §12): each context a component's code is given, in memory, without a host or
 // a page, so that a part is tested by calling it. Importable where a test runs in a page-like environment too: nothing
-// here reaches Node's own modules (`@kuraa/component-fakes`, which `@kuraa/component-test/fakes` gives authors; component-test's main entry starts a
+// here reaches Node's own modules (`@kuraa-writer/component-fakes`, which `@kuraa-writer/component-test/fakes` gives authors; component-test's main entry starts a
 // real host, and a package of Kuraa's own whose tests fake its contexts is a dependency of that host, so it takes the
 // fakes from here).
 //

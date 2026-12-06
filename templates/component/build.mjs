@@ -13,11 +13,11 @@ import process from 'node:process';
 
 /**
  * What a component never carries, for each half: what Kuraa gives it, as the Kuraa it is built for says (the table
- * in @kuraa/feature-kit, `shared-modules.json`: the host's and the page's, 0403). Each by its exact name: a module of a
+ * in @kuraa-writer/feature-kit, `shared-modules.json`: the host's and the page's, 0403). Each by its exact name: a module of a
  * shared package that is not itself shared is built in.
  */
 export function shared(root) {
-  const table = JSON.parse(readFileSync(createRequire(join(root, 'package.json')).resolve('@kuraa/feature-kit/shared-modules.json'), 'utf8'));
+  const table = JSON.parse(readFileSync(createRequire(join(root, 'package.json')).resolve('@kuraa-writer/feature-kit/shared-modules.json'), 'utf8'));
   return { host: table.modules.filter((m) => m.host).map((m) => m.name), page: table.modules.filter((m) => m.page).map((m) => m.name) };
 }
 

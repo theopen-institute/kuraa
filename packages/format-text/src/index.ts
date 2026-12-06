@@ -1,11 +1,11 @@
 // Plain text and source files: R scripts, Python, YAML, BibTeX, LaTeX and so on.
 //
 // The general text format, as format-pandoc is the general markdown format, built on the type of lines
-// (@kuraa/text-type: `createTextType`, 0245).
-import type { DocumentType } from '@kuraa/kernel';
-import { createTextType, textIcons, type FileRule } from '@kuraa/text-type';
+// (@kuraa-writer/text-type: `createTextType`, 0245).
+import type { DocumentType } from '@kuraa-writer/kernel';
+import { createTextType, textIcons, type FileRule } from '@kuraa-writer/text-type';
 
-export { dominantEol, parseText, serializeText, textIcons, textSchema, type FileRule } from '@kuraa/text-type';
+export { dominantEol, parseText, serializeText, textIcons, textSchema, type FileRule } from '@kuraa-writer/text-type';
 
 /** The files the text type opens, and the language each is highlighted as. */
 export const textFiles: FileRule[] = [

@@ -4,7 +4,7 @@
 // the hub hears it once, and each of its workspaces' hosts lets go of what it can make again: rooms nobody is in
 // (their edits saved first), libgit2's cache, and what the components say they can (`onMemoryLow`).
 import { freemem, totalmem } from 'node:os';
-import type { MemoryLevel } from '@kuraa/feature-kit/host';
+import type { MemoryLevel } from '@kuraa-writer/feature-kit/host';
 
 export type { MemoryLevel };
 

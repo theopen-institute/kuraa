@@ -20,7 +20,7 @@
 // model counts, in Unicode code points of the file's text. The quote is the
 // truth; the position says where to look first. Annotations of kinds this
 // version does not know are kept, and written back as they were.
-import type { Json } from '@kuraa/feature-kit';
+import type { Json } from '@kuraa-writer/feature-kit';
 
 /** The folder beside a document, and each person's file's extension. */
 export const SUFFIX = '.annotations';

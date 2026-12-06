@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
-import { createdAt, createdStamp, spokenDate } from '@kuraa/kernel';
+import type { NavigationFile as TreeFile } from '@kuraa-writer/feature-kit/client';
+import { createdAt, createdStamp, spokenDate } from '@kuraa-writer/kernel';
 import { buildTree, choose, nudgeName, placeName, shownName, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 
 describe('documents without a title (0270)', () => {

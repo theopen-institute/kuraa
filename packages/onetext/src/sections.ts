@@ -4,8 +4,8 @@
 // (0147) by its text, where it stands; a folder without text by a heading, its
 // documents after. Or the files and folders chosen in the file tree (0150), in
 // its order, a folder chosen with all that is in it.
-import { buildTree, shownName, type Folder, type FolderTexts, type Orders } from '@kuraa/files/contract';
-import type { NavigationFile } from '@kuraa/feature-kit/client';
+import { buildTree, shownName, type Folder, type FolderTexts, type Orders } from '@kuraa-writer/files/contract';
+import type { NavigationFile } from '@kuraa-writer/feature-kit/client';
 
 /** One part of the text: a document to write in, or a folder's heading between them. */
 export type Section =

@@ -3,8 +3,8 @@
 // are merged, as JSON rather than line by line. Merged as lines, two devices turning
 // on different features at once made a conflict, its markers left the file no longer
 // JSON, and every feature went back to its default until someone mended it by hand.
-import { COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, SLOTS_KEY } from '@kuraa/feature-kit/host';
-import type { MergeResult } from '@kuraa/kernel';
+import { COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, SLOTS_KEY } from '@kuraa-writer/feature-kit/host';
+import type { MergeResult } from '@kuraa-writer/kernel';
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 

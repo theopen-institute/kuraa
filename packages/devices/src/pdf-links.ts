@@ -16,9 +16,9 @@
 // (never written again). Rounds run when the device says it synced, when the library says it changed, and every
 // minute besides; one at a time.
 import { createHash, randomBytes } from 'node:crypto';
-import type { ShownGlyphPage } from '@kuraa/kernel';
-import { roundDue, SPEND, type Budget } from '@kuraa/feature-kit';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
+import type { ShownGlyphPage } from '@kuraa-writer/kernel';
+import { roundDue, SPEND, type Budget } from '@kuraa-writer/feature-kit';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa-writer/run-kit';
 
 /** What the keeper reaches: the person's devices and libraries, a PDF's glyphs, and news of change. */
 export interface PdfLinkWorld {

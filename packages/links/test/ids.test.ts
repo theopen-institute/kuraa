@@ -2,7 +2,7 @@
 // answer on every device that holds the same files, even where a copy carries its original's id.
 import { describe, expect, it } from 'vitest';
 import { DOCUMENT_ID, DocumentIds, idFields, idInHeader, newDocumentId } from '../src/index.js';
-import { documentIdOf } from '@kuraa/format-pandoc';
+import { documentIdOf } from '@kuraa-writer/format-pandoc';
 
 describe('ids', () => {
   it('are new each time, and ones a link can name', () => {

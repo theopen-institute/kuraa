@@ -6,13 +6,13 @@
 // margin, under the title. It writes annotations only into the base's room (`store.ctx.state`), which the base writes
 // to each person's own file beside the document. Its commands, panels, settings and routes are its own component's.
 // On the host, it says which annotations it takes on a file shown as it is (0202), which only the base may write.
-import { extensionPoint } from '@kuraa/feature-kit';
+import { extensionPoint } from '@kuraa-writer/feature-kit';
 import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import type { MarginItem, PageContext } from '@kuraa/feature-kit/client';
-import type { EditorDocument, ShownFile, ShownParts } from '@kuraa/editor/contract';
-import type { WorkspaceContext, Json } from '@kuraa/feature-kit/host';
+import type { MarginItem, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { EditorDocument, ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
+import type { WorkspaceContext, Json } from '@kuraa-writer/feature-kit/host';
 import { EXTENSION, SUFFIX, readPage, type About, type Item } from './format.js';
 
 /** An annotation as shown: whose, where it is in the document now (if it is about a passage that is found). */

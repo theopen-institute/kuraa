@@ -1,4 +1,4 @@
-// Builds the LibreOffice @kuraa/office runs: LibreOffice's own WebAssembly build
+// Builds the LibreOffice @kuraa-writer/office runs: LibreOffice's own WebAssembly build
 // (static/README.wasm.md, "Building headless LibreOffice as WASM for use in another
 // product"), from the commit sources.json's tag names, headless (no Qt: Kuraa draws
 // the window, LibreOfficeKit paints the document), with Writer, Calc and Impress,

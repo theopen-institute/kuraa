@@ -3,7 +3,7 @@
 // workspace requires of a Kuraa written where this host may write more.
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { Relay, RoomMessage } from '@kuraa/session/server';
+import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { writeAtomic } from './files.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import type { Host } from './host.js';

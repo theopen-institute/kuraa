@@ -2,9 +2,9 @@
 // with a fake of the page's context (0417 §12).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
-import { checkComponent, startTestHost, type TestHost } from '@kuraa/component-test';
-import { contributionsOf, fakeFooterDocument, fakePageContext } from '@kuraa/component-test/fakes';
-import { SHELL_MENUS } from '@kuraa/feature-kit/client';
+import { checkComponent, startTestHost, type TestHost } from '@kuraa-writer/component-test';
+import { contributionsOf, fakeFooterDocument, fakePageContext } from '@kuraa-writer/component-test/fakes';
+import { SHELL_MENUS } from '@kuraa-writer/feature-kit/client';
 import manifest from '../package.json' with { type: 'json' };
 import hello from '../src/client.js';
 // @ts-expect-error: the build script is plain JavaScript.
@@ -35,7 +35,7 @@ describe('the Hello component', () => {
     expect(clients).toEqual([{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'shell.menus': '1.0' } }]);
     const module = await fetch(host.url + clients[0]!.url);
     expect(module.status).toBe(200);
-    expect(await module.text()).toContain('from "@kuraa/feature-kit/client"');
+    expect(await module.text()).toContain('from "@kuraa-writer/feature-kit/client"');
   });
 });
 

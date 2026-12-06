@@ -5,7 +5,7 @@
 // `Export-<uuid>/` it may all be in. Its HTML and its Markdown & CSV (0200)
 // alike.
 import { unzipSync } from 'fflate';
-import type { ImportSource, Offered, Recognized, SourceEntry } from '@kuraa/import/contract';
+import type { ImportSource, Offered, Recognized, SourceEntry } from '@kuraa-writer/import/contract';
 import { dirName, exportKind, extName, isExportName, isLeftover, isPage, notionId, stripId, withoutExportRoot } from './export.js';
 import { S } from './strings.js';
 

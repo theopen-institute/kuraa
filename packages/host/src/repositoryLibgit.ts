@@ -1,5 +1,5 @@
 // The repository through libgit2 in the host's own process (0221, step 3): es-git's Node-API module with
-// Kuraa's additions (@kuraa/git-native). The host's git (0283, 0346; KURAA_GIT: repositoryAt.ts), the git program beside it (gitProgram.ts).
+// Kuraa's additions (@kuraa-writer/git-native). The host's git (0283, 0346; KURAA_GIT: repositoryAt.ts), the git program beside it (gitProgram.ts).
 //
 // What it answers itself: objects (read, listed, written: blobs, trees and commits made by Kuraa, through the
 // object database), refs (set where they are what is expected, several at once in one transaction), history
@@ -23,7 +23,7 @@ import { chmod, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Duplex } from 'node:stream';
-import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
+import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa-writer/git-native';
 import {
   NotHere, parseCommit,
   type Change, type Commit, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,

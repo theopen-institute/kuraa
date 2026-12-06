@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/import-notion",
+  "name": "@kuraa-writer/import-notion",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -29,10 +29,10 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/import": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/links": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/import": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/links": "workspace:*",
     "fflate": "^0.8.3",
     "linkedom": "^0.18.15",
     "papaparse": "^5.7.1",

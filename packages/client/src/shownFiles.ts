@@ -1,9 +1,9 @@
 // Files shown as they are (0198: a PDF, App.vue's): which those are, how each is drawn by its type's view with a layer
 // for features over it, and a search match brought into view in one once it offers its places (0213).
 import type { ComputedRef } from 'vue';
-import type { ShownType } from '@kuraa/kernel';
-import type { FilePlaces, FormatView } from '@kuraa/editor-kit';
-import type { ShownSource, ShownView } from '@kuraa/editor/contract';
+import type { ShownType } from '@kuraa-writer/kernel';
+import type { FilePlaces, FormatView } from '@kuraa-writer/editor-kit';
+import type { ShownSource, ShownView } from '@kuraa-writer/editor/contract';
 import type { HostApi, TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
 import { cachedMount, keepMount } from './mountCache.js';

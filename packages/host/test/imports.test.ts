@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { standardManifests } from '@kuraa/features';
-import { linksFeature } from '@kuraa/links';
-import { annotationsFeature } from '@kuraa/annotations';
+import { standardManifests } from '@kuraa-writer/features';
+import { linksFeature } from '@kuraa-writer/links';
+import { annotationsFeature } from '@kuraa-writer/annotations';
 import { startHub, type RunningHub } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
 

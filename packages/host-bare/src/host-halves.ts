@@ -5,7 +5,7 @@
 // folder. One loader for every component, as Node has one graph; one of its own for a component loaded fresh (an
 // author's quick loop, 0196 step 11).
 import { pathToFileURL } from 'node:url';
-import { setHostHalfLoader, type HostHalfLoader } from '@kuraa/host';
+import { setHostHalfLoader, type HostHalfLoader } from '@kuraa-writer/host';
 import { builtins } from 'kuraa:host-halves-table';
 import { bareLoader, underBare, type FolderLoader } from './bare-loader.js';
 

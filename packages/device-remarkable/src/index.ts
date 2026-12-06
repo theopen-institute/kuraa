@@ -2,8 +2,8 @@
 // reMarkable's cloud with a pairing they make once from a one-time code, by
 // rmapi-js (reMarkable publishes no API; the protocol is worked out by others).
 // The host keeps the pairing with the person's settings on this computer and
-// knows reMarkable only through the Device contract in @kuraa/run-kit; whoever
-// starts the host passes it (with @kuraa/run-components).
+// knows reMarkable only through the Device contract in @kuraa-writer/run-kit; whoever
+// starts the host passes it (with @kuraa-writer/run-components).
 //
 // Step 1 sends documents: a PDF added to `Kuraa/<folder>/` on the tablet, never
 // replacing anything (folder.ts keeps the component to that folder), and says
@@ -26,7 +26,7 @@ import {
   Client, ConnectCodeError, DeviceToken, OtherDeviceError, ResponseError, SessionToken, SignedOutError, TimedOutError, TokenError, TransportError,
   UnansweredError, UnauthorizedError, type ClientOptions, type FetchFunction, type Platform,
 } from 'rmapi-js/lazy';
-import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa/run-kit';
+import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa-writer/run-kit';
 import { clientCloud, clientLibraryWriter, clientWriter, sharedRefresh } from './cloud.js';
 import { withComments } from './comments.js';
 import { loadCore } from './core.js';
@@ -483,4 +483,4 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
   };
 }
 
-export default defineRunComponent({ name: '@kuraa/device-remarkable', devices: [remarkableDevice()] });
+export default defineRunComponent({ name: '@kuraa-writer/device-remarkable', devices: [remarkableDevice()] });

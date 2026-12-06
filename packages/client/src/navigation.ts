@@ -3,9 +3,9 @@
 // of it: navigation places the workspace, its connection, the core's menus and the views; a view shows the files; what
 // is done to files is the core's (FileActions.vue). With no surface that gives navigation, the core's own menu at the
 // upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, ViewNavigation, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import type { Json } from '@kuraa/feature-kit';
-import type { FileIcon } from '@kuraa/kernel';
+import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, ViewNavigation, WorkspaceMenuItem } from '@kuraa-writer/feature-kit/client';
+import type { Json } from '@kuraa-writer/feature-kit';
+import type { FileIcon } from '@kuraa-writer/kernel';
 import { ApiError, type HostApi } from './api.js';
 import type { EditorStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';

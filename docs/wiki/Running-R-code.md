@@ -22,7 +22,7 @@ shown, whichever device it came from, dimmed as usual if the code has changed si
 output clears it on every device ([decisions 0058](../decisions/0058-shared-outputs.md),
 [0062](../decisions/0062-outputs-as-they-happen.md), [0319](../decisions/0319-device-data.md)). `KURAA_TIMINGS=1` logs how long each step takes.
 
-Code runs through two kinds of component, which meet only through the contract in `@kuraa/run-kit`
+Code runs through two kinds of component, which meet only through the contract in `@kuraa-writer/run-kit`
 ([decision 0019](../decisions/0019-engine-and-environment-components.md)): **engines** are
 languages (R), and **environments** are where their processes run. The host itself knows neither;
 the ones that ship are R and **Podman**: a container with no network, the workspace read-only and
@@ -75,7 +75,7 @@ running without it. Each workspace records its packages in `.kuraa/r-packages.js
 so collaborators and other machines get the same ones; each package version is stored once per
 computer. Installs are allowed unless Settings (or `--no-allow-installs`) turn them off
 ([decision 0014](../decisions/0014-packages.md)). A run component is a module exporting `defineRunComponent({ name, engines,
-environments, tools })` from `@kuraa/run-kit`, in a package: examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
+environments, tools })` from `@kuraa-writer/run-kit`, in a package: examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
 [environments](../../packages/host/test/fixtures/environments/) and [a tool](../../packages/host/test/fixtures/tools/),
 loaded with `--component <folder>`.
 
@@ -85,7 +85,7 @@ field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere
 (`host`, `page`), where its host half runs (`runtimes`: `node`, `bare` for phones; Node alone where unsaid), what it
 brings by kind and id (`brings`), and the points it requires (`requires`, each `major.minor`: `kuraa.host` for a
 feature's host part, `kuraa.page` and each point it contributes to, such as `shell.surfaces`, for its page part, `kuraa.format`, `kuraa.run.code`, …), uses and provides. The
-host module's default export is a run component, a feature's host part (`defineHost` from `@kuraa/feature-kit/host`:
+host module's default export is a run component, a feature's host part (`defineHost` from `@kuraa-writer/feature-kit/host`:
 what it brings, and its parts, `workspace` for each workspace where it is on and `person` for its person), a format,
 or a list of them: what `brings` says, all of it and nothing more. A feature's name for people, a sentence on what it does and whether a workspace has
 it on until someone turns it off are its manifest's (`label`, `description`, `onByDefault`); a feature whose work is all

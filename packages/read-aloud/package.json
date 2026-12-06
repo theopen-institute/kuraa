@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/read-aloud",
+  "name": "@kuraa-writer/read-aloud",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -34,9 +34,9 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.5",

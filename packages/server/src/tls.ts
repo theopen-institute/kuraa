@@ -11,7 +11,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import type { SecureContextOptions } from 'node:tls';
-import { writePrivate } from '@kuraa/host';
+import { writePrivate } from '@kuraa-writer/host';
 
 export interface Certificates {
   /** The certificate and key now. */

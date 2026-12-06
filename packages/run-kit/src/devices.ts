@@ -1,6 +1,6 @@
 // Devices (run.devices, 0326): what a person reads, writes or records on away from Kuraa (decision 0181).
 // Its version is `RUN_KINDS.devices`: what is added here is marked `@since run.devices 1.n`.
-import type { SentComment } from '@kuraa/kernel';
+import type { SentComment } from '@kuraa-writer/kernel';
 import type { CredentialDeclaration } from './base.js';
 import type { KeptFile } from './references.js';
 

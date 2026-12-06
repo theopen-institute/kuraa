@@ -12,10 +12,10 @@ import { build } from 'esbuild';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { Transform } from 'prosemirror-transform';
-import { libgit } from '@kuraa/git-native';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
-import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa/host';
+import { libgit } from '@kuraa-writer/git-native';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa-writer/host';
 import { kokoroDir, languagesDir } from '../../voice-kokoro/src/download.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -146,8 +146,8 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     const entry = join(work, 'host.ts');
     writeFileSync(entry, `import { markLengthsFeature, marksFeature } from ${JSON.stringify(join(HERE, '../../feature-example/src/index.ts'))};\nexport default [marksFeature, markLengthsFeature];\n`);
     const pkg = join(work, 'pkg');
-    await build({ entryPoints: { host: entry }, outdir: join(pkg, 'dist'), bundle: true, format: 'esm', platform: 'neutral', external: ['@kuraa/*', 'prosemirror-*'], logLevel: 'silent' });
-    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@kuraa/feature-example', version: '1.0.0', type: 'module', kuraa: { id: 'marks', host: './dist/host.js', runtimes: ['node', 'bare'], brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] } }));
+    await build({ entryPoints: { host: entry }, outdir: join(pkg, 'dist'), bundle: true, format: 'esm', platform: 'neutral', external: ['@kuraa-writer/*', 'prosemirror-*'], logLevel: 'silent' });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@kuraa-writer/feature-example', version: '1.0.0', type: 'module', kuraa: { id: 'marks', host: './dist/host.js', runtimes: ['node', 'bare'], brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] } }));
     const h = await startBare({ KURAA_COMPONENTS: pkg });
     const features = ((await (await api(h, '/api/features')).json()) as { features: { id: string }[] }).features.map((f) => f.id);
     expect(features).toEqual(expect.arrayContaining(['marks', 'mark-lengths']));

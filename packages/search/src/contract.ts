@@ -1,8 +1,8 @@
 // Search's contract (docs/decisions/0146-components-own-extension-points.md): what other components may use of
-// @kuraa/search. Its extension point, `search.properties` (0218): properties other components add to what a search can
+// @kuraa-writer/search. Its extension point, `search.properties` (0218): properties other components add to what a search can
 // be narrowed by, beside the header's fields and the built-ins (0203), suggested as they are (0217). Plain data and
 // types, no framework and no state; a component imports another only through its /contract.
-import { extensionPoint, type Json } from '@kuraa/feature-kit';
+import { extensionPoint, type Json } from '@kuraa-writer/feature-kit';
 import type { PropertyKind } from './keys.js';
 
 export { ADDED_KEY, BUILT_IN, type PropertyKind } from './keys.js';

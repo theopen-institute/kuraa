@@ -16,10 +16,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import semver from 'semver';
-import { POINTS as FEATURE_POINTS } from '@kuraa/feature-kit';
-import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
-import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
-import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa/host';
+import { POINTS as FEATURE_POINTS } from '@kuraa-writer/feature-kit';
+import { POINTS as EDITOR_POINTS } from '@kuraa-writer/editor-kit';
+import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
+import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 import { importProblems } from './built.js';
 import { checkSources } from './sources.js';
 
@@ -32,10 +32,10 @@ export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoint
  */
 const KIT_OF: { [point: string]: string } = Object.fromEntries([
   // The editor's points and the views of shown files' (0417 §1): their versions in feature-kit's table, their tokens
-  // and types in @kuraa/editor/contract.
-  ...Object.keys(FEATURE_POINTS).map((p) => [p, /^(editor|shown)\./.test(p) ? '@kuraa/editor' : '@kuraa/feature-kit']),
-  ...Object.keys(EDITOR_POINTS).map((p) => [p, '@kuraa/editor-kit']),
-  ...Object.keys(RUN_POINTS).map((p) => [p, '@kuraa/run-kit']),
+  // and types in @kuraa-writer/editor/contract.
+  ...Object.keys(FEATURE_POINTS).map((p) => [p, /^(editor|shown)\./.test(p) ? '@kuraa-writer/editor' : '@kuraa-writer/feature-kit']),
+  ...Object.keys(EDITOR_POINTS).map((p) => [p, '@kuraa-writer/editor-kit']),
+  ...Object.keys(RUN_POINTS).map((p) => [p, '@kuraa-writer/run-kit']),
 ].filter(([p]) => !['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p!)));
 
 /**

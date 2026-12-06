@@ -1,7 +1,7 @@
 // Searching by a document's properties (0203): conditions read from a query, and whether a file's facts hold to them.
 import { describe, expect, it } from 'vitest';
-import type { Json } from '@kuraa/feature-kit';
-import type { Property } from '@kuraa/sets/contract';
+import type { Json } from '@kuraa-writer/feature-kit';
+import type { Property } from '@kuraa-writer/sets/contract';
 import { addedList, holds, needsHistory, period, plainFields, propertyList, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
 
 const known = (key: string) => ['status', 'due', 'label', 'keywords', 'done', 'words', 'Priority'].includes(key);

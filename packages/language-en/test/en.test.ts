@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { languagePackProblem } from '@kuraa/feature-kit/language';
+import { languagePackProblem } from '@kuraa-writer/feature-kit/language';
 import { english } from '../src/index.js';
 import { englishPack, sourceFiles } from '../src/sources.js';
 

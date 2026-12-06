@@ -12,10 +12,10 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
-import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa/feature-kit/client';
-import { buildTree, nudgeName, shownName, type Folder } from '@kuraa/files/contract';
-import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
-import { DEFAULT_STATUSES, labelColour } from '@kuraa/details/contract';
+import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/files/contract';
+import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
+import { DEFAULT_STATUSES, labelColour } from '@kuraa-writer/details/contract';
 import type { DocumentCard, FolderCard } from './index.js';
 import { S } from './strings.js';
 import { CARDS } from './routes.js';

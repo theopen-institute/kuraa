@@ -1,6 +1,6 @@
 // Words' routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
 // (./session.ts), each typed from the same object.
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** Words written each day, by person, from a day on (WordsDay): the history, and what is typed here not committed yet. */

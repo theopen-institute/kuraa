@@ -1,6 +1,6 @@
 // The example's routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
 // (./client.ts), each typed from the same object. Schemas in zod; any validator that speaks Standard Schema will do.
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** A mark as `all` lists it, with the notes other components add (`marks.notes`). */

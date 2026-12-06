@@ -1,16 +1,16 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
-import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa/session/model';
+import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa/feature-kit';
-import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
-import type { LanguagePack } from '@kuraa/feature-kit/language';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
+import type { NamedStyle, NamedTheme } from '@kuraa-writer/feature-kit/theme';
+import type { LanguagePack } from '@kuraa-writer/feature-kit/language';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
-import type { SentComment } from '@kuraa/feature-kit/client';
+import type { SentComment } from '@kuraa-writer/feature-kit/client';
 
 export class ApiError extends Error {
   /** `body`: the whole answer, where it says more than its message. */

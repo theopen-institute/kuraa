@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { headingsUp, plainTitle, planWord } from '../src/word.js';
 import { anchorNotes, itemFiles, planScrivener, projectFile, readNotes, readProject, readProjectNotes } from '../src/scrivener.js';
 import { documentText, isoDate, writePlan, type PlannedFolder } from '../src/plan.js';
-import { readPage } from '@kuraa/annotations/contract';
+import { readPage } from '@kuraa-writer/annotations/contract';
 import { scrivenerWants } from '../src/choose.js';
-import type { ConvertedFile } from '@kuraa/feature-kit/host';
+import type { ConvertedFile } from '@kuraa-writer/feature-kit/host';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const text = (files: { path: string; text?: string }[], path: string) => files.find((f) => f.path === path)?.text;

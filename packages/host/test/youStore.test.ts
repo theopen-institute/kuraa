@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { standardTypes } from '@kuraa/formats';
+import { standardTypes } from '@kuraa-writer/formats';
 import { createPerson, exportPerson, readPerson, youOfLine, type Person } from '../src/peers/person.js';
 import { takeLock, YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub } from '../src/index.js';

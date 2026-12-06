@@ -8,7 +8,7 @@
 // better (its own folder dialog, its menus); those are optional here, and the
 // client falls back to its own where the shell has none.
 
-import type { Platform, PlatformCall, PlatformListen, PlatformReport } from '@kuraa/feature-kit/platform';
+import type { Platform, PlatformCall, PlatformListen, PlatformReport } from '@kuraa-writer/feature-kit/platform';
 
 /** A release's notes (0262): its version, its page (an https address) if it says, and the notes, Markdown. */
 export interface ReleaseNotes {
@@ -104,7 +104,7 @@ export interface Shell {
 }
 
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools (the platform's `pick.folder`, 0369). */
-export type { FolderPurpose } from '@kuraa/feature-kit/platform';
+export type { FolderPurpose } from '@kuraa-writer/feature-kit/platform';
 
 /** You on this computer (the host's peers/person.ts, 0035). */
 export interface PersonInfo {

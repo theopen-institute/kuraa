@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FeatureMenuItem, NavigationView, ShellCommand, ShellSearch, Surface } from '@kuraa/feature-kit/client';
+import type { FeatureMenuItem, NavigationView, ShellCommand, ShellSearch, Surface } from '@kuraa-writer/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, menuItem, normalKeys, takenKeys, type CommandSources } from '../src/commands.js';
 
 /** A feature's commands (`shell.menus`) and surfaces, as the shell reads them from its points (0417 §1, §2). */

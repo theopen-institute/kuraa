@@ -9,7 +9,7 @@
 // sheet grows as it is scrolled. A presentation shows one slide at a time, fitted to the pane, beside a list of
 // them drawn small.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FormatViewContext } from '@kuraa/editor-kit';
+import type { FormatViewContext } from '@kuraa-writer/editor-kit';
 import { KEY, LOK, TWIPS_PER_PX, keyInput, rectangle, rectangles, type Headers, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from '../engine/protocol.js';
 
 /** What it says. */

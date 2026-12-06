@@ -2,7 +2,7 @@
 // navigation in use gives it room (`shell.views`); and its keys on the Markdown and shortcuts sheet (`shell.menus`).
 // Started before the host has said how features stand (`navigation: true`), so that the tree is drawn meanwhile.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_VIEWS } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
 import FilesView from './FilesView.vue';
 import { KEYS, S } from './strings.js';
 

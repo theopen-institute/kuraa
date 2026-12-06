@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/run-kit",
+  "name": "@kuraa-writer/run-kit",
   "version": "4.1.0",
   "description": "The contract a Kuraa run component is written against: engines, environments, tools, syncs, renderers, reference sources and devices.",
   "private": true,
@@ -61,11 +61,11 @@
     "which": "7.0.0"
   },
   "peerDependencies": {
-    "@kuraa/feature-kit": "^5.0.0"
+    "@kuraa-writer/feature-kit": "^5.0.0"
   },
   "devDependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "@types/which": "3.0.4"
   }
 }

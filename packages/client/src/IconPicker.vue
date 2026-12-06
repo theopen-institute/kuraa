@@ -4,7 +4,7 @@
 // none; closing it says nothing.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import emojiData from 'emoji-picker-element-data/en/emojibase/data.json?url';
-import { icons, loadIcons, type NamedIcon } from '@kuraa/feature-ui/icons';
+import { icons, loadIcons, type NamedIcon } from '@kuraa-writer/feature-ui/icons';
 import ModalDialog from './ModalDialog.vue';
 import { S } from './strings.js';
 

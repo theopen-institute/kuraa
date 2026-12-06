@@ -2,7 +2,7 @@
 // app has it in (Settings in the app's menu, New Document in File, the sidebar and a pane beside in View, Back and
 // Forward in Go, the shortcuts in Help, what is done to the open document in Document); every component's in Tools,
 // each component's together. Only what can be done now is there (`commandList`), so the menus change with it.
-import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa/feature-kit/client';
+import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 
 /** The core's commands, by id, and the menu each goes in. */

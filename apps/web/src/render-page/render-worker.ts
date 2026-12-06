@@ -1,7 +1,7 @@
 // One job of the render page's (0300), in a worker of its own, which the page ends when the job is given up: pandoc or
 // Typst run on the job's files (render-pandoc's jobs.ts), what it came to posted back, its files' buffers handed over.
-import type { ProgramJob, ProgramRun } from '@kuraa/run-kit';
-import { pandocJob, typstJob, type TypstGlue } from '@kuraa/render-pandoc/jobs';
+import type { ProgramJob, ProgramRun } from '@kuraa-writer/run-kit';
+import { pandocJob, typstJob, type TypstGlue } from '@kuraa-writer/render-pandoc/jobs';
 
 export interface WorkerJob {
   job: ProgramJob;

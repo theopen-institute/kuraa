@@ -3,13 +3,13 @@
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type DocumentVersion, type OpenIn } from '@kuraa/feature-kit/client';
-import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
+import { type DocumentVersion, type OpenIn } from '@kuraa-writer/feature-kit/client';
+import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { fileTypeChoices } from './tree.js';
-import { workspacePath } from '@kuraa/kernel';
+import { workspacePath } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
@@ -319,9 +319,9 @@ const fh = useFeatureHost({
   takenKeys: () => takenKeys(allEditors.value),
   formats: componentFormats,
   runEditorCommand: (feature, id) => editor.value?.runFeatureCommand(feature, id),
-  // The open document's code session (0092): what @kuraa/code offers, through the contract.
+  // The open document's code session (0092): what @kuraa-writer/code offers, through the contract.
   codeSession: () => (status.value?.runner ? codeSessionOf(status.value.runner) : null),
-  // Shared through a server, where pages can be published (0268: the Publish dialog @kuraa/publish's, 0328).
+  // Shared through a server, where pages can be published (0268: the Publish dialog @kuraa-writer/publish's, 0328).
   shared: () => sharedWithDevices.value,
   // A feature's marks on files changed (0093): navigation asks for them again.
   marksChanged: () => void marksAsked.value++,

@@ -1,6 +1,6 @@
 // Which git the host's repositories are had through (0283, 0346): libgit2, with the git program beside it where the
 // computer has it and the owner wants it (gitProgram.ts), or alone, as on a phone.
-import { libgit, libgitError, libgitPath } from '@kuraa/git-native';
+import { libgit, libgitError, libgitPath } from '@kuraa-writer/git-native';
 import { gitVersion } from './git.js';
 import { GitProgram } from './gitProgram.js';
 import type { Repository } from './repository.js';

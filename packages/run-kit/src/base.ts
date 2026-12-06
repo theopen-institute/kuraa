@@ -1,6 +1,6 @@
 // The run contract's base (0326): its version and the kinds' (RUN_KINDS), ids, what a component asks the person
 // for (credentials declared), the component itself (defineRunComponent) and the helpers every kind may use.
-import type { Acknowledgment } from '@kuraa/kernel';
+import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 import type { Device } from './devices.js';
 import type { FormatService } from './formats.js';
@@ -8,7 +8,7 @@ import type { ReferenceSource } from './references.js';
 import type { Sync } from './syncs.js';
 import type { VoiceSource } from './voices.js';
 
-export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa/kernel';
+export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel';
 
 /** A point's version, as people and manifests write it: '1.1'. */
 export type PointVersion = `${number}.${number}`;
@@ -39,7 +39,7 @@ export function versionParts(version: PointVersion): { major: number; minor: num
  * The run contract's major version: of its base (0326: the component's shape, ids, credentials declared,
  * acknowledgments, the helpers), bumped whenever the base changes incompatibly; a component written for another is
  * refused. Each kind of component has a version of its own besides (RUN_KINDS), so that a change to one refuses only
- * the components that bring it. 4 since 0326: the kinds' versions, the Node-only helpers in `@kuraa/run-kit/node`, the
+ * the components that bring it. 4 since 0326: the kinds' versions, the Node-only helpers in `@kuraa-writer/run-kit/node`, the
  * Pandoc Lua filters engine-r's. 3 since 0298: what a component asks the person for is declared one way by every kind
  * (`CredentialDeclaration`). 2 since 0242: a device draws a document's comments. Members marked `@since 1.n` to `3.n`
  * were added before 4 and are all there, in the base and in every kind's 1.0.
@@ -106,7 +106,7 @@ export const RUN_ID = /^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/;
  * host part: `CredentialDeclaration`, `CredentialAccount`, `CredentialContext`. Re-exported here, so that a run
  * component needs only this kit. @since 3.0
  */
-export type { CredentialAccount, CredentialContext, CredentialDeclaration } from '@kuraa/feature-kit';
+export type { CredentialAccount, CredentialContext, CredentialDeclaration } from '@kuraa-writer/feature-kit';
 
 // ---------------------------------------------------------------------------
 // Components

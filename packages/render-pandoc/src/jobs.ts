@@ -4,7 +4,7 @@
 // files and nothing else, no environment and no network; Typst (typst.ts) given the job's files and its fonts by the
 // same access model as typst.ts's own run (typst.ts), and no package.
 import { ConsoleStdout, Directory, File, OpenFile, PreopenDirectory, WASI, wasi as defs, type Inode } from '@bjorn3/browser_wasi_shim';
-import type { JobFiles, ProgramJob, ProgramRun } from '@kuraa/run-kit';
+import type { JobFiles, ProgramJob, ProgramRun } from '@kuraa-writer/run-kit';
 
 /** The folders a job's files may be in, as the program sees them (/work, /out). */
 const TOPS = ['work', 'out'] as const;

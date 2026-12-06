@@ -17,7 +17,7 @@
 // the digest of its multi-architecture index (pins.json; scripts/pin-images.mjs
 // updates it), so that what is published under its tag next is not taken
 // unseen (0136).
-import { APT_UPDATE, defineRunComponent, type Tool } from '@kuraa/run-kit';
+import { APT_UPDATE, defineRunComponent, type Tool } from '@kuraa-writer/run-kit';
 import { ADD_SH, INSTALL_SH } from './scripts.js';
 import { missingParts, validPart } from './missing.js';
 import pins from './pins.json' with { type: 'json' };
@@ -75,7 +75,7 @@ export const tinytex: Tool = {
 };
 
 export default defineRunComponent({
-  name: '@kuraa/tool-tinytex',
+  name: '@kuraa-writer/tool-tinytex',
   tools: [tinytex],
   acknowledges: [{ name: 'TinyTeX', licence: 'MIT, with TeX Live’s free licences', url: 'https://yihui.org/tinytex/', about: 'LaTeX, for PDFs made through it.', group: 'programs' }],
 });

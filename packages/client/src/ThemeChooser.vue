@@ -7,8 +7,8 @@
 // for a host's), each opening the editor in the chooser's place (SettingsYou).
 // And light or dark, or as the system has it (0302), whatever the theme: each theme has both.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
-import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
-import type { NamedTheme } from '@kuraa/feature-kit/theme';
+import type { ThemeEditorPanel } from '@kuraa-writer/feature-kit/client';
+import type { NamedTheme } from '@kuraa-writer/feature-kit/theme';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';

@@ -10,7 +10,7 @@
 import { LanguageDescription, LanguageSupport, StreamLanguage, type Language, type StreamParser } from '@codemirror/language';
 import { languages as KNOWN } from '@codemirror/language-data';
 import { tags as t, tagHighlighter } from '@lezer/highlight';
-import type { FormatEditor } from '@kuraa/editor-kit';
+import type { FormatEditor } from '@kuraa-writer/editor-kit';
 
 export const highlighter = tagHighlighter([
   { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], class: 'tok-comment' },

@@ -8,7 +8,7 @@
 // into one tree (never kept on a ref: it holds every space it was made from).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { MADE_FROM_NAMED as NAMED, type MadeFrom } from '@kuraa/run-kit';
+import { MADE_FROM_NAMED as NAMED, type MadeFrom } from '@kuraa-writer/run-kit';
 import type { Entry, Repository } from './repository.js';
 
 export type { MadeFrom };
@@ -47,7 +47,7 @@ export async function madeFrom(git: Repository, dir: string, spaces: ReadableSpa
   return { commit, spaces: out, uncommitted: sorted.slice(0, NAMED), ...(sorted.length > NAMED ? { more: sorted.length - NAMED } : {}) };
 }
 
-export { checkMadeFrom } from '@kuraa/run-kit';
+export { checkMadeFrom } from '@kuraa-writer/run-kit';
 
 /** Why the files an output was made from cannot be put together again (a commit no longer here), or null. */
 export async function missingFrom(git: Repository, made: MadeFrom): Promise<string | null> {

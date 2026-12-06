@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { personKeys, startHost, type RunningHost } from '@kuraa/host';
+import { personKeys, startHost, type RunningHost } from '@kuraa-writer/host';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;

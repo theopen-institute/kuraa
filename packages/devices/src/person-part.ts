@@ -9,8 +9,8 @@
 //
 // And while it runs, each page of the person's is told when a device says it changed (`{ type: 'changed', device }`):
 // what shows its marks or a document of its library asks again.
-import type { PersonContext, PersonPart } from '@kuraa/feature-kit/host';
-import { DEVICES_SERVICE, type DevicesService } from '@kuraa/run-kit';
+import type { PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
+import { DEVICES_SERVICE, type DevicesService } from '@kuraa-writer/run-kit';
 import { pdfLinksPart } from './pdf-link-part.js';
 import { PAIRED, PAIRED_WRITES } from './routes.js';
 import { served } from './served.js';

@@ -2,8 +2,8 @@
 // a format's editor module is handed (decision 0012), the node views (the
 // client's, from the type's hints, with the module's over them), and the keys
 // for the session's undo and redo.
-import type { DocumentType } from '@kuraa/kernel';
-import type { EditorContext, EditorUi, FormatEditor } from '@kuraa/editor-kit';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import type { EditorContext, EditorUi, FormatEditor } from '@kuraa-writer/editor-kit';
 import { Plugin } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';

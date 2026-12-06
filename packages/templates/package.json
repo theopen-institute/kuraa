@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/templates",
+  "name": "@kuraa-writer/templates",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -33,14 +33,14 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/files": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/files": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "vue": "^3.5.45",
     "yaml": "^2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@kuraa/format-pandoc": "workspace:*"
+    "@kuraa-writer/format-pandoc": "workspace:*"
   }
 }

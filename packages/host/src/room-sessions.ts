@@ -3,7 +3,7 @@
 // where it is led; and a room moved to another device's session of its file.
 import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
-import { vectorOf, type PresenceUser, type Relay } from '@kuraa/session/server';
+import { vectorOf, type PresenceUser, type Relay } from '@kuraa-writer/session/server';
 import { readNoFollow } from './files.js';
 import { pausedBecause } from './git-state.js';
 import type { Host, RoomView } from './host.js';

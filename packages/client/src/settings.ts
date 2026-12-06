@@ -1,5 +1,5 @@
 // Per-user settings, kept in this browser (for whoever is signed in here: 0173).
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 //
 // Access codes are kept by the host they were given for (its origin), and a
 // code is only ever sent to that host: a link naming another host, or the

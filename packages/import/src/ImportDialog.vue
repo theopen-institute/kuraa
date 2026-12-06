@@ -3,15 +3,15 @@
 // document, where to split it; then sent, a part at a time, and made into a
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
-import type { RouteReply } from '@kuraa/feature-kit';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { RouteReply } from '@kuraa-writer/feature-kit';
 import { fromDrop, fromPickedFile, fromPickedFolder, type Choice, type Chosen, type Sources } from './choose.js';
 import { SOURCES } from './contract.js';
 import { CANCEL, RUN, UPLOAD } from './routes.js';
 import { into } from './store.js';
 import { S } from './strings.js';
-import type { CaptureView } from '@kuraa/devices/contract';
-import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
+import type { CaptureView } from '@kuraa-writer/devices/contract';
+import { DEVICE_SERVICE, type DeviceService } from '@kuraa-writer/devices/contract';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;

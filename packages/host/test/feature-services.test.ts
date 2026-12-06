@@ -9,8 +9,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { BYTES, defineRoute, ASKED_BY } from '@kuraa/feature-kit';
-import { defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
+import { BYTES, defineRoute, ASKED_BY } from '@kuraa-writer/feature-kit';
+import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 

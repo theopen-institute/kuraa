@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { libgit } from '@kuraa/git-native';
+import { libgit } from '@kuraa-writer/git-native';
 import { unzipSync } from 'fflate';
 import type { Change, Entry, LogOptions, Repository, Signature } from '../src/repository.js';
 import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';

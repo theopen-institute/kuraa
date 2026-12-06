@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { onlineCopy, TOKEN_USER } from '@kuraa/sync-git';
+import { onlineCopy, TOKEN_USER } from '@kuraa-writer/sync-git';
 import { plainKeeper } from '../src/credentials.js';
 import { shownSite, siteOf } from '../src/credentialed.js';
 

@@ -1,4 +1,4 @@
-// @kuraa/component-test built to be published (0196, step 11): its API and its command in dist/, with Kuraa's own host
+// @kuraa-writer/component-test built to be published (0196, step 11): its API and its command in dist/, with Kuraa's own host
 // built into them (as the server's release bundles it: scripts/build-server.mjs), so that a component's author tests
 // against a real host without Kuraa's repository. Left out of it, and named in its package.json:
 //
@@ -33,8 +33,8 @@ await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist',
 // The command, using that module beside it.
 await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
 // The fakes (0417 §12), for an author's tests in Node or a page-like environment: no host in them and nothing of Node's,
-// @kuraa/component-fakes built in, every package it imports the author's own (the kits, ProseMirror: peers).
-await build({ absWorkingDir: HERE, bundle: true, platform: 'neutral', target: 'es2023', format: 'esm', logLevel: 'warning', entryPoints: { fakes: 'src/fakes.ts' }, outdir: 'dist', external: ['@kuraa/feature-kit', '@kuraa/feature-kit/*', 'prosemirror-*'] });
+// @kuraa-writer/component-fakes built in, every package it imports the author's own (the kits, ProseMirror: peers).
+await build({ absWorkingDir: HERE, bundle: true, platform: 'neutral', target: 'es2023', format: 'esm', logLevel: 'warning', entryPoints: { fakes: 'src/fakes.ts' }, outdir: 'dist', external: ['@kuraa-writer/feature-kit', '@kuraa-writer/feature-kit/*', 'prosemirror-*'] });
 cpSync(join(ROOT, 'packages/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));
 // libgit2: this computer's, as the host finds it in the checkout (packages/git-native/src/index.ts, libgitPath).
 const platformArch = `${platform}-${arch}`;

@@ -18,7 +18,7 @@
 // - Pages: one after another, a rule between.
 import { strokesOf, svgOf, type Stroke } from './ink.js';
 import { END, LISTED, typedText } from './pages.js';
-import type { NotebookBlock } from '@kuraa/run-kit';
+import type { NotebookBlock } from '@kuraa-writer/run-kit';
 import { key, type Scene } from './scene.js';
 
 /** A paragraph as Markdown, by its style. */

@@ -3,7 +3,7 @@
 // ⇧⌘P, its command, which opens it with `{ commands: true }`), the commands there are, by name (0192). On a phone's
 // width, the whole window.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import QuickOpen from './QuickOpen.vue';
 import { KEYS, S } from './strings.js';
 

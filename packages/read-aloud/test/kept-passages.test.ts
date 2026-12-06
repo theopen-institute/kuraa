@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { SaidPassage, VoicesService } from '@kuraa/run-kit';
+import type { SaidPassage, VoicesService } from '@kuraa-writer/run-kit';
 import { KeptPassages, sayKept } from '../src/kept-passages.js';
 
 function fakeVoices() {

@@ -1,12 +1,12 @@
 // Searching by a document's properties (0203): conditions typed in the search field beside its words, such as
 // `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `-label:red`. Each is on what Search keeps of a file as
 // it indexes it (its facts: its header's fields, its words, its title and type), and, for a document in a set, on what
-// the set takes its fields to be (a property's type, its default where the document has none: @kuraa/sets' contract).
+// the set takes its fields to be (a property's type, its default where the document has none: @kuraa-writer/sets' contract).
 //
 // Pure functions: what a query's conditions are, and whether a file's facts hold to them. Nothing here reads files.
-import { coerce, valueOf, type FileHistory, type Property, type Value } from '@kuraa/sets/contract';
-import type { Json } from '@kuraa/feature-kit/host';
-import { KURAA_FIELD_PREFIX } from '@kuraa/kernel';
+import { coerce, valueOf, type FileHistory, type Property, type Value } from '@kuraa-writer/sets/contract';
+import type { Json } from '@kuraa-writer/feature-kit/host';
+import { KURAA_FIELD_PREFIX } from '@kuraa-writer/kernel';
 import { fold } from './analyze.js';
 import { builtIn, HEADER_PREFIX, HISTORY, type Comparison, type Condition, type PropertyKind } from './keys.js';
 

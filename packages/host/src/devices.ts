@@ -25,9 +25,9 @@
 // libraries, notebooks brought in and linked) is the Devices feature's (0196, step
 // 10), given them as the core's `devices` service (devices-service.ts).
 import { join } from 'node:path';
-import { shownTypeFor, type ShownType } from '@kuraa/kernel';
-import { type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
-import { readWorkspaceFile } from '@kuraa/run-kit/node';
+import { shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
+import { type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa-writer/run-kit';
+import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { PersonCredentials, type CredentialKeeper } from './credentials.js';
 import { bookName } from './renders.js';
 import type { Host } from './host.js';

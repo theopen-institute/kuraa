@@ -6,8 +6,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { DEFAULT_POLICY, type EngineContext, type Environment, type PackageContext, type SandboxProcess } from '@kuraa/run-kit';
-import { mappedView } from '@kuraa/run-kit/node';
+import { DEFAULT_POLICY, type EngineContext, type Environment, type PackageContext, type SandboxProcess } from '@kuraa-writer/run-kit';
+import { mappedView } from '@kuraa-writer/run-kit/node';
 import { rEngine, readManifest } from '../src/index.js';
 import { splitLines } from '../src/lines.js';
 

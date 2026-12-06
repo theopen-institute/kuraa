@@ -4,7 +4,7 @@
 // system that touches the working tree.
 import { readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa/run-kit/node';
+import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { repositoryAt } from './repositoryAt.js';
 import { CORE_FORMAT, FORMAT_FILE, formatText } from './workspaceFormat.js';
 

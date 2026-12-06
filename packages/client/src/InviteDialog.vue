@@ -6,7 +6,7 @@
 // (0066). Making one turns syncing on, if it was not. The links made here are
 // listed, to revoke.
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import type { ShareService } from '@kuraa/feature-kit/platform';
+import type { ShareService } from '@kuraa-writer/feature-kit/platform';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';

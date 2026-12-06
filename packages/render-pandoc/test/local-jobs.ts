@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa/run-kit';
+import type { ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { pandocJob, typstJob, type TypstGlue } from '../src/jobs.js';
 import { pandocWasm, typstParts } from '../src/where.js';
 

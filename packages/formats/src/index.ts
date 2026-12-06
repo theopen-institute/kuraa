@@ -3,12 +3,12 @@
 // LibreOffice, 0219). Host and client must load the same implementations (a type's
 // version is part of the room key), so both take this list; a shell or host may pass
 // its own instead.
-import type { FormatType } from '@kuraa/kernel';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { rmarkdown } from '@kuraa/format-rmarkdown';
-import { textTypes } from '@kuraa/format-text';
-import { pdfFile } from '@kuraa/format-pdf';
-import { imageFile } from '@kuraa/format-image';
-import { officeFile } from '@kuraa/office';
+import type { FormatType } from '@kuraa-writer/kernel';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
+import { textTypes } from '@kuraa-writer/format-text';
+import { pdfFile } from '@kuraa-writer/format-pdf';
+import { imageFile } from '@kuraa-writer/format-image';
+import { officeFile } from '@kuraa-writer/office';
 
 export const standardTypes: FormatType[] = [pandocMarkdown, rmarkdown, ...textTypes, pdfFile, imageFile, officeFile];

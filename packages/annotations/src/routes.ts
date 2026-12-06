@@ -1,6 +1,6 @@
 // The annotations base's routes (0417 §8), defined once: its host part serves them (./index.ts), and the types' pages
 // ask them through the base's context (comments' highlights and comments on a PDF, through its /contract).
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** An annotation as JSON-LD (format.ts's Item): its own shape is the W3C model's, checked where it is taken. */

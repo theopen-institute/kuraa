@@ -18,9 +18,13 @@
 //   fakePlatform          the device's services, each recorded, each removable
 //   fakeRooms             documents' rooms (`kuraa.rooms`): ready at once, their standing, states and files as the
 //                         test says, replaced or gone when it says, ProseMirror's adapter a plain one
+//   fakeFormats           what a document's format does in an editor (`kuraa.formats`): its editor modules as given
+//   fakeBlocks            the blocks drawn by renderers (`kuraa.blocks`): what was drawn and kept recorded
+//   fakeCode              code chunks' runners and drawers (`kuraa.code` 1.1): a runner for each room, runs recorded
 export { EVERY_MAY, FAKE_ME, FAKE_PERSON } from './base.js';
 export { fakeHostContext, fakePersonContext, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions } from './host.js';
 export { contributionsOf, fakePageContext, fakeSyncState, type FakePageContext, type FakePageOptions, type FakeTransient } from './page.js';
 export { fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';
 export { fakePlatform, type FakePlatform } from './platform.js';
 export { FAKE_REMOTE, fakeRooms, type FakeRoom, type FakeRooms, type FakeRoomsOptions } from './rooms.js';
+export { fakeBlocks, fakeCode, fakeFormats, type FakeBlocks, type FakeBlocksOptions, type FakeCode, type FakeCodeOptions, type FakeFormats, type FakeFormatsOptions, type FakeRunner } from './services.js';

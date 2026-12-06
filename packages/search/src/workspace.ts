@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import type { WorkspaceContext, FileChange, HistoryCommit, Json } from '@kuraa-writer/feature-kit/host';
 import type { AsPlainObject } from 'minisearch';
-import { proseWords } from '@kuraa-writer/kernel';
+import { proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa-writer/sets/contract';
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
 import { parseQuery } from './query.js';

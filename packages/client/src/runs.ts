@@ -1,65 +1,25 @@
-// Runnable chunks on the client: which chunks a document has, the runs the host
-// reports for it, and which run belongs to which chunk (how they are drawn is a
-// component's: 0322).
+// A document's runner, the core's (0423 §4: `kuraa.code` 1.1, made with its room in rooms.ts): the runs the host
+// reports for a document, and which run belongs to which of the chunks its editor finds (chunks.ts, the editor's half;
+// how they are drawn is a component's: 0322).
 //
 // Chunks have no ids in the file, so runs are matched to chunks in passes: by
 // label, then by code, then by position among unlabelled chunks. A run claimed
 // in an earlier pass is not offered to later ones, so a chunk inserted above
 // another does not take over its output.
-import { hashText, type NodeViewHint } from '@kuraa-writer/kernel';
+import { hashText } from '@kuraa-writer/kernel';
 import type { ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/model';
-import type { Node as PMNode } from 'prosemirror-model';
 import type { HostApi, RunInfo } from './api.js';
-import type { CodeChunkState } from '@kuraa-writer/feature-kit/client';
+import type { CodeChunkFound, CodeChunkState, DocumentRunner } from '@kuraa-writer/feature-kit/client';
+import { chunkDrawer, onChunkDrawers } from './code.js';
 import { S } from './strings.js';
 
-export interface Chunk {
-  pos: number;
-  index: number;
-  engine: string;
-  label: string | null;
-  header: string;
-  code: string;
+/** A chunk as the editor found it, with its code's hash, which runs name it by. */
+export interface Chunk extends CodeChunkFound {
   codeHash: string;
 }
 
-type RunHint = Extract<NodeViewHint, { kind: 'code' }>;
-
-/**
- * A runnable block's header read as its format reads it (`run.parseHeader`: knitr's, R Markdown's); a format that
- * says nothing: its first word the engine, no label.
- */
-function parseHeader(header: string, hint: RunHint): { engine: string; label: string | null } {
-  if (hint.run?.parseHeader) return hint.run.parseHeader(header);
-  return { engine: (/^[A-Za-z][\w-]*/.exec(header.trim())?.[0] ?? '').toLowerCase(), label: null };
-}
-
-/** A runnable block's header, engine and label, without reading (or hashing) its code. */
-function headerOf(node: PMNode, hint: RunHint): { header: string; engine: string; label: string | null } {
-  const header = hint.header ? String(node.attrs[hint.header.attr] ?? '') : '';
-  const parsed = parseHeader(header, hint);
-  const engine = parsed.engine || String(node.attrs[hint.run!.engineAttr] ?? '').toLowerCase();
-  return { header: header || engine, engine, label: parsed.label };
-}
-
-/** The engine a runnable block names (`r`), cheaply: for deciding whether it can run. */
-export const engineOf = (node: PMNode, hint: RunHint): string => headerOf(node, hint).engine;
-
-export function chunkOf(node: PMNode, hint: RunHint, pos: number, index: number): Chunk {
-  const code = node.textContent;
-  return { pos, index, ...headerOf(node, hint), code, codeHash: hashText(code) };
-}
-
-/** Every runnable block in a document, in order. */
-export function collectChunks(doc: PMNode, hints: Record<string, NodeViewHint>): Chunk[] {
-  const out: Chunk[] = [];
-  doc.descendants((node, pos) => {
-    const hint = hints[node.type.name];
-    if (hint?.kind === 'code' && hint.run) out.push(chunkOf(node, hint, pos, out.length));
-    return !node.isTextblock;
-  });
-  return out;
-}
+/** A chunk found, its hash made (one that has one already kept as it is). */
+const hashed = (c: CodeChunkFound): Chunk => ('codeHash' in c && typeof c.codeHash === 'string' ? (c as Chunk) : { ...c, codeHash: hashText(c.code) });
 
 const FINISHED = new Set(['done', 'failed', 'interrupted']);
 const PENDING = new Set(['queued', 'running']);
@@ -234,7 +194,8 @@ export class ChunkRunner {
     }
   }
 
-  setChunks(chunks: Chunk[]): void {
+  setChunks(found: readonly CodeChunkFound[]): void {
+    const chunks = found.map(hashed);
     this.chunks = chunks;
     this.byPos = new Map(chunks.map((c) => [c.pos, c]));
     this.emit();
@@ -282,7 +243,8 @@ export class ChunkRunner {
   }
 
   /** Run a chunk, or part of it (a line or a selection). */
-  async run(c: Chunk, part?: string): Promise<void> {
+  async run(found: CodeChunkFound, part?: string): Promise<void> {
+    const c = hashed(found);
     const code = part ?? c.code;
     const run = await this.api.run({ path: this.path, engine: c.engine, code, header: c.header, chunk: this.ref(c, code, part !== undefined), by: this.user() });
     if (run.device) this.askedElsewhere.add(run.id);
@@ -297,7 +259,8 @@ export class ChunkRunner {
    * The chunk at `pos` as the component drawing it is told (0320, 0322): the chunks above it its engine runs, what its
    * output's session had run before it, and what the session will have run (counting runs already queued), where known here.
    */
-  chunkState(pos: number, c: Chunk | undefined = this.chunkAt(pos)): CodeChunkState | null {
+  chunkState(pos: number, found: CodeChunkFound | undefined = this.chunkAt(pos)): CodeChunkState | null {
+    const c = found && hashed(found);
     const engine = c && this.engineId(c.engine);
     if (!c || !engine) return null;
     const last = this.state(pos).last;
@@ -376,4 +339,42 @@ export class ChunkRunner {
     this.emit();
     await this.api.clearRuns(this.path, s.last.chunk);
   }
+}
+
+const runners = new WeakMap<ChunkRunner, DocumentRunner>();
+
+/** A runner as an editor is given it (`kuraa.code` 1.1's `runner`): the same object for the same runner. */
+export function documentRunner(r: ChunkRunner): DocumentRunner {
+  let d = runners.get(r);
+  if (!d) {
+    d = {
+      setChunks: (chunks) => r.setChunks(chunks),
+      indexAt: (pos) => r.chunkAt(pos)?.index,
+      canRun: (engine) => r.canRun(engine),
+      unavailable: () => r.unavailable,
+      stands: (pos, found) => {
+        // A chunk just made is not among the runner's until its chunks are next set: its place guessed till then.
+        const at = r.chunkAt(pos);
+        let c: CodeChunkFound | undefined = at;
+        let chunk = at ? r.chunkState(pos, at) : null;
+        if (!chunk) {
+          c = found?.() ?? undefined;
+          chunk = c ? r.chunkState(pos, c) : null;
+        }
+        if (!chunk) return null;
+        const st = r.state(pos);
+        const engine = (at ?? c)?.engine;
+        return { chunk, last: st.last, pending: st.pending, stale: st.stale, unavailable: r.unavailable, runsOn: engine ? r.runsOn(engine) : null, askedHere: !!st.pending && r.askedHere(st.pending.id) };
+      },
+      run: (chunk, part) => r.run(chunk, part),
+      runFirst: (pos, chunks) => r.runFirst(pos, chunks),
+      interrupt: () => r.interrupt(),
+      clear: (pos) => r.clear(pos),
+      onChange: (fn) => r.subscribe(fn),
+      drawer: () => chunkDrawer(),
+      onDrawer: (fn) => onChunkDrawers(fn),
+    };
+    runners.set(r, d);
+  }
+  return d;
 }

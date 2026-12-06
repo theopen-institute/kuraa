@@ -1,0 +1,186 @@
+// The workspace's order (0093, 0270, 0273, 0306): the folders and files in the order people read them, as the file
+// tree, a corkboard, a set's list, a book and one text all show them. A fundamental (0418 §1): two components that
+// ordered a folder otherwise would show one workspace two ways. So it is the core's, given to components through
+// feature-kit's /workspace (0426, H2); until then it was the file tree's contract's.
+//
+// Pure functions over data: what a folder's `.kuraa-order` says is read by whoever calls them (feature-kit's
+// `parseOrder`), and passed in as `orders`.
+import { createdAt, untitledName } from './filenames.js';
+
+/**
+ * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files).
+ * @since feature-kit 5.0
+ */
+export interface OrderedFile {
+  path: string;
+  title?: string | null;
+}
+
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+/** A document with no title yet (not a file that is not a document, which has none to give). */
+const untitled = (f: { title?: string | null }) => f.title === null || f.title === '';
+
+/**
+ * What the sidebar shows for a file: a document's title; for one without a title yet, when it was made, where its
+ * name says so (0270: one New file made), else its filename; and a file that is not a document, its filename.
+ * @since feature-kit 5.0
+ */
+export const shownName = (f: OrderedFile): string => f.title || (untitled(f) && untitledName(f.path)) || nameOf(f.path);
+
+/**
+ * Files in the order people read them: documents without a title first (0270), the newest made first; then by title
+ * (or filename), numbers in order, ignoring case; then by path.
+ * @since feature-kit 5.0
+ */
+export const byShownName = (a: OrderedFile, b: OrderedFile): number => {
+  const ua = untitled(a);
+  if (ua !== untitled(b)) return ua ? -1 : 1;
+  if (ua) {
+    const ta = createdAt(a.path)?.getTime() ?? -Infinity;
+    const tb = createdAt(b.path)?.getTime() ?? -Infinity;
+    if (ta !== tb) return tb > ta ? 1 : -1;
+  }
+  return shownName(a).localeCompare(shownName(b), undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path);
+};
+
+/**
+ * What is in a folder in the order shown (0093, 0306): where it has an order
+ * (the names its `.kuraa-order` lists), what that does not name first, as it
+ * comes (by name: folders first, then files by title): new there, made
+ * elsewhere or not yet named; then what it names, as it names it.
+ * @since feature-kit 5.0
+ */
+export function inOrder<T extends { name: string }>(byName: readonly T[], order: readonly string[] | null | undefined): T[] {
+  if (!order) return [...byName];
+  const named = new Map(byName.map((c) => [c.name, c]));
+  const placed = order.flatMap((n) => named.get(n) ?? []);
+  const set = new Set(placed);
+  return [...byName.filter((c) => !set.has(c)), ...placed];
+}
+
+/**
+ * A folder's children in the order shown (0093, 0270, 0273, 0306): drafts first (`drafts`: New file's, not yet
+ * titled), the newest made first, above the folders too, so a new draft is at the top; then folders by name and the
+ * other files (`files` sorted by `byShownName`). In an arranged folder, what its order does not name comes first so,
+ * then what it names, as it names it; a draft its order names stays put.
+ * @since feature-kit 5.0
+ */
+export function arranged<T extends { name: string }>(folders: readonly T[], files: readonly T[], drafts: ReadonlySet<string>, order: readonly string[] | null | undefined): T[] {
+  const named = new Set(order ?? []);
+  const first = files.filter((f) => drafts.has(f.name) && !named.has(f.name));
+  return [...first, ...inOrder([...folders, ...files.filter((f) => !first.includes(f))], order)];
+}
+
+/**
+ * The names of drafts among `files` (0273): documents without a title whose name says when New file made them. Not
+ * any untitled document: one a book runs on, untitled, between its chapters keeps its place.
+ * @since feature-kit 5.0
+ */
+export const draftNames = (files: readonly OrderedFile[]): Set<string> =>
+  new Set(files.filter((f) => untitled(f) && createdAt(f.path) !== null).map((f) => nameOf(f.path)));
+
+/** A row's content: a folder, or a file. @since feature-kit 5.0 */
+export type Child<F extends OrderedFile = OrderedFile> = { name: string; folder: Folder<F>; file?: undefined } | { name: string; file: F; folder?: undefined };
+
+/**
+ * A folder of the workspace, with what is in it, of the files given to `buildTree` (theirs, as they were given).
+ * @since feature-kit 5.0
+ */
+export interface Folder<F extends OrderedFile = OrderedFile> {
+  name: string;
+  path: string;
+  folders: Map<string, Folder<F>>;
+  files: F[];
+  /** Its own text (0147: a document with documents in it), kept apart from what is in it; absent for none. */
+  text?: F;
+  /** What is in it, in the order shown (0093): as arranged, where it has an order; then by name, folders first. */
+  children: Child<F>[];
+}
+
+/**
+ * A folder's order, as people arranged it: the names of what is in it ('' the top level); null where it has none.
+ * @since feature-kit 5.0
+ */
+export type Orders = (folder: string) => readonly string[] | null;
+
+/**
+ * The name of a folder's own text among the names in it (0147), as the core says (`folderText`); null for none.
+ * @since feature-kit 5.0
+ */
+export type FolderTexts = (folder: string, names: readonly string[]) => string | null;
+
+/**
+ * Folders the app keeps for itself, not shown in the sidebar: .kuraa holds the
+ * workspace's run settings and package manifest, which the app manages (the
+ * Packages panel) and commits. They stay ordinary files, for git and other tools.
+ */
+const APP_FOLDERS = ['.kuraa'];
+const shown = (path: string) => !APP_FOLDERS.some((d) => path === d || path.startsWith(`${d}/`));
+
+/** git keeps no empty folders: a new folder holds this, which the sidebar does not show. */
+const PLACEHOLDER = '.gitkeep';
+
+/**
+ * The workspace's files as folders, each one's children in the order shown; a
+ * folder's own text (0147), where `texts` names one, kept as its `text`, not
+ * among its children. The top level has none.
+ * @since feature-kit 5.0
+ */
+export function buildTree<F extends OrderedFile>(files: readonly F[], orders: Orders = () => null, texts: FolderTexts = () => null): Folder<F> {
+  const root: Folder<F> = { name: '', path: '', folders: new Map(), files: [], children: [] };
+  for (const f of files.filter((x) => shown(x.path))) {
+    const parts = f.path.split('/');
+    let dir = root;
+    for (const part of parts.slice(0, -1)) {
+      let next = dir.folders.get(part);
+      if (!next) {
+        next = { name: part, path: dir.path ? `${dir.path}/${part}` : part, folders: new Map(), files: [], children: [] };
+        dir.folders.set(part, next);
+      }
+      dir = next;
+    }
+    if (parts[parts.length - 1] !== PLACEHOLDER) dir.files.push(f);
+  }
+  const sort = (dir: Folder<F>) => {
+    if (dir.path) {
+      const name = texts(dir.path, [...dir.folders.keys(), ...dir.files.map((f) => nameOf(f.path))]);
+      const text = name === null ? undefined : dir.files.find((f) => nameOf(f.path) === name);
+      if (text) {
+        dir.text = text;
+        dir.files = dir.files.filter((f) => f !== text);
+      }
+    }
+    dir.files.sort(byShownName);
+    dir.children = arranged<Child<F>>(
+      [...dir.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).map((folder) => ({ name: folder.name, folder })),
+      dir.files.map((file) => ({ name: nameOf(file.path), file })),
+      draftNames(dir.files),
+      orders(dir.path),
+    );
+    for (const d of dir.folders.values()) sort(d);
+  };
+  sort(root);
+  return root;
+}
+
+/**
+ * A folder's names after one of them is put before another (`before`; null:
+ * at the end), taken from where it was, if it was there.
+ * @since feature-kit 5.0
+ */
+export function placeName(names: readonly string[], name: string, before: string | null): string[] {
+  const rest = names.filter((n) => n !== name);
+  const at = before === null ? -1 : rest.indexOf(before);
+  return at < 0 ? [...rest, name] : [...rest.slice(0, at), name, ...rest.slice(at)];
+}
+
+/** A folder's names with one moved up (-1) or down (1) a place; null where it cannot go further. @since feature-kit 5.0 */
+export function nudgeName(names: readonly string[], name: string, by: -1 | 1): string[] | null {
+  const i = names.indexOf(name);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= names.length) return null;
+  const out = [...names];
+  [out[i], out[j]] = [out[j]!, out[i]!];
+  return out;
+}

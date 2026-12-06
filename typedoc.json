@@ -9,6 +9,7 @@
     "packages/feature-kit/src/theme.ts",
     "packages/feature-kit/src/language.ts",
     "packages/feature-kit/src/platform.ts",
+    "packages/feature-kit/src/workspace.ts",
     "packages/run-kit/src/index.ts",
     "packages/run-kit/src/node.ts",
     "packages/editor-kit/src/index.ts",

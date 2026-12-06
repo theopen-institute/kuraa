@@ -14,7 +14,7 @@
 // step and the notebook's text then, each character with its id) is beside the person's pairings (`devices/links/`:
 // the `devices` service's `kept`), never in the workspace.
 import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
-import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/kernel';
+import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa-writer/run-kit';
 import { readBody, textEdit, type Base, type Style } from './notebookText.js';
 

@@ -39,7 +39,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   // A command done in the document, by its keys (the core binds them in the editor).
   await page.getByTestId('editor').locator('p', { hasText: 'tide' }).selectText();
   await page.keyboard.press(`${MOD}+Alt+KeyY`);
-  await expect(page.getByTestId('editor').locator('.example-mark')).toHaveText('The tide came in.');
+  await expect(page.getByTestId('editor').locator('.marks-mark')).toHaveText('The tide came in.');
 
   // On the sheet, under the feature's heading: the command's keys and the panel's.
   await page.keyboard.press(`${MOD}+Slash`);

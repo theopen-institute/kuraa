@@ -54,7 +54,7 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await expect(page.getByTestId('status')).toContainText('Connected');
   await para.selectText();
   await page.getByTestId('example-mark-selection').click();
-  await expect(page.getByTestId('editor').locator('.example-mark')).toHaveText('The tide came in before dawn.');
+  await expect(page.getByTestId('editor').locator('.marks-mark')).toHaveText('The tide came in before dawn.');
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);
   // Kept beside the document, never in it; the file list shows it with its document, not apart.
   await expect.poll(() => marksIn(path).map((m) => m.quote)).toEqual(['The tide came in before dawn.']);
@@ -90,7 +90,7 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await page.getByTestId('feature-shown-marks').uncheck();
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
-  await expect(page.getByTestId('editor').locator('.example-mark')).toHaveCount(0);
+  await expect(page.getByTestId('editor').locator('.marks-mark')).toHaveCount(0);
   expect(marksIn(path)).toHaveLength(1);
   await openComponents(page, 'features', 'you');
   await page.getByTestId('feature-shown-marks').check();

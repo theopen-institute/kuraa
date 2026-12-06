@@ -6,14 +6,20 @@
 // (0206), sealed; and shows one row for it in Settings, the same for every kind. The component checks what was
 // entered, and is given what was kept wherever it reaches the person's things.
 
-/** Whose account a credential reaches, as people know it; and whatever more the component keeps with it. */
+/**
+ * Whose account a credential reaches, as people know it; and whatever more the component keeps with it.
+ * @since kuraa.host.credentials 1.0
+ */
 export interface CredentialAccount {
   name: string;
   /** What the account's plan keeps from what Kuraa does there, in words, where that matters (a tablet's: 0181), kept with it and shown in its row. */
   limits?: string;
 }
 
-/** What the host gives a component checking a credential. */
+/**
+ * What the host gives a component checking a credential.
+ * @since kuraa.host.credentials 1.0
+ */
 export interface CredentialContext {
   /** A folder of its own on this computer for what it keeps with the credential (made before it is given), removed with it. */
   cacheDir: string;
@@ -27,7 +33,10 @@ export interface CredentialContext {
   fetch?(input: string | URL, init?: RequestInit): Promise<Response>;
 }
 
-/** What a component asks the person for (0298). */
+/**
+ * What a component asks the person for (0298).
+ * @since kuraa.host.credentials 1.0
+ */
 export interface CredentialDeclaration<A extends CredentialAccount = CredentialAccount> {
   /** What is entered ('API key', 'One-time code', 'Token'), an example of one, and how to get one (with which permissions). */
   label: string;
@@ -60,7 +69,10 @@ export interface CredentialDeclaration<A extends CredentialAccount = CredentialA
   check(entered: { secret: string; user?: string; site?: string }, ctx: CredentialContext): Promise<{ credential: string; account: A }>;
 }
 
-/** A credential's name among a feature's (`credential(name)`): lowercase letters, digits and dashes. */
+/**
+ * A credential's name among a feature's (`credential(name)`): lowercase letters, digits and dashes.
+ * @since kuraa.host.credentials 1.0
+ */
 export const CREDENTIAL_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 
 /**

@@ -10,7 +10,7 @@ export function manifestOf(features: string | string[], points: { requires?: Poi
     id: ids[0]!,
     host: './host.js',
     brings: { features: ids },
-    requires: { 'kuraa.host': '5.0', ...points.requires },
+    requires: { 'kuraa.host': '6.0', ...points.requires },
     ...(points.uses ? { uses: points.uses } : {}),
     ...(points.provides ? { provides: points.provides } : {}),
     ...(points.may ? { may: points.may } : {}),

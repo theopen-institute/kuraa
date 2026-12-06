@@ -5,7 +5,7 @@
 // A feature has two parts (0417), as a format has a core and an editor module, each with a kit of its own (0434):
 //
 //   @kuraa-writer/host-kit     its host part: its data and its parts, for a workspace and for its person
-//                              (defineHost, `kuraa.host` 5.0)
+//                              (defineHost, `kuraa.host` 6.0)
 //   @kuraa-writer/page-kit     its page part: a function of the page's context that contributes to the shell's points,
 //                              the editor's and others' (definePage, `kuraa.page` 5.0)
 //

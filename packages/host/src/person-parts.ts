@@ -20,7 +20,7 @@ import { DOCUMENT_TYPES_SERVICE } from '@kuraa-writer/host-kit';
 import type { Host } from './host.js';
 import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import { keptAs, strayServices } from './features.js';
+import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, keptAs, strayServices } from './features.js';
 import { givenDownload } from './render-downloads.js';
 import { featureCacheDir } from './computer-cache.js';
 import { moveDevicesOnce } from './devices-moved.js';
@@ -96,7 +96,11 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       stops.push(stop);
       return stop;
     },
-    download: (id) => givenDownload(f, id, (m) => host.log(m)),
+    // Its downloads and credentials, where its manifest names their points (0434 §5), as a workspace part's.
+    download: (id) => {
+      host.features.refuseUnnamed(f.id, KURAA_HOST_DOWNLOADS, `asks for its download "${id}"`);
+      return givenDownload(f, id, (m) => host.log(m));
+    },
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
@@ -113,8 +117,12 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
     every: (o) => sched.every(o),
     serial: () => sched.serial(),
     // Its credentials (0417's credentials step), as the person entered them, where the host keeps them; told as they change.
-    credential: (name) => featureCredential(host, f.id, name),
+    credential: async (name) => {
+      host.features.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, `asks for its credential "${name}"`);
+      return featureCredential(host, f.id, name);
+    },
     onCredentialsChange: (fn) => {
+      host.features.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, 'listens for its credentials');
       const stop = onCredentialChanged((name) => {
         if (name.startsWith(`${featureFolder(f.id)}/`)) fn();
       });
@@ -250,7 +258,8 @@ class PersonParts {
     // The person's settings, where the hub keeps them (0205), for each part's own (`settings`).
     const yours = await host.options.yourSettings?.().catch(() => null) ?? null;
     for (const f of host.features.loaded.values()) {
-      // In use for the person: loaded, and the features it requires too (0427 §2: a provider off while its broker is).
+      // In use for the person: loaded, and the features it requires too (0427 §2: a provider off while its broker is). A
+      // feature whose manifest does not name kuraa.host.person (0434 §5) has none: the host left it out as it loaded it.
       if (!f.person || !host.features.onForPerson(f.id)) continue;
       const sched = partScheduler(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
       const stops: (() => void)[] = [];

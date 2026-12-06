@@ -192,9 +192,9 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     try {
       for (const d of dirs) execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: d });
       // Two of the person's own, and one that is not theirs (a host open to others: no part, no route).
-      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
-      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], manifests: [manifestOf('theirs', { uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { requires: { 'kuraa.host.person': '1.0' }, uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], manifests: [manifestOf('theirs', { requires: { 'kuraa.host.person': '1.0' }, uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], manifests: [manifestOf('theirs', { requires: { 'kuraa.host.person': '1.0' }, uses: { 'kuraa.document-types': '1.0' } })], run: { engines: [], components: [] } }));
       const which = async (h: RunningHost) => {
         const r = await fetch(`${h.url}/api/features/theirs/which`, { headers: { authorization: `Bearer ${h.token}` } });
         return r.ok ? ((await r.json()) as { part: string }).part : r.status;
@@ -234,7 +234,7 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const running = await startHost({ dir, managePerson: true, features: [mine], manifests: [manifestOf('mine')], run: { engines: [], components: [] }, yourSettings: async () => yours });
+      const running = await startHost({ dir, managePerson: true, features: [mine], manifests: [manifestOf('mine', { requires: { 'kuraa.host.person': '1.0' } })], run: { engines: [], components: [] }, yourSettings: async () => yours });
       try {
         expect(heard).toEqual([{ colour: 'red' }]);
         yours = { features: { mine: { colour: 'blue' }, other: { x: 1 } } };
@@ -273,7 +273,7 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const host = await startHost({ dir, managePerson: true, features: [sly], manifests: [manifestOf('sly')], run: { engines: [], components: [] } });
+      const host = await startHost({ dir, managePerson: true, features: [sly], manifests: [manifestOf('sly', { requires: { 'kuraa.host.person': '1.0' } })], run: { engines: [], components: [] } });
       await host.close();
       expect(refused).toMatch(/uses the service references without its manifest saying so/);
     } finally {

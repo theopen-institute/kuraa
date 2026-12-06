@@ -5,16 +5,24 @@
 // last seven days, from the workspace's history.
 import { computed, ref, watch } from 'vue';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
-import { targetOf } from './count.js';
+import { targetOf, wordsOf } from './count.js';
 import { useLiveWords } from './live.js';
 import { DAYS, day, days, dayTarget, isYou, load, setDayTarget, yours } from './session.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
-// The open document, beside which it is drawn.
+// The open document, beside which it is drawn, read by its common reads (`OpenDocument`).
 const doc = props.surface.document!;
-const { words, target, hasHeader, recount } = useLiveWords(ctx, { path: doc.path, view: doc.view, header: doc.header, onDocument: doc.onChange });
+const { words, target, hasHeader, recount } = useLiveWords(ctx, {
+  path: () => doc.opened()?.path ?? null,
+  header: () => doc.opened()?.header() ?? null,
+  words: () => {
+    const open = doc.opened();
+    return open ? wordsOf(open) : null;
+  },
+  onDocument: doc.onChange,
+});
 void load(ctx);
 
 const todayIs = computed(() => {
@@ -47,7 +55,7 @@ watch(dayTarget, (t) => (dayField.value = t ? String(t) : ''), { immediate: true
 function saveDocTarget() {
   const t = targetOf(docField.value);
   if (t === target.value) return;
-  doc.header()?.set({ 'target-words': t });
+  doc.opened()?.header()?.set({ 'target-words': t });
   recount();
 }
 function saveDayTarget() {
@@ -96,22 +104,3 @@ function saveDayTarget() {
     <p class="words-about">{{ S.folders }}</p>
   </div>
 </template>
-
-<style>
-.words-panel { display: grid; gap: var(--sp-16); padding: var(--sp-10) var(--sp-12); align-content: start; }
-.words-panel section { display: grid; gap: var(--sp-6); }
-.words-panel h4 { margin: 0; font-size: var(--fs-12); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-.words-panel h5 { margin: 4px 0 0; font-size: var(--fs-12); color: var(--muted); font-weight: 600; }
-.words-big { margin: 0; font-size: var(--fs-22); font-variant-numeric: tabular-nums; }
-.words-big > span { font-size: var(--fs-13); color: var(--muted); }
-.words-today-figures { display: flex; gap: var(--sp-18); flex-wrap: wrap; }
-.words-field { display: grid; gap: var(--sp-3); }
-.words-field > span { color: var(--muted); font-size: var(--fs-12); }
-.words-field > input { max-width: 10em; }
-.words-progress { height: 6px; border-radius: var(--r-3); background: var(--border); overflow: hidden; }
-.words-progress > span { display: block; height: 100%; background: var(--accent); }
-.words-about { margin: 0; color: var(--muted); font-size: var(--fs-12); }
-.words-table { border-collapse: collapse; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
-.words-table td { padding: var(--sp-2) var(--sp-10) var(--sp-2) 0; }
-.words-table td + td { text-align: right; color: var(--muted); }
-</style>

@@ -60,12 +60,12 @@ const mountOf = (p: Placed) => (el: HTMLElement) => p.section.mount(el, here);
 </script>
 
 <template>
-  <div class="inspector" data-testid="inspector">
+  <div class="inspector-column" data-testid="inspector">
     <p v-if="!path" class="inspector-about">{{ S.noDocument }}</p>
     <section
       v-for="p in shown"
       :key="p.key"
-      :class="['inspector-section', { shut: !isOpen(left, p) }]"
+      :class="['inspector-section', { 'inspector-shut': !isOpen(left, p) }]"
       :data-testid="`inspector-section-${p.key}`"
     >
       <button
@@ -88,27 +88,3 @@ const mountOf = (p: Placed) => (el: HTMLElement) => p.section.mount(el, here);
     </section>
   </div>
 </template>
-
-<style>
-.inspector { display: flex; flex-direction: column; padding: 0 0 var(--sp-16); font-size: var(--fs-13); }
-.inspector-about { margin: 4px 12px 8px; color: var(--muted); font-size: var(--fs-12); }
-.inspector-section { border-top: 1px solid var(--border); }
-.inspector-section:first-of-type { border-top: 0; }
-.inspector-heading {
-  display: flex; align-items: center; gap: var(--sp-6); width: 100%; padding: var(--sp-7) var(--sp-12); border: 0; border-radius: 0;
-  background: none; color: var(--muted); font-size: var(--fs-11); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; text-align: left;
-}
-.inspector-heading:hover { color: var(--text); }
-.inspector-chevron { width: 10px; height: 10px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; transform: rotate(90deg); transition: transform 120ms ease; }
-.inspector-section.shut .inspector-chevron { transform: none; }
-@media (prefers-reduced-motion: reduce) { .inspector-chevron { transition: none; } }
-.inspector-section-body { padding: 0 var(--sp-12) var(--sp-12); display: grid; gap: var(--sp-10); }
-/* What sections share: a field's name above it, a quiet line about it. */
-.inspector-field { display: grid; gap: var(--sp-3); }
-.inspector-field > span:first-child { color: var(--muted); font-size: var(--fs-12); }
-.inspector-field input, .inspector-field select, .inspector-field textarea { font: inherit; min-width: 0; }
-.inspector-field textarea { resize: vertical; }
-.inspector-quiet { margin: 0; color: var(--muted); font-size: var(--fs-12); }
-.inspector-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer; }
-.inspector-link:hover { text-decoration: underline; }
-</style>

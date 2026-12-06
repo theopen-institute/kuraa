@@ -774,6 +774,48 @@ a seal's renames reach `querySelector`, `closest` and `classList` too. Failing a
 `.editor-mount`s, its preview's and the live one's, as the editor swapped them) and passed alone; sets.spec:41 failed
 once (who last changed a row, the shared host's name for the writer's) and passed alone, as it is known to.
 
+## The kit components (engine-r, render-pandoc) and H7, as built
+
+Of run-kit's code kinds (engines, environments, tools, renderers), env-podman and tool-tinytex were sealed in step 2;
+engine-r and render-pandoc are sealed here, each a branch of its own (`worktree-seal-engine-r`,
+`worktree-seal-render-pandoc`), made from `main` and merged alone, with this note after. Both stay run components:
+they become features contributing to run-kit 5.0's points in 0427's "end of run components" merge, which comes after
+H7 (0427 §7), with env-podman and tool-tinytex. What each needed:
+
+- **engine-r**: the mark, and a `label` (`R`). Its host half imported only run-kit (and `run-kit/node`), feature-kit's
+  `/workspace` (`findQuote`, `readable`, since H2) and Node's own modules already. Its own copy of pandoc's
+  auto_identifiers, which H3 left for this step, went for Links' contract's `pandocIdentifier`, shared on the host;
+  engine-r depends on Links for it. The two were not the same: Links' read by UTF-16 unit (`split('')`), so a letter
+  beyond the Basic Multilingual Plane was dropped from a heading's identifier, where pandoc and engine-r's copy kept
+  it. Links' now reads by code point.
+- **render-pandoc, with H7**: a renderer gives what a host's render page runs for it (0300) as its **`page`**
+  (`kuraa.run.code` 1.1, which no release has carried, so it joins 1.1 with `reads`): `RendererPage`, its
+  `programs()` and `file(name)`, a `RenderPageFile` (a path of this computer's, or the bytes made for it, and its
+  type). The hub keeps the loaded renderers' pages, in the order they were loaded, says their programs to the page
+  (each once), and serves a render tool from the first that gives its name. So the host imports no renderer: hostCore's
+  lint refuses `@kuraa-writer/render-*` as it refuses engines, and the host depends on render-pandoc only for its
+  tests. render-pandoc's mark went, and it has a `label` (`Pandoc`); its host half imports only run-kit, `/workspace`
+  (`findQuote`), its own dependencies (fflate, yaml, the WASI shim, typst.ts) and Node's own modules, and passes
+  sealed.test under Node and Bare.
+
+What did not fit as written:
+
+- **The render page's wire was never render-pandoc's.** H7 has the host take "render-pandoc's programs and wire". Its
+  programs (what this host has of pandoc.wasm, typst.ts and the fonts) are the renderer's, and are now its `page`. Its
+  wire (`RENDER_PAGE_PATH`, `RENDER_TOOLS_PATH`, the messages' heads, `pack` and `unpack`) was only in its package:
+  render-pandoc never imported it, and only the hub, the host's `RenderPage` and the app's render page speak it. It is
+  the core's protocol between a host and its page, and moved to `@kuraa-writer/kernel/render-wire`.
+- **The app's render worker still imports render-pandoc's jobs** (`pandocJob`, `typstJob`: pandoc.wasm under WASI and
+  Typst, in the page's worker). The page is the app's, built with it, and H7 is about the host; a renderer whose page
+  programs need other code in the worker would need the worker's code served too. Left until a second renderer wants
+  the page.
+- **sealed.test named as peers only a package's `dependencies`.** The host halves alone name feature-kit as a peer and a
+  dev dependency (H2, as run-kit does), so both failed `checkComponent` ("imports `@kuraa-writer/feature-kit/workspace`,
+  but its peerDependencies do not name it"). It now names what the package names among its `peerDependencies` too
+  (both branches carry the same change).
+- **Engine tests here**: engine-r's own unit tests ran whole (none needs R or Podman); the specs through it that run R
+  in Podman (render.spec, run.spec) were skipped on this computer, which has neither.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

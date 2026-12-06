@@ -3,7 +3,7 @@
 // imports none: whoever starts it passes their host halves (HostOptions.features),
 // and this is all the host does with them:
 //
-// - loads them, checked against the contract (@kuraa-writer/feature-kit/host);
+// - loads them, checked against the contract (@kuraa-writer/host-kit);
 // - registers their file types, on or off, so merging does not depend on it;
 // - keeps which are on for the workspace, and each one's settings, in
 //   .kuraa/features.json (committed), with the host's own choice (`on`);

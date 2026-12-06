@@ -22,8 +22,10 @@ import { build } from 'vite';
  * the host keeps, `shared-modules.json`, 0403, 0434, which @kuraa-writer/component-test carries a copy of). Each by its
  * exact name: a module of a shared package that is not itself shared is built in.
  */
-export function shared(root) {
-  const table = JSON.parse(readFileSync(createRequire(join(root, 'package.json')).resolve('@kuraa-writer/component-test/shared-modules.json'), 'utf8'));
+export function shared() {
+  // From this file's folder, not the component's: an author's package has component-test, and so has the template's
+  // in Kuraa's repository, where Kuraa's own components (which do not) are built by this same file.
+  const table = JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@kuraa-writer/component-test/shared-modules.json'), 'utf8'));
   return { host: table.modules.filter((m) => m.host).map((m) => m.name), page: table.modules.filter((m) => m.page).map((m) => m.name) };
 }
 
@@ -36,7 +38,7 @@ const NODE = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}
  * is built for a server (Node's modules left as they are imported), the page half for the page.
  */
 export function configs(root = import.meta.dirname, o = {}) {
-  const { host, page } = shared(root);
+  const { host, page } = shared();
   const outDir = o.outDir ?? join(root, 'dist');
   const entries = { host: o.host ?? 'src/host.ts', client: o.page ?? 'src/client.ts' };
   const half = (name, leftOut) => {

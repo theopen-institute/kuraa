@@ -1,6 +1,6 @@
 # 0434 · feature-kit split by part; a point's majors side by side, and old majors served
 
-**Status: decided by the owner (2026-12-06); step 1 built ("Step 1, as built", at the end).** The owner decided on 6
+**Status: decided by the owner (2026-12-06); step 1 built ("Step 1, as built", at the end), step 2 to follow.** The owner decided on 6
 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language and
 platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that once
 the kits are published an old major keeps working through a translation. This record says how. It changes:
@@ -247,6 +247,10 @@ Where the code still breaks the rule, to be fixed in the point splits above:
   (`ProseMirrorRoom`), and `kuraa.formats`' `FormatEditor` reach ProseMirror's types; proposed: the view behind the
   editor's contract, the binding and the service's editor modules into prosemirror-kit's point.
 - **host-kit**: a parsed document's `doc` (`prosemirror-model`'s `Node`), as format-kit's.
+- **feature-kit**: `/workspace` re-exports the kernel's `proseWords` and `liveWords`, which count a ProseMirror `Node`'s
+  words, so the base names `prosemirror-model` too (a peer). The same reason as format-kit's: what a workspace's
+  documents are is a ProseMirror document. Moving the words to format-kit, which every reader of documents has, would
+  leave the base free of it; proposed with the splits.
 
 Vue is in no kit today but feature-ui.
 
@@ -283,3 +287,29 @@ tested claim. One per kit at its current major to start.
    exercised by a test point (`test.example` 1 and 2) until a real major needs one.
 
 ## Step 1, as built
+
+Built on `worktree-kits-split`, as §1, §3, §5 and §6 say, with these particulars:
+
+- **The kits.** `packages/host-kit`, `page-kit`, `theme-kit`, `language-kit`, `platform-kit` and `prosemirror-kit`,
+  each 1.0.0, made by moving the files `git mv` (so their history follows them); each has its `points.ts` and exports
+  `POINTS`. feature-kit is 6.0.0 with `.`, `/storage` and `/workspace`; its `points.ts` keeps `PointVersion`, `serves`
+  and `versionParts` alone. format-kit is 5.0.0, its peers `prosemirror-model` alone. theme-kit's and language-kit's
+  `points.ts` carry their own `versionParts` and import nothing of Kuraa's.
+- **The renames.** Every import of `feature-kit/host`, `/client`, `/theme`, `/language`, `/platform`, of
+  `format-kit/prosemirror` and of `feature-kit/shared-modules.json` renamed, in 424 files; what moved from feature-kit's
+  main entry (credentials, downloads: host-kit; sync: page-kit) imported from its kit where it was imported from
+  feature-kit. Each package's dependencies follow what it imports; every kit peer is `>=` its major.
+- **The tests' tables.** feature-kit's tests of the theme, the language pack, the platform and `foldCase` moved with
+  their files. The host's table of points offered (`manifest-schema.ts`, `OFFERED`) is the union of the kits';
+  component-test's is `src/kits.ts` (`KIT_POINTS`, `KITS`), and its peer check names, for a `platform.*` point,
+  platform-kit or page-kit (which gives it as `ctx.platform`).
+- **The lint.** feature-kit imports only the kernel; host-kit only feature-kit and the kernel, and no
+  `prosemirror-state` or `-view`; theme-kit and language-kit nothing of Kuraa's; page-kit no Vue; format-kit no
+  `prosemirror-state` or `-view`; prosemirror-kit only format-kit and the kernel.
+- **The brief, against the code.** The editor's seven points: four had left, three stay (§1). `kuraa.backups` could not
+  move whole to the host's name: the page names a core service by its member (`CoreHost.backups` →
+  `kuraa.backups`), so the host's point took the new name (§5). Local `main` had nothing new when the renames were
+  checked again before this step was finished: the formats' seals had not landed, so none of their files needed them.
+- **Not built here**: `SERVED` and the side-by-side majors (§2, needed only at a point's first major after publishing),
+  the translations and their harness (§4), the release check (§7), the frozen test components, and the point splits
+  proposed in §5 and §6; all in step 2 or merges of their own.

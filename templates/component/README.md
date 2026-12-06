@@ -11,8 +11,8 @@ why, is [decision 0196](../../docs/decisions/0196-components-from-elsewhere.md).
 2. In `package.json`, give it your own name, and an id with **your publisher's name** first: `"id": "acme.wordcount"`
    in its `kuraa` manifest, and the same id in `src/host.ts` and `src/client.ts`. Kuraa's own ids are single words;
    a component from elsewhere may not take one.
-3. Replace `workspace:*` with the versions published: `"@kuraa-writer/feature-kit": "^5.0.0"`, and the same for
-   `@kuraa-writer/component-test` (not yet published: until it is, build and test inside Kuraa's repository).
+3. Replace `workspace:*` with the versions published: `"@kuraa-writer/feature-kit": ">=6.0.0"`, `"@kuraa-writer/host-kit":
+   ">=1.0.0"`, `"@kuraa-writer/page-kit": ">=1.0.0"`, and the same for `@kuraa-writer/component-test` (not yet published: until it is, build and test inside Kuraa's repository).
 4. `npm install`, then `npm run build` and `npm test`.
 
 A component's manifest says what it is before anything of it runs:
@@ -45,15 +45,16 @@ to (`shell.menus`), `kuraa.format` for a format, `kuraa.run.engines` for a featu
 the newest whose additions (`@since`) it
 uses, and a host older than that refuses it. `uses` names points it uses where they are there (another component's
 `files.rows`, a device's `platform.save`), `provides` its own, `may` what it may do (`workspace.edit`). Its
-`peerDependencies` name the kits of its points (`"@kuraa-writer/feature-kit": "^5.0.0"`; `"@kuraa-writer/editor": "^1.0.0"` for
-the editor's), so that npm installs it only
-against a Kuraa of that major. A theme, a style or a language pack is data and names no package.
+`peerDependencies` name the kits of its points (`"@kuraa-writer/host-kit": ">=1.0.0"` for `kuraa.host`,
+`"@kuraa-writer/page-kit": ">=1.0.0"` for `kuraa.page` and the shell's, `"@kuraa-writer/editor": ">=1.0.0"` for the
+editor's), each from the major whose types it was written against and with no upper bound: whether a Kuraa runs it is
+for its points to say, not a kit's major (0434 §3). A theme, a style or a language pack is data and names no package.
 
 ## Building
 
 `build.mjs` makes each half one module in `dist/`, with Vite (and Vue's plugin, so a page part may draw with
-single-file components, `.vue`). It leaves out what Kuraa shares, as the table in
-`@kuraa-writer/feature-kit/shared-modules.json` says for each side (the contracts, ProseMirror, and in the page Yjs, Vue and
+single-file components, `.vue`). It leaves out what Kuraa shares, as the host's table, of which
+`@kuraa-writer/component-test/shared-modules.json` is a copy, says for each side (the contracts, ProseMirror, and in the page Yjs, Vue and
 CodeMirror's core): the host and the page give their own copies, one of each, so that what your component makes (a
 ProseMirror plugin, a document's nodes, a format's Source view) is the app's own kind. Anything else you use is built
 in, a module of Kuraa's that is not shared too. Kuraa's own components are built by this same `build.mjs` in their
@@ -122,7 +123,7 @@ host and no page (nothing of Node's in them: they run in a test with a page too)
 - `fakeHostContext(o)` and `fakePersonContext(o)`: a host part's, for a workspace or its person. Its files are in
   memory; its commits, notices and what it tells its page are captured; you emit what happens (`host.emit('rename',
   …)`), set the budget, and move its clock (`host.advance(ms)`, `host.tick()`) for its `every` rounds. Ask its routes
-  with `callRoute(part.routes, HELLO)` from `@kuraa-writer/feature-kit/host`.
+  with `callRoute(part.routes, HELLO)` from `@kuraa-writer/host-kit`.
 - One for each point's own context: `fakeSurfaceFrame` (and `fakeSurfaceDocument`, the document beside it),
   `fakeNavigation` (a view of `shell.views`), `fakeFooterDocument` (the ⋯ menu's document, `editor.footer`), and
   `fakeEditorDocument` (an open document for `editor.plugins`, with a view over a few paragraphs: `open` your
@@ -143,7 +144,8 @@ A component can read every document and act as whoever uses the app: only its ow
 
 What a component should do, so that people can trust it and it keeps working as Kuraa changes:
 
-- **Reach Kuraa only through the contracts** (`@kuraa-writer/feature-kit`, `@kuraa-writer/run-kit`, `@kuraa-writer/format-kit`,
+- **Reach Kuraa only through the contracts** (`@kuraa-writer/feature-kit` and its parts' kits, `host-kit`, `page-kit`, `theme-kit`, `language-kit`,
+  `platform-kit`; `@kuraa-writer/run-kit`, `@kuraa-writer/format-kit`, `@kuraa-writer/prosemirror-kit`,
   `@kuraa-writer/feature-ui`, the editor's points, `@kuraa-writer/editor/contract`, and Kuraa's components' published
   contracts, `@kuraa-writer/inspector/contract` and the others the wiki's *Making components* lists): never Kuraa's own modules, nor the page's
   or the host's insides, nor a library the page has a copy of that it does not share (a file dragged within the page

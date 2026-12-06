@@ -81,7 +81,7 @@ const FEATURE_4_GONE =
 /** The sidebar's views, the shell's point since 0424: refused by name, saying what it is now. */
 const SIDEBAR_VIEWS = 'sidebar.views';
 const SIDEBAR_VIEWS_GONE =
-  'it names "sidebar.views", which is the shell\'s now (0424): "shell.views" ("requires": { "shell.views": "1.0" }), its token SHELL_VIEWS from @kuraa-writer/feature-kit/client';
+  'it names "sidebar.views", which is the shell\'s now (0424): "shell.views" ("requires": { "shell.views": "1.0" }), its token SHELL_VIEWS from @kuraa-writer/page-kit';
 /** A run component's syncs, gone with 0422: refused by name, saying what took their place. */
 const SYNCS = 'kuraa.run.syncs';
 const SYNCS_GONE =

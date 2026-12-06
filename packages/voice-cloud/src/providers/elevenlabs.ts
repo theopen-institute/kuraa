@@ -1,7 +1,7 @@
 // ElevenLabs (0254, step 4): a time for every character of the text sent, over the text as sent, in the same answer
 // as the audio (`/with-timestamps`), so every word is marked where it is. Multilingual v2, its most stable model for
 // long reading; the text around each chunk sent with it (previous_text, next_text), so its tone carries on.
-import type { VoiceInfo } from '@kuraa-writer/run-kit';
+import type { VoiceInfo } from '@kuraa-writer/read-aloud/contract';
 import { fromBase64 } from '../audio.js';
 import { VoiceServiceError, type Http } from '../http.js';
 import { defineProvider } from '../provider.js';
@@ -29,6 +29,7 @@ export const elevenlabs = defineProvider({
   key: { label: 'API key', placeholder: 'sk_…', help: 'Make one at elevenlabs.io: Developers › API Keys (it needs Text to Speech and Voices; User, to show what your plan has left).' },
   maxChars: 5000,
   travels: true,
+  hosts: ['api.elevenlabs.io'],
   async account(h: Http, key: string) {
     try {
       const s = await h.json<{ tier: string; character_count: number; character_limit: number }>(`${API}/v1/user/subscription`, { headers: headers(key) });

@@ -3,7 +3,7 @@
 import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
-/** A voice source of the host's, as it stands (run-kit's VoiceSourceState; the page's HostVoiceSource). */
+/** A voice source of the person's, as it stands (the contract's VoiceSourceState; the page's HostVoiceSource). */
 const Source = z.object({
   id: z.string(),
   label: z.string(),
@@ -11,7 +11,6 @@ const Source = z.object({
   sendsTo: z.string().optional(),
   privacy: z.string().optional(),
   consented: z.boolean().optional(),
-  credential: z.object({ label: z.string(), placeholder: z.string().optional(), help: z.string().optional() }).optional(),
   account: z.object({ name: z.string() }).nullable().optional(),
   languages: z.array(z.string()),
   ready: z.boolean(),

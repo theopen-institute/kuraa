@@ -2,7 +2,11 @@
 // word of the passage, audio decoded and joined, a passage split to what a service takes, requests tried again and
 // refusals said in words), and the two services as built, against stand-ins that answer as their documentation says.
 import { describe, expect, it } from 'vitest';
-import { chunksOf, cloudVoices, defineProvider, elevenlabs, http, marksFrom, speechify, toPcm, type CloudProvider } from '../src/index.js';
+import { passageOf } from '@kuraa-writer/read-aloud/contract';
+import { chunksOf, cloudCredential, cloudVoices, defineProvider, elevenlabs, http, marksFrom, speechify, toPcm, type CloudProvider } from '../src/index.js';
+
+/** A key as the feature's part has it: what was entered, and whose account. */
+const keyed = (secret: string) => ({ key: async () => ({ secret, account: { name: 'Ana' } }) });
 
 const said = (text: string, marks: { from: number; to: number; at: number }[]) => marks.map((m) => [text.slice(m.from, m.to), Math.round(m.at * 100) / 100]);
 
@@ -117,6 +121,7 @@ describe('any service, as a voice source', () => {
     privacy: 'Acme keeps nothing.',
     key: { label: 'API key' },
     maxChars: 30,
+    hosts: ['api.acme.test'],
     account: async () => 'Acme plan',
     voices: async () => [{ id: 'v', name: 'V', language: 'en-US', quality: 'premium' }],
     async synthesize(_h, r) {
@@ -128,9 +133,9 @@ describe('any service, as a voice source', () => {
 
   it('says a long passage in chunks, each told the text around it, its marks on the passage and its audio joined', async () => {
     const calls: string[] = [];
-    const source = cloudVoices(acme(calls));
+    const source = cloudVoices(acme(calls), keyed('k'));
     const text = 'The first sentence is here. The second one follows it. A third.';
-    const p = await source.say('v', text, { credential: 'k', around: { before: 'Before.', after: 'After.' } });
+    const p = passageOf(await source.say('v', text, { around: { before: 'Before.', after: 'After.' } }));
     expect(calls.length).toBeGreaterThan(1);
     expect(calls[0]!.startsWith('Before.|The first sentence is here.')).toBe(true);
     expect(calls.at(-1)!.endsWith('|After.')).toBe(true);
@@ -138,10 +143,17 @@ describe('any service, as a voice source', () => {
     for (let i = 1; i < p.marks.length; i++) expect(p.marks[i]!.at).toBeGreaterThan(p.marks[i - 1]!.at);
     expect(p.pcm.length).toBe(p.marks.length * 100);
     expect(source.sendsTo).toBe('Acme');
-    expect(source.credential).toMatchObject({ label: 'API key', reach: expect.stringContaining('Acme') });
-    await expect(source.say('v', text, {})).rejects.toThrow('Acme needs your API key');
-    expect(await source.voices({})).toEqual([]);
-    expect(await source.credential!.check({ secret: 'k' }, { cacheDir: '', log: () => {} })).toEqual({ credential: 'k', account: { name: 'Acme plan' } });
+    expect(await source.account!()).toEqual({ name: 'Ana' });
+    // Its key the feature's own credential, by the service's id, reaching the service's hosts alone.
+    const credential = cloudCredential(acme(calls));
+    expect(credential).toMatchObject({ name: 'acme', label: 'API key for Acme', reach: expect.stringContaining('Acme'), hosts: ['api.acme.test'] });
+    expect(await credential.check({ secret: ' k ' }, { cacheDir: '', log: () => {} })).toEqual({ credential: 'k', account: { name: 'Acme plan' } });
+    // Without a key: none of its voices, nothing said, its account none.
+    const keyless = cloudVoices(acme(calls), { key: async () => null });
+    // Not said, in words (a contribution's throw would reach read aloud as nothing).
+    expect(await keyless.say('v', text, {})).toEqual({ failed: expect.stringContaining('Acme needs your API key'), status: 409 });
+    expect(await keyless.voices()).toEqual([]);
+    expect(await keyless.account!()).toBeNull();
   });
 });
 
@@ -160,11 +172,11 @@ describe('ElevenLabs, as its documentation answers', () => {
       }
       return json({}, 404);
     });
-    const source = cloudVoices(elevenlabs, { fetchImpl: f });
-    expect((await source.credential!.check({ secret: 'sk_1' }, { cacheDir: '', log: () => {} })).account).toEqual({ name: 'Creator plan: 1,200 of 100,000 characters used' });
+    const source = cloudVoices(elevenlabs, { ...keyed('sk_1'), fetchImpl: f });
+    expect((await cloudCredential(elevenlabs, { fetchImpl: f }).check({ secret: 'sk_1' }, { cacheDir: '', log: () => {} })).account).toEqual({ name: 'Creator plan: 1,200 of 100,000 characters used' });
     expect(calls[0]!.init.headers).toMatchObject({ 'xi-api-key': 'sk_1' });
-    expect(await source.voices({ credential: 'sk_1' })).toEqual([expect.objectContaining({ id: 'abc', name: 'Rachel', language: 'en-US', quality: 'premium' })]);
-    const p = await source.say('abc', text, { credential: 'sk_1', around: { before: 'Before.', after: '' } });
+    expect(await source.voices()).toEqual([expect.objectContaining({ id: 'abc', name: 'Rachel', language: 'en-US', quality: 'premium' })]);
+    const p = passageOf(await source.say('abc', text, { around: { before: 'Before.', after: '' } }));
     const req = calls.at(-1)!;
     expect(req.url).toBe('https://api.elevenlabs.io/v1/text-to-speech/abc/with-timestamps?output_format=pcm_24000');
     expect(JSON.parse(req.init.body as string)).toEqual({ text, model_id: 'eleven_multilingual_v2', previous_text: 'Before.' });
@@ -188,9 +200,9 @@ describe('Speechify, as its documentation answers', () => {
       }
       return json({}, 404);
     });
-    const source = cloudVoices(speechify, { fetchImpl: f });
-    expect(await source.voices({ credential: 'k' })).toEqual([expect.objectContaining({ id: 'geffen', quality: 'premium', languages: ['en-US', 'fr-FR'] })]);
-    const p = await source.say('geffen', text, { credential: 'k' });
+    const source = cloudVoices(speechify, { ...keyed('k'), fetchImpl: f });
+    expect(await source.voices()).toEqual([expect.objectContaining({ id: 'geffen', quality: 'premium', languages: ['en-US', 'fr-FR'] })]);
+    const p = passageOf(await source.say('geffen', text));
     const body = JSON.parse(calls.at(-1)!.init.body as string);
     expect(body).toEqual({ input: '<speak>Fish &amp; chips &lt;3 today.</speak>', voice_id: 'geffen', model: 'simba-3.5', output_format: 'pcm_24000' });
     expect(calls.at(-1)!.init.headers).toMatchObject({ authorization: 'Bearer k' });

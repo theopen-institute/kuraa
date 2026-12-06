@@ -160,7 +160,7 @@ describe('run components', () => {
 
   it('says what open-source projects each rests on (0267): Kuraa’s own theirs, one said twice once, one not what it says refused', async () => {
     const standard = await loadRunComponents(standardRunComponents);
-    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'Pandoc', 'Typst', 'Kokoro']));
+    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'Pandoc', 'Typst']));
     // LibreOffice is office's format service's now (0428 §6), not a run component's.
     expect(standardFormatServices.flatMap(([, s]) => s.acknowledges ?? []).map((a) => a.name)).toContain('LibreOffice');
     const pandocToo = defineRunComponent({ name: 'again', acknowledges: [{ name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Again.', group: 'documents' }] });
@@ -300,7 +300,7 @@ describe('sessions', () => {
     const messages: RoomMessage[] = [];
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), voices: new Map(), acknowledgments: [] },
+      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), acknowledgments: [] },
       options: { engines: ['slow'], allowInstalls: true },
       broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
     });
@@ -366,7 +366,7 @@ describe('whether the environment is there', () => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-checks-'));
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), voices: new Map(), acknowledgments: [] },
+      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), acknowledgments: [] },
       options: { engines: ['e'] },
       broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
     });

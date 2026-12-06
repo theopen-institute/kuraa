@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRAME, phonemeIds, placeTokens, SAMPLE_RATE, wordMarks, wordStarts, type G2PToken } from '../src/marks.js';
 import { kokoroLanguages, kokoroVoices } from '../src/index.js';
+import { passageOf } from '@kuraa-writer/read-aloud/contract';
 import { clausesOf, espeakAsk, fromEspeak, shareOut } from '../src/espeak.js';
 import sources from '../src/sources.json' with { type: 'json' };
 
@@ -106,7 +107,7 @@ describe('another language, by espeak', () => {
 describe.runIf(process.env.KURAA_KOKORO && process.env.KURAA_KOKORO_LANGUAGES)('the model saying French (KURAA_KOKORO, KURAA_KOKORO_LANGUAGES)', () => {
   it('says each word in order, pronounced by espeak in its own process', async () => {
     const text = 'Les archives, enfin ouvertes, étaient là. Puis 1984 arriva.';
-    const said = await kokoroLanguages.say('ff_siwis', text);
+    const said = passageOf(await kokoroLanguages.say('ff_siwis', text));
     const seconds = said.pcm.length / said.sampleRate;
     expect(seconds).toBeGreaterThan(2);
     expect(said.marks.map((m) => text.slice(m.from, m.to))).toEqual(['Les', 'archives', 'enfin', 'ouvertes', 'étaient', 'là', 'Puis', '1984', 'arriva']);
@@ -118,7 +119,7 @@ describe.runIf(process.env.KURAA_KOKORO && process.env.KURAA_KOKORO_LANGUAGES)('
 describe.runIf(process.env.KURAA_KOKORO)('the model saying a passage (KURAA_KOKORO)', () => {
   it('says each word in order, at times within the audio, the spelled-out ones marked where written', async () => {
     const text = 'Dr. Okafor wound the clock at 3:30.\nWe had to wind the rope.';
-    const said = await kokoroVoices.say('af_heart', text);
+    const said = passageOf(await kokoroVoices.say('af_heart', text));
     const seconds = said.pcm.length / said.sampleRate;
     expect(said.sampleRate).toBe(24_000);
     expect(seconds).toBeGreaterThan(2);

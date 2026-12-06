@@ -99,6 +99,60 @@
         },
         "tok-deleted": {
           "$ref": "#/$defs/colour"
+        },
+        "text-gray": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-brown": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-orange": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-yellow": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-green": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-blue": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-purple": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-pink": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-red": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-gray": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-brown": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-orange": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-yellow": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-green": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-blue": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-purple": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-pink": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-red": {
+          "$ref": "#/$defs/colour"
         }
       },
       "additionalProperties": false,
@@ -183,6 +237,60 @@
           "$ref": "#/$defs/colour"
         },
         "tok-deleted": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-gray": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-brown": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-orange": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-yellow": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-green": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-blue": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-purple": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-pink": {
+          "$ref": "#/$defs/colour"
+        },
+        "text-red": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-gray": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-brown": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-orange": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-yellow": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-green": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-blue": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-purple": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-pink": {
+          "$ref": "#/$defs/colour"
+        },
+        "bg-red": {
           "$ref": "#/$defs/colour"
         }
       },

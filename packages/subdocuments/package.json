@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "subdocuments",
     "label": "Documents in documents",
@@ -39,7 +38,6 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/files": "workspace:*",
     "@kuraa-writer/onetext": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",

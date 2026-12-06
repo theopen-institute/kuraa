@@ -2182,9 +2182,6 @@ importers:
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/onetext':
         specifier: workspace:*
         version: link:../onetext

@@ -1,6 +1,6 @@
 # 0427 · Run-kit's kinds become their brokers' points
 
-**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
+**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
 of its own, which decides their members". It builds [0418](0418-the-core-the-shell-and-surfaces.md) §9 (brokers,
 providers and consumers) and 0418's "What follows", 5. It changes:
 
@@ -166,6 +166,58 @@ without a key. The Library's page service `library.references` stays its own, as
 **The host and the page.** References' person part runs where the host manages its person, and in a seat, where it
 finds no sources. On a phone (Bare) it runs too, and finds no sources: Zotero says `node` alone, as today. Its settings
 panel replaces the *Reference libraries* tab of Settings › Components and the Library's `beside` panel.
+
+*References, as built (6 December).* References, Zotero as its provider, the Library and Devices as its consumers, and
+the move, in one merge; the core's `kuraa.references`, its host code (`references.ts`, `references-service.ts`), run-kit's
+`references` module and kind (`RUN_KINDS`, `brings.references` in the manifest's schema) and Settings › Components'
+*Reference libraries* tab are gone. Checked against the code, where it differs from the above:
+
+- **The contribution has no `credential`.** The core already shows a feature's credentials under its row in
+  Settings › Components › You, so References' panel does not draw the provider's key: a source without one says so and
+  links there (*Add your key*, `openSettings({ section: 'components', kind: 'features', id })`, the provider's feature
+  named in the panel's `sources` reply). Settings › Components read the place it was opened at only as it opened, so a
+  link from one panel to another component's did nothing: it now goes to each place asked for while it is open.
+  `mountCredential` stays the backups'. `open(library)` is async and gives null
+  where the key no longer reaches the library.
+- **The service has no `setLibrary`**, and adds `onChoices(fn)`. The panel writes the choices whole (`POST choices`),
+  and keeps them in your settings (References' `libraries`, so on every computer of yours) with `ctx.you`; References
+  keeps them on this computer too (`kept('choices')`), for a host that keeps no settings of yours and for what the move
+  brings; your settings win where they say. `onChoices` tells as the choices, the sources or a key change: the
+  Library's person part tells its pages then, in place of the core's word.
+- **The Library and Devices name `references.libraries` in `uses`.** The Library's settings panel (`LibrarySettings.vue`,
+  the `beside` panel) and its routes for switching libraries are gone; its empty view links to References' panel. Its
+  links to notes are `kept('links', { yours: true })`; its drafts of notes are its person part's, for every workspace,
+  as its own service (`library.drafts`, in its `provides`). References' service is there only once the person's parts
+  have started (`onContributions`), which may be after a workspace part has: the Library asks for it as each round goes,
+  and Devices starts its PDF links on `onContributions`. The Library is not sealed: its changes are its use of
+  references alone, 0428 step 2 being built beside it.
+- **Zotero** is `references-zotero`, scope person, `runtimes` node, requiring `kuraa.host` 5.0 and `references.sources`
+  1.0 and using `kuraa.formats` 1.0. Its key is its credential `key`, which declares `api.zotero.org`; its manifest's
+  `hosts` are `stream.zotero.org` and `*.amazonaws.com`, where Zotero's file storage redirects (not checked against
+  Zotero's service as it is now), and it says `may: network`. The stream is a WebSocket, which `ctx.fetch` does not
+  carry, so the host's check of hosts does not see it. A feature's credential keeps only its account's name, so Zotero
+  keeps the account its key reaches (its libraries) with `kept('account')`, by the key's mark (its SHA-256's first 24
+  hex digits), and uses it while Zotero cannot be reached. As it runs under Node only it is not in
+  `@kuraa-writer/features`: `@kuraa-writer/run-components` gives `nodeFeatures` and `nodeManifests`, which the desktop
+  app, `pnpm host`, the server and the browser tests pass. Seats do not get them: References runs in a seat, finds no
+  source and says that Zotero is reached on a computer of yours.
+- **H6.** The host's service is `formats` (`FORMATS_SERVICE`, `HostFormatsService.type(id)`, `formats-service.ts`),
+  the point `kuraa.formats` 1.0 that the page's service already is, for workspace and person parts alike. H6 writes
+  `ctx.service('kuraa.formats')`; on the host a dotted name is read as a feature's service since H8a, so a part asks
+  for `ctx.service(FORMATS_SERVICE)`. `@kuraa-writer/format-pandoc/contract` is published and shared (host) holding
+  `readCitation`, `citeKey`, `CITATION_KEY` and their types. 0428 §7 does not change H6: it adds `createPandocType`
+  and the rest to that contract and gives it a version (`pandoc.extension` 1.0) in its step 3. Until then the contract
+  has no version, and Zotero's manifest names none. Zotero is sealed (no `"unsealed"`), and so is References from its
+  first commit.
+- **references-file** is a provider too (`references-file`, its credential `file`), the host's tests' fixture, in no
+  list.
+- **The move** (`references-moved.ts`) runs once, as a host that manages its person starts their parts. The key goes from
+  `references/zotero` to `features.references-zotero/key`, `fromStore` kept. Where your settings' store had it sealed
+  for your other computers, it is sealed again under its new name and the old one is taken out. Its account goes to
+  `features/references-zotero/account.json`. The libraries switched off and those written to go to
+  `features/references/choices.json`, References' `kept('choices')`, not your settings: the panel puts them there as
+  you next change one. The links and drafts go to `features/library/`, and the copies to Zotero's cache folder. Nothing
+  is moved over what is there already.
 
 ## 4. Devices: `devices.kinds`; read aloud: `read-aloud.voices`
 

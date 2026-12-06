@@ -133,6 +133,13 @@ its page part returns, started with the fakes. A class name made as it runs is c
 other way, the app's own stylesheet styles, and its own templates draw, no class with a component's prefix (a test in
 the client keeps it so).
 
+What you draw in a document's text (an `editor.plugins` decoration, a mark in the margin, what is shown at the cursor)
+is styled the same way, by your classes. The editor's own classes are `editor-…` (its text `editor-prose`, a source
+file's lines `editor-lines`, the title `editor-title`): yours may name them beside one of your own
+(`.editor-prose .acme-wordcount-mark`), never alone. A document surface of yours that puts a bar in the band over the
+text (its frame's `top()`) keeps clear of the pane's Back and Forward by `--format-bar-start`, which the band sets, as
+Kuraa's editor does.
+
 ## The workspace's conventions
 
 What two components must do alike, or one workspace breaks, is Kuraa's own code, given to both parts by
@@ -250,7 +257,8 @@ the surfaces about the document and the ⋯ menu read it from there (`SurfaceDoc
 `DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
-the shell's. Kuraa's own editor is the first such surface, a component's contribution like any other, started before
+the shell's. Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
+settings its own; [decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md), step 5), started before
 the host has said which components are in use (`definePage(…, { navigation: true })`), so a document reopened over a
 reload is drawn at once. With no surface in use for a document (the editor turned off), its tab says so, with *Open
 elsewhere* and the way to Settings › Components; the only one cannot be turned off

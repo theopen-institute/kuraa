@@ -1,6 +1,6 @@
 # 0423 · The editor a component of its own, its contract apart
 
-**Status: decided (2026-12-06); steps 1 to 4 built (the room the core's, the editor's other services, the shell's document tab and the open document, the code moved into `packages/text-editor`: below, "Step 1, as built" to "Step 4, as built"); step 5, the seal, to come.** The owner took every recommendation (the questions at the end), with
+**Status: decided (2026-12-06); built (the room the core's, the editor's other services, the shell's document tab and the open document, the code moved into `packages/text-editor`, and the editor sealed: below, "Step 1, as built" to "Step 5, as built").** The owner took every recommendation (the questions at the end), with
 one caveat on the third: *keep the possibility of other editors open*. So "the editor" is ProseMirror's text editor;
 another engine is another kind of document surface, with its own name and points, in the same slot (Q7); and what
 every editor would share is engine-neutral at its base: the room (§4) and the open document's common reads (§3). Built
@@ -403,6 +403,90 @@ What is not in this step, for step 5 (the seal) and after:
 - **The slot** choosing which surface opens a document waits for a second surface (§2).
 - **A host without the editor's manifest** (an older server, not updated) lists no `editor`, so a page on it opens no
   document: the release after this step is a whole-app update, as said, and servers must take it.
+
+## Step 5, as built
+
+Step 5 seals the editor, as §8 says, and reads §4, §5 and §8 so:
+
+- **Sealed.** `packages/text-editor`'s `"unsealed": "0426"` mark is gone. `sealed.test.ts -t editor` builds it as a
+  third party would (the template's `build.mjs`) and passes `checkComponent` and `checkSources` on it. Its lint block
+  is a sealed page half's (`sealedTo('page')`, no Yjs, no Pragmatic, no Node), placed after the sealed blocks so that
+  CodeMirror stays its own. CodeMirror's core (`@codemirror/state`, `view`, `language`) and Lezer's are shared page
+  modules, which the bundle leaves out; its commands, search and language data are bundled.
+  `@lezer/lr` joined its dependencies: the languages its code blocks highlight import it, and the built page half must
+  name it among its peers. The emoji picker's data is a `?url` asset, which a third party's build inlines (some
+  590 KB of base64 in `client.js`).
+- **Its look is its own** (`styles.css`, imported `?inline` and returned as the part's `styles`; some 380 lines cut from
+  the client's style.css, the emoji picker's with them). Every class it draws is `editor-…` or a common one. The renames
+  include:
+  - `prose` → `editor-prose`, `lines-doc` → `editor-lines`
+  - `doc-title(-block)` → `editor-title(-block)`
+  - `under-title…` and `over-title…` → `editor-under-title…` and `editor-over-title…`
+  - `format-bar…` → `editor-format-bar…`
+  - `feature-mark`, `-tag` and `-icon` → `editor-mark…`
+  - `margin-…`, `selection-actions` and `at-cursor…` take the `editor-` prefix
+  - `source-view` → `editor-source`
+  - `past-…` and `compare…` take the `editor-` prefix
+  - `empty-placeholder` → `editor-placeholder`
+  - `icon-picker…` → `editor-icon-picker…`
+  - `code-node…` and `code-drawing` → `editor-code-node…` and `editor-code-drawing`
+  - `atom` → `editor-atom`
+  - highlighting's `tok-…` → `editor-tok-…`
+
+  What it styles that others draw in its text is also under its own classes: ProseMirror's and y-prosemirror's classes,
+  CodeMirror's, and a format's nodes (a task's box, a note, an image alone on its line, a table). The yjs cursors are
+  `.editor-prose`'s and `.editor-lines`', and the `--mark-*` variables are set on `.editor-prose`, not `:root`. Its
+  test ids stay, as §8 says. The specs that read its classes read the new ones, as do the Library's note editor,
+  annotations' top actions and one text's title test. `component-classes.test` keeps no exception: the code entry went
+  too, as those classes were the code blocks the editor draws.
+- **The frame is the core's.** The client keeps the pane's top band where a surface puts its bar
+  (`.format-bar-place`): below the crumbs, faded while the page is alone. It tells what is put there how far to keep
+  clear of Back and Forward by a variable, `--format-bar-start`, which the editor's bar reads. A narrow window hides the
+  drawer's button over a touch bar by `[role="toolbar"]`, not by the editor's class. The banner's top margin reads
+  whether the band holds anything (`:has(> *)`), not the editor's bar. `.toolbar-spacer` stays the client's, as
+  format-pandoc's header form uses it.
+- **A chunk's run controls are the code component's classes.** `code`'s `drawChunk` adds `chunk-actions` and
+  `chunk-output` to the elements the editor gives it. The editor gives them no class of code's, only its own
+  (`editor-chunk-output`), and its Copy and Delete are `editor-chunk-button` and `editor-chunk-delete`.
+- **No copies.** `ErrorBanner.vue` and `FeatureMount.vue` are feature-ui's (0.3.0, shared page modules,
+  `@kuraa-writer/feature-ui/ErrorBanner.vue` and `/FeatureMount.vue`): one copy each, read by the client and the
+  editor. The client's own `ErrorBanner.vue` explains an error around feature-ui's. `foldCase`, `occurrences` and
+  `matchInText` are feature-kit's (`/client`, `matches.ts`), read by the client's and the editor's `docActions.ts`; the
+  `foldCase` test moved with them.
+- **Its words are a language pack's**: `messages('editor', …)` (0269), with ICU plurals for the counted ones
+  (`message(…)`). `pnpm english` writes them into `en.json`'s `editor` section. A past version's date stays code (the
+  locale's date format).
+- **Smart punctuation is the editor's setting**, kept in `ctx.you` (`smartPunctuation`: the person's, on each of their
+  devices). It has its own panel, Typing (`shell.settings`, `place: 'you'`, under Settings › Components › yours ›
+  Editor), so the manifest `requires` `shell.settings` 1.0. Settings › You's Typing section and the client's
+  `smartPunctuation.ts` are gone. The choice that was kept in this browser is not carried over: it was on by default,
+  and anyone who turned it off turns it off again (merit over compatibility).
+- **Its commands stay the shell's**, as §5 says:
+  - *Source* and *Formatting bar* are the pane's state (`frame.source()`, `frame.formatBar()`), which the shell keeps
+    for any document surface and its menus draw.
+  - *Next conflict* reads the shell's conflict count and is pressed in its conflicts bar.
+  - *Insert table* is the format's command, run through `OpenDocument.command`.
+
+  None reaches into the editor.
+
+Where the code said otherwise than §4 and §8:
+
+- **`shell.menus` is not required.** §8 lists it, but the editor contributes nothing to the menus; its commands reach
+  it through `OpenDocument`.
+- **The formatting bar shown is the shell's, not `ctx.you`'s** (§4): it is a pane's frame state, which the shell keeps
+  in this browser (`editor-choices.ts`) for any surface that has a bar.
+- **A format's classes not under the editor's** (`.atom` and its citations, which format-pandoc's header form draws,
+  and `.footnote-ref`) stay in the client's style.css until the formats' look is their own `styles` (0426 H5).
+- **A style (0212) that read `.prose`** must read `.editor-prose`; the host's test fixture does.
+- **`scripts/theme-scale.mjs` reads only the client's style.css and `.vue` files**, so it does not sweep the editor's
+  `styles.css`. Its exemption for a document's own rules now names `.editor-prose`.
+
+What is left after this step:
+
+- **The slot** choosing which surface opens a document still waits for a second surface (§2).
+- **The core's last imports of the contract** (`editor.footer`, `shown.places`, `shown.view`) are 0426's H3, as step 4
+  said; `editor` stays in the lint's `CORE_USES_CONTRACT`.
+- **Language packs other than English** translate the `editor` section like any other.
 
 ## Why
 

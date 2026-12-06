@@ -4,15 +4,18 @@
 // (`shell.settings`), a navigation view (`shell.views`) and a navigation surface of its own that is not the
 // workspace's navigation (a bar of the views). Drawn with the DOM alone: a feature does not depend on the client's
 // framework.
+//
+// Sealed (0426), as a component from elsewhere is: it imports only what the page shares (the kit, the editor's
+// contract, ProseMirror) and its own files, and every class it draws starts with its id, "marks-" (0426 §3).
+// packages/component-test/test/sealed.test.ts builds and checks it so.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/feature-kit/client';
-import { SUFFIX, findQuote, readMarks } from './marks.js';
+import { SUFFIX, findQuote, readMarks, type RoomMark } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
 // The editor's point, from its contract: published, and the page's own copy (0417, after its build).
 import { EDITOR_PLUGINS, type EditorDocument } from '@kuraa-writer/editor/contract';
-import type { RoomMark } from './index.js';
 
 /** A mark as shown: where it is in the document now, and whose. */
 interface Shown {
@@ -106,7 +109,7 @@ function editor(ctx: PageContext, document: EditorDocument) {
       decorations: (state) => {
         const size = state.doc.content.size;
         return DecorationSet.create(state.doc, marks.all(state.doc).filter((m) => m.to <= size).map((m) =>
-          Decoration.inline(m.from, m.to, { class: m.mine ? 'example-mark example-mark-mine' : 'example-mark', style: `background-color: ${m.color || '#e6b800'}33`, 'data-mark': m.id })));
+          Decoration.inline(m.from, m.to, { class: m.mine ? 'marks-mark marks-mark-mine' : 'marks-mark', style: `background-color: ${m.color || '#e6b800'}33`, 'data-mark': m.id })));
       },
     },
     view: (view) => {
@@ -197,7 +200,7 @@ export const marksClient = definePage('marks', (ctx) => ({
       mount(el, surface) {
         const doc = surface.document!;
         const list = document.createElement('ul');
-        list.className = 'example-marks';
+        list.className = 'marks-list';
         list.dataset.testid = 'example-marks';
         el.append(list);
         const draw = () => {
@@ -350,3 +353,6 @@ export const marksClient = definePage('marks', (ctx) => ({
 }), { navigation: true });
 
 export const clients = { marks: marksClient };
+
+// Its manifest's page module (0333): the feature's page part.
+export default marksClient;

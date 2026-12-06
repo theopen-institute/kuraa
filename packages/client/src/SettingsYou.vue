@@ -27,6 +27,7 @@ import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
 import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
+import YourServersSetting from './YourServersSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
@@ -110,6 +111,10 @@ defineExpose({ pending });
     <!-- Your workspaces on your other devices and not here (0376), as the workspaces' menu offers them. -->
     <section v-if="hub && canAdd" v-show="!sub" class="settings-part">
       <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
+    </section>
+    <!-- Your servers (0442): paired once, handed your new workspaces; shown where your settings are kept here. -->
+    <section v-if="hub" v-show="!sub" class="settings-part">
+      <YourServersSetting :hub="hub" />
     </section>
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
          asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->

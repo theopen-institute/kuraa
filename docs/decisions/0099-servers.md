@@ -47,6 +47,10 @@ key and what its devices call themselves. A computer that keeps a person's ident
 server (its key is that person's): a server's join signed by a key someone vouched for counts for
 nothing, and a server that later gets an identity stops being one.
 
+*Since [0442](0442-your-servers-take-your-new-workspaces.md):* the link need not be typed on the server. A server
+paired with a person (`kuraa-host server pair`) takes it from any computer of theirs, over the DHT, and joins by it
+as `server join` would; the link is checked by the workspace's devices as before.
+
 ## In the policy
 
 - **`join` with role `server`.** The owner makes an invite link for a server (the grant says

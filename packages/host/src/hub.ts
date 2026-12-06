@@ -84,6 +84,7 @@ import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, shownBackup, type HeldHere, type Offered } from './yourWorkspaces.js';
+import { YourServers, type ServerShown } from './yourServers.js';
 import { importPerson, keepRevoked, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
@@ -335,6 +336,13 @@ export interface HubWorkspace {
   workspace?: string;
 }
 
+/** A server of yours handed a new workspace as it was made (0442): by key and name, and why not where it was not. */
+export interface ServerGiven {
+  key: string;
+  name: string;
+  error?: string;
+}
+
 /** What GET /hub/api/workspaces answers. */
 /** A workspace as told to whoever asks (Hub.shown): its folder only to the owner (0047, 0243), as the rest of this computer's folders are. */
 export type ShownWorkspace = Omit<HubWorkspace, 'path'> & { path?: string };
@@ -388,6 +396,8 @@ export class Hub {
   private you: YouKeeper | null = null;
   /** The workspaces you are in, listed in your settings for your other computers (0376), where this hub keeps them. */
   private yours: YourWorkspaces | null = null;
+  /** The servers paired with you (0442), listed in your settings, where this hub keeps them. */
+  private servers: YourServers | null = null;
   private yoursTimer: ReturnType<typeof setInterval> | undefined;
   /** Your identity being named as your settings say (nameIdentity): one after another. */
   private naming: Promise<void> = Promise.resolve();
@@ -722,6 +732,16 @@ export class Hub {
         heldIds: async () => new Set((await Promise.all(this.entries.map((e) => existsSync(e.dir) ? repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null))).filter((id): id is string => !!id)),
         log: (m) => this.log(m),
       });
+      this.servers = new YourServers({
+        store: () => (you.host ? you : null),
+        person: async () => {
+          const p = this.peerOptions().person;
+          return p === null ? null : (p ?? (await readPerson()));
+        },
+        redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
+        bootstrap: () => this.peerOptions().bootstrap,
+        log: (m) => this.log(m),
+      });
       // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
       this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
       this.yoursTimer.unref?.();
@@ -873,13 +893,14 @@ export class Hub {
   private peerOptions(): PeerOptions {
     // A server has no person (0099), whatever this computer keeps.
     const server = this.o.server ? { person: null } : {};
-    // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is.
-    const wake = { wake: () => this.wakeAt };
-    if (!this.o.settings) return { ...this.o.peers, ...server, ...wake };
+    // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
+    // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
+    const fromHub = { wake: () => this.wakeAt, personMade: () => void this.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
     const named = this.o.settings.current.deviceName;
-    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...wake };
+    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...fromHub };
   }
 
   /** What this hub's device is called in a workspace it joins or copies: as its person named it, else as a seat is (0170). */
@@ -1170,7 +1191,8 @@ export class Hub {
         // settings (0422), so none where this hub keeps none of yours (a server's own).
         manageOnline: (this.owner && !this.o.server) || !!this.o.seatBackups,
         ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
-        yourBackups: () => this.you ?? null,
+        // Only while the store is open: before (no identity yet, or opening), none may be added (canManage says so).
+        yourBackups: () => (this.you?.host ? this.you : null),
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         personChanged: () => this.personChanged(),
@@ -1280,7 +1302,7 @@ export class Hub {
   }
 
   /** A new workspace: a new folder in the hub's folder, made a git repository, named by whoever makes it (0061). */
-  async create(name: string): Promise<HubWorkspace> {
+  async create(name: string, servers: readonly string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[] }> {
     const made = await this.createNow(name);
     // Where your settings are kept (0376): it syncs from the start, so that your other computers can copy it.
     const h = this.yours && this.hosts.get(made.id)?.host;
@@ -1291,7 +1313,52 @@ export class Hub {
     } catch (e) {
       this.log(`[${made.id}] could not turn syncing on for your other computers: ${(e as Error).message}`);
     }
-    return this.list().find((w) => w.id === made.id) ?? made;
+    // Your servers ticked (0442): each handed a link, one after another; one not reached or refusing stops none.
+    const given: ServerGiven[] = [];
+    for (const key of new Set(servers)) {
+      const s = await this.servers?.shown(key);
+      if (!s) continue;
+      try {
+        await this.giveToServer(key, made.id);
+        given.push({ key, name: s.name });
+      } catch (e) {
+        given.push({ key, name: s.name, error: (e as Error).message });
+      }
+    }
+    const now = this.list().find((w) => w.id === made.id) ?? made;
+    return given.length ? { ...now, servers: given } : now;
+  }
+
+  /** Your servers (0442), as a page is shown them; null where your settings are not kept here. */
+  async yourServers(): Promise<ServerShown[] | null> {
+    return (await this.servers?.list()) ?? null;
+  }
+
+  /**
+   * A server of yours added to one of the hub's workspaces (0442): an invite link for a server made there (the owner's,
+   * for one, for a week), handed to the server, which joins by it. The link taken back where the server never got it.
+   */
+  async giveToServer(serverKey: string, workspace: string): Promise<void> {
+    if (!this.servers) throw new HttpError(404, 'Your settings are not kept by this host, so it keeps no servers of yours');
+    await this.opened();
+    const h = this.hosts.get(workspace)?.host;
+    if (!h) throw new HttpError(404, 'No such workspace here');
+    const peers = await h.peersForInvites();
+    await h.ensureName();
+    const before = new Set((await peers.links()).map((l) => l.id));
+    let link: string;
+    try {
+      link = await peers.inviteLink({ hours: 24 * 7, once: true, role: 'server' });
+    } catch (e) {
+      throw new HttpError(403, (e as Error).message);
+    }
+    try {
+      await this.servers.give(serverKey, link, this.joinName() ?? (await this.deviceName()).name);
+    } catch (e) {
+      const made = (await peers.links()).filter((l) => !before.has(l.id));
+      for (const l of made) await peers.revokeLink(l.id).catch(() => undefined);
+      throw e;
+    }
   }
 
   private createNow(name: string): Promise<HubWorkspace> {
@@ -1382,10 +1449,10 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, heldByServer, present, computer, revokedFile, lan } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, heldByServer, present, computer, revokedFile, lan, personMade } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
+          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
           joined = await joinWorkspace({ dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.
@@ -2278,6 +2345,31 @@ export class Hub {
       const { added, backup } = await this.openYours(yours[1]!);
       return send(res, 201, { workspace: this.shown(added), ...(backup ? { backup } : {}) });
     }
+    // Your servers (0442): listed, paired by the words a server shows, changed, removed, and handed a workspace; the owner's.
+    if (url.pathname === '/hub/api/servers' || url.pathname.startsWith('/hub/api/servers/')) {
+      this.mayOwn();
+      if (route === 'GET /hub/api/servers') {
+        const servers = await this.yourServers();
+        return servers ? send(res, 200, { servers }) : send(res, 404, { error: 'Your settings are not kept by this host' });
+      }
+      if (!this.servers) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      if (route === 'POST /hub/api/servers/pair') {
+        const b = await readChecked(req, body({ code: z.string({ error: 'The words the server shows' }).max(200, { error: 'The words the server shows' }) }));
+        return send(res, 201, { server: await this.servers.pair(b.code) });
+      }
+      const add = /^\/hub\/api\/servers\/([0-9a-f]{64})\/add\/([a-z0-9-]+)$/.exec(url.pathname);
+      if (add && req.method === 'POST') {
+        await this.giveToServer(add[1]!, add[2]!);
+        return send(res, 200, { ok: true });
+      }
+      const one = /^\/hub\/api\/servers\/([0-9a-f]{64})$/.exec(url.pathname);
+      if (one && req.method === 'PATCH') {
+        const b = await readChecked(req, body({ newWorkspaces: z.boolean().optional() }));
+        return send(res, 200, { server: await this.servers.set(one[1]!, b) });
+      }
+      if (one && req.method === 'DELETE') return send(res, 200, await this.servers.remove(one[1]!));
+      return send(res, 404, { error: 'No such route' });
+    }
     // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
     if (route === 'POST /hub/api/components') return send(res, 200, await this.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path));
     if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) {
@@ -2292,10 +2384,14 @@ export class Hub {
     }
     if (route === 'POST /hub/api/workspaces') {
       const b = await readChecked(req, z.discriminatedUnion('kind', [
-        body({ kind: z.literal('new'), name: opaque }),
+        // With the servers of yours to hand it to as it is made (0442), by key.
+        body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional() }),
         joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join') }),
       ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
-      if (b.kind === 'new') return send(res, 201, { workspace: this.shown(await this.create(String(b.name ?? ''))) });
+      if (b.kind === 'new') {
+        const { servers, ...made } = await this.create(String(b.name ?? ''), this.owner ? (b.servers ?? []) : []);
+        return send(res, 201, { workspace: this.shown(made), ...(servers ? { servers } : {}) });
+      }
       return send(res, 201, { workspace: this.shown(await this.join(b.invitation, b.progress)) });
     }
     const joining = /^\/hub\/api\/joins\/([^/]+)$/.exec(url.pathname);

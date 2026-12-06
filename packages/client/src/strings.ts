@@ -149,7 +149,6 @@ export const S = {
     /** ＋ in a pane's tabs (0352): a new document in a new tab; held (or right-clicked), a document to open in one. */
     newDocumentTab: 'New document in a new tab',
     newDocumentTabTitle: 'New document in a new tab (hold, or right-click, to open a document in one)',
-    otherPane: 'Show the other pane',
     /** The button at the right of the tabs (0192). */
     beside: 'Open beside: what this pane shows, again to its right',
     /** A file's menu, and ⌥-click (0192). */
@@ -703,6 +702,35 @@ export const S = {
     create: 'Create',
     joinButton: 'Join',
     chooseFolder: 'Choose a folder…',
+    /** Your servers, each a box under the name, ticked where new workspaces go to it (0442). */
+    addServer: (name: string) => `Add “${name}”`,
+    addServerAbout: 'A server of yours keeps the workspace while your devices are off, and your browsers signed in to it see it there. It reads everything in it.',
+    /** Made, but a server ticked was not reached or refused (0442): said before the workspace opens. */
+    serversFailed: 'The workspace is made, but not every server took it:',
+    serverFailed: (name: string, why: string) => `${name}: ${why}`,
+    serversRetry: 'Try again later from Workspace settings › People › Servers.',
+    open: 'Open the workspace',
+  },
+
+  /** Your servers (0442): paired once, they take your new workspaces with nothing typed on them. */
+  yourServers: {
+    legend: 'Your servers',
+    about: 'Servers paired with you. Any device of yours can hand them a workspace, ticked under its name as you make it, or from Workspace settings › People. A server reads everything in each workspace it holds.',
+    none: 'No servers yet.',
+    newWorkspaces: 'New workspaces',
+    newWorkspacesAbout: (name: string) => `Tick “Add ${name}” when you make a workspace`,
+    remove: 'Remove…',
+    removeAsk: (name: string) => `Remove ${name} from your servers? Your devices can no longer hand it workspaces. The workspaces it holds stay there: take it out of each under Workspace settings › People.`,
+    removed: (name: string, told: boolean) => (told ? `${name} is no longer paired with you.` : `${name} is off your list, but was not reached to end its pairing there: run kuraa-host server unpair on it to end that too.`),
+    pair: 'Pair a server…',
+    pairAbout: 'On the server, run kuraa-host server pair. Type the three words it shows.',
+    words: 'Three words',
+    wordsPlaceholder: 'maple guitar sunset',
+    pairing: 'Pairing…',
+    pairButton: 'Pair',
+    paired: (name: string) => `Paired with ${name}.`,
+    /** Handed a workspace from its People, not in the list yet. */
+    joining: (name: string) => `${name} is joining. It shows here once it has.`,
   },
 
   invite: {

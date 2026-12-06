@@ -6,8 +6,8 @@
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
 // openFolder).
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { HubApi, HubWorkspace, JoinStatus } from './api.js';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import type { HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer } from './api.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -25,6 +25,16 @@ const name = ref('');
 const invitation = ref('');
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
+
+// Your servers (0442): a box for each under the name, ticked where new workspaces go to it; read as the dialog opens.
+const servers = shallowRef<YourServer[]>([]);
+const ticked = ref<string[]>([]);
+onMounted(async () => {
+  servers.value = (await props.hub.yourServers().catch(() => null)) ?? [];
+  ticked.value = servers.value.filter((s) => s.newWorkspaces).map((s) => s.key);
+});
+/** Made, but not every server ticked took it: said before it opens. */
+const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[] } | null>(null);
 
 /** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
 const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
@@ -76,7 +86,9 @@ const slowText = computed(() => {
 });
 
 function onEscape() {
-  if (!busy.value) emit('cancel');
+  // Made already (0442: a server ticked did not take it): it opens, rather than being left unseen.
+  if (made.value) emit('added', made.value.workspace);
+  else if (!busy.value) emit('cancel');
 }
 
 async function submit() {
@@ -94,7 +106,15 @@ async function submit() {
   busy.value = true;
   try {
     let w: HubWorkspace;
-    if (mode.value === 'new') w = await props.hub.create(name.value);
+    if (mode.value === 'new') {
+      const { servers: given, ...created } = await props.hub.create(name.value, servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key));
+      w = created;
+      const failed = (given ?? []).filter((g) => g.error);
+      if (failed.length) {
+        made.value = { workspace: w, failed };
+        return;
+      }
+    }
     else {
       const id = joinId();
       watch(id);
@@ -111,13 +131,13 @@ async function submit() {
 </script>
 
 <template>
-  <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="!busy && emit('cancel')">
+  <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="onEscape">
     <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
       <h2 id="add-workspace-title">{{ S.addWorkspace.title }}</h2>
       <div class="segmented" role="group" :aria-label="S.addWorkspace.how">
-        <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
-        <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>
-        <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
+        <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy || !!made" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
+        <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy || !!made" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>
+        <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy || !!made" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
       </div>
       <p class="naming-hint">
         <template v-if="mode === 'new'">{{ S.addWorkspace.newAbout }}</template>
@@ -153,12 +173,30 @@ async function submit() {
           @input="error = null"
         >
       </label>
+      <!-- Your servers (0442): ticked where new workspaces go to them; each handed the workspace as it is made. -->
+      <fieldset v-if="mode === 'new' && servers.length && !made" class="add-workspace-servers" data-testid="add-workspace-servers">
+        <label v-for="s in servers" :key="s.key" class="check">
+          <input v-model="ticked" type="checkbox" :value="s.key" :disabled="busy" :data-testid="`add-workspace-server:${s.name}`">
+          {{ S.addWorkspace.addServer(s.name) }}
+        </label>
+        <p class="naming-hint">{{ S.addWorkspace.addServerAbout }}</p>
+      </fieldset>
+      <div v-if="made" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
+        <p>{{ S.addWorkspace.serversFailed }}</p>
+        <ul>
+          <li v-for="g in made.failed" :key="g.key">{{ S.addWorkspace.serverFailed(g.name, g.error ?? '') }}</li>
+        </ul>
+        <p>{{ S.addWorkspace.serversRetry }}</p>
+      </div>
       <div v-if="busy && mode === 'join'" class="naming-hint" role="status" data-testid="add-workspace-progress">
         <p>{{ stepText }}</p>
         <p v-if="slowText" data-testid="add-workspace-slow">{{ slowText }}</p>
       </div>
       <ErrorBanner v-if="error" :error="error" inline class="naming-error" />
-      <div class="modal-actions">
+      <div v-if="made" class="modal-actions">
+        <button type="button" class="primary" data-testid="add-workspace-open" @click="emit('added', made.workspace)">{{ S.addWorkspace.open }}</button>
+      </div>
+      <div v-else class="modal-actions">
         <button type="button" :disabled="busy" @click="emit('cancel')">{{ S.common.cancel }}</button>
         <button type="submit" class="primary" data-testid="add-workspace-submit" :disabled="busy">
           {{ busy ? (mode === 'new' ? S.addWorkspace.creating : S.addWorkspace.joining) : mode === 'new' ? S.addWorkspace.create : mode === 'join' ? S.addWorkspace.joinButton : S.addWorkspace.chooseFolder }}

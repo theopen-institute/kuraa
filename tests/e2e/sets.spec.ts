@@ -341,6 +341,11 @@ test('a document added under filters takes what they set; a default stands as a 
   await note.press('Enter');
   await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('note: two litres\n');
   expect(readIn(`${folder}/water-the-plants.md`)).not.toContain('note');
+  // The default itself put in the field (as picking it from the list does): chosen, so written.
+  const plantsNote = page.getByTestId(`set-field:${folder}/water-the-plants.md:note`);
+  await plantsNote.fill('none');
+  await plantsNote.press('Enter');
+  await expect.poll(() => readIn(`${folder}/water-the-plants.md`)).toContain('note: none\n');
 
   // The title takes the room the other columns leave, each of them only as wide as it needs.
   const width = (id: string) => page.getByTestId(id).evaluate((e) => e.closest('[role="columnheader"]')!.getBoundingClientRect().width);
@@ -411,15 +416,22 @@ test('a set moved into another folder is still a set', async ({ page }) => {
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('set-title')).toHaveText(folder);
 
-  // Dragged onto the other folder in the tree, in steps, the pointer kept over it a moment: WebKit on Linux, given one
-  // move, drops before a dragover has said where, and the drop lands nowhere (as the row dragged out of a set, below).
-  const grip = (await page.getByTestId(`folder:${folder}`).boundingBox())!;
-  const into = (await page.getByTestId(`folder:${home}`).boundingBox())!;
-  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2, { steps: 8 });
-  await page.mouse.move(into.x + into.width / 2 + 2, into.y + into.height / 2);
-  await page.mouse.up();
+  // Dragged onto the other folder in the tree, in steps, the pointer kept over it a moment, and dragged again while the
+  // set has not moved: WebKit on Linux, let go before a dragover has said where, drops nowhere, and shows no drop target
+  // to wait for first (as the row dragged out of a set, below). A drop that landed nowhere moved nothing, so a second try
+  // is safe; the set moved is what the test waits on.
+  const moved = () => page.getByTestId(`folder:${home}/${folder}`).count();
+  await expect.poll(async () => {
+    if (await moved()) return true;
+    const grip = (await page.getByTestId(`folder:${folder}`).boundingBox())!;
+    const into = (await page.getByTestId(`folder:${home}`).boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2, { steps: 8 });
+    await page.mouse.move(into.x + into.width / 2 + 2, into.y + into.height / 2);
+    await page.mouse.up();
+    return (await moved()) > 0 || (await page.waitForTimeout(500), (await moved()) > 0);
+  }, { timeout: 20_000, intervals: [0] }).toBe(true);
   await expect(page.getByTestId(`folder:${folder}`)).toHaveCount(0);
   await expect(page.getByTestId(`folder:${home}/${folder}`)).toBeVisible();
   await expect(page.getByTestId(`mark:set:${home}/${folder}`)).toBeVisible();

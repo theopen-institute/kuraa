@@ -16,7 +16,7 @@
 // asking first where it should, as it always was: none waits for the window to
 // close.
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import type { HostApi, PeersInfo, WorkspaceInfo } from './api.js';
+import type { HostApi, HubApi, PeersInfo, WorkspaceInfo } from './api.js';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
@@ -31,6 +31,9 @@ import SlotChoices from './SlotChoices.vue';
 const props = defineProps<{
   api: HostApi;
   workspace: WorkspaceInfo | null;
+  /** The hub, and this workspace's id on it: its People hand it to a server of yours (0442). */
+  hub?: HubApi;
+  hubWorkspace?: string | null;
   /** The host lets people take this workspace off its list. */
   canRemove: boolean;
   /** The slots (0417 §7), the workspace's among them; whether you may choose them (as you may its features); choosing. */
@@ -83,7 +86,7 @@ async function leave() {
     <template v-if="workspace">
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" @back="member = null" />
       <div v-show="!member" class="workspace-main">
-      <DevicesSection :api="api" @invite="emit('invite')" @open="(w) => (member = w)" @you="emit('you')" />
+      <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @open="(w) => (member = w)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <section v-if="me || canRemove" class="settings-part settings-danger">

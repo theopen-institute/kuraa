@@ -27,7 +27,7 @@ import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
-import { latestBy } from './recordIndex.js';
+import { latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { Inviting } from './inviting.js';
@@ -163,6 +163,23 @@ export class Identity {
     if (!origin) return members;
     const theirs = await this.devicesOf(origin);
     return [...members, ...(await this.remotes()).filter((r) => theirs.has(r.key) && !members.some((m) => m.key === r.key))];
+  }
+
+  /**
+   * What each device is called, as it said itself in the records (0072): its name as its person
+   * wrote it ("Ada’s Mac", 0332), and as it last said it, renamed or not. Not its remote's name
+   * (devicesToMeet), which is made safe for git and numbered where taken. Those of the workspace
+   * this one was forked from too, this workspace's first.
+   */
+  async deviceNames(): Promise<Map<string, string>> {
+    const ws = await this.workspace();
+    const records = await this.records();
+    const names = new Map<string, string>();
+    for (const w of [ws?.forkedFrom?.split('@')[0], ws?.id]) {
+      if (!w) continue;
+      for (const [by, latest] of latestEach('signs', records.filter((r) => r.workspace === w))) if (latest.name) names.set(by, latest.name);
+    }
+    return names;
   }
 
   /** The kuraa:// remotes: the devices git fetches from. */

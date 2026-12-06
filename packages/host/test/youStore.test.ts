@@ -165,6 +165,26 @@ describe('your settings’ workspace (0205)', () => {
     }
   });
 
+  it('is opened by the hub once a workspace’s peers make this computer an identity, not a minute later', async () => {
+    const home = temp('kuraa-you-hub-');
+    const before = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(home, 'person.json');
+    try {
+      // No identity yet (a phone's first run, the welcome not done): the store waits on one, its next try a minute away.
+      const h = await startHub({ defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false } });
+      hubs.push(h);
+      const call = (path: string, init: RequestInit = {}) => fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      expect((await call('/hub/api/you')).status).toBe(404);
+      // A workspace made: its peers make the identity, and say so to the hub, which opens the store at once.
+      expect((await call('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).status).toBe(201);
+      await until(async () => (await call('/hub/api/you')).status === 200, 20_000, 'the hub to keep your settings');
+      expect(await readPerson(process.env.KURAA_PERSON)).not.toBeNull();
+    } finally {
+      if (before === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = before;
+    }
+  });
+
   it('is not kept by a hub not given its folder: the page keeps your settings', async () => {
     const home = temp('kuraa-you-hub-');
     const h = await startHub({ defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), hosts: { timings: FAST } });

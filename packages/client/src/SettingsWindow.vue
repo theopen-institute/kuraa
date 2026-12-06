@@ -81,6 +81,8 @@ const props = defineProps<{
   canRemoveWorkspace: boolean;
   /** Workspaces may be added here: You lists yours on your other devices, to copy here (0376). */
   canAddWorkspace?: boolean;
+  /** The open workspace's id on the hub: its People hand it to a server of yours (0442). */
+  hubWorkspace?: string | null;
   editors: Record<string, FormatEditor>;
   editorsOff: string[];
   toolsKey?: number;
@@ -275,6 +277,8 @@ function onEscape() {
           <SettingsWorkspace
             v-show="section === 'workspace'"
             :api="api"
+            :hub="hub"
+            :hub-workspace="hubWorkspace ?? null"
             :workspace="workspace"
             :can-remove="canRemoveWorkspace"
             :slot-offers="slotOffers ?? []"

@@ -357,6 +357,51 @@ it reads today. Each subscription is tracked with the part's other subscriptions
 `fakePageContext`. The lint's seal refuses `@atlaskit/pragmatic-drag-and-drop*` in every sealed component, as it does
 in the sidebar.
 
+*H4, as built (6 December).* `ctx.drag` is `PageDrag` in `packages/feature-kit/src/page.ts`, in `kuraa.page` 5.0 (no
+release has carried 5.0: v0.23.2 has no `page.ts`), built by the client's `pageDrags.ts` on its one copy of Pragmatic
+(the client now depends on its hitbox and auto-scroll packages too, at the versions files, sets and corkboard have).
+Checked against the code:
+
+- **What is dragged** (`Dragged`): `data`, only where the item is the component's own (an item's data is kept in the
+  drag's data under the component's id, so another component's target sees `undefined`); `file`, where the item
+  carries a file's drag (`{ kind: FILE_DRAG, path }`, as the tree's rows do, so panes, the editor's ⌥-drop and the
+  tree take it); `outside`, for the computer's files; `items`, those files taken at the drop as `droppedItems` takes
+  them (none before: a browser hides them until then); ⌥ and the pointer. A component keeps its own lists apart by
+  what it puts in `data` (sets' rows today carry a symbol per list).
+- **An item** (`item(element, { data?, file? })`): either may be a function, asked as the drag starts (as the tree's
+  rows and sets' read their path then); nothing to drag while it carries neither (so `dragFile`'s null path still means
+  no drag).
+- **A target** says more than the record's sketch, as its users need: `accepts(dragged, where)` is given where it would
+  land too, since the tree refuses a drop by where it lands (into what is dragged, its own folder); `hitbox` may be a
+  function, asked as the pointer moves (a tree row's mode changes as it opens; the corkboard's edges change with its
+  mode); `sticky` (Pragmatic's: sets' and the corkboard's rows keep the drop while the pointer is between two) and
+  `effect`; `over(where | null, dragged)`. Where is `DropPlace`, `{ edge, instruction }`: a closest edge (`vertical`:
+  top or bottom; `horizontal`: left or right), or the tree-item hitbox's instruction (`TreeInstruction`, Pragmatic's
+  type written out in the kit, so its declarations import nothing of Pragmatic's); both null with no hitbox. Unsaid,
+  `accepts` takes what the target can read: its own items, a file's drag, and with `outside` the computer's files.
+- **Only the innermost target taking a drag is told of it** (`over`, `drop`). Pragmatic tells every target in the chain
+  of a drop (`onDrop` on all of `location.current.dropTargets`); the tree, the panes and the editor each checked for
+  themselves that they were innermost. `ctx.drag` does it for the component.
+- **`scroll(element)`** scrolls for a drag of the page and for the computer's files (Pragmatic's auto-scroll for
+  elements and for external drags). **`onDrag(fn)`** is told of a drag of the page (`start`, `move`, `end` with
+  whether a target took it), not of the computer's files, which have no start in the page; a drag carrying nothing the
+  component can read (another's item with no file) is not told.
+- **`ctx.files.dragFile` and `dropTarget` are built on it** (`fileDrags.ts`): a handle is an item carrying a file alone,
+  a target one taking file drags alone. That corrected what `FileDropTarget` promised and did not do: of nested targets
+  (the editor's mount around Links' text, both taking an ⌥-dropped document), only the innermost is told now; both were.
+- **Tracked** in `trackedContext` (item, target, scroll, onDrag), undone as the part stops, as the files' drags are.
+- **Faked** in `component-fakes/src/drags.ts`, its own file beside the page's fake: items, targets, lists scrolled and
+  listeners kept by element; `dragOnto(target, from, { where, altKey, x, y, cancel })` plays a drag from an item of its
+  own, another component's file (`{ file }`) or the computer's files (`{ outside: files }`), where the test says it
+  lands (a fake has no layout), checked against the target's hitbox; `carried(element)`, `scrolled`. Tested in
+  component-test's `fakes.test.ts`.
+- **The lint** already refused Pragmatic in every sealed component (step 0); its message now names `ctx.drag`.
+- **One real use**: the theme editor's fonts dropped from the computer (a target with `outside`), in place of its own
+  drag events. themes.spec's synthetic drop now sends `dragenter` first, as a browser does: Pragmatic's external adapter
+  begins a drag there. Files, sets and the corkboard move to `ctx.drag` with their seals: the tree's rows as targets
+  with a `tree` hitbox and its scroller with `outside` and `scroll`, sets' and the corkboard's rows as items with
+  `data` and sticky `vertical` or `horizontal` targets, their monitors `onDrag`.
+
 **H5. A format's look.** A format's editor module and its shown view give `styles`, put on the page while the format is
 in use. The look of format-pandoc's editor (tasks, notes, tables, images, columns, conflict blocks) leaves
 `style.css`. This lands with Format 4.0, since node views' look is split between the format and the editor (0418 §7:

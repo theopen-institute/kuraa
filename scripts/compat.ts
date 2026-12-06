@@ -159,7 +159,7 @@ export function declarationsAt(rev: string, dir: string, git: (...args: string[]
 }
 
 function gitHere(...args: string[]): string {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 /**
@@ -475,7 +475,7 @@ async function main(args: string[]): Promise<number> {
       console.error(`compat: against ${against}, these break an old component (0434 §7): a point's change that breaks is a major, with its old declarations kept beside the new and a translation (0434 §2, §4):\n${said(refused)}`);
       return 1;
     }
-    console.log(`compat: the kits' declarations fit ${against}'s`);
+    console.log(`compat: the kits' declarations fit ${/^[0-9a-f]{40}$/.test(against) ? against.slice(0, 8) : against}'s`);
     return 0;
   } finally {
     rmSync(work, { recursive: true, force: true });

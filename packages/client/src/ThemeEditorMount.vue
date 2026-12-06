@@ -71,5 +71,5 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="el" class="theme-editor-mount" :data-testid="`theme-editor-${editor.id}`" />
+  <div ref="el" class="theme-panel-mount" :data-testid="`theme-editor-${editor.id}`" />
 </template>

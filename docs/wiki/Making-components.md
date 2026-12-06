@@ -35,13 +35,13 @@ A contribution to a point the manifest does not name is refused.
 | `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | feature-kit | A folder's tab, or a page of its own |
+| `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree, the Library), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer` | `@kuraa/editor/contract` | The editor's: ProseMirror plugins, keys and commands; a band over the title, fields under it, a line at its foot |
 | `shown.places` | `@kuraa/editor/contract` | Where something is shown in a file's view |
-| `sidebar.views` | `@kuraa/sidebar/contract` | A view in the sidebar (the file tree, the library) |
 
-Each kit is a package to install for its types (`@kuraa/feature-kit`, `@kuraa/editor`, `@kuraa/sidebar`), named among
+Each kit is a package to install for its types (`@kuraa/feature-kit`, `@kuraa/editor`), named among
 `peerDependencies`; the page gives its own copy of each, which a build leaves out and imports by name.
 
 Components offer points of their own the same way (`extensionPoint(id, major)`, exported from a `/contract` entry),
@@ -55,7 +55,9 @@ DOM, inside the element given. A page part gives its CSS as `styles`, on the pag
 `ctx` is the same for every page part:
 
 - `ctx.files`: the workspace's files (list, open, create, move, delete, place, their marks), each write gated by
-  `may`.
+  `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
+  `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
+  tree's.
 - `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
   surfaces.
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).

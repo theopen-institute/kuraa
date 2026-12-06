@@ -6,40 +6,14 @@
 // framework.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { contribute, definePage, extensionPoint, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type FeatureMenuEntry, type FeatureState, type FileIcon, type Json, type NavigationFile, type OpenIn, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type FeatureState, type Json, type PageContext } from '@kuraa/feature-kit/client';
 import { SUFFIX, findQuote, readMarks } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
+// The editor's point and the sidebar's, from their contracts: published, and the page's own copies (0417, after its build).
+import { EDITOR_PLUGINS, type EditorDocument } from '@kuraa/editor/contract';
+import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import type { RoomMark } from './index.js';
-
-// The editor's point and the sidebar's, declared here by their ids and versions, as their contracts declare them
-// (`@kuraa/editor/contract`, `@kuraa/sidebar/contract`): points are compared by id and version, and a component built
-// outside Kuraa has only the published kits until those contracts are published too (0417 step 7). Each with what of
-// its contract this example uses.
-
-/** An open document, as `editor.plugins` 1.0 gives it (what of it is used here). */
-interface EditorDocument {
-  type: { serialize(doc: Node): string };
-  state: FeatureState | null;
-  companions(suffix: string): Promise<{ person: string; text: string }[]>;
-  sourceMap(doc: Node): { toDoc(pos: number, assoc?: number): number };
-  redraw(): void;
-}
-const EDITOR_PLUGINS = extensionPoint<{ open(document: EditorDocument): ReturnType<typeof editor> }>('editor.plugins', 1);
-
-/** Navigation, as `sidebar.views` 1.0 gives a view (what of it is used here). */
-interface ViewNavigation {
-  files(): NavigationFile[];
-  open(path: string, o?: { in?: OpenIn }): void;
-  onChange(fn: () => void): () => void;
-}
-const SIDEBAR_VIEWS = extensionPoint<{
-  id: string;
-  label: string;
-  icon?: FileIcon;
-  mount(element: HTMLElement, navigation: ViewNavigation): () => void;
-  newItems?(navigation: ViewNavigation): FeatureMenuEntry[];
-}>('sidebar.views', 1);
 
 /** A mark as shown: where it is in the document now, and whose. */
 interface Shown {

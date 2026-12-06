@@ -26,7 +26,7 @@ const nameOf = (pkg: string, sub: string) => (sub === '.' ? pkg : `${pkg}/${sub.
 /** What a kit publishes that is no module: its look's styles, the table itself. */
 const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
 /** The page's alone: a host half never imports them. */
-const PAGE_ONLY = new Set(['@kuraa/feature-kit/client']);
+const PAGE_ONLY = new Set(['@kuraa/feature-kit/client', '@kuraa/editor/contract', '@kuraa/sidebar/contract']);
 
 describe('the table of what is shared', () => {
   it("names each kit's published modules, and no other", () => {

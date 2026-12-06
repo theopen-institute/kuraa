@@ -75,20 +75,20 @@ const percent = () => (total.value ? Math.min(100, Math.floor((got.value / total
 </script>
 
 <template>
-  <div class="file-page" data-testid="file-page">
+  <div class="library-file-page" data-testid="file-page">
     <template v-if="shown">
-      <div v-if="isPdf(file)" ref="pdfBox" class="file-shown" />
-      <div v-else class="item-image"><img :src="shown.url" :alt="file.title" data-testid="item-image"></div>
+      <div v-if="isPdf(file)" ref="pdfBox" class="library-file-shown" />
+      <div v-else class="library-item-image"><img :src="shown.url" :alt="file.title" data-testid="item-image"></div>
     </template>
-    <div v-else class="file-coming">
-      <p class="file-coming-title">{{ file.title }}</p>
+    <div v-else class="library-file-coming">
+      <p class="library-file-coming-title">{{ file.title }}</p>
       <p v-if="arg.itemTitle" class="muted">{{ arg.itemTitle }}</p>
       <template v-if="failed">
         <p class="library-note warn" role="alert">{{ S.fileFailed(failed) }}</p>
         <button type="button" data-testid="file-retry" @click="fetchIt">{{ S.tryAgain }}</button>
       </template>
       <template v-else>
-        <progress class="file-progress" :value="total ? got : undefined" :max="total ?? undefined" :aria-label="S.fetching(arg.from)" data-testid="file-progress" />
+        <progress class="library-file-progress" :value="total ? got : undefined" :max="total ?? undefined" :aria-label="S.fetching(arg.from)" data-testid="file-progress" />
         <p class="muted" data-testid="file-progress-text">
           {{ S.fetching(arg.from) }}
           <template v-if="got || total">{{ total ? S.progressOf(sizeOf(got), sizeOf(total), percent()!) : sizeOf(got) }}</template>
@@ -98,14 +98,3 @@ const percent = () => (total.value ? Math.min(100, Math.floor((got.value / total
   </div>
 </template>
 
-<style>
-.file-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-.file-page > .file-shown { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.file-shown > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.file-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
-.file-coming p { margin: 0 0 6px; overflow-wrap: anywhere; }
-.file-coming-title { font-weight: 600; }
-.file-progress { width: 100%; margin: 14px 0 6px; }
-.item-image { flex: 1; overflow: auto; padding: var(--sp-16); text-align: center; }
-.item-image img { max-width: 100%; }
-</style>

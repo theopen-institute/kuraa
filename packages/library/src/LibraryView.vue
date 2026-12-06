@@ -277,7 +277,7 @@ function who(names: string[]): string {
 </script>
 
 <template>
-  <div class="library" data-testid="library-view">
+  <div class="library-view" data-testid="library-view">
     <p v-if="!refs" class="library-note">{{ S.noSource }}</p>
     <template v-else-if="sources">
       <p v-if="!sources.length" class="library-note" data-testid="library-empty">{{ S.noSource }}</p>
@@ -295,24 +295,24 @@ function who(names: string[]): string {
         <!-- Its collections, a tree: the whole library, or one collection. -->
         <div class="library-collections">
           <button type="button" class="library-tree-toggle" :aria-expanded="treeOpen" data-testid="library-collections-toggle" @click="treeOpen = !treeOpen">
-            <span class="library-caret" :class="{ open: treeOpen }" aria-hidden="true">›</span>{{ collectionName }}
+            <span class="library-caret" :class="{ 'library-caret-open': treeOpen }" aria-hidden="true">›</span>{{ collectionName }}
           </button>
           <ul v-if="treeOpen" class="library-tree" role="tree">
             <li role="treeitem" :aria-selected="collection === null">
-              <button type="button" class="library-tree-row" :class="{ active: collection === null }" data-testid="library-all" @click="collection = null">{{ S.allItems }}</button>
+              <button type="button" class="library-tree-row" :class="{ 'library-tree-row-active': collection === null }" data-testid="library-all" @click="collection = null">{{ S.allItems }}</button>
             </li>
             <li v-if="ownNotes.length" role="treeitem" :aria-selected="collection === ON_THEIR_OWN">
-              <button type="button" class="library-tree-row" :class="{ active: collection === ON_THEIR_OWN }" data-testid="library-own-notes" @click="collection = ON_THEIR_OWN">
+              <button type="button" class="library-tree-row" :class="{ 'library-tree-row-active': collection === ON_THEIR_OWN }" data-testid="library-own-notes" @click="collection = ON_THEIR_OWN">
                 <span class="library-tree-name">{{ S.ownNotes }}</span><span class="library-count">{{ ownNotes.length }}</span>
               </button>
             </li>
             <li v-for="r in tree" :key="r.c.id" role="treeitem" :aria-selected="collection === r.c.id" :aria-expanded="r.more ? expanded.has(r.c.id) : undefined">
               <div class="library-tree-line" :style="{ paddingLeft: `${r.depth * 12}px` }">
                 <button v-if="r.more" type="button" class="library-tree-caret" :aria-label="r.c.name" @click="toggle(r.c.id)">
-                  <span class="library-caret" :class="{ open: expanded.has(r.c.id) }" aria-hidden="true">›</span>
+                  <span class="library-caret" :class="{ 'library-caret-open': expanded.has(r.c.id) }" aria-hidden="true">›</span>
                 </button>
                 <span v-else class="library-tree-caret" />
-                <button type="button" class="library-tree-row" :class="{ active: collection === r.c.id }" :data-testid="`library-collection:${r.c.id}`" @click="collection = r.c.id">
+                <button type="button" class="library-tree-row" :class="{ 'library-tree-row-active': collection === r.c.id }" :data-testid="`library-collection:${r.c.id}`" @click="collection = r.c.id">
                   <span class="library-tree-name">{{ r.c.name }}</span><span class="library-count">{{ r.c.size }}</span>
                 </button>
               </div>
@@ -336,7 +336,7 @@ function who(names: string[]): string {
           <NoteList v-if="refs" :ctx="ctx" :nav="nav" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => (links = l)" />
         </div>
         <ol v-else ref="list" class="library-items" data-testid="library-items">
-          <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">
+          <li v-for="it in items" :key="it.id" class="library-item" :class="{ 'library-item-open': selected === it.id }" :data-testid="`library-item:${it.id}`">
             <button type="button" class="library-row" :aria-current="selected === it.id ? 'page' : undefined" draggable="true" :title="S.dragTitle" @click="choose(it.id, it.title, $event)" @dragstart="drag($event, it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
               <span class="library-title">{{ it.title || S.untitled }}</span>
@@ -362,42 +362,3 @@ function who(names: string[]): string {
   </div>
 </template>
 
-<style>
-.library { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: var(--fs-13); }
-.library-note { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
-.library-note.warn { color: var(--warn, #b45309); }
-.library-head { display: grid; gap: var(--sp-6); padding: var(--sp-8) var(--sp-10) var(--sp-4); }
-.library-choose, .library-search { width: 100%; min-width: 0; font-size: var(--fs-12); }
-.library-collections { padding: 0 var(--sp-6); }
-.library-tree-toggle { display: flex; align-items: center; gap: var(--sp-4); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-5); font-size: var(--fs-12); font-weight: 600; }
-.library-caret { display: inline-block; width: 12px; color: var(--muted); transition: transform 0.1s; }
-.library-caret.open { transform: rotate(90deg); }
-.library-tree { list-style: none; margin: 0 0 4px; padding: 0; max-height: 40vh; overflow: auto; }
-.library-tree-line { display: flex; align-items: center; }
-.library-tree-caret { flex: none; width: 16px; border: 0; background: none; padding: 0; }
-.library-tree-row { flex: 1; display: flex; gap: var(--sp-6); justify-content: space-between; min-width: 0; text-align: left; border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-12); }
-.library-tree > li > .library-tree-row { padding-left: var(--sp-22); width: 100%; }
-.library-tree-row.active { background: var(--selected); }
-.library-tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-count { color: var(--muted); font-variant-numeric: tabular-nums; }
-.library-bar { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-4) var(--sp-12); border-bottom: 1px solid var(--border); font-size: var(--fs-12); color: var(--muted); }
-.library-sort { display: flex; align-items: baseline; gap: var(--sp-4); white-space: nowrap; }
-.library-sort select { font-size: var(--fs-12); }
-.library-items { list-style: none; margin: 0; padding: var(--sp-4) var(--sp-6) var(--sp-12); overflow: auto; flex: 1; }
-.library-row { display: grid; grid-template-columns: 1fr auto; column-gap: var(--sp-6); width: 100%; text-align: left; border: 0; border-radius: var(--r-5); padding: var(--sp-3) var(--sp-6); background: none; }
-.library-row:hover, .library-row:focus-visible, .library-item.open > .library-row { background: var(--selected); }
-.library-who { font-weight: 600; font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-title { grid-column: 1; font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-cited { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: var(--fs-11); color: var(--accent); }
-.library-details { margin: 2px 0 6px; padding: var(--sp-6) var(--sp-8); border-left: 2px solid var(--accent-soft); font-size: var(--fs-12); }
-.library-details p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.library-detail-title { font-weight: 600; }
-.library-details .muted { color: var(--muted); }
-.library-abstract { margin: 4px 0; }
-.library-abstract summary { cursor: pointer; color: var(--muted); }
-.library-actions { display: flex; align-items: center; gap: var(--sp-10); margin-top: 6px; }
-.library-link { border: 0; background: none; padding: 0; color: var(--accent); font-size: var(--fs-12); cursor: pointer; }
-.library-more { width: 100%; font-size: var(--fs-12); padding: var(--sp-4) var(--sp-6); margin-top: 4px; }
-.library-state-not-sent, .library-state-conflict, .library-state-gone, .library-state-problem { color: var(--warn, #b45309); }
-.library-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-top: 1px solid var(--border); font-size: var(--fs-12); }
-</style>

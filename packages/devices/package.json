@@ -20,7 +20,7 @@
       "kuraa.page": "5.0",
       "shell.settings": "1.0",
       "shell.tabs": "1.0",
-      "shell.views": "1.0"
+      "shell.views": "1.1"
     },
     "uses": {
       "kuraa.outside-links": "1.0",

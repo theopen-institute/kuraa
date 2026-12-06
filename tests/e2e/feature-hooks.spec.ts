@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
-import { showView } from './sidebar.js';
+import { openYourSettings, showView } from './sidebar.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const api = (path: string, init: RequestInit = {}) =>
@@ -67,8 +67,8 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   // Its navigation surface, chosen for this device (0417 §7: the navigation region a slot, in Settings › This device):
   // not the workspace's navigation, so the core's menu at the upper left; kept on the device, after a reload too.
   const chooseNavigation = async (which: { label: string } | { index: number }) => {
-    // Settings: ⚙ in the sidebar, else (the bar in its place) the core's menu at the upper left.
-    if (await page.getByTestId('sidebar-settings').isVisible()) await page.getByTestId('sidebar-settings').click();
+    // Settings: at the foot of the sidebar's header menu (0429), else (the bar in its place) the core's menu at the upper left.
+    if (await page.getByTestId('workspace-switcher').isVisible()) await openYourSettings(page);
     else {
       await page.getByTestId('fallback-menu').click();
       await page.getByTestId('fallback-settings').click();

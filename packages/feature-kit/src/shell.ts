@@ -477,6 +477,13 @@ export interface NavigationView {
   mount(element: HTMLElement, navigation: ViewNavigation): () => void;
   /** What it adds to the ＋ menu, after the core's New file and New folder (a manuscript's New chapter). */
   newItems?(navigation: ViewNavigation): FeatureMenuEntry[];
+  /**
+   * Whose it is (0429): `'workspace'`, a way of seeing the open workspace's files (the file tree, a manuscript's
+   * chapters); `'person'`, a place of the person's that is the same whichever workspace is open (the Library, Devices),
+   * offered by navigation beside the workspaces, what is done there going into the open one. Absent: `'workspace'`.
+   * @since shell.views 1.1
+   */
+  scope?: 'workspace' | 'person';
 }
 
 /** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */

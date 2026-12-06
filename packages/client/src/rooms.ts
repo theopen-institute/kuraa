@@ -12,12 +12,12 @@
 // a component's view, 0148), whose messages about the workspace are left to the pane's.
 import { computed, markRaw, shallowReactive, watch } from 'vue';
 import type { Node as PMNode } from 'prosemirror-model';
-import { browserStorage, type FeatureState, type Json, type ProseMirrorRoom, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/feature-kit/client';
+import { browserStorage, type FeatureState, type Json, type ProseMirrorRoom, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/feature-kit/client';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import type { HostApi, RunInfo } from './api.js';
 import { carryOver } from './carry.js';
-import { ChunkRunner } from './runs.js';
+import { ChunkRunner, documentRunner } from './runs.js';
 import type { Settings } from './settings.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
@@ -377,8 +377,11 @@ export function useRooms(ctx: RoomsContext) {
       const s = standings.get(holder)?.saving;
       return s?.state === 'paused' ? s.message : null;
     },
-    /** A room's runner, opened through the core (until step 2's `kuraa.code` gives it). */
-    runnerOf: (room: Room): ChunkRunner | null => (open.has(room as CoreRoom) ? (room as CoreRoom).runner : null),
+    /** A room's runner (0423 step 2: `kuraa.code` 1.1's `runner`), made with the room through the core; none for another's. */
+    runnerOf: (room: Room): DocumentRunner | null => {
+      const r = open.has(room as CoreRoom) ? (room as CoreRoom).runner : null;
+      return r ? documentRunner(r) : null;
+    },
     /** What was carried for files other than `path` let go of: a file opened elsewhere, the renamed one's tab not followed (0136). */
     letGoOfCarried(path: string) {
       for (const p of [...carried.keys()]) if (p !== path) carried.delete(p);

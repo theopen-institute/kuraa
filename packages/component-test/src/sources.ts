@@ -335,9 +335,10 @@ const HOST_SERVICES = new Set(['kuraa.references', 'kuraa.devices', 'kuraa.voice
 
 /**
  * The core's services a page half asks for by name (`ctx.service`), so a manifest naming one its code never asks for is
- * told: documents' rooms (0423 §4), whose `open` needs `workspace.live` in its `may` (read from its `@may`).
+ * told: documents' rooms (0423 §4), whose `open` needs `workspace.live` in its `may` (read from its `@may`); what a
+ * document's format does in an editor, and the blocks drawn in it (0423 step 2).
  */
-const PAGE_SERVICES = new Set(['kuraa.rooms']);
+const PAGE_SERVICES = new Set(['kuraa.rooms', 'kuraa.formats', 'kuraa.blocks']);
 
 /**
  * A component's own sources: the .ts and .vue files under its folder's `src` (or the folder), not its tests or what it

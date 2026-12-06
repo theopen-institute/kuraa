@@ -1,0 +1,18 @@
+/* The personal backup's panel (0422), in Settings › Components › You: every class it draws starts "sync-git-" (0426 §3),
+   beside feature-ui's common ones (`muted`, `error-line`). It looks as the client's Settings drew the classes it had
+   borrowed before (a components group, its notes, the list of devices, a person's row). */
+.sync-git-group { display: grid; gap: var(--sp-6); padding: var(--sp-12) 0; border-top: 1px solid var(--border); }
+.sync-git-note { margin: 0; font-size: var(--fs-12_5); display: grid; gap: var(--sp-4); }
+.sync-git-note code { font-size: var(--fs-12); }
+/* Its backups: a dot for how each stands, its address, its state at the right. */
+.sync-git-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
+.sync-git-list li { display: flex; align-items: center; gap: var(--sp-6); }
+.sync-git-list button { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-8); }
+.sync-git-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); flex: none; }
+.sync-git-dot.sync-git-online { background: var(--accent); }
+.sync-git-who { min-width: 0; overflow-wrap: anywhere; }
+.sync-git-state { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }
+/* An address to add, and its button. */
+.sync-git-add { display: flex; gap: var(--sp-8); }
+.sync-git-add input { flex: 1; font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-4) var(--sp-8); min-width: 0; }
+.sync-git-add button { white-space: nowrap; }

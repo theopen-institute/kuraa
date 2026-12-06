@@ -5,7 +5,7 @@
 // their titles, their words: 0123), the folders' orders, and each document as
 // it is now (its open room's text, else its file).
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/feature-kit/host';
-import { proseWords } from '@kuraa-writer/kernel';
+import { proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { bookItems, joinBook, type BookPart, type CompileEntry } from './book.js';
 import { isCoverImage, isTemplate } from './settings.js';
 

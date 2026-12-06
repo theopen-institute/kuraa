@@ -6,20 +6,20 @@
 // by chance (0419), and the icon, clicked, opens the picker for one chosen. Where the document may not be changed,
 // the icon is shown and nothing is offered.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { EDITOR_OVER_TITLE, type OverTitleDocument, type OverTitlePart } from '@kuraa-writer/editor/contract';
+import { type OverTitleDocument, type OverTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec, WorkspaceFiles } from '@kuraa-writer/editor-kit';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
-import type { ActiveFeature } from './features.js';
+import type { Contributed } from '@kuraa-writer/feature-kit/client';
 import FeatureMount from './FeatureMount.vue';
-import { contributedTo } from './pointsInUse.js';
 import IconPicker from './IconPicker.vue';
 import { randomIcon } from './randomIcon.js';
 import { S } from './strings.js';
 
 const props = defineProps<{
-  features: ActiveFeature[];
+  /** What the components in use contribute here, as the editor reads its point (`ctx.contributions`), each guarded. */
+  parts: Contributed<OverTitlePart>[];
   path: string;
   view: () => EditorView | null;
   headerSpec: HeaderSpec | null;
@@ -66,18 +66,19 @@ const offers = reactive(new Map<string, { label: string; run(from: HTMLElement):
 const offered = computed(() => (props.readOnly ? [] : [...offers.entries()].map(([key, o]) => ({ key, ...o }))));
 
 /** Whether a part is drawn for this document: a part whose `shows` fails is not. */
-function shows(active: ActiveFeature, part: OverTitlePart): boolean {
+function shows(from: string, part: OverTitlePart): boolean {
   try {
-    return part.shows?.(props.path) ?? true;
+    // (Guarded: one that throws says nothing, and is not drawn.)
+    return !part.shows || part.shows(props.path) === true;
   } catch (e) {
-    console.error(`[kuraa] the feature ${active.feature.id} could not say whether it draws over the title`, e);
+    console.error(`[kuraa] the feature ${from} could not say whether it draws over the title`, e);
     return false;
   }
 }
 
 /** Each part drawn in the band, with how to draw it: drawn again only for another document, or as features change. */
-const parts = computed(() => contributedTo(props.features, EDITOR_OVER_TITLE).filter(({ active, value }) => shows(active, value)).map(({ active, value: part }) => {
-  const key = `${active.feature.id}:${part.id}`;
+const parts = computed(() => props.parts.filter(({ from, value }) => shows(from, value)).map(({ from, value: part }) => {
+  const key = `${from}:${part.id}`;
   const ctx: OverTitleDocument = {
     path: () => props.path,
     view: () => props.view(),
@@ -99,7 +100,7 @@ const parts = computed(() => contributedTo(props.features, EDITOR_OVER_TITLE).fi
       const stop = part.mount(el, ctx);
       return () => {
         offers.delete(key);
-        stop();
+        stop?.();
       };
     },
   };

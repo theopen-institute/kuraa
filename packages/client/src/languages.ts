@@ -10,7 +10,7 @@
 import { LanguageDescription, LanguageSupport, StreamLanguage, type Language, type StreamParser } from '@codemirror/language';
 import { languages as KNOWN } from '@codemirror/language-data';
 import { tags as t, tagHighlighter } from '@lezer/highlight';
-import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { HighlightLanguage } from '@kuraa-writer/editor-kit';
 
 export const highlighter = tagHighlighter([
   { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], class: 'tok-comment' },
@@ -52,19 +52,25 @@ const given = new Map<string, () => LanguageSupport>();
 /** Their other names, each to its name. */
 const givenAliases = new Map<string, string>();
 
-/** The formats' languages, as the page has them now (their editor modules, whether or not their editing is on). */
-export function setFormatLanguages(editors: Record<string, FormatEditor>): void {
+/** The languages last set, as given: set again only when they are others. */
+let lastGiven: { readonly [name: string]: HighlightLanguage } | null = null;
+
+/**
+ * The formats' languages, as the page has them now (`kuraa.formats`' `languages`: their editor modules', whether or not
+ * their editing is on), set by the editor as it opens a document and as they change.
+ */
+export function setFormatLanguages(languages: { readonly [name: string]: HighlightLanguage }): void {
+  if (languages === lastGiven) return;
+  lastGiven = languages;
   for (const n of given.keys()) loaded.delete(n);
   given.clear();
   givenAliases.clear();
   const known = (n: string) => !!describe(n) || n in ALIASES || given.has(n) || givenAliases.has(n);
-  for (const e of Object.values(editors)) {
-    for (const [raw, l] of Object.entries(e.languages ?? {})) {
-      const name = raw.toLowerCase();
-      if (known(name)) continue;
-      given.set(name, () => new LanguageSupport(StreamLanguage.define({ ...l, name } as unknown as StreamParser<unknown>)));
-      for (const a of l.aliases ?? []) if (!known(a.toLowerCase())) givenAliases.set(a.toLowerCase(), name);
-    }
+  for (const [raw, l] of Object.entries(languages)) {
+    const name = raw.toLowerCase();
+    if (known(name)) continue;
+    given.set(name, () => new LanguageSupport(StreamLanguage.define({ ...l, name } as unknown as StreamParser<unknown>)));
+    for (const a of l.aliases ?? []) if (!known(a.toLowerCase())) givenAliases.set(a.toLowerCase(), name);
   }
 }
 

@@ -8,6 +8,7 @@
 import { computed, onMounted, ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { BlocksService } from '@kuraa-writer/feature-kit/client';
 import type { CommitInfo } from './api.js';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
 import { S } from './strings.js';
@@ -29,6 +30,8 @@ const props = defineProps<{
   /** The file's path in that commit. */
   path: string;
   formatEditor?: FormatEditor;
+  /** Block renderers (`kuraa.blocks`), as the live editor draws its blocks. */
+  blocks?: BlocksService | null;
   /** The document's text as it is now, in the live editor (null if it is not open). */
   now?: () => string | null;
   /** Whether this person may make the document read as this version (false: they may not change it, 0066). */
@@ -105,7 +108,7 @@ onMounted(() => {
         </template>
       </div>
       <ReadOnlyCode v-else-if="mode === 'source' && !type.editor?.layout" :text="text" :look="formatEditor?.source?.()" />
-      <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :extend="extend" />
+      <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :extend="extend" />
     </div>
   </div>
 </template>

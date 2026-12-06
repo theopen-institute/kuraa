@@ -32,7 +32,6 @@
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/import": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/links": "workspace:*",
     "fflate": "^0.8.3",
     "linkedom": "^0.18.15",

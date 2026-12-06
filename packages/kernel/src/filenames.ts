@@ -27,7 +27,7 @@ const MAX = 60;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
 const SPECIAL: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ð: 'd', þ: 'th', ł: 'l', ı: 'i', ŋ: 'n', '&': ' and ' };
 
-/** The filename stem for a title: 'Tidal energy: a study' → 'tidal-energy-a-study'. */
+/** The filename stem for a title: 'Tidal energy: a study' → 'tidal-energy-a-study'. @since feature-kit 5.0 */
 export function slugify(title: string): string {
   let s = title.toLowerCase().replace(/[ßæœøđðþłıŋ&]/g, (c) => SPECIAL[c] ?? c);
   // Accents off Latin letters; other scripts' marks kept for any-ascii, whose letters they may be part of (й → y).
@@ -57,6 +57,7 @@ const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
  * A path for a document with this title, in `folder` ('' or 'notes/'): its
  * slug and extension, with a number added if the folder has one by that name
  * (`except`: the document's own path, when renaming it).
+ * @since feature-kit 5.0
  */
 export function pathForTitle(title: string, extension: string, folder: string, taken: string[], except?: string): string {
   const used = new Set(taken.filter((p) => p !== except && folderOf(p).toLowerCase() === folder.toLowerCase()).map(stemOf));
@@ -73,6 +74,7 @@ export function pathForTitle(title: string, extension: string, folder: string, t
  * never a name Windows reserves; at most 80 characters, cut at a word;
  * "Untitled" if nothing is left. Unique among `taken` (names in the same
  * folder, case aside), with a number added.
+ * @since feature-kit 5.0
  */
 export function folderName(title: string, taken: Iterable<string> = []): string {
   let s = title.normalize('NFC').replace(/[<>:"\\|?*/\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -139,7 +141,7 @@ const SAYS: Locale = {
  */
 export const spokenDate = (at: Date, now: Date = new Date()): string => formatRelative(at, now, { locale: SAYS });
 
-/** What a document without a title is called until it has one (0270): when it was made, where its name says so. */
+/** What a document without a title is called until it has one (0270): when it was made, where its name says so. @since feature-kit 5.0 */
 export const untitledName = (path: string, now: Date = new Date()): string | null => {
   const at = createdAt(path);
   return at ? spokenDate(at, now) : null;

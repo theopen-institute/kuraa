@@ -37,7 +37,7 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('cork-title')).toHaveText(folder);
-  await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveClass(/\bshown\b/);
+  await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveClass(/\bfiles-shown\b/);
   // Its icon opens and closes it, and nothing else.
   await page.getByTestId(`fold:${folder}`).click();
   await expect(page.getByTestId(`file:${folder}/a.md`)).toHaveCount(0);

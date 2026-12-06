@@ -11,6 +11,7 @@ import { computed, nextTick } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/prosemirror-kit';
+import { KeyboardOff, Redo2, Undo2 } from 'lucide';
 import { S } from './strings.js';
 
 const props = withDefaults(defineProps<{
@@ -28,9 +29,10 @@ const props = withDefaults(defineProps<{
   keyLabel: (keys: string) => string;
 }>(), { place: 'foot', actions: () => [] });
 
-const UNDO = { paths: ['M5.5 3.5 2.5 6.5l3 3', 'M2.5 6.5h7a4 4 0 0 1 0 8h-2'] };
-const REDO = { paths: ['M10.5 3.5l3 3-3 3', 'M13.5 6.5h-7a4 4 0 0 0 0 8h2'] };
-const DONE = { paths: ['M2.5 3.5h11v6h-11z', 'M4.5 5.5h.01M6.5 5.5h.01M8.5 5.5h.01M10.5 5.5h.01M11.5 7.5h-7', 'M6 12l2 2 2-2'] };
+// The bar's own icons are Lucide's, as the format's are.
+const UNDO = { icon: Undo2 };
+const REDO = { icon: Redo2 };
+const DONE = { icon: KeyboardOff };
 
 interface Choice { id: string; label: string; can: boolean; on: boolean; run(): void }
 interface Button {
@@ -150,9 +152,11 @@ function done() {
           :title="b.title"
           :data-testid="`format-bar:${b.id}`"
           @click="b.run()"
-        ><svg v-if="typeof b.glyph !== 'string'" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in b.glyph.paths" :key="i" :d="d" /></svg><template v-else>{{ b.glyph }}</template></button>
+        ><svg v-if="typeof b.glyph !== 'string' && 'icon' in b.glyph" class="editor-format-bar-lucide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><component :is="tag" v-for="([tag, attrs], i) in b.glyph.icon" :key="i" v-bind="attrs" /></svg
+        ><svg v-else-if="typeof b.glyph !== 'string'" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in b.glyph.paths" :key="i" :d="d" /></svg
+        ><template v-else>{{ b.glyph }}</template></button>
       </template>
     </div>
-    <button v-if="!top" type="button" tabindex="-1" class="editor-format-bar-button editor-format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in DONE.paths" :key="i" :d="d" /></svg></button>
+    <button v-if="!top" type="button" tabindex="-1" class="editor-format-bar-button editor-format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg class="editor-format-bar-lucide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><component :is="tag" v-for="([tag, attrs], i) in DONE.icon" :key="i" v-bind="attrs" /></svg></button>
   </div>
 </template>

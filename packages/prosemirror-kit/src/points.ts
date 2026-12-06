@@ -9,8 +9,9 @@ export type PointVersion = `${number}.${number}`;
 /** prosemirror-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A format's editor module on ProseMirror (format-kit's `/prosemirror` until 0434): its plugins, node views, the
-  // looks of its nodes, commands, the formatting bar, help, and the context it is made with.
-  'kuraa.prosemirror': '1.0',
+  // looks of its nodes, commands, the formatting bar, help, and the context it is made with. 1.1: a bar button's glyph
+  // may be one of Lucide's icons.
+  'kuraa.prosemirror': '1.1',
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

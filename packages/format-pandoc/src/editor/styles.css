@@ -266,7 +266,7 @@
 .format-pandoc-swatch-background[data-colour="pink"]::before { background: var(--bg-pink); }
 .format-pandoc-swatch-background[data-colour="red"]::before { background: var(--bg-red); }
 .format-pandoc-looks-row { display: flex; align-items: center; gap: var(--sp-8); min-width: 150px; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); text-align: left; }
-.format-pandoc-looks-row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+.format-pandoc-looks-row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.95; stroke-linecap: round; stroke-linejoin: round; }
 .format-pandoc-looks-row[aria-checked="true"] { color: var(--accent); }
 @media (pointer: coarse) {
   .format-pandoc-looks-swatches { grid-template-columns: repeat(5, 44px); }

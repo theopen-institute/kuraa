@@ -74,6 +74,16 @@ the person's settings. Its page part draws them with the page's service of the s
 `remove`), and `mountCredential(element, name)` puts the core's own credential row in its panel, so the token is never
 typed into the component's code. `@kuraa-writer/sync-git` is the example ([decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)).
 
+## Brokers and providers
+
+Where several components could do one job interchangeably (a source of references, a voice, a sync), the job has a
+**broker**: the component, or the core, that owns a **provider contract** (a point), gathers the components that
+contribute to it, its **providers**, and offers one service for the rest, its **consumers**, who never see a provider.
+References is a broker, Zotero a references provider, the Library view and the editor's @ consumers. To add another
+source of references, make a provider (contribute to the broker's point) rather than a feature of its own: it is listed,
+chosen and cited as every other is. Whether a job has a broker is decided job by job
+([0418](../decisions/0418-the-core-the-shell-and-surfaces.md) §9).
+
 ## Slots: one at a time, chosen in Settings
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the

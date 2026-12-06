@@ -72,7 +72,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     }),
     // Yours, on your other computers (0376): only where workspaces may be added here.
     ...(s.canAdd ? (s.elsewhere ?? []).map((w, i) => ({
-      label: S.workspaceSwitcher.elsewhere(w.name, w.on),
+      label: S.workspaceSwitcher.elsewhere(w.name, w.on, w.backups),
       run: () => act.openHere(w),
       testid: `workspace-yours:${w.id}`,
       divided: i === 0 && s.workspaces.length > 0,

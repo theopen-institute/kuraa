@@ -67,6 +67,8 @@ import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
+import { copyFromBackup, Unreached } from './peers/join.js';
+import { NON_INTERACTIVE } from './git.js';
 import { runProviders, type RunProviders } from './run-providers.js';
 import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
@@ -81,11 +83,11 @@ import { SyncWatch, troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
-import { YourWorkspaces, type HeldHere, type Offered } from './yourWorkspaces.js';
+import { YourWorkspaces, shownBackup, type HeldHere, type Offered } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
 import { importPerson, keepRevoked, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
-import { takeShared } from './shared-credentials.js';
+import { backupSignIn, takeShared } from './shared-credentials.js';
 import { readEveryKept } from './credentialed.js';
 import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
 import { FIRST } from './devicePeople.js';
@@ -181,6 +183,8 @@ export interface HubOptions {
    * workspace joined again) is the same device, not one more the others look for.
    */
   deviceKeyFor?: (workspace: string) => Promise<KeyPair>;
+  /** How long a copy of one of your workspaces waits for your computers that hold it before it comes from its backup (0445). */
+  yoursReachMs?: number;
   /**
    * false: no owner's features, though it listens on this computer alone (0170:
    * a seat, used from a browser through its server, whose settings, folders and
@@ -282,6 +286,8 @@ const JOIN_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** Comments sent back from imports (0415, step 3): so long after a commit (a burst of them once), after a workspace
  * opens, and after the document they go to was open. */
+/** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
+const YOURS_REACH_MS = 15_000;
 const SEND_BACK_MS = 2_000;
 const SEND_BACK_FIRST_MS = 10_000;
 const SEND_BACK_LATER_MS = 30_000;
@@ -718,6 +724,11 @@ export class Hub {
           return p === null ? null : (p ?? (await readPerson()));
         },
         held: () => this.heldHere(),
+        // A kind of backup of a feature you turned off (Settings › Components › You) is not copied from.
+        backupOn: async () => {
+          const chosen = (await you.read().catch(() => null))?.personFeatures ?? {};
+          return (kind: string) => chosen[kind.split('.')[0]!] !== false;
+        },
         heldIds: async () => new Set((await Promise.all(this.entries.map((e) => existsSync(e.dir) ? repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null))).filter((id): id is string => !!id)),
         log: (m) => this.log(m),
       });
@@ -1600,13 +1611,36 @@ export class Hub {
     return (await this.yours?.offered()) ?? null;
   }
 
-  /** One of them copied here (0376), from the computers of yours that hold it, the latest to say so first. */
-  async openYours(workspace: string): Promise<HubWorkspace> {
+  /**
+   * One of them copied here (0376), from the computers of yours that hold it, the latest to say so first; where none of
+   * them answers within a while (or none holds it), from its personal backup (0445). Where it came from: a backup's
+   * address, or null (a computer of yours).
+   */
+  async openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
     this.mayAdd();
     await this.opened();
     const found = await this.yours?.source(workspace);
-    if (!found) throw new HttpError(404, 'That workspace is not on another computer of yours, or is here already');
-    return this.copyFrom(found.src, found.also);
+    if (!found) throw new HttpError(404, 'That workspace is not on another computer of yours or in a backup of yours, or is here already');
+    const { entry, devices, backups } = found;
+    return this.copyHere(entry.workspace, entry.name, async (dir, id) => {
+      if (devices) {
+        try {
+          // With a backup to fall back on, your computers are waited for a while only.
+          return { node: await this.copyFromDevices(dir, id, devices.src, devices.also, backups.length ? (this.o.yoursReachMs ?? YOURS_REACH_MS) : undefined) };
+        } catch (e) {
+          if (!(e instanceof Unreached) || !backups.length) throw e;
+          this.log(`[${id}] ${e.message}: copied from its backup instead`);
+          await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+        }
+      }
+      const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(entry.workspace.id) : undefined;
+      const store = this.you ?? null;
+      const copied = await copyFromBackup({
+        dir, workspace: entry.workspace, backups, env: NON_INTERACTIVE, log: (m) => this.log(`[${id}] ${m}`),
+        login: (url) => backupSignIn(store, url), ...(this.joinName() ? { name: this.joinName() } : {}), ...(deviceKey ? { deviceKey } : {}),
+      });
+      return { backup: shownBackup(copied.from) };
+    });
   }
 
   /**
@@ -1616,36 +1650,54 @@ export class Hub {
    * connection the copy made. Held already: that one.
    */
   async copyFrom(src: DeviceSource, also: { key: string; name: string }[] = []): Promise<HubWorkspace> {
+    return (await this.copyHere(src.workspace, src.name, async (dir, id) => ({ node: await this.copyFromDevices(dir, id, src, also) }))).added;
+  }
+
+  /** A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer. */
+  private async copyFromDevices(dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number): Promise<PeerNode | undefined> {
+    const { bootstrap, relays, person, vouched, heldByServer, present, computer, revokedFile, signing, lan } = this.peerOptions();
+    const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
+    const copied = await copyFromDevice({
+      dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}),
+      ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(signing ? { signing } : {}),
+      ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+    });
+    return copied.node;
+  }
+
+  /**
+   * A workspace copied into a new folder here by `copy`, and opened, its host going on with the node the copy kept, if
+   * any. Held already: that one. Not copied: the folder taken away, and why said.
+   */
+  private async copyHere(
+    workspace: DeviceSource['workspace'],
+    name: string,
+    copy: (dir: string, id: string) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
+  ): Promise<{ added: HubWorkspace; backup: string | null }> {
     const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string }> => {
-      const held = await this.heldWorkspace(src.workspace.id);
+      const held = await this.heldWorkspace(workspace.id);
       if (held) return { held: this.list().find((w) => w.id === held.id)! };
-      if (this.joiningWorkspaces.has(src.workspace.id)) throw new HttpError(409, 'This workspace is being opened here already');
-      const id = this.freeId(src.name);
+      if (this.joiningWorkspaces.has(workspace.id)) throw new HttpError(409, 'This workspace is being opened here already');
+      const id = this.freeId(name);
       this.reserved.add(id);
-      this.joiningWorkspaces.add(src.workspace.id);
-      this.copying.set(id, { id, name: src.name, dir: join(this.root, id) });
+      this.joiningWorkspaces.add(workspace.id);
+      this.copying.set(id, { id, name, dir: join(this.root, id) });
       return { id, dir: join(this.root, id) };
     });
-    if ('held' in prep) return prep.held;
+    if ('held' in prep) return { added: prep.held, backup: null };
     const { id, dir } = prep;
     try {
-      const { bootstrap, relays, person, vouched, heldByServer, present, computer, revokedFile, signing, lan } = this.peerOptions();
-      const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
-      let copied;
+      let copied: { node?: PeerNode | undefined; backup?: string };
       try {
-        copied = await copyFromDevice({
-          dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}),
-          ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(signing ? { signing } : {}),
-          ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(deviceKey ? { deviceKey } : {}),
-        });
+        copied = await copy(dir, id);
       } catch (err) {
         await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
         throw new HttpError(400, (err as Error).message);
       }
-      const name = (await readWorkspaceName(dir)) ?? src.name;
-      return await this.serial(async () => {
+      const shownName = (await readWorkspaceName(dir)) ?? name;
+      const added = await this.serial(async () => {
         try {
-          return await this.add({ id, name, dir, added: new Date().toISOString() }, copied.node);
+          return await this.add({ id, name: shownName, dir, added: new Date().toISOString() }, copied.node);
         } catch (err) {
           await copied.node?.close().catch(() => undefined);
           await this.hosts.get(id)?.close().catch(() => undefined);
@@ -1655,10 +1707,11 @@ export class Hub {
           throw err;
         }
       });
+      return { added, backup: copied.backup ?? null };
     } finally {
       this.reserved.delete(id);
       this.copying.delete(id);
-      this.joiningWorkspaces.delete(src.workspace.id);
+      this.joiningWorkspaces.delete(workspace.id);
     }
   }
 
@@ -2289,7 +2342,8 @@ export class Hub {
     const yours = /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/.exec(url.pathname);
     if (yours && req.method === 'POST') {
       this.mayOwn();
-      return send(res, 201, { workspace: this.shown(await this.openYours(yours[1]!)) });
+      const { added, backup } = await this.openYours(yours[1]!);
+      return send(res, 201, { workspace: this.shown(added), ...(backup ? { backup } : {}) });
     }
     // Your servers (0442): listed, paired by the words a server shows, changed, removed, and handed a workspace; the owner's.
     if (url.pathname === '/hub/api/servers' || url.pathname.startsWith('/hub/api/servers/')) {

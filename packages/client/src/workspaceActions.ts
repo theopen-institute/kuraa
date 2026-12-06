@@ -126,7 +126,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
    * computer (or another of yours that holds it), with no invite link; opened once it is here.
    */
   async function openYours(w: YourWorkspace) {
-    if (!(await askConfirm(S.workspaceSwitcher.openHereAsk(w.name, w.on), S.workspaceSwitcher.openHere))) return;
+    if (!(await askConfirm(S.workspaceSwitcher.openHereAsk(w.name, w.on, w.backups), S.workspaceSwitcher.openHere))) return;
     await copyYours([w]);
   }
 
@@ -138,7 +138,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   async function copyYours(list: YourWorkspace[]) {
     let opened = false;
     for (const w of list) {
-      notice.value = { kind: 'info', text: S.workspaceSwitcher.copying(w.name, w.on[0] ?? '') };
+      notice.value = { kind: 'info', text: S.workspaceSwitcher.copying(w.name, w.on[0] ?? (w.backups?.[0] ? `your backup at ${w.backups[0]}` : '')) };
       try {
         const added = await hubApi.value.openYours(w.id);
         if (!opened) {
@@ -148,7 +148,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         } else {
           await ctx.loadHub();
         }
-        notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name) };
+        notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name, added.backup) };
       } catch (e) {
         fail(e);
       }

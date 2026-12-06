@@ -457,6 +457,17 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   await expect(library.getByRole('treeitem')).toHaveCount(1);
   await expect(library.getByTestId('devices-entry:Thursday')).toContainText('Books');
 
+  // Yours (0429): drawn again (another view shown, as a workspace switched does), the filter and the folders open as they were.
+  await showView(page, 'files:files');
+  await expect(view).toHaveCount(0);
+  await showView(page, 'devices:devices');
+  await expect(tablet.getByTestId('devices-filter')).toHaveValue('thurs');
+  await expect(library.getByRole('treeitem')).toHaveCount(1);
+  await tablet.getByTestId('devices-filter').fill('');
+  await expect(library.getByTestId('devices-entry:A book of my own')).toBeVisible();
+  await tablet.getByTestId('devices-filter').fill('thurs');
+  await expect(library.getByRole('treeitem')).toHaveCount(1);
+
   // A notebook opened in a tab of its own: its text in its styles, its handwriting drawn. Nothing in the workspace.
   const before = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   await library.getByTestId('devices-entry:Thursday').locator('.devices-tree-row').click();
@@ -465,6 +476,11 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   await expect(nb.locator('.devices-style-numbered')).toHaveAttribute('data-number', '1');
   await expect(nb.locator('img.devices-notebook-drawing')).toHaveAttribute('alt', 'Handwriting');
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+  // Where a copy or a link goes, named (0429): the open workspace, as Into says above the view.
+  const workspace = ((await page.getByTestId('sidebar-into-name').textContent()) ?? '').trim();
+  await expect(nb.getByTestId('device-bring-in')).toHaveText(`Copy into ${workspace}`);
+  await expect(nb.getByTestId('device-link')).toHaveText(`Link into ${workspace}`);
+  await expect(nb).toContainText(`not in ${workspace}.`);
   // Brought in from there, though it is in a folder of the person's own (0233): a copy at the top level.
   await nb.getByTestId('device-bring-in').click();
   await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday\.md\./);

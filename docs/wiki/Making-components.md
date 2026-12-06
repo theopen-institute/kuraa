@@ -1,7 +1,7 @@
 # Making components
 
 Kuraa is built of components, and anyone may write one: a feature (something you switch on), a format (a kind of
-document), a theme, a language pack, or the run components (engines, environments, tools, voices, devices). This page
+document), a theme, a language pack, or the run components (engines, environments, tools, devices). This page
 is the map for a feature's author; the [component template](../../templates/component/README.md) is where to start,
 and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
 [0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
@@ -69,6 +69,7 @@ component that names it.
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
 | `@kuraa-writer/library/contract` | The service `library.references`: the person's reference libraries, items, notes and citations | page |
 | `@kuraa-writer/links/contract` | How a link names a heading (`pandocIdentifier`), and where each document id is (`IdLookup`) | page and host |
+| `@kuraa-writer/read-aloud/contract` | `read-aloud.voices` (a source of voices, contributed from a provider's person part: its voices, saying a passage, what it fetches first) and the service `read-aloud.speech` (every source's voices, said, with the person's yes for each workspace) | host |
 | `@kuraa-writer/onetext/contract` | `onetext.seams`: what may be done between two documents in the Text view | page |
 | `@kuraa-writer/references/contract` | `references.sources` (a source of reference libraries, contributed from a provider's person part) and the service `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
@@ -226,7 +227,8 @@ typed into the component's code. `@kuraa-writer/sync-git` is the example ([decis
 Where several components could do one job interchangeably (a source of references, a voice, a sync), the job has a
 **broker**: the component, or the core, that owns a **provider contract** (a point), gathers the components that
 contribute to it, its **providers**, and offers one service for the rest, its **consumers**, who never see a provider.
-References is a broker, Zotero a references provider, the Library view and the editor's @ consumers. To add another
+References is a broker, Zotero a references provider, the Library view and the editor's @ consumers; read aloud a
+broker of voices, Kokoro and Cloud voices its providers. To add another
 source of references, make a provider (contribute to the broker's point) rather than a feature of its own: it is listed,
 chosen and cited as every other is. Whether a job has a broker is decided job by job
 ([0418](../decisions/0418-the-core-the-shell-and-surfaces.md) §9).
@@ -242,6 +244,9 @@ A broker and its providers are features, and what they share is the person's, so
   `return { services: { 'acme.broker.things': { … } } }`, the name under its id and in its `provides`. Any part of a
   feature whose manifest names the service has it from `ctx.service('acme.broker.things')`, the broker's own workspace
   part among them; ask for it as you use it, since it is null where its person part does not run (a server).
+- **A provider's functions are guarded**: one that throws is taken as giving nothing, its error in the log alone.
+  Where the person must read why (a key refused, a model not fetched yet), the contract has the failure given as a
+  value: read aloud's `say` gives `{ failed, status }`, made by `saying(fn)` from what `fn` throws.
 - **A provider's credential is its own**: declared on its `defineHost`, read by its part with `ctx.credential(name)`,
   never seen by the broker. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
   the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.

@@ -3,11 +3,17 @@
 // in Settings › Components, in its row (`shell.settings`), and each chunk's run controls and output (0322, chunks.ts),
 // with what is said beside one whose output or session misses the code above (0320, behind.ts). All through the core's
 // code service (`kuraa.code`), the session the core follows for the open document.
+//
+// Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
+// from styles.css, every class it draws starting "code-", beside feature-ui's common ones), the chunks' controls and
+// output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
+// shares. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/feature-kit/client';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** The Packages dialog's id; its command, `packages`. */
 const PACKAGES = 'code.packages';
@@ -25,7 +31,7 @@ function stateLine(session: CodeSession): FeatureMenuEntry {
     note: `${st.engine} ${state}${starting}${where}`,
     title: env?.message ?? '',
     testid: 'r-state',
-    className: ['r-state', `r-${st.state}`, env && !env.sandboxed ? 'unsandboxed' : '', env && !env.available ? 'unavailable' : ''].filter(Boolean).join(' '),
+    className: ['code-state', `code-state-${st.state}`, env && !env.sandboxed ? 'code-unsandboxed' : '', env && !env.available ? 'code-unavailable' : ''].filter(Boolean).join(' '),
   };
 }
 
@@ -72,6 +78,7 @@ export const codeClient = definePage('code', (ctx) => {
   // Each chunk's run controls and output, and whether they miss the code above as it reads (0320, 0322).
   const stopChunks = code.drawChunks((chunk) => drawChunk(chunk, (keys) => ctx.keyLabel(keys)));
   return {
+    styles: STYLES,
     contributes: [
       contribute(SHELL_SURFACES, {
         id: PACKAGES,
@@ -97,7 +104,7 @@ export const codeClient = definePage('code', (ctx) => {
           if (!session || !st?.runnable) return [];
           const lines: FeatureMenuEntry[] = [stateLine(session)];
           // Where code cannot run now (Podman missing, say): why, and what to do, instead of a Run that fails.
-          if (st.unavailable) lines.push({ note: st.unavailable, testid: 'run-unavailable', className: 'run-unavailable' });
+          if (st.unavailable) lines.push({ note: st.unavailable, testid: 'run-unavailable', className: 'code-run-unavailable' });
           lines.push({ label: S.runAll, title: S.runAllTitle, testid: 'menu-run-all', disabled: !!st.unavailable, run: () => swallow(session.runAll()) });
           if (st.busy) lines.push({ label: S.interrupt, title: S.interruptTitle, testid: 'menu-interrupt', run: () => swallow(session.interrupt()) });
           if (st.state !== 'none') lines.push({ label: S.restart, title: S.restartTitle, testid: 'menu-restart', run: () => swallow(session.restart()) });

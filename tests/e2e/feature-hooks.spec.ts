@@ -259,7 +259,7 @@ test('Running code: the session in the document’s menu, and Packages over Sett
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
   // A chunk's run controls are the component's too (0322): its Run beside Copy, not to press where code cannot run here.
-  await expect(page.locator('.editor-code-node .chunk-actions .chunk-button.run')).toHaveText('▶ Run');
+  await expect(page.locator('.editor-code-node .code-chunk-actions .code-chunk-button.code-chunk-run')).toHaveText('▶ Run');
 
   await page.getByTestId('document-menu-button').click();
   await expect(page.getByTestId('r-state')).toContainText('R ');

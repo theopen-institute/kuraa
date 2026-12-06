@@ -1,0 +1,7 @@
+{
+  "label": "Frozen",
+  "description": "Written against kuraa.theme 1.7, and never written again.",
+  "light": { "bg": "#fbfaf7", "text": "#1d1c1a", "accent": "#2f6f5e" },
+  "dark": { "bg": "#161514", "text": "#ecebe8", "accent": "#7fc4ad" },
+  "sizes": { "radius": 1.2, "doc-text": 18 }
+}

@@ -1,0 +1,123 @@
+// The frozen test components (0434 §7): for each kit, one small component built against its current major, its build
+// committed (packages/component-test/frozen/<kit>-<major>/built/) and never made again, run here against today's host
+// and page, so that "the major it was built against still works" is a tested claim from now on. At a point's new major
+// a new one is built beside the old (frozen/build.mjs), and the old kept: it is then served through the translation
+// (0434 §4), and this test says whether it still runs. feature-kit, the base, has no point of its own: every frozen
+// component with code uses it.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { EditorState } from 'prosemirror-state';
+import type { Page } from '@kuraa-writer/page-kit';
+import { SHELL_MENUS } from '@kuraa-writer/page-kit';
+import type { DocumentType } from '@kuraa-writer/format-kit';
+import type { EditorFormat } from '@kuraa-writer/prosemirror-kit';
+import { loadComponents } from '@kuraa-writer/host';
+import { pageAsServed } from '../../client/src/pointsServed.js';
+import { checkComponent, startTestHost, type TestHost } from '../src/index.js';
+import { contributionsOf, fakeFooterDocument, fakePageContext, fakePlatform } from '../src/fakes.js';
+
+const FROZEN = join(import.meta.dirname, '../frozen');
+const DIRS = readdirSync(FROZEN, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(FROZEN, e.name)).sort();
+const manifest = (name: string) => (JSON.parse(readFileSync(join(FROZEN, name, 'package.json'), 'utf8')) as { kuraa: { requires?: { [p: string]: string }; uses?: { [p: string]: string }; may?: string[] } }).kuraa;
+/** A frozen component's built module, as the page or the host imports it. */
+const built = async <T>(name: string, file: string): Promise<T> => ((await import(pathToFileURL(join(FROZEN, name, 'built', file)).href)) as { default: T }).default;
+
+let host: TestHost;
+beforeAll(async () => {
+  host = await startTestHost({ components: DIRS, files: { 'notes/a.frozen': 'one\ntwo\n', 'notes/b.frozenpm': 'three\n' } });
+}, 60_000);
+afterAll(async () => host?.close());
+
+describe('the frozen components (0434 §7)', () => {
+  it('are one for each kit with points, at its current major', () => {
+    expect(DIRS.map((d) => d.slice(FROZEN.length + 1))).toEqual(['format-kit-5', 'host-kit-1', 'language-kit-1', 'page-kit-1', 'platform-kit-1', 'prosemirror-kit-1', 'run-kit-1', 'theme-kit-1']);
+  });
+
+  it('are each loaded by today’s host, as they were built', async () => {
+    // Each given the host as one: none refused (the host started with them all), each by its id.
+    const loaded = await loadComponents(DIRS, { tolerant: true, from: 'folder' });
+    expect(loaded.components.map((c) => [c.id, c.problem]).sort()).toEqual(
+      ['frozen.edited', 'frozen.format', 'frozen.host', 'frozen.language', 'frozen.page', 'frozen.platform', 'frozen.run', 'frozen.theme'].map((id) => [id, null]),
+    );
+  });
+
+  it('pass today’s check of their build and manifest (a major only served is said, not refused)', async () => {
+    for (const dir of DIRS) {
+      const problems = (await checkComponent(dir, { sources: false })).filter((p) => !p.includes('serves only through a translation'));
+      expect(problems, dir).toEqual([]);
+    }
+  }, 60_000);
+});
+
+describe('host-kit 1 and feature-kit 6: a host half', () => {
+  it('answers its route with what its context gives', async () => {
+    expect(await host.json('/api/features/frozen.host/hello?name=Ada')).toEqual({ hello: 'Hello, Ada', id: 'frozen.host', settings: {} });
+  });
+});
+
+describe('format-kit 5 and prosemirror-kit 1: formats', () => {
+  it('give today’s host their types', async () => {
+    const { files } = await host.json<{ files: { path: string; type: string | null }[] }>('/api/tree');
+    expect(files.filter((f) => f.path.startsWith('notes/')).map((f) => [f.path, f.type])).toEqual([['notes/a.frozen', 'frozen.notes'], ['notes/b.frozenpm', 'frozen.edited']]);
+  });
+
+  it('give today’s editor a module whose plugins run', async () => {
+    const format = await built<EditorFormat>('prosemirror-kit-1', 'client.js');
+    const type = format.type as DocumentType;
+    const ctx = { schema: type.schema, readOnly: false, history: { undo: () => false, redo: () => false }, isRemote: () => false, ui: {} as never, service: () => null };
+    const plugins = format.editor!.plugins!(ctx);
+    let state = EditorState.create({ doc: type.parse('three\n').doc, plugins });
+    state = state.apply(state.tr.insertText('x', 1));
+    expect(plugins[0]!.getState(state)).toBe(1);
+  });
+});
+
+describe('page-kit 1 and platform-kit 1: page halves', () => {
+  it('are served to the page by today’s host', async () => {
+    const { clients } = await host.json<{ clients: { id: string; requires: { [p: string]: string } }[] }>('/api/component-clients');
+    expect(clients.map((c) => [c.id, c.requires]).sort()).toEqual([
+      ['frozen.edited', manifest('prosemirror-kit-1').requires],
+      ['frozen.page', manifest('page-kit-1').requires],
+      ['frozen.platform', manifest('platform-kit-1').requires],
+    ]);
+  });
+
+  it('contribute to the shell’s menus, as today’s page runs a page half (through its harness, 0434 §4)', async () => {
+    const page = pageAsServed(await built<Page>('page-kit-1', 'client.js'), manifest('page-kit-1'));
+    const ctx = fakePageContext({ id: 'frozen.page', may: manifest('page-kit-1').may });
+    const [menus] = contributionsOf(ctx.start(page), SHELL_MENUS);
+    menus!.commands!.find((c) => c.id === 'frozen-say')!.run!();
+    expect(ctx.notified).toEqual([{ text: 'From a frozen page half.', kind: 'info', document: false }]);
+    expect(menus!.documentMenu!(fakeFooterDocument({ path: 'a.md' }))).toEqual([{ note: 'Frozen, at a.md', testid: 'frozen-page' }]);
+  });
+
+  it('ask the device’s service in the version they name', async () => {
+    const platform = fakePlatform();
+    const ctx = fakePageContext({ id: 'frozen.platform', platform });
+    ctx.start(pageAsServed(await built<Page>('platform-kit-1', 'client.js'), manifest('platform-kit-1')));
+    ctx.moment('dropped');
+    ctx.moment('refused');
+    expect(platform.calls.map((c) => [c.member, ...c.args])).toEqual([['impact', 'light'], ['notice', 'error']]);
+  });
+});
+
+describe('theme-kit 1 and language-kit 1: data', () => {
+  it('a theme, offered by today’s host', async () => {
+    const { themes } = await host.json<{ themes: { id: string; theme: { label: string } }[] }>('/api/themes');
+    expect(themes.find((t) => t.id === 'frozen.theme')?.theme.label).toBe('Frozen');
+  });
+
+  it('a language pack, offered by today’s host', async () => {
+    const { languages } = await host.json<{ languages: { id: string; locale: string }[] }>('/api/languages');
+    expect(languages).toContainEqual(expect.objectContaining({ id: 'frozen.language', locale: 'fr' }));
+  });
+});
+
+describe('run-kit: a device’s contribution', () => {
+  it('a tool, listed by today’s host', async () => {
+    const listed = JSON.stringify(await host.json('/api/tools'));
+    expect(listed).toContain('"frozen.tool"');
+  });
+});

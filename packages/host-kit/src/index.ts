@@ -13,7 +13,8 @@ export * from '@kuraa-writer/feature-kit';
 export * from './credentials.js';
 export * from './downloads.js';
 /** The points this kit describes, each at its version (0403, 0434): `kuraa.host`, the host's services, the core's host points. */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 export type MemoryLevel = 'low' | 'critical';

@@ -12,7 +12,8 @@ export * from '@kuraa-writer/feature-kit';
 export * from '@kuraa-writer/feature-kit/storage';
 export * from './sync.js';
 /** The points this kit describes, each at its version (0403, 0434): `kuraa.page`, the shell's, the page's services. */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 /**
  * A moment a person may want to feel (0369, step 4: haptics): a menu opened (`menu`), something set down in its place
  * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`).

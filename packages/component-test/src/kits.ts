@@ -1,15 +1,15 @@
 // The kits whose points a component meets (0403; eight since 0434), each with its table (`POINTS`): which kit
 // describes each point, and every point at the version this Kuraa has. Read by the check of a component's peers
 // (index.ts) and of its sources' versions (sources.ts).
-import type { PointVersion } from '@kuraa-writer/feature-kit';
-import { POINTS as HOST_POINTS } from '@kuraa-writer/host-kit';
-import { POINTS as PAGE_POINTS } from '@kuraa-writer/page-kit';
-import { POINTS as THEME_POINTS } from '@kuraa-writer/theme-kit';
-import { POINTS as LANGUAGE_POINTS } from '@kuraa-writer/language-kit';
-import { POINTS as PLATFORM_POINTS } from '@kuraa-writer/platform-kit';
-import { POINTS as FORMAT_POINTS } from '@kuraa-writer/format-kit';
-import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
-import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
+import type { PointVersion, ServedPoints } from '@kuraa-writer/feature-kit';
+import { POINTS as HOST_POINTS, SERVED as HOST_SERVED } from '@kuraa-writer/host-kit';
+import { POINTS as PAGE_POINTS, SERVED as PAGE_SERVED } from '@kuraa-writer/page-kit';
+import { POINTS as THEME_POINTS, SERVED as THEME_SERVED } from '@kuraa-writer/theme-kit';
+import { POINTS as LANGUAGE_POINTS, SERVED as LANGUAGE_SERVED } from '@kuraa-writer/language-kit';
+import { POINTS as PLATFORM_POINTS, SERVED as PLATFORM_SERVED } from '@kuraa-writer/platform-kit';
+import { POINTS as FORMAT_POINTS, SERVED as FORMAT_SERVED } from '@kuraa-writer/format-kit';
+import { POINTS as PROSEMIRROR_POINTS, SERVED as PROSEMIRROR_SERVED } from '@kuraa-writer/prosemirror-kit';
+import { POINTS as RUN_POINTS, SERVED as RUN_SERVED } from '@kuraa-writer/run-kit';
 
 /**
  * Each kit's package and its table of points. feature-kit is among the kits a component imports, but describes no point
@@ -31,3 +31,9 @@ export const KITS: readonly string[] = ['@kuraa-writer/feature-kit', ...Object.k
 
 /** Every point the kits describe, at the version this Kuraa has. */
 export const KITS_POINTS: { readonly [point: string]: PointVersion } = Object.assign({}, ...Object.values(KIT_POINTS));
+
+/**
+ * The older majors the kits still serve (0434 §2: each kit's `SERVED`, each major at its last minor), through their
+ * translations: a component naming one runs, and `check` reads its code against that major's members.
+ */
+export const KITS_SERVED: ServedPoints = Object.assign({}, HOST_SERVED, PAGE_SERVED, THEME_SERVED, LANGUAGE_SERVED, PLATFORM_SERVED, FORMAT_SERVED, PROSEMIRROR_SERVED, RUN_SERVED);

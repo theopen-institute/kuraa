@@ -1,0 +1,27 @@
+{
+  "name": "@frozen/run-kit-1",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a device's feature contributing a tool to run-kit 1's point (kuraa.run.tools 1.0), its build committed, run against today's host.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.run",
+    "label": "Frozen: a tool",
+    "description": "Built against run-kit, and never built again.",
+    "scope": "device",
+    "onByDefault": true,
+    "host": "./built/host.js",
+    "runtimes": ["node"],
+    "brings": {
+      "features": ["frozen.run"]
+    },
+    "requires": {
+      "kuraa.host": "5.0",
+      "kuraa.run.tools": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/host-kit": ">=1.0.0",
+    "@kuraa-writer/run-kit": ">=5.0.0"
+  }
+}

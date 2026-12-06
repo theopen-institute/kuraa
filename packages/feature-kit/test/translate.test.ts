@@ -1,0 +1,117 @@
+// A point's majors side by side, and older majors served through translations (0434 §2, §4): which version serves one
+// asked for, the steps composed in each direction, a contribution wrapped into the newest's contract, and what is wrong
+// with a kit's tables. Over a test point, `test.example`, at three majors.
+import { describe, expect, it } from 'vitest';
+import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, pointsServed, servedBy, servedProblems, translation, type PointsServed } from '../src/index.js';
+
+// What the host gives at each major (a service), and what a provider gives (its contract).
+interface Given1 { greet(name: string): string }
+interface Given2 { hello(who: { name: string }): string }
+interface Given3 { hello(who: { name: string }, o: { formal: boolean }): string }
+interface Provider1 { id: string; say(): string }
+interface Provider2 { id: string; say(o: { loud: boolean }): string; icon: string }
+interface Provider3 { id: string; say(o: { loud: boolean }): string; icon: string; order: number }
+
+const ONE_TWO = translation<Given2, Given1>('test.example', 1, { given: (g) => ({ greet: (name) => g.hello({ name }) }) });
+const ONE_TWO_PROVIDED = translation<Provider2, Provider1>('test.example', 1, { contributed: (p) => ({ id: p.id, say: () => p.say(), icon: 'default' }) });
+const TWO_THREE = translation<Given3 & Provider3, Given2 & Provider2>('test.example', 2, {
+  given: (g) => ({ hello: (who) => g.hello(who, { formal: false }), id: g.id, say: g.say, icon: g.icon }),
+  contributed: (p) => ({ ...p, hello: (who) => p.hello(who), order: 0 }),
+});
+
+/** The test point at 3.1, serving 2.4 and 1.2 through the steps 1 → 2 → 3. */
+const served: PointsServed = pointsServed([{ POINTS: { 'test.example': '3.1' }, SERVED: { 'test.example': ['2.4', '1.2'] }, TRANSLATIONS: [ONE_TWO, ONE_TWO_PROVIDED, TWO_THREE] }]);
+
+describe('which version serves one asked for (0434 §2)', () => {
+  it('is the newest where it serves it, else the older major served at a minor no older', () => {
+    expect(servedBy('3.1', ['2.4', '1.2'], '3.0')).toBe('3.1');
+    expect(servedBy('3.1', ['2.4', '1.2'], '2.3')).toBe('2.4');
+    expect(servedBy('3.1', ['2.4', '1.2'], '1.2')).toBe('1.2');
+    expect(servedBy('3.1', ['2.4', '1.2'], '1.3')).toBeNull();
+    expect(servedBy('3.1', ['2.4', '1.2'], '3.2')).toBeNull();
+    expect(servedBy('3.1', undefined, '2.0')).toBeNull();
+    expect(servedBy(undefined, ['1.0'], '1.0')).toBe('1.0');
+    expect(servedBy('3.1', ['2.4'], 'two')).toBeNull();
+  });
+});
+
+describe('what the host gives, in the major a manifest names (0434 §4)', () => {
+  const newest: Given3 & Provider3 = { hello: (who, o) => `${o.formal ? 'Good day' : 'Hello'}, ${who.name}`, id: 'core', say: () => 'core', icon: 'star', order: 1 };
+
+  it('is the newest’s object itself where the newest is named, or nothing is, or the point is not one served here', () => {
+    expect(givenAs(served, 'test.example', '3.0', newest)).toBe(newest);
+    expect(givenAs(served, 'test.example', undefined, newest)).toBe(newest);
+    expect(givenAs(served, 'acme.other', '1.0', newest)).toBe(newest);
+  });
+
+  it('goes down through each step from the newest: 3 → 2, and 3 → 2 → 1', () => {
+    expect(givenAs<Given2>(served, 'test.example', '2.1', newest).hello({ name: 'Ada' })).toBe('Hello, Ada');
+    expect(givenAs<Given1>(served, 'test.example', '1.0', newest).greet('Ada')).toBe('Hello, Ada');
+  });
+
+  it('says which step is missing, where one is', () => {
+    const gap: PointsServed = { ...served, translations: [TWO_THREE] };
+    expect(() => givenAs(gap, 'test.example', '1.0', newest)).toThrow('test.example 1 is served, but no translation says what is given in its shape from 2 (test.example, from 1, "given")');
+  });
+});
+
+describe('what a component gives, wrapped into the newest’s contract (0434 §4)', () => {
+  const P1 = extensionPoint<Provider1>('test.example', 1);
+  const P3 = extensionPoint<Provider3>('test.example', 3);
+
+  it('goes up through each step, with the defaults the newer majors want, its token the newest’s', () => {
+    const old = contribute(P1, { id: 'acme', say: () => 'from 1' });
+    const up = contributionAsNewest(served, old);
+    expect(up.point).toEqual({ id: 'test.example', version: 3 });
+    const v = up.contribution as unknown as Provider3;
+    expect([v.id, v.say({ loud: true }), v.icon, v.order]).toEqual(['acme', 'from 1', 'default', 0]);
+    // The same object each time: what is made from it is made once.
+    expect(contributionAsNewest(served, old)).toBe(up);
+  });
+
+  it('wraps one made from its component’s context, as it is made', () => {
+    const old = contributeOpened(P1, (ctx: { name: string }) => ({ id: ctx.name, say: () => 'opened' }));
+    const up = contributionAsNewest(served, old);
+    expect(up.point.version).toBe(3);
+    expect(up.opened!({ name: 'acme' } as never) as unknown as Provider3).toMatchObject({ id: 'acme', icon: 'default', order: 0 });
+  });
+
+  it('leaves the newest’s, a component’s own point’s, and a major not served as they are', () => {
+    const newest = contribute(P3, { id: 'n', say: () => '', icon: '', order: 2 });
+    const own = contribute(extensionPoint<string>('files.rows', 1), 'row');
+    const unserved = contribute(extensionPoint<Provider1>('test.example', 1), { id: 'x', say: () => '' });
+    const onlyTwo: PointsServed = { ...served, served: { 'test.example': ['2.4'] } };
+    expect(contributionsAsNewest(served, [newest, own])).toEqual([newest, own]);
+    expect(contributionAsNewest(onlyTwo, unserved)).toBe(unserved);
+  });
+});
+
+describe('what is wrong with a kit’s tables (0434 §2)', () => {
+  it('is nothing where each older major has its steps to the newest', () => {
+    expect(servedProblems(served)).toEqual([]);
+    expect(servedProblems(pointsServed([{ POINTS: { 'kuraa.page': '5.0' } }]))).toEqual([]);
+  });
+
+  it('names a major served at or above the newest, twice, without its steps, or of no point; and a step nothing needs', () => {
+    const bad = pointsServed([{
+      POINTS: { 'test.example': '3.1', 'test.lone': '2.0' },
+      SERVED: { 'test.example': ['3.0', '1.2', '1.4'], 'test.lone': ['1.0'], 'test.gone': ['1.0'] },
+      TRANSLATIONS: [ONE_TWO, translation('test.unknown', 1, { given: (x) => x }), translation('test.example', 4, { given: (x) => x })],
+    }]);
+    expect(servedProblems(bad)).toEqual([
+      "test.example 3.0 is served (SERVED), but test.example's newest is 3.1: SERVED holds older majors alone",
+      "test.example 1.2 is served, but there is no translation from test.example 2 to 3 (its kit's TRANSLATIONS)",
+      'test.example is served twice at major 1 (SERVED holds each major once, at its last minor)',
+      "test.example 1.4 is served, but there is no translation from test.example 2 to 3 (its kit's TRANSLATIONS)",
+      "test.lone 1.0 is served, but there is no translation from test.lone 1 to 2 (its kit's TRANSLATIONS)",
+      'test.gone is served at 1.0, but no kit offers it (POINTS)',
+      'a translation of test.unknown (from 1) is of no point a kit offers',
+      'a translation of test.example goes from 4, which is not older than its newest, 3.1',
+    ]);
+  });
+
+  it('refuses a step that says neither direction, or goes from no major', () => {
+    expect(() => translation('test.example', 1, {})).toThrow('says neither what is given (given) nor what is contributed (contributed)');
+    expect(() => translation('test.example', 0, { given: (x) => x })).toThrow('goes from a major, a whole number from 1');
+  });
+});

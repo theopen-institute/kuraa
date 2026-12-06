@@ -27,14 +27,14 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
   type Contribution, type Extending,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, contributionsAsNewest, givenAs, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
-import { manifestSchema, OFFERED, scopeProblem, serves, type Manifest } from './manifest-schema.js';
+import { CORE_POINTS, manifestSchema, scopeProblem, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
@@ -195,7 +195,7 @@ const extensionIs = { error: ': its room\'s files need an extension (".json").' 
  * a component loads, and on the page. The editor's own (`editor.plugins`, `editor.embed`, …) are its component's (0423
  * step 4), a feature's points as any other's.
  */
-const isCorePoint = (point: string) => point in OFFERED || /^(kuraa|shell|shown|platform)\./.test(point);
+const isCorePoint = (point: string, served: PointsServed) => point in served.offered || /^(kuraa|shell|shown|platform)\./.test(point);
 const formatAt = { error: ': the format of what it keeps (format) is a whole number from 1.' };
 /** What a host half of the feature contract 4 said that kuraa.host 5.0 says elsewhere (0417 §4), and where. */
 const MOVED: { [was: string]: string } = {
@@ -487,6 +487,11 @@ export class HostFeatures {
     private readonly port: FeaturePort,
     features: HostFeature[] = [],
     manifests: readonly unknown[] = [],
+    /**
+     * What it serves of the core's points (0434 §2, §4): the kits' newest versions, the older majors they still serve,
+     * and the translations that serve them. A test gives a point of its own (`test.example`).
+     */
+    readonly served: PointsServed = CORE_POINTS,
   ) {
     // Each host part checked as it is given, then named by its manifest (a page half alone is its manifest's, checked).
     checkFeatures(features);
@@ -508,7 +513,7 @@ export class HostFeatures {
     }
     for (const f of this.loaded.values()) {
       for (const [point, version] of Object.entries(this.pointsOf(f.id).requires)) {
-        if (isCorePoint(point)) continue;
+        if (isCorePoint(point, this.served)) continue;
         if (!this.providersOf(point, version).length) port.log(`${f.id} requires ${point} ${version}, which no feature here provides: it stays off`);
       }
     }
@@ -530,7 +535,7 @@ export class HostFeatures {
    */
   private requiredFeatures(id: string): string[] {
     return Object.entries(this.pointsOf(id).requires)
-      .filter(([point]) => !isCorePoint(point))
+      .filter(([point]) => !isCorePoint(point, this.served))
       .flatMap(([point, version]) => {
         const by = this.providersOf(point, version);
         return by.length ? by.filter((x) => x !== id).slice(0, 1) : [''];
@@ -701,15 +706,17 @@ export class HostFeatures {
    * The contributions to one of the core's own points (0417 §5), from the features in use, in the order they are
    * listed (0189): the same on every device, however they were turned off and on. Where the core takes one answer, the
    * slot's (`slotted`: 0417 §7); where it asks all (a new document's fields, links outside), each in turn. Each feature's own
-   * (`contributes`) and its session's for this workspace, only where its manifest names the point (0403). Not guarded:
-   * each caller says what a failure is.
+   * (`contributes`) and its session's for this workspace, only where its manifest names the point (0403); one written for
+   * an older major still served, wrapped into the newest's contract (0434 §4). Not guarded: each caller says what a
+   * failure is.
    */
-  private toCore<T>(point: ExtensionPoint<T>): { from: string; value: T }[] {
+  toCore<T>(point: ExtensionPoint<T>): { from: string; value: T }[] {
     const out: { from: string; value: T }[] = [];
     for (const f of this.loaded.values()) {
       if (!this.isOn(f.id) || !this.names(f.id, point.id)) continue;
       const session = this.open.get(f.id)?.session;
-      for (const c of [...(f.contributes ?? []), ...(session?.contributes ?? []), ...(this.port.personContributes?.(f.id) ?? [])]) {
+      // One written for an older major still served, wrapped into the newest's contract (0434 §4).
+      for (const c of contributionsAsNewest(this.served, [...(f.contributes ?? []), ...(session?.contributes ?? []), ...(this.port.personContributes?.(f.id) ?? [])])) {
         if (c.point.id === point.id && c.point.version === point.version && !c.opened) out.push({ from: f.id, value: c.contribution as T });
       }
     }
@@ -1273,7 +1280,8 @@ export class HostFeatures {
     const sched = partScheduler(() => this.port.budget?.() ?? SPEND, (m) => this.port.log(`${f.id}: ${m}`));
     const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), stops: [], sched, ready: Promise.resolve() };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
-    const ctx = this.contextFor(f, () => entry.bus, sched, entry.stops);
+    // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
+    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], this.contextFor(f, () => entry.bus, sched, entry.stops));
     entry.ctx = ctx;
     this.open.set(f.id, entry);
     if (f.format === undefined) return this.makePart(f, entry, ctx);
@@ -1572,7 +1580,7 @@ export class HostFeatures {
           throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
         }
         // Each feature's own, its workspace part's made from its context, and its person part's (0427 §5).
-        const inUse: Extending[] = [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)).map((x) => ({ ...x, contributes: [...(x.contributes ?? []), ...(this.port.personContributes?.(x.id) ?? [])] }));
+        const inUse: Extending[] = [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)).map((x) => ({ ...x, contributes: contributionsAsNewest(this.served, [...(x.contributes ?? []), ...(this.port.personContributes?.(x.id) ?? [])]) }));
         return contributionsTo({ id: f.id, provides: [point] }, point, inUse, (from, e) => {
         this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
       }, (from, make) => {
@@ -1596,8 +1604,9 @@ export class HostFeatures {
         const p = this.pointsOf(f.id);
         const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
         if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
+        // The core's in the major its manifest names (0434 §4): the newest's, translated where that is older.
         const core = this.port.coreService(name);
-        if (core !== undefined) return core as T | null;
+        if (core !== undefined) return core === null ? null : givenAs<T>(this.served, point, asked, core);
         const providers = this.providersOf(point, asked);
         for (const x of providers) {
           const s = this.isOn(x) ? this.open.get(x)?.session.services?.[name] : undefined;

@@ -12,7 +12,8 @@
 
 import { POINTS, versionParts } from './points.js';
 /** The points this kit describes, each at its version (0403, 0434). */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 
 /**
  * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
@@ -141,7 +142,10 @@ export const LEGACY_SIZES = { 'doc-width': { unit: 'rem', least: 30, most: 80, s
 export type LegacySize = keyof typeof LEGACY_SIZES;
 const SIZE_BOUNDS: Record<string, { unit: string; least: number; most: number }> = { ...THEME_SIZES, ...LEGACY_SIZES };
 
-/** A theme: its name for people, and the values it gives (the app's own for the rest). */
+/**
+ * A theme: its name for people, and the values it gives (the app's own for the rest).
+ * @contributed what a theme's author writes (0434 §7: a new member a theme must give is optional, or a major)
+ */
 export interface Theme {
   label: string;
   /** What it is like, in a phrase. */

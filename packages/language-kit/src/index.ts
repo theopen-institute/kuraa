@@ -21,7 +21,8 @@ import {
 import { IntlMessageFormat } from 'intl-messageformat';
 import { POINTS, versionParts } from './points.js';
 /** The points this kit describes, each at its version (0403, 0434). */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 
 /** The language contract's version (0196): a manifest's `"contracts": { "language": "1.0" }`. */
 export const LANGUAGE_API_VERSION = versionParts(POINTS['kuraa.language']).major;
@@ -43,7 +44,10 @@ export const LANGUAGE_LIMITS = {
   description: 200,
 } as const;
 
-/** A language pack: a language's name and messages for the components it covers. */
+/**
+ * A language pack: a language's name and messages for the components it covers.
+ * @contributed what a translator writes (0434 §7: a new member a pack must give is optional, or a major)
+ */
 export interface LanguagePack {
   /** The language, as a BCP 47 tag: `fr`, `pt-BR`, `sr-Latn`. */
   locale: string;

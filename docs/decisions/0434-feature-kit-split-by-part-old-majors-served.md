@@ -1,6 +1,7 @@
 # 0434 · feature-kit split by part; a point's majors side by side, and old majors served
 
-**Status: decided by the owner (2026-12-06); step 1 built ("Step 1, as built", at the end), step 2 to follow.** The owner decided on 6
+**Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the
+end); the point splits proposed in §5 and §6 are merges of their own.** The owner decided on 6
 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language and
 platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that once
 the kits are published an old major keeps working through a translation. This record says how. It changes:
@@ -254,7 +255,7 @@ Where the code still breaks the rule, to be fixed in the point splits above:
 
 Vue is in no kit today but feature-ui.
 
-## 7. The release-time compatibility check (designed here, built in the follow-up)
+## 7. The release-time compatibility check (designed here, built in step 2)
 
 At a release, each point's declarations are compared with the last release's:
 
@@ -315,3 +316,91 @@ Built on `worktree-kits-split`, as §1, §3, §5 and §6 say, with these particu
 - **Not built here**: `SERVED` and the side-by-side majors (§2, needed only at a point's first major after publishing),
   the translations and their harness (§4), the release check (§7), the frozen test components, and the point splits
   proposed in §5 and §6; all in step 2 or merges of their own.
+
+## Step 2, as built
+
+Built on `worktree-434-step2`, as §2, §4 and §7 say, with these particulars:
+
+- **`SERVED` and the translations, in every kit.** Each kit's `points.ts` (run-kit's `base.ts`) exports `SERVED` beside
+  `POINTS`, empty, and each kit's `src/translate/index.ts` its `TRANSLATIONS`, empty: no point has had a major since a
+  publish. feature-kit's `translate.ts` is what they share: `ServedPoints`, `translation()` (a step from a major to the
+  next, `given` and/or `contributed`), `pointsServed()` (the kits' tables merged), `servedBy()` (the newest or the older
+  major that serves a version asked), `givenAs()` (what the host gives, down through each step's `given`),
+  `contributionAsNewest()` (a contribution of an older major wrapped up through each `contributed`, its token the
+  newest's, the same object each time so that what is made from it is made once) and `servedProblems()` (each older major
+  below its point's newest, once, with a step for each major up to it). theme-kit, language-kit, format-kit and
+  prosemirror-kit depend on no other kit, so their `TRANSLATIONS` write the step's shape out.
+- **The harness, the host's and the page's.** The host's tables are `CORE_POINTS` (`manifest-schema.ts`, exported from
+  the host; `OFFERED` is its `offered`); `manifestProblem` takes a version an older major serves; `HostFeatures` takes
+  the tables (a test gives its own: the host's `points` option) and gives a host half its context (`kuraa.host`) and a
+  core service in the major its manifest names, and reads the contributions to the core's points (`toCore`, now
+  public), to a component's own (`contributions`) and to the code points (`run-providers.ts`) wrapped into the newest.
+  Person parts the same. On the page, `packages/client/src/pointsServed.ts`: `PAGE_SERVED`, `unservedOnPage` (the
+  loader's refusal) and `pageAsServed`, which wraps a page half whose manifest names an older major: its context, each
+  core service it asks for, and its contributions. The component clients the host lists say what each `uses` (where it
+  names any), so the page knows the major of a service asked for.
+- **Not built: a component's own points' majors.** A broker that is a component (`files.rows`) has no `SERVED` or
+  translations: its manifest says one version it provides. The kits' points are what outside authors meet first; a
+  broker's majors side by side would need its manifest to say what it serves and its contract to carry the steps (its
+  `extensionPoint` token is where they would go), a step of its own when the first one needs it.
+- **The test point.** `test.example` 1 and 2 is in the tests, not in a kit: feature-kit's `translate.test.ts` (three
+  majors, both directions, a chain, the problems) and the host's `points-served.test.ts` (a component naming
+  `test.example` 1 given the core's service in the old shape, its contribution read in the new with its default; and
+  `kuraa.host` made 6.0 for the test, a host half naming 5.0 given its context through a step).
+- **Kits' run-time exports stay backward compatible (§4, the first way).** Nothing here needed a frozen old run-time:
+  the harness shapes the objects the host gives and reads, and the release check (below) refuses a run-time export gone.
+- **`check` knows it.** A tag naming an older major still served is a member of that major's declarations (the old
+  declarations beside the new, each member tagged with its major, its .0 ones too, as §2 says); a component using
+  members of a major its manifest does not name is told so, and one naming a major only served is told to build against
+  the newest (`sources.ts`, `KITS_SERVED` in `kits.ts`; its tables injectable, `PointTables`).
+- **The release check: `pnpm compat` (`scripts/compat.ts`).** The kits' declarations are committed in
+  `compat/declarations/`: each kit's bundled declarations as its build writes them (`scripts/contract-types.mjs`, whose
+  bundling is now a function, `bundleDeclarations`, its shared chunks named without a hash), their imports of other kits
+  made relative, and `kits.json`, each kit's `POINTS` and `SERVED`. `pnpm compat --write` writes them, and `pnpm compat`
+  refuses where they are not the kits' own, so every change to a kit's declarations or points commits them, as
+  `pnpm schemas` does the schemas. **The baseline** is that folder at the last release (the newest tag `v*` that has
+  it), and until a release carries it, at the first commit that has it: this step's, the kits' declarations as they
+  are now. Versions and whether a kit is published are each side's `package.json`'s, so a release commit, which sets
+  versions alone, leaves the folder as it is. The comparison is tsc's over a generated file of assignments (§7): what the
+  host gives (the default, or `@given`) new to old, what components give (`@contributed`, a type an exported
+  `ExtensionPoint<…>` carries, a `define…`'s parameter: theme-kit's `Theme` and language-kit's `LanguagePack` are tagged)
+  old to new, a function's or a constant's type new to old; every point offered or served still served; no exported
+  type or run-time export gone. A unique symbol both sides declare alike is made one, as two declarations of it never
+  fit. **A break is refused**, saying the kit, the declaration and tsc's words, unless its kit was not yet published in
+  the baseline (`"private": true`: told, not refused, as merit over compatibility holds until then; `--strict` refuses
+  those too), or its kit's major went up and the declaration names (`@since`) a point whose old major is served (let
+  through, and told). **Wired** in CI's Check workflow (after the typecheck, with the history and tags fetched) and in
+  `pnpm release` (`--release <last> <commit>`: both as git has them, nothing built). Tested by
+  `packages/component-test/test/compat.test.ts`: the committed folder the kits' own and fitting itself, and a small
+  kit's breaks of each kind refused, what is no break let be, an unpublished kit's told, a kit major's let through.
+- **Frozen test components.** `packages/component-test/frozen/<kit>-<major>/`, one for each kit with points at its
+  current major: `host-kit-1` (a host half's route, with feature-kit 6's `defineRoute`), `page-kit-1` (the shell's
+  menus), `platform-kit-1` (the device's haptics), `theme-kit-1`, `language-kit-1`, `format-kit-5` (a type of lines),
+  `prosemirror-kit-1` (an editor module's plugin) and `run-kit-1` (a device's tool). Each built once by the template's
+  build into `built/` (`frozen/build.mjs`, which refuses one built already), committed, and run by
+  `packages/component-test/test/frozen.test.ts` against today's host (loaded, checked, its route, types, theme,
+  language, tool) and today's page (each page half through `pageAsServed`, on the fakes). At a point's major a new one
+  is built beside the old, and the old kept. feature-kit, the base, has none of its own: every one with code uses it.
+- **The point audit (§5, §6): no split here.** None is cheap, and none of the proposed is needed by this step. Each with
+  a recommendation:
+  - `kuraa.page` into the base, `kuraa.page.files`, `kuraa.page.window` and `kuraa.drag`: before the first publish, a
+    merge of its own (large: every member tagged, the page gating each point, every page half's manifest);
+    `kuraa.drag` first, as a third-party library's shape is the likeliest to break.
+  - `kuraa.host` into the base, `kuraa.host.person`, `.credentials`, `.downloads`: before the first publish, a merge of
+    its own (large, as `kuraa.page`'s).
+  - `shell.providers` into a point per provider (each a slot already): before the first publish, a medium merge (the
+    page's provider lookup gating by point, the six providers' manifests).
+  - `shell.tabs` into `shell.tabs` and `shell.document-surface`: before the first publish, a medium merge.
+  - `kuraa.code`: left whole, as §5 says, until its runner changes on its own. A split after publishing need not be a
+    major where the old point keeps its members: the new points are additions.
+  - ProseMirror's types in page-kit (§6): with `kuraa.page`'s split, into prosemirror-kit's point.
+  - **The brief, against the code: the base's ProseMirror.** §6 says feature-kit names `prosemirror-model` because
+    `/workspace` re-exports the word counts. Its main entry names it too: the document types it re-exports from the
+    kernel (`DocumentType`, `ParsedDocument`, `MergeResult`, …) are ProseMirror's schemas and nodes. Moving the words
+    alone would leave the base naming it; freeing the base means moving those types to format-kit as well, which
+    host-kit and page-kit would then depend on (host-kit imports only feature-kit and the kernel today). Not cheap: a
+    merge of its own, before the first publish if at all.
+- **Beside this step**: 0426's end (`worktree-426-end`, `worktree-seal-format-rmarkdown`) removes the `unsealed` mark's
+  machinery from the lint and component-test; whichever merges second resolves. A merge that changes a kit's
+  declarations runs `pnpm compat --write`, and a conflict in `compat/declarations/` is resolved by running it again.
+

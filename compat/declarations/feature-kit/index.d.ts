@@ -1,0 +1,738 @@
+export { D as DocumentHeaderFields, a as DocumentTitle, b as DocumentType, F as FileIcon, M as MergeResult, c as MergeSide, P as ParsedDocument, R as Reference, S as ShownGlyph, d as ShownGlyphPage, e as ShownText, f as SourceMap } from './shared-index.d.js';
+import 'prosemirror-model';
+
+/**
+ * An extension point: its id (the offering component's id, a dot, a name:
+ * `files.rows`) and its version, carrying the type of what is contributed to
+ * it. Made with extensionPoint(); compared by id and version, never by identity.
+ */
+interface ExtensionPoint<T = unknown> {
+    readonly id: string;
+    readonly version: number;
+    /** Never set: it carries the contributions' type. */
+    readonly contribution?: T;
+}
+/**
+ * A point's id: the offering component's id (FEATURE_ID: 'files', or one from elsewhere, 'acme.wordcloud'), a dot,
+ * and a name of letters, digits and dashes: 'files.rows', 'acme.wordcloud.shapes'. Its component's is all before the
+ * last dot.
+ */
+declare const POINT_ID: RegExp;
+/** A point's token, for its /contract entry: `extensionPoint<RowExtension>('files.rows', 1)`. */
+declare function extensionPoint<T>(id: string, version: number): ExtensionPoint<T>;
+/** What a component brings to another's point: the point it was written for, and what it gives. */
+interface Contribution<T = unknown> {
+    readonly point: ExtensionPoint<T>;
+    /** What it gives (absent for one made from its component's context: `opened`). */
+    readonly contribution: T;
+    /**
+     * What it gives, made from its own component's context where that is open (contributeOpened): a host half's, made
+     * once for each workspace it is open for.
+     */
+    readonly opened?: (ctx: never) => T;
+}
+/** A contribution, its type checked against the point's: `contribute(ROWS, { drop })`. */
+declare function contribute<T>(point: ExtensionPoint<T>, contribution: T): Contribution<T>;
+/**
+ * A host half's contribution made from its own context (`WorkspaceContext`), for what it gives that reads the workspace
+ * as the component does (its files, its companions, its settings): `contributeOpened(PROPERTIES, (ctx) => ({ … }))`.
+ * Made once for each workspace the component is open for, when first asked for, and given up when it closes; not
+ * asked for while it is not open. A page's halves have one context each and need none of this: on the page, such a
+ * contribution is passed over.
+ */
+declare function contributeOpened<T, C>(point: ExtensionPoint<T>, make: (ctx: C) => T): Contribution<T>;
+/** A contribution as its point's component is given it: from which component, and what it gives. */
+interface Contributed<T> {
+    /** The id of the component it is from. */
+    from: string;
+    value: T;
+}
+/** How a point is written down where only its name is wanted (Settings, FeatureStatus): `files.rows@1`. */
+declare const pointKey: (p: {
+    id: string;
+    version: number;
+}) => string;
+/** The component a point's id names (`files` of `files.rows`, `acme.wordcloud` of `acme.wordcloud.shapes`). */
+declare const pointOwner: (id: string) => string;
+/** What a half of a component says of extension points. */
+interface Extending {
+    id: string;
+    provides?: readonly ExtensionPoint[];
+    contributes?: readonly Contribution[];
+}
+/** What is wrong with what a half says of extension points, in words; null if nothing. */
+declare function extendingProblem(f: Extending): string | null;
+/** A loop among the components' `requires` (`a`, `b`, `a`), or null. A required component not here is no loop. */
+declare function requiresLoop(list: readonly {
+    id: string;
+    requires?: readonly string[];
+}[]): string[] | null;
+/**
+ * Whether a component is in use, given whether each is on by itself
+ * (`onAlone`) and what each requires: on, and every component it requires in
+ * use, all the way down. A required component that is not here is not in use.
+ */
+declare function inUseWith(id: string, onAlone: (id: string) => boolean, requiresOf: (id: string) => readonly string[] | undefined, seen?: ReadonlySet<string>): boolean;
+/**
+ * A contribution made safe for its point's component: each function in it
+ * (itself, or one of its own fields) wrapped, so that one that throws or
+ * rejects is reported (`failed`) and taken as having said nothing
+ * (undefined). A component built on another cannot break it.
+ */
+declare function guarded<T>(value: T, failed: (e: unknown) => void): T;
+/**
+ * The contributions to a point, for the component asking (`asker`, which must
+ * offer it): those of the components in use (`inUse`, in their order) written
+ * for this point and version, each guarded, its failures reported with the id
+ * of the component it is from.
+ */
+declare function contributionsTo<T>(asker: Extending, point: ExtensionPoint<T>, inUse: readonly Extending[], failed: (from: string, e: unknown) => void, 
+/** One made from its component's context (contributeOpened): made, or as made before; undefined where it is not open. Unsaid: passed over. */
+opened?: (from: string, make: (ctx: never) => unknown) => unknown): Contributed<T>[];
+/** Why a contribution is not used, whichever components are on: its point is offered by none here, or not in its version. */
+interface PassedOver {
+    /** The component whose contribution it is. */
+    from: string;
+    point: string;
+    version: number;
+    /** The versions of the point the component offering it has; none: no component here offers it. */
+    offered: number[];
+}
+/** The contributions no component here could use (Settings says why), from every half loaded, on or off. */
+declare function passedOver(halves: readonly Extending[]): PassedOver[];
+
+/**
+ * What the budget is made from of the device's facts (platform-kit's `DeviceFacts`, which satisfies it), so that this
+ * kit, which both halves share, names no other kit (0434 §1).
+ */
+interface BudgetFacts {
+    /** The system asked every app to save battery. */
+    lowPower?: boolean;
+    /** Running on its battery: said, never counted (0389, *Decided* 2). */
+    onBattery?: boolean;
+    /** The network costs. */
+    expensive?: boolean;
+    /** The person asked every app to save data. */
+    constrained?: boolean;
+    /** A network at all. */
+    online?: boolean;
+}
+/** Spend as usual, or save. */
+type Spend = 'spend' | 'save';
+/** What the device may spend now (0389). */
+interface Budget {
+    battery: Spend;
+    data: Spend;
+    /** A network at all: where the device has not said, online. */
+    online: boolean;
+}
+/** A person's choice for this device: follow the system (the default), or save always, or never. */
+type SaveChoice = 'system' | 'always' | 'never';
+/** This device's two choices (Settings › This device). */
+interface SaveChoices {
+    saveBattery: SaveChoice;
+    saveData: SaveChoice;
+}
+declare const SAVE_CHOICES: readonly SaveChoice[];
+declare const DEFAULT_SAVE_CHOICES: SaveChoices;
+/** Nothing saved: a device that says nothing, a server. */
+declare const SPEND: Budget;
+/** The budget from the facts and the person's choices. */
+declare function budgetOf(facts: BudgetFacts, choices?: SaveChoices): Budget;
+/** Whether two budgets are the same. */
+declare const sameBudget: (a: Budget, b: Budget) => boolean;
+/** A round on a clock's resting pace while the device saves its battery (0389): a quarter of an hour. */
+declare const RESTING_MS: number;
+/**
+ * Whether a round on a clock (looking at a device, a library) is due now, `lastMs` after the last one began (ms since
+ * the epoch, 0 for none): never offline; while saving battery, only once RESTING_MS has passed; else whenever the
+ * clock says. News of a change, or a commit, starts a round whatever this says: only the clock's rounds are paced.
+ */
+declare function roundDue(budget: Budget, lastMs: number, now?: number): boolean;
+
+/** The kinds, each the person's to turn off. */
+declare const NOTICE_KINDS: readonly ["comments", "done", "sync", "update"];
+/**
+ * A notice's kind: a comment or reply on a document of yours, or replying to yours (`comments`); a render or run you
+ * asked for, done or failed, after long enough to leave (`done`); sync trouble that lasts (`sync`); an update ready to
+ * install (`update`).
+ */
+type NoticeKind = (typeof NOTICE_KINDS)[number];
+/** What a notice says. */
+interface Notice {
+    kind: NoticeKind;
+    /** What happened, in a line: "Ana replied to your comment". */
+    title: string;
+    /** A line or two more: the reply's words, the document's name. */
+    body?: string;
+    /** The document of the workspace a click opens; else the workspace. */
+    path?: string;
+    /** One of a kind at a time: another with the same tag takes its place. */
+    tag?: string;
+}
+/** The component whose settings say which kinds are shown, and whose page part shows them in a page. */
+declare const NOTIFICATIONS_FEATURE = "notifications";
+/** Whether the person's settings of the component (`features.notifications`) leave a kind on: each is, unless turned off. */
+declare function noticeKindOn(settings: {
+    readonly [key: string]: unknown;
+} | null | undefined, kind: NoticeKind): boolean;
+/** A notice as given, or null: a kind the contract names and a title; the rest only where it is words. */
+declare function noticeOf(said: unknown): Notice | null;
+
+/** A validator that speaks Standard Schema (zod 4, valibot, arktype). */
+interface StandardSchemaV1<Input = unknown, Output = Input> {
+    readonly '~standard': StandardSchemaV1.Props<Input, Output>;
+}
+declare namespace StandardSchemaV1 {
+    interface Props<Input = unknown, Output = Input> {
+        readonly version: 1;
+        readonly vendor: string;
+        readonly validate: (value: unknown) => Result<Output> | Promise<Result<Output>>;
+        readonly types?: Types<Input, Output> | undefined;
+    }
+    type Result<Output> = SuccessResult<Output> | FailureResult;
+    interface SuccessResult<Output> {
+        readonly value: Output;
+        readonly issues?: undefined;
+    }
+    interface FailureResult {
+        readonly issues: ReadonlyArray<Issue>;
+    }
+    interface Issue {
+        readonly message: string;
+        readonly path?: ReadonlyArray<PropertyKey | PathSegment> | undefined;
+    }
+    interface PathSegment {
+        readonly key: PropertyKey;
+    }
+    interface Types<Input = unknown, Output = Input> {
+        readonly input: Input;
+        readonly output: Output;
+    }
+    type InferInput<S extends StandardSchemaV1> = NonNullable<S['~standard']['types']>['input'];
+    type InferOutput<S extends StandardSchemaV1> = NonNullable<S['~standard']['types']>['output'];
+}
+/** What a route's failure is, by code, and the status it is sent with. */
+declare const ROUTE_ERRORS: {
+    /** What was sent is not what the route takes. */
+    readonly 'bad-request': 400;
+    /** The person may not. */
+    readonly forbidden: 403;
+    /** No such thing, or no such route. */
+    readonly 'not-found': 404;
+    /** Not now: it is off, it changed meanwhile, or it is under way. */
+    readonly conflict: 409;
+    /** Too large to take. */
+    readonly 'too-large': 413;
+    /** It cannot be done as asked (a voice that will not say it). */
+    readonly unprocessable: 422;
+    /** It went wrong. */
+    readonly failed: 500;
+    /** What it needs is not here or not reached (a key not set, a device away). */
+    readonly unavailable: 503;
+};
+type RouteErrorCode = keyof typeof ROUTE_ERRORS;
+/** How a route's failure is sent. */
+interface RouteFailure {
+    error: {
+        code: RouteErrorCode;
+        message: string;
+    };
+}
+/** A route's failure: thrown by a handler (`routeError`), and what the page catches. */
+declare class RouteError extends Error {
+    readonly code: RouteErrorCode;
+    readonly name = "RouteError";
+    /** The status it was sent with. */
+    readonly status: number;
+    constructor(code: RouteErrorCode, message: string, status?: number);
+}
+/** A failure to throw from a route's handler: sent as `{ error: { code, message } }`. */
+declare function routeError(code: RouteErrorCode, message: string): RouteError;
+/** The code of a status, for a failure that came without one (a host's own refusal). */
+declare function codeOfStatus(status: number): RouteErrorCode;
+/** A failure as the page has it, from a status and what came with it: the one shape, or a host's own (`{ error }`). */
+declare function failureOf(status: number, body: unknown, fallback: string): RouteError;
+/** Bytes, as a body or a reply: sent as they are, not as JSON. */
+declare const BYTES: {
+    readonly bytes: true;
+};
+type Bytes = typeof BYTES;
+/** What a body or a reply is: JSON, as a schema says, or bytes. */
+type Shape = StandardSchemaV1 | Bytes;
+/** Whether a shape is BYTES. */
+declare const isBytes: (s: Shape | undefined) => s is Bytes;
+/** A reply of bytes, as a handler gives it: the data, its media type, the name it is saved by. */
+interface BytesReply {
+    data: Uint8Array | AsyncIterable<Uint8Array>;
+    /** Its media type (`application/pdf`). */
+    type: string;
+    /** The name it is saved by, if it has one. */
+    name?: string;
+    /** Only saved, never shown (a type the page does not show), by its name. */
+    download?: boolean;
+    /** Its size in bytes, where it is known before it is sent. */
+    size?: number;
+}
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+/** The `:params` of a path, by name. */
+type ParamsOf<P extends string> = P extends `${string}:${infer Name}/${infer Rest}` ? {
+    [K in Name | keyof ParamsOf<Rest>]: string;
+} : P extends `${string}:${infer Name}` ? {
+    [K in Name]: string;
+} : Record<never, never>;
+/** A route, defined once: its host part serves it, its page asks it. */
+interface RouteDef<M extends Method = Method, P extends string = string, Q extends StandardSchemaV1 | undefined = StandardSchemaV1 | undefined, B extends Shape | undefined = Shape | undefined, R extends Shape | undefined = Shape | undefined> {
+    readonly method: M;
+    /** What follows /api/features/<id>/: words joined by `/`, some of them `:params` (`shapes/:name`). */
+    readonly path: P;
+    /** What its query says, each value text, checked as it comes. */
+    readonly query?: Q;
+    /** Its body, checked as it comes: a schema of JSON, or BYTES. None for GET. */
+    readonly body?: B;
+    /** Its reply: a schema of JSON, checked as it is sent; or BYTES. None: it answers with nothing. */
+    readonly reply?: R;
+}
+/** A route's definition, as it is given: its types go with it to both halves. */
+declare function defineRoute<const M extends Method, const P extends string, Q extends StandardSchemaV1 | undefined = undefined, B extends Shape | undefined = undefined, R extends Shape | undefined = undefined>(d: {
+    method: M;
+    path: P;
+    query?: Q;
+    body?: B;
+    reply?: R;
+}): RouteDef<M, P, Q, B, R>;
+/** What a query or a body is, once checked, as a handler has it. */
+type In<S> = S extends Bytes ? Uint8Array : S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : undefined;
+/** What a query or a body is, as the page gives it. */
+type Given<S> = S extends Bytes ? Uint8Array | Blob : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : undefined;
+/** What a reply is, as a handler gives it. */
+type ReplyOut<S> = S extends Bytes ? BytesReply : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : void;
+/** What a reply is, as the page has it: for bytes, the response itself, to read as it comes. */
+type ReplyIn<S> = S extends Bytes ? Response : S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : void;
+type ParamsOfDef<D> = D extends RouteDef<Method, infer P> ? ParamsOf<P> : never;
+type QueryOfDef<D> = D extends RouteDef<Method, string, infer Q> ? Q : never;
+type BodyOfDef<D> = D extends RouteDef<Method, string, StandardSchemaV1 | undefined, infer B> ? B : never;
+type ReplyOfDef<D> = D extends RouteDef<Method, string, StandardSchemaV1 | undefined, Shape | undefined, infer R> ? R : never;
+/** What the page gives `ctx.route` for a route: its params, query and body where it has them, and a signal. */
+type RouteInput<D extends RouteDef> = (keyof ParamsOfDef<D> extends never ? {
+    params?: undefined;
+} : {
+    params: ParamsOfDef<D>;
+}) & (QueryOfDef<D> extends StandardSchemaV1 ? {
+    query: Given<QueryOfDef<D>>;
+} : {
+    query?: undefined;
+}) & (BodyOfDef<D> extends Shape ? {
+    body: Given<BodyOfDef<D>>;
+} : {
+    body?: undefined;
+}) & {
+    signal?: AbortSignal;
+};
+/** Whether `ctx.route` may be called with no input for a route (none of params, query or body). */
+type InputOptional<D extends RouteDef> = keyof ParamsOfDef<D> extends never ? (QueryOfDef<D> extends StandardSchemaV1 ? false : BodyOfDef<D> extends Shape ? false : true) : false;
+/** What the page has back from `ctx.route` for a route. */
+type RouteReply<D extends RouteDef> = ReplyIn<ReplyOfDef<D>>;
+/** What a handler gives back for a route. */
+type RouteAnswer<D extends RouteDef> = ReplyOut<ReplyOfDef<D>>;
+/** What a handler is given for a route: its params, query and body, checked. */
+interface RouteArgs<D extends RouteDef> {
+    params: ParamsOfDef<D>;
+    query: In<QueryOfDef<D>>;
+    body: In<BodyOfDef<D>>;
+}
+/** A value checked by a schema: its output, or a RouteError saying what is wrong (`what`: query, body, reply). */
+declare function checked<S extends StandardSchemaV1>(schema: S, value: unknown, what: 'query' | 'body' | 'reply'): Promise<StandardSchemaV1.InferOutput<S>>;
+/** A schema's issues in words, the first three, each with where it is (`codebook: Expected string`). */
+declare function issuesSaid(issues: ReadonlyArray<StandardSchemaV1.Issue>): string;
+/** Whether a value is a schema that speaks Standard Schema (v1). */
+declare function isStandardSchema(v: unknown): v is StandardSchemaV1;
+/** A path's `:params` filled in, each encoded. */
+declare function pathWith(path: string, params: Readonly<Record<string, string>> | undefined): string;
+/** A path asked for, matched against a route's: its params, decoded; null where it is not that route's. */
+declare function matchPath(pattern: string, path: string): Record<string, string> | null;
+/** Whether two routes' paths could be the same path (a person part's and a workspace part's, on one method). */
+declare function pathsOverlap(a: string, b: string): boolean;
+/** A query as the page gives it, as the URL's: each value as text, none for undefined. */
+declare function queryString(query: unknown): string;
+/** A query as the host reads it for a schema: each name's value, or its values where it is given more than once. */
+declare function queryObject(q: URLSearchParams): Record<string, string | string[]>;
+/** The header a page says who asks in (`Person`, as JSON, URI-encoded): a body of bytes has no room for it. */
+declare const ASKED_BY = "x-kuraa-by";
+
+/**
+ * A workspace's slots, by name: the page's providers (`shell.providers`' `citing`, `search`, `openLink`, and
+ * `folderText`) and the host's one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`,
+ * `kuraa.render-links`; `folderText` is `kuraa.folder-text` too, one choice for both halves, as one feature says which
+ * file is a folder's text on both).
+ */
+declare const WORKSPACE_SLOTS: readonly ["citing", "search", "openLink", "folderText", "compileFolder", "sendBack", "draftText", "renderLinks"];
+type WorkspaceSlot = (typeof WORKSPACE_SLOTS)[number];
+/** A device's slots: the navigation region (by a surface's id), and the page's menus drawn another way (`popupMenus`). */
+declare const DEVICE_SLOTS: readonly ["navigation", "popupMenus"];
+type DeviceSlot = (typeof DEVICE_SLOTS)[number];
+/** The host's one-answer points (0417 §5), each a workspace's slot. */
+declare const HOST_SLOT_POINTS: {
+    readonly [slot in WorkspaceSlot]?: string;
+};
+/**
+ * What is chosen for each slot: a feature's id (for `navigation`, a surface's id). A slot not named is Kuraa's own: the
+ * first in use, in the order the host lists features, where Kuraa's own come first.
+ */
+type SlotChoices = {
+    [slot: string]: string;
+};
+/** Where a workspace's choices are kept in its .kuraa/features.json: a key no feature's id can be. */
+declare const SLOTS_KEY = "$slots";
+/** Whether a name is a workspace's slot. */
+declare const isWorkspaceSlot: (name: string) => name is WorkspaceSlot;
+/** Whether a name is a device's slot. */
+declare const isDeviceSlot: (name: string) => name is DeviceSlot;
+/** Choices as kept: each a slot's name and a string, the rest passed over. */
+declare function slotChoicesOf(v: unknown, slot: (name: string) => boolean): SlotChoices;
+/**
+ * The one of several candidates a slot uses (0417 §7): the one chosen, where it is among them; else the first (Kuraa's
+ * own, listed first). `id` says what a candidate's choice names it by.
+ */
+declare function chosenOf<T>(candidates: readonly T[], chosen: string | undefined, id: (c: T) => string): T | undefined;
+
+/** A point's version, as people and manifests write it: '4.15'. */
+type PointVersion = `${number}.${number}`;
+/**
+ * Whether an offer of a point serves one asked for (0403): the same major, a minor no older. One asked for that is not
+ * a version (`major.minor`) is served by none.
+ */
+declare function serves(offered: PointVersion, asked: string): boolean;
+/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
+declare function versionParts(version: PointVersion): {
+    major: number;
+    minor: number;
+};
+
+/** The older majors a kit still serves of its points, each at its last minor (0434 §2): `{ 'shell.tabs': ['1.3'] }`. */
+type ServedPoints = {
+    readonly [point: string]: readonly PointVersion[];
+};
+/**
+ * One step of a point's translation (0434 §4), from a major (`from`) to the next: what the host gives, offered in the
+ * old shape over the new (`given`: a function of the new major's object), and an old provider's contribution wrapped
+ * into the new contract, with defaults where the new one wants what the old cannot give (`contributed`). A point that
+ * only gives has the first; a provider contract the second; one that is both, both.
+ */
+interface PointTranslation<New = unknown, Old = unknown> {
+    readonly point: string;
+    /** The older major; the step goes to `from + 1`. */
+    readonly from: number;
+    readonly given?: (newer: New) => Old;
+    readonly contributed?: (older: Old) => New;
+}
+/** Any step, whatever its types: what a kit's list (`TRANSLATIONS`) holds. */
+type AnyTranslation = {
+    readonly point: string;
+    readonly from: number;
+    readonly given?: (newer: never) => unknown;
+    readonly contributed?: (older: never) => unknown;
+};
+/**
+ * A step of a point's translation, its types checked against its two majors' declarations:
+ * `translation<Tab2, Tab>('shell.tabs', 1, { given: (t) => ({ … }), contributed: (old) => ({ …old, frame: 'plain' }) })`.
+ */
+declare function translation<New, Old>(point: string, from: number, o: {
+    given?: (newer: New) => Old;
+    contributed?: (older: Old) => New;
+}): PointTranslation<New, Old>;
+/** What the host and the page serve of the kits' points: their newest versions, the older majors, the translations. */
+interface PointsServed {
+    readonly offered: {
+        readonly [point: string]: PointVersion;
+    };
+    readonly served: ServedPoints;
+    readonly translations: readonly AnyTranslation[];
+}
+/** The kits' tables merged into what is served: each kit's `POINTS`, `SERVED` and `TRANSLATIONS`. */
+declare function pointsServed(kits: readonly {
+    POINTS: {
+        readonly [point: string]: string;
+    };
+    SERVED?: ServedPoints;
+    TRANSLATIONS?: readonly AnyTranslation[];
+}[]): PointsServed;
+/**
+ * The version of a point that serves one asked for (0434 §2), or null: the newest (`offered`) where it serves it, else
+ * the older major served (`served`) that does. One asked for that is not a version (`major.minor`) is served by none.
+ */
+declare function servedBy(offered: PointVersion | undefined, served: readonly PointVersion[] | undefined, asked: string): PointVersion | null;
+/**
+ * What the host gives a component of a point (its context, a service), in the major its manifest names (`asked`,
+ * `major.minor`): the newest's object as it is where that is the major asked (or the point is not one served here),
+ * else through each step's `given`, from the newest down (0434 §4).
+ */
+declare function givenAs<T = unknown>(ps: PointsServed, point: string, asked: string | undefined, value: unknown): T;
+/**
+ * A component's contribution as the broker reads it (0434 §4): one written for an older major of a point served here
+ * is wrapped into the newest's contract, its token the newest's (one made from its component's context, `opened`, made
+ * so and then wrapped); any other as it is (the newest's, a component's own point's, or a major not served, which its
+ * reader passes over as before). The same object for the same contribution, so that what is made from it is made once.
+ */
+declare function contributionAsNewest<T = unknown>(ps: PointsServed, c: Contribution<T>): Contribution<T>;
+/** A half's contributions as the broker reads them (contributionAsNewest, each). */
+declare const contributionsAsNewest: (ps: PointsServed, list: readonly Contribution[] | undefined) => Contribution[];
+/**
+ * What is wrong with what is served (0434 §2, §4), each in words; none where every older major served is one below its
+ * point's newest, at a version, and has its steps up to the newest, and every step is of a point and major served.
+ */
+declare function servedProblems(ps: PointsServed): string[];
+
+/**
+ * A comment sent out of Kuraa with the passage it is on (as an annotation names it; null: on the whole document), by
+ * whom, its text and its replies: drawn into a PDF sent to a device (0181, step 4) or put into a render (0216).
+ */
+interface SentComment {
+    quote: {
+        exact: string;
+        prefix?: string;
+        suffix?: string;
+    } | null;
+    by: string;
+    text: string;
+    /** A highlight kept, with nothing written: only its passage highlighted, no box. */
+    highlightOnly?: boolean;
+    replies: {
+        by: string;
+        text: string;
+    }[];
+}
+
+/** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */
+declare const ACKNOWLEDGMENT_GROUPS: readonly ["editing", "together", "documents", "fonts", "platform", "programs"];
+type AcknowledgmentGroup = (typeof ACKNOWLEDGMENT_GROUPS)[number];
+interface Acknowledgment {
+    /** The project's name: `Pandoc`. */
+    name: string;
+    /** Its licence, as its project states it (SPDX where it has one). */
+    licence: string;
+    /** Its page: a web address (http, https). */
+    url: string;
+    /** What it does in Kuraa, in a sentence. */
+    about: string;
+    /** Where Settings shows it: `programs` for one used where it is installed, not part of the app. */
+    group: AcknowledgmentGroup;
+}
+
+/** A highlight made on a device, on a page of what was sent: its text, as the device read it from the page. */
+interface DeviceHighlight {
+    kind: 'highlight';
+    /** Its id on the device, which never changes (a reMarkable's: the page's and the CRDT id of its first fragment). */
+    id: string;
+    /** The text highlighted, its fragments (one per line on the device) joined. */
+    text: string;
+    /** Its colour, as people name it ('yellow'). */
+    colour: string;
+    /** Where in the page's text the device says it starts, if it says. */
+    start?: number;
+    /** Its colour as it is shown (hex). */
+    hex?: string;
+    /**
+     * Where the device drew it: a box for each of its fragments (a line, on a reMarkable), in the file's points, `x`
+     * from the page's middle and `y` from its top, as `DeviceInk.box`. Where to find its text on the page, not its
+     * shape: a PDF reader's highlight follows the glyphs (0251).
+     */
+    rects?: {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+    }[];
+}
+/**
+ * Ink made on a device (step 3): strokes lying close together (a word written in the margin, a circle, an
+ * underline, an arrow), drawn as an SVG of their own.
+ */
+interface DeviceInk {
+    kind: 'ink';
+    /** Its id on the device, which never changes (a reMarkable's: the page's and the CRDT id of its first stroke). */
+    id: string;
+    /** The strokes, drawn: an SVG document of the component's own making, with nothing in it but paths. */
+    svg: string;
+    /**
+     * Where it is on the page, in the file's points: `x` from the page's middle (left of it negative), `y` from its
+     * top; null where the device keeps it relative to something else on the page (a reMarkable's ink on a page with
+     * typed text, anchored to the text).
+     */
+    box: {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+    } | null;
+    /**
+     * Its strokes where they lie, as `box` is (absent where it is null): each one's points ([x, y] in the file's points,
+     * `x` from the page's middle, `y` from its top), its pen's width in points, and its colour (hex), in the order drawn
+     * (0251: written into a PDF reader's ink).
+     */
+    strokes?: {
+        points: [number, number][];
+        width: number;
+        colour: string;
+    }[];
+    /**
+     * What text it is about (0242: placed by the component, by the text of the page it was made on, the PDF format's reading of its text (`PersonContext.shownType(name).layout`)):
+     * the words it lies over, the line beside it, or what it was near. Absent where it is about the page alone: on a
+     * page added on the device, anchored to typed text, or a page whose text could not be read.
+     */
+    about?: InkPlace;
+}
+/** What text ink is about (DeviceInk.about): the words it lies over, the line beside it, or what it was near. */
+type InkPlace = {
+    how: 'over' | 'beside';
+    text: string;
+} | {
+    how: 'near';
+    text: string | null;
+};
+
+/** A contract's version as people read it: '2.3'. */
+declare const versionText: (major: number, minor?: number) => string;
+/** What a feature keeps and sends: JSON. */
+type Json = null | boolean | number | string | Json[] | {
+    [key: string]: Json;
+};
+/**
+ * A place in a live document that moves with everyone's editing: made by the
+ * room (FeatureState.anchorAt, or a seed's anchorAt), read back as a position
+ * (positionOf). Opaque: kept as it is, in the room's state.
+ */
+type Anchor = Json;
+/** Who did something: as the app knows people (their name, email for credit, and colour). */
+interface Person {
+    name: string;
+    email: string;
+    color: string;
+}
+/** Where a workspace says which features are on, and each one's settings: committed, for everyone in it. */
+declare const FEATURES_FILE = ".kuraa/features.json";
+/**
+ * The suffixes of companion folders, kept by the core so that every host keeps
+ * companions with their documents, whether or not it has the feature that
+ * made them: `interviews/p01.md` and `interviews/p01.md.annotations/`.
+ */
+declare const COMPANIONS_FILE = ".kuraa/companions.json";
+/**
+ * A feature's id: it names its routes, its room state and its settings. One of Kuraa's own is a lower-case word
+ * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0196: 'acme.wordcloud'), so that
+ * components nobody coordinated do not take each other's ids.
+ */
+declare const FEATURE_ID: RegExp;
+/** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0196). */
+declare const publisherOf: (id: string) => string | null;
+/** A companion folder's suffix: a dot, then letters, digits, dots and dashes (`.annotations`). */
+declare const COMPANION_SUFFIX: RegExp;
+/** A person's own file's name: `@`, their identity ID, and an extension (`@7f3a…e1.jsonld`). The policy keeps it theirs. */
+declare const OWN_NAME: RegExp;
+/** Whose own file a path is (its name is `@<identity ID>…`), or null. */
+declare function ownerOf(path: string): string | null;
+/** A feature's settings for a workspace: its entry in .kuraa/features.json, without `on`. */
+type FeatureSettings = {
+    [key: string]: Json;
+};
+/**
+ * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
+ * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components › You, kept with
+ * their settings); for this device (Settings › This device, kept on it).
+ */
+type FeatureScope = 'workspace' | 'person' | 'device';
+/** A feature as the host says it stands, for the open workspace (GET /api/features). */
+interface FeatureStatus {
+    id: string;
+    label: string;
+    description: string;
+    /**
+     * On here, as far as the host decides: it has it, the workspace has it on, and every feature it requires is on. A
+     * person's or a device's feature (`scope`) is on here wherever the host has it: whether it is on for you, or for this
+     * device, is the page's to say (0417 §10).
+     */
+    on: boolean;
+    /** The host has it: always, as only what it has is listed (since 0201 no host turns one off; kept for components that read it). */
+    host: boolean;
+    /**
+     * The workspace has it on (.kuraa/features.json). True for a person's or a device's feature, as no workspace decides
+     * it: an entry for it in the workspace's file is not read.
+     */
+    workspace: boolean;
+    /** Where it is switched on (0417 §10): absent, for a workspace. */
+    scope?: FeatureScope;
+    /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
+    onByDefault?: boolean;
+    /** Its settings for the workspace. */
+    settings: FeatureSettings;
+    /** Whether this person may change the workspace's choice and settings (who may change .kuraa/features.json). */
+    mayChange: boolean;
+    /** The suffixes of its companion folders. */
+    companions: string[];
+    /** You: this host's person's identity ID, whose own files you write; null until you have one. */
+    me: string | null;
+    /**
+     * The features it is nothing without (0146): for each point of another's its manifest requires (0403), the feature
+     * here providing it ('' where none does: it is never on). On only while they are.
+     */
+    requires?: string[];
+    /** The extension points its host half contributes to, as `id@version` (0146). */
+    contributes?: string[];
+    /**
+     * Its component's manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own;
+     * and what it may do. Empty where the host has no manifest for it.
+     */
+    points?: FeaturePoints;
+    /**
+     * What its manifest says of documents' header fields (0182, 0417: facts read without running anything), where it says
+     * anything: those it keeps for itself (`own`, not listed among a document's fields in Document settings) and those a
+     * past version restored keeps as the document has them now (`kept`).
+     */
+    header?: FeatureHeaderFields;
+}
+/** A feature's header fields, as its component's manifest says them (`"header": { "own": [...], "kept": [...] }`). */
+interface FeatureHeaderFields {
+    /** Fields it keeps for itself (0182: a document's id), not the writer's to fill in. */
+    own: string[];
+    /** Fields a past version restored keeps as the document has them now (0182: a document's id). */
+    kept: string[];
+}
+/** A feature's points, as its component's manifest names them (0403). */
+interface FeaturePoints {
+    requires: {
+        [point: string]: string;
+    };
+    uses: {
+        [point: string]: string;
+    };
+    provides: {
+        [point: string]: string;
+    };
+    may: string[];
+}
+/**
+ * The order of a folder's files and folders, as people arrange them (0093): a
+ * plain file in the folder, one name per line, read by anyone and by any tool.
+ * What it does not name comes after what it does; a name of nothing there is
+ * passed over. The core writes it; components read it (0126).
+ */
+declare const ORDER_FILE = ".kuraa-order";
+/** The folder ('' for the top) an order file orders, or null if the path is not one. */
+declare function orderedFolder(path: string): string | null;
+/** The order file of a folder ('' for the top). */
+declare const orderFileOf: (folder: string) => string;
+/** The names an order file lists, in order: blank lines and `#` comments passed over, each name once. */
+declare function parseOrder(text: string): string[];
+/** The folder of a document's companions by a suffix: `p01.md.annotations`. */
+declare function companionFolder(doc: string, suffix: string): string;
+/** A person's own companion file of a document: `p01.md.annotations/@<id>.jsonld`. */
+declare function ownFile(doc: string, suffix: string, person: string, extension: string): string;
+/**
+ * The document a companion belongs to, if `path` is a person's own file in a
+ * companion folder by one of `suffixes` (and something is left of the folder's
+ * name); else null.
+ */
+declare function documentOf(path: string, suffixes: readonly string[]): string | null;
+
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, noticeKindOn, noticeOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, slotChoicesOf, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, Shape, SlotChoices, Spend, WorkspaceSlot };

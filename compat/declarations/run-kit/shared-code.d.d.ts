@@ -1,0 +1,892 @@
+import { Writable, Readable } from 'node:stream';
+import { Download } from '../host-kit/index.js';
+
+/**
+ * A comment sent out of Kuraa with the passage it is on (as an annotation names it; null: on the whole document), by
+ * whom, its text and its replies: drawn into a PDF sent to a device (0181, step 4) or put into a render (0216).
+ */
+interface SentComment {
+    quote: {
+        exact: string;
+        prefix?: string;
+        suffix?: string;
+    } | null;
+    by: string;
+    text: string;
+    /** A highlight kept, with nothing written: only its passage highlighted, no box. */
+    highlightOnly?: boolean;
+    replies: {
+        by: string;
+        text: string;
+    }[];
+}
+/**
+ * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
+ * them, both together where it is on no words.
+ */
+declare const commentMarks: (id: string) => {
+    start: string;
+    end: string;
+};
+/** What installing or removing packages came to (0014). */
+interface PackageResult {
+    ok: boolean;
+    /** What to tell the person. */
+    message: string;
+    /** The installer's output, for when something went wrong. */
+    log: string;
+    /** A fresh session is needed to use what changed (e.g. system libraries were added). */
+    restart: boolean;
+}
+
+/**
+ * A shell command updating apt's package lists, trying up to three times while
+ * any could not be fetched (a mirror not reached, a mirror in the middle of a
+ * sync), with a pause between that grows. After the third it goes on with what
+ * it has, as a single `apt-get update` would: what fails then says why.
+ * POSIX sh, for a Containerfile's RUN (`&&` after it) and for scripts run with
+ * `set -eu`. apt before 2.1.16 does not know the option and ignores it.
+ */
+declare const APT_UPDATE: string;
+
+/** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
+type ChunkOutput = {
+    type: 'text';
+    text: string;
+} | {
+    type: 'message';
+    text: string;
+} | {
+    type: 'warning';
+    text: string;
+} | {
+    type: 'error';
+    text: string;
+} | {
+    type: 'note';
+    text: string;
+} | {
+    type: 'image';
+    mime: string;
+    data: string;
+    width: number;
+    height: number;
+} | {
+    type: 'table';
+    columns: string[];
+    types: string[];
+    data: string[][];
+    rownames: string[] | null;
+    nrow: number;
+    ncol: number;
+};
+/**
+ * Which chunk a run belongs to. Chunks have no ids in the file, so a client
+ * matches outputs to chunks by label, then by code, then by position.
+ */
+interface ChunkRef {
+    /** The chunk's label, if it has one. */
+    label: string | null;
+    /** Position among the document's runnable chunks. */
+    index: number;
+    /** hashText of the chunk's code when it ran. */
+    codeHash: string;
+    /** Only part of the chunk ran (a line or a selection). */
+    partial?: boolean;
+}
+type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
+/**
+ * A chunk's run as a session remembers it. A session's steps, in the order they
+ * ran, say what it holds: which version of which chunk it has run.
+ */
+interface RunStep {
+    label: string | null;
+    index: number;
+    codeHash: string;
+    /** The whole chunk ran, without an error. */
+    complete: boolean;
+}
+/** What a run's outputs were computed from: what its session had run before it. */
+interface RunBasis {
+    /** The session it ran in. */
+    session: string;
+    steps: RunStep[];
+}
+/**
+ * What an output was made from (0081): the commit of each history its code could read, and the files it
+ * could read that differed from them. Enough to put those files together again, as they were.
+ */
+interface MadeFrom {
+    /** The workspace's own branch, at the commit it was on (null: none yet). */
+    commit: string | null;
+    /** Each space its code could read (0066), with the commit it was read at. */
+    spaces: {
+        id: string;
+        commit: string;
+    }[];
+    /** Files its code could read that differed from those commits (edited, new or taken away): the first 50. */
+    uncommitted: string[];
+    /** How many more there were. */
+    more?: number;
+}
+interface RunRecord {
+    id: string;
+    path: string;
+    chunk: ChunkRef;
+    /** The engine that ran it, by id (absent on runs from older hosts). */
+    engine?: string;
+    /** What its session had run before it (absent on runs that never started, or from older hosts). */
+    basis?: RunBasis;
+    /** What its code could read, as it ran (0081; absent on runs that never started, or from older hosts). */
+    madeFrom?: MadeFrom;
+    state: RunState;
+    outputs: ChunkOutput[];
+    by: {
+        name: string;
+        color: string;
+    };
+    /** The device of the workspace it ran on, when that is another device than the one showing it (0058). */
+    device?: string;
+    /** Waiting on the device that asked for it until `device`, which would run it, is online (0368). */
+    waiting?: boolean;
+    queuedAt: string;
+    finishedAt: string | null;
+    ms: number | null;
+}
+/** The most files with changes not yet committed that a record names (MadeFrom.uncommitted). */
+declare const MADE_FROM_NAMED = 50;
+/** What an output was made from (0081), read back from a file or another device: its shape checked, or null. */
+declare function checkMadeFrom(v: unknown): MadeFrom | null;
+
+interface Policy {
+    /** How the process sees the workspace; 'none' for helpers that must not see it (package installers). */
+    workspace: 'read-only' | 'read-write' | 'none';
+    /** Whether it may use the network. */
+    network: boolean;
+    /** Memory limit, e.g. '4g'. */
+    memory: string;
+    /** CPU limit, in CPUs. */
+    cpus: number;
+    /** Most processes it may run at once. */
+    pids: number;
+    /**
+     * The most it may write to the folders it writes (scratch, and any private
+     * temporary space), e.g. '2g': the computer's disk is not its to fill. Folders
+     * an engine mounts read-write for itself (a package cache) and a workspace the
+     * operator lets it write are not counted. An environment past it ends the
+     * process, saying why (SandboxProcess.exited's reason).
+     */
+    disk: string;
+    /**
+     * Workspace paths it must not see at all. `.git` by default: code that could
+     * write a git hook there would escape the sandbox the next time git runs.
+     */
+    hide: string[];
+}
+declare const DEFAULT_POLICY: Policy;
+/**
+ * The three folders a process gets, as it sees them, and how to translate. On
+ * the host they are the workspace, a scratch folder (writable: plots, temporary
+ * files), and the engine's files (read-only: a driver script). An environment
+ * makes them, and any further mounts, visible to the process at the paths it
+ * reports, with the access asked for. One that runs processes elsewhere (a
+ * remote server) copies or syncs them; what the process writes to scratch must
+ * be back on the host by the time the process reports it (the engine reads
+ * plots from there).
+ */
+interface PathView {
+    workspace: string;
+    scratch: string;
+    files: string;
+    /** A host path inside one of the three folders, as the process sees it. */
+    inside(hostPath: string): string;
+    /** A path the process gave, as a host path (to read what it wrote to scratch). */
+    outside(insidePath: string): string;
+}
+/** A further host folder the process sees, at a fixed path inside (a package library, say). */
+interface Mount {
+    host: string;
+    inside: string;
+    access: 'read-only' | 'read-write';
+}
+/**
+ * How to provision a container with what an engine's command needs (R and its
+ * packages, say). Environments that run containers build it; others ignore it
+ * and must already have the program.
+ */
+interface ImageRecipe {
+    /** A Containerfile. */
+    containerfile: string;
+    /** Files to put next to it (the build context), by name. */
+    context?: Record<string, string>;
+}
+interface StartRequest {
+    /** A short name, for logs and container names. */
+    name: string;
+    /** Host folders: see PathView. */
+    workspace: string;
+    scratch: string;
+    files: string;
+    /** Further folders, e.g. a package library and cache. */
+    mounts?: Mount[];
+    policy: Policy;
+    /**
+     * The command, built once the environment's view of the paths is known.
+     * argv[0] is a program name the environment resolves (on its PATH).
+     */
+    command(view: PathView): {
+        argv: string[];
+        cwd: string;
+        env?: Record<string, string>;
+    };
+    /** How to provision a container for the command, for environments that use containers. */
+    image?: ImageRecipe;
+    log(message: string): void;
+    /** Progress the user should see, e.g. while an image builds. */
+    status(message: string): void;
+    /**
+     * Aborted when the process is no longer wanted while the environment is still
+     * starting it (its session was stopped, the host is closing): what was begun
+     * for it alone (building an image nobody else waits for) is ended, and
+     * start() rejects. Once started, the process is ended through its own kill().
+     */
+    signal?: AbortSignal;
+}
+interface SandboxProcess {
+    /** May fail once the process has ended (EPIPE); an environment keeps such errors from crashing the host. */
+    stdin: Writable;
+    stdout: Readable;
+    stderr: Readable;
+    view: PathView;
+    /** Ask the running code to stop (SIGINT). The process should survive it. */
+    interrupt(): void;
+    /** End the process. */
+    kill(): void;
+    /**
+     * Resolves once the process has ended and what it wrote to stdout and stderr
+     * has been read. Never rejects. `reason` says, for people, why the environment
+     * ended it, if it did (it went past a limit of the policy).
+     */
+    exited: Promise<{
+        code: number | null;
+        signal: string | null;
+        reason?: string;
+    }>;
+}
+interface EnvironmentStatus {
+    available: boolean;
+    /** What to tell the user: why it is unavailable, or what it is. */
+    message: string;
+    /**
+     * The architecture its processes run on, as `uname -m` names it ('x86_64',
+     * 'aarch64'), if it knows: a tool is installed for it, and used only there.
+     */
+    arch?: string;
+}
+/** A place processes run. Engines start every process through one; see the top of this file. */
+interface Environment {
+    id: string;
+    /** Where code runs, as a phrase: 'in a Podman container'. */
+    label: string;
+    /** A sentence on what it is and what it shields (the Components panel). */
+    description?: string;
+    /**
+     * Whether it enforces the Policy, keeping code away from the computer the
+     * host runs on. A host uses one that does not only with --allow-unsandboxed.
+     */
+    sandboxed: boolean;
+    /** Whether it can run processes now, and what to tell people (why not, or what it is). */
+    check(options: unknown): Promise<EnvironmentStatus>;
+    /** Start a process. `options` are the operator's, for this environment. */
+    start(req: StartRequest, options: unknown): Promise<SandboxProcess>;
+}
+/** What the host gives an engine for one workspace: its sessions and its package manager both get this. */
+interface ComponentContext {
+    /** Where its processes run: start every one through this. */
+    environment: Environment;
+    /** The operator's options for the environment, to pass to its start(). */
+    environmentOptions: unknown;
+    /** The workspace, on the host. */
+    workspace: string;
+    /** The engine's files for this workspace (read-only to its processes): see PathView. */
+    files: string;
+    /** The engine's own folder on the host, shared by every workspace (a package cache, say). */
+    dataDir: string;
+    /** A stable short id for the workspace, for per-workspace things kept in dataDir. */
+    workspaceKey: string;
+    /** What the workspace's processes may touch, as the operator allows. */
+    policy: Policy;
+    /**
+     * What the workspace asks of this engine (its section of .kuraa/run.json).
+     * Unvalidated, and written by people the host does not trust: check it before
+     * it reaches a command, a Containerfile or a path.
+     */
+    requirements: unknown;
+    /** The operator's options for this engine. */
+    options: unknown;
+    /**
+     * Whether people here may install packages (the host's --allow-installs).
+     * What a workspace's requirements would have fetched from the network (packages
+     * in its image, say) is taken only then: elsewhere, refuse what asks for it.
+     */
+    allowInstalls?: boolean;
+    /** Aborted when the host closes: pass it on to start(), and end what was started. */
+    signal?: AbortSignal;
+    log(message: string): void;
+    /** Progress people should see. */
+    status(message: string): void;
+}
+interface EngineContext extends ComponentContext {
+    /** The session's scratch folder on the host (writable by its processes): see PathView. */
+    scratch: string;
+    /** Install packages for the workspace (the host checks it is allowed, and runs one install at a time). */
+    install(refs: string[]): Promise<PackageResult>;
+    /** Remove packages from the workspace's library. */
+    remove(names: string[]): Promise<PackageResult>;
+    /** Packages the session loaded from the environment itself (not the workspace's library), to record. */
+    usedFromEnvironment(packages: {
+        name: string;
+        version: string;
+    }[]): void;
+}
+interface RunRequest {
+    id: string;
+    code: string;
+    /** The chunk header, e.g. `r label, fig.width = 6`. */
+    header: string;
+    /** The document's folder, on the host. */
+    dir: string;
+}
+interface RunResult {
+    outputs: ChunkOutput[];
+    interrupted: boolean;
+}
+/**
+ * A running session. The host calls run() one request at a time, and may call
+ * interrupt() or stop() at any moment, also while the session is still starting:
+ * stop() then must keep its process from starting at all. A session that cannot
+ * start rejects `ready` and resolves `ended`.
+ */
+interface EngineSession {
+    /** Resolves once the session can run code, with a description (e.g. the R version). */
+    ready: Promise<string>;
+    /**
+     * Run code. What the code produced is untrusted: an engine passes on only
+     * outputs it has checked, and reads files the process names only inside scratch.
+     *
+     * It settles, whatever happens: once the session has been stopped (stop()) or
+     * has ended by itself, a run under way resolves (interrupted, with what it had)
+     * or rejects, saying why, at once. A host waits only a short while for it then
+     * before it gives the run up as failed and runs the document's next.
+     */
+    run(req: RunRequest): Promise<RunResult>;
+    interrupt(): void;
+    stop(): Promise<void>;
+    /** Resolves when the session ends by itself (it exited, or crashed), with why. */
+    ended: Promise<string>;
+}
+interface Engine {
+    id: string;
+    label: string;
+    /** A sentence on what it does (the Components panel). */
+    description?: string;
+    /** Chunk engine names it runs, as in a knitr header: ['r']. */
+    handles: string[];
+    open(ctx: EngineContext): EngineSession;
+    /** If the engine manages packages for a workspace. */
+    packages?: PackageManager;
+    /** If the engine renders documents (R: R Markdown and Markdown, to HTML, Word and PDF). */
+    render?: DocumentRenderer;
+}
+/**
+ * A format a document is rendered to, by its id: one of Kuraa's own (`STANDARD_FORMATS`: 'html', 'docx', 'pdf',
+ * 'epub'), or one a renderer describes (`describes`; 0196, step 9), its id its publisher's (`acme.slides`).
+ */
+type RenderFormat = string;
+/** A format as people see it and as its output is named and sent (0196, step 9). */
+interface RenderFormatInfo {
+    id: RenderFormat;
+    /** What people call it: 'Word', 'Slides'. */
+    label: string;
+    /** Its output's file extension, with the dot: '.docx'. */
+    extension: string;
+    /** Its output's media type: 'application/pdf'. One that is HTML is shown, opened alone, with nothing it may run. */
+    mediaType: string;
+}
+/** Kuraa's own formats: their names and their outputs'. */
+declare const STANDARD_FORMATS: readonly RenderFormatInfo[];
+interface RenderContext extends ComponentContext {
+    /**
+     * An empty folder on the host for this render, writable by its processes
+     * (see PathView): intermediate files and the output go here, never into the
+     * workspace.
+     */
+    scratch: string;
+    /**
+     * The longest its processes may run once started, in ms (building an image
+     * does not count): past it, the renderer ends them and says so. A host gives
+     * up a render that goes on well past it (and past what building may take),
+     * aborting `signal`.
+     */
+    timeLimitMs: number;
+    /** Aborted when the render is no longer wanted (the host is closing, or gave it up): end its processes. */
+    signal: AbortSignal;
+    /**
+     * Tools this render may use (TeX, say): see Tool. Absent on a host that offers
+     * none. Parts a tool lacks (read from the log of a failed render) are the
+     * host's to add: it renders again once they are there.
+     */
+    tools?: RenderTools;
+}
+/** Tools for one render. */
+interface RenderTools {
+    /**
+     * Use a tool in this render: the mounts, PATH and environment variables its
+     * processes need, or why it cannot be used. Adds the parts the workspace
+     * records first, where the host allows it.
+     */
+    use(id: string): Promise<ToolUse>;
+}
+type ToolUse = {
+    ok: true;
+    /** Read-only. */
+    mounts: Mount[];
+    /** Folders inside, to put first on PATH. */
+    path: string[];
+    env: Record<string, string>;
+} | {
+    ok: false;
+    /** Why not, in plain words. */
+    reason: string;
+    /**
+     * People here may download it (installs are allowed, it exists for this
+     * architecture): a renderer then answers with `needs` rather than make do
+     * without it.
+     */
+    canDownload: boolean;
+};
+/**
+ * Links the host resolved for a render (0182: a document by its id, `doc:k7f3q2`), by their address as
+ * written: where each goes (`#…`, a section of a book joined from several), or null for its words alone;
+ * and, for one whose text is its address (an autolink), the text it reads as (null: as written).
+ */
+type RenderLinks = {
+    [href: string]: {
+        to: string | null;
+        text: string | null;
+    };
+};
+/**
+ * A block's drawing, for a render (0196, step 12): the block's language (its first class, lowercase) and its text, as
+ * renderDrawingText has it, and the drawing, an SVG file in the render's scratch (relative to it: `drawings/….svg`).
+ */
+interface RenderDrawing {
+    language: string;
+    text: string;
+    file: string;
+}
+/** A block's text as drawings are matched by it: its lines' ends `\n`, without what is blank at its end (the kernel's `drawingText`, as format-kit gives it). */
+declare const renderDrawingText: (text: string) => string;
+interface RenderRequest {
+    /**
+     * The document, on the host: inside the workspace, or, joined from several
+     * (0093), a file the host made, with the files it names beside it (a Word
+     * template, a cover: 0106), which a renderer reads as they are.
+     */
+    input: string;
+    format: RenderFormat;
+    /**
+     * Folders on the host (inside the workspace) where what the document refers
+     * to (images, a bibliography) is found, besides its own: a folder compiled
+     * from documents in several (0093). Renderers that cannot use them leave them.
+     */
+    resources?: string[];
+    /** Links resolved by the host (0182): a renderer that cannot change them leaves them as they are. */
+    links?: RenderLinks;
+    /**
+     * Blocks drawn by block renderers (0196, step 12): each fenced block of the language whose text is the one given
+     * (renderDrawingText: its lines' ends `\n`, nothing blank at its end) shown as the drawing in place of the block,
+     * an image. A renderer that cannot leaves the blocks as text.
+     */
+    drawings?: RenderDrawing[];
+    /**
+     * Bibliographies on the host (inside the workspace) read besides those the
+     * document's header names (0195: the workspace's own, where it has one).
+     * Given to pandoc before the header's (`--bibliography` each, which takes the
+     * place of the header's list, so those are given too, after): a key both
+     * hold is the header's file's.
+     */
+    bibliography?: string[];
+    /**
+     * A document's comments (0216, 0242), described apart from any format, to put into what it makes as that format's
+     * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it as
+     * comments of their own on the same words; one on the whole document, or whose words are not found, at the start of
+     * the text, saying so; a highlight with nothing written left out. What a comment says is text: nothing in it is
+     * markup of the document's format. Given only for a format the renderer names in `takesComments`.
+     */
+    comments?: SentComment[];
+}
+interface RenderResult {
+    ok: boolean;
+    /**
+     * Where the output is, relative to scratch ('out/document.html'). The host
+     * reads it from there, refusing links and anything but a plain file: the
+     * process that made it ran people's code.
+     */
+    output?: string;
+    /** What to tell people, in plain words: what was made, or why not. */
+    message: string;
+    /** What the tools said (rmarkdown's and pandoc's log), for when something went wrong. */
+    log: string;
+    /**
+     * What the document needs that this computer does not have yet, and people
+     * here may download: the app offers to, and renders again when it is there.
+     */
+    needs?: {
+        tool: string;
+    };
+    /**
+     * Where it was given `comments`: how many it put on their words, and how many at the start (on the whole document,
+     * or their words not found). The host says so after its message.
+     */
+    comments?: {
+        placed: number;
+        atStart: number;
+    };
+}
+/**
+ * A renderer (decision 0107): renders documents without an environment, so
+ * without Podman, running no code of theirs. It is given what it reads: the
+ * document, and the files of the workspace it refers to only as the host lets
+ * it have them (`RendererContext.read`). Where both a renderer and an engine
+ * render a file type, the renderer does, unless it says the engine should
+ * (`prefersEngine`: a PDF asking for LaTeX) and one is there.
+ */
+interface Renderer {
+    /** Lower-case letters, digits and dashes. */
+    id: string;
+    label: string;
+    /** File extensions it renders, lower case, with the dot: ['.md']. */
+    extensions: string[];
+    /**
+     * What it reads besides files of its `extensions` (0428 §4): `'pandoc'`, a document of any type that gives
+     * `toPandoc`, rendered through it (the host gives the renderer the document as Pandoc's Markdown). Not a type whose
+     * documents run code (a block its `semantics.code` says runs), which renders where code runs. Devices still offer
+     * renders to each other by `extensions`.
+     */
+    reads?: 'pandoc'[];
+    /** The formats it renders to: Kuraa's own, and those it describes. */
+    formats: RenderFormat[];
+    /** The formats it renders to that are not Kuraa's own, described (0196, step 9). */
+    describes?: RenderFormatInfo[];
+    /** Why it cannot render to a format here (a program it needs is not on this computer), or null. */
+    unavailable(format: RenderFormat): Promise<string | null>;
+    /** Why this render is better made where code runs (a PDF asking for LaTeX), or null. */
+    prefersEngine?(req: RenderRequest): Promise<string | null>;
+    /**
+     * The formats it puts a document's comments into, as their own (`RenderRequest.comments`): ['docx']. To a renderer
+     * without, the host gives none, and they are left out of what it makes: putting them in is the renderer's (0311:
+     * render-pandoc's and engine-r's each do it for Word).
+     */
+    takesComments?: RenderFormat[];
+    render(ctx: RendererContext, req: RenderRequest): Promise<RenderResult>;
+    /**
+     * File extensions it converts into Markdown, lower case, with the dot
+     * (['.docx', '.rtf']): an import (0116). With `convert`.
+     */
+    convertsFrom?: string[];
+    /**
+     * A file of one of those types (`input`, in scratch, put there by the host)
+     * as Markdown, with the media it held (images) written under scratch, where
+     * the Markdown names them by `media` paths. Given nothing of the workspace.
+     */
+    convert?(ctx: RendererContext, req: ConvertRequest): Promise<ConvertResult>;
+    /**
+     * What it downloads when it is first needed, rather than coming with the app
+     * (0135): pandoc, Typst. Its `render` answers with `needs` (a download's id)
+     * while one it needs is not here; the host lists them with the tools, and
+     * downloads one when asked (whether or not code runs here: they run none).
+     */
+    downloads?: Download[];
+    /**
+     * What a host's render page runs for it (0300, 0426 H7), where the host runs no WebAssembly itself (an iPhone's): the
+     * programs it has for the page here, and the files the hub serves the page for them. The host imports no renderer:
+     * it asks each renderer's `page`, in the order they were loaded.
+     */
+    page?: RendererPage;
+}
+/** A file to convert into Markdown (0116). */
+interface ConvertRequest {
+    /** The file, in the render's scratch folder. */
+    input: string;
+    /**
+     * Whether to keep the comments it holds (a Word document's, 0199): each marked in the Markdown where it is
+     * (`commentMarks`) and given in `ConvertResult.comments`. Without it, comments are left out.
+     */
+    comments?: boolean;
+}
+/** A comment a converted file held (0199): its text (Markdown), who wrote it and when, where the file says. */
+interface ConvertedComment {
+    /** As the Markdown's marks name it. */
+    id: string;
+    body: string;
+    author: string | null;
+    /** ISO 8601, where the file says. */
+    date: string | null;
+}
+
+interface ConvertResult {
+    ok: boolean;
+    /** The Markdown (pandoc's), its images named by the paths in `media`. */
+    markdown?: string;
+    /** Media it held: each one's path as the Markdown names it, and where it is, relative to scratch. */
+    media?: {
+        name: string;
+        file: string;
+    }[];
+    /** The comments it held, where they were asked for (`ConvertRequest.comments`), marked in `markdown`. */
+    comments?: ConvertedComment[];
+    /** In plain words: what was made, or why not. */
+    message: string;
+    log: string;
+}
+/** What the host gives a renderer for one render. */
+interface RendererContext {
+    /** An empty folder for this render: the output goes here (`RenderResult.output`, relative to it). */
+    scratch: string;
+    /** The workspace's folder: what the document refers to is relative to it, or to `RenderRequest.resources`. */
+    workspace: string;
+    /**
+     * A file of the workspace (a path relative to it) as this render may have
+     * it: inside the workspace, not in .git, through no link, not hidden from
+     * the document's readers (0066); null if not, or not there.
+     */
+    read(path: string): Promise<Buffer | null>;
+    /**
+     * The longest the render may take, in ms: past it, the renderer stops and says so. A host gives up a render that
+     * goes on a while past it, aborting `signal`.
+     */
+    timeLimitMs: number;
+    signal: AbortSignal;
+    log(message: string): void;
+    /** What is happening now, for people waiting. */
+    status(message: string): void;
+    /**
+     * Where the host runs no WebAssembly itself (an iPhone's, whose JavaScript has no JIT): somewhere that does, running
+     * the programs it carries on files handed to it (0300). Absent, a renderer runs its WebAssembly itself.
+     */
+    webAssembly?: WebAssemblyJobs;
+}
+/** A program's files, by path ('work/a.md', 'out/document.typ'), as bytes (0300). */
+type JobFiles = Record<string, Uint8Array>;
+/**
+ * One run of a program (0300), given these files and nothing else: its folders are those their paths begin with
+ * (work/, out/), seen by it as /work and /out.
+ */
+interface ProgramJob {
+    /**
+     * One of `WebAssemblyJobs.programs`:
+     *   'pandoc'  pandoc, with these arguments (its command line, as pandoc.wasm is given it under WASI);
+     *   'typst'   Typst compiling `args[0]` (/out/document.typ) to a PDF beside it (.pdf for .typ), with the fonts it
+     *             comes with, no package, and no file but these.
+     */
+    program: string;
+    args: string[];
+    files: JobFiles;
+}
+/** What a job came to (0300). */
+interface ProgramRun {
+    /** Its exit status: 0, done. */
+    code: number;
+    /** What it wrote: each file it made or changed, by its path as in the job. */
+    files: JobFiles;
+    /** What it printed. */
+    said: string;
+    /** Why it failed, where it says so other than by printing (Typst's diagnostics). */
+    error?: string;
+}
+/** Somewhere WebAssembly runs, for a host that runs none (0300): a sealed page of the app's, its programs carried. */
+interface WebAssemblyJobs {
+    /** The programs it has: 'pandoc', 'typst'. */
+    programs: string[];
+    /** A job, run; given up, its program stopped, when `signal` aborts. */
+    run(job: ProgramJob, signal: AbortSignal): Promise<ProgramRun>;
+}
+/**
+ * A file the hub serves a render page (0300, 0426 H7), under its render tools: one of this computer's to send as it is
+ * (`file`, a path), or the bytes made for it (`text`), and its media type.
+ */
+interface RenderPageFile {
+    file?: string;
+    text?: string;
+    type: string;
+}
+/**
+ * What a renderer gives a host's render page (0426 H7): the programs the page runs for it (`ProgramJob.program`), and
+ * the files the page loads them from. Names are one namespace for the hub's render tools: the first renderer to give
+ * a name serves it.
+ */
+interface RendererPage {
+    /** The programs it has for the page here ('pandoc', 'typst'): what the page will say it has, once it has connected. */
+    programs(): string[];
+    /** A file the page may have, by its name under the render tools ('tools.json', 'pandoc.wasm'); null for any other. */
+    file(name: string): Promise<RenderPageFile | null>;
+}
+/** Renders documents of some file types to some formats, through the engine's environment. */
+interface DocumentRenderer {
+    /** File extensions it renders, lower case, with the dot: ['.rmd', '.md']. */
+    extensions: string[];
+    /** The formats it renders to: Kuraa's own, and those it describes. */
+    formats: RenderFormat[];
+    /** The formats it renders to that are not Kuraa's own, described (0196, step 9). */
+    describes?: RenderFormatInfo[];
+    /** The formats it puts a document's comments into, as their own (`RenderRequest.comments`), as a Renderer's. */
+    takesComments?: RenderFormat[];
+    render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
+}
+interface PackageInfo {
+    name: string;
+    version: string;
+    /** In the workspace's own library, or part of the environment (its image). */
+    source: 'workspace' | 'environment';
+}
+
+interface PackageContext extends ComponentContext {
+    /** Commit files the manager changed in the workspace (its manifest), crediting whoever asked. */
+    commit(paths: string[], message: string): Promise<void>;
+}
+/**
+ * Packages for a workspace. Refs and names come from people the host does not
+ * trust (the app, code in a chunk, a manifest in the workspace): a manager
+ * checks them before they reach an installer or a path.
+ */
+interface PackageManager {
+    list(ctx: PackageContext): Promise<PackageInfo[]>;
+    install(ctx: PackageContext, refs: string[]): Promise<PackageResult>;
+    remove(ctx: PackageContext, names: string[]): Promise<PackageResult>;
+    /** Bring the workspace's library in line with its manifest (a fresh clone, another machine). Null if nothing to do. */
+    restore(ctx: PackageContext): Promise<PackageResult | null>;
+    /** Record packages a session used from the environment, so the workspace works where the environment lacks them. */
+    recordUsed(ctx: PackageContext, packages: {
+        name: string;
+        version: string;
+    }[]): Promise<void>;
+}
+/** What a tool's installer prints last on standard output, before its answer as JSON. */
+declare const TOOL_REPLY_PREFIX = "\u001Fkuraa-tool\u001F";
+/** A command for a tool's installer, run in its image. argv[0] is a program on its PATH. */
+interface ToolCommand {
+    argv: string[];
+    env?: Record<string, string>;
+}
+/**
+ * A toolchain processes may use: TeX, say. Its installer runs in a container
+ * of its own (`image`), with the network, its files at view.files, and the
+ * tool's folder writable at `inside`, the path processes later see it at; it
+ * answers with a last line on standard output: TOOL_REPLY_PREFIX and JSON,
+ *   install: { ok, message?, arch?, parts?: string[] }   (parts: what it has now)
+ *   add:     { ok, message?, added?: string[] }          (part names added)
+ * What it prints to standard error is shown to people as progress.
+ */
+interface Tool {
+    /** A short id: 'tinytex'. Renderers ask for it by this. */
+    id: string;
+    /** What it is for, plainly, as a name: 'PDF with LaTeX'. */
+    label: string;
+    /** A sentence on what it is for (the Components panel). */
+    description: string;
+    /** The version it installs (pinned): folder names and tool.json record it. */
+    version: string;
+    /** Roughly how much it downloads, in bytes. */
+    downloadBytes: number;
+    /** Architectures it has builds for, as `uname -m` names them. */
+    architectures: string[];
+    /** Where processes see its folder, read-only: '/opt/kuraa/tools/tinytex'. */
+    inside: string;
+    /** Folders inside to put first on PATH, for an architecture. */
+    path(arch: string): string[];
+    /** Environment variables for processes that use it. */
+    env?(arch: string): Record<string, string>;
+    installer: {
+        /** The installer's container image. */
+        image: ImageRecipe;
+        /** Its scripts, by file name, made visible read-only at view.files. */
+        files: Record<string, string>;
+        /** The command that installs into the empty folder `inside`. `arch` is the environment's, if it said. */
+        install(view: PathView, o: {
+            arch: string | null;
+        }): ToolCommand;
+    };
+    /** If it has parts of its own, added on demand (LaTeX packages). */
+    parts?: ToolParts;
+}
+interface ToolParts {
+    /** What they are, in plain words, plural: 'LaTeX packages'. */
+    label: string;
+    /** Where a workspace records the parts its documents needed, committed with it: '.kuraa/tex-packages.json'. */
+    record: string;
+    /**
+     * Whether a name is one to give the installer. Names come from people and
+     * from logs of people's documents: anything else is refused.
+     */
+    valid(name: string): boolean;
+    /** What a failed process's log says is missing, as names `add` takes. */
+    missing(log: string): string[];
+    /** The command that adds parts to the tool at `inside`. */
+    add(view: PathView, o: {
+        arch: string;
+        names: string[];
+    }): ToolCommand;
+}
+/**
+ * The core's `runs` service (0319): this device's runs of code, for the component that shares them with the
+ * workspace's other devices (the code component, on its shelf of the device's data), given to a feature that `uses`
+ * it (`ctx.service<RunsService>(RUNS_SERVICE)`). The core runs the code and keeps each chunk's latest run; what goes
+ * to the other devices, and how, is the component's.
+ */
+declare const RUNS_SERVICE = "runs";
+/** The core's `runs` service (RUNS_SERVICE). */
+interface RunsService {
+    /**
+     * The latest run of each chunk this device keeps, by document: those of documents every device of the workspace
+     * reads (0066: a space's documents' runs stay on the devices that read it).
+     */
+    cached(): Promise<{
+        path: string;
+        runs: RunRecord[];
+    }[]>;
+    /** This device's runs of a document waiting or under way. */
+    pending(path: string): RunRecord[];
+    /** Forget runs of this device's (another device's person cleared them); returns those forgotten, by document. */
+    forget(ids: ReadonlySet<string>): Promise<{
+        path: string;
+        ids: string[];
+    }[]>;
+    /** Be told when what `cached` gives may have changed. Returns how to stop. */
+    onCacheChanged(fn: () => void): () => void;
+    /** Be told of each change of a run here: queued, running, finished, cancelled. Returns how to stop. */
+    onRun(fn: (run: RunRecord) => void): () => void;
+    /** Tell the people with a document open that other devices' runs of it came (or changed), or went. */
+    changed(path: string, added: RunRecord[], removed: string[]): void;
+    /**
+     * Show other devices' runs with this device's own: a document's runs, those under way, and clearing them (one
+     * component at a time; the last to share is asked). Returns how to stop.
+     */
+    share(shared: SharedRuns): () => void;
+}
+/** Other devices' runs, as the component sharing them has them (RunsService.share). */
+interface SharedRuns {
+    /** Their finished runs of a document, each saying the device it ran on (`device`), less those cleared. */
+    runs(path: string): Promise<RunRecord[]>;
+    /** Their runs of a document waiting or under way. */
+    pending(path: string): Promise<RunRecord[]>;
+    /** Every run cleared, here or on another device: neither this device's nor another's is shown. */
+    hidden(): Promise<Set<string>>;
+    /** Clear their runs of a chunk (of its code, or at its place), or all of a document's, on every device; returns those cleared. */
+    hide(path: string, chunk?: ChunkRef): Promise<string[]>;
+    /** This device's person cleared these runs of its own: the others stop showing them. */
+    cleared(ids: string[]): void;
+}
+
+export { TOOL_REPLY_PREFIX as $, APT_UPDATE as A, DEFAULT_POLICY as D, MADE_FROM_NAMED as M, STANDARD_FORMATS as W, checkMadeFrom as a4, commentMarks as a5, renderDrawingText as a6, RUNS_SERVICE as t };
+export type { RenderRequest as B, ChunkOutput as C, Engine as E, RenderResult as F, RenderTools as G, RendererContext as H, ImageRecipe as I, JobFiles as J, RendererPage as K, RunBasis as L, RunRecord as N, RunRequest as O, PackageContext as P, RunResult as Q, Renderer as R, RunState as S, Tool as T, RunStep as U, RunsService as V, SandboxProcess as X, SentComment as Y, SharedRuns as Z, StartRequest as _, Environment as a, ToolCommand as a0, ToolParts as a1, ToolUse as a2, WebAssemblyJobs as a3, ChunkRef as b, ComponentContext as c, ConvertRequest as d, ConvertResult as e, ConvertedComment as f, DocumentRenderer as g, EngineContext as h, EngineSession as i, EnvironmentStatus as j, MadeFrom as k, Mount as l, PackageInfo as m, PackageManager as n, PackageResult as o, PathView as p, Policy as q, ProgramJob as r, ProgramRun as s, RenderContext as u, RenderDrawing as v, RenderFormat as w, RenderFormatInfo as x, RenderLinks as y, RenderPageFile as z };

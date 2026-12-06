@@ -43,6 +43,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history and the tags: the kits' compatibility check compares with the last release's declarations.
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -51,6 +54,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      # The kits against the last release's (0434 §7): compat/declarations/ is the kits' own, and nothing in them breaks
+      # an old component without the point's major and its translation. pnpm release asks it again of the commit.
+      - run: pnpm compat
       # A release commit: the release's latest.json names the version (scripts/updater-manifest.mjs), the one test that
       # reads apps/tauri/package.json's. Every other commit's tests are the libgit2 jobs' (0346).
       - if: needs.release-commit.outputs.only == 'true'

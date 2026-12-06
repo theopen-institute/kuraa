@@ -5,7 +5,7 @@
 //
 // Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
 // through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
-import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa-writer/format-kit';
+import { isBlockRenderer, isFormat, type Format } from '@kuraa-writer/format-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
@@ -31,16 +31,9 @@ import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
-import { POINTS as PAGE_KIT_POINTS, SPEND, serves, type Budget, type Moment, type PointVersion } from '@kuraa-writer/page-kit';
-import { POINTS as THEME_POINTS } from '@kuraa-writer/theme-kit';
-import { POINTS as LANGUAGE_POINTS } from '@kuraa-writer/language-kit';
-import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
+import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
+import { PAGE_SERVED, pageAsServed, unservedOnPage } from './pointsServed.js';
 
-/**
- * The core's points this page offers (0403), each kit's table (0434), the device's apart (the app says those): what a
- * component's page half may require.
- */
-const PAGE_POINTS: { readonly [point: string]: PointVersion } = { ...PAGE_KIT_POINTS, ...THEME_POINTS, ...LANGUAGE_POINTS, ...EDITOR_POINTS, ...PROSEMIRROR_POINTS };
 
 /** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
 const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
@@ -247,7 +240,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const asFeature = pageFeatures();
   const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, page]) => [id, asFeature(page)]));
   async function loadClients(at: HostApi): Promise<void> {
-    let list: { id: string; url: string; requires?: { [point: string]: string } }[];
+    let list: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[];
     try {
       list = await at.componentClients();
     } catch {
@@ -255,15 +248,15 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
     const add: Record<string, Page> = {};
     const formats: Format[] = [];
-    for (const { id, url, requires } of list) {
+    for (const { id, url, requires, uses } of list) {
       const href = new URL(url, at.baseUrl).href;
       if (tried.has(href)) continue;
       tried.add(href);
-      // The core's points its manifest requires that this page does not serve (0403: a page may be another version
-      // than its host, the app's showing a server's): its module not used, saying which.
-      const unserved = Object.entries(requires ?? {}).filter(([p, v]) => p in PAGE_POINTS && !serves(PAGE_POINTS[p]!, v));
+      // The core's points its manifest requires that this page does not serve, newest or an older major (0403: a page
+      // may be another version than its host, the app's showing a server's; 0434 §2): its module not used, saying which.
+      const unserved = unservedOnPage(requires);
       if (unserved.length) {
-        console.warn(`[kuraa] the component ${id}'s page part was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_POINTS[p]}`).join(', ')}: not used`);
+        console.warn(`[kuraa] the component ${id}'s page part was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_SERVED.offered[p]}`).join(', ')}: not used`);
         continue;
       }
       if (new URL(href).origin !== location.origin) {
@@ -276,7 +269,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
         for (const f of Array.isArray(given) ? given : [given]) {
           if (isPage(f)) {
             // A feature's page part (0417 §3: definePage).
-            add[f.id] = f;
+            // In the majors its manifest names (0434 §4): through the translations where one is older than the newest.
+            add[f.id] = pageAsServed(f, { requires, uses });
           } else if (isBlockRenderer(f)) {
             // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
             addBlockRenderer(f, id);

@@ -486,8 +486,45 @@ kit's own version says only which points its types describe, so a component's `p
 the major it was written against, with no upper bound (`">=1.0.0"`, never `"^1.0.0"`), and `check` says so of a range
 that has one ([decision 0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §3).
 
-Once the kits are published, a point's new major is an addition, not a replacement: its kit declares both, the old
-one listed in `SERVED` beside `POINTS`, and the host and the page give a component asking for the old major what a
-translation makes of the new, so that it keeps working without a change (§2 and §4 of the decision; the first
-translation and the tests of old majors come in its next step). The JSON Schemas of the manifest, a theme, a language pack and a workspace's
+### A component built against an old major keeps working
+
+Once the kits are published, a point's new major is an addition, not a replacement (§2 and §4 of the decision):
+
+- **Its kit declares both majors.** The old declarations stay beside the new (`SHELL_TABS` and `SHELL_TABS_2`, `Tab`
+  and `Tab2`), each old member tagged with its major (`@since shell.tabs 1.2`), and the kit's `SERVED`, beside
+  `POINTS`, lists the old major at its last minor (`'shell.tabs': ['1.3']`). The old declarations leave the kit's types
+  only at a planned major of the kit; the host goes on serving the old major after that.
+- **The host and the page speak only the newest; a translation gives the old.** Each major comes with a translation from
+  the one before, in the kit (`src/translate/`), written in the same merge. A component whose manifest names the old
+  major is given its context and the services it asks for in the old shape, made from the new; what it contributes is
+  wrapped into the new contract, with defaults where the new one wants more. Translations chain (1 → 2 → 3). It needs
+  no change, and no rebuild.
+- **Your manifest decides.** Name the major you built against (`"shell.tabs": "1.2"`): a Kuraa serving it, newest or
+  older, runs your component; one serving neither refuses it, saying what it offers. `check` reads your code against the
+  major you name: it says where you use a member of a major your manifest does not name (an old `SHELL_TABS` while you
+  require `shell.tabs 2.0`), and where you name a major Kuraa only serves now, so that your next build uses the newest.
+- **The exceptions**, each announced in the release's notes and here: a capability removed for safety, and a change of
+  meaning with no faithful translation, where the old component works with less and Settings says what it lacks.
+
+Kuraa keeps a small component built against each kit's current major, its build committed and run against every
+change ([Development](Development.md#checks)), so this is tested, not hoped.
+
+### What a release refuses
+
+Every push and every release compares each kit's declarations and points with the last release's (`pnpm compat`, the
+decision's §7). It refuses, saying the kit, the declaration and how it no longer fits:
+
+- **a point no longer served**, at its newest version or an older major it served: a component naming it would be
+  refused;
+- **what the host gives that an old component no longer fits**: a context, a service or an event whose new type is not
+  assignable to the old (a member gone, a parameter now required, a result narrowed the wrong way). The default for a
+  kit's types, or `@given`;
+- **what components give that an old one no longer satisfies**: a contribution, a provider contract, a theme or a
+  language pack whose old type is not assignable to the new (a member a provider must now give). Every type an
+  exported `ExtensionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
+  provider must give is optional, or it is a major;
+- **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits.
+
+A break is let through only at a kit's major, for an old declaration whose point's old major is still served through
+its translation. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
 `features.json` are in `@kuraa-writer/component-test/schemas`.

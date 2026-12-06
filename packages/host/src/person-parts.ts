@@ -12,7 +12,7 @@
 // workspace parts of the features providing the point. Each is told (`onContributions`) once every part has started,
 // and again as they close.
 import { join } from 'node:path';
-import { contributionsTo, versionParts, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, contributionsTo, givenAs, versionParts, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
 import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
@@ -75,7 +75,8 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
       if (!name.includes('.')) {
         const make = SERVICES[name];
-        return make && host.coreServices.get(name)?.() ? (make(host) as T) : null;
+        // In the major its manifest names (0434 §4): the newest's, translated where that is older.
+        return make && host.coreServices.get(name)?.() ? givenAs<T>(host.features.served, point, asked, make(host)) : null;
       }
       return (parts.service(name, host.features.providersOf(point, asked)) as T | undefined) ?? null;
     },
@@ -87,7 +88,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       }
       const inUse: Extending[] = [...host.features.loaded.values()]
         .filter((x) => host.features.onForPerson(x.id) && host.features.names(x.id, point.id))
-        .map((x) => ({ id: x.id, contributes: [...(x.contributes ?? []), ...parts.contributesOf(x.id)] }));
+        .map((x) => ({ id: x.id, contributes: contributionsAsNewest(host.features.served, [...(x.contributes ?? []), ...parts.contributesOf(x.id)]) }));
       return contributionsTo({ id: f.id, provides: [point] }, point, inUse, failed);
     },
     onContributions: (fn) => {
@@ -255,7 +256,8 @@ class PersonParts {
       const stops: (() => void)[] = [];
       const settings: PartSettings = { now: settingsIn(yours, f.id), told: new Set() };
       try {
-        const made = f.person(contextFor(host, this.folder, f, this, sched, stops, settings)) ?? {};
+        // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
+        const made = f.person(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, sched, stops, settings))) ?? {};
         // Its services only those named under its feature's id (0196 §5), as a workspace part's; any other logged and left out.
         const stray = strayServices(f.id, made.services);
         if (stray.length) host.log(`${f.id}: the services its part for you provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);

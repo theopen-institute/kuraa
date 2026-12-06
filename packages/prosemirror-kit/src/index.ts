@@ -15,7 +15,8 @@ import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-stat
 import type { NodeViewConstructor } from 'prosemirror-view';
 import type { EditorUi, Format, WorkspaceFiles } from '@kuraa-writer/format-kit';
 /** The points this kit describes, each at its version (0434): `kuraa.prosemirror`. */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 
 export interface EditorContext {
   schema: Schema;

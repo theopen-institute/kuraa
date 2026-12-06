@@ -14,6 +14,8 @@ export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './wo
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { runProviders, type RunProviders } from './run-providers.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
+/** What this host serves of the core's points: the kits' newest versions, older majors and translations (0434 §2, §4). */
+export { CORE_POINTS } from './manifest-schema.js';
 export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa-writer/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';

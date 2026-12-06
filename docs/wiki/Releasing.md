@@ -34,6 +34,12 @@ scripts/kit-versions.mjs` says what each would be released at. A major is refuse
 ranges of the kit take it: set them, and the kit's version, on the candidate. text-type, feature-ui and
 component-test carry no point and are versioned by hand. Nothing is published to npm yet.
 
+The kits are held to the last release's ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7):
+before it makes the release commit, `pnpm release` compares the commit's `compat/declarations/` with the last
+release's (`pnpm compat --release <last> <commit>`), and stops where a change would break a component built against the
+last release without the point's major and its translation, saying what and why. A kit not yet published only has its
+breaks told. CI's Check workflow runs the same comparison (`pnpm compat`) on every push.
+
 Its notes are written first ([0261](../decisions/0261-release-notes-written-before-releasing.md)). The
 first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning
 when devices on the last version and this one no longer work together, the decision records added, and

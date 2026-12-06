@@ -124,6 +124,8 @@ export interface ComponentClient {
   module: string;
   /** The points its manifest requires (0403): the page uses the module only where it serves the core's among them. */
   requires?: { [point: string]: string };
+  /** The points its manifest uses, where it names any: the page gives each core service in the major named (0434 §4). */
+  uses?: { [point: string]: string };
 }
 
 /** Where the page asks for a component's client module. */
@@ -419,7 +421,7 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     claimNew(ids, mine, entry, 'client', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
     const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
     // Fresh, at an address of its own, so the page does not keep the one before.
-    into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file), requires: { ...m.requires } });
+    into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file), requires: { ...m.requires }, ...(m.uses && Object.keys(m.uses).length ? { uses: { ...m.uses } } : {}) });
   }
   // Itself by its id: Settings and Remove know a component by it.
   claimNew(ids, mine, entry, 'component', m.id, `Two components are "${m.id}" (the second is ${entry}).`);

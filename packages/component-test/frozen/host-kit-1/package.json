@@ -1,0 +1,25 @@
+{
+  "name": "@frozen/host-kit-1",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a host half built against host-kit 1 (kuraa.host 5.0) and feature-kit 6, its build committed, run against today's host.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.host",
+    "label": "Frozen: a host half",
+    "description": "Built against host-kit 1 and feature-kit 6, and never built again.",
+    "onByDefault": true,
+    "host": "./built/host.js",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["frozen.host"]
+    },
+    "requires": {
+      "kuraa.host": "5.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/host-kit": ">=1.0.0"
+  }
+}

@@ -28,15 +28,18 @@ const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
 /**
  * The page's alone: a host half never imports them. Of the components' contracts (0426, H3), those whose points and
  * services are the page's: the PDF links and devices, the file tree's rows, the inspector's sections, the Library's
- * references, the Text view's seams.
+ * references, the Text view's seams. And the editor's side of a format (0428 step 3): ProseMirror's, and Pandoc's
+ * editor module.
  */
 const PAGE_ONLY = new Set([
   '@kuraa-writer/feature-kit/client',
+  '@kuraa-writer/format-kit/prosemirror',
+  '@kuraa-writer/format-pandoc/editor-contract',
   '@kuraa-writer/editor/contract',
   ...['devices', 'files', 'inspector', 'library', 'onetext'].map((c) => `@kuraa-writer/${c}/contract`),
 ]);
-/** The host's alone: Search's point, on the host (0218). */
-const HOST_ONLY = new Set(['@kuraa-writer/search/contract']);
+/** The host's alone: Search's point, on the host (0218); the brokers' points their providers' person parts give to (0427: References' sources, read aloud's voices). */
+const HOST_ONLY = new Set(['@kuraa-writer/read-aloud/contract', '@kuraa-writer/references/contract', '@kuraa-writer/search/contract']);
 
 describe('the table of what is shared', () => {
   it("names each kit's published modules, and no other", () => {

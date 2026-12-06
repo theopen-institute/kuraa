@@ -2,6 +2,12 @@
 // status and keywords, keywords as coloured tags; the workspace's own fields), a label's colour by each document in the
 // file tree (its label and status said on pointing: a file mark, `kuraa.file-marks`, 0417 §6), and its settings
 // (`shell.settings`): the workspace's statuses, fields and keywords' colours.
+//
+// Sealed (0426): it imports only what the page shares (the kit, the inspector's and sets' contracts, feature-ui, Vue) and
+// its own files; its look is its own (`styles`, from styles.css, every class it draws starting "details-"), the classes
+// its sections share its own too (`details-section-field`, `-quiet`, `-link`, with the inspector's rules for its own).
+// packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
+// details from its header, as its type reads it (`header.read`), never its nodes.
 import { createApp, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
@@ -11,6 +17,7 @@ import FieldsSection from './FieldsSection.vue';
 import { hasDetails, labelColour } from './details.js';
 import { forget, known, load } from './store.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** A section drawn by a Vue component of its own, given this component's context and where it is. */
 const drawn = (ctx: PageContext, component: Component, more: Record<string, unknown> = {}) => (element: HTMLElement, here: InspectorHere) => {
@@ -57,6 +64,7 @@ export const detailsPage = definePage('details', (ctx) => {
         },
       }),
     ],
+    styles: STYLES,
     close: forget,
   };
 });

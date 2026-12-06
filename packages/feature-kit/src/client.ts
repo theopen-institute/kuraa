@@ -115,8 +115,8 @@ export interface Elsewhere {
   import(workspace: string, path: string): Promise<{ path: string; id: string; already: boolean }>;
 }
 
-/** The kinds of component Settings › Components has a tab for (0183): `blocks`, block renderers (0196, step 12); `voices`, cloud voices' keys (0254). */
-export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'devices' | 'voices';
+/** The kinds of component Settings › Components has a tab for (0183): `blocks`, block renderers (0196, step 12). */
+export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'devices';
 
 /**
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of

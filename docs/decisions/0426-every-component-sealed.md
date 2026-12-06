@@ -816,6 +816,116 @@ What did not fit as written:
 - **Engine tests here**: engine-r's own unit tests ran whole (none needs R or Podman); the specs through it that run R
   in Podman (render.spec, run.spec) were skipped on this computer, which has neither.
 
+## Step 5 (second batch), as built
+
+The editor's readers that waited for Format 4.0 (0428 steps 2 and 3, merged at 3cbfb0a9), and two kit components
+(details, preview) whose contracts H3 had published: each a branch of its own (`worktree-seal-<component>`), made from
+`main` and merged alone, with this note after. Where a reader reads the document, it reads the format's meaning
+(`semantics`, the one `header`, `lines`) or `OpenDocument`'s common reads, never format-pandoc's node names;
+ProseMirror's view only where it works in it. What each needed:
+
+- **subdocuments**: the mark, and its kernel dependency (`DocumentType` from feature-kit). It draws nothing of its own,
+  so it has no `styles.css`. 0428 step 2 had already switched its split and merge to `semantics.note`, `heading`,
+  `make.heading` and `header.block`; its plugin works in the view it is given (`editor.plugins`), as a split and a merge
+  are changes made there. Its host half imports only the kit (and zod, built in) and loads under Node and Bare.
+- **outline**: its `<style>` became `styles.css`; `current` became `outline-current`. It reads the headings by
+  `semantics.heading` over the surface's view (`SurfaceDocument.view()`), as `semantics` reads ProseMirror's nodes and
+  going to a heading is a selection made there; its menu is offered by the type's `lines`.
+- **find**: its `<style>` became `styles.css`; its pressed buttons' `active` became `find-active`, with the border the
+  client's `button.active` gave them. prosemirror-search's own classes (`ProseMirror-search-match`,
+  `ProseMirror-active-search-match`), which it styled under no class of its own, are styled under `find-editor`, which
+  its plugin gives each editor find is in (as composition marks its editor). What is code, where it never looks, is the
+  type's `semantics.code` (kept in the editor's state by a plugin of its own, `codeIn`, before prosemirror-search's,
+  which reads it as its state is made), else ProseMirror's `spec.code`, where 0428 step 2 had left the schema's flag.
+  prosemirror-model became a dependency, not only a dev one: the prosemirror-search it bundles imports it, and the check
+  asks a page half's imports among its peers.
+- **details**: its three `<style>` blocks became one `styles.css`; its sections drew the inspector's `inspector-field`,
+  `-quiet` and `-link`, which are now its own `details-section-field`, `-quiet` and `-link`, with the inspector's rules,
+  as words' and sets' are. Its kernel dependency went (`DocumentType` from feature-kit). It reads a document's details
+  from its header (`header.read`), never its nodes.
+- **preview**: its `<style>` became `styles.css`; its `render-…` classes became `preview-…` (`preview-panel`,
+  `-actions`, `-exporting`, `-on-save`, `-status`, `-needs`, `-made-from`, `-log`, `-frame`), and a render's state on
+  its status line `preview-rendering`, `-done` or `-failed`. Its test ids (`render-…`) stay: specs and the Tauri spec
+  read them. It reads no document's text: the host renders the file, and the panel follows where it is written
+  (`SurfaceDocument.sync()`).
+
+What did not fit:
+
+- **links waits** for `semantics` to say three things it reads of Pandoc's schema: a link's mark and its extent (its
+  decorations over `[words](doc:…)`, and what Open beside the cursor follows, read by the mark's name `link` and its
+  `href`), a link by path made with the schema's `link` mark where a document has no id (`[[`, the chooser, a dropped
+  file: `make.docLink` makes only a link by id), and a heading's own identifier (Pandoc's `{#harbour}` in the heading's
+  `attrs`). 0428 step 2 named the first two as staying Pandoc's. Each is a member of `semantics` (a reader of links by
+  their range, `make.link`, a heading's identifier) and so a format-kit minor, with format-pandoc's and R Markdown's
+  answers: more than a reader's seal, and a change to the formats while 0423 step 4 moves the editor. Its seal is
+  otherwise near: its imports are already shared modules, and its classes (`kuraa-doc-link…`, `kuraa-link-…`,
+  `kuraa-linked-…`, `bookmarks-…`, and the inspector's `inspector-quiet`) and its look (a string in client.ts and one
+  `<style>`) move as the others' did.
+- **subdocuments.spec:75 (Split at cursor), failing on `main`, was the spec's race, not the split.** ProseMirror reads
+  the page's selection a moment after it moves, as the browser says it moved: the keys, pressed as soon as the page's
+  caret was at the heading's start, found the editor's selection still where the document had opened (the start of its
+  text), and the split was refused ("Put the cursor in the text…"), in two runs of five. Logged in the page: the
+  plugin's view saw the selection move from 42 to 59 some 20 ms after the keys. The spec now puts the caret with one
+  click at the heading's left edge (no line-start key after it) and waits for the formatting bar's style, which is drawn
+  from ProseMirror's selection, to say Heading 2; eight runs of eight passed.
+- **Specs stale since the file tree's seal.** Four specs still named the tree by its old classes (`.tree`, `.chosen`):
+  onetext.spec's chosen rows (fixed on subdocuments' branch), compile.spec's order of a folder's rows (four tests; fixed
+  on details' branch), motion.spec's (fixed on preview's branch) and import.spec's (fixed on this note's). Each failed
+  on `main`, finding no rows.
+
+Tests: for each, `sealed.test.ts -t <component>`, `component-classes.test.ts`, `vitest related` on its files, and the
+specs `pnpm e2e-for` names with its own, in Chromium and then, where its look moved, WebKit: subdocuments with
+onetext.spec (web); outline and find with find.spec (and pdf.spec for find; web and WebKit); details with compile, sets,
+templates and words (web and WebKit); preview with block-renderers, export, links, paired-devices, render-builtin,
+render, tools, touch and motion (web), and export, render-builtin, block-renderers and motion (WebKit); render.spec's
+tests that run R in Podman were skipped on this computer. inspector.spec, which would show details' sections, is still
+in no project (the first batch's note).
+
+## Step 5 (third batch), as built
+
+Six kit components whose hooks H2 and H3 had given (step 3's list, sealed after the editor's readers), each a branch
+of its own (`worktree-seal-<component>`), made from `main` and merged alone, with this note after. None reads the open
+document: where one reads a document's text, it reads the format's meaning as format-kit 4.0 gives it (`header.read`,
+`header.title`, `toPandoc`), never format-pandoc's node names. What each needed:
+
+- **search**: its two `<style>` blocks became one `styles.css`. Its panel's classes were `search-…` already; the saved
+  search's page drew `saved-…`, now `search-saved-page`, `-head`, `-query`, `-count`, `-refresh`, `-list` and `-open`,
+  and its folder column `saved-muted`, which said what feature-ui's common `muted` says, now `muted`. Its test ids
+  (`saved-…`) stay. Its kernel dependency went: `pageOf` (the page a place in a shown file's text is on, by
+  `ShownText.pages`), which H2 left as search's, is its own (`search.ts`) and left the kernel; format-pdf's test, its one
+  other reader, counts the pages started before a place itself. Its host half imports the kit and sets' contract (a
+  set's columns), and reads a document's fields by `header.read`.
+- **templates**: its dialog's `<style>` became `styles.css` (its classes were `templates-…` already). Its kernel
+  dependency went (`DocumentType` from feature-kit), and so did its dependency on the file tree, which nothing in it
+  imported since the order went to `/workspace` (H2). A template's title is written by the type's `header.title`.
+- **compile**: its surface's `<style>` became `styles.css`. A row drew its kind and its being left out as bare
+  classes (`folder`, `document`, `out`): they are `compile-row-folder`, `compile-row-document` and `compile-row-out`,
+  and compile.spec reads the last. Its dependency on the file tree went, as templates'. A book's documents are those
+  whose type gives `toPandoc`, each joined through it (0428 step 2 had switched it).
+- **import**: its dialog's `<style>` became `styles.css`; the drop zone's `over` is `import-drop-over`, and its two
+  link buttons' `link` (which the client styles only inside its own panels) `import-link`. Its imports were shared
+  modules already: Devices' contract on the page, compile's and annotations' contracts on the host (H3).
+- **import-notion** and **import-obsidian**: the mark alone. Both halves imported only shared modules already (the
+  kit, `/workspace`, Import's contract, and Links' `pandocIdentifier` for Obsidian's links to headings) and their own
+  libraries, built in; their host halves load under Bare (notion's linkedom and papaparse among them). Neither
+  draws anything, so neither has a `styles.css`.
+
+Where the code said otherwise than the survey: its rows for these six were measured before H2 and H3. Their kernel
+values (`slugify`, `pathForTitle`, `KURAA_FIELD_PREFIX`, `proseWords`, the field names) had all gone to `/workspace`
+by H2, and their contracts (`sets`, `devices`, `compile`, `annotations`, `import`, `links`) were shared by H3, so what
+was left was the mark, `pageOf` and the types, the look, and the classes.
+
+Nothing was skipped, and no stale spec was met.
+
+Tests: for each, `sealed.test.ts -t <component>`, `component-classes.test.ts` and `vitest related` on its changed
+files, and the specs `pnpm e2e-for` names, in Chromium and, where its look moved, WebKit: search with search,
+search-pdf and feature-contexts (web and WebKit); templates and compile each with compile, sets, templates and words
+(web), and their own spec in WebKit; import with import and paired-devices (web), and import in WebKit. compile.spec's
+EPUB of a single document, which runs R Markdown in Podman, was skipped on this computer. import-notion and
+import-obsidian ran no spec: the mark is read only by the lint and the two tests, so no spec could tell their
+branches from `main`; import.spec, which imports a Notion export both ways and an Obsidian vault, passed on import's
+branch in both engines.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

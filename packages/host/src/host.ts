@@ -38,7 +38,6 @@ import { devicesService } from './devices-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
-import { voicesService } from './voices-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import { loadRunComponents } from './components.js';
@@ -74,7 +73,7 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { DEVICES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, type Device, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { Backups, type BackupStore } from './backups.js';
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
@@ -345,8 +344,6 @@ export class Host {
   backups: Backups | null = null;
   /** Devices people send documents to (0181), by id: those the run components bring (reMarkable). */
   readonly devices = new Map<string, Device>();
-  /** Voices that read aloud (0254), by id: those the run components bring (Kokoro). */
-  readonly voiceSources = new Map<string, VoiceSource>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -594,15 +591,6 @@ export class Host {
     // The person's devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as
     // their pairing is, or in a seat that keeps its person's (0385).
     this.coreServices.set(DEVICES_SERVICE, () => (personFolderOf(this) !== null ? devicesService(this) : null));
-    // And the voices that read aloud (0254), for the reader: only where it is theirs, as a server reads aloud for nobody
-    // it serves. Its sources come with the run components, below: asked for lazily.
-    let voices: VoicesService | null = null;
-    this.coreServices.set(VOICES_SERVICE, () => (this.options.managePerson ? (voices ??= voicesService({
-      sources: () => this.voiceSources,
-      log: (m) => this.log(m),
-      // What the person said yes to (a voice sending text away) holds for the workspace in every copy of it.
-      workspace: async () => (await (await import('./devices.js')).workspaceOrigin(this)) ?? this.dir,
-    })) : null));
     // The workspace's documents linked outside it (0191), for the features that keep links.
     this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
@@ -618,7 +606,6 @@ export class Host {
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
     for (const [id, device] of components.devices) this.devices.set(id, device);
-    for (const [id, voice] of components.voices) this.voiceSources.set(id, voice);
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): the standard formats', and those of the formats components bring.
     this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? standardFormatServices));
@@ -1793,21 +1780,14 @@ export class Host {
 
   /**
    * Memory short on the device (0401): what this workspace can make again let go of. Rooms nobody is in are closed
-   * (their edits saved first, or kept if they cannot be), libgit2 lets go of what it keeps of the repository, the
-   * voices of their models, and each component on of what it says it can. Never what is not yet saved.
+   * (their edits saved first, or kept if they cannot be), libgit2 lets go of what it keeps of the repository, and each
+   * component on of what it says it can (a voice of its model, 0427 §4). Never what is not yet saved.
    */
   private memoryShort(level: MemoryLevel): void {
     if (this.closed) return;
     this.log(`memory is ${level === 'critical' ? 'very ' : ''}short on this device: letting go of what can be made again`);
     this.life.dropIdle();
     void this.git.letGo?.().catch(() => undefined);
-    for (const v of this.voiceSources.values()) {
-      try {
-        v.letGo?.();
-      } catch (e) {
-        this.log(`the voice source ${v.id} could not let go of memory: ${(e as Error).message}`);
-      }
-    }
     for (const fn of this.memoryHeard) {
       try {
         fn(level);

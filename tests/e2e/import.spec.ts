@@ -72,7 +72,7 @@ test('a Word document imported into a folder: a document for each chapter, in or
   expect(readIn(`${folder}/Harbour Book/.kuraa-order`)).toMatch(/\narrival\.md\ndeparture\.md\n$/);
   await page.getByTestId('import-open').click();
   await expect(page.getByTestId('editor')).toContainText('We came by sea.');
-  await expect(page.locator(`.tree [role="treeitem"][data-path="${folder}/Harbour Book/departure.md"]`)).toBeVisible();
+  await expect(page.locator(`.files-tree [role="treeitem"][data-path="${folder}/Harbour Book/departure.md"]`)).toBeVisible();
 });
 
 test('a Word document’s comments imported (0199): each on the words it was on, the importing person’s, saying who wrote it in Word', async ({ page }) => {

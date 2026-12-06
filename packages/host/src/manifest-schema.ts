@@ -28,7 +28,6 @@ export const BRINGS = {
   tools: { points: ['kuraa.run.code'], half: 'host', label: 'tools' },
   renderers: { points: ['kuraa.run.code'], half: 'host', label: 'renderers' },
   devices: { points: ['kuraa.run.devices'], half: 'host', label: 'devices' },
-  voices: { points: ['kuraa.run.voices'], half: 'host', label: 'voice sources' },
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
 } as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
 export type BringsKind = keyof typeof BRINGS;

@@ -1,0 +1,14 @@
+/* Find and replace (0160): its bar over the editor, and the matches it marks. */
+/* Find's matches (prosemirror-search's classes: 0160), the selected one darker: in an editor find is in, which its plugin
+   marks (find-editor). */
+.find-editor .ProseMirror-search-match { background: rgb(250 204 21 / 0.35); border-radius: var(--r-2); }
+.find-editor .ProseMirror-active-search-match { background: rgb(250 160 21 / 0.7); border-radius: var(--r-2); }
+.find-bar {
+  position: absolute; top: 8px; right: 16px; z-index: 20; display: grid; gap: var(--sp-6); padding: var(--sp-6) var(--sp-8);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font-size: var(--fs-13);
+}
+.find-row { display: flex; align-items: center; gap: var(--sp-4); }
+.find-row input { width: 14rem; font: inherit; padding: var(--sp-3) var(--sp-6); }
+.find-row button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-7); }
+.find-row button.find-active { background: var(--accent-soft); border-color: var(--accent); }
+.find-count { min-width: 4.5em; color: var(--muted); font-size: var(--fs-12); text-align: right; }

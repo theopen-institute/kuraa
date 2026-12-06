@@ -3,12 +3,18 @@
 // chosen. Its marks in the file tree (`kuraa.file-marks`): what is left out, faded; a folder with a title or format kept
 // for it, a book; a folder with no heading, a struck H. What it knows of the workspace is asked as it comes into use,
 // and again whenever its host half says it changed.
+//
+// Sealed (0426): it imports only what the page shares (the kit, Devices' contract, Vue) and its own files; its look is its
+// own (`styles`, from styles.css, every class it draws starting "compile-", beside feature-ui's common ones). A book's
+// documents are those whose type gives Pandoc's Markdown (`toPandoc`), each joined through it, never read by its nodes.
+// packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark } from '@kuraa-writer/feature-kit/client';
 import CompilePanel from './CompilePanel.vue';
 import { excludedBy, isBookDocument } from './settings.js';
 import { forget, known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** An H, struck through: a folder whose name is no heading in Compile. */
 const NO_HEADING = { paths: ['M4.5 3.5v9', 'M11.5 3.5v9', 'M4.5 8h7', 'M2.5 13.5l11-11'] };
@@ -61,6 +67,7 @@ export const compilePage = definePage('compile', (ctx) => {
         },
       }),
     ],
+    styles: STYLES,
     close: forget,
   };
 });

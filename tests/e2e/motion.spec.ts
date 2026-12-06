@@ -10,7 +10,7 @@ const api = (path: string, body: object) =>
   fetch(`${E2E.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 /** The folder's rows, top to bottom, as the tree shows them. */
 const rowsIn = (page: Page, folder: string) => async () =>
-  (await page.locator(`.tree [role="treeitem"][data-path^="${folder}/"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
+  (await page.locator(`.files-tree [role="treeitem"][data-path^="${folder}/"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
 /** The rows animated since last cleared, by name, each once: polled without clearing, as two rows' glides may start
  * in different frames, and a poll that took the first would leave the next nothing but the second. */
 const glided = (page: Page) => () => page.evaluate(() => {
@@ -28,7 +28,7 @@ test('a row moved in the tree glides, with those it passed; a side panel comes i
     w.glided = [];
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
-      const path = this.closest<HTMLElement>('.tree li[data-path]')?.dataset.path;
+      const path = this.closest<HTMLElement>('.files-tree li[data-path]')?.dataset.path;
       if (path) w.glided.push(path);
       return animate.apply(this, args);
     };

@@ -31,7 +31,7 @@ const doc = (path: string, title: string, body = 'Text.') => api('/api/files', {
 const orderOf = (folder: string) => () => readIn(`${folder}/.kuraa-order`).split('\n').filter((l) => l && !l.startsWith('#')).join(' ');
 /** The folder's rows, top to bottom, as the tree shows them. */
 const rowsIn = (page: Page, folder: string) => async () =>
-  (await page.locator(`.tree [role="treeitem"][data-path^="${folder}/"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
+  (await page.locator(`.files-tree [role="treeitem"][data-path^="${folder}/"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
 
 test('a folder arranged by hand in the file tree; a document left out of Compile and put back', async ({ page }) => {
   const id = Date.now().toString(36);
@@ -76,7 +76,7 @@ test('a folder arranged by hand in the file tree; a document left out of Compile
   await page.getByTestId(`compile-include:${folder}/tide.md`).uncheck();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toBeAttached();
   await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('exclude:\n  - tide.md\n');
-  await expect(page.getByTestId(`compile-row:${folder}/tide.md`)).toHaveClass(/\bout\b/);
+  await expect(page.getByTestId(`compile-row:${folder}/tide.md`)).toHaveClass(/\bcompile-row-out\b/);
   await page.getByTestId(`compile-include:${folder}/tide.md`).check();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toHaveCount(0);
 

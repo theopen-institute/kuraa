@@ -130,7 +130,7 @@ export interface ComponentClient {
 export const clientUrl = (c: ComponentClient) => `/components/${encodeURIComponent(c.id)}/${encodeURIComponent(c.version)}/${c.module.split('/').map(encodeURIComponent).join('/')}`;
 
 /** The contracts a manifest may name, and the version this host speaks of each. */
-const RUN_KINDS = ['engines', 'environments', 'tools', 'renderers', 'devices', 'voices'] as const;
+const RUN_KINDS = ['engines', 'environments', 'tools', 'renderers', 'devices'] as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -196,7 +196,7 @@ function idsOf(item: Record<string, unknown>): string[] {
 
 /** What each kind of run component's ids name, in words. */
 const RUN_KIND_NAMES: { [k in (typeof RUN_KINDS)[number]]: string } = {
-  engines: 'engine', environments: 'environment', tools: 'tool', renderers: 'renderer', devices: 'device', voices: 'voice source',
+  engines: 'engine', environments: 'environment', tools: 'tool', renderers: 'renderer', devices: 'device',
 };
 
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -224,7 +224,7 @@ function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
 /** A claim's kind (claimsOf) as a manifest's `brings` names it. */
 const BRINGS_OF: { [claim: string]: BringsKind } = {
   feature: 'features', format: 'formats', engine: 'engines', environment: 'environments', tool: 'tools', renderer: 'renderers',
-  device: 'devices', 'voice source': 'voices',
+  device: 'devices',
 };
 
 function claim(ids: LoadedIds, kind: string, id: string, by: string): void {

@@ -36,6 +36,8 @@ export interface DownloadState {
   error: string | null;
   /** Why nothing is fetched on this device (a phone's: 0221 step 8), where it is not here; null where it may be. */
   unavailable: string | null;
+  /** Roughly how much it fetches, in bytes (its `downloadBytes`): what a part says it would download. */
+  bytes: number;
 }
 
 /** One of its downloads as a feature's part has it (`ctx.download(id)`): how it stands, and fetching it. */

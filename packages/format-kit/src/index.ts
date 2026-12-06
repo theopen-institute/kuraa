@@ -529,7 +529,7 @@ export interface PassageMark {
  * The format contract's version (0196): major and minor, as the feature contract's. A format written for 2.n
  * (its manifest's `requires` `kuraa.format`, 0403) is refused where the minor is older, and one written for another major always.
  * 2 since 0245: the type of lines (`createTextType`) is no longer given here, but by @kuraa-writer/text-type. 3 since 0331:
- * the drawing checker (`@kuraa-writer/editor-kit/drawing`) is no longer given here, but kept by the core, so that no format
+ * the drawing checker (`@kuraa-writer/format-kit/drawing`) is no longer given here, but kept by the core, so that no format
  * installs what it needs. Members marked `@since 1.n` and `2.n` are all there in 3.0; what is added now says
  * `@since 3.n`.
  */

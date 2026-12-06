@@ -8,7 +8,7 @@
 //
 // pandocHeaderFields, what Document settings offers to add (Pandoc's own metadata fields and the template variables
 // people most often set in the header), is the type's header's since format 3.4 (0428 §2), given here as before.
-import { DELIBERATE_EDIT, type EditorContext, type HeaderField, type HeaderSpec } from '@kuraa-writer/editor-kit';
+import { DELIBERATE_EDIT, type EditorContext, type HeaderField, type HeaderSpec } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, NodeType, Schema } from 'prosemirror-model';
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view';

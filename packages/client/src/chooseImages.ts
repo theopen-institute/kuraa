@@ -3,7 +3,7 @@
 // its own over the page, resolving to the images to add as chosen, or null. And
 // the one before large files are added to a folder (FilesDialog.vue, 0301).
 import { createApp } from 'vue';
-import type { ImageToAdd } from '@kuraa-writer/editor-kit';
+import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import ImagesDialog from './ImagesDialog.vue';
 import FilesDialog from './FilesDialog.vue';
 

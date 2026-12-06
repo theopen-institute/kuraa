@@ -1,7 +1,7 @@
 // The formatting bar of a Pandoc document (0315): on a touch screen, above its keyboard, what the keys do a tap away.
 // Each button does what its key does (the same commands, from `pandocKeys`), so the bar and the keys never differ;
 // where a key has no meaning on its own (a heading's level, a list), the button turns it off again where it is on.
-import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/editor-kit';
+import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/format-kit';
 import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import { lift, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list';

@@ -24,7 +24,7 @@ import { type Command, EditorState, Selection, TextSelection } from 'prosemirror
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
-import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/editor-kit';
+import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/format-kit';
 import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
@@ -35,7 +35,7 @@ import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
-import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import { placeholderPlugin } from './placeholder.js';
 import { setFormatLanguages } from './languages.js';
 import { S } from './strings.js';

@@ -149,7 +149,7 @@ apps say as they say it.
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](../decisions/0177-reference-libraries.md), step 2) |
 | `packages/inspector` | Feature: the inspector, a column beside the document of sections other components give (`inspector.sections`), and its own: notes, history, the workspace's notes ([0210](../decisions/0210-the-inspector.md)) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
-| `packages/editor-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
+| `packages/format-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |
 | `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's extension points; `/editor`: chunk fences |
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |

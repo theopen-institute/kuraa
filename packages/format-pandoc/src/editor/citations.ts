@@ -10,7 +10,7 @@
 // a key the bibliography does not have is marked. Below the document's own
 // entries, the picker offers the reference libraries of whoever types (0177:
 // Zotero, with their own key), whose entries are copied into the bibliography when taken.
-import { DELIBERATE_EDIT, REFERENCE_DRAG_TYPE, type EditorContext, type Quotation, type ReferenceMatch } from '@kuraa-writer/editor-kit';
+import { DELIBERATE_EDIT, REFERENCE_DRAG_TYPE, type EditorContext, type Quotation, type ReferenceMatch } from '@kuraa-writer/format-kit';
 import { writeQuotation } from './quotation.js';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';

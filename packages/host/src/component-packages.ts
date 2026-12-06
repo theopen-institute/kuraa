@@ -26,7 +26,7 @@ import { publisherOf, type HostFeature } from '@kuraa-writer/feature-kit/host';
 import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa-writer/feature-kit/theme';
 import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/feature-kit/language';
 import type { RunComponent } from '@kuraa-writer/run-kit';
-import { isFormat, type Format } from '@kuraa-writer/editor-kit';
+import { isFormat, type Format } from '@kuraa-writer/format-kit';
 import { standardTypes } from '@kuraa-writer/formats';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';

@@ -10,7 +10,7 @@
 // changed in it kept and written as the window closes, through the editor's
 // view as it is by then. Another document open, the form is that one's.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
-import type { FormatEditor, HeaderForm } from '@kuraa-writer/editor-kit';
+import type { FormatEditor, HeaderForm } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';

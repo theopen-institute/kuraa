@@ -6,7 +6,7 @@
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
 import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
-import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { FormatEditor } from '@kuraa-writer/format-kit';
 import type { BlocksService, OpenDocument, OpenIn } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import type { Json } from '@kuraa-writer/feature-kit';

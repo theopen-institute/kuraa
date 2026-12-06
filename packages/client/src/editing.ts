@@ -4,7 +4,7 @@
 // for the session's undo and redo. A live one asks its questions through the
 // window its context gives (0423 step 2: `ctx.window.ask`, `confirm`).
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { EditorContext, EditorUi, FormatEditor } from '@kuraa-writer/editor-kit';
+import type { EditorContext, EditorUi, FormatEditor } from '@kuraa-writer/format-kit';
 import { Plugin } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';

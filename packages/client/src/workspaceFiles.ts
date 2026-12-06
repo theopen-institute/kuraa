@@ -1,5 +1,5 @@
 // The workspace's files as a document's editor module reaches them
-// (editor-kit's WorkspaceFiles; a page part's `ctx.files.of`, 0423 §4): its bibliography's text, its images, images
+// (format-kit's WorkspaceFiles; a page part's `ctx.files.of`, 0423 §4): its bibliography's text, its images, images
 // pasted or dropped into it, and who made a commit. Everything goes through the
 // host, with the token in a header, never in an address: images are fetched and
 // shown from addresses made for this page (object URLs), let go when it closes.

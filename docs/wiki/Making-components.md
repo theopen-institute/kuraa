@@ -134,7 +134,7 @@ functions over data, so a test runs them as they are, with no fake:
 | Text merged | `mergeLines`, `diff3`, `hunksBy`, `countMarkers` |
 | Images | `IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage` |
 
-A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/editor-kit`.
+A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit`.
 
 A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes
 (`kuraa.format` 3.4, [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)): its

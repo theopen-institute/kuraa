@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '../../..');
-const PACKED = ['editor-kit', 'feature-kit', 'run-kit', 'text-type', 'component-test'];
+const PACKED = ['format-kit', 'feature-kit', 'run-kit', 'text-type', 'component-test'];
 /** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and Vite (with Vue's plugin) to build. */
 const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'vite', '@vitejs/plugin-vue', 'vue', 'typescript', 'zod'];
 

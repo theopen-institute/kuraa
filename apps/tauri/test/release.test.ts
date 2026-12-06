@@ -124,15 +124,15 @@ describe('pnpm release', () => {
     const { dir, origin } = repository();
     const table = (points: string) => `export const POINTS = Object.freeze({\n${points}\n} as const satisfies { readonly [id: string]: string });\n`;
     mkdirSync(join(dir, 'packages/feature-kit/src'), { recursive: true });
-    mkdirSync(join(dir, 'packages/editor-kit/src'), { recursive: true });
+    mkdirSync(join(dir, 'packages/format-kit/src'), { recursive: true });
     writeFileSync(join(dir, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/feature-kit', version: '4.0.0' }, null, 2)}\n`);
     writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.17',\n  'platform.notify': '1.0',"));
-    writeFileSync(join(dir, 'packages/editor-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/editor-kit', version: '3.0.0' }, null, 2)}\n`);
-    writeFileSync(join(dir, 'packages/editor-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
+    writeFileSync(join(dir, 'packages/format-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/format-kit', version: '3.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'packages/format-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
     commit(dir, 'Kits', true);
     git(dir, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(dir, 'push', '-q', 'origin', 'v0.1.0');
-    // feature-kit's points move a minor; editor-kit's stay.
+    // feature-kit's points move a minor; format-kit's stay.
     writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',\n  'platform.notify': '1.1',"));
     const tested = commit(dir, 'Points', true);
     const r = await release(dir, '0.2.0');

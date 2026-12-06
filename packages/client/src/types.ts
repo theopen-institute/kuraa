@@ -1,6 +1,6 @@
 // Types shared by the client's components.
 import type { FormatType } from '@kuraa-writer/kernel';
-import type { BlockRenderer, FormatEditor, FormatView } from '@kuraa-writer/editor-kit';
+import type { BlockRenderer, FormatEditor, FormatView } from '@kuraa-writer/format-kit';
 import type { Page } from '@kuraa-writer/feature-kit/client';
 import type { SyncState } from '@kuraa-writer/feature-kit';
 import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';

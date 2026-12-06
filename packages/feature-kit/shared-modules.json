@@ -70,7 +70,7 @@
       "host": true
     },
     {
-      "name": "@kuraa-writer/editor-kit",
+      "name": "@kuraa-writer/format-kit",
       "host": true,
       "page": true
     },

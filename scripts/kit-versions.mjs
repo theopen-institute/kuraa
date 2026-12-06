@@ -24,7 +24,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 /** Each kit's package, and the file its table of points (`POINTS`) is in. */
 export const KITS = [
   { name: '@kuraa-writer/feature-kit', pkg: 'packages/feature-kit/package.json', table: 'packages/feature-kit/src/points.ts' },
-  { name: '@kuraa-writer/editor-kit', pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' },
+  { name: '@kuraa-writer/format-kit', pkg: 'packages/format-kit/package.json', table: 'packages/format-kit/src/points.ts' },
   { name: '@kuraa-writer/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
 ];
 

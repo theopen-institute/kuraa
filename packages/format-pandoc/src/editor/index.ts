@@ -6,7 +6,7 @@
 //
 // `createPandocEditor` is the extension point, as `createPandocType` is for the
 // format: R Markdown adds its chunks through it.
-import type { EditorContext, FormatEditor, HeaderField, HeaderSpec, HelpItem } from '@kuraa-writer/editor-kit';
+import type { EditorContext, FormatEditor, HeaderField, HeaderSpec, HelpItem } from '@kuraa-writer/format-kit';
 import { markdownSource } from './source.js';
 import { smartPunctuation } from './smartPunctuation.js';
 import { documentFields, mountHeaderForm } from './header-form/index.js';

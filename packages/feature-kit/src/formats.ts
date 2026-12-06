@@ -6,7 +6,7 @@
 // modules this person turned off (Settings › Components), the block renderers and the check of what they draw
 // (`@kuraa-writer/drawing-check`). An editor asks them as it opens a document and as they change; the node view that
 // draws a block, and the editor module's plugins, are the editor's.
-import type { FormatEditor, HighlightLanguage } from '@kuraa-writer/editor-kit';
+import type { FormatEditor, HighlightLanguage } from '@kuraa-writer/format-kit';
 
 /** The formats' service, a point of the core's (POINTS). @since kuraa.formats 1.0 */
 export const KURAA_FORMATS = 'kuraa.formats';
@@ -14,7 +14,7 @@ export const KURAA_FORMATS = 'kuraa.formats';
 /** What a document's format does in an editor (`kuraa.formats` 1.0). @since kuraa.formats 1.0 */
 export interface FormatsService {
   /**
-   * A document type's editor module (editor-kit's `FormatEditor`: its cues, keys, behaviour, its header), by the type's
+   * A document type's editor module (format-kit's `FormatEditor`: its cues, keys, behaviour, its header), by the type's
    * id; null where it has none, or this person turned it off (Settings › Components). A file's type is
    * `ctx.files.typeOf(path)`.
    */

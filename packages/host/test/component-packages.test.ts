@@ -10,7 +10,7 @@ import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, 
 import { loadedIds } from '../src/component-packages.js';
 import { setHostHalfLoader } from '../src/host-halves.js';
 import { POINTS } from '@kuraa-writer/feature-kit';
-import { FORMAT_API_MINOR } from '@kuraa-writer/editor-kit';
+import { FORMAT_API_MINOR } from '@kuraa-writer/format-kit';
 import type { FormatType } from '@kuraa-writer/kernel';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);

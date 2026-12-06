@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue';
 import { type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec } from '@kuraa-writer/editor-kit';
+import type { HeaderSpec } from '@kuraa-writer/format-kit';
 import type { Contributed } from '@kuraa-writer/feature-kit/client';
 import FeatureMount from './FeatureMount.vue';
 

@@ -7,7 +7,7 @@
 // way, to read, compare with now, or take.
 import { computed, onMounted, ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { FormatEditor } from '@kuraa-writer/format-kit';
 import type { BlocksService } from '@kuraa-writer/feature-kit/client';
 import type { CommitInfo } from './api.js';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';

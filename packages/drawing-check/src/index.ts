@@ -1,4 +1,4 @@
-// What a block renderer draws, checked (0196, §8): data, whoever wrote the renderer. The core's (0331: in editor-kit,
+// What a block renderer draws, checked (0196, §8): data, whoever wrote the renderer. The core's (0331: in format-kit,
 // the format contract, before format 3.0, which every format then installed with htmlparser2 and postcss). Before a drawing is shown in the
 // editor, and again on the host before it is kept for renders, it is read as XML and written out again from what was
 // read, so that what is shown is what was checked. It must be one SVG with:

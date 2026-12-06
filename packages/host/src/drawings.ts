@@ -12,7 +12,7 @@ import { writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { join } from 'node:path';
 import { checkDrawing } from '@kuraa-writer/drawing-check';
-import { BLOCK_LANGUAGE, drawingText } from '@kuraa-writer/editor-kit';
+import { BLOCK_LANGUAGE, drawingText } from '@kuraa-writer/format-kit';
 
 /** The most drawings a workspace keeps. */
 const MAX_KEPT = 2000;

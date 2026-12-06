@@ -2,7 +2,7 @@
 // counts with their plurals, keys as people read them and as handlers match
 // them, the file tree's keys, and the shortcuts sheet.
 import { describe, expect, it } from 'vitest';
-import type { FormatEditor, HelpItem } from '@kuraa-writer/editor-kit';
+import type { FormatEditor, HelpItem } from '@kuraa-writer/format-kit';
 import { ApiError } from '../src/api.js';
 import { explain } from '../src/errors.js';
 import { count, plural, S } from '../src/strings.js';

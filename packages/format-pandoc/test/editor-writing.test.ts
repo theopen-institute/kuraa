@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { CellSelection, TableMap } from 'prosemirror-tables';
-import type { EditorContext } from '@kuraa-writer/editor-kit';
+import type { EditorContext } from '@kuraa-writer/format-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import {
   addColumn, addRow, Bibliography, cellAt, citationLabel, conflictPositions, createPandocEditor, deleteColumn, deleteRow, goToCell,

@@ -8,7 +8,7 @@
     "./editor": "./src/editor.ts"
   },
   "dependencies": {
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/format-image": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/format-pdf": "workspace:*",

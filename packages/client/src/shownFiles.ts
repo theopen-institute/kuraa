@@ -2,7 +2,7 @@
 // for features over it, and a search match brought into view in one once it offers its places (0213).
 import type { ComputedRef } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
-import type { FilePlaces, FormatView } from '@kuraa-writer/editor-kit';
+import type { FilePlaces, FormatView } from '@kuraa-writer/format-kit';
 import type { ShownSource, ShownView } from '@kuraa-writer/editor/contract';
 import type { HostApi, TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';

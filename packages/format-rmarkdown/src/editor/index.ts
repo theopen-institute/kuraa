@@ -3,7 +3,7 @@
 // space; ⌥⌘I inserts an empty R chunk. Running chunks is the client's job
 // (the format's node view hint says chunks can run).
 import { createPandocEditor, insertNode } from '@kuraa-writer/format-pandoc/editor';
-import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { FormatEditor } from '@kuraa-writer/format-kit';
 import { rmarkdownHeaderFields } from '../index.js';
 
 const chunkAttrs = (header: string) => ({ header, engine: /^\s*([A-Za-z][\w-]*)/.exec(header)?.[1] ?? 'r' });

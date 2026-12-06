@@ -9,7 +9,7 @@ import { keymap } from 'prosemirror-keymap';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { EditorUi, FormatEditor } from '@kuraa-writer/editor-kit';
+import type { EditorUi, FormatEditor } from '@kuraa-writer/format-kit';
 import type { BlocksService, TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
 import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { placeholderPlugin } from './placeholder.js';

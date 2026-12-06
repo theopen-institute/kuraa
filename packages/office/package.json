@@ -14,7 +14,7 @@
       "formatServices": ["office"]
     },
     "requires": {
-      "kuraa.format": "3.0",
+      "kuraa.format": "4.0",
       "kuraa.run.formats": "1.0"
     },
     "may": ["network"]
@@ -27,7 +27,7 @@
     "./sources.json": "./src/sources.json"
   },
   "dependencies": {
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45"

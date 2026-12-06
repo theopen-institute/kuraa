@@ -12,7 +12,7 @@
     "packages/feature-kit/src/workspace.ts",
     "packages/run-kit/src/index.ts",
     "packages/run-kit/src/node.ts",
-    "packages/editor-kit/src/index.ts",
+    "packages/format-kit/src/index.ts",
     "packages/text-type/src/index.ts",
     "packages/editor/src/contract.ts",
     "packages/annotations/src/contract.ts",

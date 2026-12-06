@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { FEATURE_ID, HOST_PATTERN, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa-writer/feature-kit';
 import type { HostFeature } from '@kuraa-writer/feature-kit/host';
-import { POINTS as EDITOR_POINTS } from '@kuraa-writer/editor-kit';
+import { POINTS as EDITOR_POINTS } from '@kuraa-writer/format-kit';
 import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
 
 /** The points this host offers of its own (the core's and the device's), each at its version: the kits' tables. */

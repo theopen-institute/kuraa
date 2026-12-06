@@ -12,7 +12,7 @@
 // YAML writes the whole header (asking first if that would undo someone
 // else's change).
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
-import type { HeaderField, HeaderFormContext, HeaderSpec } from '@kuraa-writer/editor-kit';
+import type { HeaderField, HeaderFormContext, HeaderSpec } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import { emptyRequired, entryFor, headerText, mergeHeader, readEntries, today, withRequired, writeHeader, yamlError, type Entry } from './fields.js';
 import { BACK, S } from './strings.js';

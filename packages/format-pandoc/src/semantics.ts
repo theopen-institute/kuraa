@@ -8,7 +8,7 @@ import type { DocumentSemantics } from '@kuraa-writer/kernel';
 /**
  * A fenced block's language, as Pandoc reads its info string: its first word (```python, ```python title="x"), or the
  * first class of its attributes (```{.python}, ```{#d1 .python}), or written as a chunk (```{r}, ```{r label}); lowercase,
- * null where it names none. As a block renderer's language is read (editor-kit's `blockLanguage`), so the two agree.
+ * null where it names none. As a block renderer's language is read (format-kit's `blockLanguage`), so the two agree.
  */
 export function fenceLanguage(info: string): string | null {
   const s = info.trim();

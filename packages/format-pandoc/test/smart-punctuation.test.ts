@@ -2,7 +2,7 @@
 // it, the format's own rules first; what the file then holds.
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import type { EditorContext } from '@kuraa-writer/editor-kit';
+import type { EditorContext } from '@kuraa-writer/format-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import { pandocEditor } from '../src/editor/index.js';
 import { inMarkup, quoteFor, quotesFor } from '../src/editor/smartPunctuation.js';

@@ -1,6 +1,6 @@
 // What the text type does in the page: the languages it highlights files in that the client has none of (0298: the
 // client's own until then). Its files are laid out and highlighted by the client (the type's `lines` layout).
-import type { FormatEditor, HighlightLanguage } from '@kuraa-writer/editor-kit';
+import type { FormatEditor, HighlightLanguage } from '@kuraa-writer/format-kit';
 
 // BibTeX has no CodeMirror mode. Entries are `@type{key, field = {value} # "value", …}`;
 // text outside entries is ignored by BibTeX, so it shows as a comment.

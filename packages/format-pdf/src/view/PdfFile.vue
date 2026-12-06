@@ -3,7 +3,7 @@
 // stopped if it is closed first; a failure said, with Try again. Once its text
 // is read, the places in it offered (0202: FilePlaces), for features to mark.
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
-import type { FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa-writer/editor-kit';
+import type { FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa-writer/format-kit';
 import { pageAt, type PdfMark, type PdfSelection, type PdfText } from '../pdfText.js';
 import PdfView from './PdfView.vue';
 

@@ -65,7 +65,7 @@
   "dependencies": {
     "@kuraa-writer/devices": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",

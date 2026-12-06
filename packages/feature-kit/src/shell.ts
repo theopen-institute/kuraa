@@ -8,7 +8,7 @@
 // tab with what it shows, a search with its field. It does not take its feature's context: it closes over
 // `definePage`'s.
 import type { DocumentType, FileIcon } from '@kuraa-writer/kernel';
-import type { EditorReferences, HelpItem } from '@kuraa-writer/editor-kit';
+import type { EditorReferences, HelpItem } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import { extensionPoint } from './extensions.js';
 import type { Json } from './index.js';

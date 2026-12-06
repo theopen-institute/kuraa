@@ -76,7 +76,7 @@ export type LayoutHint = {
 /**
  * What the client needs to know to show a type, as data. What the type *does*
  * in the editor (cues, keys, behaviour, its own views) lives in its editor
- * module; see @kuraa-writer/editor-kit.
+ * module; see @kuraa-writer/format-kit.
  */
 export interface EditorContribution {
   nodeViews?: Record<string, NodeViewHint>;
@@ -283,7 +283,7 @@ export interface FileIcon {
  * given its id in the file list and opened in a tab. But nothing in it is text
  * to the app: no schema, no room, no merging (git keeps its bytes as they
  * are), no words, no title. The client shows it with the format's view module
- * (editor-kit's `FormatView`), given the file's bytes.
+ * (format-kit's `FormatView`), given the file's bytes.
  *
  * A document type that claims a file wins over a shown type.
  */

@@ -9,7 +9,7 @@
 // host and the page (shared-modules.json), so a component's halves use the app's own copy, never one of their own that
 // could disagree. Pure functions over data: none reaches the host, so a test runs them as they are.
 //
-// A format's needs (parsing, merging by words, widths) are editor-kit's (0423 Q9), not these. The types a merge's
+// A format's needs (parsing, merging by words, widths) are format-kit's (0423 Q9), not these. The types a merge's
 // result is told in (MergeResult, MergeSide) are the main entry's, as they were.
 
 // Names and paths: a title's filename, a document's own files, a path written in a document (0109, 0270).

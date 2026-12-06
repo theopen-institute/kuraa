@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { type OverTitleDocument, type OverTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec, WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import type { HeaderSpec, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import type { Contributed } from '@kuraa-writer/feature-kit/client';

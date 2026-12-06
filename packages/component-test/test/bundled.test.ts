@@ -49,8 +49,8 @@ describe('imports read as the page and the host load them (0426)', () => {
   });
 
   it('passes a page half whose bundled library has guarded requires and an AMD wrapper', () => {
-    const at = folder('page-library', { 'dist/client.js': `import { defineBlockRenderer } from "@kuraa-writer/editor-kit";\n${LIBRARY}\nexport default defineBlockRenderer({});` });
-    expect(importProblems(at, { page: './dist/client.js' }, { peerDependencies: { '@kuraa-writer/editor-kit': '^3.0.0' } })).toEqual([]);
+    const at = folder('page-library', { 'dist/client.js': `import { defineBlockRenderer } from "@kuraa-writer/format-kit";\n${LIBRARY}\nexport default defineBlockRenderer({});` });
+    expect(importProblems(at, { page: './dist/client.js' }, { peerDependencies: { '@kuraa-writer/format-kit': '^3.0.0' } })).toEqual([]);
   });
 
   it('still refuses a page half’s real import of what the page does not share, static or dynamic', () => {

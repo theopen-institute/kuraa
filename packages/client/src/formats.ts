@@ -4,7 +4,7 @@
 // as `kuraa.formats` (0423 §4): its editor module, the languages formats give, told as they change.
 import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
-import type { Format, FormatEditor, FormatView, HighlightLanguage } from '@kuraa-writer/editor-kit';
+import type { Format, FormatEditor, FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { FormatsService } from '@kuraa-writer/feature-kit/client';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { loadEditorsOff } from './editor-choices.js';

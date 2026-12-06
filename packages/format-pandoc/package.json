@@ -13,7 +13,7 @@
       "formats": ["pandoc-markdown"]
     },
     "requires": {
-      "kuraa.format": "3.4"
+      "kuraa.format": "4.0"
     }
   },
   "exports": {
@@ -29,7 +29,7 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "@types/mdast": "^4.0.4",

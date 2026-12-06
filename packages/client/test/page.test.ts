@@ -116,6 +116,29 @@ describe('a page part (definePage)', () => {
     host.dispose();
   });
 
+  it('gives documents’ rooms (kuraa.rooms) only where its manifest names them, opened only where it may (0423 §4)', async () => {
+    let list = [status('acme.page', { uses: { 'kuraa.rooms': '1.0' } }), status('acme.other')];
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
+    const given = new Map<string, PageContext>();
+    const opened: string[] = [];
+    const clients = { 'acme.page': definePage('acme.page', (ctx) => void given.set('acme.page', ctx)), 'acme.other': definePage('acme.other', (ctx) => void given.set('acme.other', ctx)) };
+    const host = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+      rooms: () => ({ open: (path) => (opened.push(path), { path } as never) }),
+    });
+    await vi.waitFor(() => expect(given.size).toBe(2));
+    // Named, but not said it may: refused, saying the entry.
+    expect(() => given.get('acme.page')!.service('kuraa.rooms').open('a.md')).toThrow('The feature acme.page opens a document live without its manifest saying it may ("may": ["workspace.live"]).');
+    // Not named: not given.
+    expect(() => given.get('acme.other')!.service('kuraa.rooms')).toThrow('uses the service kuraa.rooms without its manifest saying so');
+    list = [status('acme.page', { uses: { 'kuraa.rooms': '1.0' }, may: ['workspace.live'] }), status('acme.other')];
+    await host.load();
+    expect(given.get('acme.page')!.service('kuraa.rooms').open('a.md').path).toBe('a.md');
+    expect(opened).toEqual(['a.md']);
+    host.dispose();
+  });
+
   it('gives the core’s services by their points, only those its manifest names', async () => {
     const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('acme.page', { uses: { 'kuraa.tools': '1.0' } })] } as unknown as HostApi);
     let given: PageContext | null = null;

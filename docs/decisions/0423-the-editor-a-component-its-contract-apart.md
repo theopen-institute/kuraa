@@ -1,6 +1,6 @@
 # 0423 · The editor a component of its own, its contract apart
 
-**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end), with
+**Status: decided (2026-12-06); step 1 built (the room the core's: below, "Step 1, as built").** The owner took every recommendation (the questions at the end), with
 one caveat on the third: *keep the possibility of other editors open*. So "the editor" is ProseMirror's text editor;
 another engine is another kind of document surface, with its own name and points, in the same slot (Q7); and what
 every editor would share is engine-neutral at its base: the room (§4) and the open document's common reads (§3). Built
@@ -24,6 +24,82 @@ The owner, 6 December, deciding that the sidebar becomes a clean, separated unit
 
 > "We will then do the same for the editor, defining the contract and the component separately, encapsulated with
 > contact only via points."
+
+## Step 1, as built
+
+Step 1 reads §4's `kuraa.rooms` and "How it would be built" so:
+
+- **`kuraa.rooms` 1.0 is feature-kit's** (`rooms.ts`, exported from `/client`: `KURAA_ROOMS`, `RoomsService`, `Room`,
+  `RoomStanding`, `RoomPeer`, `ProseMirrorRoom`, each `@since kuraa.rooms 1.0`), a point in `POINTS`, a page service
+  asked for by name (`ctx.service('kuraa.rooms')`, typed by its overload). The page gives it only where the manifest
+  names it in `uses`, and its `open` only where `may` says **`workspace.live`** (`@may workspace.live`, so `check` and
+  `may-lists.ts` read it from the code). The entry is in the manifest's schema (and its JSON Schema), Settings' words
+  ("open documents live, with every component’s part in them"), the wiki's table and the fakes' `EVERY_MAY`. `check`
+  tells a manifest naming it whose code never asks for it, as it does the host's services by name. The fakes have
+  `fakeRooms` (rooms in memory, ready at once, their standing, states and files as the test says, replaced or gone when
+  it says, ProseMirror's adapter a plain one with no Yjs), given by `fakePageContext({ rooms })` and refused there
+  without `workspace.live`.
+- **The base, as built**: `open(path, { draft })`; `ready` (the host's content, or this page's cache of it, with what
+  was typed and never reached the host carried in); `standing()` and `onStanding` (the connection, who is here, edits
+  not sent, written, the last commit, saving paused or failing); `state(feature)` and `onSeeded`; `fileText()`;
+  `companions(suffix)`; `onReplaced`; **`onGone`**; `close()`. ProseMirror's adapter is `room.prosemirror({ schema })`:
+  `plugins()`, `undo`, `redo`, `isRemote(tr)`, `snapshot()`, the session's own objects, so a keystroke goes through
+  the same plugins as before, with no copy of the document and no transaction more. Yjs and y-prosemirror stay the
+  session's; the client's core imports its `connectRoom`, the editor no longer does.
+- **The core's registry** (`packages/client/src/rooms.ts`, `useRooms`, made by `App.vue`): connecting (the token, the
+  person's name and colour, kept up to date, the browser's cache), every room's status (`RoomStatus`, what was
+  `EditorStatus`), the room's messages, carrying, the runner (below) and *Try again*. Each room is **held by a pane**
+  (its group: the service an editor of a pane is given is made for that pane) **or by none** (an editor inside a
+  component's view, a page part). The shell reads a pane's standing from it (`panes.ts`' `status`, the offline and
+  saving banners, the ⋯ menu's *Saved*, the connection's sign, edits not sent told to the shell, the document's own
+  note), and the core handles a pane's room's word about the workspace: a commit (History told), files changed (the
+  list asked again), tools changed, a component's message, an outside conflict (its copy shown in that pane), the file
+  gone (its tabs follow). A room held by none tells only its own (`onGone`, `onReplaced`), as only the panes' editors
+  were listened to before.
+- **Carrying (0136) is the core's.** What was typed in a room the host never had is kept by the path of the file whose
+  room next opens, a list taken whole as it opens and merged in as before (`carry.ts`): a room replaced (another
+  device's, or started again) carries into the same path, and its editor opens again where the person was; a room whose
+  file went elsewhere (`gone`) hands what it holds to the path where it went **as it is closed**, so it holds what was
+  typed up to then; a file opened elsewhere first lets go of what waited for another (as `select` did). Two panes'
+  rooms of one document replaced together each carry theirs, both merged into the new room; one replaced while nothing
+  reopens it keeps its edits for the next open, where before they were lost. A branch switched still keeps the old
+  room. The person's access code changed replaces every room the same way (the editor no longer watches the token).
+- **`Editor.vue` opens its room through the service**, given it as a page part's context would give it (`rooms`, made
+  for it by the client), binds its view with the adapter, and opens the document again on `onReplaced`. Its events
+  `status`, `committed`, `gone`, `carry`, `carryTaken`, `filesChanged`, `toolsChanged`, `outsideConflict` and
+  `featureMessage` went, with its props `run` and `carried` and its exposed `savePaused` and `reconnect`; the panes'
+  handlers for them, `App.vue`'s `carriedEdits`, `carry`, `carryTaken` and `setStatus`, and `renames.ts`' carried edits
+  went too. Versions read whether saving is paused from the room's standing; *Try again* reconnects the active pane's
+  room.
+
+Where the code said otherwise than §4, it was built so:
+
+- **Awareness in source positions is not given.** The session's awareness says who is here (name, colour), and the
+  others' cursors are y-prosemirror's, kept as Yjs positions that only its binding turns into places in a document. The
+  base gives who is here (`peers`, its own other editors marked `self`); the cursors stay the adapter's plugins'.
+  Positions in the source text wait for a reader that wants them (another engine's surface), and the mapping the
+  session would make for it.
+- **`onGone` is the base's**, which §4 does not list: an editor inside a component's view tells its component that its
+  file went elsewhere (`EmbedOptions.onGone`), and only the room knows it. The client's embedded editor wraps the
+  service to say so.
+- **`mayChange()` and `onMayChange` are not built.** Who may change a document is still asked by the app for each pane
+  (`paneAccess.ts`) and by the embedded editor for itself, and given to the editor as `readOnly`. It moves with step 2
+  or with step 3's frame.
+- **A component's state keeps ProseMirror's positions.** `FeatureState` names nothing of ProseMirror, but its anchors
+  are made at and read back as positions of the live document (0082), as they were.
+- **The runner is made by the core with the room**, which hears the room's run messages now, and is given to the
+  editor by the client (`runnerOf(room)`, an `Editor` prop beside `rooms`) until `kuraa.code` 1.1 gives it (step 2). The
+  room's status carries it, as the editor's status did, for the ⋯ menu's code session; what the host runs is told to
+  it by the core, and the editor's `run` prop went.
+- **The core finds the document's type itself** (`typeAt`, as the panes do): carrying and a component's state read the
+  document as its type does, and `open` takes only the path and whether it is a draft.
+- **An editor module's notes** (`notify` in its context) went into the room's status before; they are the page's now,
+  as a page part's `notify(text, kind, { document: true })` (`Editor`'s `notify` prop, made by the client). An embedded
+  editor gives none, as nobody heard its status before.
+
+What is left for step 2: the editor's other services (`kuraa.formats`, `kuraa.blocks`, `kuraa.code` 1.1 with the runner
+behind it, `ctx.files.of` in place of `api` and `settings` for its files and drawings, `overEditor`, `openLink`,
+`editorCommands`, `ctx.provider`), and who may change a document as the room's.
 
 ## Why
 

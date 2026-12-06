@@ -1152,6 +1152,7 @@ export const S = {
       'workspace.create': 'add files to the workspace',
       'workspace.move': 'move the workspace’s files',
       'workspace.delete': 'delete the workspace’s files',
+      'workspace.live': 'open documents live, with every component’s part in them',
       notify: 'tell you things',
       network: 'reach the internet',
     } as Record<string, string>,

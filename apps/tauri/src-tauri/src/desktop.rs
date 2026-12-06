@@ -217,42 +217,126 @@ fn not_started(app: &AppHandle, why: &str) {
 }
 
 /// Save a file the page hands over (a rendered document: an `<a download>`), where the person says, as a browser asks.
+///
+/// Taken in first, to a folder of its own in the temporary folder, and only then asked where, by a sheet on the window,
+/// one download at a time: never by a dialog shown while the webview waits on the answer. A modal dialog there runs the
+/// event loop inside the webview's callback, and a second download asked for meanwhile re-entered it, which wry's
+/// handler cannot take: the app aborted (2026-12-06).
 fn download(app: &AppHandle, event: DownloadEvent) -> bool {
     match event {
-        DownloadEvent::Requested { destination, .. } => {
+        DownloadEvent::Requested { url, destination } => {
             let name = destination.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "download".into());
-            let chosen = match testing::save_answer() {
-                Some(answer) => answer.map(std::path::PathBuf::from),
-                None => {
-                    let mut dialog = rfd::FileDialog::new().set_file_name(&name);
-                    if let Ok(dir) = app.path().download_dir() {
-                        dialog = dialog.set_directory(dir);
-                    }
-                    if let Some(w) = app.get_webview_window("main") {
-                        dialog = dialog.set_parent(&w);
-                    }
-                    dialog.save_file()
+            match taking_in(&name) {
+                Ok(at) => {
+                    taken_in().entry(url.to_string()).or_default().push_back(at.clone());
+                    *destination = at;
+                    true
                 }
-            };
-            let Some(path) = chosen else { return false };
-            // The dialog asked before replacing a file; the webview will not write over one.
-            if path.exists() {
-                let _ = std::fs::remove_file(&path);
+                Err(e) => {
+                    shell::log(app, format!("[tauri] a download could not be taken in: {e}"));
+                    false
+                }
             }
-            shell::log(app, format!("[tauri] saving a file to {}", path.display()));
-            *destination = path;
-            true
         }
-        DownloadEvent::Finished { path, success, .. } => {
+        DownloadEvent::Finished { url, path, success } => {
+            // Where it was taken in, as the download began: WebKit's end says no path (wry passes none on macOS).
+            let kept = {
+                let mut all = taken_in();
+                let key = url.to_string();
+                let at = all.get_mut(&key).and_then(|q| q.pop_front());
+                if all.get(&key).is_some_and(|q| q.is_empty()) {
+                    all.remove(&key);
+                }
+                at
+            };
+            let Some(taken) = path.or(kept) else { return true };
             if !success {
+                forget_taken(&taken);
                 let app = app.clone();
-                let at = path.map(|p| p.display().to_string()).unwrap_or_default();
+                let at = taken.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 tauri::async_runtime::spawn(async move { shell::error_box(&app, strings::errors::SAVE, &at).await });
+                return true;
             }
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { save_taken(&app, taken).await });
             true
         }
         _ => true,
     }
+}
+
+/// The downloads under way, by their address: where each was taken in, in the order they began.
+fn taken_in() -> std::sync::MutexGuard<'static, std::collections::HashMap<String, std::collections::VecDeque<std::path::PathBuf>>> {
+    type Taken = std::collections::HashMap<String, std::collections::VecDeque<std::path::PathBuf>>;
+    static TAKEN: std::sync::LazyLock<std::sync::Mutex<Taken>> = std::sync::LazyLock::new(Default::default);
+    TAKEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Where a download is taken in: its own name, in a folder of its own (two of one name never meet).
+fn taking_in(name: &str) -> std::io::Result<std::path::PathBuf> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let folder = std::env::temp_dir().join("kuraa-downloads").join(format!("{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    Ok(folder.join(name))
+}
+
+/// A download taken in and not kept: it, and its folder.
+fn forget_taken(taken: &std::path::Path) {
+    let _ = std::fs::remove_file(taken);
+    if let Some(folder) = taken.parent() {
+        let _ = std::fs::remove_dir(folder);
+    }
+}
+
+/// Ask where a download taken in goes, one at a time, and move it there.
+async fn save_taken(app: &AppHandle, taken: std::path::PathBuf) {
+    use tauri_plugin_dialog::DialogExt;
+    static ASKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _one = ASKING.lock().await;
+    let name = taken.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "download".into());
+    let chosen = match testing::save_answer() {
+        Some(answer) => answer.map(std::path::PathBuf::from),
+        None => {
+            let mut dialog = app.dialog().file().set_file_name(&name);
+            if let Ok(dir) = app.path().download_dir() {
+                dialog = dialog.set_directory(dir);
+            }
+            if let Some(w) = app.get_webview_window("main") {
+                dialog = dialog.set_parent(&w);
+            }
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            // A sheet, begun on the main thread once this returns; answered on a thread of its own.
+            dialog.save_file(move |p| {
+                let _ = tx.send(p.and_then(|p| p.into_path().ok()));
+            });
+            rx.await.ok().flatten()
+        }
+    };
+    let Some(path) = chosen else { return forget_taken(&taken) };
+    shell::log(app, format!("[tauri] saving a file to {}", path.display()));
+    if let Err(e) = move_taken(&taken, &path) {
+        forget_taken(&taken);
+        shell::error_box(app, strings::errors::SAVE, &format!("{}: {e}", path.display())).await;
+        return;
+    }
+    if let Some(folder) = taken.parent() {
+        let _ = std::fs::remove_dir(folder);
+    }
+}
+
+/// Moved where the person said, over a file there (the dialog asked before replacing it); copied where a move cannot
+/// go (another volume).
+fn move_taken(taken: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    if to.exists() {
+        std::fs::remove_file(to)?;
+    }
+    if std::fs::rename(taken, to).is_ok() {
+        return Ok(());
+    }
+    std::fs::copy(taken, to)?;
+    let _ = std::fs::remove_file(taken);
+    Ok(())
 }
 
 /// The name a second launch finds the first by (0136): the app's own; or, with its data kept elsewhere

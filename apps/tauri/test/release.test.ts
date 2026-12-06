@@ -189,34 +189,41 @@ describe('pnpm release', () => {
   it('leaves out what was merged after the commit released', async () => {
     const { dir, origin, other } = repository();
     const tested = git(dir, 'rev-parse', 'HEAD');
-    // Pushed by another computer after the commit tested, and merged here but not pushed.
+    // Pushed by another computer after the commit tested, and brought in here; and one here, not pushed.
     commit(other, 'More', true);
+    git(dir, 'pull', '-q', '--ff-only', 'origin', 'main');
     commit(dir, 'Later');
     const r = await release(dir, '0.2.0', '--at', tested);
     expect(r.status).toBe(0);
-    expect(r.said).toContain("release: leaving out what origin's main has after it, for the next release (1):");
+    // Main here pushed as the release starts (0416), and what it has after the commit left out.
+    expect(r.said).toContain('release: pushed main (1 commits) to origin, as a release starts');
+    expect(r.said).toContain("release: leaving out what origin's main has after it, for the next release (2):");
     expect(r.said).toMatch(/ More\n/);
+    expect(r.said).toMatch(/ Later\n/);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
     expect(git(origin, 'rev-parse', `${released}^`)).toBe(tested);
     expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/More|Later/);
     // Main here keeps what it had, untouched.
-    expect(git(dir, 'log', '--first-parent', '--format=%s', '-2')).toBe('Later\nInitial');
-    // Without --at (no GitHub to ask): origin's main as it is, More with it, never what is only here.
+    expect(git(dir, 'log', '--first-parent', '--format=%s', '-3')).toBe('Later\nMore\nInitial');
+    // Without --at (no GitHub to ask): origin's main as it is once main here is pushed, Next with it.
+    commit(dir, 'Next');
     const next = await release(dir, '0.3.0', '--untested');
     expect(next.status).toBe(0);
     const third = git(origin, 'rev-parse', 'v0.3.0^{commit}');
-    expect(git(origin, 'ls-tree', '--name-only', third)).toMatch(/More/);
-    expect(git(origin, 'ls-tree', '--name-only', third)).not.toMatch(/Later/);
+    expect(git(origin, 'ls-tree', '--name-only', third)).toMatch(/More[\s\S]*Next/);
   });
 
   it('releases only a commit of origin’s main or a candidate, and a version above the last released', async () => {
     const { dir } = repository();
+    // On a branch of its own: main here is pushed as a release starts (0416), and this with it if it were on main.
+    git(dir, 'checkout', '-q', '-b', 'aside');
     const here = commit(dir, 'Unpushed');
+    git(dir, 'checkout', '-q', 'main');
     const r = await release(dir, '0.2.0', '--at', here);
     expect(r.status).toBe(1);
     expect(r.said).toContain("is not on origin's main, nor on a candidate branch pushed to origin");
     expect(git(dir, 'tag', '--list')).toBe('');
-    expect((await release(dir, '0.2.0', '--at', 'HEAD~1')).status).toBe(0);
+    expect((await release(dir, '0.2.0', '--at', 'main')).status).toBe(0);
     // 0.2.0 is out, but released from a commit before the version was in main: still not to be released again.
     const again = await release(dir, '0.2.0', '--at', 'origin/main');
     expect(again.said).toContain('v0.2.0 is a tag already');
@@ -309,19 +316,30 @@ describe('pnpm release', () => {
 
   it('makes a candidate from main here, pushed for CI, and releases its tip once fixed (0237, 0272)', async () => {
     const { dir, origin, other } = repository();
-    commit(other, 'Elsewhere', true); // on origin's main, after
+    commit(other, 'Elsewhere', true); // on origin's main, not here
     git(dir, 'fetch', '-q', 'origin');
-    const tested = commit(dir, 'Unpushed'); // main here: never pushed to main
+    commit(dir, 'Unpushed'); // main here: never pushed to main
+    // Only forward (0416): where origin's main has what main here lacks, it stops, pushing nothing.
+    const behind = await release(dir, '--candidate', '0.2.0');
+    expect(behind.said).toContain("origin's main has commits main here lacks");
+    expect(behind.status).toBe(1);
+    git(dir, 'merge', '-q', '--no-edit', 'origin/main');
+    const tested = git(dir, 'rev-parse', 'HEAD');
     const c = await release(dir, '--candidate', '0.2.0');
+    expect(c.said).toContain('release: pushed main (2 commits) to origin, as a release starts');
     expect(c.said).toContain('release: candidate/v0.2.0 is at');
     expect(c.said).toContain('and pushed');
     expect(c.status).toBe(0);
     expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(tested);
-    expect(git(origin, 'rev-parse', 'main')).not.toBe(tested);
+    expect(git(origin, 'rev-parse', 'main')).toBe(tested);
     const tree = join(dir, '.claude/worktrees/candidate-v0.2.0');
     expect(git(tree, 'rev-parse', 'HEAD')).toBe(tested);
-    // Once more: there is one already.
+    // Once more: there is one already. In origin's main as it is, but not released: kept there.
     expect((await release(dir, '--candidate', '0.2.0')).said).toContain('there is a branch candidate/v0.2.0 here already');
+    expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(tested);
+    // Pushed to origin's main by another computer after the candidate: not the release's.
+    git(other, 'pull', '-q', '--ff-only');
+    commit(other, 'After', true);
     // The fix, committed there and pushed: what CI tests.
     const fixed = commit(tree, 'Fix');
     git(tree, 'push', '-q', 'origin', 'candidate/v0.2.0');
@@ -335,7 +353,7 @@ describe('pnpm release', () => {
     expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(released);
     expect(git(origin, 'rev-parse', `${released}^`)).toBe(fixed);
     expect(git(origin, 'ls-tree', '--name-only', released)).toMatch(/Fix\.md/);
-    expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/Elsewhere/);
+    expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/After/);
     // The candidate here is at the release, for merge-to-main to bring both; main is left to it.
     expect(git(tree, 'rev-parse', 'HEAD')).toBe(released);
     expect(git(tree, 'status', '--porcelain')).toBe('');

@@ -148,12 +148,14 @@ const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(
 
 // Candidate branches on origin already in its main: their fix and version are in main, so they go (the Release
 // workflow deletes a candidate's once it has published, too). release/* are what releases were pushed to before 0272.
-// The tags keep the commits. Not the newest release's: its Release workflow may still be under way.
+// The tags keep the commits. Not the newest release's: its Release workflow may still be under way. Nor a candidate
+// not yet released: since main is pushed as a release starts (0416), one with no fix yet is in origin's main at once.
 (function prune() {
   const main = git('rev-parse', 'refs/remotes/origin/main');
+  const released = (ref) => !ref.startsWith('refs/heads/candidate/') || Boolean(git('tag', '--list', ref.slice('refs/heads/candidate/'.length)));
   const done = git('ls-remote', '--heads', 'origin', 'refs/heads/release/*', 'refs/heads/candidate/*')
     .split('\n').filter(Boolean).map((l) => l.split('\t'))
-    .filter(([s, ref]) => !ref.endsWith(`/${last}`) && ok('merge-base', '--is-ancestor', s, main))
+    .filter(([s, ref]) => !ref.endsWith(`/${last}`) && released(ref) && ok('merge-base', '--is-ancestor', s, main))
     .map(([, ref]) => ref.slice('refs/heads/'.length));
   if (!done.length) return;
   if (dry) return console.log(`release: would delete ${done.join(', ')} on origin (in its main already)`);

@@ -6,11 +6,17 @@
 // when that one leaves while others run; closed with the last. Their routes are served on every host that joined.
 // A seat that keeps its person's devices (0385) is such a host too, its person folder its own: there the parts reach
 // the person's devices alone, never their libraries.
+//
+// A part may provide services and contribute to points (0427 §5: a broker's service, a provider's contribution to its
+// point), as a workspace part does: a service is asked for as it is used, from any part of a feature naming it (the
+// workspace parts of every host joined, and the person parts), and what they contribute is read by the person parts and
+// workspace parts of the features providing the point. Each is told (`onContributions`) once every part has started,
+// and again as they close.
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { FeatureSettings, Method } from '@kuraa-writer/feature-kit';
-import type { HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
+import { contributionsTo, versionParts, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
+import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa-writer/run-kit';
@@ -18,7 +24,8 @@ import type { Host } from './host.js';
 import { personDevicesService } from './devices-service.js';
 import { personReferencesService } from './references-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import { keptAs } from './features.js';
+import { keptAs, strayServices } from './features.js';
+import { givenDownload } from './render-downloads.js';
 import { featureCacheDir } from './computer-cache.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential, featureFolder, onCredentialChanged } from './credentialed.js';
@@ -47,8 +54,9 @@ const SERVICES: Record<string, (host: Host) => object> = {
  * What a person part is given, through one host; `hosts`, every host that manages the person here now. A service only
  * where the host gives it (a seat its devices, never its libraries: 0385), and in a seat its own cache, in its folder.
  */
-function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[], sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
+function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
   const seat = !host.options.managePerson;
+  const failed = (from: string, e: unknown) => host.log(`${from}: its contribution for you failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
   return {
     id: f.id,
     // Its settings for the person (0205, part 4), read as the part starts and told as they change (yourSettingsChanged).
@@ -60,13 +68,35 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
       return stop;
     },
     service: <T extends object>(name: string): T | null => {
-      // Only those its manifest names (0403), each the core's point (`kuraa.references`).
+      // Only those its manifest names (0403), each a point: the core's (`kuraa.references`), else a feature's whose
+      // person part provides it (0427 §5: `references.libraries`), its own among them; never a workspace's.
       const p = host.features.pointsOf(f.id);
-      const point = `kuraa.${name}`;
-      if (!(point in p.requires || point in p.uses)) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
-      const make = SERVICES[name];
-      return make && host.coreServices.get(name)?.() ? (make(host) as T) : null;
+      const point = name.includes('.') ? name : `kuraa.${name}`;
+      const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
+      if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
+      if (!name.includes('.')) {
+        const make = SERVICES[name];
+        return make && host.coreServices.get(name)?.() ? (make(host) as T) : null;
+      }
+      return (parts.service(name, host.features.providersOf(point, asked)) as T | undefined) ?? null;
     },
+    // What the features in use for the person contribute to its own points (0427 §5): their own and their person parts'.
+    contributions: (point) => {
+      const own = host.features.pointsOf(f.id).provides[point.id];
+      if (own === undefined || versionParts(own as PointVersion).major !== point.version) {
+        throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
+      }
+      const inUse: Extending[] = [...host.features.loaded.values()]
+        .filter((x) => host.features.onForPerson(x.id) && host.features.names(x.id, point.id))
+        .map((x) => ({ id: x.id, contributes: [...(x.contributes ?? []), ...parts.contributesOf(x.id)] }));
+      return contributionsTo({ id: f.id, provides: [point] }, point, inUse, failed);
+    },
+    onContributions: (fn) => {
+      const stop = parts.onContributions(fn);
+      stops.push(stop);
+      return stop;
+    },
+    download: (id) => givenDownload(f, id, (m) => host.log(m)),
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
@@ -93,7 +123,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     },
     fetch: checkedFetch(host.features.networkRule(f.id)),
     tell: (message) => {
-      for (const h of hosts()) h.changes?.feature(f.id, message);
+      for (const h of parts.joinedHosts()) h.changes?.feature(f.id, message);
     },
   };
 }
@@ -122,12 +152,51 @@ class PersonParts {
   private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler; stops: (() => void)[]; settings: PartSettings }>();
   /** Starting and closing, one at a time. */
   private turn: Promise<void> = Promise.resolve();
+  /** The parts told as what is contributed to their points may have changed (0427 §5). */
+  private readonly contributionsTold = new Set<() => void>();
 
   constructor(private readonly folder: string) {}
 
   /** Whether any host is joined. */
   get joined(): boolean {
     return this.hosts.length > 0;
+  }
+
+  /** The hosts that manage the person here now. */
+  joinedHosts(): readonly Host[] {
+    return this.hosts;
+  }
+
+  /** A service a running part provides (0427 §5): the first of `from` (feature ids) whose part provides it. */
+  service(name: string, from: readonly string[]): object | undefined {
+    for (const id of from) {
+      const s = this.running.get(id)?.part.services?.[name];
+      if (s) return s;
+    }
+    return undefined;
+  }
+
+  /** What a running part contributes to points (0427 §5); none where it does not run. */
+  contributesOf(id: string): readonly Contribution[] {
+    return this.running.get(id)?.part.contributes ?? [];
+  }
+
+  /** Be told as what the parts contribute may have changed. Returns how to stop. */
+  onContributions(fn: () => void): () => void {
+    this.contributionsTold.add(fn);
+    return () => void this.contributionsTold.delete(fn);
+  }
+
+  /** The parts started or closed: those listening told, and every host joined, for its workspace parts. */
+  private changed(log: (m: string) => void): void {
+    for (const fn of [...this.contributionsTold]) {
+      try {
+        fn();
+      } catch (e) {
+        log(`a part for you, on contributions: ${(e as Error).message}`);
+      }
+    }
+    for (const h of this.hosts) h.features.personPartsChanged();
   }
 
   join(host: Host): Promise<void> {
@@ -189,12 +258,17 @@ class PersonParts {
     // The person's settings, where the hub keeps them (0205), for each part's own (`settings`).
     const yours = await host.options.yourSettings?.().catch(() => null) ?? null;
     for (const f of host.features.loaded.values()) {
-      if (!f.person || !host.features.onForHost(f.id)) continue;
+      // In use for the person: loaded, and the features it requires too (0427 §2: a provider off while its broker is).
+      if (!f.person || !host.features.onForPerson(f.id)) continue;
       const sched = partScheduler(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
       const stops: (() => void)[] = [];
       const settings: PartSettings = { now: settingsIn(yours, f.id), told: new Set() };
       try {
-        const part = f.person(contextFor(host, this.folder, f, () => this.hosts, sched, stops, settings));
+        const made = f.person(contextFor(host, this.folder, f, this, sched, stops, settings)) ?? {};
+        // Its services only those named under its feature's id (0196 §5), as a workspace part's; any other logged and left out.
+        const stray = strayServices(f.id, made.services);
+        if (stray.length) host.log(`${f.id}: the services its part for you provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
+        const part: PersonPart = stray.length ? { ...made, services: Object.fromEntries(Object.entries(made.services ?? {}).filter(([n]) => !stray.some(([s]) => s === n))) } : made;
         this.running.set(f.id, { part, sched, stops, settings });
         // A workspace part already open with a route of the same place (0417 §8): the person's is served, said so.
         for (const h of this.hosts) {
@@ -207,6 +281,8 @@ class PersonParts {
         host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
       }
     }
+    // Every part started: what each contributes and provides is there to be read (0427 §5).
+    this.changed((m) => host.log(m));
   }
 
   private async closeAll(): Promise<void> {
@@ -224,6 +300,7 @@ class PersonParts {
     }
     this.running.clear();
     this.through = null;
+    this.changed((m) => log(m));
   }
 }
 
@@ -261,6 +338,18 @@ export function yourSettingsChanged(host: Host): Promise<void> {
 export function personRoute(host: Host, id: string, method: Method, path: string): FoundRoute | undefined {
   const folder = personFolderOf(host);
   return folder === null ? undefined : people.get(folder)?.route(id, method, path);
+}
+
+/** A service a person part of a host's person provides (0427 §5), from the first of `from` whose part provides it. */
+export function personServiceOf(host: Host, name: string, from: readonly string[]): object | undefined {
+  const folder = personFolderOf(host);
+  return folder === null ? undefined : people.get(folder)?.service(name, from);
+}
+
+/** What a feature's person part for a host's person contributes to points (0427 §5), where it runs. */
+export function personContributesOf(host: Host, id: string): readonly Contribution[] {
+  const folder = personFolderOf(host);
+  return (folder === null ? undefined : people.get(folder)?.contributesOf(id)) ?? [];
 }
 
 /** A feature's person part's routes for a host's person, where it runs. */

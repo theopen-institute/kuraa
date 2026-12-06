@@ -51,6 +51,8 @@ export const POINTS = Object.freeze({
   'kuraa.linked-documents': '1.0',
   'kuraa.workspace-index': '1.0',
   'kuraa.runs': '1.0',
+  // What the core renders, as a feature sends it on, and the workspace as a PDF's origin names it (0427 §5).
+  'kuraa.rendered': '1.0',
   // The page's, which a page half asks for (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2).
   'kuraa.documents': '1.0',

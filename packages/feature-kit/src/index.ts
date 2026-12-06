@@ -32,6 +32,7 @@ export * from './budget.js';
 export * from './notices.js';
 export * from './routes.js';
 export * from './credentials.js';
+export * from './downloads.js';
 export * from './slots.js';
 export * from './sync.js';
 /** The points this kit describes, each at its version (0403): `kuraa.host`, `kuraa.page`, the shell's, the platform's services. */

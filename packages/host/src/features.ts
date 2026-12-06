@@ -25,8 +25,9 @@ import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
+  type Contribution, type Extending,
 } from '@kuraa-writer/feature-kit/host';
-import { CREDENTIAL_NAME, HOST_PATTERN, SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN, SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
@@ -39,6 +40,7 @@ import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { CORE_FORMAT, FORMAT_FILE } from './workspaceFormat.js';
 import { checkedFetch, type NetworkRule } from './network.js';
+import { givenDownload } from './render-downloads.js';
 
 /**
  * The core's own files in .kuraa/ (0189): what is on, its suffixes, what the workspace's files must be read by, its
@@ -73,6 +75,18 @@ export interface FeaturePort {
   notice?(n: Notice): void;
   /** A feature's person part's routes, where it runs here (0298): a workspace part's that could be the same are refused. */
   personRoutes?(id: string): readonly PartRoute[] | undefined;
+  /**
+   * A service a feature's person part provides (0427 §5), from the first of `from` (feature ids, in the order components
+   * are listed) whose person part runs for this host's person and provides it; undefined where none does.
+   */
+  personService?(name: string, from: readonly string[]): object | undefined;
+  /** What a feature's person part contributes to points (0427 §5), while it runs for this host's person; none where it does not. */
+  personContributes?(feature: string): readonly Contribution[];
+  /**
+   * A file a feature's workspace part keeps for this workspace beside the person's keys (0427 §5: `kept(name, { yours:
+   * true })`); null where this host keeps nobody's.
+   */
+  keptYours?(feature: string, name: string): Kept | null;
   serial<T>(fn: () => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
   /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
@@ -193,6 +207,8 @@ const MOVED: { [was: string]: string } = {
 };
 const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
 const credentialIs = { error: ': each of its credentials (credentials) has a name (lower-case letters, digits and dashes), a label for what is entered, and check().' };
+const credentialSeatIs = { error: ': a credential\'s seat (seat) is true or false: whether a seat on a server may keep it (0427 §5).' };
+const downloadIs = { error: ': each of its downloads (downloads) has an id (lower-case letters, digits and dashes), a label, a description, a version, the bytes it downloads (downloadBytes), and present(), fetch() and remove().' };
 const credentialHostsAre = { error: ': a credential\'s hosts (hosts) are host names in lower case, `*.` before one for any below it.' };
 export const FeatureShape = z.looseObject({
   // The version it was written for is its manifest's (0403), checked as its package is loaded: nothing in it says one.
@@ -218,13 +234,27 @@ export const FeatureShape = z.looseObject({
     label: z.string(credentialIs).min(1, credentialIs),
     check: fn(credentialIs.error),
     hosts: z.array(z.string(credentialHostsAre).regex(HOST_PATTERN, credentialHostsAre), credentialHostsAre).optional(),
+    seat: z.boolean(credentialSeatIs).optional(),
   }, credentialIs), credentialIs).optional(),
+  // What it fetches when first needed (0427 §5), declared as a renderer declares one (0135).
+  downloads: z.array(z.looseObject({
+    id: z.string(downloadIs).regex(DOWNLOAD_ID, downloadIs),
+    label: z.string(downloadIs).min(1, downloadIs),
+    description: z.string(downloadIs),
+    version: z.string(downloadIs).min(1, downloadIs),
+    downloadBytes: z.number(downloadIs).nonnegative(downloadIs),
+    present: fn(downloadIs.error),
+    fetch: fn(downloadIs.error),
+    remove: fn(downloadIs.error),
+  }, downloadIs), downloadIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
   // What kuraa.host 5.0 says elsewhere (0417 §4), refused by name, so that one written for 4 says what it is now.
   for (const [was, now] of Object.entries(MOVED)) if (was in f) ctx.addIssue({ code: 'custom', message: `: its "${was}" ${now}.` });
   if (f.migrate && f.format === undefined) ctx.addIssue({ code: 'custom', message: ': it migrates what it kept (migrate) but says no format (format).' });
   const twice = (f.credentials ?? []).map((c) => c.name).find((n, i, all) => all.indexOf(n) !== i);
   if (twice) ctx.addIssue({ code: 'custom', message: `: it declares two credentials called "${twice}".` });
+  const twiceFetched = (f.downloads ?? []).map((d) => d.id).find((n, i, all) => all.indexOf(n) !== i);
+  if (twiceFetched) ctx.addIssue({ code: 'custom', message: `: it declares two downloads called "${twiceFetched}".` });
   if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
   // Contributions to points (0146); its own points its manifest says (0403).
   const problem = extendingProblem(f as unknown as HostFeature);
@@ -485,7 +515,7 @@ export class HostFeatures {
   }
 
   /** The features loaded that provide a point at a version serving the one asked (0403: the same major, a minor no older). */
-  private providersOf(point: string, version: string): string[] {
+  providersOf(point: string, version: string): string[] {
     return [...this.loaded.keys()].filter((id) => {
       const offered = this.points.get(id)?.provides[point];
       return offered !== undefined && serves(offered as PointVersion, version);
@@ -506,7 +536,7 @@ export class HostFeatures {
   }
 
   /** Whether a feature's manifest names a point as one it requires, uses or provides (0403). */
-  private names(id: string, point: string): boolean {
+  names(id: string, point: string): boolean {
     const p = this.pointsOf(id);
     return point in p.requires || point in p.uses || point in p.provides;
   }
@@ -519,6 +549,14 @@ export class HostFeatures {
   /** On for the host: loaded (0201: a host's operator turns none off; each workspace turns them on for itself). */
   onForHost(id: string): boolean {
     return this.loaded.has(id);
+  }
+
+  /**
+   * In use for the person (0427 §2): on for the host, and every feature it requires too (0403 step 3b: a provider is
+   * off while its broker is), whatever a workspace says: what its person part runs by.
+   */
+  onForPerson(id: string): boolean {
+    return inUseWith(id, (x) => this.onForHost(x), (x) => this.requiredFeatures(x));
   }
 
   /** On for the workspace, here: the host has it on, and the workspace too. */
@@ -669,7 +707,7 @@ export class HostFeatures {
     for (const f of this.loaded.values()) {
       if (!this.isOn(f.id) || !this.names(f.id, point.id)) continue;
       const session = this.open.get(f.id)?.session;
-      for (const c of [...(f.contributes ?? []), ...(session?.contributes ?? [])]) {
+      for (const c of [...(f.contributes ?? []), ...(session?.contributes ?? []), ...(this.port.personContributes?.(f.id) ?? [])]) {
         if (c.point.id === point.id && c.point.version === point.version && !c.opened) out.push({ from: f.id, value: c.contribution as T });
       }
     }
@@ -850,6 +888,11 @@ export class HostFeatures {
       if (on && settingsOf(before[f.id]) !== settingsOf(this.entries[f.id])) void this.emitTo(f.id, 'settings', { settings: this.settings(f.id) });
     }
     if ([...this.open.keys()].join(' ') !== wasOn) this.contributionsChanged();
+  }
+
+  /** The person parts started or closed (0427 §5): what they contribute and provide changed, so the features on are told. */
+  personPartsChanged(): void {
+    this.contributionsChanged();
   }
 
   /** Tell the features on that listen that the features on changed (0146). A listener that fails is logged. */
@@ -1272,7 +1315,7 @@ export class HostFeatures {
   private partOf(f: HostFeature, made: unknown): WorkspacePart {
     const part = (made as WorkspacePart | undefined) ?? {};
     const services = Object.entries(part.services ?? {});
-    const stray = services.filter(([name, s]) => !SERVICE_NAME.test(name) || !name.startsWith(`${f.id}.`) || !s || typeof s !== 'object');
+    const stray = strayServices(f.id, part.services);
     if (stray.length) this.port.log(`${f.id}: the services it provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
     // A route its person part has too (0417 §8): refused, not left for the person's to shadow.
     const twice = overlapping(this.port.personRoutes?.(f.id), part.routes);
@@ -1455,7 +1498,13 @@ export class HostFeatures {
       belongsTo: (path) => this.documentOf(path) ?? documentOfFiles(path),
       history: this.port.history,
       edited: () => this.port.edited(),
-      kept: (name) => keptInWorkspace(f.id, () => this.port.gitDir(), name),
+      // Beside the person's keys for this workspace (0427 §5), or in the repository's own folder.
+      kept: ((name: string, o?: { yours?: boolean }) => {
+        if (!o?.yours) return keptInWorkspace(f.id, () => this.port.gitDir(), name);
+        if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${f.id} (${KEPT_NAME})`);
+        return this.port.keptYours?.(f.id, name) ?? null;
+      }) as WorkspaceContext['kept'],
+      download: (id) => givenDownload(f, id, (m) => this.port.log(m)),
       deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
       convert: (name, bytes, o) => {
         may('workspace.create', `converts ${name} to add it`);
@@ -1520,7 +1569,9 @@ export class HostFeatures {
         if (own === undefined || versionParts(own as PointVersion).major !== point.version) {
           throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
         }
-        return contributionsTo({ id: f.id, provides: [point] }, point, [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)), (from, e) => {
+        // Each feature's own, its workspace part's made from its context, and its person part's (0427 §5).
+        const inUse: Extending[] = [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)).map((x) => ({ ...x, contributes: [...(x.contributes ?? []), ...(this.port.personContributes?.(x.id) ?? [])] }));
+        return contributionsTo({ id: f.id, provides: [point] }, point, inUse, (from, e) => {
         this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
       }, (from, make) => {
         const o = this.open.get(from);
@@ -1545,11 +1596,13 @@ export class HostFeatures {
         if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
         const core = this.port.coreService(name);
         if (core !== undefined) return core as T | null;
-        for (const x of this.providersOf(point, asked)) {
+        const providers = this.providersOf(point, asked);
+        for (const x of providers) {
           const s = this.isOn(x) ? this.open.get(x)?.session.services?.[name] : undefined;
           if (s) return s as T;
         }
-        return null;
+        // Else a person part's (0427 §5): where it runs for this host's person, whatever this workspace has on.
+        return (this.port.personService?.(name, providers) as T | undefined) ?? null;
       },
       edit: async (path, change, o) => {
         may('workspace.edit', `changes ${path}`);
@@ -1610,3 +1663,8 @@ export class HostFeatures {
 
 /** A route as a log names it. */
 const routeName = (r: PartRoute) => `${r.def.method} ${r.def.path}`;
+
+/** A part's services that are not one (0196 §5): not an object, or not by a name under its feature's id. */
+export function strayServices(id: string, services: { [name: string]: object } | undefined): [string, object][] {
+  return Object.entries(services ?? {}).filter(([name, s]) => !SERVICE_NAME.test(name) || !name.startsWith(`${id}.`) || !s || typeof s !== 'object');
+}

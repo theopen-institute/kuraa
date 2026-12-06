@@ -32,6 +32,14 @@ const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null',
 for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete ENV[k];
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: ENV, stdio: 'pipe' }).trim();
 
+const COMPAT_STUB = `import { spawnSync } from 'node:child_process';
+const [, , flag, last, commit] = process.argv;
+console.log(\`compat: \${flag} \${last} \${commit}\`);
+if (spawnSync('git', ['cat-file', '-e', \`\${commit}:Breaks.md\`]).status === 0) {
+  console.log('compat: a break');
+  process.exit(1);
+}
+`;
 /** A checkout at version 0.1.0 with the release script in it, and its origin; `other`: a second checkout of the same origin. */
 function repository(): { dir: string; origin: string; other: string } {
   const base = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
@@ -49,6 +57,9 @@ function repository(): { dir: string; origin: string; other: string } {
   cpSync(PINS_SCRIPT, join(dir, 'packages/git-native/build/pins.mjs'));
   writeFileSync(join(dir, 'packages/git-native/build/es-git.patch'), PATCH);
   writeFileSync(join(dir, 'packages/git-native/build/sources.json'), pinnedSources());
+  // The kits' check against the last release (0434 §7), standing in for scripts/compat.ts: it says what it was
+  // asked, and finds a break where the commit has Breaks.md.
+  writeFileSync(join(dir, 'scripts/compat.ts'), COMPAT_STUB);
   // What it imports (semver), from this repository's packages, not committed.
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   writeFileSync(join(dir, '.gitignore'), 'node_modules\n.claude/worktrees/\n');
@@ -123,42 +134,56 @@ describe('pnpm release', () => {
   it('sets the kits’ versions from their tables of points since the last release, in the release commit (0403, step 7)', async () => {
     const { dir, origin } = repository();
     const table = (points: string) => `export const POINTS = Object.freeze({\n${points}\n} as const satisfies { readonly [id: string]: string });\n`;
-    mkdirSync(join(dir, 'packages/feature-kit/src'), { recursive: true });
+    mkdirSync(join(dir, 'packages/page-kit/src'), { recursive: true });
     mkdirSync(join(dir, 'packages/format-kit/src'), { recursive: true });
-    writeFileSync(join(dir, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/feature-kit', version: '4.0.0' }, null, 2)}\n`);
-    writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.17',\n  'platform.notify': '1.0',"));
+    writeFileSync(join(dir, 'packages/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.0',\n  'shell.views': '1.0',"));
     writeFileSync(join(dir, 'packages/format-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/format-kit', version: '3.0.0' }, null, 2)}\n`);
     writeFileSync(join(dir, 'packages/format-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
     commit(dir, 'Kits', true);
     git(dir, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(dir, 'push', '-q', 'origin', 'v0.1.0');
-    // feature-kit's points move a minor; format-kit's stay.
-    writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',\n  'platform.notify': '1.1',"));
+    // page-kit's points move a minor (since 0434 feature-kit has none); format-kit's stay.
+    writeFileSync(join(dir, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',\n  'shell.views': '1.1',"));
     const tested = commit(dir, 'Points', true);
     const r = await release(dir, '0.2.0');
-    expect(r.said).toContain("@kuraa-writer/feature-kit's 4.0.0 → 4.1.0 (kuraa.feature 4.17 → 4.18, platform.notify 1.0 → 1.1)");
+    expect(r.said).toContain("@kuraa-writer/page-kit's 4.0.0 → 4.1.0 (kuraa.page 5.0 → 5.1, shell.views 1.0 → 1.1)");
     expect(r.status).toBe(0);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
-    expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'packages/feature-kit/package.json']);
-    expect((JSON.parse(git(origin, 'show', `${released}:packages/feature-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
+    expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'packages/page-kit/package.json']);
+    expect((JSON.parse(git(origin, 'show', `${released}:packages/page-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
     // Still a commit of versions alone, which Tauri and Browsers skip.
     expect(versionOnly(join(dir, '.claude/worktrees/candidate-v0.2.0'))).toBe(0);
 
     // A point's new major is the kit's: refused while the repository's peer ranges of it do not take it.
     const { dir: next } = repository();
-    mkdirSync(join(next, 'packages/feature-kit/src'), { recursive: true });
+    mkdirSync(join(next, 'packages/page-kit/src'), { recursive: true });
     mkdirSync(join(next, 'packages/acme'), { recursive: true });
-    writeFileSync(join(next, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/feature-kit', version: '4.1.0' }, null, 2)}\n`);
-    writeFileSync(join(next, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',"));
-    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa-writer/feature-kit': '^4.0.0' } }, null, 2)}\n`);
+    writeFileSync(join(next, 'packages/page-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/page-kit', version: '4.1.0' }, null, 2)}\n`);
+    writeFileSync(join(next, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',"));
+    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa-writer/page-kit': '^4.0.0' } }, null, 2)}\n`);
     commit(next, 'Kits', true);
     git(next, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(next, 'push', '-q', 'origin', 'v0.1.0');
-    writeFileSync(join(next, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '5.0',"));
-    commit(next, 'Feature 5', true);
+    writeFileSync(join(next, 'packages/page-kit/src/points.ts'), table("  'kuraa.page': '6.0',"));
+    commit(next, 'Page 6', true);
     const refused = await release(next, '0.2.0');
     expect(refused.status).not.toBe(0);
-    expect(refused.said).toContain('@kuraa-writer/feature-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
+    expect(refused.said).toContain('@kuraa-writer/page-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
+  });
+
+  it('holds the kits to the last release’s, and stops at a break (0434 §7)', async () => {
+    const { dir, origin } = repository();
+    // No release before it: nothing to hold them to.
+    const first = await release(dir, '0.2.0');
+    expect(first.status).toBe(0);
+    expect(first.said).not.toContain('compat:');
+    const broken = commit(dir, 'Breaks', true);
+    const r = await release(dir, '0.3.0');
+    expect(r.said).toContain(`compat: --release v0.2.0 ${broken}`);
+    expect(r.said).toContain(`the kits at ${broken.slice(0, 8)} break an old component against v0.2.0's`);
+    expect(r.status).toBe(1);
+    expect(git(origin, 'tag', '--list')).toBe('v0.2.0');
   });
 
   it('leaves out what was merged after the commit released', async () => {

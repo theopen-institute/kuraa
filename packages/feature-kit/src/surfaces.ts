@@ -12,6 +12,7 @@ import type { FileIcon } from '@kuraa-writer/kernel';
 import { extensionPoint, type ExtensionPoint } from './extensions.js';
 import type { Json } from './index.js';
 import type { ConnectionInfo, DocumentHeader, DocumentVersion, FeatureState, SearchField, WorkspaceMenuItem } from './client.js';
+import type { OpenDocument } from './shell.js';
 import type { WindowClosing } from './window.js';
 
 /**
@@ -122,6 +123,11 @@ export interface SurfaceDocument {
   showVersion(version: DocumentVersion | null): void;
   /** The version shown in its place (its id), if one is. */
   shownVersion(): string | null;
+  /**
+   * The open document as its surface gives it (`OpenDocument`, 0423 §3): its common reads, any editor's, and the view
+   * beside them; null while none is open or ready, and while a version is shown in its place.
+   */
+  opened(): OpenDocument | null;
 }
 
 /**

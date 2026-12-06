@@ -34,7 +34,7 @@ A contribution to a point the manifest does not name is refused.
 | `shell.surfaces` | feature-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) |
 | `shell.menus` | feature-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
 | `shell.settings` | feature-kit | A panel in Settings: for the workspace, for you, or for this device |
-| `shell.tabs` | feature-kit | A folder's tab, or a page of its own |
+| `shell.tabs` | feature-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
 | `shell.views` | feature-kit | A way of seeing the workspace's files (the file tree, the Library), shown by whichever surface is in navigation (the sidebar, or another) |
 | `shell.providers` | feature-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
 | `kuraa.file-marks` | feature-kit | Facts about files (a mark, a state) that every surface showing files reads |
@@ -147,8 +147,9 @@ A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/e
   pasted into it kept beside it, who made a commit), until you `close()` it.
 - `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
   surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where find's bar goes),
-  `openLink(href, from)` (a link followed as ⌘-click does), and `editorCommands()` (every component's `editor`
-  commands, by feature and id, with their keys).
+  `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`
+  commands, by feature and id, with their keys), and `modalOpen()` (a dialog open over the page: keys are not yours
+  then).
 - `ctx.provider(slot)`: the component that fills a slot (below), as the one you use (citing, say).
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
 - `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
@@ -161,8 +162,8 @@ behind or failing, and why (`now()`, and `onChange` as it changes). The warning 
 and so may any surface of yours.
 
 `kuraa.rooms` opens a document live: its room, as every editor of it edits it (`open(path)`, `ready`, `standing()`,
-who is here, a component's `state(feature)`, `fileText()`, being told it was replaced or its file went elsewhere,
-`close()`). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
+who is here, a component's `state(feature)`, `fileText()`, whether the person may change it (`mayChange()`, and
+`onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
 `snapshot`), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
 `may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.
@@ -174,6 +175,17 @@ which renderer `claims` a fenced block, the block drawn as the person sees it (c
 for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s `runner(room)` (1.1) gives a document's
 runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
 through the component that draws chunks (`drawer()`); what the host runs and where stays Kuraa's.
+
+A surface that draws documents contributes to `shell.tabs` with `shows: 'document'` (`opens(type)` says which; none,
+every one) and is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
+where the person was in it (`place()`, yours to `keep(place)` as JSON), whether its pane is the one worked in, its
+Source view and the formatting bar (`onChange` as they change), `known` once the components in use are said, the band
+over the text (`top()`) and the pane's foot (`foot()`). Once the document is open you give it back
+(`opened(document)`, an `OpenDocument`: its path, type, header, text and selection in its source text's positions, what
+to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's), and the shell,
+the surfaces about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`,
+`DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). Kuraa's own editor is the first
+such surface, and draws every document for now ([decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)).
 
 A kind of personal backup is a contribution to the core's `kuraa.backups` from a host part: what people call it, an
 example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are
@@ -282,9 +294,10 @@ shared, its class names, the versions its sources use), starts a real host with 
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
 with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code`, made with `fakeFormats`,
-`fakeBlocks` and `fakeCode`; `texts` for `files.of`, `providers`, `editorCommands`, and the links followed and layers
-over an editor recorded), `fakeHostContext` (its settings
-as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, and `fakePlatform`.
+`fakeBlocks` and `fakeCode`; `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
+followed and layers over an editor recorded), `fakeHostContext` (its settings
+as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, a document tab's frame
+and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), and `fakePlatform`.
 The template's test uses them.
 
 Kuraa's own components pass the same check as they are sealed (0426): a package with a component's manifest and no

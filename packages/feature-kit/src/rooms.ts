@@ -4,8 +4,8 @@
 // and every component's state in it, and changes it as the person may.
 //
 // Its base is any editor's (the owner's caveat on 0423's third question): opening the room, its readiness, who is here,
-// its standing, what was typed and never reached the host carried in (0136), the file as it is on disk, a component's
-// state, being replaced or gone. Nothing of ProseMirror is in it. ProseMirror's binding is one adapter over it,
+// its standing, who may change it (0066), what was typed and never reached the host carried in (0136), the file as it
+// is on disk, a component's state, being replaced or gone. Nothing of ProseMirror is in it. ProseMirror's binding is one adapter over it,
 // `room.prosemirror({ schema })`, the core's (the page's one copy of y-prosemirror): another engine would bring its
 // own adapter to the same shared state, and edit the same room with everyone else.
 //
@@ -78,6 +78,15 @@ export interface Room {
   state(feature: string): FeatureState | null;
   /** Be told when the room is seeded for a component after it opened (one turned on meanwhile). Returns how to stop. */
   onSeeded(fn: () => void): () => void;
+  /**
+   * Whether the person may change the document (0066), as the core has it from the host: until the host has said, not,
+   * unless nothing could say otherwise (a document just made here, a workspace not shared, which has no rules). Followed
+   * as the rules change, on this device or another, and as the document becomes a link's alone (0191). An editor shows
+   * it, not editable, while it may not: the host keeps only what the person may change, whatever is sent.
+   */
+  mayChange(): boolean;
+  /** Be told as that changes. Returns how to stop. */
+  onMayChange(fn: (may: boolean) => void): () => void;
   /** The file as it is on disk (the preview while the room connects, the Source view's base); '' for a draft. */
   fileText(): Promise<string>;
   /** Each person's companion file of this document with this suffix (0082), as their own files hold them. */

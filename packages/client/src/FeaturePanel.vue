@@ -6,9 +6,7 @@
 // edge, headed as a side panel is (0210). What the panel is told of the open document (it changed, another was
 // opened) goes to whoever its surface asked to be told; each time it is asked for, to whoever listens for that.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import type { DocumentVersion, FeatureState, SurfaceNarrow, WindowClosing } from '@kuraa-writer/feature-kit/client';
-import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec } from '@kuraa-writer/editor-kit';
+import type { DocumentVersion, OpenDocument, SurfaceNarrow, WindowClosing } from '@kuraa-writer/feature-kit/client';
 import type { ActiveFeature } from './features.js';
 import { ONE_PANE_QUERY } from './navColumn.js';
 import { sheetSwipe } from './sheetSwipe.js';
@@ -24,14 +22,14 @@ const props = defineProps<{
   path: string | null;
   /** Goes up whenever the open document, or the feature's state in it, changes. */
   documentTick: number;
-  view: () => EditorView | null;
-  state: () => FeatureState | null;
+  /** The open document, as its surface gave it to the shell (0423 §3: `OpenDocument`), once it is open. */
+  open: () => OpenDocument | null;
+  /** A version of it is shown in its place (0317): no view, no header, until it goes. */
+  versionShown?: boolean;
   /** The open document as the client follows it (when last written, edits not yet at the host). */
   document: { path: string; writtenAt: string | null; unsynced: number } | null;
   /** Goes up each time the panel is asked for (its keys, a menu, `window.open`). */
   asks: number;
-  /** How the open document's format keeps its header, if it has one (0094). */
-  headerSpec?: HeaderSpec | null;
   /** The version of the open document shown in its place (its id), if one is (0317). */
   shownVersion?: string | null;
   /** Show a version of the open document in its place, or the document again (0317). */
@@ -99,10 +97,12 @@ onBeforeUnmount(() => clearTimeout(first));
 // A new context (and drawing) only for another panel: the document changing is told, not redrawn.
 const mount = computed(() => {
   const { panel } = props;
+  const shown = () => (props.versionShown ? null : props.open());
   const ctx: PanelFrame = {
     path: () => props.path,
-    view: () => props.view(),
-    state: () => props.state(),
+    view: () => shown()?.view() ?? null,
+    state: () => props.open()?.state(props.active.feature.id) ?? null,
+    open: shown,
     document: () => (props.path && props.document?.path === props.path ? { ...props.document } : null),
     onDocument: (fn) => {
       listeners.add(fn);
@@ -113,10 +113,7 @@ const mount = computed(() => {
       return () => askers.delete(fn);
     },
     close: () => emit('close', 'done'),
-    header: () => {
-      const view = props.view();
-      return view && props.headerSpec?.fieldsOf ? props.headerSpec.fieldsOf(view) : null;
-    },
+    header: () => shown()?.header() ?? null,
     holdOpen: (hold) => {
       held.value = hold;
     },

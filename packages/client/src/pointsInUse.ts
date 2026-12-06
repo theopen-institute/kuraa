@@ -7,7 +7,7 @@
 //
 // The providers are slots (§7, step 5b): one contribution at a time, the feature chosen in Settings (the workspace's, or
 // this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first).
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, chosenOf, pointKey, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/feature-kit/client';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, chosenOf, pointKey, type DocumentTab, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_FOOTER, EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
@@ -86,12 +86,14 @@ export function settingsOf(active: ActiveFeature | null | undefined): { [place i
 }
 
 /** The tabs of the features in use, by what they show, each by its feature's id and its own (`feature:id`). */
-export function tabsOf(inUse: readonly ActiveFeature[]): { folders: { active: ActiveFeature; view: FolderTab; key: string }[]; pages: { active: ActiveFeature; page: PageTab; key: string }[] } {
+export function tabsOf(inUse: readonly ActiveFeature[]): { folders: { active: ActiveFeature; view: FolderTab; key: string }[]; pages: { active: ActiveFeature; page: PageTab; key: string }[]; documents: { active: ActiveFeature; tab: DocumentTab; key: string }[] } {
   const folders: { active: ActiveFeature; view: FolderTab; key: string }[] = [];
   const pages: { active: ActiveFeature; page: PageTab; key: string }[] = [];
+  const documents: { active: ActiveFeature; tab: DocumentTab; key: string }[] = [];
   for (const { active, value: tab } of contributedTo(inUse, SHELL_TABS)) {
     if (tab.shows === 'folder') folders.push({ active, view: tab, key: `${active.feature.id}:${tab.id}` });
     else if (tab.shows === 'page') pages.push({ active, page: tab, key: `${active.feature.id}:${tab.id}` });
+    else if (tab.shows === 'document' && typeof tab.mount === 'function') documents.push({ active, tab, key: `${active.feature.id}:${tab.id}` });
   }
-  return { folders, pages };
+  return { folders, pages, documents };
 }

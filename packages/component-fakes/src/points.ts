@@ -1,11 +1,12 @@
 // Each point's own context, faked (0417 §3, §12): what a drawn or asked contribution is given beside the page part's
-// context it closes over. A surface's frame, a navigation view's navigation, the ⋯ menu's foot's document, and an open
-// document as an editor plugin has it, with a view over a small document of paragraphs.
+// context it closes over. A surface's frame, a navigation view's navigation, the ⋯ menu's foot's document, an open
+// document as an editor plugin has it, with a view over a small document of paragraphs, and a document's tab's frame
+// and the open document its surface gives back (0423 §3).
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { DocumentHeader, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/feature-kit/client';
+import type { DocumentHeader, DocumentMenuContext, DocumentTabFrame, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, OpenDocument, Reveal, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/feature-kit/client';
 import type { EditorDocument, EditorParts, EditorPlugins, FooterDocument } from '@kuraa-writer/editor/contract';
 import { FAKE_ME, listeners } from './base.js';
 
@@ -80,6 +81,8 @@ export interface FakeSurfaceDocumentOptions {
   state?: FeatureState | null;
   header?: { [key: string]: unknown } | null;
   sync?: { writtenAt: string | null; unsynced: number };
+  /** The open document as its surface gave it (`fakeOpenDocument`): null where unsaid. */
+  opened?: OpenDocument | null;
 }
 
 /** The open document as a surface beside it has it (`SurfaceFrame.document`), changed by the test (`change`). */
@@ -101,6 +104,7 @@ export function fakeSurfaceDocument(o: FakeSurfaceDocumentOptions = {}): Surface
       changed.tell();
     },
     shownVersion: () => version,
+    opened: () => (version ? null : now.opened ?? null),
     change(next) {
       now = { ...now, ...next };
       if ('header' in next) header = next.header ? fakeHeader(next.header) : null;
@@ -340,8 +344,172 @@ export function fakeRoomState(o: { me?: string; entries?: { [key: string]: Json 
   };
 }
 
-/** The open document as the foot of its ⋯ menu is made for it (`editor.footer`): a fake open document's, by default. */
-export function fakeFooterDocument(o: { path?: string; type?: DocumentType; source?: boolean; view?: EditorView | null; header?: { [key: string]: unknown } } = {}): FooterDocument {
+/**
+ * The open document as the foot of its ⋯ menu is made for it (`editor.footer`), and as its entries are given it
+ * (`shell.menus`' DocumentMenuContext, `opened` the open document as its surface gave it): a fake open document's, by
+ * default.
+ */
+export function fakeFooterDocument(o: { path?: string; type?: DocumentType; source?: boolean; view?: EditorView | null; header?: { [key: string]: unknown }; opened?: OpenDocument | null } = {}): FooterDocument & DocumentMenuContext {
   const header = fakeHeader(o.header);
-  return { path: o.path ?? 'a.txt', type: o.type ?? PLAIN_PARAGRAPHS, source: o.source ?? false, view: () => o.view ?? null, header: () => header };
+  return { path: o.path ?? 'a.txt', type: o.type ?? PLAIN_PARAGRAPHS, source: o.source ?? false, view: () => o.view ?? null, header: () => header, opened: () => o.opened ?? null };
+}
+
+/** What a fake open document is told (`fakeOpenDocument`). */
+export interface FakeOpenDocumentOptions {
+  path?: string;
+  type?: DocumentType;
+  /** Its text, as its file would be written; null: not ready. */
+  text?: string | null;
+  /** The selection in its text's positions; null where unsaid. */
+  selection?: { from: number; to: number } | null;
+  /** ProseMirror's view (`fakeEditorDocument`'s, say); null where unsaid, as in another engine's surface. */
+  view?: EditorView | null;
+  source?: boolean;
+  header?: { [key: string]: unknown } | null;
+  /** Components' states in its room, by component. */
+  states?: { [feature: string]: FeatureState };
+  /** The commands its format offers, by name, and whether each applies. */
+  commands?: { [name: string]: boolean };
+  /** Its components' `editor` commands, by `feature:id`, and whether each applies. */
+  runs?: { [command: string]: boolean };
+  place?: Json | null;
+}
+
+/** A fake open document, and what the test reads of it and does to it. */
+export interface FakeOpenDocument extends OpenDocument {
+  /** What it was asked to show, in order. */
+  readonly revealed: Reveal[];
+  /** The format's commands done, by name, in order (those it has not too). */
+  readonly commanded: string[];
+  /** The components' commands done, `feature:id`, in order. */
+  readonly ran: string[];
+  /** The texts it was made to read (`replaceText`), in order. */
+  readonly replaced: string[];
+  /** How many times it was given the focus. */
+  readonly focused: number;
+  /** It changed (its text, its selection, a state, its header): whoever follows it told. */
+  change(next: FakeOpenDocumentOptions): void;
+}
+
+/**
+ * The open document as a document's surface gives it to the shell (0423 §3: `OpenDocument`), in memory: its reads as the
+ * test says, what is done to it recorded, its followers told on `change` and on a text replaced.
+ */
+export function fakeOpenDocument(o: FakeOpenDocumentOptions = {}): FakeOpenDocument {
+  let now = { ...o };
+  let header = now.header ? fakeHeader(now.header) : null;
+  const changed = listeners<[]>();
+  const doc: FakeOpenDocument = {
+    revealed: [],
+    commanded: [],
+    ran: [],
+    replaced: [],
+    focused: 0,
+    path: o.path ?? 'a.txt',
+    type: o.type ?? PLAIN_PARAGRAPHS,
+    selection: () => now.selection ?? null,
+    view: () => now.view ?? null,
+    source: () => now.source ?? false,
+    header: () => header,
+    state: (feature) => now.states?.[feature] ?? null,
+    onChange: changed.add,
+    reveal: (at) => void doc.revealed.push(at),
+    command: (name) => {
+      doc.commanded.push(name);
+      return now.commands?.[name] ?? false;
+    },
+    run: (feature, id) => {
+      doc.ran.push(`${feature}:${id}`);
+      return now.runs?.[`${feature}:${id}`] ?? false;
+    },
+    text: () => (now.text === undefined ? '' : now.text),
+    replaceText: (text) => {
+      if (now.text === null) return false;
+      doc.replaced.push(text);
+      now = { ...now, text };
+      changed.tell();
+      return true;
+    },
+    focus: () => void (doc as { focused: number }).focused++,
+    place: () => now.place ?? null,
+    change(next) {
+      now = { ...now, ...next };
+      if ('header' in next) header = next.header ? fakeHeader(next.header) : null;
+      changed.tell();
+    },
+  };
+  return doc;
+}
+
+/** What a fake document tab's frame is told (`fakeDocumentTabFrame`). */
+export interface FakeDocumentTabFrameOptions {
+  path?: string;
+  type?: DocumentType;
+  tab?: string | null;
+  draft?: boolean;
+  /** Where the person was, as the surface kept it before. */
+  place?: Json | null;
+  active?: boolean;
+  source?: boolean;
+  formatBar?: boolean;
+  /** Whether the host has said which components are in use as it is drawn: yes where unsaid (`known`), else when the test says (`know`). */
+  known?: boolean;
+  top?: HTMLElement | null;
+  foot?: HTMLElement | null;
+}
+
+/** A fake document tab's frame, and what the test reads of it and does to it. */
+export interface FakeDocumentTabFrame extends DocumentTabFrame {
+  /** The places kept, in order. */
+  readonly kept: Json[];
+  /** What the surface said of the document ahead of the host, in order. */
+  readonly told: { title?: string | null; icon?: string | null; conflicts?: number }[];
+  /** The open document as the surface last gave it (null: none, or gone). */
+  document(): OpenDocument | null;
+  /** The pane's state changed (worked in, its Source view, the formatting bar): the surface told. */
+  set(next: { active?: boolean; source?: boolean; formatBar?: boolean }): void;
+  /** The host has said which components are in use: `known` resolved. */
+  know(): void;
+}
+
+/**
+ * What a document's tab gives the surface showing it (0423 §3: `DocumentTabFrame`), in memory: what it shows and the
+ * pane's state as the test says, what the surface keeps, gives back and says recorded.
+ */
+export function fakeDocumentTabFrame(o: FakeDocumentTabFrameOptions = {}): FakeDocumentTabFrame {
+  let place = o.place ?? null;
+  const state = { active: o.active ?? true, source: o.source ?? false, formatBar: o.formatBar ?? false };
+  let opened: OpenDocument | null = null;
+  const changed = listeners<[]>();
+  let resolve = () => {};
+  const known = o.known === false ? new Promise<void>((r) => (resolve = r)) : Promise.resolve();
+  const frame: FakeDocumentTabFrame = {
+    kept: [],
+    told: [],
+    path: o.path ?? 'a.txt',
+    type: o.type ?? PLAIN_PARAGRAPHS,
+    tab: o.tab === undefined ? 'tab' : o.tab,
+    draft: () => o.draft ?? false,
+    place: () => place,
+    keep: (p) => {
+      frame.kept.push(p);
+      place = p;
+    },
+    active: () => state.active,
+    source: () => state.source,
+    formatBar: () => state.formatBar,
+    onChange: changed.add,
+    known,
+    opened: (doc) => void (opened = doc),
+    said: (what) => void frame.told.push({ ...what }),
+    top: () => o.top ?? null,
+    foot: () => o.foot ?? null,
+    document: () => opened,
+    set: (next) => {
+      Object.assign(state, next);
+      changed.tell();
+    },
+    know: () => resolve(),
+  };
+  return frame;
 }

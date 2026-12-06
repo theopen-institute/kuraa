@@ -8,6 +8,7 @@ import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWit
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/feature-kit/platform';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
+import { dialogOpen } from './focus.js';
 import { KURAA_SYNC_STATE, type FeatureSettings, type SyncStateService } from '@kuraa-writer/feature-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -540,6 +541,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       openLink: (href, from) => app.openLink?.(href, from),
       editorCommands: () => app.editorCommands?.() ?? [],
       onEditorCommandsChange: (fn) => app.onEditorCommandsChange?.(fn) ?? (() => undefined),
+      modalOpen: () => dialogOpen(),
     },
   };
 }

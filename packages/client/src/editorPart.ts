@@ -1,8 +1,9 @@
 // The editor as a page part (0423 step 2): until it is a component of its own (step 4), its context is made by the
 // client, as a page part's is (features.ts' pageContext), from this, its manifest as its component will say it: the
 // core's services it uses (its documents' rooms, what their formats do in it, the blocks drawn in it, their runners, the
-// device's spell checker), its own points (`editor.plugins`, the bands over and under the title, which it reads from
-// the components in use), and what it may do (open documents live, say a note about the document).
+// device's spell checker), the shell's point it contributes to (its document tab, `shell.tabs`: 0423 step 3), its own
+// points (`editor.plugins`, the bands over and under the title, which it reads from the components in use), and what it
+// may do (open documents live, say a note about the document).
 import { POINTS, type FeatureStatus } from '@kuraa-writer/feature-kit/client';
 
 /** The editor's feature, as its page part's context names it. */
@@ -21,7 +22,7 @@ export const EDITOR_STATUS: FeatureStatus = Object.freeze({
   companions: [],
   me: null,
   points: {
-    requires: { 'kuraa.page': POINTS['kuraa.page'] },
+    requires: { 'kuraa.page': POINTS['kuraa.page'], 'shell.tabs': POINTS['shell.tabs'] },
     uses: {
       'kuraa.rooms': POINTS['kuraa.rooms'],
       'kuraa.formats': POINTS['kuraa.formats'],

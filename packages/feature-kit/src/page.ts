@@ -215,6 +215,12 @@ export interface PageWindow extends FeatureWindow {
   editorCommands(): EditorCommand[];
   /** Be told when what `editorCommands()` gives may have changed. Returns how to stop. */
   onEditorCommandsChange(fn: () => void): () => void;
+  /**
+   * Whether a modal dialog is open over the page, or the document's menu (0160: the page's one stack of them, the last
+   * on top): keys meant for the page behind it wait. An editor asks before it takes the focus back or holds keys typed
+   * for itself (0423 §3).
+   */
+  modalOpen(): boolean;
 }
 
 /** A component's `editor` command (`PageWindow.editorCommands`). */

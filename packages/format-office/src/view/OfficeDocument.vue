@@ -215,7 +215,7 @@ function layout() {
         const img = document.createElement('img');
         img.alt = '';
         img.draggable = false;
-        img.className = 'office-tile';
+        img.className = 'format-office-tile';
         img.style.left = `${col * tw * kk}px`;
         img.style.top = `${row * tw * kk}px`;
         img.style.width = img.style.height = `${tw * kk}px`;
@@ -452,10 +452,10 @@ function drawOverlay() {
     return d;
   };
   o.replaceChildren(
-    ...selection.map((r) => box(r, 'office-selection')),
-    ...(graphic ? [box(graphic, 'office-graphic')] : []),
-    ...(cellCursor ? [box(cellCursor, 'office-cell-cursor')] : []),
-    ...(cursor && cursorShown && !readOnly.value ? [box({ ...cursor, w: Math.max(cursor.w, 2 / kk) }, 'office-cursor')] : []),
+    ...selection.map((r) => box(r, 'format-office-selection')),
+    ...(graphic ? [box(graphic, 'format-office-graphic')] : []),
+    ...(cellCursor ? [box(cellCursor, 'format-office-cell-cursor')] : []),
+    ...(cursor && cursorShown && !readOnly.value ? [box({ ...cursor, w: Math.max(cursor.w, 2 / kk) }, 'format-office-cursor')] : []),
   );
 }
 
@@ -827,32 +827,32 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="office-document" data-testid="office-document">
+  <div class="format-office-document" data-testid="office-document">
     <template v-if="phase === 'open'">
-    <div class="office-bar">
+    <div class="format-office-bar">
       <button type="button" :title="S.undo" :aria-label="S.undo" :disabled="readOnly || !enabled('.uno:Undo')" data-testid="office-undo" @click="command('.uno:Undo')">↶</button>
       <button type="button" :title="S.redo" :aria-label="S.redo" :disabled="readOnly || !enabled('.uno:Redo')" @click="command('.uno:Redo')">↷</button>
-      <span class="office-gap" />
+      <span class="format-office-gap" />
       <button type="button" :title="S.bold" :aria-label="S.bold" :aria-pressed="on('.uno:Bold')" :disabled="readOnly" data-testid="office-bold" @click="command('.uno:Bold')"><b>B</b></button>
       <button type="button" :title="S.italic" :aria-label="S.italic" :aria-pressed="on('.uno:Italic')" :disabled="readOnly" @click="command('.uno:Italic')"><i>I</i></button>
       <button type="button" :title="S.underline" :aria-label="S.underline" :aria-pressed="on('.uno:Underline')" :disabled="readOnly" @click="command('.uno:Underline')"><u>U</u></button>
       <template v-if="kind === 'presentation'">
-        <span class="office-gap" />
+        <span class="format-office-gap" />
         <button type="button" :disabled="readOnly" data-testid="office-new-slide" @click="command('.uno:InsertPage')">{{ S.newSlide }}</button>
         <button type="button" :disabled="readOnly || (info?.parts ?? 0) < 2" @click="command('.uno:DeletePage')">{{ S.deleteSlide }}</button>
       </template>
-      <span class="office-gap" />
+      <span class="format-office-gap" />
       <button type="button" :aria-label="S.zoomOut" @click="zoomBy(-0.1)">−</button>
-      <span class="muted office-zoom">{{ Math.round(zoom * 100) }}%</span>
+      <span class="muted format-office-zoom">{{ Math.round(zoom * 100) }}%</span>
       <button type="button" :aria-label="S.zoomIn" @click="zoomBy(0.1)">+</button>
-      <span class="office-status muted" data-testid="office-status">{{ note ?? status }}</span>
+      <span class="format-office-status muted" data-testid="office-status">{{ note ?? status }}</span>
     </div>
-    <div v-if="kind === 'spreadsheet'" class="office-formula">
-      <span class="office-cell muted" :aria-label="S.cell" data-testid="office-cell">{{ cell }}</span>
+    <div v-if="kind === 'spreadsheet'" class="format-office-formula">
+      <span class="format-office-cell muted" :aria-label="S.cell" data-testid="office-cell">{{ cell }}</span>
       <input
         ref="formulaInput"
         v-model="formula"
-        class="office-formula-input"
+        class="format-office-formula-input"
         :aria-label="S.contents"
         :disabled="readOnly"
         spellcheck="false"
@@ -863,42 +863,42 @@ onBeforeUnmount(() => {
         @keydown.escape.prevent="cancelFormula"
       />
     </div>
-    <div class="office-body">
-      <nav v-if="kind === 'presentation'" class="office-slides" :aria-label="S.slides" data-testid="office-slides">
+    <div class="format-office-body">
+      <nav v-if="kind === 'presentation'" class="format-office-slides" :aria-label="S.slides" data-testid="office-slides">
         <button
           v-for="(name, p) in info?.partNames ?? []"
           :key="p"
           type="button"
-          class="office-slide"
-          :class="{ current: p === info?.part }"
+          class="format-office-slide"
+          :class="{ 'format-office-current': p === info?.part }"
           :aria-current="p === info?.part ? 'true' : undefined"
           :title="S.slide(p + 1, name)"
           :data-testid="`office-slide-${p}`"
           @click="showPart(p)"
         >
-          <span class="office-slide-n muted">{{ p + 1 }}</span>
+          <span class="format-office-slide-n muted">{{ p + 1 }}</span>
           <img v-if="thumbs[p]" :src="thumbs[p]!" alt="" draggable="false" />
-          <span v-else class="office-slide-blank" :style="{ aspectRatio: `${info?.width ?? 16} / ${info?.height ?? 9}` }" />
+          <span v-else class="format-office-slide-blank" :style="{ aspectRatio: `${info?.width ?? 16} / ${info?.height ?? 9}` }" />
         </button>
       </nav>
-      <div class="office-main" :class="{ sheet: kind === 'spreadsheet' }">
+      <div class="format-office-main" :class="{ 'format-office-sheet': kind === 'spreadsheet' }">
         <template v-if="kind === 'spreadsheet'">
-          <div class="office-corner" />
-          <div class="office-cols" aria-hidden="true">
-            <span v-for="c in colHeads" :key="c.start" class="office-head" :style="headStyle(c, true)">{{ c.text }}</span>
+          <div class="format-office-corner" />
+          <div class="format-office-cols" aria-hidden="true">
+            <span v-for="c in colHeads" :key="c.start" class="format-office-head" :style="headStyle(c, true)">{{ c.text }}</span>
           </div>
-          <div class="office-rows" aria-hidden="true">
-            <span v-for="r in rowHeads" :key="r.start" class="office-head" :style="headStyle(r, false)">{{ r.text }}</span>
+          <div class="format-office-rows" aria-hidden="true">
+            <span v-for="r in rowHeads" :key="r.start" class="format-office-head" :style="headStyle(r, false)">{{ r.text }}</span>
           </div>
         </template>
-        <div ref="scroller" class="office-pages" :class="kind" tabindex="-1" @scroll="scheduleLayout">
-          <div ref="sizer" class="office-sizer" :style="{ cursor: pointer === 'text' ? 'text' : pointer }" @mousedown="onMouseDown" @contextmenu.prevent>
-            <div ref="tiles" class="office-tiles" />
-            <div ref="overlay" class="office-overlay" />
+        <div ref="scroller" class="format-office-pages" :class="`format-office-${kind}`" tabindex="-1" @scroll="scheduleLayout">
+          <div ref="sizer" class="format-office-sizer" :style="{ cursor: pointer === 'text' ? 'text' : pointer }" @mousedown="onMouseDown" @contextmenu.prevent>
+            <div ref="tiles" class="format-office-tiles" />
+            <div ref="overlay" class="format-office-overlay" />
           </div>
       <textarea
         ref="input"
-        class="office-input"
+        class="format-office-input"
         aria-label="Document"
         autocomplete="off"
         autocorrect="off"
@@ -914,75 +914,28 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <nav v-if="kind === 'spreadsheet' && (info?.parts ?? 0) > 0" class="office-tabs" :aria-label="S.sheets" data-testid="office-sheets">
+    <nav v-if="kind === 'spreadsheet' && (info?.parts ?? 0) > 0" class="format-office-tabs" :aria-label="S.sheets" data-testid="office-sheets">
       <button
         v-for="(name, p) in info?.partNames ?? []"
         :key="p"
         type="button"
-        class="office-tab"
-        :class="{ current: p === info?.part }"
+        class="format-office-tab"
+        :class="{ 'format-office-current': p === info?.part }"
         :aria-current="p === info?.part ? 'true' : undefined"
         :data-testid="`office-sheet-${p}`"
         @click="showPart(p)"
       >{{ name }}</button>
     </nav>
     </template>
-    <div v-else-if="phase === 'needs'" class="office-message">
+    <div v-else-if="phase === 'needs'" class="format-office-message">
       <p>{{ S.needs }}</p>
       <button type="button" data-testid="office-download" @click="download">{{ S.download(downloadMb) }}</button>
     </div>
-    <p v-else-if="phase === 'downloading'" class="office-message muted" data-testid="office-downloading">{{ note ?? S.downloading }}</p>
-    <div v-else-if="phase === 'failed' || phase === 'gone'" class="office-message" role="alert">
-      <p class="office-problem">{{ phase === 'failed' ? S.failed(problem ?? '') : S.gone(problem ?? '') }}</p>
+    <p v-else-if="phase === 'downloading'" class="format-office-message muted" data-testid="office-downloading">{{ note ?? S.downloading }}</p>
+    <div v-else-if="phase === 'failed' || phase === 'gone'" class="format-office-message" role="alert">
+      <p class="format-office-problem">{{ phase === 'failed' ? S.failed(problem ?? '') : S.gone(problem ?? '') }}</p>
       <button type="button" data-testid="office-again" @click="open">{{ S.again }}</button>
     </div>
-    <p v-else class="office-message muted">{{ S.opening }}</p>
+    <p v-else class="format-office-message muted">{{ S.opening }}</p>
   </div>
 </template>
-
-<style>
-.office-document { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
-.office-bar { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
-.office-bar button { font-size: var(--fs-12); min-width: 26px; padding: var(--sp-2) var(--sp-6); }
-.office-bar button[aria-pressed='true'] { background: var(--selected, rgb(0 0 0 / 0.08)); }
-.office-gap { width: 8px; }
-.office-zoom { min-width: 36px; text-align: center; }
-.office-status { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.office-body { flex: 1; min-height: 0; display: flex; }
-.office-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.office-main.sheet { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: 20px 1fr; }
-.office-pages { position: relative; flex: 1; min-height: 0; overflow: auto; padding: var(--sp-16); outline: none; }
-.office-main.sheet .office-pages { grid-column: 2; grid-row: 2; padding: 0; background: #fff; }
-.office-pages.spreadsheet .office-sizer { margin: 0; box-shadow: none; }
-.office-corner { grid-column: 1; grid-row: 1; background: var(--bg); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.office-cols, .office-rows { position: relative; overflow: hidden; background: var(--bg); font-size: var(--fs-11); color: var(--muted, #6b6b6b); }
-.office-cols { grid-column: 2; grid-row: 1; border-bottom: 1px solid var(--border); }
-.office-rows { grid-column: 1; grid-row: 2; border-right: 1px solid var(--border); }
-.office-head { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
-.office-cols .office-head { top: 0; bottom: 0; border-right: 1px solid var(--border); }
-.office-rows .office-head { left: 0; right: 0; border-bottom: 1px solid var(--border); }
-.office-formula { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-4) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
-.office-cell { min-width: 56px; font-variant-numeric: tabular-nums; }
-.office-formula-input { flex: 1; min-width: 0; font: inherit; padding: var(--sp-2) var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4); background: var(--bg); color: inherit; }
-.office-tabs { display: flex; gap: var(--sp-2); padding: 0 var(--sp-12); border-top: 1px solid var(--border); background: var(--bg); overflow-x: auto; font-size: var(--fs-12); }
-.office-tab { border: 0; border-radius: 0 0 var(--r-4) var(--r-4); padding: var(--sp-4) var(--sp-12); background: transparent; color: inherit; white-space: nowrap; }
-.office-tab.current { background: var(--panel); font-weight: 600; }
-.office-slides { flex: none; width: 184px; overflow-y: auto; padding: var(--sp-12) var(--sp-8); border-right: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; gap: var(--sp-10); }
-.office-slide { display: flex; align-items: flex-start; gap: var(--sp-6); padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-.office-slide img, .office-slide-blank { width: 152px; display: block; background: #fff; box-shadow: 0 0 0 1px var(--border); border-radius: var(--r-2); }
-.office-slide.current img, .office-slide.current .office-slide-blank { box-shadow: 0 0 0 2px var(--accent, #1a73e8); }
-.office-slide-n { width: 14px; font-size: var(--fs-11); text-align: right; }
-.office-cell-cursor { position: absolute; border: 2px solid var(--accent, #1a73e8); box-sizing: border-box; margin: -1px 0 0 -1px; }
-.office-sizer { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); user-select: none; }
-.office-tiles, .office-overlay { position: absolute; inset: 0; overflow: hidden; }
-.office-overlay { pointer-events: none; }
-.office-tile { position: absolute; display: block; image-rendering: auto; }
-.office-cursor { position: absolute; background: #000; animation: office-blink 1s steps(1) infinite; }
-.office-selection { position: absolute; background: rgb(66 133 244 / 0.28); }
-.office-graphic { position: absolute; border: 1px dashed #1a73e8; box-sizing: border-box; }
-@keyframes office-blink { 50% { opacity: 0; } }
-.office-input { position: absolute; left: -10000px; top: 0; width: 20px; height: 20px; opacity: 0; }
-.office-message { padding: var(--sp-16); margin: 0; font-size: var(--fs-13); }
-.office-message p { margin: 0 0 8px; }
-.office-problem { color: var(--warn, #b45309); }
-</style>

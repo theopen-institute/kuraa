@@ -42,7 +42,7 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     // Each feature's client half, and each format's page half, found; the block renderer the page's alone.
     const clients = new Set(loaded.clients.map((c) => c.id));
     for (const f of standardFeatures) expect(clients.has(f.id), f.id).toBe(true);
-    for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
+    for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'format-office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
     expect(loaded.components.filter((c) => c.brings.includes('client')).length).toBe(loaded.clients.length);
   });
 

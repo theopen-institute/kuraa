@@ -1,10 +1,9 @@
 // Files renamed or moved, and the tabs that show them (App.vue's): a rename made here followed by its tabs once the
 // host has answered, and kept where it is going meanwhile; one cut off unanswered settled by the next file list; a
-// file shown renamed or deleted elsewhere followed by its editor (0136, 0178); and the edits its room had that the
-// host never did, carried to the editor at its new path.
-import { computed, shallowRef, type Ref, type ShallowRef } from 'vue';
+// file shown renamed or deleted elsewhere followed once its room says so (0136, 0178). The edits its room had that the
+// host never did are carried to the room at its new path by the core's rooms (rooms.ts).
+import { computed, type Ref, type ShallowRef } from 'vue';
 import { ApiError, type HostApi, type TreeFile } from './api.js';
-import type { CarriedEdits } from './Editor.vue';
 import * as L from './layout.js';
 
 export interface RenamesContext {
@@ -61,7 +60,7 @@ export function useRenames(ctx: RenamesContext) {
 
   /**
    * The host's API as what changes files uses it (navigation, components): a file or folder renamed or moved, its
-   * tabs not shown follow it at once (0178); one shown follows its editor, which is told (followGone), so what was
+   * tabs not shown follow it at once (0178); one shown follows its room, which is told (followGone), so what was
    * typed in it on its way to the host goes with it (0136).
    */
   const filesApi = computed(() => {
@@ -96,8 +95,5 @@ export function useRenames(ctx: RenamesContext) {
       },
     }) as typeof a;
   });
-  /** Edits typed in a file's room before it was renamed or moved, which the host never had: for the editor of the file at its new path. */
-  const carriedEdits = shallowRef<{ path: string; edits: CarriedEdits } | null>(null);
-
-  return { renaming, settleCutOff, followGone, filesApi, carriedEdits };
+  return { renaming, settleCutOff, followGone, filesApi };
 }

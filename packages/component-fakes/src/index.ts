@@ -16,8 +16,11 @@
 //   fakeFooterDocument    the open document, as the foot of its ⋯ menu is made for it (`editor.footer`)
 //   fakeEditorDocument    an open document as `editor.plugins` gives it, with a view (and fakeRoomState, its room's)
 //   fakePlatform          the device's services, each recorded, each removable
+//   fakeRooms             documents' rooms (`kuraa.rooms`): ready at once, their standing, states and files as the
+//                         test says, replaced or gone when it says, ProseMirror's adapter a plain one
 export { EVERY_MAY, FAKE_ME, FAKE_PERSON } from './base.js';
 export { fakeHostContext, fakePersonContext, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions } from './host.js';
 export { contributionsOf, fakePageContext, fakeSyncState, type FakePageContext, type FakePageOptions, type FakeTransient } from './page.js';
 export { fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';
 export { fakePlatform, type FakePlatform } from './platform.js';
+export { FAKE_REMOTE, fakeRooms, type FakeRoom, type FakeRooms, type FakeRoomsOptions } from './rooms.js';

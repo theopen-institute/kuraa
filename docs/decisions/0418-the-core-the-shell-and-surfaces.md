@@ -220,6 +220,12 @@ are the names for the three sides of it:
 - **The core can be a broker**, where the job is a fundamental: syncs, as a sync is a destination for the workspace's
   history.
 
+**The roles are relations, not sorts of component** (the owner, 6 December). A component has a role only towards
+another, and one component has several at once: References is a broker towards Zotero, offers its service to the
+Library view, and is a consumer of the core's credentials. It would be a provider too, in another relation, if it
+contributed to someone else's provider contract (sources of results for the workspace's search, say). "Provider" is
+kept for that one relation, contributing to a provider contract, and not used for whatever offers a service.
+
 A broker is a component like any other: it reaches files, the network and settings through the core's hooks, as its
 providers do. **Whether a job has a broker is decided case by case**: one where several components could do it
 interchangeably, and those who use it should not care which is on; the core called directly where there is one way of

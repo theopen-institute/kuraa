@@ -1,7 +1,7 @@
 // What the app says (App.vue's): what went wrong last, in a banner; a note, in the toast; and the open document's own
 // note beside the app's, one shown at a time.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
-import type { EditorStatus, Notice } from './types.js';
+import type { Notice, RoomStatus } from './types.js';
 
 export function useNotices() {
   /** What went wrong last (an Error from the host, or a message), shown in plain words (ErrorBanner). */
@@ -20,8 +20,8 @@ export function useNotices() {
 export interface DocumentNoticesContext {
   /** The app's note (useNotices). */
   notice: Ref<Notice | null>;
-  /** What the open document's editor says of itself: its own note among it. */
-  status: () => EditorStatus | null;
+  /** How the open document's room stands (rooms.ts): its own note among it. */
+  status: () => RoomStatus | null;
   /** The open document. */
   path: () => string | null;
 }

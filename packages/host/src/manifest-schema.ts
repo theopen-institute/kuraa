@@ -41,10 +41,11 @@ export type Runtime = (typeof RUNTIMES)[number];
 
 /**
  * What a component may do to the workspace and the person, apart from points (0417 §9), each checked as it does it:
- * change a file's text, its header, add files, move them, delete them, tell the person something, and reach the
- * network (a feature's parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials').
+ * change a file's text, its header, add files, move them, delete them, open documents live (0423 §4: `kuraa.rooms`, a
+ * document seen and changed with every component's state in it), tell the person something, and reach the network
+ * (a feature's parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials').
  */
-export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'notify', 'network'] as const;
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'notify', 'network'] as const;
 
 /** A point's id: a word, then dot-separated words (kuraa.page, files.rows, platform.menuBar, acme.wordcloud.shapes). */
 export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;

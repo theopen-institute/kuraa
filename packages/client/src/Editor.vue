@@ -2,26 +2,26 @@
 // The live editor for one file: a ProseMirror view bound to the file's room, the
 // format's editor module, chunk running, and the editable Source view. The
 // header (for formats with one) is edited in Document settings, through the view
-// this exposes.
+// this exposes. Its room is the core's (0423 §4: `kuraa.rooms`), opened through the
+// service as a page part's context gives it, and bound with its ProseMirror adapter:
+// how the room stands, what the host says in it, and what was typed and carried
+// across a replaced room or a rename are the core's (rooms.ts), not the editor's.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
-import { browserStorage, FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem, type ShellProviders } from '@kuraa-writer/feature-kit/client';
+import { FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type MarginItem, type Room, type RoomsService, type ShellProviders } from '@kuraa-writer/feature-kit/client';
 import type { BoundCommand } from './commands.js';
-import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa-writer/session/client';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { DELIBERATE_EDIT, type FormatEditor, type Spelling } from '@kuraa-writer/editor-kit';
-import type { HostApi, RunInfo } from './api.js';
+import type { HostApi } from './api.js';
 import type { Settings } from './settings.js';
-import type { EditorStatus } from './types.js';
 import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
-import { ChunkRunner, collectChunks } from './runs.js';
-import { carryOver } from './carry.js';
+import { collectChunks, type ChunkRunner } from './runs.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
@@ -50,14 +50,18 @@ import { detectLanguage, languageAttributes, languageTag } from './docLanguage.j
 const props = defineProps<{
   api: HostApi;
   settings: Settings;
+  /** Documents' rooms (`kuraa.rooms`, 0423 §4), as a page part's context would give the service: made for it by the client. */
+  rooms: RoomsService;
+  /** A room's runner, where the document may have code to run: the core's, until `kuraa.code` 1.1 gives it (0423 step 2). */
+  runnerOf?: (room: Room) => ChunkRunner | null;
+  /** A note about the document in plain words (an editor module's), as a page part's `notify` says one with `document`. */
+  notify?: (text: string, kind: 'info' | 'warn') => void;
   path: string;
   /** A new document with no file yet (0097): its room opens empty, its file made when there is first something in it. */
   draft?: boolean;
   type: DocumentType;
   /** Show the file's markdown source (editable) instead of the rich view. */
   showSource: boolean;
-  /** What the host runs, and where; null if it runs nothing. */
-  run: RunInfo | null;
   /** What the type does in the editor (cues, keys, behaviour), if it has an editor module. */
   formatEditor?: FormatEditor;
   /** Go to the document's first conflict once it is open (its conflict count was clicked). */
@@ -83,11 +87,6 @@ const props = defineProps<{
   /** The shell's spell checker, for the format's own menus (a table's), where it has one. */
   spelling?: Spelling;
   /**
-   * What was typed in this file's room under the name it had before it was renamed or moved, and the
-   * host never had (0136): made again here as the document opens, as for a room replaced (carry.ts).
-   */
-  carried?: CarriedEdits | null;
-  /**
    * Drawn inside a component's view, one of several (0148: `mountEditor`): no scrolling of its own, the
    * page's padding the view's; ⌘F finds in it only while it has the focus.
    */
@@ -105,36 +104,20 @@ const props = defineProps<{
   tab?: string | null;
 }>();
 const emit = defineEmits<{
-  status: [status: EditorStatus];
-  committed: [];
   /** The document's title as it is now, for a type with titles (null: none). */
   title: [title: string | null];
   /** Its icon (0413) as its header has it now, as written; null for none. */
   icon: [icon: string | null];
   /** How many conflicts the document keeps now, for a type that counts them. */
   conflicts: [count: number];
-  /** Files changed under everyone (work from another device came in). */
-  filesChanged: [];
-  /** The file was renamed (to this path) or deleted (null), here or on another device: its room is closed. */
-  gone: [to: string | null];
-  /** As this editor goes, its file renamed or moved to `to`: what was typed here that the host never had, for the editor of the file there (0136). */
-  carry: [to: string, edits: CarriedEdits];
-  /** What was given as `carried` is taken up, once: not to be given to an editor of this file again. */
-  carryTaken: [];
   /** A link ⌘-clicked: its address as written (a web address, or a path relative to this file). */
   openLink: [href: string];
   /** A file of the workspace to open, by its path (0209: an image the document shows). */
   openFile: [path: string];
-  /** A tool (TeX) is being downloaded, changed or removed: whoever shows tools asks again. */
-  toolsChanged: [];
   /** It went to the first conflict, as asked. */
   jumped: [];
   /** It put the cursor at the start of the text, as asked. */
   textFocused: [];
-  /** Someone changed the file outside the app as it was edited here: their version is kept beside it, at this path. */
-  outsideConflict: [savedAs: string];
-  /** A feature's host half told its client halves something (0082). */
-  featureMessage: [feature: string, message: Json, path: string | null];
   /** Where the person is in it (0178): as it is scrolled, and as it goes, for it to be put back when shown again. */
   /** Where the person is in it, which document and in which tab (0192: a tab may show another by the time it is told, and its pane another tab). */
   place: [place: Place, path: string, tab: string | null];
@@ -195,25 +178,12 @@ const coarseChanged = () => (coarse.value = !!coarseQuery?.matches);
 coarseChanged();
 coarseQuery?.addEventListener('change', coarseChanged);
 onBeforeUnmount(() => coarseQuery?.removeEventListener('change', coarseChanged));
-let connection: RoomConnection | null = null;
-
-const fresh = (): EditorStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null, runner: null });
-let status = fresh();
-const update = (patch: Partial<EditorStatus>) => {
-  status = { ...status, ...patch };
-  emit('status', status);
-};
+/** The document's room while it is open (the core's). */
+let room: Room | null = null;
 
 /** What the file is called, in messages: its name. */
 const name = computed(() => props.path.slice(props.path.lastIndexOf('/') + 1));
 const user = computed(() => ({ name: props.settings.name, email: props.settings.email, color: props.settings.color }));
-// What the host runs, told to the open document's runner when it changes, not on every workspace refresh.
-// Code runs here, or another device would run it for this one (0368).
-const runKey = computed(() => (props.run?.enabled || props.run?.runsFor?.length ? JSON.stringify(props.run) : ''));
-const NO_RUN: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
-const runInfo = (): RunInfo => (runKey.value ? (JSON.parse(runKey.value) as RunInfo) : NO_RUN);
-/** The open document's runner, told what the host runs now. */
-let runInfoChanged: ((info: RunInfo) => void) | null = null;
 
 /**
  * Where a point in the editor's empty space (the padding below or above the
@@ -388,11 +358,6 @@ function reportConflicts(doc: EditorView['state']['doc'], now = false) {
   else conflictTimer = setTimeout(run, 300);
 }
 
-/** Edits made in a room that was replaced before the host had them: carried into the next (carry.ts). */
-type Carried = { base: EditorView['state']['doc']; ours: EditorView['state']['doc'] };
-/** The same, from the room of a file since renamed or moved, for the editor of the file where it went: with its document type's id. */
-export type CarriedEdits = Carried & { type: string };
-
 /**
  * Where the person was in a document that is opened again under them (the workspace's features
  * changed, one was seeded, the room was replaced): the selection, as its places in the document,
@@ -475,12 +440,11 @@ function restorePlace(v: EditorView, place: Place) {
 }
 
 /**
- * Connect to the file's room and build the editor. Returns how to undo it. `place`: where the person was in it, opened
- * again; `held`: the keys they typed meanwhile (0307), typed into it once it is there.
+ * Open the file's room (the core's) and build the editor bound to it. Returns how to undo it. `place`: where the person
+ * was in it, opened again; `held`: the keys they typed meanwhile (0307), typed into it once it is there.
  */
-function open(carried: Carried | null = null, place: Place | null = null, held: (() => HeldKey[]) | null = null): () => void {
+function open(place: Place | null = null, held: (() => HeldKey[]) | null = null): () => void {
   const { api, path, type, formatEditor } = props;
-  const token = props.settings.token;
   let cancelled = false;
   let pmView: EditorView | null = null;
   let disposeFiles = () => {};
@@ -490,146 +454,36 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
   view.value = null;
   preview.value = null;
   slow.value = false;
-  wentTo = null;
-  status = fresh();
-  emit('status', status);
   const slowTimer = setTimeout(() => (slow.value = true), SLOW_MS);
+  // Its room, with what was typed and never reached the host carried in as it is ready (0136); replaced (another
+  // device's room taken in its place, a branch switched, the access code changed), the document is opened again where
+  // the person was. Not if the editor was closed or moved on meanwhile: that would open a room nobody closes.
+  const live = props.rooms.open(path, { draft: props.draft });
+  room = live;
+  const stopReplaced = live.onReplaced(() => {
+    if (!cancelled) reopen();
+  });
   // The file from disk, apart from the room (which can wait behind the host's other work): shown until the room is ready.
   // A draft (0097) has no file yet: nothing to read. Nor is the file shown for a document opened again where the
   // person was: it is the page they were on a moment ago, and the file may not have their last words yet.
-  if (!props.draft && !place) api.fileText(path).then((text) => {
+  if (!props.draft && !place) live.fileText().then((text) => {
     if (!cancelled && loading.value) preview.value = text;
   }, () => undefined);
 
   const hints = type.editor?.nodeViews ?? {};
-  const runnable = Object.values(hints).some((h) => h.kind === 'code' && h.run);
-  // A runner whenever the document may have code to run, though what the host runs is not known yet (the
-  // workspace's answer can come after the document opens) or runs nothing: told when that changes, it shows
-  // its chunks as they then stand. Opening the document again for it would lose what is being typed (0134).
-  const runner = runnable ? markRaw(new ChunkRunner(api, path, runInfo(), () => user.value)) : null;
-  let runnerShown = false;
-  let runnerLoaded = false;
+  // The document's runner, where it may have code to run: the core's, told what the host runs as that changes, so it
+  // shows its chunks as they then stand without the document opened again (0134).
+  const runner = props.runnerOf?.(live) ?? null;
   let chunkTimer: ReturnType<typeof setTimeout> | undefined;
-  // News from a connection already closed (its last status, as it goes) is not this one's.
-  const report = (patch: Partial<EditorStatus>) => {
-    if (!cancelled) update(patch);
-  };
-  /**
-   * Code runs here, or another device would run it for this one (0368): the session in the document's menu, and the
-   * outputs kept with the document shown. Else neither.
-   */
-  const showRunner = () => {
-    if (!runner || !runnerShown || cancelled) return;
-    const on = runner.info.enabled || !!runner.info.runsFor?.length;
-    update({ runner: on ? runner : null });
-    if (on && !runnerLoaded) {
-      runnerLoaded = true;
-      runner.load().catch(() => report({ notice: { kind: 'warn', text: S.editor.outputsFailed } }));
-    }
-  };
-  const toldRunInfo = runner
-    ? (info: RunInfo) => {
-        runner.setInfo(info);
-        showRunner();
-      }
-    : null;
-  runInfoChanged = toldRunInfo;
 
   (async () => {
-    const room = await api.room(path, props.draft);
+    await live.ready;
     if (cancelled) return;
-    update({ room, lastFlushAt: room.lastFlushAt, lastCommitAt: room.lastCommitAt, lastCommit: room.lastCommit });
-    const conn = connectRoom({
-      url: api.collabUrl,
-      room: room.room,
-      cacheKey: `${api.baseUrl}|${room.branch}|${path}`,
-      // Cached for whoever is signed in here, and not at all on a shared computer (0173).
-      storage: (() => {
-        const s = browserStorage();
-        return { get: (k: string) => s.local.get(k), set: (k: string, v: string) => s.local.set(k, v), database: (r: string) => s.database(r) };
-      })(),
-      token,
-      user: user.value,
-      onStatus: (s) => {
-        report({ connection: s });
-        // Refused: perhaps the room was replaced while this was away from it (a laptop asleep), and the
-        // host knows only the new one. Then moved to it, with the edits made meanwhile, as when told so.
-        if (s === 'unauthorized') {
-          void api.room(path, props.draft).then((now) => {
-            if (!cancelled && now.room !== room.room) void replaced(null);
-          }, () => undefined);
-        }
-      },
-      onPeers: (peers) => report({ peers }),
-      onUnsynced: (n) => report({ unsynced: n }),
-      onMessage: (m: RoomMessage) => {
-        if (cancelled) return;
-        runner?.receive(m);
-        if (m.type === 'flushed') update({ lastFlushAt: m.at });
-        else if (m.type === 'committed') {
-          update({ lastCommitAt: m.at, lastCommit: m.commit });
-          emit('committed');
-        } else if (m.type === 'outside-change') update({ notice: { kind: 'info', text: m.merged ? S.editor.outsideMerged : S.editor.outsideApplied } });
-        else if (m.type === 'conflict') emit('outsideConflict', m.savedAs);
-        else if (m.type === 'reseeded') {
-          // The room was replaced (joined with another device's): move to the new one.
-          update({ notice: { kind: 'info', text: m.why ?? S.editor.joinedOther } });
-          setTimeout(() => void replaced(m.why ?? null), 50);
-        } else if (m.type === 'files-changed') emit('filesChanged');
-        // Closed for good: the app opens where it went, if anywhere (which lets go of this room).
-        else if (m.type === 'gone') {
-          wentTo = m.to;
-          emit('gone', m.to);
-        }
-        else if (m.type === 'tools') emit('toolsChanged');
-        // A device paired here synced (0181): what shows its marks asks again.
-        else if (m.type === 'feature') emit('featureMessage', m.feature, m.message, m.path);
-        else if (m.type === 'save-status') {
-          // Paused or failing stays in a banner until it is over (App.vue); then a note says so.
-          savePaused = m.state === 'paused' ? m.message : null;
-          const was = status.saving;
-          update(m.state === 'ok' ? { saving: null, ...(was ? { notice: { kind: 'info', text: m.message } } : {}) } : { saving: { state: m.state, message: m.message } });
-        }
-      },
-    });
-    connection = conn;
-    /**
-     * Move to the room that replaced this one. A branch switched (`why`): the old room stays, on its
-     * branch, and edits on their way still reach it. Otherwise (another device's room taken in its
-     * place, or the room started again): the old one is gone, and the edits the host did not have are
-     * carried into the new one; nothing opens the old one again, so its cache here goes.
-     */
-    let moving = false;
-    const replaced = async (why: string | null) => {
-      // Not if the editor was closed or moved on meanwhile: that would open a room nobody closes.
-      if (cancelled || moving) return;
-      moving = true;
-      if (why) await conn.settled(2000);
-      const carry = why ? null : conn.unsent(type.schema);
-      if (!why) conn.forget();
-      if (!cancelled) reopen(carry);
-    };
-    await conn.ready;
-    if (cancelled) {
-      conn.destroy();
-      return;
-    }
-    // Or the edits an earlier room held here when the page was closed or loaded again, which the host
-    // never had (0136: made offline, the host having let go of that room meanwhile).
-    const before = carried ?? (await conn.left(type.schema));
-    if (cancelled) {
-      conn.destroy();
-      return;
-    }
-    if (before) {
-      // Before the editor shows it: the edits the room this one replaced never had, made again here.
-      const doc = carryOver(type, before.base, before.ours, conn.snapshot(type.schema), [{ by: user.value.name || S.editor.yourEdits }, { by: S.editor.joinedSide }]);
-      if (doc) conn.apply(doc);
-    }
-    conn.settle();
+    // ProseMirror's binding to the room: the core's one copy of y-prosemirror.
+    const pm = live.prosemirror({ schema: type.schema });
     // Undoing is a change too, made to the room's text (and so not stopped by the guard below): none while read-only.
     const unlessReadOnly = (c: Command): Command => (state, dispatch, v) => !props.readOnly && c(state, dispatch, v);
-    const history = { undo: unlessReadOnly(conn.undo), redo: unlessReadOnly(conn.redo) };
+    const history = { undo: unlessReadOnly(pm.undo), redo: unlessReadOnly(pm.redo) };
     const layout = type.editor?.layout;
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
@@ -639,12 +493,12 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
       if (pageFiles.value === files) pageFiles.value = null;
       files.dispose();
     };
-    const notify = (text: string, kind: 'info' | 'warn' = 'info') => report({ notice: { kind, text } });
+    const notify = (text: string, kind: 'info' | 'warn' = 'info') => props.notify?.(text, kind);
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
     // Citing (0177), as the slot's provider gives it (0298: the Library's; 0417 §7); none, and nothing is cited.
     const references = (props.citing === undefined ? providersFor(props.features ?? [], 'citing')[0]?.given.citing : props.citing ?? undefined)?.();
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle, overTitle }) });
+    const ctx = editorContext(type, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle, overTitle }) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -657,10 +511,9 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     // Features (0082): each given the room's state for it, and their plugins, each guarded (roomFeatures.ts).
     const opened = openRoomFeatures({
       features: props.features ?? [],
-      conn,
+      room: live,
       type,
       path,
-      api,
       readOnly: !!props.readOnly,
       cancelled: () => cancelled,
       reopen: () => reopen(),
@@ -687,8 +540,8 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
       : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
-    const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
-    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins] });
+    const guard = readOnlyGuard(() => !!props.readOnly, pm.isRemote);
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -763,11 +616,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
         }
       },
     });
-    if (runner) {
-      runner.setChunks(collectChunks(pmView.state.doc, hints));
-      runnerShown = true;
-      showRunner();
-    }
+    if (runner) runner.setChunks(collectChunks(pmView.state.doc, hints));
     // The live editor is shown (in place of the preview) before anything is told it is ready:
     // what follows (go to a conflict, a search match, the title) scrolls and focuses it.
     loading.value = false;
@@ -813,40 +662,26 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     margin.value = [];
     selectionBar.value = null;
     cancelled = true;
-    if (runInfoChanged === toldRunInfo) runInfoChanged = null;
+    stopReplaced();
     clearTimeout(slowTimer);
     clearTimeout(chunkTimer);
     clearTimeout(conflictTimer);
     clearTimeout(languageTimer);
     pmView?.destroy();
-    connection?.destroy();
-    connection = null;
+    // Closed in the core: a room whose file went elsewhere hands what was typed here to the room there (0136).
+    live.close();
+    if (room === live) room = null;
   };
 }
 
 let close: (() => void) | null = null;
 /** Open the same document again (its room replaced, a feature seeded), the person where they were in it (0136). */
-function reopen(carried: Carried | null = null) {
+function reopen() {
   const place = placeNow();
   // What the person types while it opens again (the editor gone for a moment) goes into it once it is there (0307).
   const held = place?.focus ? holdTyping(() => mount.value) : null;
   close?.();
-  close = open(carried, place, held);
-}
-/** Where the host said this room's file went, when it closed the room (`gone`: renamed or moved there). */
-let wentTo: string | null = null;
-/**
- * This document is left, its file renamed or moved and its room here closed: what was typed here that
- * the host never had is given to the app, for the editor of the file where it went (`carried`), and
- * this room's cache is let go of (nothing opens it again). Done as the editor goes, not when the room
- * is told, so it holds what was typed up to then (0136).
- */
-function handOver() {
-  const conn = connection;
-  if (!conn || !wentTo) return;
-  const unsent = conn.unsent(props.type.schema);
-  conn.forget();
-  if (unsent) emit('carry', wentTo, { type: props.type.id, ...unsent });
+  close = open(place, held);
 }
 /** Where the person was when it was last shown (0178), put back as it first opens. */
 let firstPlace: Place | null = props.place ?? null;
@@ -904,18 +739,15 @@ onBeforeUnmount(() => {
 const FEATURES_WAIT_MS = 3000;
 let featuresWait: (() => void) | null = null;
 onMounted(() => {
-  // Of the same kind of file only: a document renamed into another kind (notes.md to notes.txt) is read differently.
-  const given = props.carried && props.carried.type === props.type.id ? { base: props.carried.base, ours: props.carried.ours } : null;
-  if (props.carried) emit('carryTaken');
   if (props.featuresKnown !== false) {
-    close = open(given);
+    close = open();
     return;
   }
   // Opened once, with its features: not without them and again as they come (0341).
   const start = () => {
     featuresWait?.();
     featuresWait = null;
-    close = open(given);
+    close = open();
   };
   const timer = setTimeout(start, FEATURES_WAIT_MS);
   const stop = watch(() => props.featuresKnown, (known) => known && start());
@@ -927,21 +759,20 @@ onMounted(() => {
 // The features on that do something in a document, by id: one turned on or off opens the document again, with it
 // or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0136).
 const featureKey = computed(() => (props.features ?? []).filter((f) => contributes(f, EDITOR_PLUGINS)).map((f) => f.feature.id).join(' '));
-watch([() => props.api, () => props.path, () => props.type, () => props.settings.token, () => props.formatEditor, featureKey], (now, was) => {
+// (The access code changed: the core replaces its rooms, and the document is opened again as for a room replaced.)
+watch([() => props.api, () => props.path, () => props.type, () => props.formatEditor, featureKey], (now, was) => {
   // Not opened yet (waiting for its features): it opens with what there is then.
   if (featuresWait) return;
-  // Another document: opened afresh. The same one (its features, its format's editing, or the access code changed): where the person was.
+  // Another document: opened afresh. The same one (its features, or its format's editing changed): where the person was.
   if (now[0] === was[0] && now[1] === was[1] && now[2] === was[2]) reopen();
   else {
     close?.();
     close = open();
   }
 });
-watch(runKey, () => runInfoChanged?.(runInfo()));
 onBeforeUnmount(() => {
   featuresWait?.();
   featuresWait = null;
-  handOver();
   close?.();
   close = null;
 });
@@ -949,8 +780,6 @@ onBeforeUnmount(() => {
 // What other panels ask of the live document (docActions.ts): a search match to
 // show (once the document is open), a past version to restore, its text now.
 let pendingReveal: MatchTarget | null = null;
-/** Why saving is paused (git is busy outside the app), from the host; null if it is not. */
-let savePaused: string | null = null;
 function applyReveal() {
   const v = view.value;
   if (!v || v.isDestroyed || !pendingReveal) return;
@@ -995,14 +824,8 @@ const documentActions = {
     if (tr) v.dispatch(tr.setMeta(DELIBERATE_EDIT, true).scrollIntoView());
     return true;
   },
-  /** Why saving is paused, if it is: a past version is not restored meanwhile. */
-  savePaused: (): string | null => savePaused,
   text: (): string | null => (view.value && !view.value.isDestroyed ? props.type.serialize(view.value.state.doc) : null),
-  /** Connect again now (Try again, while offline). */
-  reconnect: () => connection?.reconnect(),
 };
-
-watch(user, (u) => connection?.setUser(u));
 
 // What features put beside the text (0082): marks in the margin, at their lines,
 // kept clear of each other, and what can be done with the selection, beside it.
@@ -1254,9 +1077,10 @@ watch(() => props.readOnly, () => {
 // on disk, so blocks nobody has touched show exactly as written.
 watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
   if (!showSource || !v) return;
-  const { api, path, type } = props;
+  const { type } = props;
+  const from = room;
   let cancelled = false;
-  (props.draft ? Promise.resolve('') : api.fileText(path).catch(() => '')).then((onDisk) => {
+  (from ? from.fileText().catch(() => '') : Promise.resolve('')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
     source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage, props.formatEditor?.source?.() ?? null);

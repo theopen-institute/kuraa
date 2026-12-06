@@ -7,7 +7,7 @@ import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, Navigat
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import { ApiError, type HostApi } from './api.js';
-import type { EditorStatus, WorkspaceLink } from './types.js';
+import type { RoomStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
 import { syncStateOf, troubleOf } from './syncTrouble.js';
 
@@ -229,7 +229,7 @@ export function syncLines(link: WorkspaceLink): string[] {
  * it answers: it goes on syncing then too), in words, with who else is here and
  * how the workspace syncs.
  */
-export function connectionInfo(status: EditorStatus | null, hasDocument: boolean, link: WorkspaceLink | null): ConnectionInfo {
+export function connectionInfo(status: RoomStatus | null, hasDocument: boolean, link: WorkspaceLink | null): ConnectionInfo {
   const state: ConnectionInfo['state'] = hasDocument ? status?.connection ?? 'connecting' : !link ? 'connecting' : link.reachable ? 'connected' : 'disconnected';
   // You once, though the document is open in more than one pane (0178: each in its room).
   const all = hasDocument ? status?.peers ?? [] : [];

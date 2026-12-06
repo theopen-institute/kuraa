@@ -15,8 +15,8 @@ export interface PaneCommandsContext {
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
-  /** What a renamed file's editor left for the editor at its new name (0136). */
-  carriedEdits: ShallowRef<{ path: string } | null>;
+  /** What a renamed file's room left for the room at its new name (0136) let go of, but what is carried to `path`. */
+  letGoOfCarried: (path: string) => void;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
@@ -24,7 +24,7 @@ export interface PaneCommandsContext {
 }
 
 export function usePaneCommands(ctx: PaneCommandsContext) {
-  const { layout, tabOf, files, carriedEdits, coreMenu } = ctx;
+  const { layout, tabOf, files, coreMenu } = ctx;
 
   /**
    * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
@@ -37,8 +37,8 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /** Open a file (0178, 0192), as `openTarget`. */
   function select(next: string | null, o: { in?: OpenIn; group?: string } = {}) {
     if (next === null) return;
-    // What a renamed file's editor left for the editor at its new name (0136) is for that file alone.
-    if (carriedEdits.value && carriedEdits.value.path !== next) carriedEdits.value = null;
+    // What a renamed file's room left for the room at its new name (0136) is for that file alone.
+    ctx.letGoOfCarried(next);
     openTarget({ kind: 'file', path: next }, o);
   }
   /**

@@ -23,6 +23,7 @@ export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, Window
 export { definePage, isPage, type FileDrag, type FileDropTarget, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
+export { KURAA_ROOMS, type ProseMirrorRoom, type Room, type RoomPeer, type RoomStanding, type RoomsService } from './rooms.js';
 export { SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, type DocumentMenuContext, type FolderTab, type FolderTabFrame, type NavigationView, type PageTab, type PageTabFrame, type ProviderSlot, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellProviders, type ShellSearch, type Tab, type TabNavigation, type ViewNavigation } from './shell.js';
 
 /** How the open document (or, with none open, the host) is connected, in words, and who else is here. */

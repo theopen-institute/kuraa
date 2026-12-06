@@ -17,7 +17,7 @@
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { EditorStatus } from './types.js';
+import type { RoomStatus } from './types.js';
 import { time } from './labels.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
@@ -29,7 +29,7 @@ const props = defineProps<{
   /** What the open file is called: its title, or its filename. */
   name: string | null;
   type: DocumentType;
-  status: EditorStatus | null;
+  status: RoomStatus | null;
   showSource: boolean;
   /** The formatting bar over the text (0396): shown. */
   formatBar?: boolean;

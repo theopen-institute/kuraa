@@ -7,7 +7,7 @@ import { defineHost, route } from '@kuraa-writer/feature-kit/host';
 import { definePage, SHELL_MENUS, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
-import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME } from '../src/fakes.js';
+import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
 
 describe('a host part’s fake context', () => {
   it('keeps the workspace’s files, and captures each commit, notice and message', async () => {
@@ -226,6 +226,39 @@ describe('a page part’s fake context', () => {
     expect(seen).toEqual([['behind']]);
     // Not given: not here, as any service its manifest does not name.
     expect(() => fakePageContext().service('kuraa.sync-state')).toThrow(/manifest/);
+  });
+
+  it('gives documents’ rooms (kuraa.rooms), opened only where it may, replaced and gone as the test says', async () => {
+    const notes = fakeRoomState({ entries: { a: 1 } });
+    const rooms = fakeRooms({ texts: { 'a.md': '# A' }, states: { 'a.md': { notes: notes } } });
+    const ctx = fakePageContext({ rooms });
+    const room = ctx.service('kuraa.rooms').open('a.md');
+    await room.ready;
+    expect(await room.fileText()).toBe('# A');
+    expect(room.state('notes')?.entries()).toEqual({ a: 1 });
+    expect(room.state('other')).toBeNull();
+    const told: string[] = [];
+    room.onStanding((s) => void told.push(s.connection));
+    room.onReplaced(() => void told.push('replaced'));
+    room.onGone((to) => void told.push(`gone ${to}`));
+    rooms.setStanding('a.md', { connection: 'disconnected' });
+    rooms.replace('a.md');
+    rooms.gone('a.md', 'b.md');
+    expect(told).toEqual(['disconnected', 'replaced', 'gone b.md']);
+    expect(room.standing().connection).toBe('disconnected');
+    // ProseMirror's adapter, a plain one: remote only as marked.
+    const doc = fakeEditorDocument();
+    const pm = room.prosemirror({ schema: doc.schema });
+    expect(pm.plugins()).toEqual([]);
+    expect(pm.snapshot().type.schema).toBe(doc.schema);
+    const tr = doc.view.state.tr;
+    expect(pm.isRemote(tr)).toBe(false);
+    expect(pm.isRemote(tr.setMeta(FAKE_REMOTE, true))).toBe(true);
+    room.close();
+    expect(rooms.rooms('a.md')).toEqual([]);
+    expect(rooms.opened.map((r) => [r.path, r.closed()])).toEqual([['a.md', true]]);
+    // Without "workspace.live" in its manifest's "may": refused, as the page refuses it.
+    expect(() => fakePageContext({ rooms, may: [] }).service('kuraa.rooms').open('a.md')).toThrow('"may": ["workspace.live"]');
   });
 });
 

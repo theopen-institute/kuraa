@@ -14,7 +14,7 @@
     },
     "requires": {
       "kuraa.format": "4.0",
-      "kuraa.prosemirror": "1.0"
+      "kuraa.prosemirror": "1.1"
     },
     "uses": {
       "format-pandoc.extension": "1.0",

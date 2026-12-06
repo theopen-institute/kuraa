@@ -61,6 +61,8 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-format-bar-items::-webkit-scrollbar { display: none; }
 .editor-format-bar-button { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: 18px var(--font); cursor: pointer; }
 .editor-format-bar-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+/* Lucide's icons (24 by 24) drawn as heavy as the 16 by 16 ones. */
+.editor-format-bar-button svg.editor-format-bar-lucide { stroke-width: 1.875; }
 .editor-format-bar-button.editor-format-bar-on { background: var(--accent-soft); }
 .editor-format-bar-button:disabled { opacity: 0.35; cursor: default; }
 .editor-format-bar-bold { font-weight: 700; }

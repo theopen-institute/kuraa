@@ -110,6 +110,8 @@ describe('your workspaces between two computers (0376)', () => {
     const home = temp(`kuraa-yours-${name}-`);
     const h = await startHub({
       defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
+      // A copy waits this long for a computer of Ada's before it comes from a backup (0445).
+      yoursReachMs: 3000 * SLOW,
       // Personal backup, as a person's feature (0422), pushing soon after a commit.
       hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 }, features: [syncGit], manifests: [syncGitPackage.kuraa] },
       peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name },
@@ -203,11 +205,61 @@ describe('your workspaces between two computers (0376)', () => {
     const branch = (await there.branchName())!;
     await until(() => {
       try {
-        return execFileSync('git', ['show', `${branch}:from-desktop.md`], { cwd: bare, encoding: 'utf8' }).includes('Written on the desktop.');
+        return execFileSync('git', ['show', `${branch}:from-desktop.md`], { cwd: bare, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).includes('Written on the desktop.');
       } catch {
         return false;
       }
     }, 30_000, 'the desktop’s commit at the backup');
     expect((await there.backups!.list()).find((b) => b.name === name)).toMatchObject({ error: null });
+  });
+
+  it('copies a workspace from its backup where no computer of yours holding it answers (0445)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const desktop = await computer(ada, 'Desktop');
+    await desktop.you.join((await laptop.you.source())!);
+
+    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant' }) });
+    expect(made.status).toBe(201);
+    const onLaptop = laptop.host(made.body.workspace.id)!;
+    writeFileSync(join(onLaptop.dir, 'chapter.md'), 'Written on the laptop.\n');
+    const bare = temp('kuraa-yours-backup-');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });
+    const name = await onLaptop.backups!.add('sync-git.git', bare);
+    const branch = (await onLaptop.branchName())!;
+    const atBackup = (path: string) => {
+      try {
+        return execFileSync('git', ['show', `${branch}:${path}`], { cwd: bare, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      } catch {
+        return '';
+      }
+    };
+    await until(() => atBackup('chapter.md').includes('Written on the laptop.'), 30_000, 'the laptop’s chapter at the backup');
+
+    // Offered on the desktop, from the laptop, with its backup said.
+    let offered: { id: string; on: string[]; backups?: string[] }[] = [];
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: typeof offered }>('/hub/api/yours');
+      offered = r.status === 200 ? r.body.workspaces : [];
+      return offered.length === 1 && !!offered[0]!.backups?.length;
+    }, 60_000, 'the desktop to be offered the workspace, with its backup');
+    expect(offered[0]).toMatchObject({ backups: [bare] });
+    expect(offered[0]!.on).toHaveLength(1);
+
+    // The laptop off: the desktop waits for it a while, then copies from the backup.
+    await laptop.h.close();
+    hubs.splice(hubs.indexOf(laptop.h), 1);
+    const copied = await desktop.call<{ workspace: { id: string; name: string; peers: boolean }; backup?: string }>(`/hub/api/yours/${offered[0]!.id}`, { method: 'POST' });
+    expect(copied.status).toBe(201);
+    expect(copied.body).toMatchObject({ workspace: { name: 'Grant', peers: true }, backup: bare });
+    const there = desktop.host(copied.body.workspace.id)!;
+    expect(readFileSync(join(there.dir, 'chapter.md'), 'utf8')).toContain('Written on the laptop.');
+    // The same workspace, by its id and secret, and it keeps the backup, syncing with it.
+    expect(execFileSync('git', ['config', 'kuraa.workspace'], { cwd: there.dir, encoding: 'utf8' }).trim()).toBe(offered[0]!.id);
+    await until(async () => (await there.backups!.names()).includes(name), 30_000, 'the desktop to keep the backup');
+    writeFileSync(join(there.dir, 'from-desktop.md'), 'Written on the desktop.\n');
+    await until(() => atBackup('from-desktop.md').includes('Written on the desktop.'), 30_000, 'the desktop’s commit at the backup');
+    // Held here now: not offered again.
+    expect((await desktop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
   });
 });

@@ -25,6 +25,8 @@ import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from 
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
 import { applyLooks, lookWordStyles } from './looks.js';
+import { cropImages, cropWordImages, type PixelSize } from './crop.js';
+import { imageSize } from 'image-size';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { Programs } from './programs.js';
 import { resolveLinks } from './links.js';
@@ -203,6 +205,13 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   layOut(tree as { blocks?: [] }, ext);
   // Text colours, backgrounds and alignment, as the format can have them (0439).
   applyLooks(tree as { blocks?: [] }, ext);
+  // Images cropped, the picture kept whole, as the format can have it (0448).
+  const uncropped = await cropImages(tree, ext, async (src) => {
+    const bytes = src.startsWith('/work/') ? await readFile(join(work, src.slice('/work/'.length))).catch(() => null)
+      : /^data:[^,]*;base64,/i.test(src) ? Buffer.from(src.slice(src.indexOf(',') + 1), 'base64') : null;
+    return bytes ? pixelSize(bytes) : null;
+  });
+  if (uncropped) notes.push(`${uncropped === 1 ? 'An image' : `${uncropped} images`} could not be cropped, as ${uncropped === 1 ? 'its size' : 'their sizes'} could not be read, and ${uncropped === 1 ? 'is' : 'are'} shown whole.`);
   if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} could not be found in the workspace, and ${missing.size === 1 ? 'its description is' : 'their descriptions are'} shown instead: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
   await writeFile(join(out, 'tree.json'), JSON.stringify(tree));
 
@@ -264,16 +273,33 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   return { ok: true, output: `out/document.${ext}`, message: [`Rendered to ${NAMES[ext]}.`, ...notes].join(' '), log: await log(), ...(commented ? { comments: commented } : {}) };
 }
 
-/** A Word file with its placement styles aligned (layout.ts) and its looks' styles given their look (looks.ts), if pandoc made any. */
+/**
+ * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look
+ * (looks.ts), if pandoc made any, and its images cropped by Word's own crop (crop.ts).
+ */
 async function alignWordFile(file: string): Promise<void> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
-  const styles = files['word/styles.xml'];
-  if (!styles) return;
-  const before = strFromU8(styles);
-  const after = lookWordStyles(alignWordStyles(before));
-  if (after === before) return;
-  files['word/styles.xml'] = strToU8(after);
-  await writeFile(file, zipSync(files, { level: 6 }));
+  let changed = false;
+  for (const [name, bytes] of Object.entries(files)) {
+    if (!/^word\/[^/]+\.xml$/.test(name)) continue;
+    const before = strFromU8(bytes);
+    const after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : cropWordImages(before);
+    if (after === before) continue;
+    files[name] = strToU8(after);
+    changed = true;
+  }
+  if (changed) await writeFile(file, zipSync(files, { level: 6 }));
+}
+
+/** A picture's size in pixels as it is shown (a JPEG turned on its side by its orientation, the other way), or null. */
+function pixelSize(bytes: Uint8Array): PixelSize | null {
+  try {
+    const got = imageSize(bytes);
+    if (!got.width || !got.height) return null;
+    return (got.orientation ?? 1) >= 5 ? { width: got.height, height: got.width } : { width: got.width, height: got.height };
+  } catch {
+    return null;
+  }
 }
 
 /** The LaTeX engine a document's header asks for, if any, for a PDF. */

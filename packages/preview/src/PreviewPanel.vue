@@ -298,7 +298,7 @@ const status = computed(() => {
 </script>
 
 <template>
-  <div class="render-panel" data-testid="preview-panel">
+  <div class="preview-panel" data-testid="preview-panel">
     <p v-if="info?.unavailable" class="banner warn" data-testid="render-unavailable">{{ info.unavailable }}</p>
     <div v-if="explained" class="banner warn" role="alert" data-testid="error">
       <span>{{ explained.text }}</span>
@@ -307,7 +307,7 @@ const status = computed(() => {
         <pre>{{ explained.details }}</pre>
       </details>
     </div>
-    <div v-if="info && info.formats.length" ref="actions" :class="['render-actions', { exporting }]">
+    <div v-if="info && info.formats.length" ref="actions" :class="['preview-actions', { 'preview-exporting': exporting }]">
       <button type="button" class="primary" :disabled="!!info.unavailable" :title="info.unavailable ?? S.renderTitle(ctx.keyLabel(KEYS.open))" data-testid="render-button" @click="render('html')">{{ S.render }}</button>
       <span class="muted">{{ S.saveAs }}</span>
       <button
@@ -330,26 +330,26 @@ const status = computed(() => {
         data-export
         @click="sendTo(d)"
       >{{ S.sendTo(d.label) }}</button>
-      <label class="render-on-save"><input v-model="onSave" type="checkbox" :disabled="!!info.unavailable" data-testid="render-on-save"> {{ S.onSave }}</label>
+      <label class="preview-on-save"><input v-model="onSave" type="checkbox" :disabled="!!info.unavailable" data-testid="render-on-save"> {{ S.onSave }}</label>
     </div>
     <p v-else-if="info" class="muted pad">{{ S.cannot }}</p>
-    <div v-if="status" :class="['render-status', fetching ? 'rendering' : shown?.state]" data-testid="render-status" role="status">
+    <div v-if="status" :class="['preview-status', `preview-${fetching ? 'rendering' : shown?.state ?? 'none'}`]" data-testid="render-status" role="status">
       {{ status }}
-      <div v-if="shown?.state === 'failed' && shown.needs && !fetching" class="render-needs">
+      <div v-if="shown?.state === 'failed' && shown.needs && !fetching" class="preview-needs">
         <button type="button" class="primary" data-testid="render-download-tool" @click="download(shown.needs, shown.format)">{{ S.download(shown.needs.label, megabytes(shown.needs.downloadBytes)) }}</button>
       </div>
-      <div v-if="madeFrom && shown" class="render-made-from">
+      <div v-if="madeFrom && shown" class="preview-made-from">
         <button type="button" :title="S.madeFromTitle" data-testid="render-made-from" @click="saveMadeFrom(shown.format)">{{ S.madeFrom }}</button>
         <span v-if="unsaved" class="muted" data-testid="render-made-from-unsaved"> {{ S.madeFromUnsaved(unsaved) }}</span>
       </div>
-      <details v-if="shown?.log && shown.state !== 'rendering'" class="render-log">
+      <details v-if="shown?.log && shown.state !== 'rendering'" class="preview-log">
         <summary>{{ S.details }}</summary>
         <pre data-testid="render-log">{{ shown.log }}</pre>
       </details>
     </div>
     <iframe
       v-if="html"
-      class="render-frame"
+      class="preview-frame"
       sandbox=""
       referrerpolicy="no-referrer"
       :title="S.frame"
@@ -359,20 +359,3 @@ const status = computed(() => {
     <p v-else-if="info?.formats.length && !busy && !info.unavailable" class="muted pad">{{ S.nothingYet }}</p>
   </div>
 </template>
-
-<style>
-.render-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.render-needs { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; margin-top: 6px; }
-.render-made-from { margin-top: 6px; }
-.render-made-from button { font-size: inherit; }
-.render-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); padding: var(--sp-8) var(--sp-12); border-bottom: 1px solid var(--border); }
-.render-actions .muted { margin-left: 6px; font-size: var(--fs-12); }
-.render-actions [data-export] { transition: box-shadow 0.3s; }
-.render-actions.exporting [data-export]:not(:disabled) { box-shadow: 0 0 0 2px var(--accent-soft, rgba(46, 107, 90, 0.25)); }
-.render-on-save { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); color: var(--muted); margin-left: auto; }
-.render-status { padding: var(--sp-7) var(--sp-12); font-size: var(--fs-13); border-bottom: 1px solid var(--border); }
-.render-status.failed { background: var(--warn-soft); color: var(--warn); }
-.render-log summary { cursor: pointer; margin-top: 4px; color: var(--muted); }
-.render-log pre { max-height: 260px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; color: var(--text); background: var(--surface); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4); }
-.render-frame { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
-</style>

@@ -10,7 +10,12 @@
 //   what the host gives (a context, a service)   newest → … → the major asked: each step's `given`
 //   what a component gives (a contribution)       the major it was written for → … → newest: each step's `contributed`
 //   what a manifest names (a point split)         the major it names → … → newest: each step's `names`, as if named too
-import type { Contribution } from './extensions.js';
+//
+// A point split into points of its own whole (0434 §5: `shell.providers` into one point per provider) is *retired*: no
+// kit offers it (`POINTS`), its last major is still served (`SERVED`), and its last step (`retirement`) names the points
+// its members went into (`names`, as a split's step does) and makes an old contribution to it into contributions to
+// those (`split`), each then read as any contribution to them is.
+import type { Contribution, ExtensionPoint } from './extensions.js';
 import { serves, versionParts, type PointVersion } from './points.js';
 
 /** The older majors a kit still serves of its points, each at its last minor (0434 §2): `{ 'shell.tabs': ['1.3'] }`. */
@@ -34,6 +39,8 @@ export interface PointTranslation<New = unknown, Old = unknown> {
    * as well, so that the host and the page give it those members as before (namedAs).
    */
   readonly names?: { readonly [point: string]: PointVersion };
+  /** A retired point's last step (`retirement`): a contribution to its last major made into contributions to the points it went into (`names`). */
+  readonly split?: (older: Old) => readonly Contribution[];
 }
 
 /** Any step, whatever its types: what a kit's list (`TRANSLATIONS`) holds. */
@@ -43,6 +50,7 @@ export type AnyTranslation = {
   readonly given?: (newer: never) => unknown;
   readonly contributed?: (older: never) => unknown;
   readonly names?: { readonly [point: string]: PointVersion };
+  readonly split?: (older: never) => readonly Contribution[];
 };
 
 /**
@@ -53,6 +61,22 @@ export function translation<New, Old>(point: string, from: number, o: { given?: 
   if (!Number.isInteger(from) || from < 1) throw new Error(`A translation of ${point} goes from a major, a whole number from 1 (not ${from}).`);
   if (!o.given && !o.contributed) throw new Error(`The translation of ${point} ${from} → ${from + 1} says neither what is given (given) nor what is contributed (contributed).`);
   return Object.freeze({ point, from, ...o });
+}
+
+/**
+ * The last step of a retired point (0434 §5): a point split into points of its own, which no kit offers any more, its
+ * last major (`from`) still served. `into`, the points its members went into (the step's `names`, each at its token's
+ * major, `.0`: a manifest naming the retired point is taken to name them, namedAs); `split`, an old provider's
+ * contribution made into contributions to them, each written for the major of its token (the newest's now; wrapped up through their
+ * own steps once they have newer ones), none for what it does not give:
+ * `retirement<ShellProviders>('shell.providers', 1, [SHELL_CITING, …], (old) => old.citing ? [contribute(SHELL_CITING, …)] : [])`.
+ * A provider contract alone: a retired point gives nothing (a context, a service) to translate down to.
+ */
+export function retirement<Old>(point: string, from: number, into: readonly ExtensionPoint[], split: (older: Old) => readonly Contribution[]): PointTranslation<never, Old> {
+  if (!Number.isInteger(from) || from < 1) throw new Error(`A translation of ${point} goes from a major, a whole number from 1 (not ${from}).`);
+  if (!into.length) throw new Error(`The retirement of ${point} ${from} names no point its members went into (into).`);
+  const names = Object.freeze(Object.fromEntries(into.map((p) => [p.id, `${p.version}.0` as PointVersion])));
+  return Object.freeze({ point, from, names, split });
 }
 
 /** What the host and the page serve of the kits' points: their newest versions, the older majors, the translations. */
@@ -117,15 +141,18 @@ export function givenAs<T = unknown>(ps: PointsServed, point: string, asked: str
  * The points a manifest names as the newest reads them (0434 §5, a point split): those it names, and, for each point it
  * names in an older major, the points each step from that major up to the newest says its members left for (`names`),
  * at the versions the steps say, where it does not name them itself. What the host and the page gate a member by, so
- * that a component built against the older major is given what it was given then.
+ * that a component built against the older major is given what it was given then. A retired point's manifest names, the same way, the
+ * points its retirement names (0434 §5: `shell.providers` 1.0 names `shell.citing`, …).
  */
 export function namedAs(ps: PointsServed, named: { readonly [point: string]: string }): { [point: string]: string } {
   const out: { [point: string]: string } = { ...named };
   for (const [point, asked] of Object.entries(named)) {
     const offered = ps.offered[point];
     const major = majorOf(asked);
-    if (offered === undefined || major === null) continue;
-    for (let m = major; m < versionParts(offered).major; m++) {
+    // A retired point (0434 §5): its steps up to its last, whose `names` are the points it went into.
+    const last = offered === undefined ? retiredStep(ps, point)?.from : versionParts(offered).major - 1;
+    if (last === undefined || major === null) continue;
+    for (let m = major; m <= last; m++) {
       for (const t of ps.translations) {
         if (t.point !== point || t.from !== m || !t.names) continue;
         for (const [p, v] of Object.entries(t.names)) if (!(p in out)) out[p] = v;
@@ -142,6 +169,39 @@ function contributedUp(ps: PointsServed, point: string, from: number, value: unk
 }
 
 const upgraded = new WeakMap<Contribution, Contribution>();
+const splitUp = new WeakMap<Contribution, readonly Contribution[]>();
+
+/** A retired point's last step (0434 §5): one served (`SERVED`) that no kit offers, its step a `retirement`. */
+const retiredStep = (ps: PointsServed, point: string): AnyTranslation | undefined =>
+  ps.offered[point] === undefined && point in ps.served ? ps.translations.find((t) => t.point === point && t.split !== undefined) : undefined;
+
+/**
+ * The points a retired point went into (0434 §5), or null where it is not one: a manifest naming it (`shell.providers`
+ * 1.0) names these too, so that its contributions, read as theirs, are used.
+ */
+export function retiredInto(ps: PointsServed, point: string): readonly string[] | null {
+  const names = retiredStep(ps, point)?.names;
+  return names ? Object.keys(names) : null;
+}
+
+/**
+ * A contribution to a retired point, as the brokers of the points it went into read it (0434 §5): wrapped up to its
+ * last major through each `contributed`, then `split` into contributions to those points, each as `contributionAsNewest`
+ * makes it; the same list for the same contribution. One made from its component's context (`opened`) is passed over,
+ * as one to a point no kit offers was: a retired point's members were the page's, which takes none.
+ */
+function splitAsNewest(ps: PointsServed, step: AnyTranslation, c: Contribution): readonly Contribution[] {
+  const had = splitUp.get(c);
+  if (had) return had;
+  const majors = (ps.served[c.point.id] ?? []).map((v) => versionParts(v).major);
+  let made: readonly Contribution[] = [];
+  if (!c.opened && c.point.version <= step.from && majors.includes(c.point.version)) {
+    const last = stepsOf(ps.translations, c.point.id, c.point.version, step.from, 'contributed').reduce<unknown>((v, fn) => fn(v as never), c.contribution);
+    made = Object.freeze(step.split!(last as never).map((x) => contributionAsNewest(ps, x)));
+  }
+  splitUp.set(c, made);
+  return made;
+}
 
 /**
  * A component's contribution as the broker reads it (0434 §4): one written for an older major of a point served here
@@ -165,8 +225,15 @@ export function contributionAsNewest<T = unknown>(ps: PointsServed, c: Contribut
   return made;
 }
 
-/** A half's contributions as the broker reads them (contributionAsNewest, each). */
-export const contributionsAsNewest = (ps: PointsServed, list: readonly Contribution[] | undefined): Contribution[] => (list ?? []).map((c) => contributionAsNewest(ps, c));
+/**
+ * A half's contributions as the brokers read them: each as contributionAsNewest makes it, and one to a retired point
+ * (0434 §5) as the contributions to the points it went into.
+ */
+export const contributionsAsNewest = (ps: PointsServed, list: readonly Contribution[] | undefined): Contribution[] =>
+  (list ?? []).flatMap((c) => {
+    const step = retiredStep(ps, c.point.id);
+    return step ? splitAsNewest(ps, step, c) : [contributionAsNewest(ps, c)];
+  });
 
 /**
  * What is wrong with what is served (0434 §2, §4), each in words; none where every older major served is one below its
@@ -176,11 +243,24 @@ export function servedProblems(ps: PointsServed): string[] {
   const problems: string[] = [];
   for (const [point, versions] of Object.entries(ps.served)) {
     const offered = ps.offered[point];
-    if (offered === undefined) {
-      problems.push(`${point} is served at ${versions.join(', ')}, but no kit offers it (POINTS)`);
+    const retired = retiredStep(ps, point);
+    if (offered === undefined && !retired) {
+      problems.push(`${point} is served at ${versions.join(', ')}, but no kit offers it (POINTS), and no retirement says which points it went into (its kit's TRANSLATIONS)`);
       continue;
     }
-    const newest = versionParts(offered).major;
+    if (retired) {
+      // A retired point (0434 §5): its last step from its last major served, each older one stepped up to it (each
+      // point it went into one a kit offers: its `names`, below).
+      if (!versions.some((v) => majorOf(v) === retired.from)) problems.push(`${point} retires from ${retired.from}, which is not a major served (SERVED: ${versions.join(', ')})`);
+      for (const v of versions) {
+        const m = majorOf(v);
+        if (m === null) problems.push(`${point} is served at "${v}", which is not a version (major.minor)`);
+        else if (m > retired.from) problems.push(`${point} ${v} is served, but ${point} retires from ${retired.from}`);
+        else for (let k = m; k < retired.from; k++) if (!ps.translations.some((t) => t.point === point && t.from === k && t.contributed)) problems.push(`${point} ${v} is served, but there is no translation from ${point} ${k} to ${k + 1} (its kit's TRANSLATIONS)`);
+      }
+      continue;
+    }
+    const newest = versionParts(offered!).major;
     const majors = new Set<number>();
     for (const v of versions) {
       const m = majorOf(v);
@@ -200,7 +280,10 @@ export function servedProblems(ps: PointsServed): string[] {
   }
   for (const t of ps.translations) {
     const offered = ps.offered[t.point];
-    if (offered === undefined) problems.push(`a translation of ${t.point} (from ${t.from}) is of no point a kit offers`);
+    if (offered !== undefined && t.split) problems.push(`${t.point} is retired (from ${t.from}), but a kit still offers it (POINTS)`);
+    else if (offered === undefined && retiredStep(ps, t.point)) {
+      if (t.split && retiredStep(ps, t.point) !== t) problems.push(`${t.point} is retired twice (its kit's TRANSLATIONS)`);
+    } else if (offered === undefined) problems.push(`a translation of ${t.point} (from ${t.from}) is of no point a kit offers`);
     else if (t.from >= versionParts(offered).major) problems.push(`a translation of ${t.point} goes from ${t.from}, which is not older than its newest, ${offered}`);
     else if (!Object.entries(ps.served).some(([p, vs]) => p === t.point && vs.some((v) => (majorOf(v) ?? Infinity) <= t.from))) problems.push(`a translation of ${t.point} goes from ${t.from}, which no major served (SERVED) needs`);
     // The points a split left members to: each one a kit offers.

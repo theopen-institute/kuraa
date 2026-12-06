@@ -24,7 +24,7 @@ import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' }
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 import { importProblems } from './built.js';
 import { classProblems } from './classes.js';
-import { KIT_POINTS, KITS } from './kits.js';
+import { KIT_POINTS, KIT_RETIRED, KITS } from './kits.js';
 import { checkSources } from './sources.js';
 
 export { importProblems, type BuiltParts } from './built.js';
@@ -38,7 +38,8 @@ export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoint
  * no package. A point declared in a contract is found by its id instead (declaredIn).
  */
 const KIT_OF: { [point: string]: string[] } = Object.fromEntries(
-  Object.entries(KIT_POINTS).flatMap(([kit, points]) => Object.keys(points).flatMap((p) => {
+  // A retired point (0434 §5) among its kit's: a component naming it runs, served by that kit's translation.
+  Object.entries(KIT_POINTS).flatMap(([kit, points]) => [...Object.keys(points), ...Object.keys(KIT_RETIRED[kit] ?? {})].flatMap((p) => {
     if (['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p)) return [];
     // The views of shown files' points (0417 §1): their versions in page-kit's table, their tokens and types in the
     // editor's contract, whose id they do not start with.

@@ -5,7 +5,7 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, pointOwner, pointsServed, publisherOf, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -256,6 +256,12 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
   for (const [point, version] of Object.entries(v.requires ?? {})) {
     const offered = points.offered[point];
     if (offered === undefined) {
+      // A retired point (0434 §5: `shell.providers`, split into a point per provider), still served at its last major.
+      const served = points.served[point];
+      if (served) {
+        if (!servedBy(undefined, served, version)) return `it requires ${point} ${version}; this Kuraa serves ${point} ${served.join(', ')} alone (it was split into ${retiredInto(points, point)?.join(', ') ?? 'points of its own'})`;
+        continue;
+      }
       if (/^(kuraa|shell|shown|platform)\./.test(point)) return `it requires "${point}", which this Kuraa does not offer (its own points are ${Object.keys(points.offered).join(', ')})`;
       continue;
     }

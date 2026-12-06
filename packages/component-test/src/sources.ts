@@ -22,7 +22,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
-import { namedAs, serves, versionParts, type AnyTranslation, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
+import { namedAs, retiredInto, serves, versionParts, type AnyTranslation, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_OWN_POINTS } from '@kuraa-writer/editor/contract';
 import { KITS, KITS_POINTS, KITS_SERVED, KITS_TRANSLATIONS } from './kits.js';
 
@@ -203,12 +203,13 @@ function sinceOf(decl: ts.Declaration, kit: string | null, points: { readonly [p
     const text = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
     const said = /^\s*(?:([A-Za-z][\w.-]*)\s+)?(\d+)\.(\d+)/.exec(text);
     if (!said) continue;
-    const point = said[1] ? pointNamed(said[1], points) : kit ? BARE_SINCE[kit] ?? null : null;
+    // A retired point (0434 §5), served alone, its members those of its last major's declarations.
+    const point = said[1] ? pointNamed(said[1], points) ?? (served[said[1]] ? said[1] : null) : kit ? BARE_SINCE[kit] ?? null : null;
     if (!point) continue;
-    const now = versionParts(points[point]!);
+    const newest = points[point];
     // An older major still served (0434 §2): a member of its declarations, beside the newest's. Any other older major's
     // members are all in the point's .0.
-    const older = Number(said[2]) !== now.major;
+    const older = newest === undefined || Number(said[2]) !== versionParts(newest).major;
     if (older && !(served[point] ?? []).some((v) => versionParts(v).major === Number(said[2]))) continue;
     const version = `${said[2]}.${said[3]}` as PointVersion;
     if (!found || (found.older && !older) || (found.older === older && versionParts(version).minor > versionParts(found.version).minor)) found = { point, version, older };
@@ -346,7 +347,8 @@ export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointT
   const problems: string[] = [];
   // As the page reads it: an older major named names the points its members left for (0434 §5, `kuraa.page` 5 names
   // `kuraa.drag`), as the page gives them.
-  const implied = namedAs({ offered: tables.points, served: tables.served, translations: tables.translations ?? [] }, { ...m.uses, ...m.requires });
+  const served = { offered: tables.points, served: tables.served, translations: tables.translations ?? [] };
+  const implied = namedAs(served, { ...m.uses, ...m.requires });
   const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point] ?? implied[point];
   const majorOf = (version: string) => Number(/^(\d+)\./.exec(version)?.[1] ?? NaN);
   // What its code uses of each major: a member of a major its manifest does not name is no member of what the host
@@ -371,6 +373,11 @@ export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointT
     const newest = tables.points[point];
     if (newest && /^\d+\.\d+$/.test(said) && majorOf(said) < versionParts(newest).major && (tables.served[point] ?? []).some((v) => serves(v, said))) {
       problems.push(`its manifest names ${point} ${said}, a major this Kuraa serves only through a translation: build it against ${point} ${newest}, the newest`);
+    }
+    // A retired point (0434 §5): it runs, its contributions read as given to the points it went into.
+    const into = newest === undefined ? retiredInto(served, point) : null;
+    if (into && /^\d+\.\d+$/.test(said) && (tables.served[point] ?? []).some((v) => serves(v, said))) {
+      problems.push(`its manifest names ${point} ${said}, a point this Kuraa serves only through a translation, split into ${into.join(', ')}: build it against those it gives to`);
     }
   }
   for (const [point, at] of Object.entries(used.asked).sort(([a], [b]) => a.localeCompare(b))) {

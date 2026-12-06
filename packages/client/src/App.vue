@@ -380,9 +380,9 @@ const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
 watch(() => status.value?.runner, () => fh.codeChanged());
-// Theme editors (0212): a part of You, a provider's (0417 §7: `shell.providers`), from the features in use. The theme
+// Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
-const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given.themeEditor })));
+const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;

@@ -39,6 +39,23 @@ export const KITS_POINTS: { readonly [point: string]: PointVersion } = Object.as
 export const KITS_SERVED: ServedPoints = Object.assign({}, HOST_SERVED, PAGE_SERVED, THEME_SERVED, LANGUAGE_SERVED, PLATFORM_SERVED, FORMAT_SERVED, PROSEMIRROR_SERVED, RUN_SERVED);
 
 /**
+ * Each kit's package and the points it serves no newer major of (0434 §5: a retired point, `shell.providers`), at the
+ * versions it serves them: what a component naming one should still have the kit of among its peers.
+ */
+export const KIT_RETIRED: { readonly [kit: string]: ServedPoints } = Object.fromEntries(
+  Object.entries({
+    '@kuraa-writer/host-kit': HOST_SERVED,
+    '@kuraa-writer/page-kit': PAGE_SERVED,
+    '@kuraa-writer/theme-kit': THEME_SERVED,
+    '@kuraa-writer/language-kit': LANGUAGE_SERVED,
+    '@kuraa-writer/platform-kit': PLATFORM_SERVED,
+    '@kuraa-writer/format-kit': FORMAT_SERVED,
+    '@kuraa-writer/prosemirror-kit': PROSEMIRROR_SERVED,
+    '@kuraa-writer/run-kit': RUN_SERVED,
+  } as { [kit: string]: ServedPoints }).map(([kit, served]) => [kit, Object.fromEntries(Object.entries(served).filter(([p]) => !(p in KITS_POINTS)))]),
+);
+
+/**
  * The kits' translations (0434 §4), for what a manifest naming an older major names as the newest reads it (0434 §5:
  * `kuraa.page` 5 names `kuraa.drag`, which its context gave then).
  */

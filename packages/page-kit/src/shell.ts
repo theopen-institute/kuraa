@@ -1,7 +1,7 @@
 // The shell's points beside its surfaces (0417 §1, step 4): its menus, its settings, its tabs, its views (0424) and its
-// providers. Each
-// is a point of the shell's, at a version of its own (`shell.menus` 1.0, …), which a feature contributes to as to any
-// point (`contribute(SHELL_MENUS, { … })`); the manifest of a feature contributing to one names it
+// providers (a point each since 0434 §5). Each is a point of the shell's, at a version of its own (`shell.menus` 1.0,
+// …), which a feature contributes to as to any point (`contribute(SHELL_MENUS, { … })`); the manifest of a feature
+// contributing to one names it
 // (`"requires": { "shell.menus": "1.0" }`), as one contributing a surface names `shell.surfaces`.
 //
 // A contribution is drawn or asked with what is its point's own (§3): a menu with the document it is the menu of, a
@@ -488,11 +488,41 @@ export interface NavigationView {
 /** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
 export const SHELL_VIEWS = extensionPoint<NavigationView>('shell.views', 1);
 
-// ── shell.providers: the page's slots, one contribution at a time (0417 §7).
+// ── The page's providers (0417 §7): a point each (0434 §5), each a slot that one contribution fills at a time: the one
+// chosen in Settings (`shell.popup-menus` in Settings › This device, kept on the device; the rest in Settings ›
+// Workspace, kept in the workspace for everyone in it), or, none chosen or the chosen not in use, the first feature in
+// use that provides it (Kuraa's own first). A slot only one feature fills offers no choice. The theme editor is no slot:
+// each in use is offered. A feature giving one names its point (`"requires": { "shell.citing": "1.0" }`); what it gives
+// to a point its manifest does not name is not used.
+
+/**
+ * The page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`: not this one (the
+ * page draws it).
+ * @since shell.popup-menus 1.0
+ */
+export interface PopupMenusProvider {
+  draw(menu: PopupMenu): Promise<string | null> | null;
+}
+
+/** The page's pop-up menus (0369), version 1: `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
+export const SHELL_POPUP_MENUS = extensionPoint<PopupMenusProvider>('shell.popup-menus', 1);
+
+/**
+ * What an editor's @ searches and puts in the bibliography (0177): `citing()` gives the Library's contract's
+ * `EditorReferences` (0428 §1: citing's types are its provider's), which the editor hands to a format's editor module
+ * that cites as the service it names (the Library's `CITING_SERVICE`).
+ * @since shell.citing 1.0
+ */
+export interface CitingProvider {
+  citing(): object;
+}
+
+/** The editors' citing (0177), version 1: `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
+export const SHELL_CITING = extensionPoint<CitingProvider>('shell.citing', 1);
 
 /**
  * The workspace's search (0156): navigation's field, and what it finds, drawn where navigation puts it.
- * @since shell.providers 1.0
+ * @since shell.search 1.0
  */
 export interface ShellSearch {
   /** What the field says while empty ("Search"). */
@@ -509,27 +539,54 @@ export interface ShellSearch {
   mount(element: HTMLElement, field: SearchField): () => void;
 }
 
+/** The workspace's search (0156), version 1: `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
+export const SHELL_SEARCH = extensionPoint<ShellSearch>('shell.search', 1);
+
 /**
- * What a feature provides the page (0417 §7), each a slot that one contribution fills at a time: the one chosen in
- * Settings (`popupMenus`, in Settings › This device, kept on the device; the rest in Settings › Workspace, kept in the
- * workspace for everyone in it), or, none chosen or the chosen not in use, the first feature in use that provides it
- * (Kuraa's own first). A slot only one feature fills offers no choice.
- *
- * - `popupMenus`: the page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`:
- *   not this one (the page draws it).
- * - `citing`: what an editor's @ searches and puts in the bibliography (0177): the Library's contract's
- *   `EditorReferences` (0428 §1: citing's types are its provider's), which the editor hands to a format's editor module
- *   that cites as the service it names (the Library's `CITING_SERVICE`).
- * - `search`: the workspace's search (0156).
- * - `openLink`: a link followed in a document, asked before the core opens it; true: taken.
- * - `folderText`: which file in a folder is its text (0147), by its name among `names`; null: none.
- * - `themeEditor`: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no
- *   workspace open as with one; each in use is offered there, by its name.
+ * A link followed in a document, asked before the core opens it: true from `openLink`, taken.
+ * @since shell.open-link 1.0
+ */
+export interface LinkOpener {
+  openLink(href: string, from: string | null): boolean;
+}
+
+/** Links followed in documents, version 1: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
+export const SHELL_OPEN_LINK = extensionPoint<LinkOpener>('shell.open-link', 1);
+
+/**
+ * Which file in a folder is its text (0147), by its name among `names`; null: none. The same choice as the host's
+ * `kuraa.folder-text`, one slot for both halves.
+ * @since shell.folder-text 1.0
+ */
+export interface FolderTextProvider {
+  folderText(folder: string, names: readonly string[]): string | null;
+}
+
+/** A folder's text on the page (0147), version 1: `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
+export const SHELL_FOLDER_TEXT = extensionPoint<FolderTextProvider>('shell.folder-text', 1);
+
+/**
+ * A theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
+ * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
+ * @since shell.theme-editor 1.0
+ */
+export const SHELL_THEME_EDITOR = extensionPoint<ThemeEditorPanel>('shell.theme-editor', 1);
+
+// ── shell.providers 1: the slots above in one contribution, as they were before each became a point of its own (0434
+// §5). Retired: no longer offered, served for a component built against it, its contribution read as one to each point
+// it gives to (src/translate/shell-providers-1.ts). Kept for those components' types until a planned major of page-kit
+// (0434 §2), not for new code; `ctx.provider(slot)` (kuraa.page's) still says what a slot gives by them, retyped at
+// that major (a new type now would no longer fit an old component's view of the page's context).
+
+/**
+ * What a feature provided the page (0417 §7) before each slot became a point of its own (0434 §5): `popupMenus`
+ * (`shell.popup-menus`), `citing` (`shell.citing`), `search` (`shell.search`), `openLink` (`shell.open-link`),
+ * `folderText` (`shell.folder-text`), `themeEditor` (`shell.theme-editor`).
  *
  * @since shell.providers 1.0
  */
 export interface ShellProviders {
-  popupMenus?: { draw(menu: PopupMenu): Promise<string | null> | null };
+  popupMenus?: PopupMenusProvider;
   citing?(): object;
   search?: ShellSearch;
   openLink?(href: string, from: string | null): boolean;
@@ -540,5 +597,8 @@ export interface ShellProviders {
 /** The page's slots, by name. @since shell.providers 1.0 */
 export type ProviderSlot = keyof ShellProviders;
 
-/** The shell's providers (0417 §1, §7), version 1: `contribute(SHELL_PROVIDERS, { search })`. @since shell.providers 1.0 */
+/**
+ * The shell's providers (0417 §1, §7), version 1, retired (0434 §5): name each provider's point instead
+ * (`contribute(SHELL_SEARCH, { … })`). @since shell.providers 1.0
+ */
 export const SHELL_PROVIDERS = extensionPoint<ShellProviders>('shell.providers', 1);

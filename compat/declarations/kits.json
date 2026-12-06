@@ -36,7 +36,12 @@
       "shell.settings": "1.0",
       "shell.tabs": "1.0",
       "shell.views": "1.1",
-      "shell.providers": "1.0",
+      "shell.popup-menus": "1.0",
+      "shell.citing": "1.0",
+      "shell.search": "1.0",
+      "shell.open-link": "1.0",
+      "shell.folder-text": "1.0",
+      "shell.theme-editor": "1.0",
       "kuraa.documents": "1.0",
       "kuraa.renders": "1.0",
       "kuraa.tools": "1.0",
@@ -51,6 +56,9 @@
     "served": {
       "kuraa.page": [
         "5.0"
+      ],
+      "shell.providers": [
+        "1.0"
       ]
     }
   },

@@ -1,0 +1,15 @@
+/* History (0317): editing sessions fold their saves; saves inside are quieter; versions stand out. Every class it draws
+   starts "history-" (0426 §3). */
+.history-list { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-12); }
+.history-list li button { display: grid; gap: var(--sp-1); width: 100%; text-align: left; border: 0; border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
+.history-list li.history-selected button { background: var(--accent-soft); }
+.history-subject { font-weight: 600; }
+.history-meta, .history-people { font-size: var(--fs-12); color: var(--muted); }
+.history-session > button .history-subject { font-weight: 500; }
+.history-caret { display: inline-block; width: 1em; color: var(--muted); }
+.history-saves { list-style: none; margin: 0 0 4px 14px; padding: 0; border-left: 1px solid var(--border); }
+.history-saves .history-subject { font-weight: 400; font-size: var(--fs-13); }
+.history-merge .history-subject { font-weight: 500; color: var(--muted); }
+.history-not-kept .history-subject { font-style: italic; color: var(--muted); }
+.history-empty { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--muted); }
+.history-error { margin: var(--sp-6) var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); background: var(--warn-soft, var(--accent-soft)); }

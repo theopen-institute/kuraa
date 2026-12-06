@@ -503,7 +503,7 @@ with data alone. The core is their broker and calls them with the contexts it ma
   `kuraa.run.formats` (run-kit 5.0.0), so §6's row for it, "office's host half" becoming a feature, and *Format
   services* above are out of date: office was not touched here.
 - **run-kit was 5.0.0 already**, set by hand in 0428 step 3. `node scripts/kit-versions.mjs` says it stays 5.0.0
-  (since v0.23.2: the four points added, `kuraa.run.code` and the services' points gone, `kuraa.run.devices` 1.1).
+  (since v0.23.2: the four points added, `kuraa.run.code` and the services' points gone, `kuraa.run.devices` as it was).
 - **A device's feature had no host part** (0417 §10: `scopeProblem` refused one). It may now have one that only
   contributes (`contributes`) and says what it rests on (`acknowledges`); anything more is refused, saying so.
 - **The device's switch is honoured.** Each provider is a device's feature, so it is read only where it is on for the
@@ -525,8 +525,16 @@ marked in the code as going then:
   `BRINGS.devices` in the manifest's schema, `ComponentInfo.brings`' `device`;
 - the credentials' `devices` kind (credentialed.ts) and Settings › Components › You's Devices part.
 
-**Tests**: see the branch's report; the host's, the four providers' and the e2e listed in the brief were run through
-the gate one at a time.
+**Tests**, through the gate one at a time: the host's for components, running, the runner, packages, own components,
+render formats, devices, component packages, shared modules, rendering, drawings, imports, tools, feature credentials
+and an outside component; the four providers', run-kit's, run-components' and component-test's (sealed and outside
+among them); the browser specs `pnpm e2e-for` names but for the specs' shared setup (which names all 81), 39 of them
+in the web engine, components, components-folder, component-client, component-format, block-renderers and run among
+them; and `pnpm test:integration` once. All passed but what fails on `main` too (`apps/tauri/test/release.test.ts`,
+and host-bare's `bare.test.ts`, whose build needs git-native's addon, not built in a fresh worktree); preferences.spec
+timed out once under load (the machine at 18 on 12 cores) and passed alone. Podman was down on this computer, so what
+runs R in it (run.spec's, render.spec's, runner.test's, packages.test's) was skipped; the desktop app's spec
+(tauri.spec, `pref-run` read in Settings › Components › Host) was not run.
 
 ## 7. The order
 

@@ -5,7 +5,7 @@
 // it is now, at the same link. Unpublish takes the page away for good. Whoever may say who reads the file may do each;
 // anyone else is told why not (the core's word: CoreHost.publications), and sees the links.
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import type { PageContext, Publications, PublishedPage, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, Publications, PublishedPage, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();

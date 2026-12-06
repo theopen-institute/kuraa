@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUNDLED_FACES } from '../../packages/feature-kit/src/theme.js';
+import { BUNDLED_FACES } from '../../packages/theme-kit/src/index.js';
 import { E2E, KEYS } from './env.js';
 import { openComponents, openSettings } from './settings.js';
 

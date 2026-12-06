@@ -1,23 +1,16 @@
 {
   "name": "@kuraa-writer/feature-kit",
-  "version": "5.0.0",
-  "description": "The contract a Kuraa feature is written against: its host part, its page part, extension points, browser storage, themes and languages.",
+  "version": "6.0.0",
+  "description": "What every Kuraa component is written against, whichever its part: the manifest's words, points and contributions, routes, slots, the device's budget, notices, browser storage and the workspace's conventions. Each part's kit builds on it (host-kit, page-kit).",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./host": "./src/host.ts",
-    "./client": "./src/client.ts",
     "./storage": "./src/storage.ts",
-    "./theme": "./src/theme.ts",
-    "./language": "./src/language.ts",
-    "./platform": "./src/platform.ts",
-    "./workspace": "./src/workspace.ts",
-    "./shared-modules.json": "./shared-modules.json"
+    "./workspace": "./src/workspace.ts"
   },
   "files": [
-    "dist",
-    "shared-modules.json"
+    "dist"
   ],
   "publishConfig": {
     "access": "public",
@@ -26,54 +19,24 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
       },
-      "./host": {
-        "types": "./dist/host.d.ts",
-        "import": "./dist/host.js"
-      },
-      "./client": {
-        "types": "./dist/client.d.ts",
-        "import": "./dist/client.js"
-      },
       "./storage": {
         "types": "./dist/storage.d.ts",
         "import": "./dist/storage.js"
       },
-      "./theme": {
-        "types": "./dist/theme.d.ts",
-        "import": "./dist/theme.js"
-      },
-      "./language": {
-        "types": "./dist/language.d.ts",
-        "import": "./dist/language.js"
-      },
-      "./platform": {
-        "types": "./dist/platform.d.ts",
-        "import": "./dist/platform.js"
-      },
       "./workspace": {
         "types": "./dist/workspace.d.ts",
         "import": "./dist/workspace.js"
-      },
-      "./shared-modules.json": "./shared-modules.json"
+      }
     }
   },
   "scripts": {
     "build": "tsup && node ../../scripts/contract-types.mjs feature-kit"
   },
-  "dependencies": {
-    "@kuraa-writer/format-kit": "workspace:*",
-    "@formatjs/icu-messageformat-parser": "3.5.23",
-    "intl-messageformat": "12.1.5"
-  },
   "peerDependencies": {
-    "prosemirror-model": "^1.25.13",
-    "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.42.9"
+    "prosemirror-model": "^1.25.13"
   },
   "devDependencies": {
     "@kuraa-writer/kernel": "workspace:*",
-    "prosemirror-model": "^1.25.13",
-    "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.42.9"
+    "prosemirror-model": "^1.25.13"
   }
 }

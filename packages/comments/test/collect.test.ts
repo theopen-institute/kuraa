@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { DecorationSet, EditorView } from 'prosemirror-view';
-import type { FeatureState, Json, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { FeatureState, Json, PageContext } from '@kuraa-writer/page-kit';
 import type { MarginItem } from '@kuraa-writer/editor/contract';
 import { annotationsPage } from '@kuraa-writer/annotations/client';
 import { commentsKind } from '../src/client.js';

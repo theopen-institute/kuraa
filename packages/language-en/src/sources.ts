@@ -4,7 +4,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sourcePack, type LanguagePack } from '@kuraa-writer/feature-kit/language';
+import { sourcePack, type LanguagePack } from '@kuraa-writer/language-kit';
 
 /** The repository's tables of words that are translated: each `strings.ts` that makes its words with `messages()`. */
 export function sourceFiles(root: string): string[] {

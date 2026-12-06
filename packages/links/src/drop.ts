@@ -1,7 +1,7 @@
 // A document dragged from the sidebar and dropped on the text with ⌥ held (0182): a link to it there, `[doc:…](doc:…)`.
 // Without ⌥ a file dropped on a pane opens there (0178), as before: the editor takes the drop only with it held, and
 // the pane then leaves it (only the innermost target acts). Taken through the context's file drags (0424), the page's.
-import type { FileDrag } from '@kuraa-writer/feature-kit/client';
+import type { FileDrag } from '@kuraa-writer/page-kit';
 import { relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

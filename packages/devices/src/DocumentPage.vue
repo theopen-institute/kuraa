@@ -23,7 +23,7 @@
 // notebook (0392), the text tool: each page's typed text typed on where it is
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { PageContext, PageTabFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
 import { SHOWN_VIEW, type ShownPageLayer, type ShownView } from '@kuraa-writer/editor/contract';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import InkBar from './InkBar.vue';
@@ -42,6 +42,8 @@ const props = defineProps<{ ctx: PageContext; tab: PageTabFrame }>();
 /** What the view gave it: the device, the document, and what they are called. */
 interface Arg { device?: string; label?: string; id?: string; name?: string }
 const arg = (props.tab.arg() ?? {}) as Arg;
+/** The workspace what is copied or linked here goes into (0429): the open one, whose panes the tab is in. */
+const workspace = props.tab.navigation.workspaceName();
 const label = arg.label ?? 'device';
 
 const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
@@ -396,11 +398,11 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
       <div class="devices-notebook-top">
       <header class="devices-notebook-head">
         <span class="devices-document-title">{{ doc.name }}</span>
-        <span class="muted devices-notebook-where">{{ S.notInWorkspace(label) }}</span>
+        <span class="muted devices-notebook-where">{{ S.notInWorkspace(label, workspace) }}</span>
         <span class="devices-notebook-actions">
-          <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="device-bring-in" @click="bringIn(false)">{{ bringing === 'take' ? S.bringing : S.bringIn }}</button>
+          <button type="button" :disabled="!!bringing" :title="S.bringInTitle(workspace)" data-testid="device-bring-in" @click="bringIn(false)">{{ bringing === 'take' ? S.bringing : S.bringIn(workspace) }}</button>
           <button v-if="linked" type="button" class="devices-linked" :title="S.linkedTitle(linked)" data-testid="device-linked" @click="tab.navigation.open(linked)">{{ S.linked }}</button>
-          <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label)" data-testid="device-link" @click="bringIn(true)">{{ bringing === 'link' ? S.linking : S.link }}</button>
+          <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label, workspace)" data-testid="device-link" @click="bringIn(true)">{{ bringing === 'link' ? S.linking : S.link(workspace) }}</button>
         </span>
       </header>
       <InkBar

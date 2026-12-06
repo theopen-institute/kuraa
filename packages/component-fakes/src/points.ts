@@ -6,7 +6,7 @@ import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { DocumentHeader, DocumentMenuContext, DocumentTabFrame, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, OpenDocument, Reveal, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/feature-kit/client';
+import type { DocumentHeader, DocumentMenuContext, DocumentTabFrame, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, OpenDocument, Reveal, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/page-kit';
 import type { EditorDocument, EditorParts, EditorPlugins, FooterDocument } from '@kuraa-writer/editor/contract';
 import { FAKE_ME, listeners } from './base.js';
 

@@ -8,7 +8,7 @@
 // (`semantics.heading`, outline.ts), over ProseMirror's view (`SurfaceDocument.view()`): `semantics` says what
 // ProseMirror's nodes mean, and going to a heading is a selection made there. Its menu is offered by the type's `lines`.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
 import OutlinePanel from './OutlinePanel.vue';
 import { KEYS, S } from './strings.js';
 import STYLES from './styles.css?inline';

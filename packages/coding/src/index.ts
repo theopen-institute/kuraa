@@ -8,7 +8,7 @@ import { createTextType } from '@kuraa-writer/text-type';
 import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { routeError } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
 import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa-writer/annotations/contract';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE } from './routes.js';

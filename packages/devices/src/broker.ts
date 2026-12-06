@@ -12,7 +12,7 @@
 //   theirs by Devices' setting for them (`writes`, `{ <device>: true | false }`, which their panel writes beside it):
 //   where the setting says, as the part starts and as it changes, what is kept follows it. While it is off, a device is
 //   given without what changes it.
-import type { Json, PersonContext } from '@kuraa-writer/feature-kit/host';
+import type { Json, PersonContext } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceConnection, type DeviceConnections, type DeviceKind } from './contract.js';
 
 /** Whether a device's connection can change anything there from Kuraa (0252, 0390): what the person's switch is for. */

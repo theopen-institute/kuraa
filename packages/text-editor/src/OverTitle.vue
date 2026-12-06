@@ -11,7 +11,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { OpenDocumentHeader, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/format-kit';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
-import type { Contributed, PageContext, WindowTransient } from '@kuraa-writer/feature-kit/client';
+import type { Contributed, PageContext, WindowTransient } from '@kuraa-writer/page-kit';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import IconPicker from './IconPicker.vue';
 import { randomIcon } from './randomIcon.js';

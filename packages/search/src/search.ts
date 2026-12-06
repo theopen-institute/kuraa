@@ -5,7 +5,7 @@
 // feature's companions, its own files) and the app's own files in folders are not searched. Searching by words, from
 // an index, is workspace.ts's. Files shown as they are (0198) are searched by the text their format reads (0213: a
 // PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
-import type { WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import type { Condition } from './keys.js';
 
 /**

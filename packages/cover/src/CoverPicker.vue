@@ -6,7 +6,7 @@
 // guidelines require, and kept as a link, its photographer credited.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { RouteError } from '@kuraa-writer/feature-kit';
-import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { OverTitleDocument } from '@kuraa-writer/editor/contract';
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import { relativeTarget } from '@kuraa-writer/feature-kit/workspace';

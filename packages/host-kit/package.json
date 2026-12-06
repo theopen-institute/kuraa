@@ -1,0 +1,34 @@
+{
+  "name": "@kuraa-writer/host-kit",
+  "version": "1.0.0",
+  "description": "The kit a Kuraa component's host half is written against: its context (defineHost, kuraa.host), person parts, credentials, downloads, kept files, the core's host points and the host's services.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs host-kit"
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "prosemirror-model": "^1.25.13"
+  },
+  "devDependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "prosemirror-model": "^1.25.13"
+  }
+}

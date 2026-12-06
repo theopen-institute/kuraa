@@ -268,7 +268,7 @@ describe('search', () => {
   });
 
   it('passes over another component’s properties that are not keys, or are taken, and does not wait for one that is slow (0218)', async () => {
-    const { contribute, defineHost } = await import('@kuraa-writer/feature-kit/host');
+    const { contribute, defineHost } = await import('@kuraa-writer/host-kit');
     const { PROPERTIES } = await import('@kuraa-writer/search/contract');
     const bad = defineHost({
       id: 'bad-props',

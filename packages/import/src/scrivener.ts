@@ -20,7 +20,7 @@
 // IsFootnote><RTF>; Scrivener 3's <Comments><Comment ID Footnote Author Date>
 // with the RTF as its text (read leniently: either name, either place).
 import { DOMParser, type Element } from '@xmldom/xmldom';
-import type { ConvertedFile } from '@kuraa-writer/feature-kit/host';
+import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { splitHeader as headerOf } from './word.js';
 import type { ImportedComment, Planned, PlannedDocument, PlannedFolder } from './plan.js';
 import { quoteAt } from './quote.js';

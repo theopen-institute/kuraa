@@ -1,6 +1,6 @@
 // The page parts (definePage, 0417 §3) of the features that ship with Kuraa (./index has their host parts), by id, for
 // the shells to pass the client (mountApp's `features`).
-import type { Page } from '@kuraa-writer/feature-kit/client';
+import type { Page } from '@kuraa-writer/page-kit';
 import { annotationsPage } from '@kuraa-writer/annotations/client';
 import { commentsPage } from '@kuraa-writer/comments/client';
 import { codingPage } from '@kuraa-writer/coding/client';

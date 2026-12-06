@@ -4,7 +4,7 @@
 //   (`drafts/`), once for every workspace, as its service (`library.drafts`) that its workspace parts ask for;
 // - its pages told as the libraries switched on change (`references.libraries`' `onChoices`: a library switched in
 //   References' panel, a key added or removed), so that the Library's view looks again.
-import type { Kept, PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
+import type { Kept, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { REFERENCE_LIBRARIES, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import { createHash } from 'node:crypto';
 import { LIBRARIES_CHANGED } from './routes.js';

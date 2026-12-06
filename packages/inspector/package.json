@@ -61,6 +61,8 @@
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   },

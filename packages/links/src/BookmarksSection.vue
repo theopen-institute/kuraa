@@ -5,7 +5,7 @@
 // of its own; ⌥: beside); × takes one away. A bookmark is added by a document's
 // title (the list as `[[` shows it) or a web address, typed in the field.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { openIn, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import { documentHref } from '@kuraa-writer/feature-kit/workspace';
 import { BOOKMARKS_FIELD, bookmarkKind, readBookmarks, typedBookmark } from './bookmarks.js';

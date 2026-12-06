@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
 import { S } from '../src/strings.js';
 import { badQuery, linesOf, MAX_LINES, occurrences, searchable, textOf, type Mark } from '../src/search.js';
-import type { WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import { analyze, declaredLanguage, detectLanguage, fold, loadDetector, loadStemmer, useWordBreaker } from '../src/analyze.js';
 import { parseQuery } from '../src/query.js';
 import { WordIndex } from '../src/words.js';

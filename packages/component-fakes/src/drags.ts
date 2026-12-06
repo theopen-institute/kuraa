@@ -2,7 +2,7 @@
 // element, and a drag played onto a target by the test, where it lands said by the test (a fake has no layout): an item
 // of its own, another component's file drag, or files from the computer. What the page's drags ask of a target is
 // asked the same way: whether it takes the drag there, where it is over, the drop; and `onDrag`'s listeners told.
-import type { DragHitbox, DragItem, DragTarget, Dragged, DroppedItem, DropPlace, PageDrag, TreeInstruction, DragEdge, DragProgress } from '@kuraa-writer/feature-kit/client';
+import type { DragHitbox, DragItem, DragTarget, Dragged, DroppedItem, DropPlace, PageDrag, TreeInstruction, DragEdge, DragProgress } from '@kuraa-writer/page-kit';
 
 /** What a drag played by the test comes from: an element made an item, a file dragged by another component, the computer's files. */
 export type FakeDragFrom = { item: HTMLElement } | { file: string } | { outside: readonly (File | DroppedItem)[] };

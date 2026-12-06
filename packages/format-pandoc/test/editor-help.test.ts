@@ -2,7 +2,7 @@
 // modifier that a Pandoc document binds is named in the editor's help, and
 // the help names no key that is not bound.
 import { describe, expect, it } from 'vitest';
-import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
+import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import { pandocEditor, pandocKeys } from '../src/editor/index.js';
 

@@ -5,7 +5,7 @@
 // one that does not keep the English's values is not used, and is listed here, so a translator sees what to mend.
 // Choosing a language loads the page again, in it.
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import { coverage, refusedMessages, SOURCE_LOCALE } from '@kuraa-writer/feature-kit/language';
+import { coverage, refusedMessages, SOURCE_LOCALE } from '@kuraa-writer/language-kit';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';

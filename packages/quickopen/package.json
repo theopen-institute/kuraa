@@ -32,8 +32,9 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "fuzzysort": "^4.0.2",
     "vue": "^3.5.45"
   },

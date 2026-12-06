@@ -2,7 +2,7 @@
 // started with a context given, its commands read from `shell.menus`, its search from `shell.providers`, its surfaces'
 // and its views' keys, then stopped. For a check of what ships, apart from a running page (keys.test: each command's
 // keys its own).
-import { SHELL_MENUS, SHELL_SURFACES, SHELL_VIEWS, type FeatureStatus, type Page, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { SHELL_MENUS, SHELL_SURFACES, SHELL_VIEWS, type FeatureStatus, type Page, type PageContext } from '@kuraa-writer/page-kit';
 import { commandsOf, type BoundCommand } from './commands.js';
 import { pageFeatures, type ActiveFeature } from './features.js';
 import { contributedTo, ownTo, providersFor } from './pointsInUse.js';

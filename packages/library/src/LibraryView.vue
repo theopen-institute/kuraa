@@ -7,13 +7,17 @@
 // document last written in, at its cursor, as typing @ does) and Open in Zotero.
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, openIn } from '@kuraa-writer/feature-kit/client';
-import type { PageContext, ViewNavigation } from '@kuraa-writer/feature-kit/client';
+// The person's (0429): what was chosen in it (the library, the collection, what is
+// typed, the order, the tree, how far down) is kept for them in this browser,
+// whichever workspace is open, and the view drawn again on a switch starts as it
+// was (store.ts: lastShown) while it looks again.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { browserStorage, openIn } from '@kuraa-writer/page-kit';
+import type { PageContext, ViewNavigation } from '@kuraa-writer/page-kit';
 import { REFERENCE_DRAG_TYPE } from './contract.js';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';
-import { lastDocument } from './store.js';
+import { lastDocument, lastShown } from './store.js';
 import { S } from './strings.js';
 import type { CitedEntryView, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
@@ -29,36 +33,56 @@ const ON_THEIR_OWN = '\u0000notes';
 const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
 type Sort = 'author' | 'year' | 'title' | 'added';
-/** What this browser keeps of the view for you (0173: your own storage): the library shown and the order. */
-function kept(): { library?: string; sort?: Sort } {
+/**
+ * What this browser keeps of the view for you (0173: your own storage; 0429: yours whichever workspace is open): the
+ * library shown, the order, what is typed, the collection, the tree and its open collections, and how far down the
+ * list was (`scroll`, with `count`, the items it showed then).
+ */
+interface Kept { library?: string; sort?: Sort; text?: string; collection?: string | null; treeOpen?: boolean; expanded?: string[]; scroll?: number; count?: number }
+function kept(): Kept {
   try {
-    return JSON.parse(browserStorage().local.get(KEPT) ?? '{}') as { library?: string; sort?: Sort };
+    return JSON.parse(browserStorage().local.get(KEPT) ?? '{}') as Kept;
   } catch {
     return {};
   }
 }
-function keep(v: { library?: string; sort?: Sort }) {
+function keep(v: Kept) {
   try {
     browserStorage().local.set(KEPT, JSON.stringify({ ...kept(), ...v }));
   } catch { /* not kept: no matter */ }
 }
 
-const sources = shallowRef<ReferenceSourceView[] | null>(null);
+const was = kept();
+/** Which list the items are: the library, the collection, what is typed, the order. */
+const queryOf = (library: string | null | undefined, c: string | null | undefined, t: string | undefined, o: Sort | undefined) =>
+  JSON.stringify([library ?? null, c ?? null, t ?? '', o ?? 'author']);
+/** The view as last drawn, where it was of what is kept (0429): drawn at once, looked at again. */
+const before = lastShown.sources && lastShown.library === (was.library ?? null) ? lastShown : null;
+const sources = shallowRef<ReferenceSourceView[] | null>(before?.sources ?? null);
 const failed = ref<string | null>(null);
 /** The library shown, as `source library`. */
-const chosen = ref<string>(kept().library ?? '');
+const chosen = ref<string>(was.library ?? '');
 const libraries = computed(() => (sources.value ?? []).flatMap((s) => s.libraries.map((l) => ({ value: `${s.id} ${l.id}`, source: s, library: l }))));
 const shown = computed(() => libraries.value.find((l) => l.value === chosen.value) ?? libraries.value[0] ?? null);
 
-const collections = shallowRef<ReferenceCollectionView[]>([]);
-const copy = shallowRef<{ updated: string | null; size: number; problem: string | null } | null>(null);
-const collection = ref<string | null>(null);
-const treeOpen = ref(false);
-const expanded = ref(new Set<string>());
-const text = ref('');
-const sort = ref<Sort>(kept().sort ?? 'author');
-const items = shallowRef<ReferenceListItem[]>([]);
-const total = ref(0);
+const collections = shallowRef<ReferenceCollectionView[]>(before?.collections ?? []);
+const copy = shallowRef<{ updated: string | null; size: number; problem: string | null } | null>(before?.copy ?? null);
+const collection = ref<string | null>(before ? was.collection ?? null : null);
+const treeOpen = ref(was.treeOpen ?? false);
+const expanded = ref(new Set<string>(was.expanded ?? []));
+const text = ref(was.text ?? '');
+const sort = ref<Sort>(was.sort ?? 'author');
+// The list as last drawn, where it is this one: where the workspace cites each, the workspace's, left to the look again.
+const listBefore = before && before.query === queryOf(was.library, was.collection, was.text, was.sort) ? before : null;
+const items = shallowRef<ReferenceListItem[]>(listBefore ? listBefore.items.map((it) => ({ ...it, cited: null })) : []);
+const total = ref(listBefore?.total ?? 0);
+/**
+ * Where the view was, to go back to (0429): the collection, chosen again once its library is shown, and how far down
+ * the list was, once enough of it is there. Null once done, or once something else is chosen.
+ */
+let restoring: { library: string; collection: string | null; scroll: number; count: number } | null = was.library
+  ? { library: was.library, collection: was.collection ?? null, scroll: was.scroll ?? 0, count: was.count ?? 0 }
+  : null;
 const loading = ref(false);
 const selected = ref<string | null>(null);
 const cited = shallowRef<CitedEntryView[]>([]);
@@ -81,13 +105,18 @@ const tree = computed(() => {
 });
 const collectionName = computed(() => (collection.value === ON_THEIR_OWN ? S.ownNotes : collections.value.find((c) => c.id === collection.value)?.name ?? S.allItems));
 
+/** The sources asked for last: an answer to an earlier ask, coming after it, is left (a library switched off meanwhile). */
+let sourcesAsked = 0;
 async function loadSources() {
   if (!refs) return;
+  const n = ++sourcesAsked;
   try {
-    sources.value = await refs.sources();
+    const r = await refs.sources();
+    if (n !== sourcesAsked) return;
+    sources.value = lastShown.sources = r;
     failed.value = null;
   } catch (e) {
-    failed.value = e instanceof Error ? e.message : String(e);
+    if (n === sourcesAsked) failed.value = e instanceof Error ? e.message : String(e);
   }
 }
 
@@ -102,6 +131,7 @@ async function loadLibrary() {
     if (shown.value !== l) return;
     collections.value = r.collections;
     copy.value = { updated: r.updated, size: r.size, problem: r.problem };
+    Object.assign(lastShown, { library: l.value, collections: r.collections, copy: copy.value });
     if (collection.value && collection.value !== ON_THEIR_OWN && !r.collections.some((c) => c.id === collection.value)) collection.value = null;
     void loadOwnNotes();
     // A copy being made the first time: looked at again until it is.
@@ -130,15 +160,28 @@ onBeforeUnmount(() => endSeen?.disconnect());
 let asked = 0;
 async function loadItems(more = false) {
   const l = shown.value;
-  if (!refs || !l || collection.value === ON_THEIR_OWN) return;
+  if (!refs || !l) return;
+  if (collection.value === ON_THEIR_OWN) {
+    // Notes on their own have no list of items to go back down (0429): nothing left to restore.
+    if (restoring?.collection === ON_THEIR_OWN) restoring = null;
+    return;
+  }
   const n = ++asked;
   loading.value = true;
+  // Going back to where the list was (0429): as many items as it showed then, at once.
+  const back = !more && restoring?.library === l.value && restoring.collection === collection.value ? restoring : null;
   try {
-    const r = await refs.items(l.source.id, l.library.id, { collection: collection.value, text: text.value, sort: sort.value, start: more ? items.value.length : 0, limit: PAGE });
+    const r = await refs.items(l.source.id, l.library.id, { collection: collection.value, text: text.value, sort: sort.value, start: more ? items.value.length : 0, limit: back ? Math.max(PAGE, back.count) : PAGE });
     if (n !== asked) return;
     items.value = more ? [...items.value, ...r.items] : r.items;
     total.value = r.total;
     failed.value = null;
+    Object.assign(lastShown, { library: l.value, query: queryOf(l.value, collection.value, text.value, sort.value), items: items.value, total: r.total });
+    if (back && restoring === back) {
+      restoring = null;
+      await nextTick();
+      if (list.value) list.value.scrollTop = back.scroll;
+    }
   } catch (e) {
     if (n === asked) failed.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -206,20 +249,38 @@ function toggle(id: string) {
 
 let typing: ReturnType<typeof setTimeout> | null = null;
 watch(text, () => {
+  restoring = null;
+  keep({ text: text.value, scroll: 0 });
   if (typing) clearTimeout(typing);
   typing = setTimeout(() => void loadItems(), 150);
 });
 watch([collection, sort], () => {
-  keep({ sort: sort.value });
+  if (restoring && restoring.collection !== collection.value) restoring = null;
+  keep({ sort: sort.value, collection: collection.value });
   void loadItems();
 });
+watch(treeOpen, (open) => keep({ treeOpen: open }));
+watch(expanded, (open) => keep({ expanded: [...open] }));
 watch(() => shown.value?.value, (v) => {
   if (v) keep({ library: v });
-  collection.value = null;
+  // The collection chosen there before, going back to it (0429); another library, its whole.
+  if (restoring && restoring.library !== v) restoring = null;
+  collection.value = restoring ? restoring.collection : null;
   selected.value = null;
   void loadLibrary();
   void loadItems();
 });
+
+// How far down the list is, kept as it scrolls and as the view is taken down (0429), unless it has not got back yet.
+let scrolled: ReturnType<typeof setTimeout> | null = null;
+function keepScroll() {
+  if (restoring || !list.value) return;
+  keep({ scroll: list.value.scrollTop, count: items.value.length });
+}
+function onScroll() {
+  if (scrolled) clearTimeout(scrolled);
+  scrolled = setTimeout(keepScroll, 200);
+}
 
 // What the workspace cites changes as people cite (here, or by typing @): looked at again with the files.
 let filesTimer: ReturnType<typeof setTimeout> | null = null;
@@ -236,6 +297,17 @@ onMounted(() => {
   void loadSources();
   void loadCited();
   void loadLinks();
+  // Drawn as it was (0429): its library is shown already, so looked at again here, not on its being chosen.
+  if (before && shown.value) {
+    void loadLibrary();
+    void loadItems();
+    if (listBefore && restoring) {
+      const back = restoring;
+      void nextTick(() => {
+        if (list.value && restoring === back && items.value.length >= back.count) list.value.scrollTop = back.scroll;
+      });
+    }
+  }
 });
 
 // ── Documents linked to notes (step 3): kept in step both ways by the host
@@ -252,21 +324,22 @@ async function loadLinks() {
 // ── Notes on their own (a library's, not an item's): shown in the items' place, chosen in the collections' tree
 
 /** The library's notes on their own. */
-const ownNotes = shallowRef<ReferenceNoteView[]>([]);
+const ownNotes = shallowRef<ReferenceNoteView[]>(before?.ownNotes ?? []);
 async function loadOwnNotes() {
   const l = shown.value;
   if (!refs || !l) return;
   try {
     const r = await refs.libraryNotes(l.source.id, l.library.id);
-    if (shown.value === l) ownNotes.value = r;
+    if (shown.value === l) ownNotes.value = lastShown.ownNotes = r;
   } catch {
     ownNotes.value = [];
   }
 }
 onBeforeUnmount(() => {
+  keepScroll();
   offFiles();
   offRefs();
-  for (const t of [poll, typing, filesTimer]) if (t) clearTimeout(t);
+  for (const t of [poll, typing, filesTimer, scrolled]) if (t) clearTimeout(t);
 });
 
 // ── How an item is shown
@@ -335,12 +408,12 @@ function who(names: string[]): string {
         <div v-if="collection === ON_THEIR_OWN" class="library-items">
           <NoteList v-if="refs" :ctx="ctx" :nav="nav" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => (links = l)" />
         </div>
-        <ol v-else ref="list" class="library-items" data-testid="library-items">
+        <ol v-else ref="list" class="library-items" data-testid="library-items" @scroll.passive="onScroll">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ 'library-item-open': selected === it.id }" :data-testid="`library-item:${it.id}`">
             <button type="button" class="library-row" :aria-current="selected === it.id ? 'page' : undefined" draggable="true" :title="S.dragTitle" @click="choose(it.id, it.title, $event)" @dragstart="drag($event, it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
               <span class="library-title">{{ it.title || S.untitled }}</span>
-              <span v-if="it.cited" class="library-cited" :title="S.cited(it.cited)" data-testid="library-cited">@{{ it.cited }}</span>
+              <span v-if="it.cited" class="library-cited" :title="S.cited(it.cited, nav.workspaceName())" data-testid="library-cited">@{{ it.cited }}</span>
             </button>
           </li>
           <li v-if="!items.length && !loading && copy?.updated" class="library-note">{{ text || collection ? S.nothingFound : S.nothing }}</li>

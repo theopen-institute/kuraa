@@ -1,6 +1,6 @@
 // The history panel's grouping of the host's saves into editing sessions (0317: History's).
 import { describe, expect, it } from 'vitest';
-import type { DocumentVersion } from '@kuraa-writer/feature-kit/client';
+import type { DocumentVersion } from '@kuraa-writer/page-kit';
 import { groupHistory, partsOf } from '../src/history.js';
 
 const at = (h: number) => new Date(Date.UTC(2026, 10, 18, h)).toISOString();

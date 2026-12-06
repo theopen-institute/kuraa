@@ -1,7 +1,7 @@
 // A code chunk's run controls and output (0322), drawn for the core's chunk view (CodeService.drawChunks): how a run
 // waiting or under way stands, Stop, Run and what to run first (behind.ts), and the latest output, with who ran it,
 // where, when and for how long, and whether it may be out of date. Moved here from the client (nodeviews.ts, runs.ts).
-import { CODE_RUN_KEYS, type CodeChunkView, type CodeOutput, type CodeRun } from '@kuraa-writer/feature-kit/client';
+import { CODE_RUN_KEYS, type CodeChunkView, type CodeOutput, type CodeRun } from '@kuraa-writer/page-kit';
 import { adviseChunk } from './behind.js';
 import { S } from './strings.js';
 

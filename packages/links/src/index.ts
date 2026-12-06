@@ -16,7 +16,7 @@
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
 //                each defined once in ./routes.ts, for the host part and its pages
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa-writer/host-kit';
 import { documentIdFields, documentIdIn, importOf, isImportPath, IMPORTED_FROM, newDocumentId, type Imported } from '@kuraa-writer/feature-kit/workspace';
 import type { IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';

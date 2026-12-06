@@ -5,20 +5,25 @@
 // the workspace). Looked at again when the device syncs, when a pairing
 // changes, and when asked. While the person allows changing the device from
 // Kuraa (0390), a folder can be made at its top or in any folder, and a folder or
-// a document moved to its trash, asked first, never deleted for good.
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type PageContext } from '@kuraa-writer/feature-kit/client';
+// a document moved to its trash, asked first, never deleted for good. The
+// person's (0429): the filter, the folders open and how far down are kept for
+// them, whichever workspace is open, and the view drawn again on a switch starts
+// as it was (viewMemory.ts) while it looks again.
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { openIn, type PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import type { DeviceLibraryEntry, DeviceOverview, DeviceService, PdfLinkService } from './contract.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';
 import { PAIRED } from './routes.js';
+import { keepView, keptView, lastShown, type ListedLibrary } from './viewMemory.js';
 
 const props = defineProps<{ ctx: PageContext }>();
 
 /** The core's devices; absent in a core from before them. */
 const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
 
-const overview = shallowRef<DeviceOverview[] | null>(null);
+const was = keptView();
+const overview = shallowRef<DeviceOverview[] | null>(lastShown.overview);
 const failed = ref<string | null>(null);
 const looking = ref(false);
 const paired = computed(() => (overview.value ?? []).filter((d) => d.account));
@@ -28,25 +33,51 @@ const unpaired = computed(() => (overview.value ?? []).filter((d) => !d.account)
 const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;
 
 /** Each device's library, as last listed, and what could not be. */
-type Library = { entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[] };
-const libraries = shallowRef(new Map<string, Library>());
+type Library = ListedLibrary;
+const libraries = shallowRef(new Map<string, Library>(lastShown.libraries));
 /** Devices that could be changed from here, were the person's switch on (0390): to say where it is. */
-const changesOff = ref(new Set<string>());
+const changesOff = ref(new Set<string>(lastShown.changesOff));
 /** A folder being made or something being moved to the trash, by device: its controls wait meanwhile. */
 const busy = ref(new Set<string>());
 const libraryFailed = ref(new Map<string, string>());
-const filter = ref('');
+const filter = ref(was.filter ?? '');
 /** The folders open, by device and folder. */
-const expanded = ref(new Set<string>());
-const listedOnce = new Set<string>();
+const expanded = ref(new Set<string>(was.expanded ?? []));
+/** Devices whose library was listed once, for you (Kuraa's folder opened that first time only). */
+const listedOnce = new Set<string>(was.listed ?? []);
+watch(filter, (f) => keepView({ filter: f }));
+watch(expanded, (open) => keepView({ expanded: [...open] }));
+
+// How far down the view is (0429): kept as it scrolls and as it is taken down; gone back to once what was shown is there
+// again (drawn as it was, or each paired device's library listed).
+const root = useTemplateRef<HTMLElement>('root');
+let restoring: number | null = was.scroll ? was.scroll : null;
+let scrolled: ReturnType<typeof setTimeout> | null = null;
+function keepScroll() {
+  if (restoring !== null || !root.value) return;
+  keepView({ scroll: root.value.scrollTop });
+}
+function onScroll() {
+  if (scrolled) clearTimeout(scrolled);
+  scrolled = setTimeout(keepScroll, 200);
+}
+async function restoreScroll() {
+  const to = restoring;
+  if (to === null) return;
+  restoring = null;
+  await nextTick();
+  if (root.value) root.value.scrollTop = to;
+}
+if (lastShown.overview && (lastShown.overview.filter((d) => d.account && d.browse).every((d) => lastShown.libraries.has(d.id)))) void restoreScroll();
 
 async function look(fresh = false) {
   if (!devices?.overview) return;
   looking.value = true;
   try {
-    overview.value = await devices.overview(fresh);
+    overview.value = lastShown.overview = await devices.overview(fresh);
     failed.value = null;
-    for (const d of overview.value) if (d.account && d.browse) void loadLibrary(d.id);
+    const listing = overview.value.filter((d) => d.account && d.browse).map((d) => loadLibrary(d.id));
+    void Promise.all(listing).then(restoreScroll);
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -59,6 +90,7 @@ async function loadLibrary(device: string) {
   try {
     const l = await devices.library(device);
     libraries.value = new Map(libraries.value).set(device, l);
+    lastShown.libraries = libraries.value;
     if (libraryFailed.value.has(device)) {
       const next = new Map(libraryFailed.value);
       next.delete(device);
@@ -66,7 +98,10 @@ async function loadLibrary(device: string) {
     }
     // Kuraa's folder open to begin with (the first time it is listed here).
     if (l.own && !listedOnce.has(device)) expanded.value = new Set(expanded.value).add(`${device}:${l.own}`);
-    listedOnce.add(device);
+    if (!listedOnce.has(device)) {
+      listedOnce.add(device);
+      keepView({ listed: [...listedOnce] });
+    }
     // Not changeable from here: said where to switch it on, where the device could be (its switch is off).
     const off = !l.changes && (await props.ctx.route(PAIRED).then(
       (r) => r.devices.some((d) => d.id === device && d.writes === false),
@@ -76,6 +111,7 @@ async function loadLibrary(device: string) {
     if (off) next.add(device);
     else next.delete(device);
     changesOff.value = next;
+    lastShown.changesOff = next;
   } catch (e) {
     libraryFailed.value = new Map(libraryFailed.value).set(device, e instanceof Error ? e.message : String(e));
   }
@@ -84,6 +120,8 @@ async function loadLibrary(device: string) {
 void look();
 const stops = [devices?.onMarks(() => void look()), devices?.onChange(() => void look())];
 onBeforeUnmount(() => {
+  keepScroll();
+  if (scrolled) clearTimeout(scrolled);
   for (const s of stops) s?.();
 });
 
@@ -206,7 +244,7 @@ const pairNote = computed(() => {
 </script>
 
 <template>
-  <div class="devices-view" data-testid="devices-view">
+  <div ref="root" class="devices-view" data-testid="devices-view" @scroll.passive="onScroll">
     <p v-if="!devices?.overview" class="devices-note">{{ S.none }}</p>
     <p v-else-if="failed && !overview" class="devices-note warn" role="alert" data-testid="devices-failed">{{ failed }}</p>
     <p v-else-if="!overview" class="devices-note">{{ S.loading }}</p>

@@ -22,7 +22,7 @@ import { time } from './labels.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { focusBack, focusPlace, holdKeys } from './focus.js';
-import type { FeatureMenuItem } from '@kuraa-writer/feature-kit/client';
+import type { FeatureMenuItem } from '@kuraa-writer/page-kit';
 import type { MenuLine } from './commands.js';
 
 const props = defineProps<{

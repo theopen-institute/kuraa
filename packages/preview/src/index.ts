@@ -3,7 +3,7 @@
 // is the host's (0041), asked through the core; this is a feature with a client
 // half only, and this, its host half, says what it is and that it is on by
 // default.
-import { defineHost } from '@kuraa-writer/feature-kit/host';
+import { defineHost } from '@kuraa-writer/host-kit';
 
 export const previewFeature = defineHost({
   id: 'preview',

@@ -12,7 +12,7 @@
 // is, and linked: what is marked on it there written to the library as its
 // annotations (0251), how each link stands shown under its file.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/feature-kit/client';
+import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa-writer/devices/contract';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
@@ -318,7 +318,7 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
 
         <!-- Where the workspace cites it, and whether the entry there differs from the library now. -->
         <p v-for="c in item.cited" :key="`${c.file} ${c.key}`" class="library-cited-in" data-testid="item-cited-in">
-          {{ S.citedIn(c.key, c.file) }}<template v-if="c.changed">: {{ S.differs }}
+          {{ S.citedIn(c.key, c.file, tab.navigation.workspaceName()) }}<template v-if="c.changed">: {{ S.differs }}
             <button type="button" class="library-link" :disabled="updating" data-testid="item-update" @click="update(c.file, c.key)">{{ S.update }}</button></template>
         </p>
 

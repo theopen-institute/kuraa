@@ -6,7 +6,7 @@
 // step 4: `ctx.window.ask`, `confirm`), a past version's too.
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import type { EditorUi } from '@kuraa-writer/format-kit';
-import type { EditorContext, FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
+import type { EditorContext, FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { Plugin } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';

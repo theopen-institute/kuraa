@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A document's tab with no surface in use that opens it (0423 §2, step 4: the editor a component, which may be off, or
 // not offered by an older host): says so, with Open elsewhere (0301's button) and the way to Settings › Components.
-import type { Platform } from '@kuraa-writer/feature-kit/platform';
+import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HostApi } from './api.js';
 import { S } from './strings.js';
 import OpenElsewhere from './OpenElsewhere.vue';

@@ -1,5 +1,5 @@
 // The component built, with Vite: each half one module in dist/, nothing of what Kuraa shares built in (the contracts,
-// ProseMirror, Yjs, Vue: the host and the page give their own, one copy of each, as feature-kit's table says), everything
+// ProseMirror, Yjs, Vue: the host and the page give their own, one copy of each, as the host's table says), everything
 // else it uses built into it. Vue's single-file components (.vue) are compiled, and a stylesheet imported as a string
 // (`import STYLES from './styles.css?inline'`, returned as the page part's `styles`) is built in as one: the page loads
 // no stylesheet a component brings (0426 §3).
@@ -19,11 +19,13 @@ import { build } from 'vite';
 
 /**
  * What a component never carries, for each half: what Kuraa gives it, as the Kuraa it is built for says (the table
- * in @kuraa-writer/feature-kit, `shared-modules.json`: the host's and the page's, 0403). Each by its exact name: a module of a
- * shared package that is not itself shared is built in.
+ * the host keeps, `shared-modules.json`, 0403, 0434, which @kuraa-writer/component-test carries a copy of). Each by its
+ * exact name: a module of a shared package that is not itself shared is built in.
  */
-export function shared(root) {
-  const table = JSON.parse(readFileSync(createRequire(join(root, 'package.json')).resolve('@kuraa-writer/feature-kit/shared-modules.json'), 'utf8'));
+export function shared() {
+  // From this file's folder, not the component's: an author's package has component-test, and so has the template's
+  // in Kuraa's repository, where Kuraa's own components (which do not) are built by this same file.
+  const table = JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@kuraa-writer/component-test/shared-modules.json'), 'utf8'));
   return { host: table.modules.filter((m) => m.host).map((m) => m.name), page: table.modules.filter((m) => m.page).map((m) => m.name) };
 }
 
@@ -36,7 +38,7 @@ const NODE = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}
  * is built for a server (Node's modules left as they are imported), the page half for the page.
  */
 export function configs(root = import.meta.dirname, o = {}) {
-  const { host, page } = shared(root);
+  const { host, page } = shared();
   const outDir = o.outDir ?? join(root, 'dist');
   const entries = { host: o.host ?? 'src/host.ts', client: o.page ?? 'src/client.ts' };
   const half = (name, leftOut) => {

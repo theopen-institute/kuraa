@@ -4,7 +4,7 @@
 // on with the file's value for it, as the results show them. A heading sorts by its column (again: the other way). A
 // row opens its file (⌘: in a tab). Searched again as the workspace's files change, and on Refresh.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/feature-kit/client';
+import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
 import type { SearchResult } from './search.js';
 import { S } from './strings.js';
 import { SEARCH } from './routes.js';

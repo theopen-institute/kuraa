@@ -4,7 +4,7 @@
 // them has them; this module adds what only the tree's own view uses.
 import type { InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa-writer/feature-kit';
-import type { FileMark, NavigationFile, OpenIn } from '@kuraa-writer/feature-kit/client';
+import type { FileMark, NavigationFile, OpenIn } from '@kuraa-writer/page-kit';
 import type { Folder as WorkspaceFolder } from '@kuraa-writer/feature-kit/workspace';
 
 export * from './contract.js';

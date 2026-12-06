@@ -1,16 +1,16 @@
-// The contract for features (docs/decisions/0082-annotations.md): what people do
-// that touches documents, the host and the interface at once (annotations, say),
-// kept out of the core and reaching it only through the hooks this contract names.
+// What every Kuraa component is written against (docs/decisions/0082-annotations.md; split by part in 0434): what
+// people do that touches documents, the host and the interface at once (annotations, say), kept out of the core and
+// reaching it only through the hooks the kits name.
 //
-// A feature has two parts (0417), as a format has a core and an editor module:
+// A feature has two parts (0417), as a format has a core and an editor module, each with a kit of its own (0434):
 //
-//   @kuraa-writer/feature-kit/host     its host part: its data and its parts, for a workspace
-//                                and for its person (defineHost, `kuraa.host` 5.0)
-//   @kuraa-writer/feature-kit/client   its page part: a function of the page's context that
-//                                contributes to the shell's points, the editor's and
-//                                others' (definePage, `kuraa.page` 5.0)
+//   @kuraa-writer/host-kit     its host part: its data and its parts, for a workspace and for its person
+//                              (defineHost, `kuraa.host` 5.0)
+//   @kuraa-writer/page-kit     its page part: a function of the page's context that contributes to the shell's points,
+//                              the editor's and others' (definePage, `kuraa.page` 5.0)
 //
-// This entry is what both halves share: plain data, no Node, no DOM.
+// This kit is what both halves share, and every other kit builds on: plain data, no Node, no DOM. It describes no
+// point of its own; each point's kit does (host-kit, page-kit, theme-kit, language-kit, platform-kit).
 //
 // A feature is on where three say so: the host loads it and has it on (its
 // operator: Settings › Host, --feature), the workspace has it on (its
@@ -31,12 +31,9 @@ export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
 export * from './routes.js';
-export * from './credentials.js';
-export * from './downloads.js';
 export * from './slots.js';
-export * from './sync.js';
-/** The points this kit describes, each at its version (0403): `kuraa.host`, `kuraa.page`, the shell's, the platform's services. */
-export { POINTS, serves, versionParts, type PointVersion } from './points.js';
+/** How a point's version is read and served (0403): each kit's own table of its points says their versions (0434). */
+export { serves, versionParts, type PointVersion } from './points.js';
 
 /**
  * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's

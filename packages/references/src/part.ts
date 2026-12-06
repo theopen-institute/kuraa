@@ -17,7 +17,7 @@
 //                  on's copy here; and the choices, whole
 //   POST choices   { libraries }: what the person chose, whole (the panel keeps it in their settings as well)
 //   POST update    { source? }: the libraries switched on brought up to date now
-import { route, routeError, RouteError, type Json, type PersonContext, type PersonPart, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import { route, routeError, RouteError, type Json, type PersonContext, type PersonPart, type RouteCall } from '@kuraa-writer/host-kit';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
 import { choicesIn, REFERENCE_LIBRARIES, REFERENCE_SOURCES, type LibraryChoices, type OpenedLibrary, type ReferenceAccount, type ReferenceLibraries, type ReferenceLibrary, type ReferenceLibraryInfo, type ReferenceSource } from './contract.js';
 import { CHOOSE, SOURCES, UPDATE } from './routes.js';

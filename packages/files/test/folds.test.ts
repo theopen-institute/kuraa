@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FeatureSettings, NavigationFile } from '@kuraa-writer/feature-kit/client';
+import type { FeatureSettings, NavigationFile } from '@kuraa-writer/page-kit';
 import { buildTree } from '@kuraa-writer/feature-kit/workspace';
 import { foldsIn, foldsToKeep, readFolds, saveFolds, type FoldSettings, type FoldStorage } from '../src/folds.js';
 

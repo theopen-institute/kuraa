@@ -5,7 +5,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import { sourceMapOf } from '@kuraa-writer/format-kit';
-import type { DocumentVersionFrame, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { DocumentVersionFrame, PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { guardPlugin } from './guardPlugin.js';
 

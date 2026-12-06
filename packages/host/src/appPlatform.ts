@@ -5,7 +5,7 @@
 // answers (`{ answer, ok }` or `{ answer, error }`). Only the services the contract gives the host's side; none where
 // there is no app (a server), where the catalog is empty and what uses it goes without.
 import type { Json } from '@kuraa-writer/feature-kit';
-import { makePlatform, NO_PLATFORM, reportFor, type Platform, type PlatformReport } from '@kuraa-writer/feature-kit/platform';
+import { makePlatform, NO_PLATFORM, reportFor, type Platform, type PlatformReport } from '@kuraa-writer/platform-kit';
 
 /** A call to the app, as the channel carries it. */
 export interface AppCall {

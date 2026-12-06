@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contribute, defineHost, type PersonContext } from '../../packages/feature-kit/src/host.js';
+import { contribute, defineHost, type PersonContext } from '../../packages/host-kit/src/index.js';
 import { REFERENCE_SOURCES, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { pandocMarkdown } from '../../packages/format-pandoc/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
@@ -324,7 +324,10 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await expect(editor.getByTestId('citation').last()).toHaveText('(Okafor 2020)');
   await expect(okafor.getByTestId('library-cited')).toHaveText('@okafor2020borders');
   await okafor.getByRole('button', { name: /Okafor/ }).click();
-  await expect(itemPage.getByTestId('item-cited-in')).toContainText('Cited as @okafor2020borders in the workspace’s bibliography');
+  // Where it is cited, the workspace by its name (0429): what the Library does goes into the open one.
+  await expect(okafor.getByTestId('library-cited')).toHaveAttribute('title', `Cited as @okafor2020borders in ${(await page.getByTestId('sidebar-into-name').textContent())?.trim()}`);
+  await expect(itemPage.getByTestId('item-cited-in')).toContainText(/Cited as @okafor2020borders in \S.*’s bibliography/);
+  await expect(itemPage.getByTestId('item-cited-in')).not.toContainText('the workspace’s');
 
   // Changed in Zotero: said at the foot, written only when asked, its key kept.
   const was = MINE[1]!.csl;
@@ -347,7 +350,9 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await page.getByTestId('file:notes.md').click();
   await expect(editor).toContainText('On borders.');
   await showView(page, 'library:library');
-  await library.getByTestId('library-collections-toggle').click();
+  // As it was left (0429): the collections' tree open, the collection chosen there still chosen.
+  await expect(library.getByTestId('library-collections-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(library.getByTestId('library-total')).toHaveText('1 item');
   await library.getByTestId('library-all').click();
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
   await expect(hall).toBeVisible();
@@ -622,6 +627,43 @@ test('the Library’s list goes on as it is scrolled: the next page asked for as
   await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(rows).toHaveCount(121);
   await expect(library.getByTestId('library-end')).toHaveCount(0);
+});
+
+test('the Library is yours (0429): the library, how far down and what is typed, as they were when it is drawn again (another view shown, as a workspace switched does) and after a reload', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  await call('/api/credentials', { name: KEY_NAME, secret: KEY });
+  await choose('refs', 'lib/2', { on: true });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await showView(page, 'library:library');
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'Refuge group' });
+  const rows = library.locator('[data-testid^="library-item:"]');
+  const list = library.getByTestId('library-items');
+  await expect(rows).toHaveCount(50);
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(rows).toHaveCount(100);
+  const at = await list.evaluate((el) => {
+    el.scrollTop = 1200;
+    return el.scrollTop;
+  });
+  expect(at).toBeGreaterThan(0);
+
+  // Another view, and back: the view taken down and drawn again, as it was, all hundred rows there and as far down.
+  await showView(page, 'files:files');
+  await expect(library).toHaveCount(0);
+  await showView(page, 'library:library');
+  await expect(library.getByTestId('library-choose').locator('option:checked')).toHaveText('Refuge group');
+  await expect(rows).toHaveCount(100);
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(at);
+
+  // What is typed: kept, after a reload too, with the library.
+  await library.getByTestId('library-search').fill('Zyx01');
+  await expect(rows).toHaveCount(10);
+  await page.reload();
+  await expect(library.getByTestId('library-search')).toHaveValue('Zyx01');
+  await expect(library.getByTestId('library-choose').locator('option:checked')).toHaveText('Refuge group');
+  await expect(rows).toHaveCount(10);
 });
 
 test('the Library without a key, or with every library off, links to where that is set: References’ panel under Components › You (0183, 0427)', async ({ page }) => {

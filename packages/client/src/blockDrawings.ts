@@ -4,7 +4,7 @@
 // in Kuraa's own light theme, sent to the host, which checks it again and keeps it (0196: the page draws, the host
 // keeps), so that an export or Preview shows the block as it is drawn here.
 import { blockLanguage, drawingText, type BlockRenderer, type BlockRenderOptions } from '@kuraa-writer/format-kit';
-import type { BlocksService } from '@kuraa-writer/feature-kit/client';
+import type { BlocksService } from '@kuraa-writer/page-kit';
 import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 

@@ -3,12 +3,15 @@
 //
 // Each member a kit adds within a major is marked `@since`: `@since platform.notify 1.1`, `@since page 5.1`
 // (a point named, `kuraa.` left out where it is the core's), or a bare `@since 4.13`, which is the kit's own point
-// (format-kit's kuraa.format; feature-kit's name their point, and run-kit's are its base's, no point). The editor's
-// contract (@kuraa-writer/editor) marks its points' members so too, and so may a component's /contract, its own points'
-// (`@since acme.shapes 1.0`), at the version its manifest provides. A tag of an
+// (format-kit's kuraa.format; every other kit's name their point, and run-kit's bare ones are its base's, no point). The
+// editor's contract (@kuraa-writer/editor) marks its points' members so too, and so may a component's /contract, its
+// own points' (`@since acme.shapes 1.0`), at the version its manifest provides. A tag of an
 // older major than the point's is all there in its .0, and asks for nothing. The code's use of a member is any name
 // that is the member (a function called, a type written, a property read) or that gives it (a property of an object
 // written where a kit's type is asked for: a feature's `person`).
+//
+// Whether a component runs is said by these points alone, never by a kit's version (0434 §3): what it uses is checked
+// against the versions its manifest names, whatever kit it came from.
 //
 // Besides, the services it asks for by name (`ctx.service(RUNS_SERVICE)`, `ctx.platform('menuBar')`), each a point
 // (0403, step 3): the host refuses one its manifest does not name, and gives a platform service only at the version it
@@ -19,27 +22,31 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
-import { POINTS as FEATURE_POINTS, serves, versionParts, type PointVersion } from '@kuraa-writer/feature-kit';
-import { POINTS as EDITOR_POINTS } from '@kuraa-writer/format-kit';
-import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
+import { serves, versionParts, type PointVersion } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_OWN_POINTS } from '@kuraa-writer/editor/contract';
+import { KITS, KITS_POINTS } from './kits.js';
 
 /**
  * Every point the kits describe, at the version this Kuraa has; and the editor component's own (0423 step 4:
  * `editor.plugins`, the bands, `editor.embed`), provided by its manifest, their versions in its contract's `POINTS`.
  */
-const POINTS: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS, ...EDITOR_OWN_POINTS };
+const POINTS: { readonly [point: string]: PointVersion } = { ...KITS_POINTS, ...EDITOR_OWN_POINTS };
 
-/** The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. */
+/**
+ * The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. Every kit's
+ * tags name their point (`@since page 5.1`, `@since platform.notify 1.1`; a point's .0 members carry none), but
+ * format-kit's, whose bare ones are `kuraa.format`'s.
+ */
 const BARE_SINCE: { readonly [kit: string]: string | null } = {
-  // Each of its tags names its point (`@since page 5.1`, 0417 step 4): a point's .0 members carry none.
-  '@kuraa-writer/feature-kit': null,
+  ...Object.fromEntries(KITS.map((k) => [k, null])),
   '@kuraa-writer/format-kit': 'kuraa.format',
-  '@kuraa-writer/run-kit': null,
   // The editor's points (0417 §1): each tag names its point (`@since editor.plugins 1.0`); their versions in its
-  // contract's `POINTS` (the editor component's own, 0423 step 4) and feature-kit's (`editor.footer`, `shown.*`).
+  // contract's `POINTS` (the editor component's own, 0423 step 4) and page-kit's (`editor.footer`, `shown.*`).
   '@kuraa-writer/editor': null,
 };
+
+/** The kits whose contexts give services by name (`ctx.service`, `ctx.platform`): a host half's and a page half's. */
+const CONTEXT_KITS = new Set(['@kuraa-writer/host-kit', '@kuraa-writer/page-kit']);
 
 /**
  * The points the file types of data describe (a theme's file, a style's, a language pack's): code that writes one uses
@@ -243,7 +250,7 @@ export function pointsUsed(program: ts.Program, files: readonly string[]): Point
     const method = callee.name.text;
     if (method !== 'service' && method !== 'platform') return;
     const symbol = checker.getSymbolAtLocation(callee.name);
-    if (!symbol?.declarations?.some((d) => kitOf(d) === '@kuraa-writer/feature-kit')) return;
+    if (!symbol?.declarations?.some((d) => CONTEXT_KITS.has(kitOf(d) ?? ''))) return;
     const arg = call.arguments[0];
     if (!arg) return;
     const type = checker.getTypeAtLocation(arg);
@@ -334,10 +341,10 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
 
 /**
  * The core's services a host half asks for by name (`ctx.service`), so a manifest naming one its code never asks for
- * is told. Not the page's (`ctx.host`, CoreHost), which a page half reaches by a property, not a name. `kuraa.formats`
- * is the host's too (0426 H6), among the page's below.
+ * is told. Not the page's (`ctx.host`, CoreHost), which a page half reaches by a property, not a name. A document
+ * type by its id is `kuraa.document-types` (0426 H6, apart from the page's `kuraa.formats` since 0434 §5).
  */
-const HOST_SERVICES = new Set(['kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered']);
+const HOST_SERVICES = new Set(['kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered', 'kuraa.document-types']);
 
 /**
  * The core's services a page half asks for by name (`ctx.service`), so a manifest naming one its code never asks for is

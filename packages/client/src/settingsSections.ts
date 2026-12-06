@@ -7,9 +7,9 @@
 // Components: a kind's tab, and one component's own settings (0183). Last, the
 // open-source projects Kuraa is built on (0267): nothing to set, so none of the
 // places a component opens Settings at (SettingsPlace) names it.
-import type { SettingsPlace } from '@kuraa-writer/feature-kit/client';
+import type { SettingsPlace } from '@kuraa-writer/page-kit';
 
-export type { ComponentKind, SettingsPlace } from '@kuraa-writer/feature-kit/client';
+export type { ComponentKind, SettingsPlace } from '@kuraa-writer/page-kit';
 
 export type SettingsSection = SettingsPlace['section'] | 'acknowledgments';
 

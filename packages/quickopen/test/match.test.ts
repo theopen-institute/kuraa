@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHELL_MENUS, SHELL_SURFACES, type NavigationFile } from '@kuraa-writer/feature-kit/client';
+import { SHELL_MENUS, SHELL_SURFACES, type NavigationFile } from '@kuraa-writer/page-kit';
 import { contributionsOf, fakePageContext } from '@kuraa-writer/component-fakes';
 import { find, MAX_LISTED, parts } from '../src/match.js';
 import manifest from '../package.json' with { type: 'json' };

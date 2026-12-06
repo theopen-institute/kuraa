@@ -5,7 +5,7 @@
 // from styles.css, every class it draws starting "publish-", beside feature-ui's common ones).
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
 import PublishDialog from './PublishDialog.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';

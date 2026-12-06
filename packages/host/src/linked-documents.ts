@@ -5,7 +5,7 @@
 import { stat } from 'node:fs/promises';
 import { fieldNames, KURAA_FIELD_PREFIX } from '@kuraa-writer/kernel';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
-import type { LinkedDocumentsService } from '@kuraa-writer/feature-kit/host';
+import type { LinkedDocumentsService } from '@kuraa-writer/host-kit';
 import type { Host } from './host.js';
 
 const headers = new Map<string, { stamp: string; fields: Record<string, unknown> | null }>();

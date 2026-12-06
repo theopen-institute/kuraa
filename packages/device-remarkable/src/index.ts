@@ -24,7 +24,7 @@ import {
   Client, ConnectCodeError, DeviceToken, OtherDeviceError, ResponseError, SessionToken, SignedOutError, TimedOutError, TokenError, TransportError,
   UnansweredError, UnauthorizedError, type ClientOptions, type FetchFunction, type Platform,
 } from 'rmapi-js/lazy';
-import { contribute, defineHost, type FeatureCredential, type PersonContext, type PersonPart } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, type FeatureCredential, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceAccount, type DeviceConnection, type DeviceKind, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa-writer/devices/contract';
 import { clientCloud, clientLibraryWriter, clientWriter, sharedRefresh } from './cloud.js';
 import { withComments } from './comments.js';

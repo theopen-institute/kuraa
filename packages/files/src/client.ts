@@ -9,7 +9,7 @@
 // of Pragmatic drag and drop of its own. packages/component-test/test/sealed.test.ts builds and checks it as a
 // component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import FilesView from './FilesView.vue';
 import { KEYS, S } from './strings.js';
 import STYLES from './styles.css?inline';

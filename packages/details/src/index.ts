@@ -8,7 +8,7 @@
 //   it writes    nothing: details are set in the open document, as any edit
 //   its settings statuses: the statuses offered (a draft's usual stages, where none)
 import { z } from 'zod';
-import { defineHost, route } from '@kuraa-writer/feature-kit/host';
+import { defineHost, route } from '@kuraa-writer/host-kit';
 import { detailsOfText, hasDetails, isEmpty, type Details } from './details.js';
 import { DOCUMENTS } from './routes.js';
 

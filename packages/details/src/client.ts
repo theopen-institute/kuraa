@@ -9,7 +9,7 @@
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
 // details from its header, as its type reads it (`header.read`), never its nodes.
 import { createApp, type Component } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import DetailsSection from './DetailsSection.vue';
 import DetailsSettings from './DetailsSettings.vue';

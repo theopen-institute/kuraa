@@ -9,7 +9,7 @@
 // (the editor's widget gives the same element back each time it draws), and
 // drawn again only where what it shows changed, the focus and what is typed
 // kept, so a reply arriving does not take a reply being written away.
-import { browserStorage } from '@kuraa-writer/feature-kit/client';
+import { browserStorage } from '@kuraa-writer/page-kit';
 import { composer } from './commentbox.js';
 import { lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';

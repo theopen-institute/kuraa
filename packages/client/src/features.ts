@@ -4,9 +4,9 @@
 // (0417 §10). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark, KURAA_ROOMS, type RoomsService } from '@kuraa-writer/feature-kit/client';
+import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/feature-kit/platform';
-import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
+import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { KURAA_SYNC_STATE, type FeatureSettings, type SyncStateService } from '@kuraa-writer/feature-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
@@ -149,6 +149,18 @@ export interface FeatureApp {
   syncState?(): SyncStateService | null;
   /** Documents' rooms (0423 §4: `kuraa.rooms`), the core's; none where not given. */
   rooms?(): RoomsService | null;
+  /** What a document's format does in an editor, and block renderers (0423 §4: `kuraa.formats`, `kuraa.blocks`); none where not given. */
+  formats?(): FormatsService | null;
+  blocks?(): BlocksService | null;
+  /** A slot's provider (0417 §7) as a part that uses one reads it: the one chosen, else the first in use; none where none fills it. */
+  provider?<K extends Exclude<ProviderSlot, 'themeEditor'>>(slot: K): NonNullable<ShellProviders[K]> | null;
+  /** The layer over an editor (0417 §2), in the element it gives, until stopped. */
+  overEditor?(element: HTMLElement, view: EditorView): () => void;
+  /** A link followed, as ⌘-click does: the `openLink` slot's provider, else the core's. */
+  openLink?(href: string, from: string | null): void;
+  /** Every component's `editor` commands (0091), and being told when they may have changed. */
+  editorCommands?(): EditorCommand[];
+  onEditorCommandsChange?(fn: () => void): () => void;
   /** What this device offers (0369): the app's services, or the browser's; none where not given. */
   platform?(): Platform;
 }
@@ -451,6 +463,12 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
         return app.syncState?.() ?? NO_SYNC_STATE;
       }
+      // What a document's format does in an editor, and the blocks drawn in it (0423 §4), only where its manifest names
+      // them; ones that say nothing where the app gives none.
+      if (name === KURAA_FORMATS || name === KURAA_BLOCKS) {
+        if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+        return name === KURAA_FORMATS ? app.formats?.() ?? NO_FORMATS : app.blocks?.() ?? NO_BLOCKS;
+      }
       // Documents' rooms (0423 §4), only where its manifest names them, each opened only where it says it may
       // (`workspace.live`: the document live, every component's state in it); none where the app gives none.
       if (name === KURAA_ROOMS) {
@@ -467,6 +485,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       if (name.slice(0, name.indexOf('.')) !== id && !named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
       return services(name);
     }) as PageContext['service'],
+    provider: (slot) => app.provider?.(slot) ?? null,
     budget: () => app.budget(),
     onBudget: (fn) => app.onBudget(fn),
     moment: (m) => app.moment(m),
@@ -500,6 +519,8 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       // A file dragged within the page (0424), with the page's one copy of what drags.
       dragFile: (element, path) => dragFile(element, path),
       dropTarget: (element, target) => fileDropTarget(element, target),
+      // A document's files (0423 §4), asked of the workspace open as each is asked, images kept beside it as this person.
+      of: (path) => workspaceFiles(app.api, path, () => app.person()),
     },
     // The window's primitives, surfaces opened and closed by their id (0417 §2), and what the main area shows.
     window: {
@@ -515,6 +536,10 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       onPageAlone: (fn) => app.onPageAlone(fn),
       commandList: () => app.commandList(),
       onCommandListChange: (fn) => app.onCommandListChange(fn),
+      overEditor: (element, view) => app.overEditor?.(element, view) ?? (() => undefined),
+      openLink: (href, from) => app.openLink?.(href, from),
+      editorCommands: () => app.editorCommands?.() ?? [],
+      onEditorCommandsChange: (fn) => app.onEditorCommandsChange?.(fn) ?? (() => undefined),
     },
   };
 }
@@ -548,6 +573,10 @@ export async function forThisWorkspace<A, T>(current: () => A, ask: (api: A) => 
 
 /** How the workspace syncs where the app does not say (a test's page): never read, never changing. */
 const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChange: () => () => undefined });
+
+/** Formats and block renderers where the app gives none (a test's page): no editor module, no language, nothing drawn. */
+const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, languages: () => ({}), onChange: () => () => undefined });
+const NO_BLOCKS: BlocksService = Object.freeze({ claims: () => null, draw: async () => ({ error: 'Nothing draws blocks here.' }), keep: () => undefined, onChange: () => () => undefined });
 
 /** A service whose calls answer only for the workspace they were asked of (forThisWorkspace). */
 function forWorkspaceOnly<T extends object>(service: T, current: () => unknown): T {
@@ -627,9 +656,23 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
       onMessage: track(ctx.onMessage),
       onCredentialsChange: track(ctx.onCredentialsChange),
       onContributions: track(ctx.onContributions),
-      files: overlay(ctx.files, { onChange: track(ctx.files.onChange), dragFile: track(ctx.files.dragFile), dropTarget: track(ctx.files.dropTarget) }),
-      // Its popovers and dialogs (0417): closed with it, as what it heard is stopped.
-      window: overlay(trackedWindow(ctx.window, stops), { onPageAlone: track(ctx.window.onPageAlone), onCommandListChange: track(ctx.window.onCommandListChange) }),
+      files: overlay(ctx.files, {
+        onChange: track(ctx.files.onChange),
+        dragFile: track(ctx.files.dragFile),
+        dropTarget: track(ctx.files.dropTarget),
+        // A document's files let go of with it, the images' addresses made for them too.
+        of: (path: string): DocumentFiles => {
+          const files = ctx.files.of(path);
+          return { ...files, close: track((f: DocumentFiles) => () => f.close())(files) };
+        },
+      }),
+      // Its popovers and dialogs (0417): closed with it, as what it heard is stopped; the layers it drew over editors.
+      window: overlay(trackedWindow(ctx.window, stops), {
+        onPageAlone: track(ctx.window.onPageAlone),
+        onCommandListChange: track(ctx.window.onCommandListChange),
+        overEditor: track(ctx.window.overEditor),
+        onEditorCommandsChange: track(ctx.window.onEditorCommandsChange),
+      }),
     }),
     undo: () => {
       for (const stop of [...stops]) {
@@ -735,18 +778,4 @@ function addStyles(feature: string, css: string): HTMLStyleElement | null {
   style.textContent = css;
   document.head.append(style);
   return style;
-}
-
-/**
- * Where margin marks go, top to bottom: each at its line, or just below the one
- * before it where they would overlap (`gap` apart at least).
- */
-export function marginLayout<T extends { top: number }>(items: T[], gap = 22): (T & { at: number })[] {
-  const sorted = [...items].sort((a, b) => a.top - b.top);
-  let last = -Infinity;
-  return sorted.map((item) => {
-    const at = Math.max(item.top, last + gap);
-    last = at;
-    return { ...item, at };
-  });
 }

@@ -648,14 +648,15 @@ export class Seats {
         if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
         return keptKey(join(dir, 'devices', `${workspace}.json`));
       },
-      // Formats and features to read with; no code run on a server (0099), so none for its seats either. The personal
-      // backup where seats keep one (0382), and the devices where they keep those (0385).
+      // Formats and features to read with; no code run on a server (0099), so none for its seats either. The devices
+      // where seats keep those (0385). The personal backup where seats keep one (0382) is the core's since 0422, on
+      // with seatBackups above: no run component brings it.
       hosts: {
         features: standardFeatures,
         manifests: standardManifests,
         languages: standardLanguages,
         ...(this.o.timings ? { timings: this.o.timings } : {}),
-        run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.backups ? {} : { syncs: [] }), ...(this.o.devices ? {} : { devices: [] }) })) },
+        run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.devices ? {} : { devices: [] }) })) },
       },
       peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       // Its person's settings (0384): taken from their computer where they approved the seat from one; founded by their

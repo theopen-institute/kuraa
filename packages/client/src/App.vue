@@ -3,14 +3,14 @@
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type DocumentVersion, type OpenIn } from '@kuraa-writer/feature-kit/client';
+import { type DocumentVersion, type OpenIn, type PageContext, type RoomsService } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { fileTypeChoices } from './tree.js';
 import { workspacePath } from '@kuraa-writer/kernel';
-import type { TreeFile, WorkspaceInfo } from './api.js';
+import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
@@ -50,7 +50,7 @@ import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
-import { addBlockRenderer } from './blockDrawings.js';
+import { addBlockRenderer, blocksService } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -103,7 +103,7 @@ for (const r of props.blocks ?? []) addBlockRenderer(r, null);
 // as they are: never proxied by Vue.
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   editors: () => props.editors,
   views: () => props.views,
@@ -296,7 +296,7 @@ const fh = useFeatureHost({
   mountTextEditor: (element, o) => {
     const t = registry.value.get(o.type);
     if (!t) throw new Error(S.editor.cannotEmbed(o.type));
-    return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.platform?.get('spelling') ?? undefined });
+    return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.platform?.get('spelling') ?? undefined, blocks });
   },
   // A file shown by its format inside a component's element (0417 §3: `shown.view`).
   shownView: () => shownView,
@@ -306,6 +306,13 @@ const fh = useFeatureHost({
   syncState: () => syncState,
   // Documents' rooms (0423 §4: `kuraa.rooms`), held by no pane.
   rooms: () => rooms.serviceFor(null),
+  // What formats do in an editor, the blocks drawn in it, and a room's runner (0423 step 2: `kuraa.formats`,
+  // `kuraa.blocks`, `kuraa.code` 1.1), the core's.
+  formatsService: () => formatsService,
+  blocksService: () => blocks,
+  runnerOf: (room) => rooms.runnerOf(room),
+  // A link followed as ⌘-click does: a component's kind, a web address, a file (openLink, below).
+  followLink: (href, from) => openLink(href, from),
   documentShown: () => !!(path.value && type.value && !viewing.value),
   documentPath: () => (path.value && type.value && !viewing.value ? path.value : null),
   // A version of the open document shown in its place, where History's panel stays (0317).
@@ -922,22 +929,33 @@ function openLink(href: string, from: string | null = path.value) {
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 
+// The blocks drawn in documents (0423 step 2: `kuraa.blocks`): the renderers the client holds, a render's drawing kept at
+// the open workspace's host.
+const blocks = blocksService((d) => api.value.keepDrawing(d));
+
+// The editor's context, as a page part's would be (0423 step 2: featureHost's `editorContext`), one for each pane's
+// editor, its rooms held by the pane: the same each time, so its editor opens its document once; another once the
+// workspace's host is asked another way (its access code changed: the core replaces its rooms), so that the document
+// is opened afresh, as it was when the editor was given the host itself.
+const editorContexts = new Map<string, { api: HostApi; ctx: PageContext }>();
+function editorCtx(group: string): PageContext {
+  let c = editorContexts.get(group);
+  if (!c || c.api !== api.value) {
+    c = { api: api.value, ctx: fh.editorContext({ rooms: rooms.serviceFor(group), notify: true }) };
+    editorContexts.set(group, c);
+  }
+  return c.ctx;
+}
+
 // A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own, embedded (embedEditor.ts).
 const { mountEmbedded } = useEmbedEditor({
   api: () => api.value,
-  settings: () => settings.value,
   fileType: (p) => files.value.find((f) => f.path === p)?.type,
   registry: () => registry.value,
   rooms: () => rooms.serviceFor(null),
-  runnerOf: rooms.runnerOf,
-  formatEditor: editorFor,
-  features: () => features.value,
-  citing: () => fh.citing.value,
-  featureCommands: () => fh.editorCommands.value,
-  featureItems: fh.menuItems,
-  spelling: () => props.shell.platform?.get('spelling') ?? undefined,
+  // Its notes about the document are not said: it is inside a component's view, not the document open.
+  context: (embedded: RoomsService) => fh.editorContext({ rooms: embedded, notify: false }),
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
-  openLink: (href, from) => openLink(href, from),
 });
 
 
@@ -1263,9 +1281,8 @@ const paneApp: PaneGroupApp = {
   fileAt,
   editorRef,
   editorFor,
-  roomsFor: (group) => rooms.serviceFor(group),
-  runnerOf: rooms.runnerOf,
-  notify: (text, kind) => notify(text, kind, { document: true }),
+  editorCtx,
+  blocks,
   readOnlyIn,
   placeOf,
   keepPlace,
@@ -1275,8 +1292,6 @@ const paneApp: PaneGroupApp = {
   setLiveTitle,
   setLiveIcon,
   setLiveConflicts,
-  openLink: (href, from) => openLink(href, from),
-  openFile: (p) => navApp.open(p),
   paneText: (group) => paneEditors.get(group)?.text() ?? null,
   view: (commit, group) => void view(commit, group),
   restoreVersion: () => void restoreVersion(),

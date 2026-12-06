@@ -1,11 +1,11 @@
 // A page part's context, faked (0417 §12): the workspace's files in memory, what the part says, opens and asks
 // recorded, its settings in memory, its routes answered by the handlers the test gives (checked by their definitions,
-// as the host checks them), any `may` refused on request, and services given or absent. Started with `start(page)`,
-// its contributions read with `contributionsOf`.
+// as the host checks them), any `may` refused on request, and services given or absent (the editor's: fakeFormats,
+// fakeBlocks, fakeCode, services.ts). Started with `start(page)`, its contributions read with `contributionsOf`.
 import { isBytes, KURAA_SYNC_STATE, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1, type SyncState, type SyncStateService } from '@kuraa-writer/feature-kit';
 import { callRoute, type PartRoute } from '@kuraa-writer/feature-kit/host';
 import { KURAA_ROOMS, type RoomsService } from '@kuraa-writer/feature-kit/client';
-import type { DialogOptions, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/feature-kit/client';
+import type { DialogOptions, DocumentFiles, EditorCommand, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, ProviderSlot, SettingsPlace, ShellProviders, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/feature-kit/client';
 import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal, settingsBySchema } from './base.js';
 import type { FakeRooms } from './rooms.js';
 
@@ -47,8 +47,17 @@ export interface FakePageOptions {
   typeOf?(path: string): DocumentType | undefined;
   folderText?(folder: string, names: readonly string[]): string | null;
   elsewhere?: Elsewhere;
-  /** Services its manifest names, by name (null: none here now): the core's, the editor's, other features'. Others throw. */
+  /**
+   * Services its manifest names, by name (null: none here now): the core's (`kuraa.formats`: fakeFormats; `kuraa.blocks`:
+   * fakeBlocks; `kuraa.code`: fakeCode), the editor's, other features'. Others throw.
+   */
   services?: { [name: string]: object | null };
+  /** Slots' providers (`ctx.provider`), by slot: none where unsaid. */
+  providers?: { [K in Exclude<ProviderSlot, 'themeEditor'>]?: NonNullable<ShellProviders[K]> };
+  /** The workspace's files' texts and images, as a document reaches them (`files.of`), by path: none where unsaid. */
+  texts?: { [path: string]: string };
+  /** Every component's `editor` commands (`window.editorCommands`). */
+  editorCommands?: EditorCommand[];
   /** The device's services (`fakePlatform`): none where unsaid. */
   platform?: Platform;
   budget?: Budget;
@@ -86,6 +95,12 @@ export interface FakePageContext extends PageContext {
   readonly transients: FakeTransient[];
   /** What it asked the person (`ask`, `confirm`, `choose`, `chooseImages`). */
   readonly questions: { kind: 'ask' | 'confirm' | 'choose' | 'chooseImages'; message?: string; items?: unknown[] }[];
+  /** The links it followed (`window.openLink`), and from where. */
+  readonly links: { href: string; from: string | null }[];
+  /** The images kept beside a document (`files.of(path).uploadImage`), by the document and the name asked. */
+  readonly uploaded: { doc: string; name: string; path: string }[];
+  /** The elements it gave as layers over an editor (`window.overEditor`), while not stopped. */
+  readonly layers: HTMLElement[];
   /** The surfaces it opened and closed. */
   readonly surfaces: { did: 'open' | 'close'; id: string; arg?: Json }[];
   /** What it showed in the main area or in Settings. */
@@ -111,6 +126,8 @@ export interface FakePageContext extends PageContext {
   setFiles(files: NavigationFile[]): void;
   credentialsChanged(): void;
   contributionsChanged(): void;
+  /** Every component's `editor` commands changed (`window.onEditorCommandsChange`). */
+  setEditorCommands(commands: EditorCommand[]): void;
   /** Its page part started with this context, as the page starts it. */
   start(page: Page): PagePart;
   /** The part stopped as the page stops it: its `close`, then every subscription made through the context undone. */
@@ -156,7 +173,8 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     subs.add(once);
     return once;
   };
-  const told = { sync: listeners<[SyncState | null]>(), settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>() };
+  const told = { sync: listeners<[SyncState | null]>(), settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>(), editorCommands: listeners<[]>() };
+  let editorCommands = [...(o.editorCommands ?? [])];
   const check = (entry: string, doing: string) => {
     if (!may.includes(entry)) throw refusal(id, entry, doing);
   };
@@ -181,6 +199,26 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     shown: [] as FakePageContext['shown'][number][],
     moments: [] as Moment[],
     changes: [] as ('files' | 'marks')[],
+    links: [] as FakePageContext['links'][number][],
+    uploaded: [] as FakePageContext['uploaded'][number][],
+    layers: [] as HTMLElement[],
+  };
+  // A document's files (`files.of`): the texts the test gives; images shown at made-up addresses, kept beside it under
+  // images/, until closed.
+  const documentFiles = (doc: string): DocumentFiles => {
+    let closed = false;
+    const folder = doc.includes('/') ? doc.slice(0, doc.lastIndexOf('/') + 1) : '';
+    return {
+      text: async (path) => o.texts?.[path] ?? null,
+      imageUrl: async (path) => (!closed && o.texts && path in o.texts ? `fake-image:${path}` : null),
+      uploadImage: async (_file, name) => {
+        const path = `images/${name}`;
+        rec.uploaded.push({ doc, name, path: folder + path });
+        return path;
+      },
+      commit: async () => null,
+      close: () => void (closed = true),
+    };
   };
   const transient = (kind: FakeTransient['kind'], mount: WindowMount, options: PopoverOptions | DialogOptions): WindowTransient => {
     let open = true;
@@ -312,6 +350,11 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
         targets.set(el, target);
         return sub(() => targets.delete(el));
       },
+      of: (path) => {
+        const f = documentFiles(path);
+        const stop = sub(f.close);
+        return { ...f, close: stop };
+      },
     },
     window: {
       menu: async (at, items) => {
@@ -338,7 +381,18 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       onPageAlone: (fn) => sub(told.alone.add(fn)),
       commandList: () => o.commands ?? [],
       onCommandListChange: (fn) => sub(told.commands.add(fn)),
+      overEditor: (el) => {
+        rec.layers.push(el);
+        return sub(() => {
+          const i = rec.layers.indexOf(el);
+          if (i >= 0) rec.layers.splice(i, 1);
+        });
+      },
+      openLink: (href, from) => void rec.links.push({ href, from }),
+      editorCommands: () => editorCommands,
+      onEditorCommandsChange: (fn) => sub(told.editorCommands.add(fn)),
     },
+    provider: ((slot: Exclude<ProviderSlot, 'themeEditor'>) => o.providers?.[slot] ?? null) as PageContext['provider'],
   };
   return Object.assign(ctx, rec, {
     tell: (message: Json, path: string | null = null) => told.message.tell(message, path),
@@ -351,6 +405,10 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     },
     credentialsChanged: () => told.credentials.tell(),
     contributionsChanged: () => told.contributions.tell(),
+    setEditorCommands: (c: EditorCommand[]) => {
+      editorCommands = [...c];
+      told.editorCommands.tell();
+    },
     dragged: (el: HTMLElement) => {
       const path = handles.get(el);
       return path === undefined ? null : typeof path === 'function' ? path() : path;

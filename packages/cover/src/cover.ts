@@ -2,7 +2,7 @@
 // the document as an image in it is, or an Unsplash address); `cover-position`, where it is cropped (0 the top, 100
 // the bottom); `cover-by` and `cover-by-link`, who took a photo from Unsplash and their page there. Read by the host
 // and the page alike: no Node, no DOM.
-import { workspacePath } from '@kuraa-writer/kernel';
+import { workspacePath } from '@kuraa-writer/feature-kit/workspace';
 
 export const COVER = 'cover';
 export const COVER_POSITION = 'cover-position';

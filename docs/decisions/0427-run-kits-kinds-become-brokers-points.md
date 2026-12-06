@@ -1,0 +1,432 @@
+# 0427 · Run-kit's kinds become their brokers' points
+
+**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
+of its own, which decides their members". It builds [0418](0418-the-core-the-shell-and-surfaces.md) §9 (brokers,
+providers and consumers) and 0418's "What follows", 5. It changes:
+
+- [0403](0403-one-manifest-versioned-points.md): no services' kit; `kuraa.run.references`, `.devices` and `.voices` go, and so do the
+  core's services `kuraa.references`, `kuraa.devices` and `kuraa.voices`;
+- [0417](0417-feature-5-shell-and-surfaces.md): "the run components … until their own record";
+- [0326](0326-run-4-a-version-for-each-kind.md): a version for each kind;
+- [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md): the credential kinds;
+- [0385](0385-a-seat-keeps-its-persons-devices.md): where a seat keeps a pairing;
+- where the registries of [0177](0177-reference-libraries.md), [0181](0181-devices.md) and [0254](0254-read-aloud-and-voices.md) live.
+
+It decides the design and builds nothing. Its points land in the merges that 0426 §4 sets out (§7 below).
+
+## Why
+
+**Three kinds already have a broker, and it is the core.** The core keeps a registry of the providers, the person's
+credentials for them, what the person chose beside each credential, and one service that a single feature consumes:
+
+| Kind | run-kit module | Providers | What the core holds for it (host) | Core service | Consumers today |
+|---|---|---|---|---|---|
+| reference sources | `references.ts` (368 lines) | references-zotero (references-file, a test's fixture) | `references.ts`, `references-service.ts` (358 lines): keys, copies of libraries, libraries switched off, notes' edits and marks allowed, watching | `kuraa.references` 1.0 | the Library (both parts); Devices' PDF links (0251: a tablet's marks written to Zotero) |
+| devices | `devices.ts` (467) | device-remarkable | `devices.ts`, `devices-service.ts` (323): pairings, connections opened once per computer, the pages' write switch, changes told, the PDF a document is sent as | `kuraa.devices` 1.0 | Devices (both parts) |
+| voices | `voices.ts` (129) | voice-kokoro, voice-cloud | `voices-service.ts` (156): keys, consent per workspace, downloads, `letGo` on memory short | `kuraa.voices` 1.0 | read aloud |
+| syncs | gone (0422) | sync-git | `backups.ts`: the copying | `kuraa.backups` 1.0 | the core |
+| code: engines, environments, tools, renderers | `code.ts` (877) | engine-r, env-podman, tool-tinytex, render-pandoc | the runner, environments, tools, renders, runs | `kuraa.runs`, `kuraa.renders`, `kuraa.tools`, `kuraa.code` | the core; code (runs shared, 0319) |
+| format services | `formats.ts` (78) | office | `format-services.ts`: `/api/formats/<type>/…` | none | the core, for a shown type's view |
+
+What the core holds for these three is not a fundamental by 0418 §1's test. Two devices need not agree on which
+reference library someone cites from, which tablet they pair, or which voice reads to them, and a workspace works
+without any of them. The core holds them because the run components came before features could. Beside the 837 lines in
+the host, the core also knows these kinds by name:
+
+- three of `credentialed.ts`'s askers, each with its own keeper;
+- three of Settings › Components' tabs, with their `beside` panels;
+- the person parts' `SERVICES`;
+- `memoryShort` calling `letGo` on every voice;
+- the runner listing the voices' downloads;
+- `components.ts` and the manifest's `brings`, which list each kind.
+
+There are two more reasons:
+
+- **"Run component" is a sort of component.** 0418 §9 makes roles relations, not sorts. Yet a component's `brings` still
+  names its sort (`engines`, `references`, `voices`), Settings groups by it, and run-kit's `RunComponent` is a
+  shape apart from a feature's.
+- **The run components' network is unchecked.** 0417 left it said but not enforced "until their own record". A feature's
+  `ctx.fetch` is checked against its `hosts`.
+
+## 1. Who brokers each kind
+
+0418 §9 sets the test: a broker where several components could do a job interchangeably and those who use it should
+not care which is on; the core where the job is a fundamental, or where there is one way of doing it.
+
+| Kind | A fundamental? | Interchangeable providers? | Broker |
+|---|---|---|---|
+| syncs | yes: a destination for the workspace's history, judged by the trust rule (0422) | yes (any git address) | **the core** (`kuraa.backups`, done) |
+| engines, environments, tools, renderers | yes: a run's record is shared between devices (0319) and routed to capable ones (0368); a render request is one shape everywhere; the policy an environment enforces is the operator's trust rule (0047) | yes | **the core**, in run-kit |
+| format services | yes: what a file is, and what the host does for it, is a format's (0418 §1, §7) | one per shown type | **the core**, in run-kit, until Format 4.0 (§6, Q9) |
+| reference sources | no: a library is a convenience for whoever types @ (0177); what two devices agree on is the workspace's own bibliography, which the Library writes | yes (Zotero, a CSL file, Mendeley) | **References**, a feature of its own, the person's (Q2) |
+| devices | no: a person's tablet, paired by them | yes (a reMarkable, a Kindle, a Boox) | **Devices** |
+| voices | no: what reads aloud to one person | yes (Kokoro, ElevenLabs, Speechify, and the system's voices in the page) | **read aloud** |
+
+**Why References is its own feature, not the Library.** 0418 §9 names it so: "References is a broker … offers its
+service to the Library view". The person's libraries are theirs in every workspace, and their keys are a person's
+(0418 §8). The Library is a workspace's feature, with a view, citing, notes, links and the bibliography. Devices
+consumes the libraries too (0251), and should not need the Library's view switched on in a workspace to write a
+tablet's marks to Zotero. A second view of the person's libraries (a citation graph, say) would consume them without
+the Library. So References is a person feature with no view. It owns the provider contract and the service, and its
+settings panel says which libraries are on. The Library and Devices are its consumers. The Library keeps everything
+it does with the libraries: citing, browsing, notes, links and the bibliography.
+
+**Why Devices and read aloud broker for themselves.** Nothing outside them consumes their kinds today. The Library
+uses Devices' own page services (`devices.devices`, `devices.pdf-links`), which are a consumer's, not the broker's.
+0418 §3 says to build in until a second is wanted: a second consumer of voices or devices would split the broker out,
+as References is split here, and the point's name would move with it (Q2).
+
+## 2. What changes for every broker's point
+
+The pattern is 0422's, with the core's place taken by a feature:
+
+- **A provider is a feature**, `scope: "person"`, on by default, with a host part alone. Its person part contributes
+  to the broker's point (`PersonPart.contributes`, §5). Its manifest **requires** that point, so it is off while its
+  broker is off (0403 step 3b), and Settings says why.
+- **The broker is a feature.** Its person part holds what the providers share. It reads the providers' contributions
+  (`ctx.contributions`, `onContributions`) and offers one service from its person part (`PersonPart.services`, §5),
+  which any part of a feature naming it may ask for, its own workspace part included.
+- **The provider contract is declared in the broker's contract module** (`@kuraa-writer/<broker>/contract`). It is
+  published and shared as 0426's H3 publishes contracts, in the host's half of the table.
+- **A provider's credential is its own** (Q3). It is declared on its `defineHost` as Header art's is (0417's
+  credentials step), kept by the core, and read by the provider's own part (`ctx.credential(name)`). The broker never
+  holds the secret. Its settings panel draws the core's row for each provider's credential
+  (`mountCredential(element, name)`, 0422), so every credential is still typed into the one row Kuraa has.
+- **What the person chose beside a credential is the broker's settings for the person** (Q4): libraries switched on,
+  notes edited from Kuraa, marks written, a tablet's pages written. They are kept in your settings (0205,
+  `features[<broker>]`), so they follow the person to every computer of theirs. Today each computer keeps its own.
+- **A provider's network is checked.** Its `fetch` is `ctx.fetch`, against the hosts its manifest and credential
+  name. Zotero's client and rmapi-js already take a `fetch` of their own, and so does voice-cloud's `http`.
+- **The core keeps what is the core's**: credentials, PDF layout (`ctx.shownType`), downloads (§5), renders and the
+  workspace's origin (`kuraa.rendered`, §5).
+
+## 3. References: `references.sources`
+
+**The broker: `@kuraa-writer/references`**, a new package. It is a feature (`references`, *Reference libraries*),
+`scope: "person"`, on by default, `runtimes` node and bare. It has a person part and a page part for its settings
+panel (`shell.settings`, place `you`). It is sealed from its first commit (0426 §3).
+
+**The provider contract: `references.sources` 1.0**, in `@kuraa-writer/references/contract`. The contribution
+comes from the provider's person part:
+
+```ts
+contribute(REFERENCE_SOURCES, {
+  id: 'zotero', label: 'Zotero', description: '…',
+  credential: 'key',                          // its own credential's name, for the broker's panel to draw its row
+  account(): Promise<ReferenceAccount | null>,  // whose key it is, and the libraries it reaches; null without one
+  open(library: string): ReferenceLibrary,     // a copy kept in its own cacheDir, reached with its own key
+  watch?(onChange: (library: string) => void): () => void,
+  onAccount(fn: () => void): () => void,       // told as its key is entered, changed or removed
+});
+```
+
+- **`ReferenceLibrary` and its types move whole**: `ReferenceItem`, `ReferenceFile`, notes, collections, PDF
+  annotations and `PdfMarkWrite`, with their members unchanged and their `@since` tags reset.
+- **What leaves the shape**: `ReferenceContext` (`cacheDir` and `log` are the provider's own), the `credential`
+  argument of `open` and `watch`, and `credential: CredentialDeclaration` in the contribution, which becomes the name
+  of one declared on the provider's `defineHost`.
+
+**The service: `references.libraries` 1.0**, offered by References' person part. It is today's `ReferencesService`
+less `kept`: `sources`, `opened`, `refresh`, `problem`, `whyNone`, `editsOn`, `library`, `marksOn`, `account`,
+`setLibrary`, `watch`. Its consumers:
+
+- the Library's workspace part (searching, citing, browsing, notes, links) and its person part;
+- Devices' PDF links (0251).
+
+Both name it in `uses`, not `requires`: without it, the Library says why nothing can be searched, as it does today
+without a key. The Library's page service `library.references` stays its own, as a consumer's.
+
+**What References holds**:
+
+- the libraries opened, one set per person, for every workspace;
+- each copy's freshness, brought up to date in the background on its `every` and on a watch;
+- the problems last met;
+- `whyNone`;
+- the person's choices per library (`on`, `edits`, `marks`), in its settings;
+- searching across every source, in the order they are listed.
+
+**Its provider: references-zotero** becomes a feature (`references-zotero`), `scope: "person"`, `runtimes` node.
+
+- **Manifest**: `requires` `kuraa.host` and `references.sources`; `may` `network`; `hosts` `api.zotero.org` and the
+  hosts its files are fetched from.
+- **Code**: `defineHost({ credentials: [key], person(ctx) { return { contributes: [contribute(REFERENCE_SOURCES, …)] } } })`.
+  Its key comes from `ctx.credential('key')`, and its copies go in `ctx.cacheDir()`.
+- **Notes**: it reads and writes them as Pandoc Markdown through the core's `kuraa.formats` (0426 H6), as decided there.
+- **references-file** stays a test's fixture (0426 Q11), now References' and in a provider's shape.
+
+**Credentials and settings.**
+
+- **The key** is the person's. It is kept beside their key, never in a seat (0385: no reference library's key there),
+  and moved once from `references/zotero` to `features.references-zotero/key` (Q5).
+- **The copies of libraries** are caches, fetched again into the provider's cache folder.
+- **Libraries switched off, notes' edits and marks allowed** leave the key's file for References' settings.
+- **The person's files beside their keys** (`kept`, 0191: a note's text not yet sent, links kept in step) are the
+  Library's and Devices' own, through `kept(name, { yours: true })` (§5), moved once.
+
+**The host and the page.** References' person part runs where the host manages its person, and in a seat, where it
+finds no sources. On a phone (Bare) it runs too, and finds no sources: Zotero says `node` alone, as today. Its settings
+panel replaces the *Reference libraries* tab of Settings › Components and the Library's `beside` panel.
+
+## 4. Devices: `devices.kinds`; read aloud: `read-aloud.voices`
+
+### Devices
+
+**The broker: the Devices feature.** Its person part already runs for the person, in seats too (0385).
+
+**The provider contract: `devices.kinds` 1.0**, in `@kuraa-writer/devices/contract`. It takes the name 0403
+foresaw. The contribution comes from the provider's person part:
+
+```ts
+contribute(DEVICE_KINDS, {
+  id: 'remarkable', label: 'reMarkable', description: '…',
+  credential: 'pairing',
+  account(): Promise<DeviceAccount | null>,
+  open(): DeviceConnection | null,              // with its own pairing; null where it is not paired
+  onAccount(fn: () => void): () => void,
+});
+```
+
+- **`DeviceConnection` and its abilities move whole**: send, marks, captures, library, pages, `changes`.
+- **`DeviceContext` goes.** `cacheDir` and `log` are the provider's own, and `pdfText` is the core's
+  `ctx.shownType(name).layout`, which a person part already has.
+- **`run.devices` 1.1's `makeFolder`** is in 1.0 of the new point.
+
+**The service: `devices.connections` 1.0**, from Devices' person part: `devices`, `paired`, `writes`, `setWrites`,
+`connection`, `onChange`. Its consumer today is Devices' own workspace part. Two members are the core's and leave:
+
+- `rendered(path)`, the PDF a document is sent as, and `workspace()`, a PDF's origin, become the core's
+  `kuraa.rendered` (§5), as rendering is the core's;
+- `kept` becomes Devices' own (§5).
+
+**What Devices holds**: connections opened once per person, a device's changes fanned out to every workspace, and the
+write switch (its settings).
+
+**Its provider: device-remarkable** becomes a feature, `scope: "person"`, `runtimes` node.
+
+- **Manifest**: `requires` `devices.kinds`; `hosts` the cloud's.
+- **Code**: its pause shared across hosts (0287, `pace.json`) stays in its cache folder, now its own
+  (`ctx.cacheDir()`), and rmapi-js is given `ctx.fetch`.
+- **The pairing** declares `seat: true` (§5), so a seat keeps it as 0385 does. It is moved once from
+  `devices/remarkable` to `features.device-remarkable/pairing`, in a seat's folder too. Without that move, the person
+  pairs again with a new one-time code.
+
+### Read aloud
+
+**The broker: read aloud.** It already holds what was said (`kept-passages.ts`, 0298) and merges the system's voices,
+which are the page's (`platform.speech`).
+
+**The provider contract: `read-aloud.voices` 1.0**, in `@kuraa-writer/read-aloud/contract`:
+
+```ts
+contribute(VOICES, {
+  id: 'kokoro', label: 'Kokoro', description: '…', version: 'kokoro-82m-v1.0',
+  sendsTo?: 'ElevenLabs', privacy?: '…',
+  credential?: 'key', account?(): Promise<{ name: string } | null>,
+  downloads?: ['kokoro-model', …],              // the ids of what it declared it fetches (§5)
+  unusable?(): Promise<string | null>,
+  voices(): VoiceInfo[] | Promise<VoiceInfo[]>,
+  say(voice: string, text: string, o?: { signal?: AbortSignal; around?: { before: string; after: string } }): Promise<SaidPassage>,
+});
+```
+
+What leaves the shape:
+
+- the `credential` argument of `voices` and `say`;
+- `downloads` as objects: a provider declares them on its `defineHost`, and the core lists and fetches them;
+- `letGo`, as each provider's part hears memory short on its own (`onMemoryLow`), and the core's `memoryShort` names
+  no voice.
+
+**The service: `read-aloud.speech` 1.0**, from read aloud's person part: `sources`, `voices`, `say`, `version`,
+`fetch`, `consent`. These are today's `VoicesService`, with `consent` given the workspace it is for. Its consumer is
+read aloud's own workspace part, whose routes the player asks, as today.
+
+**What read aloud holds**:
+
+- consent per workspace, per source that sends text away (`kept`, by the workspace's id);
+- the sources' states, with their downloads read from the core;
+- refusing to `say` before consent;
+- the passages kept.
+
+**Its providers**:
+
+- **voice-kokoro**: a feature, `runtimes` node. Its model and runtime are declared downloads, fetched by the core, so
+  its own `fetch` of the model goes.
+- **voice-cloud**: a feature with two contributions (ElevenLabs, Speechify), each credential its own
+  (`features.voice-cloud/elevenlabs`, `/speechify`), moved once from `voices/<id>`.
+
+**The host and the page.** On a server, read aloud's person part has no person, so there are no host voices, as today.
+On a phone, Kokoro and the cloud say `node`, so the player reads with the system's voices, as today.
+
+## 5. What the core adds first (H8a)
+
+These are the hooks the brokers stand on. They make one merge, in step 1 beside H1–H4, and nothing moves in it.
+
+| Hook | Where | For |
+|---|---|---|
+| **`PersonPart.contributes` and `PersonPart.services`**: a person part contributes to points and offers services, as a workspace part does; any part of a feature naming the service may ask for it, its own included | `kuraa.host` 5.1 | every broker and provider |
+| **A credential kept in a seat**: `seat: true` on a feature's credential, kept in the seat's own folder where the server lets seats keep credentials (today's `--no-seat-devices`, renamed `--no-seat-credentials`), the subpanel saying that the server can read it (0181) | `kuraa.host` 5.1 | device-remarkable |
+| **Downloads declared**: `downloads` on `defineHost` (run-kit's `RendererDownload`, moved to feature-kit), listed with the tools and fetched once per computer as renderers' are; a part reads one's state and starts it (`ctx.download(id)`) | `kuraa.host` 5.1 | voice-kokoro |
+| **Kept beside the person's keys for one workspace**: `kept(name, { yours: true })` in a workspace part, as the core's services' `kept(name, { workspace: true })` was (the seat's folder in a seat; null where the host keeps nobody's) | `kuraa.host` 5.1 | the Library's and Devices' links, read aloud's consent |
+| **`kuraa.rendered` 1.0**: `pdf(path)` (the latest render as a PDF, its title, the workspace's name and its origin) and `workspace()` (the workspace's first commit) | a host service of the core's | Devices |
+
+## 6. What becomes of run-kit, and of "run component"
+
+**Leaving run-kit**:
+
+- `references.ts`, `devices.ts` and `voices.ts`, to their brokers' contracts;
+- `REFERENCES_SERVICE`, `DEVICES_SERVICE`, `VOICES_SERVICE`, and the core's `kuraa.references`, `kuraa.devices` and
+  `kuraa.voices` from feature-kit's table;
+- `RunComponent`, `defineRunComponent`, `RUN_KINDS`, `RUN_KIND_OF`, `RunKind`, `RUN_API_VERSION` and
+  `RUN_API_MINOR` (Q7);
+- the credentials' re-export, which is feature-kit's;
+- `RendererDownload`, to feature-kit (§5).
+
+**What it is afterwards: `@kuraa-writer/run-kit` 5.0.0**, the kit for **running programs** (Q8). Everything left in it
+runs one: engines, environments, tools, renderers, runs, a format service's LibreOffice, and the Node helpers
+(`/node`). The name fits it better than before. Its `POINTS`:
+
+| Point | Contributed by | Was |
+|---|---|---|
+| `kuraa.run.engines` 1.0 | engine-r | `kuraa.run.code` 1.0, with `RunComponent.engines` |
+| `kuraa.run.environments` 1.0 | env-podman | the same, `.environments` |
+| `kuraa.run.tools` 1.0 | tool-tinytex | the same, `.tools` |
+| `kuraa.run.renderers` 1.0 | render-pandoc (with its page programs, 0426 H7) | the same, `.renderers` |
+| `kuraa.run.formats` 1.0 | office | unchanged, `.formats` |
+
+The four code points share their processes, policies and packages, so a change to what they share raises all four,
+and a change to one alone raises only it. This is finer than 0326's one version and no looser. 5.0.0 is set by
+`pnpm release` from the table (0403 step 7), as points went. It replaces both majors 0403 and 0418 foresaw: **the
+separate run 5.0, and the services' kit**, which is not made, because each service went to its broker.
+
+**The code providers become features too** (Q7). engine-r, env-podman, tool-tinytex, render-pandoc and office's host
+half each become `defineHost({ contributes: [contribute(ENGINES, r)] })`, `scope: "device"`, as sync-git became one
+with data alone. The core is their broker and calls them with the contexts it makes, as now.
+
+- **What may run code is still the operator's**: the programs that start a host still pass which of them it has
+  (`standardRunComponents` joins `standardFeatures`), and a server's flags leave some out.
+- **`brings`** lists `features` alone, beside data (formats, blocks, themes and languages, by their own fields).
+- **What goes from the loader and from Settings**: `loadRunComponents`, `components.ts`'s kinds, the manifest's
+  `engines` … `voices` and `formatServices`, and the kinds' tabs. Settings › Components lists every component by its
+  scope, and each says what it contributes to.
+
+**"Run component" goes as a word.**
+
+- **The code** says *feature* for every component with a host or page part (`brings.features`), as the manifest
+  does. It says *provider* only for the relation (contributing to a provider contract), and *kind* not at all
+  (`RunKind`, the askers' `kind`).
+- **The wiki** says *component*, named by what it does for whom: "a reference library for References", "a device for
+  Devices", "a voice for Read aloud", "an engine for running code". Four pages change: *Making components*,
+  *Running a host* (`--component`), *Running R code* and *Development*'s table, along with the pages on reference
+  libraries, devices and read aloud where they say *Settings › Components › Reference libraries*.
+
+**Format services** stay `kuraa.run.formats`, the core's, until Format 4.0 says whether a format's host half joins
+`kuraa.format` in editor-kit (Q9). Office already brings both a format and a format service.
+
+## 7. The order
+
+0426 §4 puts each broker's point in the merge that seals its broker. Kuraa's own providers move **in their broker's
+merge** (Q10), so no adapter is needed. A provider sealed earlier (voice-cloud and voice-kokoro in step 2,
+device-remarkable and references-zotero in step 3) stays a sealed run component until then, contributing to
+`kuraa.run.*`. Its seal holds across the move, as the seal test runs on a feature as on anything.
+
+1. **H8a** (§5), in step 1, beside H1–H4.
+2. **References, first**, as its own merge, after references-zotero is sealed with H6 in step 3. Its broker is new,
+   so it is sealed from birth, and it reads nothing of the editor, so it need not wait for 0423. The merge holds:
+   - the package;
+   - Zotero moved;
+   - the core's `references` code gone;
+   - the Library's and Devices' calls changed to `references.libraries` (both still unsealed, a few lines each);
+   - the key and the kept files moved.
+3. **Read aloud**, in step 5's read-aloud merge, with voice-kokoro and voice-cloud: `read-aloud.voices`. It is the
+   smallest of the three in the host (156 lines), with one consumer and no seat.
+4. **Devices, last**, in step 5's devices merge after H9, with device-remarkable: `devices.kinds`, `kuraa.rendered`
+   used, and the pairing moved in seats too.
+5. **The end of run components**, a merge after step 3, once render-pandoc has H7. It holds:
+   - the code providers and office's format service as features;
+   - run-kit's points as in §6;
+   - `defineRunComponent`, `standardRunComponents` and the loader gone;
+   - the wiki.
+
+   It may go before or after 4: it touches no broker's point.
+
+## What it costs
+
+- **Merges.** Three are added to 0426's sixty: H8a, References and the end of run components. Read aloud's and
+  Devices' merges in step 5 grow, each by a provider or two.
+- **Code that moves.**
+  - Out of the host: 837 lines, three askers, two `SERVICES`, a branch of `memoryShort` and the runner's voices.
+  - From run-kit to three contracts: 964 lines.
+  - In Settings: three tabs and the `beside` panels, replaced by three brokers' panels.
+- **Tests move with the code.** `references.test`, `devices.test`, `voices-service.test` and `voices-routes.test`
+  move from the host to their brokers' packages, on the fakes (`fakePersonContext` gains `contributes`, `services`
+  and a download). The settings specs that open the kinds' tabs open the brokers' panels.
+- **Person's data moved once**:
+  - four credential names (on the computer, in the system's key store, 0391, and in a seat's folder);
+  - the choices kept beside the keys, into your settings;
+  - the files kept beside the keys, into the Library's and Devices' own.
+
+  Zotero's copies are fetched again, which is slow once for a large library.
+- **`PROTOCOL` is unchanged.** Your settings gain three features' entries.
+
+## Risks
+
+- **The phone.** The brokers run on Bare and the providers say `node`, as today. So a phone has no Zotero, tablet or
+  Kokoro, and has the system's voices. As features with `ctx.fetch`, Zotero's and the cloud voices' providers could
+  later say `bare` without asking anything more of the core. References must say `bare` from its first commit.
+- **Credentials.**
+  - **The sealed copies on the person's other computers (0206) are kept by name.** A computer on an older Kuraa does
+    not know the new names, and keeps using its own copy until it updates and moves its own.
+  - **A key typed on an older computer** after another computer moved goes under the old name, and is moved when that
+    computer updates.
+  - **A provider's credential in a seat is new for features** (`seat: true`), and 0385's warning that the server can
+    read it must reach the subpanel as before.
+- **The Library's reach.** The Library no longer opens libraries itself. It asks References, which runs only where the
+  host manages its person, as `kuraa.references` was given today. Switching References off stops citing from libraries
+  everywhere for that person, and the Library says so (`whyNone`). Switching the Library off in a workspace no longer
+  stops Devices from writing a tablet's marks to Zotero.
+- **A provider used by two brokers.** Kokoro is already a provider twice: to read aloud's voices, and of downloads to
+  the core. Later, Zotero could be a source of results for the workspace's search (0418 §9). The credential is the
+  provider's, so both relations share it without either broker seeing the secret, and its person part runs once.
+- **Person parts asking each other.** Devices' PDF links ask References' service from a person part. The host makes a
+  person part's services when asked, as it makes the core's, after every person part has started. A service asked of a
+  feature that is off is null, and `onContributions` tells as it comes.
+- **A library's own `fetch`.** A provider whose library calls the global `fetch` escapes the check. `check` says so
+  (0417), and Kokoro's model fetch, the one known case, goes to the core's downloads.
+
+## Questions for the owner
+
+1. **The brokers**: voices read aloud's, devices Devices', reference libraries a References feature's; code and format
+   services the core's, in run-kit; syncs the core's (0422). *Recommended: it is 0418 §9's list, with each reason in
+   §1.*
+2. **References apart from the Library**: a person's feature with no view, owning `references.sources` and offering
+   `references.libraries`, with the Library and Devices its consumers. The other way: the Library itself the broker
+   (`library.sources`), one package fewer, but a workspace's feature holding the person's libraries, with Devices
+   needing the Library on. *Recommended: apart. It is 0418's own example, and a second view could then use the
+   libraries without Kuraa's.*
+3. **Whose credential**: the provider's own, declared on its `defineHost`, read by its part, never seen by the broker.
+   The other way: declared in the contribution and kept by the core under the broker's point (as 0422's backup kinds
+   are), handed to the broker to pass on. *Recommended: the provider's. A third party's provider then trusts no broker
+   with its key, and one provider serves two brokers with one key.*
+4. **The choices beside a key** (libraries on, notes edited, marks written, a tablet's pages written) moved into the
+   broker's settings for the person, following them to every computer. Or kept on each computer, as now.
+   *Recommended: your settings. They are choices, not secrets, and 0422 moved backups' the same way.*
+5. **Moved once, or entered again**: the four credentials and the kept files moved as each computer updates, or
+   entered again (merit over compatibility). *Recommended: moved. A reMarkable otherwise needs a new one-time code, and
+   a note not yet sent would be lost. Library copies are caches and are fetched again.*
+6. **Providers as person features** that require their broker's point, so they are off with it. *Recommended: yes. It
+   is what sync-git is.*
+7. **The code providers as features too**, contributing to run-kit's points, with `defineRunComponent`, `RunComponent`
+   and the manifest's kinds gone, in one merge after step 3. Or kept in their shape, with only the word changed.
+   *Recommended: features. Then one shape for every component with a host half, `brings` lists no sorts, and their
+   network is checked.*
+8. **run-kit afterwards**: named `run-kit`, at 5.0.0, the kit for running programs, its points split into the four code
+   points and `kuraa.run.formats`. No services' kit. Or renamed `code-kit`. *Recommended: keep the name. All that is
+   left runs a program.*
+9. **Format services** left as `kuraa.run.formats` until Format 4.0 decides whether they join `kuraa.format`.
+   *Recommended: yes. Moving them twice costs more than waiting.*
+10. **The order**: H8a in step 1; References first, as its own merge after references-zotero's seal; read aloud and
+    Devices in their step 5 merges; the end of run components after step 3. Each provider moves in its broker's merge,
+    with no adapter. *Recommended: no outside component brings a kind, so an adapter would serve nobody.*
+11. **Downloads declared on `defineHost`** (the core's, listed with the tools), or a point of the core's that providers
+    contribute their downloads to. *Recommended: on `defineHost`, as credentials are. A download is a component's need
+    of the core, not a job with interchangeable doers.*

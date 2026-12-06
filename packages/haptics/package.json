@@ -4,7 +4,6 @@
   "description": "Moments felt as the device's taps, where it has them (0369, step 4).",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "haptics",
     "label": "Haptics",

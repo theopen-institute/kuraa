@@ -25,6 +25,7 @@
     "uses": {
       "kuraa.outside-links": "1.0",
       "kuraa.devices": "1.0",
+      "shown.view": "1.1",
       "kuraa.run.devices": "1.1",
       "references.libraries": "1.0",
       "kuraa.linked-documents": "1.0",
@@ -58,6 +59,7 @@
     "build": "tsup && node ../../scripts/contract-types.mjs devices"
   },
   "dependencies": {
+    "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",

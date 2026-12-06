@@ -171,12 +171,6 @@
       "page": true
     },
     {
-      "name": "@kuraa-writer/format-pdf/PdfView.vue",
-      "page": true,
-      "published": false,
-      "why": "The PDF viewer, shared so that the Library and Devices show PDFs with format-pdf's (0334); a component's, not published: a contract member is to show one (`mountShown`)"
-    },
-    {
       "name": "vue",
       "page": true,
       "range": "^3.5.45"

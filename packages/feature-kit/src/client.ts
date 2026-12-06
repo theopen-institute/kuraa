@@ -17,7 +17,7 @@ export type Moment = 'menu' | 'dropped' | 'done' | 'refused';
 
 export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticsService, HapticWeight, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PopupMenu, PopupMenuItem, PopupMenuService, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for a `shown.places` contribution. */
-export type { FilePlaces, FileSelection, ImageToAdd, PassageMark } from '@kuraa-writer/format-kit';
+export type { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '@kuraa-writer/format-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
 export { definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';

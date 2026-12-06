@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A PDF shown, by pdf.js, Mozilla's renderer, and its own viewer (0357: pdfjs-dist's PDFViewer, as Firefox's): the
-// same in every engine and in the desktop app, nothing of the browser's own viewer. The PDF format's (0334), and
-// shared with components (@kuraa-writer/format-pdf/PdfView.vue, a module the page shares): a PDF of the workspace (0198: this
-// format's view module), a reference library item's file (0178, 0185), a document of a device's library (0181).
+// same in every engine and in the desktop app, nothing of the browser's own viewer. The PDF format's (0334): a PDF of
+// the workspace (0198: this format's view module), and one from elsewhere that a component shows through the core's
+// `shown.view` (a reference library item's file, 0178, 0185; a document of a device's library, 0181).
 // Read in pdf.js's worker (which evaluates nothing; its forms and scripts off). The viewer lays its pages out, draws
 // those in view and near it, lets the others' pictures and text go (a long PDF's canvases would grow without bound:
 // 0330), puts its text over each page to select and copy, its links to follow (within it, or out, as every outside
@@ -14,10 +14,11 @@
 // (`selection`), passages are marked over its pages (`marks`: highlights, comments' passages), a mark clicked is said
 // (`mark`), and a place is brought into view (`reveal`).
 //
-// With `overlay` (0252), something of the caller's is put over each page as it is drawn (a device's ink and
-// highlights): given an element over the page, and the page's size in points; what it returns is called when the
-// page is drawn again, let go, or the PDF closed. With `overlayActive`, that layer is above the page's text and takes
-// the pointer (drawing on it), else under the text, clear of the pointer.
+// With `layer` (0252; `shown.view` 1.1, 0426 H9), a layer of whoever showed it is put over each page as it is drawn
+// (a device's ink and highlights): given an element over the page, above its text and its links but taking no pointer
+// itself (what is drawn in it takes the pointer where it says so: drawing on it), the page's size in points, its scale
+// now, and its share of the selection; what it returns is called when the page is drawn again, let go, or the PDF
+// closed.
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
 import { pdfjsLib } from './pdfjs.js';
@@ -26,6 +27,7 @@ import { pdfjsLib } from './pdfjs.js';
 import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import type { PageLayer } from '@kuraa-writer/format-kit';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
 import { pdfSpeechOf, type PdfSpeech, type SpeechPage } from './pdfSpeech.js';
 
@@ -58,10 +60,8 @@ const props = defineProps<{
   places?: boolean;
   marks?: PdfMark[];
   place?: unknown;
-  /** Put over each page as it is drawn: its number (from 1), an element over it, its size in points; returns how to take it away. */
-  overlay?: (page: number, el: HTMLElement, size: { width: number; height: number }) => (() => void) | void;
-  /** The layer put over each page above its text, taking the pointer (something is drawn on it). */
-  overlayActive?: boolean;
+  /** Put over each page as it is drawn (FormatViewContext.layer): the page, an element over it, its size in points, its scale and its share of the selection; returns how to take it away. */
+  layer?: (page: PageLayer) => (() => void) | void;
 }>();
 const emit = defineEmits<{
   /** Its text, read (with `places`): what places in it are counted in. */
@@ -162,7 +162,7 @@ const scaleValue = (z: number | null) => (z ? String(z) : 'page-width');
 
 // ── What is ours on each page, put back each time the viewer draws its text (it takes away what it did not make). ──
 
-/** A page's layers of ours, under its text: its marks, and the caller's overlay. */
+/** A page's layers of ours: its marks, under its text; the caller's layer, over it. */
 function layersOf(n: number): { marks: HTMLElement; over: HTMLElement } | null {
   const slot = slotOf(n);
   const text = slot?.querySelector<HTMLElement>(':scope > .textLayer');
@@ -182,7 +182,7 @@ function layersOf(n: number): { marks: HTMLElement; over: HTMLElement } | null {
   return { marks, over };
 }
 
-/** What was put over each page drawn (`overlay`), by number: its element, and how to take it away. */
+/** What was put over each page drawn (`layer`), by number: its element, and how to take it away. */
 const overlaid = new Map<number, { el: HTMLElement; undo: () => void }>();
 function unlay(n: number) {
   overlaid.get(n)?.undo();
@@ -192,15 +192,46 @@ function unlay(n: number) {
 function unlayGone() {
   for (const [n, o] of [...overlaid]) if (!o.el.isConnected) unlay(n);
 }
+/**
+ * Page `n`'s share of what is selected now (PageLayer.selection): the words of its text selected, and a rectangle for
+ * each piece of them, in points from the page's top left; null where nothing on it is.
+ */
+function selectionOn(n: number, size: { width: number; height: number }): ReturnType<PageLayer['selection']> {
+  const slot = slotOf(n);
+  const text = slot?.querySelector<HTMLElement>(':scope > .textLayer');
+  const sel = slot?.ownerDocument.defaultView?.getSelection();
+  if (!slot || !text || !sel || !sel.rangeCount || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0);
+  if (!range.intersectsNode(text)) return null;
+  const mine = range.cloneRange();
+  if (!text.contains(mine.startContainer)) mine.setStart(text, 0);
+  if (!text.contains(mine.endContainer)) mine.setEnd(text, text.childNodes.length);
+  const words = mine.toString().replace(/\s+/g, ' ').trim();
+  if (!words) return null;
+  const box = slot.getBoundingClientRect();
+  if (!box.width || !box.height) return null;
+  const kx = size.width / box.width, ky = size.height / box.height;
+  const rects = [...mine.getClientRects()].filter((c) => c.width > 0.5 && c.height > 0.5)
+    .map((c) => ({ x: (c.left - box.left) * kx, y: (c.top - box.top) * ky, w: c.width * kx, h: c.height * ky }));
+  return rects.length ? { text: words, rects } : null;
+}
+
 /** The caller's layer put over a page drawn. */
 async function overlayOn(n: number) {
   unlay(n);
   const el = layersOf(n)?.over;
-  if (!el || !props.overlay || !pdf) return;
+  if (!el || !props.layer || !pdf) return;
   el.replaceChildren();
   const vp = (await pdf.getPage(n)).getViewport({ scale: 1 });
   if (gone || !el.isConnected) return;
-  const undo = props.overlay(n, el, { width: vp.width, height: vp.height });
+  const size = { width: vp.width, height: vp.height };
+  const undo = props.layer({
+    page: n,
+    element: el,
+    size,
+    scale: () => (slotOf(n)?.getBoundingClientRect().width ?? size.width) / size.width,
+    selection: () => selectionOn(n, size),
+  });
   if (undo) overlaid.set(n, { el, undo });
 }
 
@@ -353,7 +384,7 @@ const shownPages = () => [...(box.value?.querySelectorAll<HTMLElement>('.pdf-pag
 watch(() => props.marks, () => {
   for (const n of shownPages()) drawMarks(n);
 });
-watch(() => props.overlay, () => {
+watch(() => props.layer, () => {
   for (const n of shownPages()) void overlayOn(n);
 });
 
@@ -699,7 +730,6 @@ const step = (by: number) => {
       <div
         ref="box"
         class="pdf-pages"
-        :class="{ 'pdf-overlay-active': overlayActive }"
         tabindex="0"
         @pointerup="selected"
         @keyup="selected"
@@ -735,10 +765,10 @@ const step = (by: number) => {
 .pdf-page .pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .pdf-page .pdf-mark { position: absolute; border-radius: var(--r-2); background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
 .pdf-page .pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
-/* The caller's layer over each page (0252: a device's ink): over its marks, under its text, so the text is still selected. */
-.pdf-page .pdf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-/* Drawn on: over the text, and over the links, which do not take the pointer meanwhile. */
-.pdf-overlay-active .pdf-page .pdf-overlay { z-index: 2; }
-.pdf-overlay-active .pdf-page .annotationLayer { pointer-events: none; }
-.pdf-overlay-active .pdf-page .annotationLayer * { pointer-events: none; }
+/*
+ * The caller's layer over each page (0252: a device's ink; 0426 H9): over its text and its links, taking no pointer
+ * itself, so the text is still selected and the links followed through it; what is drawn in it takes the pointer where
+ * it says so (drawing on it).
+ */
+.pdf-page .pdf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 </style>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A document of a device's library, in a tab of its own (0181, the Devices
 // view): read from the device as it is shown, never before and never into the
-// workspace. A PDF drawn by pdf.js (as a library item's is, 0185); a notebook's
+// workspace. A PDF drawn by the page's view of PDFs (the core's `shown.view`, as a
+// library item's is, 0185); a notebook's
 // pages, its typed text in its styles and its handwriting drawn, with Copy
 // (a copy) and Link (kept in step, 0191) above them: the device is the source,
 // the workspace gets a copy or a link from here (0233); an EPUB, which Kuraa
@@ -12,8 +13,8 @@
 // Since 0252 (step 2), where the device can say how its pages are drawn: a
 // notebook's pages drawn as the device draws them (PageInk.vue: its template, its
 // typed text, every stroke where it is), and a PDF's pages with what is written and
-// highlighted on them drawn over each. Else as before: a notebook as blocks, a PDF
-// without its marks.
+// highlighted on them drawn over each, in the layer `shown.view` 1.1 puts over each
+// page (0426 H9). Else as before: a notebook as blocks, a PDF without its marks.
 //
 // Since step 3, where the person allows their pages to be written (Settings): a pen
 // and an eraser over them (InkBar.vue), each edit shown at once and written to the
@@ -23,8 +24,8 @@
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/feature-kit/client';
+import { SHOWN_VIEW, type ShownPageLayer, type ShownView } from '@kuraa-writer/editor/contract';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
-import PdfView from '@kuraa-writer/format-pdf/PdfView.vue';
 import InkBar from './InkBar.vue';
 import PageInk from './PageInk.vue';
 import PdfLinkMenu from './PdfLinkMenu.vue';
@@ -274,8 +275,8 @@ async function bringIn(link: boolean) {
   }
 }
 
-/** Each PDF page's size in points, from 1, as its layer was put over it. */
-const pdfSizes = new Map<number, { width: number; height: number }>();
+/** The layer over each PDF page drawn now (0426 H9), by its number from 1. */
+const layers = new Map<number, ShownPageLayer>();
 
 type Rect = { x: number; y: number; w: number; h: number };
 /** Rectangles on one line made one, as the tablet keeps a highlight: a rectangle a line. */
@@ -305,27 +306,15 @@ function highlightSelection() {
     if (ink.tool.mode !== 'highlighter' || !editable.value || d?.format !== 'pdf' || !root.value) return;
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) return;
-    const range = sel.getRangeAt(0);
     const k = d.dpi / 72;
-    for (const slot of root.value.querySelectorAll<HTMLElement>('.pdf-page')) {
-      const text = slot.querySelector<HTMLElement>('.textLayer');
-      const n = Number(slot.dataset.page);
-      const size = pdfSizes.get(n);
+    for (const [n, layer] of layers) {
       const page = d.pages.find((x) => x.pdfPage === n - 1);
-      if (!text || !size || !page || !range.intersectsNode(text)) continue;
-      // This page's part of the selection.
-      const mine = range.cloneRange();
-      if (!text.contains(mine.startContainer)) mine.setStart(text, 0);
-      if (!text.contains(mine.endContainer)) mine.setEnd(text, text.childNodes.length);
-      const words = mine.toString().replace(/\s+/g, ' ').trim();
-      if (!words) continue;
-      const box = slot.getBoundingClientRect();
-      const W = size.width * k, H = size.height * k;
-      const rects = byLine([...mine.getClientRects()].filter((c) => c.width > 0.5 && c.height > 0.5).map((c) => ({
-        x: ((c.left - box.left) / box.width - 0.5) * W, y: ((c.top - box.top) / box.height) * H,
-        w: (c.width / box.width) * W, h: (c.height / box.height) * H,
-      })));
-      if (rects.length) ink.highlight(page.id, words, rects, ink.tool.marker);
+      // This page's part of the selection, in points from its top left, as its view reads it.
+      const mine = page ? layer.selection() : null;
+      if (!page || !mine) continue;
+      // In the tablet's units: `x` from the page's middle.
+      const rects = byLine(mine.rects.map((r) => ({ x: (r.x - layer.size.width / 2) * k, y: r.y * k, w: r.w * k, h: r.h * k })));
+      if (rects.length) ink.highlight(page.id, mine.text, rects, ink.tool.marker);
     }
     sel.removeAllRanges();
   });
@@ -333,38 +322,49 @@ function highlightSelection() {
 
 const marked = (x: DevicePages['pages'][number]) => !!(x.strokes.length || x.groups.length || x.highlights.length || x.text);
 /**
- * What is put over a PDF's pages: made again only when what decides it changes (pages that may be drawn on: every
- * page; else those with marks); each page's layer follows its page as it changes (drawn, erased, read again).
+ * A PDF's page, from 1, in the layer the view puts over it (`shown.view` 1.1): what the device draws on it, its
+ * strokes, highlights and typed text, drawn on where it may be. Drawn as the pages read from the device change (drawn,
+ * erased, read again): only where it has marks, or may be drawn on.
  */
-const overlayKey = computed(() => {
-  const p = drawn.value;
-  if (!p || p.format !== 'pdf') return null;
-  return `${p.dpi}:${p.editable ? 'all' : p.pages.filter(marked).map((x) => x.id).join(',')}`;
-});
-/** A PDF's page, from 1, as the device draws what is on it: its strokes, highlights and typed text; drawn on, where it may be. */
-const overlay = computed(() => {
-  if (!overlayKey.value) return undefined;
-  return (n: number, el: HTMLElement, size: { width: number; height: number }) => {
-    const pageOf = () => drawn.value?.pages.find((x) => x.pdfPage === n - 1);
-    const first = pageOf();
-    if (!first || (!drawn.value!.editable && !marked(first))) return;
-    const k = drawn.value!.dpi / 72;
-    pdfSizes.set(n, size);
-    const app = createApp({
-      render: () => {
-        const page = pageOf();
-        return page ? h(PageInk, {
-          page, width: size.width * k, height: size.height * k, over: true,
-          tool: editable.value ? ink.tool : null,
-          onDraw: (pts: number[]) => ink.draw(page.id, pts),
-          onErase: (id: string, pts: number[]) => ink.erase(page.id, id, pts),
-        }) : null;
-      },
-    });
-    app.mount(el);
-    return () => app.unmount();
+function layerOf(layer: ShownPageLayer) {
+  layers.set(layer.page, layer);
+  const pageOf = () => drawn.value?.pages.find((x) => x.pdfPage === layer.page - 1);
+  const app = createApp({
+    render: () => {
+      const page = pageOf();
+      const p = drawn.value;
+      if (!page || !p || p.format !== 'pdf' || (!p.editable && !marked(page))) return null;
+      const k = p.dpi / 72;
+      return h(PageInk, {
+        page, width: layer.size.width * k, height: layer.size.height * k, over: true,
+        tool: editable.value ? ink.tool : null,
+        onDraw: (pts: number[]) => ink.draw(page.id, pts),
+        onErase: (id: string, pts: number[]) => ink.erase(page.id, id, pts),
+      });
+    },
+  });
+  app.mount(layer.element);
+  return () => {
+    if (layers.get(layer.page) === layer) layers.delete(layer.page);
+    app.unmount();
   };
-});
+}
+
+/** The page's view of PDFs (`shown.view`): the PDF drawn into its box, the layer over each page, as it comes. */
+const viewer = props.ctx.service<ShownView>(SHOWN_VIEW);
+const pdfBox = useTemplateRef<HTMLElement>('pdfBox');
+let unmountPdf: (() => void) | null = null;
+watch([pdf, pdfBox], ([blob, box]) => {
+  unmountPdf?.();
+  unmountPdf = null;
+  if (!blob || !box || !viewer) return;
+  try {
+    unmountPdf = viewer.mount(box, { bytes: blob, name: doc.value?.name ?? 'document.pdf', mediaType: 'application/pdf' }, { layer: layerOf });
+  } catch (e) {
+    failed.value = e instanceof Error ? e.message : String(e);
+  }
+}, { flush: 'post' });
+onBeforeUnmount(() => unmountPdf?.());
 /** A PDF's pages added on the device, which the PDF has not got. */
 const added = computed(() => (drawn.value?.format === 'pdf' ? drawn.value.pages.filter((x) => x.pdfPage === null).length : 0));
 /** A notebook's page's size, in its units: its own, else a reMarkable's. */
@@ -386,7 +386,7 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
     </div>
     <p v-if="pdf && (linkSaid || linkFailed)" class="device-pdf-link-said" :class="{ 'device-doc-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
     <p v-if="pdf && added" class="device-doc-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
-    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" :overlay="overlay" :overlay-active="editable && (ink.tool.mode === 'pen' || ink.tool.mode === 'eraser')" />
+    <div v-if="pdf" ref="pdfBox" class="device-pdf" data-testid="device-pdf" />
     <div v-else-if="doc?.format === 'epub'" class="device-doc-coming">
       <p class="device-doc-title">{{ doc.name }}</p>
       <p class="muted" data-testid="device-epub">{{ S.epub }}</p>
@@ -468,7 +468,8 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 <style>
 .device-doc { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .device-pdf-link-said { margin: 0; padding: var(--sp-4) var(--sp-16); font-size: var(--fs-12); }
-.device-doc > .pdf-view { flex: 1; }
+.device-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.device-pdf > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .device-doc-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
 .device-doc-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .device-doc-title { font-weight: 600; }

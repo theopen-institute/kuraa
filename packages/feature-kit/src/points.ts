@@ -27,8 +27,8 @@ export const POINTS = Object.freeze({
   // (`editor.plugins`, the bands over and under the title, `editor.embed`) are its component's (0423 step 4), provided
   // by text-editor's manifest, their versions in the contract's own `POINTS`.
   'editor.footer': '1.0', 'shown.places': '1.0',
-  // A file shown by its format's view, a service a page part asks for by name (0417 §3: `ctx.service('shown.view')`).
-  'shown.view': '1.0',
+  // A file shown by its format's view, a service a page part asks for by name (0417 §3: `ctx.service('shown.view')`); 1.1, a layer over each page (0426 H9).
+  'shown.view': '1.1',
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0',
   // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked

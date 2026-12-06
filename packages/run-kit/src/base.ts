@@ -3,7 +3,6 @@
 import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 import type { Device } from './devices.js';
-import type { VoiceSource } from './voices.js';
 
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel';
 
@@ -14,13 +13,13 @@ export type PointVersion = `${number}.${number}`;
  * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
  * RUN_KINDS is read from here; what each minor added is said where it was added (`@since run.<kind> 1.n`). The run
  * contract's own version (RUN_API_VERSION) is no point: it goes in a later step of 0403. The services' kinds
- * (devices, voices) keep these ids until they move to their consumers' points; syncs moved to the core's
- * `kuraa.backups` (0422), and reference sources to the References feature's `references.sources` (0427 §3).
+ * (devices) keep these ids until they move to their consumers' points; syncs moved to the core's `kuraa.backups`
+ * (0422), reference sources to the References feature's `references.sources` (0427 §3), and voices to read aloud's
+ * `read-aloud.voices` (0427 §4).
  */
 export const POINTS = Object.freeze({
   'kuraa.run.code': '1.1',
   'kuraa.run.devices': '1.1',
-  'kuraa.run.voices': '1.1',
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
@@ -56,24 +55,22 @@ export const RUN_API_MINOR = 0;
 export const RUN_KINDS = {
   code: versionParts(POINTS['kuraa.run.code']),
   devices: versionParts(POINTS['kuraa.run.devices']),
-  voices: versionParts(POINTS['kuraa.run.voices']),
 } as const;
 
 /** A kind of run component (RUN_KINDS). */
 export type RunKind = keyof typeof RUN_KINDS;
 
-/** Which kind each of a component's lists is (RunComponent's `engines` … `voices`). */
+/** Which kind each of a component's lists is (RunComponent's `engines` … `devices`). */
 export const RUN_KIND_OF = {
   engines: 'code',
   environments: 'code',
   tools: 'code',
   renderers: 'code',
   devices: 'devices',
-  voices: 'voices',
 } as const satisfies Record<string, RunKind>;
 
 /**
- * The id of a tool, a renderer, a device or a voice source: it names folders, files and
+ * The id of a tool, a renderer or a device: it names folders, files and
  * the API's paths.
  * One of Kuraa's own is lower-case letters, digits and dashes ('zotero'); one from elsewhere is its publisher's, a
  * dot, and its own (0196: 'acme.mendeley'), so that components nobody coordinated do not take each other's ids.
@@ -116,8 +113,6 @@ export interface RunComponent {
   renderers?: Renderer[];
   /** Devices people send documents to, by their own pairing (decision 0181). */
   devices?: Device[];
-  /** Voices that read aloud (decision 0254). @since 2.2 */
-  voices?: VoiceSource[];
   /**
    * The open-source projects it rests on, for Settings › Acknowledgments (0267): a library it brings, or a program it
    * runs where it is installed (`group: 'programs'`). Shown while it is loaded. @since 3.0

@@ -1,7 +1,7 @@
 // Speechify (0254, step 4): each word said as offsets into the text sent (with its markup taken away), in the same
 // answer as the audio (`/v1/audio/speech`). Simba 3.5, its best model. The text is sent as SSML, escaped, so that
 // nothing in it is read as markup; its offsets are then into the text as written.
-import type { VoiceInfo } from '@kuraa-writer/run-kit';
+import type { VoiceInfo } from '@kuraa-writer/read-aloud/contract';
 import { fromBase64 } from '../audio.js';
 import type { Http } from '../http.js';
 import { defineProvider } from '../provider.js';
@@ -30,6 +30,7 @@ export const speechify = defineProvider({
   // Spoken characters a request: 2,000 (its markup not counted).
   maxChars: 2000,
   travels: true,
+  hosts: ['api.speechify.ai'],
   async account(h: Http, key: string) {
     // Nothing says whose a key is: one that may list voices is taken.
     await h.json(`${API}/v1/voices?limit=1`, { headers: headers(key) });

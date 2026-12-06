@@ -267,7 +267,7 @@ export interface CredentialSharing {
 export interface CredentialView {
   /** What it is kept and named by: `devices/remarkable`, `features.references-zotero/key`, `online/github.com`. */
   name: string;
-  kind: 'devices' | 'voices' | 'backups' | 'features';
+  kind: 'devices' | 'backups' | 'features';
   /** Its component's id and name, and what it is called here (for one by site, with the site). */
   component: string;
   componentLabel: string;

@@ -1006,8 +1006,6 @@ export const S = {
     confirmed: (names: string[]) => (names.length ? `confirmed by ${list(names)}` : 'not confirmed by anyone else yet'),
   },
 
-  /** Your keys to cloud voices (0254, step 4). */
-
   /** A credential a component asks for (0298): a key, a pairing, a token, one row for each. */
   credentials: {
     yours: (what: string, credential: string) => `Your ${what} ${lowered(credential)}`,
@@ -1265,7 +1263,6 @@ export const S = {
       environments: 'Environments',
       tools: 'Tools',
       devices: 'Devices',
-      voices: 'Voices',
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
@@ -1275,7 +1272,6 @@ export const S = {
       environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
       tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
       devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
-      voices: 'Services that read aloud, with your own key: what is read is sent to them, for each workspace only once you say yes there.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',

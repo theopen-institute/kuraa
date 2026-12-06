@@ -1,6 +1,6 @@
 // The components that ask the person for a credential (0298, step 3), as the core keeps them: each declares what it
 // asks for (`CredentialDeclaration`); the core keeps it beside the person's key, by a name (`features.references-zotero/key`,
-// `devices/remarkable`, `voices/elevenlabs`, `online/github.com` for a personal backup's token by site, 0422), shares it among their
+// `devices/remarkable`, `features.voice-cloud/elevenlabs`, `online/github.com` for a personal backup's token by site, 0422), shares it among their
 // computers where they say so (shared-credentials.ts, by that name alone), and shows one row for it in Settings
 // (credential-routes.ts). What a kind keeps beside a credential, and what it opens with one, is its keeper's
 // (devices.ts); the rest keep nothing more (`plainKeeper`).
@@ -22,7 +22,7 @@ import { checkedFetch } from './network.js';
 /** A component asking for a credential. */
 export interface Asker {
   /** The kind of component, as Settings › Components lists it: a feature's under its feature. */
-  kind: 'devices' | 'voices' | 'backups' | 'features';
+  kind: 'devices' | 'backups' | 'features';
   /** The folder its credentials are kept in beside the person's key: the first part of their names. */
   folder: string;
   /** The component's id; a feature's credential's, its name among the feature's. */
@@ -106,7 +106,7 @@ function featureAskers(host: Host, seat?: string): Asker[] {
 /**
  * Every component here that asks for a credential, in the order Settings lists them, the features' last. In a seat,
  * its devices' (0385), its backups' (0382) and the features' that say `seat: true` (0427 §5), where it keeps each: no
- * voice's, or other feature's.
+ * other feature's.
  */
 export function askers(host: Host): Asker[] {
   const log = (m: string) => host.log(m);
@@ -123,9 +123,6 @@ export function askers(host: Host): Asker[] {
     return [...(paired ? devices(paired.folder) : []), ...(kept ? backups(seatKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
   }
   const out: Asker[] = [...devices(personDir())];
-  for (const v of host.voiceSources.values()) {
-    if (v.credential) out.push({ kind: 'voices', folder: 'voices', id: v.id, label: v.label, description: v.description, declared: v.credential, keeper: plainAt('voices'), fetch: platformFetch });
-  }
   out.push(...backups(plainAt(BACKUP_TOKENS)));
   out.push(...featureAskers(host));
   return out;

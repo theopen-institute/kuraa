@@ -1,6 +1,6 @@
 # 0427 · Run-kit's kinds become their brokers' points
 
-**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
+**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3); read aloud built ("Read aloud, as built", in §4).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
 of its own, which decides their members". It builds [0418](0418-the-core-the-shell-and-surfaces.md) §9 (brokers,
 providers and consumers) and 0418's "What follows", 5. It changes:
 
@@ -308,6 +308,47 @@ read aloud's own workspace part, whose routes the player asks, as today.
 
 **The host and the page.** On a server, read aloud's person part has no person, so there are no host voices, as today.
 On a phone, Kokoro and the cloud say `node`, so the player reads with the system's voices, as today.
+
+*Read aloud, as built (6 December).* Read aloud the broker, Kokoro (`voice-kokoro`) and Cloud voices (`voice-cloud`)
+its providers, and the move, in one merge; the core's `kuraa.voices` (`VOICES_SERVICE`), its host code
+(`voices-service.ts`), the `voices` credential kind, run-kit's `voices` module and kind (`kuraa.run.voices`, `RUN_KINDS`,
+`brings.voices`) and Settings › Components' *Voices* tab are gone. All three are sealed (no `"unsealed"`): read aloud's
+look is its own `styles.css` under the `read-aloud-` prefix (the page's stylesheet had its `.ra-` rules). Checked
+against the code, where it differs from the above:
+
+- **The contribution has no `credential`**, as References' has none: a source that needs a key has `account()`, null
+  without one, and the key is shown and entered in the provider's row under Settings › Components › You. Cloud voices
+  has one credential per service, named by it (`elevenlabs`, `speechify`), each labelled with its service (*API key for
+  ElevenLabs*), since two rows both saying *Your API key* could not be told apart. Its `hosts` are the services' own,
+  on each credential.
+- **`downloads` are the provider's `GivenDownload`s, not ids.** `ctx.download(id)` gives a feature its own downloads
+  alone, so read aloud could not read another's by id: the provider passes `ctx.download(id)` for each, and read aloud
+  reads `state()` and calls `fetch()`. `DownloadState` gained `bytes` (the download's `downloadBytes`), for the
+  player's *Kokoro voices: download (200 MB)*. Kokoro's own code still does the fetching, as `Download.fetch`: the core calls it when
+  read aloud or Settings asks. It fetches with the global `fetch`, which the host's check of hosts does not see (as
+  Zotero's stream); its manifest's `hosts` (`huggingface.co`, `*.hf.co`, `github.com`, `*.githubusercontent.com`) say
+  where, not checked against those services' redirects as they are now.
+- **`say` resolves to the passage or `{ failed, status? }`**, not a rejection. A contribution is guarded: a function
+  that throws is taken as saying nothing, its error in the log only, so *ElevenLabs did not accept your key* or *not on
+  this computer yet* would have reached the player as nothing. The contract gives `saying(fn)` (a provider's `say`,
+  its throw turned into words and status) and `passageOf(r)` (the other way); read aloud refuses with the provider's
+  words and status, and a `say` that gives nothing as *could not say this passage* (502). `voices()` or `account()`
+  giving nothing is read as none.
+- **Consent is held by read aloud's person part, not by `kept(name, { yours: true })` in its workspace part.** Its
+  service's `say`, `sources` and `consent` take the workspace, by its first commit (`kuraa.rendered`'s `workspace()`,
+  so the same in every copy), and it is kept as `kept('consent/<the first commit's SHA-256, 24 hex digits>')`: the
+  names the core kept it by, so the move renames a folder. The workspace part refuses the consent route before the
+  workspace has a commit.
+- **The system's voices stay the page's.** No provider wraps `platform.speech`: the player reads with them beside the
+  host's, and with them alone where read aloud's person part finds no provider (a phone, a seat, a server).
+- **Kokoro and Cloud voices run under Node only** (`runtimes` node), so they join Zotero in
+  `@kuraa-writer/run-components`' `nodeFeatures` and `nodeManifests`, not `@kuraa-writer/features`. Seats do not get
+  them. Kokoro's part lets go of its model on `onMemoryLow`, and the core's memory-short path names no voice.
+- **The move** (`voices-moved.ts`) runs once, after References', as a host that manages its person starts their parts:
+  each key from `voices/<service>` to `features.voice-cloud/<service>` (`fromStore` kept; sealed again under its new
+  name where your settings' store shared it, the old name taken out, its travel carried), the consents from
+  `voices/consent/` to `features/read-aloud/consent/`, and the old cache folder removed. Nothing is moved over what is
+  there.
 
 ## 5. What the core adds first (H8a)
 

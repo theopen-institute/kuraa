@@ -26,6 +26,7 @@
     "packages/library/src/contract.ts",
     "packages/links/src/contract.ts",
     "packages/onetext/src/contract.ts",
+    "packages/read-aloud/src/contract.ts",
     "packages/references/src/contract.ts",
     "packages/search/src/contract.ts",
     "packages/sets/src/contract.ts"

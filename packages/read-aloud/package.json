@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "read-aloud",
     "label": "Read aloud",
@@ -11,9 +10,14 @@
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
+    "runtimes": [
+      "node",
+      "bare"
+    ],
     "brings": {
-      "features": ["read-aloud"]
+      "features": [
+        "read-aloud"
+      ]
     },
     "requires": {
       "kuraa.host": "5.0",
@@ -23,26 +27,50 @@
     },
     "uses": {
       "platform.speech": "1.0",
-      "kuraa.voices": "1.0",
       "editor.plugins": "1.0",
-      "shown.places": "1.0"
+      "shown.places": "1.0",
+      "kuraa.rendered": "1.0"
     },
-    "may": ["notify"]
+    "provides": {
+      "read-aloud.voices": "1.0",
+      "read-aloud.speech": "1.0"
+    },
+    "may": [
+      "notify"
+    ]
   },
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "import": "./dist/contract.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs read-aloud"
   },
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
-    "@kuraa-writer/run-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.5",
     "prosemirror-view": "^1.42.9",
     "vue": "^3.5.45",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*"
   }
 }

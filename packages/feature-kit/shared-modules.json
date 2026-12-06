@@ -54,10 +54,6 @@
       "host": true
     },
     {
-      "name": "@kuraa-writer/run-kit/voices",
-      "host": true
-    },
-    {
       "name": "@kuraa-writer/run-kit/formats",
       "host": true
     },
@@ -127,6 +123,10 @@
     {
       "name": "@kuraa-writer/onetext/contract",
       "page": true
+    },
+    {
+      "name": "@kuraa-writer/read-aloud/contract",
+      "host": true
     },
     {
       "name": "@kuraa-writer/references/contract",

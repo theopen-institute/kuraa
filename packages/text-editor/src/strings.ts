@@ -39,6 +39,12 @@ export const S = messages('editor', {
     opening: message('Opening {name}…', 'name'),
     couldNotOpen: message('Could not open {name}.', 'name'),
   },
+  /** The editor's settings for you (Settings › Components, yours): how what you type is taken (0274, step 4). */
+  typing: {
+    label: 'Typing',
+    smart: 'Smart punctuation',
+    about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. For you, on each of your devices.',
+  },
   /** Beside a selection. */
   selection: 'What to do with the selection',
   /** A past version, or an outside edit's copy, in the document's place (PastVersion.vue). */

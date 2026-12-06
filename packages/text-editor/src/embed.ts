@@ -13,6 +13,7 @@ import type { DocumentTabFrame, OpenDocument, PageContext } from '@kuraa-writer/
 import type { EditorEmbed, EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { questionsOf } from './editing.js';
 import { mountTextEditor } from './textEditor.js';
+import { smartPunctuationOn } from './smartPunctuation.js';
 import { S } from './strings.js';
 import Editor from './Editor.vue';
 
@@ -90,6 +91,7 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
       return mountTextEditor(element, type, formats.editor(type.id) ?? undefined, o, {
         questions: questionsOf(ctx.window),
         notify: (text, kind) => ctx.notify(text, kind),
+        typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }),
         spelling: spelling ? { suggest: (word: string) => spelling.suggest(word), learn: (word: string) => spelling.learn(word) } : undefined,
         blocks: ctx.service('kuraa.blocks'),
       });

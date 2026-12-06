@@ -9,11 +9,12 @@
 // Not sealed yet (0426, step 5): its look is still the client's style.css, and its commands (Source, the formatting bar,
 // Next conflict) the shell's menus'.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_SETTINGS, SHELL_TABS } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
 import Editor from './Editor.vue';
 import PastVersion from './PastVersion.vue';
 import { editorEmbed } from './embed.js';
+import { mountTypingSettings } from './smartPunctuation.js';
 import { S } from './strings.js';
 
 export const editorPage = definePage('editor', (ctx) => ({
@@ -33,6 +34,8 @@ export const editorPage = definePage('editor', (ctx) => ({
         return () => app.unmount();
       },
     }),
+    // Its settings for you (0423 step 5): smart punctuation, kept with your settings (`ctx.you`), where it was this browser's.
+    contribute(SHELL_SETTINGS, { place: 'you', label: S.typing.label, mount: (element) => mountTypingSettings(ctx.you, element) }),
   ],
   services: { [EDITOR_EMBED]: editorEmbed(ctx) satisfies EditorEmbed },
 }), { navigation: true });

@@ -45,9 +45,6 @@
       "language.reloading": "Opening the app again in this language…",
       "language.remove": "Remove your pack for this language",
       "language.yours": "{label} (yours)",
-      "smart.about": "Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. In this browser, for you alone.",
-      "smart.label": "Smart punctuation",
-      "smart.legend": "Typing",
       "theme.about": "The colours and fonts of the app, in this browser, for you alone. A theme is colours and font names only, so any theme is safe to add: it cannot run anything, and one that would make text or warnings hard to read is refused.",
       "theme.add": "Add a theme from a file…",
       "theme.copyOf": "{label} (copy)",
@@ -129,7 +126,10 @@
       "past.useOutside": "Use this version",
       "past.version": "Version {hash}",
       "placeholder": "Start writing…",
-      "selection": "What to do with the selection"
+      "selection": "What to do with the selection",
+      "typing.about": "Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. For you, on each of your devices.",
+      "typing.label": "Typing",
+      "typing.smart": "Smart punctuation"
     },
     "theme-editor": {
       "about": "What it is like (optional)",

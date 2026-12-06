@@ -24,11 +24,11 @@ export function mountTextEditor(
   type: DocumentType,
   formatEditor: FormatEditor | undefined,
   o: TextEditorOptions,
-  ui: { questions: Questions; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; blocks?: BlocksService | null },
+  ui: { questions: Questions; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; blocks?: BlocksService | null; typing?: () => { smartPunctuation: boolean } },
 ): TextEditorHandle {
   let readOnly = !!o.readOnly;
   const steps = { undo, redo };
-  const ctx = editorContext(type, ui.questions, { history: steps, isRemote: () => false, language: () => language, services: o.references ? { [CITING_SERVICE]: o.references } : {}, notify: ui.notify, spelling: ui.spelling });
+  const ctx = editorContext(type, ui.questions, { history: steps, isRemote: () => false, language: () => language, services: o.references ? { [CITING_SERVICE]: o.references } : {}, notify: ui.notify, spelling: ui.spelling, ...(ui.typing ? { typing: ui.typing } : {}) });
   // The header's block (0428 §2), which the placeholder does not count.
   const headerBlock = type.header?.block;
   const stateOf = (text: string) => EditorState.create({

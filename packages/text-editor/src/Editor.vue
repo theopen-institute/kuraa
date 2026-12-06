@@ -48,6 +48,7 @@ import { marginLayout } from './margin.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCursor, type MarginItem } from '@kuraa-writer/editor/contract';
 import { readOnlyGuard } from './readOnly.js';
+import { smartPunctuationOn } from './smartPunctuation.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
 /** Whether this is a Mac (⌘ rather than Ctrl), for ⌘-click on a link. */
@@ -515,7 +516,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
     const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
     // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
-    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p) });
+    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) });
     commands = fe?.commands?.(ectx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];

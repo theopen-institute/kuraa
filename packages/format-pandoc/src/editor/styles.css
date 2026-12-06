@@ -63,6 +63,8 @@
    turn), the rest hidden; the picture itself turned about the turn's middle. */
 .format-pandoc-image-turn { display: block; }
 .format-pandoc-image-frame.format-pandoc-image-shaped { overflow: hidden; }
+/* While it is cropped all of it shows, the turned image just filling its frame: the crop handles half outside it are seen, and taken. */
+.format-pandoc-image-cropping .format-pandoc-image-frame.format-pandoc-image-shaped { overflow: visible; }
 .format-pandoc-image-shaped .format-pandoc-image-turn { position: absolute; }
 .format-pandoc-image .format-pandoc-image-frame.format-pandoc-image-shaped img { position: absolute; left: 50%; top: 50%; max-width: none; }
 /* Being cropped: all of it, what is cut dimmed around the crop's box, its edges and corners dragged. */
@@ -249,10 +251,10 @@
 .format-pandoc-bracketed-span[data-classes~="mark"] { background-color: var(--bg-yellow); }
 .format-pandoc-bracketed-span[data-classes] { -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; }
 .format-pandoc-div[data-classes*="-background"] { padding: 0.15em 0.4em; border-radius: var(--r-5); }
-.format-pandoc-div[data-classes~="text-left"], .ProseMirror h1[data-classes~="text-left"], .ProseMirror h2[data-classes~="text-left"], .ProseMirror h3[data-classes~="text-left"], .ProseMirror h4[data-classes~="text-left"], .ProseMirror h5[data-classes~="text-left"], .ProseMirror h6[data-classes~="text-left"] { text-align: left; }
-.format-pandoc-div[data-classes~="text-center"], .ProseMirror h1[data-classes~="text-center"], .ProseMirror h2[data-classes~="text-center"], .ProseMirror h3[data-classes~="text-center"], .ProseMirror h4[data-classes~="text-center"], .ProseMirror h5[data-classes~="text-center"], .ProseMirror h6[data-classes~="text-center"] { text-align: center; }
-.format-pandoc-div[data-classes~="text-right"], .ProseMirror h1[data-classes~="text-right"], .ProseMirror h2[data-classes~="text-right"], .ProseMirror h3[data-classes~="text-right"], .ProseMirror h4[data-classes~="text-right"], .ProseMirror h5[data-classes~="text-right"], .ProseMirror h6[data-classes~="text-right"] { text-align: right; }
-.format-pandoc-div[data-classes~="text-justify"], .ProseMirror h1[data-classes~="text-justify"], .ProseMirror h2[data-classes~="text-justify"], .ProseMirror h3[data-classes~="text-justify"], .ProseMirror h4[data-classes~="text-justify"], .ProseMirror h5[data-classes~="text-justify"], .ProseMirror h6[data-classes~="text-justify"] { text-align: justify; hyphens: auto; }
+.format-pandoc-div[data-classes~="text-left"], .format-pandoc-heading[data-classes~="text-left"] { text-align: left; }
+.format-pandoc-div[data-classes~="text-center"], .format-pandoc-heading[data-classes~="text-center"] { text-align: center; }
+.format-pandoc-div[data-classes~="text-right"], .format-pandoc-heading[data-classes~="text-right"] { text-align: right; }
+.format-pandoc-div[data-classes~="text-justify"], .format-pandoc-heading[data-classes~="text-justify"] { text-align: justify; hyphens: auto; }
 
 /* The colour and alignment menus (editor/looks.ts): at the selection, as a table's menu. */
 .format-pandoc-looks-menu {

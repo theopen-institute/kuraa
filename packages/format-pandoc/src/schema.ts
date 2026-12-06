@@ -33,7 +33,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
     defining: true,
     parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level } })),
     // Its classes drawn by (0439): `# Title {.text-center}` centred.
-    toDOM: (node) => [`h${node.attrs.level}`, node.attrs.attrs ? { 'data-attrs': node.attrs.attrs, 'data-classes': classesOf(String(node.attrs.attrs)) || null, dir: 'auto' } : { dir: 'auto' }, 0],
+    toDOM: (node) => [`h${node.attrs.level}`, node.attrs.attrs ? { class: 'format-pandoc-heading', 'data-attrs': node.attrs.attrs, 'data-classes': classesOf(String(node.attrs.attrs)) || null, dir: 'auto' } : { dir: 'auto' }, 0],
   },
 
   blockquote: {

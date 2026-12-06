@@ -1,6 +1,6 @@
 # 0427 · Run-kit's kinds become their brokers' points
 
-**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
+**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
 of its own, which decides their members". It builds [0418](0418-the-core-the-shell-and-surfaces.md) §9 (brokers,
 providers and consumers) and 0418's "What follows", 5. It changes:
 
@@ -268,6 +268,46 @@ These are the hooks the brokers stand on. They make one merge, in step 1 beside 
 | **Downloads declared**: `downloads` on `defineHost` (run-kit's `RendererDownload`, moved to feature-kit), listed with the tools and fetched once per computer as renderers' are; a part reads one's state and starts it (`ctx.download(id)`) | `kuraa.host` 5.1 | voice-kokoro |
 | **Kept beside the person's keys for one workspace**: `kept(name, { yours: true })` in a workspace part, as the core's services' `kept(name, { workspace: true })` was (the seat's folder in a seat; null where the host keeps nobody's) | `kuraa.host` 5.1 | the Library's and Devices' links, read aloud's consent |
 | **`kuraa.rendered` 1.0**: `pdf(path)` (the latest render as a PDF, its title, the workspace's name and its origin) and `workspace()` (the workspace's first commit) | a host service of the core's | Devices |
+
+*H8a, as built (6 December).* Nothing moved: no provider, broker or person's data. Checked against the code:
+
+- **The version is `kuraa.host` 5.0, not 5.1.** No release has carried 5.0 (v0.23.2's table still says `kuraa.feature`
+  4.21), so the additions join it, as 0426 has an addition to `kuraa.page` join 5.0 while none has. They carry no
+  `@since`, and a manifest saying `kuraa.host` 5.0 has them all (component-test's `acme-broker` fixture checks it).
+  `kuraa.rendered` 1.0 is a new entry in feature-kit's `POINTS`.
+- **A person part's contributions and services** (`PersonPart.contributes`, `.services`; `person-parts.ts`). A broker
+  reads them with `PersonContext.contributions(point)`, its manifest providing the point, as a workspace part does, and
+  `onContributions`, told once every person part has started and again as they close. A workspace part's
+  `contributions` and the core's own points (`toCore`) count them too. `ctx.service(name)` finds a person part's service
+  from any part of a feature naming it, its own included: in a workspace part after the workspace parts' (whatever the
+  workspace has on: the person part runs for the person), in a person part beside the core's. Before, a person part
+  could ask for the core's services alone: a dotted name was read as `kuraa.<name>`. A service by a name not under the
+  feature's id is logged and left out, as a workspace part's is. A person part now starts only where the features it
+  requires are loaded (`onForPerson`), so a provider is off while its broker is.
+- **`seat: true`** is on `FeatureCredential` (a feature's credential, not run-kit's kinds). In a seat, `askers` lists
+  the features' credentials that say it, kept in the seat's folder (`<seat>/features.<id>/<name>.json`), and
+  `keepsHere` gives them to the feature's parts there. The host's option `seatDevices` is `seatCredentials`, the
+  server's `devices` is `credentials`, and the flag is `--no-seat-credentials`. `--no-seat-devices` is still taken, as
+  servers update themselves (0284) and one started with it would otherwise not start. The subpanel needed nothing new:
+  in a seat `GET /api/credentials` says `onServer`, and `CredentialRow` says that the server can read every credential
+  it shows there. `mountCredential` stays the backups' until the brokers' panels use it.
+- **Downloads.** The declaration is feature-kit's `Download` (`downloads.ts`, with `DOWNLOAD_ID`, `DownloadState`,
+  `GivenDownload`); run-kit's `RendererDownload` is an alias of it until run-kit 5.0. A feature's downloads are listed
+  with the tools while it is loaded, on or off, and `ctx.download(id)` gives `state()` and `fetch()`, which joins a
+  download under way. Ids are one namespace for the computer, as the voices' were: the first declared is listed. A
+  download's own `fetch` is the component's code, unchecked as a renderer's is.
+- **`kept(name, { yours: true })`** is a `WorkspaceContext` overload: `<person folder>/features/<id>/<name>/<the
+  workspace's folder, hashed>.json`, laid out as the core's `kept(name, { workspace: true })` (`devices/<name>/…`), so
+  the move of Devices' and the Library's files is a folder's rename. Null where `personFolderOf` is.
+- **`kuraa.rendered`** is `rendered-service.ts`, on every host, a server's too, as rendering is. A person part gets null.
+  The core's `devices` service's `rendered` and `workspace` call it until Devices moves.
+- **`may`**: none of these is gated, as 0427 gates none. `MAY` and Kuraa's manifests' `may` are unchanged, and so are
+  the JSON Schemas: the manifest names no points, and `seat` and `downloads` are checked by the host's `FeatureShape` as
+  a host half loads, which `checkComponent` runs.
+- **component-test**: `kuraa.rendered` is one of the host's services that `check` says a manifest names unused. The
+  fakes are in their own section of `component-fakes/src/host.ts`: `fakePersonContext`'s `contributions` and
+  `setContributions`, `downloads` on both fakes (fetching nothing, recorded in `fetchedDownloads`), `fakeHostContext`'s
+  `yours`, and `fakeRendered`.
 
 ## 6. What becomes of run-kit, and of "run component"
 

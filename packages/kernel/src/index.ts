@@ -299,16 +299,6 @@ export interface ShownText {
   pages?: number[];
 }
 
-/** The page (1-based) a place in a shown file's text is on, where it has pages; null where it has none. */
-export function pageOf(t: ShownText, offset: number): number | null {
-  if (!t.pages?.length) return null;
-  let n = 1;
-  t.pages.forEach((start, i) => {
-    if (start <= offset) n = i + 1;
-  });
-  return n;
-}
-
 /** A format: a document type (edited as text) or a shown type (shown as it is). */
 export type FormatType = DocumentType | ShownType;
 

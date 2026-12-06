@@ -6,8 +6,20 @@
 // an index, is workspace.ts's. Files shown as they are (0198) are searched by the text their format reads (0213: a
 // PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
 import type { WorkspaceContext } from '@kuraa-writer/feature-kit/host';
-import { pageOf } from '@kuraa-writer/kernel';
 import type { Condition } from './keys.js';
+
+/**
+ * The page (1-based) a place in a shown file's text is on, where its format says where its pages start (`ShownText.pages`,
+ * a PDF's); null where it has none. Search's own: it says a line of a PDF by its page (the kernel's until 0426's seal).
+ */
+export function pageOf(t: { pages?: number[] }, offset: number): number | null {
+  if (!t.pages?.length) return null;
+  let n = 1;
+  t.pages.forEach((start, i) => {
+    if (start <= offset) n = i + 1;
+  });
+  return n;
+}
 
 /** Files larger than this are not searched. */
 export const MAX_FILE = 2 * 1024 * 1024;
@@ -135,7 +147,7 @@ export function linesOf(text: string, found: Mark[], ranked: boolean, max = MAX_
     const marks = l.marks
       .map(([s, e]) => [Math.max(s + shift, prefix.length), Math.min(e + shift, top)] as [number, number])
       .filter(([s, e]) => e > s);
-    const page = pages ? pageOf({ text, pages }, l.start) : null;
+    const page = pages ? pageOf({ pages }, l.start) : null;
     return { line: l.line, text: shown, marks, at, found: text.slice(first[0], first[1]), ...(page ? { page } : {}) };
   });
   return { lines, more: byLine.length > max };

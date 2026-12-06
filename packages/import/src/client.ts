@@ -1,10 +1,16 @@
 // Import's page part (0116; 0417 §3): Import… on a folder's menu, and on the top level's (right-clicking the files'
 // empty space, ＋'s menu) (`shell.menus`), opening its dialog for that folder (`shell.surfaces`, the dialog layer).
+//
+// Sealed (0426): it imports only what the page shares (the kit, Devices' contract, Vue) and its own files; its look is its
+// own (`styles`, from styles.css, every class it draws starting "import-", beside feature-ui's common ones). Its host half
+// imports the kit, compile's and annotations' contracts (a folder's compile settings and comments, which its plans write)
+// and its own libraries. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem } from '@kuraa-writer/feature-kit/client';
 import ImportDialog from './ImportDialog.vue';
 import { into } from './store.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** Its dialog's id: the feature's own. */
 const SURFACE = 'import';
@@ -37,6 +43,7 @@ export const importClient = definePage('import', (ctx) => ({
       },
     }),
   ],
+  styles: STYLES,
 }));
 
 // Its manifest's page module (0333): the feature's page part.

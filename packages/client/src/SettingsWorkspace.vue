@@ -38,7 +38,8 @@ const props = defineProps<{
   mayChooseSlots: boolean;
   setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
-const emit = defineEmits<{ remove: []; invite: []; permissions: [path: string] }>();
+/** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
+const emit = defineEmits<{ remove: []; invite: []; permissions: [path: string]; you: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 
@@ -82,7 +83,7 @@ async function leave() {
     <template v-if="workspace">
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" @back="member = null" />
       <div v-show="!member" class="workspace-main">
-      <DevicesSection :api="api" @invite="emit('invite')" @open="(w) => (member = w)" />
+      <DevicesSection :api="api" @invite="emit('invite')" @open="(w) => (member = w)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <section v-if="me || canRemove" class="settings-part settings-danger">

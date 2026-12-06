@@ -1,0 +1,368 @@
+<script setup lang="ts">
+// Your keys, in Settings › You (decision 0433): who you are here and on which devices, and the acts that change that,
+// kept apart from the rest of You. In the order people come to them:
+//
+// - the line at the top: whom you are signed in as, on which device, and your recovery key's state, saved from here;
+// - on a device removed from another of yours: that it was, and Sign in again (the words, your identity or your
+//   recovery key), which gives it a new key and brings its workspaces back;
+// - your devices, by name, this one first, each other with when it was last seen and Remove… (RemoveDeviceDialog: one
+//   act, asked, named; no key shown outside Keys); Add a device… (your identity copied or shown as words, 0171) and
+//   Approve a browser… (0170), each a subpanel with a way back, the rest of You hidden meanwhile (`sub`);
+// - Sign out of this device… (0402), where the device keeps people;
+// - folded: recovering your identity (what it costs said first), signing in here as you from another device (asked
+//   once more where it would replace an identity here), and the keys themselves.
+//
+// A browser seat on a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
+// the host where it listens only on this computer (0047); where it does not, only a seat's part is shown.
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import type { HostApi } from './api.js';
+import { ensureIdentity, personShellFor } from './hostPerson.js';
+import type { Settings } from './settings.js';
+import type { PersonInfo, PersonShell, Shell } from './shell.js';
+import { ago } from './labels.js';
+import { S } from './strings.js';
+import HelpTip from './HelpTip.vue';
+import type { HubApi, PeopleHere } from './hubApi.js';
+import PairingCode from './PairingCode.vue';
+import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
+import SignInOnServer from './SignInOnServer.vue';
+import SignOutDialog from './SignOutDialog.vue';
+import SubpanelLink from './SubpanelLink.vue';
+
+const props = defineProps<{
+  api: HostApi;
+  /** The hub, for this device's name (0332) and its people (0402), where the shell runs it. */
+  hub?: HubApi;
+  shell: Shell;
+  settings: Settings;
+  /** This device's name, as You's field says (0332). */
+  deviceName?: string | null;
+}>();
+/** `sub`: a subpanel opened or closed, for You to hide the rest meanwhile. */
+const emit = defineEmits<{ sub: [open: boolean] }>();
+
+// You on this computer: through the host, where it listens only on this computer (0047).
+const person = shallowRef<PersonShell | null>(null);
+const me = shallowRef<PersonInfo | null>(null);
+/** The people this device keeps (0402), where it keeps them: Sign out… then. */
+const people = shallowRef<PeopleHere | null>(null);
+const signingOut = ref(false);
+/** What was said last, and whether it went well. */
+const message = ref<{ ok: boolean; text: string } | null>(null);
+
+const load = async () => {
+  if (person.value) me.value = await person.value.get();
+};
+onMounted(async () => {
+  person.value = await personShellFor(props.api);
+  if (person.value) {
+    await ensureIdentity(person.value, props.settings.name).catch(() => undefined);
+    await load();
+  }
+  if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
+});
+
+/** A subpanel of your keys, if one is open: Add a device…, Approve a browser…. */
+const sub = ref<'add' | 'server' | null>(null);
+const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : sub.value === 'server' ? S.account.approve.replace(/…$/, '') : ''));
+watch(sub, (open) => {
+  message.value = null;
+  words.value = false;
+  emit('sub', !!open);
+});
+
+async function done(error: string | null, what: string) {
+  if (error) {
+    message.value = { ok: false, text: error };
+    return false;
+  }
+  await load();
+  message.value = { ok: true, text: what };
+  return true;
+}
+
+const short = (k: string) => `${k.slice(0, 8)}…`;
+
+// Your devices ---------------------------------------------------------------
+
+type Row = { key: string; name: string; names: string[]; here: boolean; seat: boolean; seen: number | null };
+/** This device first, then the others by when they were last seen. */
+const devices = computed<Row[]>(() => {
+  const m = me.value;
+  if (!m?.identity) return [];
+  const rows = m.keys.map((k): Row => ({
+    key: k.key,
+    names: k.names ?? [],
+    name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? S.account.unnamed(short(k.key)),
+    here: k.thisComputer,
+    seat: !!k.held,
+    seen: k.seen ?? null,
+  }));
+  return rows.sort((a, b) => Number(b.here) - Number(a.here) || (b.seen ?? 0) - (a.seen ?? 0) || a.name.localeCompare(b.name));
+});
+const facts = (d: Row) => [d.seat ? S.account.seat : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
+
+/** The device being removed, in RemoveDeviceDialog. */
+const removing = shallowRef<Row | null>(null);
+async function removeIt(elsewhere: boolean): Promise<string | null> {
+  return person.value && removing.value ? person.value.revoke(removing.value.key, elsewhere) : null;
+}
+async function removed(elsewhere: boolean) {
+  const name = removing.value?.name ?? '';
+  removing.value = null;
+  await done(null, elsewhere ? S.account.removedElsewhere(name) : S.account.removed(name));
+}
+
+// Add a device: your identity, copied or shown as words (0171) ------------------
+
+/** Your identity shown as a pairing code's words, for your other device to type. */
+const words = ref(false);
+async function copy() {
+  message.value = person.value && (await person.value.copy()) ? { ok: true, text: S.person.copied } : { ok: false, text: S.person.nothing };
+}
+
+// The recovery key: saved from the top line --------------------------------------
+
+const saving = ref(false);
+async function copyRecovery() {
+  message.value = person.value && (await person.value.copyRecovery()) ? { ok: true, text: S.person.recoveryCopied } : { ok: false, text: S.person.nothing };
+}
+async function recoverySaved() {
+  if (!person.value) return;
+  if (await done(await person.value.recoverySaved(), S.person.recoveryRemoved)) saving.value = false;
+}
+
+// Signing in again on a device removed from another (0433) ------------------------
+
+const againLine = ref('');
+const againBusy = ref(false);
+async function signInAgain() {
+  if (!person.value || !againLine.value.trim() || againBusy.value) return;
+  againBusy.value = true;
+  try {
+    if (await done(await person.value.again(againLine.value.trim()), S.account.againDone)) againLine.value = '';
+  } finally {
+    againBusy.value = false;
+  }
+}
+
+// Signing in here as you from another device: asked once more where it replaces an identity here -------------------
+
+const line = ref('');
+const importing = ref(false);
+/** Asked: it would replace the identity here. */
+const replacing = ref(false);
+async function importIdentity(asked = false) {
+  if (!person.value || !line.value.trim() || importing.value) return;
+  if (me.value?.identity && !asked) {
+    replacing.value = true;
+    return;
+  }
+  replacing.value = false;
+  importing.value = true;
+  try {
+    const error = await person.value.import(line.value.trim());
+    if (!error) line.value = '';
+    await done(error, S.person.imported(person.value.afterChange));
+  } finally {
+    importing.value = false;
+  }
+}
+
+// Recovering your identity with its recovery key (0066) -----------------------------
+
+const recoveryLine = ref('');
+/** The recovery key pasted, checked: whose, and which of their keys stay theirs (ticked). */
+const recovering = shallowRef<{ name: string; keys: string[] } | null>(null);
+const keepKeys = ref<string[]>([]);
+async function checkRecovery() {
+  if (!person.value) return;
+  const r = await person.value.previewRecovery(recoveryLine.value.trim());
+  if (typeof r === 'string') {
+    message.value = { ok: false, text: r };
+    return;
+  }
+  message.value = null;
+  recovering.value = r;
+  keepKeys.value = [...r.keys];
+}
+async function recover() {
+  if (!person.value || !recovering.value) return;
+  const drop = recovering.value.keys.filter((k) => !keepKeys.value.includes(k));
+  const error = await person.value.recover(recoveryLine.value.trim(), drop);
+  if (!error) {
+    recovering.value = null;
+    recoveryLine.value = '';
+  }
+  await done(error, S.person.recovered);
+}
+/** A key among those to keep, by the device it is, where known. */
+const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[0] ?? null;
+</script>
+
+<template>
+  <div class="your-keys" data-testid="your-keys">
+    <div v-if="sub" class="subpanel-head">
+      <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.you) }}</button>
+      <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
+    </div>
+
+    <!-- Add a device… (0171): your identity, for the other device to take. -->
+    <section v-if="sub === 'add' && person && me?.identity" class="settings-part" data-testid="subpanel-add">
+      <p class="menu-facts">{{ S.person.toUseAnother }}</p>
+      <div class="menu-actions">
+        <button type="button" class="primary" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button>
+        <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWords }}</button>
+      </div>
+      <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" />
+    </section>
+    <!-- Approve a browser… (0170): a server's sign-in, approved here. -->
+    <section v-if="sub === 'server' && person" class="settings-part" data-testid="subpanel-server">
+      <SignInOnServer :person="person" />
+    </section>
+
+    <template v-if="!sub">
+      <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
+      <section v-if="shell.signedIn" class="settings-part" data-testid="settings-signed-in">
+        <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>
+        <p class="menu-facts">{{ S.person.signedInAbout }}</p>
+        <p v-if="shell.signedIn.shared" class="menu-facts" data-testid="signed-in-shared">{{ S.person.signedInShared }}</p>
+        <div class="menu-actions">
+          <button type="button" data-testid="your-sign-in" @click="shell.signedIn.account()">{{ S.person.yourSignIn }}</button>
+          <button type="button" data-testid="sign-out" @click="shell.signedIn.signOut()">{{ S.person.signOut }}</button>
+        </div>
+      </section>
+
+      <template v-if="person && me">
+        <!-- Who you are here, and your recovery key's state. -->
+        <section class="settings-part account-top" data-testid="person-key">
+          <p class="menu-facts" data-testid="you-here">
+            <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName ?? null) }}<HelpTip :text="S.person.markedHelp" /></template>
+            <template v-else>{{ S.account.noIdentity }}</template>
+          </p>
+          <template v-if="me.identity">
+            <div v-if="me.identity.recovery === 'here'" class="person-recovery" data-testid="person-recovery">
+              <p class="menu-facts">
+                {{ S.account.recoveryHere }}
+                <button v-if="!saving" type="button" class="link" data-testid="recovery-save" @click="saving = true">{{ S.account.saveRecovery }}</button>
+              </p>
+              <template v-if="saving">
+                <p class="menu-facts">{{ S.person.recoveryHere }}</p>
+                <div class="menu-actions">
+                  <button type="button" data-testid="recovery-copy" @click="copyRecovery">{{ S.person.copyRecovery }}</button>
+                  <button type="button" data-testid="recovery-saved" @click="recoverySaved">{{ S.person.recoverySaved }}</button>
+                </div>
+              </template>
+            </div>
+            <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
+          </template>
+        </section>
+
+        <!-- Removed from another device of yours (0433): signing in again brings this one back. -->
+        <form v-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
+          <p role="alert">{{ S.account.removedHere }}</p>
+          <p class="menu-facts">{{ S.account.againAbout }}</p>
+          <div class="person-row">
+            <input v-model="againLine" :placeholder="S.account.againPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.account.againLabel" data-testid="again-line">
+            <button type="submit" class="primary" :disabled="!againLine.trim() || againBusy" data-testid="again">{{ S.account.again }}</button>
+          </div>
+        </form>
+
+        <!-- Your devices, by name: this one first, renamed in its row; each other removed by one asked act. -->
+        <section v-if="me.identity" class="settings-part" data-testid="your-devices">
+          <h4 class="account-head">{{ S.account.devices }}</h4>
+          <p class="menu-facts">{{ S.account.devicesAbout }}</p>
+          <ul class="account-devices">
+            <li v-for="d in devices" :key="d.key" :class="{ here: d.here }" :data-testid="`device-row:${d.name}`">
+              <div class="account-device-line">
+                <span class="account-device-name" :title="d.names.length > 1 ? d.names.join(', ') : undefined">{{ d.name }}</span>
+                <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
+                <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
+                <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
+              </div>
+            </li>
+          </ul>
+          <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
+          <SubpanelLink :title="S.account.approve" testid="open-server-sign-in" @open="sub = 'server'" />
+        </section>
+      </template>
+
+      <!-- Several people on this device (0402): signing out, so someone else can use it. -->
+      <section v-if="people && hub" class="settings-part" data-testid="settings-sign-out">
+        <div class="menu-actions">
+          <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+        </div>
+        <SignOutDialog v-if="signingOut" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
+      </section>
+
+      <section v-if="person && me" class="settings-part account-folded">
+        <!-- An emergency: what recovering costs said before the key is asked for. -->
+        <details data-testid="account-lost">
+          <summary>{{ S.account.lost }}</summary>
+          <p class="menu-facts">{{ S.account.lostAbout }}</p>
+          <form class="pref-group subpanel-group" @submit.prevent="checkRecovery">
+            <h4>{{ S.person.recoverHeading }}</h4>
+            <div class="person-row">
+              <input v-model="recoveryLine" :placeholder="S.person.recoverPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.recoverLabel" data-testid="recover-line" @input="recovering = null">
+              <button type="submit" :disabled="!recoveryLine.trim()" data-testid="recover-check">{{ S.person.recoverCheck }}</button>
+            </div>
+            <div v-if="recovering" data-testid="recover-confirm">
+              <p class="menu-facts">{{ recovering.keys.length ? S.person.recoverWhose(recovering.name) : S.person.recoverNoKeys }}</p>
+              <ul v-if="recovering.keys.length" class="person-keys">
+                <li v-for="k in recovering.keys" :key="k">
+                  <label><input v-model="keepKeys" type="checkbox" :value="k"> {{ keyName(k) ?? '' }} <code :title="k">{{ short(k) }}</code></label>
+                </li>
+              </ul>
+              <div class="menu-actions"><button type="button" class="danger" data-testid="recover" @click="recover">{{ S.person.recover }}</button></div>
+            </div>
+          </form>
+        </details>
+        <!-- Being you from another device: the usual way is the welcome's (0386); here, asked where it replaces you. -->
+        <details data-testid="account-sign-in-here">
+          <summary>{{ S.account.signInHere }}</summary>
+          <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
+            <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
+            <div class="person-row">
+              <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line" @input="replacing = false">
+              <button type="submit" :disabled="!line.trim() || importing" data-testid="person-import">{{ S.person.import }}</button>
+            </div>
+            <div v-if="replacing && me.identity" class="account-warning" role="alert" data-testid="person-replace-ask">
+              <p class="menu-facts">{{ S.account.replaceAsk(me.identity.name) }}</p>
+              <div class="menu-actions">
+                <button type="button" @click="replacing = false">{{ S.common.cancel }}</button>
+                <button type="button" class="danger" :disabled="importing" data-testid="person-replace" @click="importIdentity(true)">{{ S.account.replace }}</button>
+              </div>
+            </div>
+          </form>
+        </details>
+        <details class="person-advanced" data-testid="person-advanced">
+          <summary>{{ S.account.keys }}</summary>
+          <p class="menu-facts">{{ S.person.signing }}<code :title="me.signing" data-testid="signing-key">{{ short(me.signing) }}</code>{{ S.person.signingAbout }}</p>
+          <p v-if="me.identity" class="menu-facts" data-testid="identity">
+            {{ S.person.identity }}<code :title="me.identity.id">{{ short(me.identity.id) }}</code>{{ S.person.identityAbout }}
+          </p>
+          <ul v-if="devices.length > 1" class="person-keys">
+            <li v-for="d in devices" :key="d.key" :data-testid="`key:${d.key.slice(0, 8)}`">{{ d.name }} <code :title="d.key">{{ short(d.key) }}</code></li>
+          </ul>
+        </details>
+      </section>
+    </template>
+
+    <p v-if="message" :class="['menu-facts', message.ok ? '' : 'person-error']" data-testid="person-status" role="status">{{ message.text }}</p>
+    <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" @cancel="removing = null" @removed="removed" />
+  </div>
+</template>
+
+<style scoped>
+.account-head { margin-top: 0; }
+.account-devices { list-style: none; margin: 8px 0 12px; padding: 0; }
+.account-devices li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.account-devices li:last-child { border-bottom: none; }
+.account-device-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.account-device-name { font-weight: 600; }
+.account-device-remove { margin-left: auto; }
+.account-folded details { margin: 6px 0; }
+.account-folded summary { cursor: pointer; }
+.account-warning { border-left: 3px solid var(--warn); padding-left: 0.75rem; margin: 0.25rem 0 0.75rem; }
+.person-recovery .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+</style>

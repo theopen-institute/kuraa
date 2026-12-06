@@ -280,6 +280,7 @@ function onEscape() {
             :slot-offers="slotOffers ?? []"
             :may-choose-slots="(features ?? []).some((x) => x.mayChange)"
             :set-slot="setSlot ?? (async () => undefined)"
+            @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"

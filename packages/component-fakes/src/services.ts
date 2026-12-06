@@ -5,12 +5,15 @@ import type { BlockClaim, BlockDrawn, BlocksService, CodeChunkDrawer, CodeChunkF
 import { listeners } from './base.js';
 
 type FormatEditor = NonNullable<ReturnType<FormatsService['editor']>>;
+type FormatPage = NonNullable<ReturnType<FormatsService['format']>>;
 type Languages = ReturnType<FormatsService['languages']>;
 
 /** What fake formats are told. */
 export interface FakeFormatsOptions {
   /** Each document type's editor module, by the type's id; none where unsaid. */
   editors?: { [type: string]: FormatEditor };
+  /** Each format's page half (`kuraa.formats` 1.1: its header's form, languages, Source view's look, styles), by the type's id. */
+  formats?: { [type: string]: FormatPage };
   /** The languages the formats give to highlight in, by name. */
   languages?: Languages;
 }
@@ -26,10 +29,12 @@ export interface FakeFormats extends FormatsService {
 /** What a document's format does in an editor (`kuraa.formats`), as the test says. */
 export function fakeFormats(o: FakeFormatsOptions = {}): FakeFormats {
   const editors = { ...o.editors };
+  const formats = { ...o.formats };
   const languages = { ...o.languages };
   const told = listeners<[]>();
   return {
     editor: (type) => editors[type] ?? null,
+    format: (type) => formats[type] ?? null,
     languages: () => languages,
     onChange: (fn) => told.add(fn),
     setEditor(type, editor) {

@@ -37,7 +37,8 @@
       "shown.view": "1.0"
     },
     "provides": {
-      "library.references": "1.0"
+      "library.references": "1.0",
+      "library.citing": "1.0"
     },
     "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.delete", "notify"]
   },
@@ -65,7 +66,6 @@
   "dependencies": {
     "@kuraa-writer/devices": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
-    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",

@@ -12,10 +12,13 @@ import process from 'node:process';
 const SHARED = JSON.parse(readFileSync(join(process.cwd(), '../feature-kit/shared-modules.json'), 'utf8')).modules;
 const exact = SHARED.map((m) => m.name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|');
 
-/** tsup's options for a component's contract, run in its package's folder. */
-export function contractBuild() {
+/**
+ * tsup's options for a component's contract, run in its package's folder: its `/contract`, or the entries named (each
+ * `src/<name>.ts`, served at `/<name>`: format-pandoc's `/contract` and `/editor-contract`, 0428 §7).
+ */
+export function contractBuild(entries = ['contract']) {
   return {
-    entry: { contract: 'src/contract.ts' },
+    entry: Object.fromEntries(entries.map((e) => [e, `src/${e}.ts`])),
     format: 'esm',
     target: 'es2023',
     platform: 'neutral',

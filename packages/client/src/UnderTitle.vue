@@ -2,13 +2,13 @@
 // The line under a document's title (0375): each feature's part of it (a set's
 // fields: its contributions to `editor.underTitle`, 0417 §1), side by side in the
 // order components are listed, drawn for the document opened. The element it is drawn in is put under the title by the
-// format's editor (EditorContext.underTitle), and hidden while every part is empty.
+// editor, which draws the title (docHeader.ts), and hidden while every part is empty.
 // What a part is told of the document (it was edited, whether it may be changed)
 // goes to whoever it asked to be told.
 import { computed, onBeforeUnmount, watch } from 'vue';
 import { type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec } from '@kuraa-writer/format-kit';
+import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { Contributed } from '@kuraa-writer/feature-kit/client';
 import FeatureMount from './FeatureMount.vue';
 
@@ -17,7 +17,8 @@ const props = defineProps<{
   parts: Contributed<UnderTitlePart>[];
   path: string;
   view: () => EditorView | null;
-  headerSpec: HeaderSpec | null;
+  /** The open document's header (docHeader.ts), asked each time: none where its type's header is no block. */
+  header: () => OpenDocumentHeader | null;
   readOnly: boolean;
   /** Goes up whenever the document is edited, or its editor drawn anew. */
   tick: number;
@@ -51,10 +52,7 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
   const ctx: TitleDocument = {
     path: () => props.path,
     view: () => props.view(),
-    header: () => {
-      const view = props.view();
-      return view && props.headerSpec?.fieldsOf ? props.headerSpec.fieldsOf(view) : null;
-    },
+    header: () => props.header(),
     readOnly: () => props.readOnly,
     onDocument: (fn) => {
       listeners.add(fn);

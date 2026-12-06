@@ -33,7 +33,7 @@ const hidden = (name: string) => name.startsWith('.kuraa') || name === '.gitkeep
 const textNow = async (ctx: WorkspaceContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
 /** Whether a file is a document with a title (a Markdown or R Markdown document, say). */
-const isDocument = (ctx: WorkspaceContext, path: string) => !!ctx.typeOf(path)?.title;
+const isDocument = (ctx: WorkspaceContext, path: string) => !!ctx.typeOf(path)?.header?.title;
 
 /** The folders with text of their own, among the workspace's files. */
 export function foldersWithText(paths: readonly string[]): string[] {
@@ -95,7 +95,7 @@ export const subdocumentsFeature = defineHost({
           const nextName = names[names.indexOf(nameOf(path)) + 1];
           const nextPath = nextName === undefined || names.indexOf(nameOf(path)) < 0 ? null : (folderOf(path) ? `${folderOf(path)}/` : '') + nextName;
           const next = nextPath && paths.includes(nextPath) && isDocument(ctx, nextPath)
-            ? { path: nextPath, title: ctx.typeOf(nextPath)!.title!.read((await textNow(ctx, nextPath)) ?? '') ?? nameOf(nextPath) }
+            ? { path: nextPath, title: ctx.typeOf(nextPath)!.header!.title!.read((await textNow(ctx, nextPath)) ?? '') ?? nameOf(nextPath) }
             : null;
           return { next, names };
         }),

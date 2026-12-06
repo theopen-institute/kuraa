@@ -18,7 +18,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./editor": "./src/editor/index.ts"
+    "./editor": "./src/editor/index.ts",
+    "./page-half": "./src/editor/component.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

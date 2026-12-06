@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createBrotliDecompress } from 'node:zlib';
-import type { RendererDownload } from '@kuraa-writer/run-kit';
+import type { FormatDownload } from '@kuraa-writer/format-kit/host';
 import sources from './sources.json' with { type: 'json' };
 
 const LO = sources.libreoffice;
@@ -129,7 +129,7 @@ async function present(): Promise<{ size: number; at: string } | null> {
 }
 
 /** LibreOffice as a download of the office format's service, listed with the tools. */
-export const libreofficeDownload: RendererDownload = {
+export const libreofficeDownload: FormatDownload = {
   id: 'libreoffice',
   label: 'LibreOffice',
   description: 'Opens and edits Word and OpenDocument files in the workspace, as they are (its own WebAssembly build, run here).',

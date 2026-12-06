@@ -62,10 +62,6 @@
       "host": true
     },
     {
-      "name": "@kuraa-writer/run-kit/formats",
-      "host": true
-    },
-    {
       "name": "@kuraa-writer/run-kit/node",
       "host": true
     },
@@ -73,6 +69,14 @@
       "name": "@kuraa-writer/format-kit",
       "host": true,
       "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-kit/prosemirror",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-kit/host",
+      "host": true
     },
     {
       "name": "@kuraa-writer/text-type",
@@ -135,6 +139,15 @@
     {
       "name": "@kuraa-writer/sets/contract",
       "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-pandoc/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-pandoc/editor-contract",
       "page": true
     },
     {

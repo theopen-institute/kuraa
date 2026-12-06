@@ -10,7 +10,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, openIn } from '@kuraa-writer/feature-kit/client';
 import type { PageContext, ViewNavigation } from '@kuraa-writer/feature-kit/client';
-import { REFERENCE_DRAG_TYPE } from '@kuraa-writer/format-kit';
+import { REFERENCE_DRAG_TYPE } from './contract.js';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';
 import { lastDocument } from './store.js';

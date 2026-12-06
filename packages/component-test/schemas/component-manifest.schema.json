@@ -148,14 +148,6 @@
             "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
           }
         },
-        "formatServices": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
-          }
-        },
         "blocks": {
           "minItems": 1,
           "type": "array",
@@ -194,6 +186,11 @@
             "required": [
               "kuraa.run.syncs"
             ]
+          },
+          {
+            "required": [
+              "kuraa.run.formats"
+            ]
           }
         ]
       },
@@ -229,6 +226,11 @@
           {
             "required": [
               "kuraa.run.syncs"
+            ]
+          },
+          {
+            "required": [
+              "kuraa.run.formats"
             ]
           }
         ]

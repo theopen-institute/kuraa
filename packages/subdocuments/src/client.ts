@@ -89,7 +89,7 @@ async function addText(ctx: PageContext, folder: string): Promise<void> {
 }
 
 /** Whether a file is a document with a title, and not a folder's own text (which the tree shows as its folder). */
-const isDocument = (ctx: PageContext, path: string) => !!ctx.files.typeOf(path)?.title && !isFolderText(path);
+const isDocument = (ctx: PageContext, path: string) => !!ctx.files.typeOf(path)?.header?.title && !isFolderText(path);
 
 /**
  * Split at cursor: what follows the cursor (or the selection's start) goes

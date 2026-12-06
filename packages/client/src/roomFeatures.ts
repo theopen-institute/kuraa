@@ -7,7 +7,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { sourceMapOf } from '@kuraa-writer/kernel';
 import type { Contributed, FeatureState, Room } from '@kuraa-writer/feature-kit/client';
 import type { EditorParts, EditorPlugins } from '@kuraa-writer/editor/contract';
-import type { FormatCommands } from '@kuraa-writer/format-kit';
+import type { FormatCommands } from '@kuraa-writer/format-kit/prosemirror';
 import type { Plugin } from 'prosemirror-state';
 import { guardPlugin } from './guardPlugin.js';
 

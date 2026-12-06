@@ -1,14 +1,13 @@
 import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model';
-import type { DocumentOutline, DocumentSemantics, DocumentType, FileIcon, HeaderField, NodeViewHint } from '@kuraa-writer/kernel';
+import type { DocumentSemantics, DocumentType, FileIcon, HeaderField } from '@kuraa-writer/kernel';
 import { pandocMarks, pandocNodes } from './schema.js';
 import { createParser, type ParseHooks } from './parse.js';
 import { createSerializer, type SerializeHooks } from './serialize.js';
-import { pandocTitle } from './title.js';
 import { countConflicts, createMerge } from './merge.js';
 import { pandocReferences } from './references.js';
 import { pandocHeaderOf } from './header.js';
 import { markdownProse } from './prose.js';
-import { pandocLinks, pandocSemantics } from './semantics.js';
+import { pandocSemantics } from './semantics.js';
 
 export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR, pandocMarks, pandocNodes, safeUrl } from './schema.js';
 export { parseFragment, type MdNode, type ParseContext, type ParseHooks } from './parse.js';
@@ -23,8 +22,9 @@ export { authorsShort, bibliographyPaths, entryLabel, headerReferences, headerWi
 export { escapeText, escapeLineStarts, prefixLines, preserve, type SerializeContext, type SerializeHooks } from './serialize.js';
 
 /**
- * The extension point other markdown-family types build on. Every field is
- * general: nothing here knows about any particular dialect built on top.
+ * The extension point other markdown-family types build on (`format-pandoc.extension`, its contract's: 0428 §7). Every
+ * field is general: nothing here knows about any particular dialect built on top. How its nodes look in the editor is
+ * its editor's (`PandocEditorExtension.views`).
  */
 export interface PandocExtension {
   id: string;
@@ -39,7 +39,6 @@ export interface PandocExtension {
   marks?: Record<string, MarkSpec>;
   parse?: ParseHooks;
   serialize?: SerializeHooks;
-  nodeViews?: Record<string, NodeViewHint>;
   /** Its files' icon; a document page if not given. */
   icon?: FileIcon;
   /** What its own nodes mean (0428 §3): each reader asked first, Pandoc's where it answers null (format 3.4). */
@@ -69,23 +68,6 @@ export const DOCUMENT_ICON: FileIcon = {
  */
 export const PANDOC_VERSION = 9;
 
-export const pandocNodeViews: Record<string, NodeViewHint> = {
-  code_block: { kind: 'code', languageAttr: 'info' },
-  front_matter: { kind: 'code', language: 'yaml', header: { attr: '', prefix: 'front matter' } },
-  raw_block: { kind: 'code', language: 'markdown', header: { attr: '', prefix: 'raw' } },
-  math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' } },
-  raw_inline: { kind: 'atom', attr: 'text', className: 'raw-inline' },
-  citation: { kind: 'atom', attr: 'text', className: 'citation' },
-  math_inline: { kind: 'atom', attr: 'tex', className: 'math-inline', prefix: '$', suffix: '$' },
-  // Footnotes, inline notes and their references are drawn by the editor module (./editor/notes.ts).
-};
-
-/** Pandoc's headings and its header (`DocumentType.outline`), for what reads documents of any type. */
-export const pandocOutline: DocumentOutline = {
-  heading: (node) => (node.type.name === 'heading' ? Number(node.attrs.level) || 1 : null),
-  header: (node) => node.type.name === 'front_matter',
-};
-
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };
   // Keep `text` and the inline nodes after the block nodes, as ProseMirror prefers.
@@ -106,11 +88,9 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
     schema,
     parse,
     serialize,
-    title: pandocTitle,
     prose: markdownProse,
     // The one header (0428 §2): its fields in the text, as before, and its title, block and fields' meaning.
     header: pandocHeaderOf(schema, ext?.headerFields),
-    markdown: true,
     // Pandoc's Markdown is itself the interchange (0428 §4); so is a dialect built on it (R Markdown's chunks are
     // fenced blocks Pandoc reads).
     toPandoc: (text) => text,
@@ -118,10 +98,7 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
     merge: createMerge(parse),
     conflicts: countConflicts,
     references: pandocReferences,
-    outline: pandocOutline,
-    links: pandocLinks,
     icon: () => ext?.icon ?? DOCUMENT_ICON,
-    editor: { nodeViews: { ...pandocNodeViews, ...(ext?.nodeViews ?? {}) } },
   };
 }
 

@@ -67,7 +67,7 @@ export const POINTS = Object.freeze({
   'kuraa.rooms': '1.0',
   // What a document's format does in an editor (its editor module, the languages formats give), and the blocks block
   // renderers draw in it (0423 §4, formats.ts): page parts', by name.
-  'kuraa.formats': '1.0',
+  'kuraa.formats': '1.1',
   'kuraa.blocks': '1.0',
   // The core's own points (0417 §5): what the core asks of the features in use, contributed to as any point is.
   'kuraa.compile-folder': '1.0',

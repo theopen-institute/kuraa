@@ -24,7 +24,8 @@ const ROOT = resolve(import.meta.dirname, '..');
 /** Each kit's package, and the file its table of points (`POINTS`) is in. */
 export const KITS = [
   { name: '@kuraa-writer/feature-kit', pkg: 'packages/feature-kit/package.json', table: 'packages/feature-kit/src/points.ts' },
-  { name: '@kuraa-writer/format-kit', pkg: 'packages/format-kit/package.json', table: 'packages/format-kit/src/points.ts' },
+  // editor-kit until 0428 step 3: read where it was at a release before the rename.
+  { name: '@kuraa-writer/format-kit', pkg: 'packages/format-kit/package.json', table: 'packages/format-kit/src/points.ts', former: { pkg: 'packages/editor-kit/package.json', table: 'packages/editor-kit/src/points.ts' } },
   { name: '@kuraa-writer/run-kit', pkg: 'packages/run-kit/package.json', table: 'packages/run-kit/src/base.ts' },
 ];
 
@@ -69,9 +70,11 @@ export function pointsChange(before, after) {
 export function kitVersions(read, since, at) {
   return KITS.filter((kit) => read(at, kit.pkg) !== null).map((kit) => {
     const now = JSON.parse(read(at, kit.pkg)).version;
-    const thenText = since ? read(since, kit.pkg) : null;
+    // At the last release under its former name, where it was renamed since.
+    const was = since && read(since, kit.pkg) === null && kit.former ? kit.former : kit;
+    const thenText = since ? read(since, was.pkg) : null;
     const then = thenText ? JSON.parse(thenText).version : now;
-    const before = since ? parsePoints(read(since, kit.table) ?? '') : null;
+    const before = since ? parsePoints(read(since, was.table) ?? '') : null;
     const after = parsePoints(read(at, kit.table) ?? '');
     if (!after) throw new Error(`${kit.table} at ${at} has no table of points (export const POINTS = Object.freeze({ … }))`);
     const { change, why } = since ? pointsChange(before, after) : { change: null, why: [] };

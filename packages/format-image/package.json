@@ -18,7 +18,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./view": "./src/view/index.ts"
+    "./view": "./src/view/index.ts",
+    "./page-half": "./src/view/component.ts"
   },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",

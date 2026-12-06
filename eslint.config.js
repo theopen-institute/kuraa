@@ -15,6 +15,9 @@ const merge = (...rules) => {
   const patterns = rules.flatMap((r) => r['no-restricted-imports'][1].patterns);
   return { 'no-restricted-imports': ['error', { patterns }] };
 };
+// A format's package (0428: format-kit, the format contract, is no format: `@kuraa-writer/format-*` but format-kit).
+const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
+const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
 const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
 // The features (decisions 0082, 0091): the standard list's (what @kuraa-writer/features depends on) and the
 // example. Every package that depends on the feature contract is one of these or the core: a new feature
@@ -86,7 +89,7 @@ const noPrograms = restrict(['node:child_process', 'child_process'], 'The host s
 const hostCore = [
   restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
   restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no run component; the program that starts it passes them.'),
-  restrict(['@kuraa-writer/format-*'], 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa-writer/formats.'),
+  restrictRegex(FORMAT_PACKAGE, 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa-writer/formats.'),
   noFeatures,
   noYjs,
 ];
@@ -121,11 +124,20 @@ export default tseslint.config(
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
     files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/formats/src/**'],
-    ignores: ['packages/format-*/src/component.ts'],
+    ignores: ['packages/format-*/src/component.ts', 'packages/format-pandoc/src/editor-contract.ts', 'packages/formats/src/host.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'Format packages use prosemirror-model only and run headless.'),
       restrict(['./editor', './editor/*', '../editor/*', '@kuraa-writer/*/editor', './view', './view/*', '../view/*', '@kuraa-writer/*/view', '@kuraa-writer/format-kit'], "A format's core must not load its editor or view module: the host loads the core."),
+      noYjs,
+    ),
+  },
+  {
+    // The standard formats' services in the host (0428 §6): each format's host half's member, by format-kit's /host.
+    files: ['packages/formats/src/host.ts'],
+    rules: merge(
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'The formats list imports format packages and format-kit only.'),
+      restrict(['prosemirror-state', 'prosemirror-view', '@codemirror/*', 'vue'], 'Format services run in the host.'),
       noYjs,
     ),
   },
@@ -144,7 +156,8 @@ export default tseslint.config(
     // A format's editor module (and the list of them): what the format does in the
     // browser editor. ProseMirror's editing code is allowed; the session, host and
     // client are not, and the module talks to the client only through format-kit.
-    files: ['packages/format-*/src/editor/**', 'packages/formats/src/editor.ts'],
+    // format-pandoc's editor contract (0428 §7) is its editor module's extension point.
+    files: ['packages/format-*/src/editor/**', 'packages/formats/src/editor.ts', 'packages/format-pandoc/src/editor-contract.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Editor modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['@codemirror/*', 'vue', 'node:*'], 'Editor modules use ProseMirror only.'),
@@ -173,7 +186,7 @@ export default tseslint.config(
   },
   {
     // Office documents (0219): a shown type (its core and its engine's shapes, loaded by the host and the client:
-    // headless), its view module (the browser), and its format service in the host (a run component, Node).
+    // headless), its view module (the browser), and its format service in the host (its host half's, 0428 §6, Node).
     files: ['packages/office/src/index.ts', 'packages/office/src/engine/protocol.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/run-kit', '@kuraa-writer/format-kit'], "The office format's core and its engine's shapes import kernel only."),
@@ -191,9 +204,10 @@ export default tseslint.config(
     ),
   },
   {
-    files: ['packages/office/src/service.ts', 'packages/office/src/download.ts', 'packages/office/src/png.ts', 'packages/office/src/component.ts', 'packages/office/src/engine/host-engine.ts', 'packages/office/src/engine/worker-script.ts'],
+    files: ['packages/office/src/service.ts', 'packages/office/src/download.ts', 'packages/office/src/png.ts', 'packages/office/src/format-component.ts', 'packages/office/src/engine/host-engine.ts', 'packages/office/src/engine/worker-script.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/format-kit', '@kuraa-writer/format-*', 'vue', '@codemirror/*', 'prosemirror-*'], 'A format service depends on @kuraa-writer/run-kit only.'),
+      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/run-kit*', 'vue', '@codemirror/*', 'prosemirror-*'], "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),
+      restrictRegex('^@kuraa-writer/format-(?!kit(/host)?$)', "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),
       noYjs,
     ),
   },
@@ -269,6 +283,17 @@ export default tseslint.config(
     ),
   },
   {
+    // Its main entry and /host import no ProseMirror editor package (0428 §7): a host half on Bare and a feature reading
+    // a type's `semantics` load nothing of an editor. ProseMirror's editor module is /prosemirror's.
+    files: ['packages/format-kit/src/index.ts', 'packages/format-kit/src/points.ts', 'packages/format-kit/src/blocks.ts', 'packages/format-kit/src/host.ts'],
+    rules: merge(
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'format-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      restrict(['vue', 'node:*', '@codemirror/*'], 'format-kit is the format contract: it takes from the kernel alone (0245).'),
+      restrict(['prosemirror-state', 'prosemirror-view', './prosemirror', './prosemirror.js'], "format-kit's main entry and /host import no ProseMirror editor package (0428 §7): the editor module is /prosemirror's."),
+      noYjs,
+    ),
+  },
+  {
     // The type of lines (0245): published and shared by name, as the contracts are; built on the kernel alone.
     files: ['packages/text-type/src/**'],
     rules: merge(
@@ -302,7 +327,8 @@ export default tseslint.config(
     files: ['packages/client/src/**'],
     rules: merge(
       restrict(['@kuraa-writer/host*', 'node:*'], 'client never imports host; they meet over HTTP and WebSocket.'),
-      restrict(['@kuraa-writer/format-*', '@kuraa-writer/formats*', '@kuraa-writer/blocks-*'], 'The client is given its formats and block renderers by its shell (AppProps: types, editors, views, blocks), as it is given features: decision 0242.'),
+      restrict(['@kuraa-writer/formats*', '@kuraa-writer/blocks-*'], 'The client is given its formats and block renderers by its shell (AppProps: types, formats, blocks), as it is given features: decision 0242.'),
+      restrictRegex(FORMAT_PACKAGE, 'The client is given its formats and block renderers by its shell (AppProps: types, formats, blocks), as it is given features: decision 0242.'),
       noFeatures,
       noYjs,
     ),

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { knitrHeader, rmarkdown } from '../src/index.js';
+import { rmarkdownEditor } from '../src/editor/index.js';
 import { corpusFiles, runFormatSuite } from '../../../tests/format-suite.js';
 
 runFormatSuite(rmarkdown, corpusFiles(/\.rmd$/i), {
   oracleKnownDiffs: {},
   // Pandoc's readers, which its corpus has nodes for (format-pandoc's tests); R Markdown's few files have none.
   unseen: ['links', 'docLink', 'image', 'note', 'lineBreak'],
+  views: rmarkdownEditor.views,
 });
 
 describe('what R Markdown means (format 3.4, 0428)', () => {

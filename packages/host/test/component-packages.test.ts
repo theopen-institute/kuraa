@@ -88,8 +88,19 @@ describe('components named by package', () => {
     await expect(loadComponents([{ type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
     await expect(loadComponents([{ type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
     const lines = { id: 'acme.lines', host: './h.js', brings: { formats: ['acme.lines'] } };
-    expect(manifestProblem({ ...lines, requires: { 'kuraa.format': '3.0' } }, null)).toBeNull();
-    expect(manifestProblem({ ...lines, requires: { 'kuraa.format': '1.4' } }, null)).toMatch(new RegExp(`it requires kuraa\\.format 1\\.4; this Kuraa offers kuraa\\.format 3\\.${FORMAT_API_MINOR}$`));
+    expect(manifestProblem({ ...lines, requires: { 'kuraa.format': '4.0' } }, null)).toBeNull();
+    expect(manifestProblem({ ...lines, requires: { 'kuraa.format': '3.4' } }, null)).toMatch(new RegExp(`it requires kuraa\\.format 3\\.4; this Kuraa offers kuraa\\.format 4\\.${FORMAT_API_MINOR}$`));
+  });
+
+  it('take a shown type’s service from its format’s host half, and refuse one on a document type (0428 §6)', async () => {
+    const shown = { shown: true, id: 'acme.box', version: 1, label: 'Boxes', match: (p: string) => p.endsWith('.box'), mediaType: 'application/octet-stream' };
+    const service = { label: 'Box maker', open: () => ({ routes: [] }) };
+    const loaded = await loadComponents([{ type: shown, service } as never]);
+    expect(loaded.formats.map((t) => t.id)).toEqual(['acme.box']);
+    expect(loaded.formatServices).toEqual([['acme.box', service]]);
+    await expect(loadComponents([{ type: shown, service: { label: 'No open' } } as never])).rejects.toThrow(/gives a service, which is a shown type's, with a label and open\(\)/);
+    // The run kind it was before (kuraa.run.formats, 0219) is gone: a manifest naming it is told where it went.
+    expect(manifestProblem({ id: 'acme.box', host: './h.js', brings: { formats: ['acme.box'] }, requires: { 'kuraa.run.formats': '1.0' } }, null)).toMatch(/kuraa\.run\.formats/);
   });
 
   it('take a theme as data, checked, and refuse one that hides the app’s text or warnings (0196, step 4)', async () => {

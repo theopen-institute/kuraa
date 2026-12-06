@@ -1,19 +1,20 @@
-// The formats the app has (App.vue's): its own document types, editor modules and views, with those components'
-// client halves bring (0196, step 7); which of them the open workspace's host has on; which editor modules this person
-// turned off (Components); and a file's type by them. What a document's format does in an editor is given the editor
-// as `kuraa.formats` (0423 §4): its editor module, the languages formats give, told as they change.
+// The formats the app has (App.vue's): its own formats' page halves (types, editor modules, views and the neutral
+// members, 0428 §1), with those components' page halves bring (0196, step 7); which of them the open workspace's host
+// has on; which editor modules this person turned off (Components); and a file's type by them. What a document's format
+// does in an editor is given the editor as `kuraa.formats` (0423 §4): its editor module, its page half, the languages
+// formats give, told as they change.
 import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
-import type { Format, FormatEditor, FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
+import type { FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
+import type { EditorFormat, FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 import type { FormatsService } from '@kuraa-writer/feature-kit/client';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { loadEditorsOff } from './editor-choices.js';
 
 export interface FormatsContext {
-  /** The app's own types, editors and views (AppProps): first where a component's have the same id. */
+  /** The app's own types and formats' page halves (AppProps): first where a component's have the same id. */
   types: () => FormatType[];
-  editors: () => Record<string, FormatEditor>;
-  views: () => Record<string, FormatView>;
+  formats: () => EditorFormat[];
   /** The open workspace, as its host says it: the types it has on. */
   workspace: () => WorkspaceInfo | null;
   /** A file of the list, as shown, by path. */
@@ -24,23 +25,47 @@ export interface FormatsContext {
 
 export function useFormats(ctx: FormatsContext) {
   /**
-   * Formats from components' client halves (0196, step 7), as the page loads them (the feature host): after the app's
-   * own, whose types, editors and views come first where both have an id.
+   * Formats from components' page halves (0196, step 7), as the page loads them (the feature host): after the app's
+   * own, whose types and page halves come first where both have an id.
    */
-  const componentFormats = shallowRef<Format[]>([]);
+  const componentFormats = shallowRef<EditorFormat[]>([]);
   const allTypes = computed<FormatType[]>(() => {
     const own = new Set(ctx.types().map((t) => t.id));
     return [...ctx.types(), ...componentFormats.value.map((f) => f.type).filter((t) => !own.has(t.id))];
   });
-  const allEditors = computed<Record<string, FormatEditor>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : []))), ...ctx.editors() }));
-  // The languages they highlight in, for every format's code (0298), whether or not their editing is on: the first
-  // format's where two give one name.
+  /** Every page half by its type's id: the app's own first, a component's for an id the app has none of. */
+  const allPages = computed<Record<string, EditorFormat>>(() => ({ ...Object.fromEntries(componentFormats.value.map((f) => [f.type.id, f])), ...Object.fromEntries(ctx.formats().map((f) => [f.type.id, f])) }));
+  const allEditors = computed<Record<string, FormatEditor>>(() => Object.fromEntries(Object.entries(allPages.value).flatMap(([id, f]) => (f.editor ? [[id, f.editor]] : []))));
+  // The languages they highlight in, for every format's code (0298), their page halves' whether or not their editing is
+  // on: the first format's where two give one name.
   const formatLanguages = computed(() => {
     const out: { [name: string]: HighlightLanguage } = {};
-    for (const e of Object.values(allEditors.value)) for (const [name, l] of Object.entries(e.languages ?? {})) if (!(name in out)) out[name] = l;
+    for (const f of Object.values(allPages.value)) for (const [name, l] of Object.entries(f.languages ?? {})) if (!(name in out)) out[name] = l;
     return markRaw(out);
   });
-  const allViews = computed<Record<string, FormatView>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.view ? [[f.type.id, f.view]] : []))), ...ctx.views() }));
+  // Each format's look (its page half's `styles`, 0428 §5), on the page while the format is: one <style> each, taken
+  // away as the format goes (a component's turned off), changed as its styles change.
+  const shownStyles = new Map<string, HTMLStyleElement>();
+  watch(allPages, (pages) => {
+    if (typeof document === 'undefined') return;
+    for (const [id, el] of shownStyles) {
+      if (typeof pages[id]?.styles === 'string') continue;
+      el.remove();
+      shownStyles.delete(id);
+    }
+    for (const [id, f] of Object.entries(pages)) {
+      if (typeof f.styles !== 'string') continue;
+      let el = shownStyles.get(id);
+      if (!el) {
+        el = document.createElement('style');
+        el.dataset.format = id;
+        document.head.append(el);
+        shownStyles.set(id, el);
+      }
+      if (el.textContent !== f.styles) el.textContent = f.styles;
+    }
+  }, { immediate: true });
+  const allViews = computed<Record<string, FormatView>>(() => Object.fromEntries(Object.entries(allPages.value).flatMap(([id, f]) => (f.view ? [[id, f.view]] : []))));
   const registry = computed(() => {
     const r = new TypeRegistry();
     for (const t of allTypes.value) if (!isShownType(t)) r.register(t);
@@ -78,12 +103,13 @@ export function useFormats(ctx: FormatsContext) {
     return !!t && !!h && h.version !== t.version;
   };
 
-  /** What a document's format does in an editor (`kuraa.formats` 1.0), as an editor is given it. */
+  /** What a document's format does in an editor (`kuraa.formats` 1.1), as an editor is given it. */
   const service: FormatsService = {
     editor: (typeId) => editorFor(typeId) ?? null,
+    format: (typeId) => allPages.value[typeId] ?? null,
     languages: () => formatLanguages.value,
-    onChange: (fn) => watch([allEditors, editorsOff], () => fn()),
+    onChange: (fn) => watch([allPages, editorsOff], () => fn()),
   };
 
-  return { service, componentFormats, allTypes, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt };
+  return { service, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt };
 }

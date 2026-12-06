@@ -1,6 +1,6 @@
 import type { Mark, Node as PMNode } from 'prosemirror-model';
-import type { DocumentSemantics, DocumentType, HeaderField, NodeViewHint } from '@kuraa-writer/kernel';
-import { createPandocType, pandocMarks, pandocNodeViews, PANDOC_VERSION } from '@kuraa-writer/format-pandoc';
+import type { DocumentSemantics, DocumentType, HeaderField } from '@kuraa-writer/kernel';
+import { createPandocType, pandocMarks, PANDOC_VERSION } from '@kuraa-writer/format-pandoc/contract';
 
 // R Markdown: Pandoc markdown plus knitr code chunks and inline R code.
 // Built only through the PandocExtension point; nothing is executed.
@@ -129,10 +129,4 @@ export const rmarkdown: DocumentType = createPandocType({
   // A chunk's language and run (0428 §3); Pandoc's for the rest.
   semantics: { code: chunkCode },
   headerFields: rmarkdownHeaderFields,
-
-  // Code keeps its lines whole and scrolls sideways, as in RStudio.
-  nodeViews: {
-    code_chunk: { kind: 'code', language: 'r', header: { attr: 'header', prefix: '{', suffix: '}' }, run: { engineAttr: 'engine', parseHeader: knitrHeader }, wrap: false },
-    code_block: { ...pandocNodeViews.code_block!, wrap: false } as NodeViewHint,
-  },
 });

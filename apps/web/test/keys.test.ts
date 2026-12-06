@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { standardFeatureClients } from '@kuraa-writer/features/client';
 import { clients as exampleClients } from '@kuraa-writer/feature-example/client';
-import { standardEditors } from '@kuraa-writer/formats/editor';
+import { standardPages } from '@kuraa-writer/formats/editor';
 import { claimKeys, takenKeys } from '@kuraa-writer/client/commands';
 import { moduleCommands } from '@kuraa-writer/client/module-commands';
 import type { PageContext } from '@kuraa-writer/feature-kit/client';
@@ -34,7 +34,7 @@ describe('the standard features’ keys', () => {
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     const { commands, failed } = moduleCommands(Object.values({ ...standardFeatureClients, ...exampleClients }), nothing);
     expect(failed.map((f) => `${f.feature}: ${String(f.error)}`)).toEqual([]);
-    const { refused } = claimKeys(commands, takenKeys(standardEditors));
+    const { refused } = claimKeys(commands, takenKeys(Object.fromEntries(standardPages.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : [])))));
     expect(refused.map(({ command: c, by }) => `${c.feature} ${c.id} (${c.keys}): ${by}`)).toEqual([]);
     // There is something to check.
     expect(commands.filter((c) => c.keys).length).toBeGreaterThan(5);

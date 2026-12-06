@@ -14,11 +14,16 @@
     },
     "requires": {
       "kuraa.format": "4.0"
+    },
+    "uses": {
+      "format-pandoc.extension": "1.0",
+      "library.citing": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
-    "./editor": "./src/editor/index.ts"
+    "./editor": "./src/editor/index.ts",
+    "./page-half": "./src/editor/component.ts"
   },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",

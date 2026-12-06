@@ -98,7 +98,7 @@ export const templatesFeature = defineHost({
 
     /** Whether a path is a template here: a document with a title, in a templates folder. */
     async function isTemplate(path: string, paths: readonly string[]): Promise<boolean> {
-      return !bad(path) && paths.includes(path) && !!ctx.typeOf(path)?.title && inTemplates(path, await templatesFolders(ctx, paths)) !== null;
+      return !bad(path) && paths.includes(path) && !!ctx.typeOf(path)?.header?.title && inTemplates(path, await templatesFolders(ctx, paths)) !== null;
     }
 
     /** A folder's file written as it is to say: made, written again, or taken away where it says nothing. */

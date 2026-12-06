@@ -95,7 +95,7 @@ import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 import { refreshLanguage } from './language.js';
 
-const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
+const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, formats: () => [], features: () => ({}) });
 // What the device offers, for what the app draws (0369: `usePlatform()`).
 provide(PLATFORM_KEY, () => props.shell.platform ?? NO_PLATFORM);
 // The shell's block renderers (0242), taken as a component's are, before any component's.
@@ -108,8 +108,7 @@ for (const r of props.blocks ?? []) addBlockRenderer(r, null);
 // turned off, and a file's type by them (formats.ts).
 const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
-  editors: () => props.editors,
-  views: () => props.views,
+  formats: () => props.formats,
   workspace: () => workspace.value,
   fileAt: (p) => fileAt(p),
   isDraft: (p) => drafts.value.has(p),
@@ -715,11 +714,14 @@ const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt,
 });
 
 
-/** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through its view. */
+/**
+ * The open document's header, for Document settings to edit: its format's page half draws the form (0428 §1, whether or
+ * not its editing is on), the editor gives it the header, through its view (docHeader.ts), where its header is a block.
+ */
 const header = computed(() => {
-  const module = type.value ? editorFor(type.value.id) : undefined;
-  const v = activeView.value;
-  return module?.headerForm && v ? { view: v, form: module.headerForm, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
+  const t = type.value;
+  const form = t ? formatsService.format(t.id)?.headerForm : undefined;
+  return t && form && t.header?.block && activeView.value ? { type: t, form, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
@@ -1323,6 +1325,7 @@ const paneApp: PaneGroupApp = {
   showPage,
   fileAt,
   editorFor,
+  formatPage: (typeId) => formatsService.format(typeId),
   documentOf: (group) => docs.of(group),
   documentTick: (group) => docs.tick(group),
   documentView: (group) => docs.view(group),
@@ -1549,7 +1552,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :can-add-workspace="canAdd"
-      :editors="editors"
+      :editors="allEditors"
       :editors-off="editorsOff"
       :tools-key="toolsKey"
       :features="fh.status.value"

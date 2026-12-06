@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
-import type { EditorContext } from '@kuraa-writer/format-kit';
+import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
 import { pandocMarkdown as md } from '../src/index.js';
 import { arrangeNotes, createPandocEditor, pandocKeys } from '../src/editor/index.js';
 import { noteLabel, noteText } from '../src/editor/notes.js';
@@ -17,6 +17,7 @@ const ctx: EditorContext = {
   history: { undo: () => false, redo: () => false },
   isRemote: () => false,
   ui: { askText: async () => null, askConfirm: async () => false },
+  service: () => null,
 };
 
 /** An editor's state for a file, with the Pandoc editor's behaviour (its plugins), the cursor at `text`. */

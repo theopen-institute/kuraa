@@ -25,6 +25,8 @@
     "packages/onetext/src/contract.ts",
     "packages/search/src/contract.ts",
     "packages/sets/src/contract.ts",
+    "packages/format-pandoc/src/contract.ts",
+    "packages/format-pandoc/src/editor-contract.ts",
     "packages/feature-ui/src",
     "packages/feature-ui/src/**/*.vue",
     "packages/component-test/src",

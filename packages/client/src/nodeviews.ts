@@ -1,5 +1,7 @@
-// Client implementations of the node view hints that document types declare.
-import type { NodeViewHint } from '@kuraa-writer/kernel';
+// The editor's node views for the looks a format's editor module gives its nodes (format-kit's `NodeLook`, 0428 §1:
+// 0002's hints, moved from the type to the editor module): code blocks and chips. Which blocks run, and with what, is
+// the type's `semantics.code` (0428 §3).
+import type { NodeLook } from '@kuraa-writer/format-kit/prosemirror';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { Compartment } from '@codemirror/state';
@@ -94,7 +96,7 @@ class CodeView implements NodeView {
   /** What its type says of the block: whether it runs, and with what engine (0428 §3). */
   private readonly code: CodeReader | undefined;
 
-  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'code' }>, ctx: NodeViewContext = {}) {
+  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
     this.dom.className = `code-node code-node-${node.type.name}`;
     this.isEditable = view.editable;
@@ -591,7 +593,7 @@ class CodeView implements NodeView {
 /** An inline atom shown as a chip (citation, inline math, raw markup); double-click to edit its source. */
 class AtomView implements NodeView {
   dom: HTMLElement;
-  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'atom' }>, ask?: NodeViewContext['ask']) {
+  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'atom' }>, ask?: NodeViewContext['ask']) {
     this.dom = document.createElement('span');
     this.dom.className = `atom ${hint.className ?? ''}`;
     this.render();
@@ -618,7 +620,7 @@ class AtomView implements NodeView {
   ignoreMutation() { return true; }
 }
 
-export function buildNodeViews(hints: Record<string, NodeViewHint>, ctx: NodeViewContext = {}): Record<string, NodeViewConstructor> {
+export function buildNodeViews(hints: Record<string, NodeLook>, ctx: NodeViewContext = {}): Record<string, NodeViewConstructor> {
   const out: Record<string, NodeViewConstructor> = {};
   for (const [name, hint] of Object.entries(hints)) {
     out[name] = (node, view, getPos) =>

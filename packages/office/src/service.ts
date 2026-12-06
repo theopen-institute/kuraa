@@ -1,4 +1,5 @@
-// The office format's service in the host (decision 0219): run-kit's FormatService for the `office` shown type.
+// The office format's service in the host (decision 0219): its host half's `service` (format-kit's FormatService, 0428 §6)
+// for the `office` shown type.
 // Each workspace keeps its open documents here, one LibreOffice document for each file anyone has open, with a
 // LibreOfficeKit view for each page looking at it (a viewer: its own cursor and selection). The page asks for tiles
 // (PNGs), posts its input, and long-polls for what LibreOffice says to its view.
@@ -8,7 +9,7 @@
 // minutes, when its last viewer leaves, and at once when asked. A file changed elsewhere since it was read (pulled,
 // or written by another program) is never overwritten: what was typed is saved beside it as a copy, and said.
 import { createHash, randomBytes } from 'node:crypto';
-import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/run-kit';
+import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { libreofficeDir, libreofficeDownload, fetchLibreoffice, fetchProgress } from './download.js';
 import { HostOfficeEngine } from './engine/host-engine.js';
 import { KEY, LOK, TILE_PX, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from './engine/protocol.js';
@@ -424,9 +425,9 @@ export async function copyPath(path: string, date: string, free: (p: string) => 
 
 /** The office format's service: LibreOffice in the host for `office` documents. */
 export const officeService: FormatService = {
-  type: 'office',
   label: 'LibreOffice',
   downloads: [libreofficeDownload],
+  acknowledges: [{ name: 'LibreOffice', licence: 'MPL-2.0', url: 'https://www.libreoffice.org', about: 'Opening and saving Office documents: Word, Excel and PowerPoint files, and their open formats.', group: 'programs' }],
   open: (ctx) => new OfficeSession(ctx),
 };
 

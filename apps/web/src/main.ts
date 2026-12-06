@@ -1,5 +1,5 @@
 // The web shell: the client with the standard formats (the same ones the host
-// loads), their editor and view modules, the standard features' client halves,
+// loads), their page halves (editor and view modules, 0428 §1), the standard features' client halves,
 // and Kuraa's own block renderer (Mermaid: 0242, passed in as the rest are).
 // First: whose storage in this browser the app and its components use (0173), before any of them loads.
 import { personHere } from './scope.js';
@@ -8,7 +8,7 @@ import '@kuraa-writer/client/language-start';
 import '@kuraa-writer/client/style.css';
 import { mountApp, type Page } from '@kuraa-writer/client';
 import { standardTypes } from '@kuraa-writer/formats';
-import { standardEditors, standardViews } from '@kuraa-writer/formats/editor';
+import { standardPages } from '@kuraa-writer/formats/editor';
 import { standardFeatureClients } from '@kuraa-writer/features/client';
 import { mermaidRenderer } from '@kuraa-writer/blocks-mermaid';
 import { resolveShell } from './shell.js';
@@ -22,4 +22,4 @@ const { shell, overrides, defaults: given } = resolveShell();
 // Someone added to a device several people use (0402), or the device signed out: no name taken from the computer (its
 // git identity, a link's): the welcome asks who it is, and offers those kept here.
 const defaults = personHere() ? {} : given;
-mountApp(document.getElementById('root')!, { types: standardTypes, editors: standardEditors, views: standardViews, features, blocks: [mermaidRenderer], shell, overrides, defaults });
+mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, blocks: [mermaidRenderer], shell, overrides, defaults });

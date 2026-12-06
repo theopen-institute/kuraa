@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { type OverTitleDocument, type OverTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
-import type { HeaderSpec, WorkspaceFiles } from '@kuraa-writer/format-kit';
+import type { OpenDocumentHeader, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import type { Contributed } from '@kuraa-writer/feature-kit/client';
@@ -22,7 +22,8 @@ const props = defineProps<{
   parts: Contributed<OverTitlePart>[];
   path: string;
   view: () => EditorView | null;
-  headerSpec: HeaderSpec | null;
+  /** The open document's header (docHeader.ts), asked each time: none where its type's header is no block. */
+  header: () => OpenDocumentHeader | null;
   readOnly: boolean;
   /** Goes up whenever the document is edited, or its editor drawn anew. */
   tick: number;
@@ -32,8 +33,7 @@ const props = defineProps<{
 }>();
 
 const header = () => {
-  const view = props.view();
-  return view && props.headerSpec?.fieldsOf ? props.headerSpec.fieldsOf(view) : null;
+  return props.header();
 };
 
 const listeners = new Set<() => void>();

@@ -519,7 +519,7 @@ const fileRoutes: Route[] = [
     if (!lexists(absFrom)) throw new HttpError(404, 'No such file or folder');
     if (title !== undefined) {
       // Checked as the kind of file it will be (a text file renamed to a document gets its first title).
-      if (!host.typeFor(to)?.title) throw new HttpError(400, `${to} would not be a document with a title`);
+      if (!host.typeFor(to)?.header?.title) throw new HttpError(400, `${to} would not be a document with a title`);
       await host.checkTitle(from, title, to);
     }
     if (to === from) {

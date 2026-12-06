@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Settings › Document (decision 0064): the open document's own settings, saved
 // in its file, for everyone who opens it: its header (a title, authors, a
-// bibliography, …), in the form its format draws (`FormatEditor.headerForm`,
-// Pandoc's: the client's own until 0298), written as the window closes
+// bibliography, …), in the form its format draws (its page half's `headerForm`,
+// 0428 §1; Pandoc's: the client's own until 0298), written as the window closes
 // (commit), as one edit that can be undone (0063). With no document open, or
 // one whose kind has no settings of its own, it says so. The document opened
 // again while the window is open (a feature turned on, its format's editing
@@ -10,15 +10,17 @@
 // changed in it kept and written as the window closes, through the editor's
 // view as it is by then. Another document open, the form is that one's.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
-import type { FormatEditor, HeaderForm } from '@kuraa-writer/format-kit';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import type { FormatPage, HeaderForm } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';
+import { openHeader } from './docHeader.js';
 
-type Header = { view: EditorView; form: NonNullable<FormatEditor['headerForm']>; version: number; hidden?: string[] };
+type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; version: number; hidden?: string[] };
 const props = defineProps<{
   path: string | null;
-  /** The open document's header, to edit, if its format draws a form for one: the live editor's view, and the form. */
+  /** The open document's header, to edit, if its format draws a form for one: its type, and the form. */
   header: Header | null;
   /** The document is still opening (its editor not ready yet). */
   opening: boolean;
@@ -45,9 +47,14 @@ watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, dr
   form = null;
   if (!el || !path || !draw) return;
   el.replaceChildren();
+  const type = held.value!.type;
   form = draw(el, {
     path,
-    view: props.view,
+    // The open document's header through the live view as it is when asked (docHeader.ts).
+    header: () => {
+      const v = props.view();
+      return v && !v.isDestroyed ? openHeader(type, v) : null;
+    },
     onChange: (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);

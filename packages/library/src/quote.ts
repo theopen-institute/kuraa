@@ -3,14 +3,13 @@
 // the PDF is: as linked (`.kuraa/sources.json`, kept by the host half, following the PDF as it moves), else as its name
 // says (`smith2020.pdf` where the workspace's bibliography has `smith2020`), else asked, once, and linked.
 import { createApp, h } from 'vue';
-import type { FileSelection, PageContext, Quotation } from '@kuraa-writer/feature-kit/client';
+import type { FileSelection, PageContext } from '@kuraa-writer/feature-kit/client';
 import type { ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
 import ChooseReference from './ChooseReference.vue';
 import type { SourceLink } from './index.js';
 import { ENTRIES, LINK_PDF, PDF_SOURCE } from './routes.js';
 import { S } from './strings.js';
-import type { ReferenceListItem } from './contract.js';
-import { REFERENCE_SERVICE, type ReferenceService } from './contract.js';
+import { REFERENCE_SERVICE, type Quotation, type ReferenceListItem, type ReferenceService } from './contract.js';
 
 /** Where a place is in a PDF, as a citation's locator says it: its printed page where it has one, else its page. */
 function locatorOf(file: ShownFile, offset: number): string | undefined {

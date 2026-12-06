@@ -1,10 +1,9 @@
 // The R Markdown editor: the Pandoc editor, plus knitr chunks. A fence with a
 // header in braces (```{r label, echo=FALSE}) makes a chunk, by Enter or a
-// space; ⌥⌘I inserts an empty R chunk. Running chunks is the client's job
-// (the format's node view hint says chunks can run).
-import { createPandocEditor, insertNode } from '@kuraa-writer/format-pandoc/editor';
-import type { FormatEditor } from '@kuraa-writer/format-kit';
-import { rmarkdownHeaderFields } from '../index.js';
+// space; ⌥⌘I inserts an empty R chunk. Running chunks is the editor's (what a chunk runs is the type's
+// `semantics.code`, 0428 §3); how a chunk looks is this module's (`views`).
+import { createPandocEditor, insertNode } from '@kuraa-writer/format-pandoc/editor-contract';
+import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 
 const chunkAttrs = (header: string) => ({ header, engine: /^\s*([A-Za-z][\w-]*)/.exec(header)?.[1] ?? 'r' });
 
@@ -21,6 +20,11 @@ export const rmarkdownEditor: FormatEditor = {
     help: [
       { group: 'Code chunks', does: 'New R chunk', type: '```{r}', enter: true, keys: ['Mod-Alt-i'], note: 'options in the braces: {r label, echo=FALSE}' },
     ],
-    headerFields: rmarkdownHeaderFields,
+    // Code keeps its lines whole and scrolls sideways, as in RStudio.
+    views: {
+      code_chunk: { kind: 'code', language: 'r', header: { attr: 'header', prefix: '{', suffix: '}' }, wrap: false },
+      // Pandoc's code block (its `pandocViews`), its lines kept whole too.
+      code_block: { kind: 'code', languageAttr: 'info', wrap: false },
+    },
   }),
 };

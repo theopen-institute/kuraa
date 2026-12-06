@@ -10,7 +10,7 @@
 import { computed, nextTick } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/format-kit';
+import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/format-kit/prosemirror';
 import { S } from './strings.js';
 
 const props = withDefaults(defineProps<{

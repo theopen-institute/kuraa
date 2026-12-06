@@ -24,8 +24,9 @@ import { type Command, EditorState, Selection, TextSelection } from 'prosemirror
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
-import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/format-kit';
-import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
+import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
+import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor } from './editing.js';
+import { headerPlugins, openHeader } from './docHeader.js';
 import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { collectChunks } from './chunks.js';
@@ -35,7 +36,8 @@ import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
-import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa-writer/format-kit';
+import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
+import type { FormatBarItem, FormatCommands } from '@kuraa-writer/format-kit/prosemirror';
 import { placeholderPlugin } from './placeholder.js';
 import { setFormatLanguages } from './languages.js';
 import { S } from './strings.js';
@@ -107,15 +109,15 @@ const focusTick = ref(0);
 /** The features at work in the open document, with their state in the room (said on the page, for tests and for reading it). */
 const featuresHere = ref('');
 /**
- * The line under the title (0375): features' parts, drawn here (UnderTitle) and put under the title by the format's
- * editor, which draws the title. One for as long as this document is shown, moved as the title is drawn anew.
+ * The line under the title (0375): features' parts, drawn here (UnderTitle) and put under the title as it is drawn
+ * (docHeader.ts). One for as long as this document is shown, moved as the title is drawn anew.
  */
 const underTitle = document.createElement('div');
 underTitle.className = 'under-title';
 underTitle.dataset.testid = 'under-title';
 /**
  * The row above the title (0413: the document's icon; what features offer there), drawn here (OverTitle) and put
- * above the title by the format's editor, as the line under it is. The band over the page (0414) is OverTitle's too.
+ * above the title, as the line under it is. The band over the page (0414) is OverTitle's too.
  */
 const overTitle = document.createElement('div');
 overTitle.className = 'over-title';
@@ -146,12 +148,20 @@ const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 // one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
 const formats = props.ctx.service('kuraa.formats');
 const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(frame.type.id) ?? undefined);
+/** Its format's page half (`kuraa.formats` 1.1, 0428 §1): the Source view's look, whether or not its editing is on. */
+const formatPage = shallowRef(formats.format(frame.type.id));
 setFormatLanguages(formats.languages());
 const stopFormats = formats.onChange(() => {
   setFormatLanguages(formats.languages());
   formatEditor.value = formats.editor(frame.type.id) ?? undefined;
+  formatPage.value = formats.format(frame.type.id);
 });
 onBeforeUnmount(stopFormats);
+/** The open document's header (docHeader.ts), through its live view: none where its type's header is no block. */
+const openHeaderNow = () => {
+  const v = view.value;
+  return v && !v.isDestroyed ? openHeader(frame.type, v) : null;
+};
 
 // What the components in use add to it, its own points as a part reads them (`ctx.contributions`): asked again as they
 // change (one turned on or off, how one stands).
@@ -489,13 +499,16 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     };
     // A note about the document (an editor module's), said as the page says one about the open document (0136).
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => ctx.notify(text, kind, { document: true });
-    // Citing (0177), as the slot's provider gives it (0298: the Library's; 0417 §7); none, and nothing is cited.
+    // Citing (0177), as the slot's provider gives it (0298: the Library's; 0417 §7), handed to the editor module as the
+    // service it asks for (0428 §1); none, and nothing is cited.
     const references = ctx.provider('citing')?.();
+    // The rows over and under the title (0413, 0375), around the title the editor draws: none in a component's view.
+    const rows = props.embedded ? {} : { under: underTitle, over: overTitle };
     // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
     const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
     // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
     const ui = { askText: ctx.window.ask, askConfirm: ctx.window.confirm };
-    const ectx = editorContext(type, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), ask: ui, notify, spelling, chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), ...(props.embedded ? {} : { underTitle, overTitle }) });
+    const ectx = editorContext(type, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, ask: ui, notify, spelling, chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p) });
     commands = fe?.commands?.(ectx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -536,7 +549,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const headerBlock = type.header?.block;
     const plugins = layout
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(fe?.plugins?.(ectx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins] });
@@ -546,7 +559,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !readOnly.value,
-      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service('kuraa.blocks'), keepDrawings: !draft, ask: ctx.window.ask }),
+      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service('kuraa.blocks'), keepDrawings: !draft, ask: ctx.window.ask }, rows),
       // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
       // selection in it the view's, and what features offer beside it shown.
       attributes: () => ({
@@ -1112,11 +1125,7 @@ const openDocument: OpenDocument = markRaw({
   },
   view: liveView,
   source: () => showSource.value,
-  header: () => {
-    const v = liveView();
-    const spec = formatEditor.value?.header;
-    return v && spec?.fieldsOf ? spec.fieldsOf(v) : null;
-  },
+  header: () => openHeaderNow(),
   state: (feature: string) => featureState(feature),
   onChange: (fn: () => void) => {
     changeListeners.add(fn);
@@ -1158,7 +1167,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
   (from ? from.fileText().catch(() => '') : Promise.resolve('')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, formatEditor.value?.source?.() ?? null);
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, formatPage.value?.source?.() ?? null);
     source.focus();
   });
   onCleanup(() => {
@@ -1178,13 +1187,13 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">
-      <UnderTitle :parts="underParts" :path="frame.path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" />
+      <UnderTitle :parts="underParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" />
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
-      <OverTitle v-if="view && !embedded && !frame.type.lines && formatEditor?.header?.fieldsOf" :parts="overParts" :path="frame.path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
+      <OverTitle v-if="view && !embedded && !frame.type.lines && frame.type.header?.block" :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <button
         v-for="m in margin"

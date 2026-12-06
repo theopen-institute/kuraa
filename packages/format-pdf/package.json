@@ -19,7 +19,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./view": "./src/view/index.ts",
-    "./PdfView.vue": "./src/view/PdfView.vue"
+    "./PdfView.vue": "./src/view/PdfView.vue",
+    "./page-half": "./src/view/component.ts"
   },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",

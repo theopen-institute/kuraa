@@ -1161,6 +1161,9 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa-writer/library':
+        specifier: workspace:*
+        version: link:../library
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -1732,9 +1735,6 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/format-kit':
-        specifier: workspace:*
-        version: link:../format-kit
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1808,9 +1808,6 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@kuraa-writer/run-kit':
-        specifier: workspace:*
-        version: link:../run-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1982,9 +1979,6 @@ importers:
       '@kuraa-writer/env-podman':
         specifier: workspace:*
         version: link:../env-podman
-      '@kuraa-writer/office':
-        specifier: workspace:*
-        version: link:../office
       '@kuraa-writer/references-zotero':
         specifier: workspace:*
         version: link:../references-zotero

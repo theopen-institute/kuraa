@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./editor": "./src/editor.ts"
+    "./editor": "./src/editor.ts",
+    "./host": "./src/host.ts"
   },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",

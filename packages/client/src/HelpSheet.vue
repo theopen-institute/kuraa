@@ -6,7 +6,7 @@
 // the other, each one table so its columns line up; a filter narrows them
 // (decision 0085).
 import { computed, ref } from 'vue';
-import type { FormatEditor, HelpItem } from '@kuraa-writer/format-kit';
+import type { FormatEditor, HelpItem } from '@kuraa-writer/format-kit/prosemirror';
 import { helpMatches, helpSheet, type HelpGroup, type WorkspaceKeyLine } from './help.js';
 import { keyLabel } from './keys.js';
 import { S } from './strings.js';

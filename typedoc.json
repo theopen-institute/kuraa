@@ -13,6 +13,8 @@
     "packages/run-kit/src/index.ts",
     "packages/run-kit/src/node.ts",
     "packages/format-kit/src/index.ts",
+    "packages/format-kit/src/prosemirror.ts",
+    "packages/format-kit/src/host.ts",
     "packages/text-type/src/index.ts",
     "packages/editor/src/contract.ts",
     "packages/annotations/src/contract.ts",
@@ -26,7 +28,9 @@
     "packages/links/src/contract.ts",
     "packages/onetext/src/contract.ts",
     "packages/search/src/contract.ts",
-    "packages/sets/src/contract.ts"
+    "packages/sets/src/contract.ts",
+    "packages/format-pandoc/src/contract.ts",
+    "packages/format-pandoc/src/editor-contract.ts"
   ],
   "tsconfig": "tsconfig.contracts.json",
   "out": "dist/reference",

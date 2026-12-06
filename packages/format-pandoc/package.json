@@ -14,11 +14,41 @@
     },
     "requires": {
       "kuraa.format": "4.0"
+    },
+    "uses": {
+      "library.citing": "1.0"
+    },
+    "provides": {
+      "format-pandoc.extension": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
-    "./editor": "./src/editor/index.ts"
+    "./package.json": "./package.json",
+    "./editor": "./src/editor/index.ts",
+    "./page": "./src/editor/page.ts",
+    "./contract": "./src/contract.ts",
+    "./editor-contract": "./src/editor-contract.ts",
+    "./page-half": "./src/editor/component.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "import": "./dist/contract.js"
+      },
+      "./editor-contract": {
+        "types": "./dist/editor-contract.d.ts",
+        "import": "./dist/editor-contract.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs format-pandoc"
   },
   "devDependencies": {
     "prosemirror-transform": "^1.12.5"
@@ -31,6 +61,7 @@
     "@codemirror/view": "^6.43.15",
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/library": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "@types/mdast": "^4.0.4",
     "mdast-util-from-markdown": "^2.1.0",

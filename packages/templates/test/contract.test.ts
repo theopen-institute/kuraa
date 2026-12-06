@@ -52,20 +52,20 @@ describe('a document from a template', () => {
 
   it('is the template’s text with the title given, its other fields kept', () => {
     const made = fromTemplate(pandocMarkdown, TEMPLATE, 'Ana Lima');
-    expect(pandocMarkdown.title!.read(made)).toBe('Ana Lima');
+    expect(pandocMarkdown.header!.title!.read(made)).toBe('Ana Lima');
     expect(pandocMarkdown.header!.read(made)).toMatchObject({ label: 'Person', status: 'To do', keywords: ['cast'] });
     expect(made).toContain('## Wants\n\n## Fears');
   });
 
   it('is given a header where the template has none', () => {
     const made = fromTemplate(pandocMarkdown, 'Just the text.\n', 'Arrival');
-    expect(pandocMarkdown.title!.read(made)).toBe('Arrival');
+    expect(pandocMarkdown.header!.title!.read(made)).toBe('Arrival');
     expect(made).toContain('Just the text.');
   });
 
   it('begins a draft with no title, for the person to type it', () => {
     const begun = draftFrom(pandocMarkdown, TEMPLATE);
-    expect(pandocMarkdown.title!.read(begun)).toBeNull();
+    expect(pandocMarkdown.header!.title!.read(begun)).toBeNull();
     expect(pandocMarkdown.header!.read(begun)).toEqual({ label: 'Person', status: 'To do', keywords: ['cast'] });
     expect(begun).toContain('## Wants\n\n## Fears');
     expect(draftFrom(pandocMarkdown, 'Only text.\n')).toContain('Only text.');

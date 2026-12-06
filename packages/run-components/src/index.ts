@@ -12,8 +12,6 @@
 //                       with their own API key (decision 0177)
 //   @kuraa-writer/device-remarkable  reMarkable, a device people send documents to,
 //                       paired with their own account (decision 0181)
-//   @kuraa-writer/office       office documents (.docx, .odt) edited by LibreOffice's
-//                       own WebAssembly build, run in the host (decision 0219)
 //   @kuraa-writer/voice-kokoro Kokoro, natural voices that read aloud on this computer,
 //                       its model downloaded on request (decision 0254)
 //   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
@@ -29,8 +27,7 @@ import podmanComponent from '@kuraa-writer/env-podman';
 import tinytexComponent from '@kuraa-writer/tool-tinytex';
 import zoteroComponent from '@kuraa-writer/references-zotero';
 import remarkableComponent from '@kuraa-writer/device-remarkable';
-import officeComponent from '@kuraa-writer/office/component';
 import kokoroComponent from '@kuraa-writer/voice-kokoro';
 import cloudVoicesComponent from '@kuraa-writer/voice-cloud';
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, zoteroComponent, remarkableComponent, officeComponent, kokoroComponent, cloudVoicesComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, zoteroComponent, remarkableComponent, kokoroComponent, cloudVoicesComponent];

@@ -5,14 +5,17 @@
 // on the header as it is now (another person may have changed others meanwhile);
 // the rest of the YAML, comments and order included, stays as it was.
 import { Document, isMap, isScalar, parseDocument, stringify } from 'yaml';
-import { DELIBERATE_EDIT, type HeaderField, type HeaderSpec } from '@kuraa-writer/format-kit';
-import type { Node as PMNode } from 'prosemirror-model';
-import type { EditorView } from 'prosemirror-view';
+import type { HeaderField } from '@kuraa-writer/format-kit';
 import { S } from './strings.js';
-import { withHeaderFields } from '../../header.js';
+
+/** What the form knows of the header: the type's header's fields and those every document has (0428 §2). */
+export interface FieldsSpec {
+  fields: HeaderField[];
+  required?: string[];
+}
 
 /** How a field is edited here: a structured value (`structured`, 0428 §2) as its YAML. */
-export type Kind = Exclude<HeaderField['kind'], 'structured'>;
+export type Kind = Exclude<HeaderField['kind'], 'structured'> | 'yaml';
 export type Value = string | string[] | boolean | number | null;
 
 export interface Entry {
@@ -34,33 +37,6 @@ export interface Entry {
 }
 
 const YAML_OPTIONS = { lineWidth: 0 } as const;
-
-/** The header's YAML text, or null if the document has none. */
-export function headerText(doc: PMNode, spec: HeaderSpec): string | null {
-  const first = doc.firstChild;
-  return first?.type.name === spec.node ? first.textContent : null;
-}
-
-/** Put the header in the document (null: remove it), as a deliberate edit that typing guards let through. */
-export function writeHeader(view: EditorView, spec: HeaderSpec, text: string | null): void {
-  const { state } = view;
-  const type = state.schema.nodes[spec.node];
-  if (!type) return;
-  const first = state.doc.firstChild;
-  const has = first?.type === type;
-  const tr = state.tr;
-  if (text === null) {
-    if (!has) return;
-    const filler = state.doc.childCount === 1 ? state.schema.topNodeType.contentMatch.defaultType?.createAndFill() : null;
-    if (filler) tr.replaceWith(0, first.nodeSize, filler);
-    else tr.delete(0, first.nodeSize);
-  } else {
-    const node = type.create(null, text ? state.schema.text(text) : null);
-    if (has) tr.replaceWith(0, first.nodeSize, node);
-    else tr.insert(0, node);
-  }
-  view.dispatch(tr.setMeta(DELIBERATE_EDIT, true));
-}
 
 const firstLine = (message: string) => message.split('\n')[0]!.trim();
 
@@ -133,7 +109,7 @@ export function entryFor(key: string, value: unknown, field?: HeaderField): Entr
 }
 
 /** The header's fields, in the document's order, or why it cannot be shown as fields. */
-export function readEntries(text: string | null, spec: HeaderSpec): { entries: Entry[] } | { error: string } {
+export function readEntries(text: string | null, spec: FieldsSpec): { entries: Entry[] } | { error: string } {
   const parsed = parse(text ?? '');
   if ('error' in parsed) return parsed;
   const map = parsed.doc.contents;
@@ -149,14 +125,14 @@ export function readEntries(text: string | null, spec: HeaderSpec): { entries: E
 }
 
 /** The required fields (a title) missing from these entries, added first, empty. */
-export function withRequired(entries: Entry[], spec: HeaderSpec): Entry[] {
+export function withRequired(entries: Entry[], spec: FieldsSpec): Entry[] {
   const fields = new Map(spec.fields.map((f) => [f.key, f]));
   const missing = (spec.required ?? []).filter((k) => !entries.some((e) => e.key === k));
   return [...missing.map((k) => entryFor(k, undefined, fields.get(k))), ...entries];
 }
 
 /** The required fields left empty, by label. */
-export function emptyRequired(entries: Entry[], spec: HeaderSpec): string[] {
+export function emptyRequired(entries: Entry[], spec: FieldsSpec): string[] {
   return (spec.required ?? []).filter((k) => {
     const e = entries.find((x) => x.key === k);
     return !e || empty(e);
@@ -224,36 +200,4 @@ export function today(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/**
- * The open document's header as components are given it (0094; `HeaderSpec.fieldsOf`): fields read as YAML has them,
- * and set on the header as it is now, as one edit, the rest of it (comments, order) as it was, by the format's own
- * writer of headers (`withHeaderFields`, as the host writes them). A header that does not parse is read as empty, and
- * is not written over.
- */
-export function documentFields(view: EditorView, spec: HeaderSpec): { get(key: string): unknown; set(fields: Record<string, unknown>): void } {
-  const read = () => {
-    const parsed = parse(headerText(view.state.doc, spec) ?? '');
-    return 'error' in parsed ? null : parsed.doc;
-  };
-  return {
-    get: (key) => {
-      const doc = read();
-      const v = doc?.contents && isMap(doc.contents) ? (doc.toJS() as Record<string, unknown>)[key] : undefined;
-      return v === null ? undefined : v;
-    },
-    set: (fields) => {
-      const text = headerText(view.state.doc, spec);
-      let written: string;
-      try {
-        written = withHeaderFields(text === null ? '' : `---\n${text}\n---\n`, fields);
-      } catch {
-        return;
-      }
-      const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(written);
-      const next = m ? m[1]! : null;
-      if (next !== text) writeHeader(view, spec, next);
-    },
-  };
 }

@@ -9,9 +9,11 @@ import { keymap } from 'prosemirror-keymap';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { EditorUi, FormatEditor } from '@kuraa-writer/format-kit';
+import type { EditorUi } from '@kuraa-writer/format-kit';
+import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 import type { BlocksService, TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
-import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
+import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor } from './editing.js';
+import { headerPlugins } from './docHeader.js';
 import { placeholderPlugin } from './placeholder.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
 import { S } from './strings.js';
@@ -25,13 +27,13 @@ export function mountTextEditor(
 ): TextEditorHandle {
   let readOnly = !!o.readOnly;
   const steps = { undo, redo };
-  const ctx = editorContext(type, { history: steps, isRemote: () => false, language: () => language, references: o.references, notify: ui.notify, spelling: ui.spelling });
+  const ctx = editorContext(type, { history: steps, isRemote: () => false, language: () => language, services: o.references ? { [CITING_SERVICE]: o.references } : {}, notify: ui.notify, spelling: ui.spelling });
   // The header's block (0428 §2), which the placeholder does not count.
   const headerBlock = type.header?.block;
   const stateOf = (text: string) => EditorState.create({
     schema: type.schema,
     doc: type.parse(text).doc,
-    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
+    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...headerPlugins(type, ctx), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
   });
   // Its language (0274): told once from the text it opens with, unknown until then.
   let language: string | null = null;

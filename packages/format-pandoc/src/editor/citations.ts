@@ -10,7 +10,8 @@
 // a key the bibliography does not have is marked. Below the document's own
 // entries, the picker offers the reference libraries of whoever types (0177:
 // Zotero, with their own key), whose entries are copied into the bibliography when taken.
-import { DELIBERATE_EDIT, REFERENCE_DRAG_TYPE, type EditorContext, type Quotation, type ReferenceMatch } from '@kuraa-writer/format-kit';
+import { CITING_SERVICE, REFERENCE_DRAG_TYPE, type EditorReferences, type Quotation, type ReferenceMatch } from '@kuraa-writer/library/contract';
+import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/format-kit/prosemirror';
 import { writeQuotation } from './quotation.js';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
@@ -23,6 +24,12 @@ import { relativeTarget, workspacePath } from './paths.js';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
 
 const CITE = 'citation';
+
+/**
+ * Citing from reference libraries (0177), as the editor gives it: the Library's, the service its contract names
+ * (0428 §1: citing's types are its provider's); null where nothing cites, and @ searches the bibliography alone.
+ */
+const references = (ctx: EditorContext): EditorReferences | null => ctx.service<EditorReferences>(CITING_SERVICE);
 
 // ---------------------------------------------------------------------------
 // The document's bibliography
@@ -398,7 +405,7 @@ class PickerView {
     void bib.refresh(view.state.doc);
     this.lastFocus = view.hasFocus() ? Date.now() : 0;
     view.dom.addEventListener('focus', this.onFocus);
-    this.offInsert = ctx.references?.onInsert?.((id, at) => this.insertFromLibrary(id, at), () => this.lastFocus, { path: ctx.path, position: () => view.state.selection.from }, (q, at) => this.quoteFromSource(q, at)) ?? (() => undefined);
+    this.offInsert = references(ctx)?.onInsert?.((id, at) => this.insertFromLibrary(id, at), () => this.lastFocus, { path: ctx.path, position: () => view.state.selection.from }, (q, at) => this.quoteFromSource(q, at)) ?? (() => undefined);
   }
 
   update(view: EditorView, prev?: EditorState): void {
@@ -431,7 +438,7 @@ class PickerView {
   private ask(p: PickerState) {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const refs = this.ctx.references;
+    const refs = references(this.ctx);
     if (this.library?.query !== p.query) this.library = null;
     if (!refs || p.query.length < LIBRARY_MIN || this.library) return;
     const asking = ++this.asking;
@@ -558,7 +565,7 @@ class PickerView {
 
   /** An item of the library: its entry put in the bibliography first, then cited where its key was typed, if that is still there. */
   private pickFromLibrary(p: PickerState, match: ReferenceMatch) {
-    const refs = this.ctx.references;
+    const refs = references(this.ctx);
     if (!refs) return;
     const pending: Pending = { id: ++this.nextPending, from: p.from, to: p.to, typed: this.view.state.doc.textBetween(p.from, p.to), bracketed: p.bracketed };
     this.view.dispatch(this.view.state.tr.setMeta(pickerKey, { pending, dismiss: p.from } satisfies PickerMeta));
@@ -594,7 +601,7 @@ class PickerView {
    * is before it, inside brackets already open. Whether it was; rejects, saying why, where it cannot be.
    */
   async insertFromLibrary(id: string, at?: number): Promise<boolean> {
-    const refs = this.ctx.references;
+    const refs = references(this.ctx);
     const view = this.view;
     if (!refs || view.isDestroyed || !view.editable) return false;
     // Where the cursor was as the document last closed (0179: cited from an item's page): there, once the document is.
@@ -652,7 +659,7 @@ class PickerView {
    * workspace's bibliography has. Where the cursor was as the document last closed, once it is open again (`at`).
    */
   async quoteFromSource(q: Quotation, at?: number): Promise<boolean> {
-    const refs = this.ctx.references;
+    const refs = references(this.ctx);
     const view = this.view;
     if (view.isDestroyed || !view.editable) return false;
     if (at !== undefined) {

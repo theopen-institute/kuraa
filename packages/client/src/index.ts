@@ -11,7 +11,7 @@ import type { AppProps } from './types.js';
 export { App };
 export type { AppProps };
 export { HostApi, ApiError, type WorkspaceInfo, type TreeFile, type RoomInfo, type CommitInfo } from './api.js';
-export type { EditorContext, FormatEditor } from '@kuraa-writer/format-kit';
+export type { EditorContext, FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 export type { Page } from '@kuraa-writer/feature-kit/client';
 export type { MenuBarMenu } from '@kuraa-writer/feature-kit/platform';
 export { webPlatform, webSave, webShare, webOpen } from './webPlatform.js';

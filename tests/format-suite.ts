@@ -3,32 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { Transform } from 'prosemirror-transform';
 import type { DocumentType } from '../packages/kernel/src/index.js';
+import type { NodeLook } from '../packages/format-kit/src/prosemirror.js';
 import { decodeDoc, encodeDoc, patchState } from '../packages/session/src/server.js';
 import { hasPandoc, normalise, pandocAst, randomEdit, rng, textblocks } from './format-helpers.js';
 import { collectChunks } from '../packages/client/src/chunks.js';
 import { blockLanguage } from '../packages/format-kit/src/blocks.js';
 import type { Node as PMNode } from 'prosemirror-model';
-
-/**
- * The chunks the editor found by a type's hints before it asked `semantics.code` (0428 step 2): each block whose `code`
- * hint can run, its header read as the hint's `parseHeader` reads it, its engine the header's or the node's. Kept here
- * until the hints go (step 3), so `code.run` is held to what was found by them.
- */
-function chunksByHints(type: DocumentType, doc: PMNode): { pos: number; engine: string; label: string | null; raw: string }[] {
-  const out: { pos: number; engine: string; label: string | null; raw: string }[] = [];
-  const hints = type.editor?.nodeViews ?? {};
-  doc.descendants((node, pos) => {
-    const hint = hints[node.type.name];
-    if (hint?.kind === 'code' && hint.run) {
-      const header = hint.header ? String(node.attrs[hint.header.attr] ?? '') : '';
-      const parsed = hint.run.parseHeader ? hint.run.parseHeader(header) : { engine: (/^[A-Za-z][\w-]*/.exec(header.trim())?.[0] ?? '').toLowerCase(), label: null };
-      const engine = parsed.engine || String(node.attrs[hint.run.engineAttr] ?? '').toLowerCase();
-      out.push({ pos, engine, label: parsed.label, raw: header || engine });
-    }
-    return !node.isTextblock;
-  });
-  return out;
-}
 
 export { corpusFiles } from './format-helpers.js';
 
@@ -37,8 +17,8 @@ function editableTopBlocks(doc: Parameters<typeof textblocks>[0]): number[] {
   return [...new Set(textblocks(doc).map((t) => t.top))];
 }
 
-export function runFormatSuite(type: DocumentType, files: { name: string; text: string }[], opts: { oracleKnownDiffs?: Record<string, string>; unseen?: string[] } = {}): void {
-  runMeaningSuite(type, files, opts.unseen);
+export function runFormatSuite(type: DocumentType, files: { name: string; text: string }[], opts: { oracleKnownDiffs?: Record<string, string>; unseen?: string[]; views?: Record<string, NodeLook> } = {}): void {
+  runMeaningSuite(type, files, opts.unseen, opts.views);
   describe(`${type.id}: format tests`, () => {
     it('has a corpus', () => {
       expect(files.length).toBeGreaterThan(0);
@@ -187,10 +167,10 @@ const READERS: Readers[] = ['heading', 'links', 'docLink', 'image', 'note', 'cod
  * its code's languages the ones renders read from an info string; and it agrees with the members it is to replace
  * (`outline`, `links`, the type's `title`, `markdown`). `toPandoc` is the identity on the corpus.
  */
-export function runMeaningSuite(type: DocumentType, files: { name: string; text: string }[], unseen: string[] = []): void {
+export function runMeaningSuite(type: DocumentType, files: { name: string; text: string }[], unseen: string[] = [], views: Record<string, NodeLook> = {}): void {
   describe(`${type.id}: its meaning (0428)`, () => {
     const docs = files.map((f) => ({ ...f, doc: type.parse(f.text).doc }));
-    const nodes = (each: (node: Parameters<NonNullable<DocumentType['links']>>[0], file: string) => void) => {
+    const nodes = (each: (node: PMNode, file: string) => void) => {
       for (const d of docs) d.doc.descendants((node) => each(node, d.name));
     };
     const sem = type.semantics;
@@ -238,34 +218,23 @@ export function runMeaningSuite(type: DocumentType, files: { name: string; text:
 
     it('runs the chunks the editor finds, in the languages renders read', () => {
       for (const d of docs) {
-        const found = chunksByHints(type, d.doc);
-        // And what the editor's chunk finder finds now, by `semantics.code`.
-        expect(collectChunks(d.doc, sem?.code).map((c) => ({ pos: c.pos, engine: c.engine, label: c.label, raw: c.header })), d.name).toEqual(found);
-        const runs: typeof found = [];
+        // What `semantics.code` says runs (0428 §3), and what the editor's chunk finder finds by it.
+        const runs: { pos: number; engine: string; label: string | null; raw: string }[] = [];
         d.doc.descendants((node, pos) => {
           const run = sem?.code?.(node)?.run;
           if (run) runs.push({ pos, engine: run.engine, label: run.label, raw: run.raw });
           return !node.isTextblock;
         });
-        expect(runs, d.name).toEqual(found);
+        expect(collectChunks(d.doc, sem?.code).map((c) => ({ pos: c.pos, engine: c.engine, label: c.label, raw: c.header })), d.name).toEqual(runs);
       }
-      // A block whose language its hint reads from an attribute: the language a block renderer would claim.
-      const hints = Object.entries(type.editor?.nodeViews ?? {}).filter(([, h]) => h.kind === 'code' && h.languageAttr) as [string, { languageAttr: string }][];
-      const attrOf = new Map(hints.map(([name, h]) => [name, h.languageAttr]));
+      // A block whose language its editor module's look reads from an attribute (`views`, 0428 §1): the language a block
+      // renderer would claim.
+      const looks = Object.entries(views).filter(([, h]) => h.kind === 'code' && h.languageAttr) as [string, { languageAttr: string }][];
+      const attrOf = new Map(looks.map(([name, h]) => [name, h.languageAttr]));
       nodes((node, file) => {
         const attr = attrOf.get(node.type.name);
         if (attr) expect(sem?.code?.(node)?.language ?? null, file).toBe(blockLanguage(String(node.attrs[attr] ?? ''))?.language ?? null);
       });
-    });
-
-    it('agrees with what it is to replace: outline, links, title, markdown', () => {
-      nodes((node, file) => {
-        expect(sem?.heading?.(node) ?? null, file).toBe(type.outline?.heading(node) ?? null);
-        expect(sem?.links?.(node) ?? [], file).toEqual(type.links?.(node) ?? []);
-        if (type.outline?.header && type.header?.block) expect(type.header.block.is(node), file).toBe(type.outline.header(node));
-      });
-      for (const f of files) expect(type.header?.title?.read(f.text) ?? null, f.name).toBe(type.title?.read(f.text) ?? null);
-      expect(!!type.toPandoc).toBe(!!type.markdown);
     });
 
     it('gives its text to Pandoc as it is (toPandoc)', () => {

@@ -20,7 +20,8 @@ export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_
  */
 export const BRINGS = {
   features: { points: ['kuraa.host', 'kuraa.page'], half: 'either', label: 'features' },
-  // A format's types (defineFormat), or a feature's own file types (its `types`), which come with its host part's contract.
+  // A format's types (defineFormat, with a shown type's service: 0428 §6), or a feature's own file types (its `types`),
+  // which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
   engines: { points: ['kuraa.run.code'], half: 'host', label: 'engines' },
   environments: { points: ['kuraa.run.code'], half: 'host', label: 'environments' },
@@ -29,8 +30,6 @@ export const BRINGS = {
   references: { points: ['kuraa.run.references'], half: 'host', label: 'reference sources' },
   devices: { points: ['kuraa.run.devices'], half: 'host', label: 'devices' },
   voices: { points: ['kuraa.run.voices'], half: 'host', label: 'voice sources' },
-  // A format service (a run component's `formats`), by the shown type it serves.
-  formatServices: { points: ['kuraa.run.formats'], half: 'host', label: 'format services' },
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
 } as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
 export type BringsKind = keyof typeof BRINGS;
@@ -84,6 +83,10 @@ const SIDEBAR_VIEWS_GONE =
 const SYNCS = 'kuraa.run.syncs';
 const SYNCS_GONE =
   'it brings syncs ("kuraa.run.syncs"), which Kuraa no longer takes (0422): the core does the copying, and a feature describes a kind of personal backup by contributing to "kuraa.backups" from its host module (contribute(BACKUPS, { id, label, … }); "uses": { "kuraa.backups": "1.0" })';
+/** A run component's format services, gone with format 4.0 (0428 §6): refused by name, saying what took their place. */
+const FORMAT_SERVICES = 'kuraa.run.formats';
+const FORMAT_SERVICES_GONE =
+  'it brings format services ("kuraa.run.formats"), which Kuraa no longer takes from a run component (0428): a shown type\'s service is its format\'s, given in its host half (defineFormat({ type, service }) from @kuraa-writer/format-kit/host; "requires": { "kuraa.format": "4.0" }, "brings": { "formats": [its type\'s id] })';
 
 const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
@@ -160,6 +163,7 @@ export const manifestSchema = z
   .refine((m) => !(FEATURE_4 in (m.requires ?? {})) && !(FEATURE_4 in (m.uses ?? {})), { error: FEATURE_4_GONE })
   .refine((m) => ![m.requires, m.uses, m.provides].some((p) => SIDEBAR_VIEWS in (p ?? {})), { error: SIDEBAR_VIEWS_GONE })
   .refine((m) => !(SYNCS in (m.requires ?? {})) && !(SYNCS in (m.uses ?? {})), { error: SYNCS_GONE })
+  .refine((m) => !(FORMAT_SERVICES in (m.requires ?? {})) && !(FORMAT_SERVICES in (m.uses ?? {})) && !('formatServices' in ((m.brings as object | undefined) ?? {})), { error: FORMAT_SERVICES_GONE })
   .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
     error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
   });
@@ -252,15 +256,16 @@ export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): stri
  */
 export function manifestJsonSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { target: 'draft-2020-12', unrepresentable: 'any' }) as Record<string, unknown> & { properties: Record<string, Record<string, unknown>> };
-  // Feature 4's page half refused by name (FEATURE_4_GONE), and a run component's syncs (SYNCS_GONE), in what it
-  // requires and uses; the sidebar's views, the shell's now (SIDEBAR_VIEWS_GONE), wherever named.
+  // Feature 4's page half refused by name (FEATURE_4_GONE), and a run component's syncs (SYNCS_GONE) and format
+  // services (FORMAT_SERVICES_GONE), in what it requires and uses; the sidebar's views, the shell's now
+  // (SIDEBAR_VIEWS_GONE), wherever named.
   const gone = (...names: string[]) => ({ not: { anyOf: names.map((n) => ({ required: [n] })) } });
   schema.properties.requires = {
     ...schema.properties.requires,
-    ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS),
+    ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS, FORMAT_SERVICES),
     examples: [Object.fromEntries(Object.entries(OFFERED).slice(0, 1))],
   };
-  schema.properties.uses = { ...schema.properties.uses, ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS) };
+  schema.properties.uses = { ...schema.properties.uses, ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS, FORMAT_SERVICES) };
   schema.properties.provides = { ...schema.properties.provides, ...gone(SIDEBAR_VIEWS) };
   return {
     title: 'A Kuraa component’s manifest ("kuraa" in its package.json)',

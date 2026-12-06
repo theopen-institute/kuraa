@@ -15,7 +15,7 @@
     },
     "requires": {
       "kuraa.page": "5.0",
-      "shell.providers": "1.0"
+      "shell.theme-editor": "1.0"
     },
     "uses": {
       "platform.save": "1.0",

@@ -17,7 +17,7 @@
       "kuraa.host": "5.0",
       "kuraa.page": "5.0",
       "shell.menus": "1.0",
-      "shell.providers": "1.0"
+      "shell.folder-text": "1.0"
     },
     "uses": {
       "kuraa.folder-text": "1.0",

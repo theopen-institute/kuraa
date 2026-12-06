@@ -1,10 +1,12 @@
 // The page's points the core reads (0417 §1, step 4): what a feature's page part contributes to the shell's points
-// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.providers`), the shell's views, the editor's and file marks,
-// where its manifest names the point; one not named, or of another major, refused and said.
+// (`shell.menus`, `shell.settings`, `shell.tabs`, a provider's point each: `shell.citing`, …), the shell's views, the
+// editor's and file marks, where its manifest names the point; one not named, or of another major, refused and said. A
+// component built against `shell.providers` 1 (retired, 0434 §5) gives to each provider's point through it.
 import { describe, expect, it } from 'vitest';
-import { contribute, extensionPoint, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
+import { contribute, contributionsAsNewest, definePage, extensionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providersFor, settingsOf, tabsOf } from '../src/pointsInUse.js';
+import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, tabsOf } from '../src/pointsInUse.js';
+import { PAGE_SERVED, pageAsServed } from '../src/pointsServed.js';
 import type { ActiveFeature } from '../src/features.js';
 
 const points = (p: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: {}, uses: {}, provides: {}, may: [], ...p });
@@ -44,8 +46,8 @@ describe('the points the core reads', () => {
 
   it('fill a slot from the first feature in use that provides it; a feature’s settings panels and tabs by their places', () => {
     const shell = (...ids: string[]) => points({ requires: Object.fromEntries(ids.map((x) => [x, '1.0'])) });
-    const first = active('a', [contribute(SHELL_PROVIDERS, { citing: () => ({ tag: 'a' }) as never })], shell('shell.providers'));
-    const second = active('b', [contribute(SHELL_PROVIDERS, { citing: () => ({ tag: 'b' }) as never, folderText: (_f, names) => (names.includes('index.md') ? 'index.md' : null) })], shell('shell.providers'));
+    const first = active('a', [contribute(SHELL_CITING, { citing: () => ({ tag: 'a' }) })], shell('shell.citing'));
+    const second = active('b', [contribute(SHELL_CITING, { citing: () => ({ tag: 'b' }) }), contribute(SHELL_FOLDER_TEXT, { folderText: (_f, names) => (names.includes('index.md') ? 'index.md' : null) })], shell('shell.citing', 'shell.folder-text'));
     const neither = active('c', [
       contribute(SHELL_SETTINGS, { place: 'workspace', label: 'C', mount: () => () => undefined }),
       contribute(SHELL_SETTINGS, { place: 'workspace', label: 'Later', mount: () => () => undefined }),
@@ -54,10 +56,35 @@ describe('the points the core reads', () => {
     ], shell('shell.settings', 'shell.tabs'));
     expect(providersFor([neither, first, second], 'citing').map((p) => p.active.feature.id)).toEqual(['a', 'b']);
     expect(providersFor([first, second], 'folderText')[0]!.given.folderText('ch', ['a.md', 'index.md'])).toBe('index.md');
+    expect(slotProvided('folderText', providerFor([first, second], 'folderText')!.given)!('ch', ['index.md'])).toBe('index.md');
+    expect(slotProvided('citing', providerFor([first, second], 'citing', 'b')!.given)!()).toEqual({ tag: 'b' });
     expect(settingsOf(neither).workspace?.label).toBe('C');
     expect(settingsOf(null)).toEqual({});
     const { folders, pages } = tabsOf([neither]);
     expect(pages.map((p) => p.key)).toEqual(['c:p']);
     expect(folders.map((t) => [t.key, t.view.label])).toEqual([['c:board', 'Board']]);
+  });
+
+  it('take a provider only for a point its manifest names (0434 §5)', () => {
+    const search = { placeholder: 'Find', mount: () => () => undefined };
+    const named = active('named', [contribute(SHELL_SEARCH, search)], points({ requires: { 'shell.search': '1.0' } }));
+    // Names a provider's point, but not this one.
+    const other = active('other', [contribute(SHELL_SEARCH, search)], points({ requires: { 'shell.citing': '1.0' } }));
+    expect(providersFor([other, named], 'search').map((p) => p.active.feature.id)).toEqual(['named']);
+    expect(pointRefusals([other]).map((r) => r.text)).toEqual([expect.stringContaining('its manifest does not name it ("requires": { "shell.search": "1.0" })')]);
+  });
+
+  it('read a component built against shell.providers 1 as giving to each provider’s point, its manifest naming them through it (0434 §5)', () => {
+    const named = { requires: { 'kuraa.page': '5.0', 'shell.providers': '1.0' } };
+    const page = pageAsServed(definePage('old', () => ({ contributes: [contribute(SHELL_PROVIDERS, { openLink: (href) => href === 'old:x', folderText: () => 'index.md' })] })), named);
+    const contributes = page.page({} as never)!.contributes!;
+    expect(contributes.map((c) => c.point)).toEqual([SHELL_OPEN_LINK, SHELL_FOLDER_TEXT]);
+    const old = active('old', contributes, points(named));
+    expect(pointRefusals([old])).toEqual([]);
+    expect(providerFor([old], 'openLink')!.given.openLink('old:x', null)).toBe(true);
+    expect(providerFor([old], 'folderText')!.given.folderText('ch', [])).toBe('index.md');
+    expect(providersFor([old], 'citing')).toEqual([]);
+    // As the page reads any half's contributions: the same through the kits' tables.
+    expect(contributionsAsNewest(PAGE_SERVED, [contribute(SHELL_PROVIDERS, { openLink: () => false })]).map((c) => c.point.id)).toEqual(['shell.open-link']);
   });
 });

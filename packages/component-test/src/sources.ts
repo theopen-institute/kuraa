@@ -24,7 +24,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { serves, versionParts, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_OWN_POINTS } from '@kuraa-writer/editor/contract';
-import { KITS, KITS_POINTS, KITS_SERVED } from './kits.js';
+import { KITS, KITS_POINTS, KITS_RETIRED, KITS_SERVED } from './kits.js';
 
 /**
  * Every point the kits describe, at the version this Kuraa has; and the editor component's own (0423 step 4:
@@ -42,6 +42,8 @@ const SERVED: ServedPoints = KITS_SERVED;
 export interface PointTables {
   points: { readonly [point: string]: PointVersion };
   served: ServedPoints;
+  /** The points each retired point went into (0434 §5): the kits' (KITS_RETIRED) where not given. */
+  retired?: { readonly [point: string]: readonly string[] };
 }
 const TABLES: PointTables = { points: POINTS, served: SERVED };
 
@@ -201,12 +203,13 @@ function sinceOf(decl: ts.Declaration, kit: string | null, points: { readonly [p
     const text = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
     const said = /^\s*(?:([A-Za-z][\w.-]*)\s+)?(\d+)\.(\d+)/.exec(text);
     if (!said) continue;
-    const point = said[1] ? pointNamed(said[1], points) : kit ? BARE_SINCE[kit] ?? null : null;
+    // A retired point (0434 §5), served alone, its members those of its last major's declarations.
+    const point = said[1] ? pointNamed(said[1], points) ?? (served[said[1]] ? said[1] : null) : kit ? BARE_SINCE[kit] ?? null : null;
     if (!point) continue;
-    const now = versionParts(points[point]!);
+    const newest = points[point];
     // An older major still served (0434 §2): a member of its declarations, beside the newest's. Any other older major's
     // members are all in the point's .0.
-    const older = Number(said[2]) !== now.major;
+    const older = newest === undefined || Number(said[2]) !== versionParts(newest).major;
     if (older && !(served[point] ?? []).some((v) => versionParts(v).major === Number(said[2]))) continue;
     const version = `${said[2]}.${said[3]}` as PointVersion;
     if (!found || (found.older && !older) || (found.older === older && versionParts(version).minor > versionParts(found.version).minor)) found = { point, version, older };
@@ -366,6 +369,11 @@ export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointT
     const newest = tables.points[point];
     if (newest && /^\d+\.\d+$/.test(said) && majorOf(said) < versionParts(newest).major && (tables.served[point] ?? []).some((v) => serves(v, said))) {
       problems.push(`its manifest names ${point} ${said}, a major this Kuraa serves only through a translation: build it against ${point} ${newest}, the newest`);
+    }
+    // A retired point (0434 §5): it runs, its contributions read as given to the points it went into.
+    const into = newest === undefined ? (tables.retired ?? KITS_RETIRED)[point] : undefined;
+    if (into && /^\d+\.\d+$/.test(said) && (tables.served[point] ?? []).some((v) => serves(v, said))) {
+      problems.push(`its manifest names ${point} ${said}, a point this Kuraa serves only through a translation, split into ${into.join(', ')}: build it against those it gives to`);
     }
   }
   for (const [point, at] of Object.entries(used.asked).sort(([a], [b]) => a.localeCompare(b))) {

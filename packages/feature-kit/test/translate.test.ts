@@ -2,7 +2,7 @@
 // asked for, the steps composed in each direction, a contribution wrapped into the newest's contract, and what is wrong
 // with a kit's tables. Over a test point, `test.example`, at three majors.
 import { describe, expect, it } from 'vitest';
-import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, pointsServed, servedBy, servedProblems, translation, type PointsServed } from '../src/index.js';
+import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, pointsServed, retiredInto, retirement, servedBy, servedProblems, translation, type Contribution, type PointsServed } from '../src/index.js';
 
 // What the host gives at each major (a service), and what a provider gives (its contract).
 interface Given1 { greet(name: string): string }
@@ -104,7 +104,7 @@ describe('what is wrong with a kit’s tables (0434 §2)', () => {
       'test.example is served twice at major 1 (SERVED holds each major once, at its last minor)',
       "test.example 1.4 is served, but there is no translation from test.example 2 to 3 (its kit's TRANSLATIONS)",
       "test.lone 1.0 is served, but there is no translation from test.lone 1 to 2 (its kit's TRANSLATIONS)",
-      'test.gone is served at 1.0, but no kit offers it (POINTS)',
+      "test.gone is served at 1.0, but no kit offers it (POINTS), and no retirement says which points it went into (its kit's TRANSLATIONS)",
       'a translation of test.unknown (from 1) is of no point a kit offers',
       'a translation of test.example goes from 4, which is not older than its newest, 3.1',
     ]);
@@ -113,5 +113,60 @@ describe('what is wrong with a kit’s tables (0434 §2)', () => {
   it('refuses a step that says neither direction, or goes from no major', () => {
     expect(() => translation('test.example', 1, {})).toThrow('says neither what is given (given) nor what is contributed (contributed)');
     expect(() => translation('test.example', 0, { given: (x) => x })).toThrow('goes from a major, a whole number from 1');
+  });
+});
+
+describe('a retired point, split into points of its own (0434 §5)', () => {
+  // test.bundle 2 gave two answers in one contribution; each is now a point of its own, test.words and test.count 1.
+  interface Bundle1 { word?: string; count?(): number }
+  interface Bundle2 { words?: string[]; count?(): number }
+  const BUNDLE_1 = extensionPoint<Bundle1>('test.bundle', 1);
+  const BUNDLE_2 = extensionPoint<Bundle2>('test.bundle', 2);
+  const WORDS = extensionPoint<{ words: string[] }>('test.words', 1);
+  const COUNT = extensionPoint<{ count(): number }>('test.count', 1);
+  const RETIRED = retirement<Bundle2>('test.bundle', 2, [WORDS, COUNT], (old) => {
+    const out: Contribution[] = [];
+    if (old.words) out.push(contribute(WORDS, { words: old.words }));
+    if (old.count) out.push(contribute(COUNT, { count: () => old.count!() }));
+    return out;
+  });
+  const UP = translation<Bundle2, Bundle1>('test.bundle', 1, { contributed: (o) => ({ ...(o.word ? { words: [o.word] } : {}), ...(o.count ? { count: o.count } : {}) }) });
+  const tables: PointsServed = pointsServed([{ POINTS: { 'test.words': '1.0', 'test.count': '1.2' }, SERVED: { 'test.bundle': ['2.1', '1.0'] }, TRANSLATIONS: [UP, RETIRED] }]);
+
+  it('is served, offered by no kit, and says the points it went into', () => {
+    expect(servedProblems(tables)).toEqual([]);
+    expect(servedBy(tables.offered['test.bundle'], tables.served['test.bundle'], '2.0')).toBe('2.1');
+    expect(servedBy(tables.offered['test.bundle'], tables.served['test.bundle'], '3.0')).toBeNull();
+    expect(retiredInto(tables, 'test.bundle')).toEqual(['test.words', 'test.count']);
+    expect(retiredInto(tables, 'test.words')).toBeNull();
+  });
+
+  it('has a contribution to it read as contributions to each point it gives to, the same list each time', () => {
+    const own = contribute(extensionPoint<string>('files.rows', 1), 'row');
+    const old = contribute(BUNDLE_2, { words: ['a'], count: () => 3 });
+    const read = contributionsAsNewest(tables, [old, own]);
+    expect(read.map((c) => c.point)).toEqual([{ id: 'test.words', version: 1 }, { id: 'test.count', version: 1 }, own.point]);
+    expect((read[0]!.contribution as { words: string[] }).words).toEqual(['a']);
+    expect((read[1]!.contribution as { count(): number }).count()).toBe(3);
+    expect(contributionsAsNewest(tables, [old])[0]).toBe(read[0]);
+    // Only what it gives.
+    expect(contributionsAsNewest(tables, [contribute(BUNDLE_2, { count: () => 1 })]).map((c) => c.point.id)).toEqual(['test.count']);
+  });
+
+  it('steps an older major of it up to its last first, and passes over one made from a context or of a major not served', () => {
+    expect(contributionsAsNewest(tables, [contribute(BUNDLE_1, { word: 'b' })]).map((c) => [c.point.id, c.contribution])).toEqual([['test.words', { words: ['b'] }]]);
+    expect(contributionsAsNewest(tables, [contributeOpened(BUNDLE_2, () => ({ words: ['c'] }))])).toEqual([]);
+    expect(contributionsAsNewest(tables, [contribute(extensionPoint<Bundle2>('test.bundle', 3), { words: ['d'] })])).toEqual([]);
+  });
+
+  it('names what is wrong: a point it went into no kit offers, a retirement from no major served, one of a point still offered', () => {
+    const bad = pointsServed([{ POINTS: { 'test.words': '1.0', 'test.lone': '1.0' }, SERVED: { 'test.bundle': ['1.0'] }, TRANSLATIONS: [RETIRED, retirement('test.lone', 1, [WORDS], () => [])] }]);
+    expect(servedProblems(bad)).toEqual([
+      'test.bundle went into test.count, which no kit offers (POINTS)',
+      'test.bundle retires from 2, which is not a major served (SERVED: 1.0)',
+      "test.bundle 1.0 is served, but there is no translation from test.bundle 1 to 2 (its kit's TRANSLATIONS)",
+      'test.lone is retired (from 1), but a kit still offers it (POINTS)',
+    ]);
+    expect(() => retirement('test.bundle', 1, [], () => [])).toThrow('names no point its members went into');
   });
 });

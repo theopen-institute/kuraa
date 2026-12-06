@@ -2,7 +2,7 @@
 // serves, and the translations that serve them. The page speaks the newest inside; a page half whose manifest names an
 // older major is given its context and the services it asks for in that major's shape, and its contributions are
 // wrapped into the newest's contracts, as the host does for host halves (packages/host/src/features.ts).
-import { contributionsAsNewest, givenAs, pointsServed, servedBy, versionParts, type PointsServed } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, givenAs, pointsServed, retiredInto, servedBy, versionParts, type FeaturePoints, type PointsServed } from '@kuraa-writer/feature-kit';
 import * as formatKit from '@kuraa-writer/format-kit';
 import * as languageKit from '@kuraa-writer/language-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -18,16 +18,28 @@ export const PAGE_SERVED: PointsServed = pointsServed([pageKit, themeKit, langua
 
 /** The points a page half's manifest names of the core's that this page serves in neither the newest nor an older major. */
 export function unservedOnPage(requires: { readonly [point: string]: string } | undefined, served: PointsServed = PAGE_SERVED): [string, string][] {
-  return Object.entries(requires ?? {}).filter(([p, v]) => p in served.offered && !servedBy(served.offered[p], served.served[p], v));
+  return Object.entries(requires ?? {}).filter(([p, v]) => (p in served.offered || p in served.served) && !servedBy(served.offered[p], served.served[p], v));
 }
 
-/** Whether a manifest names any of the core's points in an older major than the newest (one served through translations). */
+/**
+ * Whether a manifest names any of the core's points in an older major than the newest (one served through translations),
+ * or a retired point (0434 §5: `shell.providers`, served alone).
+ */
 const namesOlder = (named: { readonly [point: string]: string }, served: PointsServed) =>
   Object.entries(named).some(([p, v]) => {
     const newest = served.offered[p];
     const at = /^(\d+)\.\d+$/.exec(v);
-    return newest !== undefined && !!at && Number(at[1]) < versionParts(newest).major;
+    if (newest === undefined) return p in served.served;
+    return !!at && Number(at[1]) < versionParts(newest).major;
   });
+
+/**
+ * Whether a manifest names a point through a retired one (0434 §5): one naming `shell.providers` 1.0 names each point its
+ * slots went into (`shell.citing`, …), so that what it gave, read as given to them, is used.
+ */
+export function namedThrough(points: FeaturePoints, point: string, served: PointsServed = PAGE_SERVED): boolean {
+  return [...Object.keys(points.requires), ...Object.keys(points.uses)].some((p) => retiredInto(served, p)?.includes(point));
+}
 
 /**
  * A page half as this page runs it (0434 §4): as it is where its manifest names only the newest majors; else its context

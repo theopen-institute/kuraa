@@ -28,13 +28,20 @@ export const POINTS = Object.freeze({
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0',
   // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked
-  // `@since shell.<point> 1.n`.
+  // `@since shell.<point> 1.n`. The providers a point each (0434 §5), each a slot (0417 §7): the page's pop-up menus,
+  // the editors' citing, the workspace's search, links followed, a folder's text, and the theme editor (no slot: each
+  // offered), split from `shell.providers` 1 (retired: SERVED, below).
   'shell.menus': '1.0',
   'shell.settings': '1.0',
   'shell.tabs': '1.0',
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429).
   'shell.views': '1.1',
-  'shell.providers': '1.0',
+  'shell.popup-menus': '1.0',
+  'shell.citing': '1.0',
+  'shell.search': '1.0',
+  'shell.open-link': '1.0',
+  'shell.folder-text': '1.0',
+  'shell.theme-editor': '1.0',
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2).
   'kuraa.documents': '1.0',
@@ -59,7 +66,13 @@ export const POINTS = Object.freeze({
 
 /**
  * The older majors of page-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
- * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ *
+ * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
+ * served for a component built against it, whose contribution is read as one to each point it gives to (its
+ * retirement, src/translate/shell-providers-1.ts).
  */
-export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });
+export const SERVED = Object.freeze({
+  'shell.providers': ['1.0'],
+} as const satisfies { readonly [id: string]: readonly PointVersion[] });

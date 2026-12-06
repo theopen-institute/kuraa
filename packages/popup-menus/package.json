@@ -16,7 +16,7 @@
     "requires": {
       "kuraa.page": "5.0",
       "platform.popupMenus": "1.0",
-      "shell.providers": "1.0"
+      "shell.popup-menus": "1.0"
     }
   },
   "exports": {

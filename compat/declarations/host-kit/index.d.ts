@@ -1585,7 +1585,7 @@ declare const OUTSIDE_LINKS: ExtensionPoint<OutsideLinks>;
 /**
  * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
  * its name among `names` (what is directly in the folder); null for none. The core asks the one that fills the slot
- * (`folderText`, the same choice as the page's `shell.providers` `folderText`), and gives it to every view and every host half (`folderText`), so a folder with text is
+ * (`folderText`, the same choice as the page's `shell.folder-text`), and gives it to every view and every host half (`folderText`), so a folder with text is
  * the same thing in the file tree, the corkboard and Compile.
  */
 interface FolderText {

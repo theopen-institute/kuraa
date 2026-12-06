@@ -17,7 +17,7 @@ fn main() {
 }
 
 /// Every command; the last is the tests' alone.
-const WITH_TESTS: [&str; 30] = [
+const WITH_TESTS: [&str; 32] = [
     "open_folder",
     "leave",
     "home",
@@ -44,6 +44,8 @@ const WITH_TESTS: [&str; 30] = [
     "closing_saved",
     "closing_steps",
     "quit_now",
+    "drag_out",
+    "drag_out_end",
     // The iOS app's alone (mobile.rs: its share sheet, Open In…).
     "share",
     "open_link",

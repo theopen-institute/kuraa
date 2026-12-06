@@ -1,10 +1,13 @@
 // A workspace file opened in this computer's own app (0301): only where the host opens files; a file that would run
 // when opened is shown in its folder instead. Nothing is opened here: the routes are asked how they would open one.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Transform } from 'prosemirror-transform';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
 import { runsWhenOpened } from '../src/open-files.js';
 
@@ -62,5 +65,78 @@ describe('opening a file in its own app (0301)', () => {
     expect(runsWhenOpened('report.xlsx', 0o644)).toBe(false);
     expect(runsWhenOpened('README', 0o644)).toBe(false);
     if (process.platform !== 'win32') expect(runsWhenOpened('README', 0o755)).toBe(true);
+  });
+});
+
+describe('a file dragged out of the page into another app (0439)', () => {
+  let dir: string;
+  let running: RunningHost;
+  const clients: HeadlessClient[] = [];
+  const call = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, ...(init.headers ?? {}) } });
+  const dragOut = (p: string) => call(`/api/drag-out?path=${encodeURIComponent(p)}`, { method: 'POST' });
+  const one = () => readFileSync(join(dir, 'Chapters', 'one.md'), 'utf8');
+
+  async function start(opensFiles: boolean) {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'kuraa-drag-')));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Test Host');
+    git(dir, 'config', 'user.email', 'host@example.org');
+    mkdirSync(join(dir, 'Chapters'));
+    writeFileSync(join(dir, 'Chapters', 'one.md'), '# One\n\nLight rain.\n');
+    symlinkSync('/etc/hosts', join(dir, 'hosts'));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+    // An open text written of itself only after a minute: within the test, only when dragged out.
+    running = await startHost({ dir, opensFiles, timings: { flushMs: 60_000, idleCommitMs: 120_000, maxCommitMs: 300_000 } });
+  }
+
+  afterEach(async () => {
+    for (const c of clients.splice(0)) c.destroy();
+    await running.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is refused where the host opens no files', async () => {
+    await start(false);
+    expect((await dragOut('Chapters/one.md')).status).toBe(404);
+  });
+
+  it('says where a file or a folder is, never the workspace, a link, or what is outside it', async () => {
+    await start(true);
+    const where = async (p: string) => ((await (await dragOut(p)).json()) as { path: string }).path;
+    expect(await where('Chapters/one.md')).toBe(join(dir, 'Chapters', 'one.md'));
+    expect(await where('Chapters')).toBe(join(dir, 'Chapters'));
+    expect(await where('Chapters/')).toBe(join(dir, 'Chapters'));
+    expect((await dragOut('')).status).toBe(400);
+    expect((await dragOut('hosts')).status).toBe(403);
+    expect((await dragOut('../x')).status).toBe(400);
+    expect((await dragOut('.git')).status).toBe(400);
+    expect((await dragOut('missing.md')).status).toBe(404);
+    // Asked, not looked up: a POST alone.
+    expect((await call('/api/drag-out?path=Chapters/one.md')).status).toBe(404);
+  });
+
+  it('writes an open text to its file first, so the copy is as it is now', async () => {
+    await start(true);
+    const { room } = (await (await call('/api/rooms?path=Chapters%2Fone.md')).json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: { name: 'Alice', email: 'alice@example.org', color: '#c33' }, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    const doc = c.read();
+    let at = -1;
+    doc.descendants((node, p) => {
+      if (at < 0 && node.isTextblock && node.textContent.includes('Light rain')) at = p + 1;
+      return at < 0;
+    });
+    c.write(new Transform(doc).insert(at, pandocMarkdown.schema.text('Typed: ')).doc);
+    expect(one()).not.toContain('Typed: ');
+    // Its folder dragged out (as soon as the host has heard the edit): the text written then, not a minute later.
+    await vi.waitFor(
+      async () => {
+        expect((await dragOut('Chapters')).status).toBe(200);
+        expect(one()).toContain('Typed: Light rain.');
+      },
+      { timeout: 10_000, interval: 100 },
+    );
   });
 });

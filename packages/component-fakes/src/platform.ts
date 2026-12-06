@@ -42,6 +42,7 @@ export function fakePlatform(o: { services?: Partial<PlatformServices>; lacks?: 
       remove: rec('keyStore', 'remove', async (name: string) => void keys.delete(name)),
     },
     wake: { registration: rec('wake', 'registration', async () => null) },
+    dragOut: { carry: rec('dragOut', 'carry', () => undefined), end: rec('dragOut', 'end', () => undefined) },
   };
   const lacks = new Set(o.lacks ?? []);
   const has = (name: PlatformServiceName) => !lacks.has(name);

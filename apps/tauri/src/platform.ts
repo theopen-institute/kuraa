@@ -72,6 +72,12 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
   menuBar: {
     set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),
   },
+  // Files dragged out of the page into other apps (0439), for the app's own pages alone: the files a drag is of, and
+  // its end. Each a command the app runs in turn, so an end never comes before its drag's files.
+  dragOut: {
+    carry: (paths) => invoke('drag_out', { paths: Array.isArray(paths) ? paths.map(String) : [] }),
+    end: () => invoke('drag_out_end'),
+  },
   // The system's sharing (0369, step 3): an iPhone's share sheet; shared, or the person closed it.
   share: {
     share: (what) => invoke<boolean>('share', { what }),

@@ -1543,6 +1543,19 @@ export class Host {
     return this.saving.flushNow(rec);
   }
 
+  /**
+   * The open texts at a path (each under it, for a folder) written to their files now, rather than in a moment: for a
+   * copy taken from the disk (0439, a file dragged out of the page). One that cannot be written is copied as it was.
+   */
+  async writeOpen(path: string): Promise<void> {
+    await this.serial(async () => {
+      for (const rec of this.records.values()) {
+        if (rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
+        await this.flushNow(rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
+      }
+    });
+  }
+
   /** Write and commit a room; a named version of one another device leads is made there (0077). */
   commitRoom(rec: RoomRecord, message?: string): Promise<string | null> {
     return this.saving.commitRoom(rec, message);

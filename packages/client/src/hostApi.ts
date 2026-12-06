@@ -132,6 +132,8 @@ export class HostApi {
   openFileHow(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`); }
   /** Open a workspace file in this computer's own app for its kind, or show it in its folder (0301). */
   openFile(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  /** A file or folder dragged out of the page into another app (0439): where it is on this computer, its open texts written first. */
+  dragOut(path: string) { return this.json<{ path: string }>(`/api/drag-out?path=${encodeURIComponent(path)}`, { method: 'POST' }).then((r) => r.path); }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }
   /** Who made a commit, and when (ISO). */

@@ -223,6 +223,19 @@ export interface HapticsService {
 }
 
 /**
+ * Files dragged out of the page into other apps (0439): the Finder, the desktop, a mail being written. A drag the page
+ * began says, as it starts, the files of this computer it is of; let go of in another app, they are copied there, as
+ * the system copies files dragged out of an app (never moved: they stay where they are). Within the page the drag is
+ * the page's own, as before. Said and forgotten: nothing comes back.
+ */
+export interface DragOutService {
+  /** The drag under way is of these files (or folders) of this computer, each by its full path. */
+  carry(paths: string[]): void;
+  /** The drag is over: it is of none. */
+  end(): void;
+}
+
+/**
  * What the device says of its power and its network (0389), each fact only where it tells it (a browser tells little),
  * never guessed.
  */
@@ -382,6 +395,7 @@ export interface PlatformServices {
   searchIndex: SearchIndexService;
   keyStore: KeyStoreService;
   wake: WakeService;
+  dragOut: DragOutService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -419,6 +433,8 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   searchIndex: { sides: ['host'], anyPage: false, label: "the system's search" },
   keyStore: { sides: ['host'], anyPage: false, label: "the system's key store" },
   wake: { sides: ['host'], anyPage: false, label: 'waking by push' },
+  // Files of the computer the app is on: for the pages of its own host alone, whose workspaces are there.
+  dragOut: { sides: ['page'], anyPage: false, label: 'dragging files to other apps' },
 });
 
 /** The version this catalog speaks of a service (POINTS' `platform.<name>`): '1.1'. */
@@ -622,6 +638,11 @@ const FROM_CALLS: {
         const o = (v ?? {}) as { [k: string]: unknown };
         return typeof o.relay === 'string' && typeof o.device === 'string' ? { relay: o.relay, device: o.device, sandbox: o.sandbox === true } : null;
       }),
+  }),
+  // Said and forgotten: a drag the app could not take out of the page stays the page's.
+  dragOut: (call) => ({
+    carry: (paths) => void call('carry', paths.map(String)).catch(() => undefined),
+    end: () => void call('end').catch(() => undefined),
   }),
   // Asked once, then told of each change: none where the app could not tell the page of one.
   device: (call, listen) => {

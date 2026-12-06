@@ -23,6 +23,7 @@ export const POINTS = Object.freeze({
   'platform.searchIndex': '1.0',
   'platform.keyStore': '1.0',
   'platform.wake': '1.0',
+  'platform.dragOut': '1.0',
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

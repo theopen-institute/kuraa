@@ -266,7 +266,8 @@ whose default is unchecked). A default is shown faint and never written; a value
 header only when someone sets it in the list (× clears it, back to the default). **Columns** adds,
 names, arranges and takes away columns (taking one away leaves every document's field as it is; the fields
 the documents have that the set does not show are offered to add), **Filter** shows only the documents
-every condition holds for, and a column's heading sorts by it. The set is kept in the folder's
+every condition holds for, and a column's heading sorts by it. Each of these boxes closes from its
+button again or from the × in its upper right. The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 

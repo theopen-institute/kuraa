@@ -170,6 +170,10 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect.poll(rowsIn(page)).toBe('call-the-plumber.md milk.md report.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('sort:');
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
+  // Closed by the × in its upper right, as its toolbar button closes it.
+  await page.getByTestId('set-sort-close').click();
+  await expect(page.getByTestId('set-sort')).toHaveCount(0);
+  await expect(page.getByTestId('set-sort-toggle')).toHaveAttribute('aria-expanded', 'false');
 
   // Due taken away: the column gone, every document's field as it was.
   await page.getByTestId('set-column-remove:due').click();

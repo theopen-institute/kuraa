@@ -5,7 +5,7 @@
 // formats give, told as they change.
 import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
-import type { FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
+import type { FormatPageContext, FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { EditorFormat, FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 import type { FormatsService } from '@kuraa-writer/feature-kit/client';
 import type { TreeFile, WorkspaceInfo } from './api.js';
@@ -103,14 +103,30 @@ export function useFormats(ctx: FormatsContext) {
     return !!t && !!h && h.version !== t.version;
   };
 
+  /**
+   * What the page gives formats' page halves' members (format-kit's `FormatPageContext`): the services formats offer
+   * each other (`FormatPage.services`, 0426 step 6), the app's own formats' first; a component's only under its own id
+   * (the feature host keeps no other).
+   */
+  const formatContext: FormatPageContext = {
+    service: <T,>(name: string) => {
+      for (const f of [...ctx.formats(), ...componentFormats.value]) {
+        const offered = f.services?.[name];
+        if (offered) return offered as T;
+      }
+      return null;
+    },
+  };
+
   /** What a document's format does in an editor (`kuraa.formats` 1.1), as an editor is given it. */
   const service: FormatsService = {
     editor: (typeId) => editorFor(typeId) ?? null,
     format: (typeId) => allPages.value[typeId] ?? null,
+    source: (typeId) => allPages.value[typeId]?.source?.(formatContext) ?? null,
     type: (typeId) => registry.value.get(typeId) ?? null,
     languages: () => formatLanguages.value,
     onChange: (fn) => watch([allPages, editorsOff], () => fn()),
   };
 
-  return { service, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt };
+  return { service, formatContext, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt };
 }

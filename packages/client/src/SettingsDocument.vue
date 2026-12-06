@@ -11,12 +11,12 @@
 // view as it is by then. Another document open, the form is that one's.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { FormatPage, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
+import type { FormatPage, FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';
 
-type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; version: number; hidden?: string[] };
+type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] };
 const props = defineProps<{
   path: string | null;
   /** The open document's header, to edit, if its format draws a form for one: its type, and the form. */
@@ -64,6 +64,8 @@ watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, dr
     },
     hidden: held.value?.hidden ?? [],
     ui: { askText, askConfirm },
+    // The services formats offer each other (0426 step 6: R Markdown's form is drawn by format-pandoc's).
+    service: <T,>(name: string) => (held.value ? held.value.service<T>(name) : null),
   });
 }, { flush: 'post' });
 onBeforeUnmount(() => form?.destroy());

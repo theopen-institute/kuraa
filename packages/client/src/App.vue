@@ -103,7 +103,7 @@ for (const r of props.blocks ?? []) addBlockRenderer(r, null);
 // as they are: never proxied by Vue.
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
@@ -711,7 +711,7 @@ const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt,
 const header = computed(() => {
   const t = type.value;
   const form = t ? formatsService.format(t.id)?.headerForm : undefined;
-  return t && form && t.header?.block && activeView.value ? { type: t, form, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
+  return t && form && t.header?.block && activeView.value ? { type: t, form, service: formatContext.service, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));

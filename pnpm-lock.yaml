@@ -1274,12 +1274,16 @@ importers:
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
-      '@kuraa-writer/kernel':
+      '@kuraa-writer/library':
         specifier: workspace:*
-        version: link:../kernel
+        version: link:../library
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/format-text:
     dependencies:

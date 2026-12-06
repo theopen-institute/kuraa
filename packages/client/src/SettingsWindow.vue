@@ -27,7 +27,7 @@
 // stays open at that section, saying why, with Discard changes.
 import { computed, ref, useTemplateRef } from 'vue';
 import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
-import type { FormatPage, OpenDocumentHeader } from '@kuraa-writer/format-kit';
+import type { FormatPage, FormatPageContext, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
@@ -70,7 +70,7 @@ const props = defineProps<{
   /** The open document, what it is called, and its header (if its format has one). */
   path: string | null;
   docName: string | null;
-  header: { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; version: number; hidden?: string[] } | null;
+  header: { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] } | null;
   /** The open document's editor is not ready yet. */
   opening: boolean;
   /** The open document's live view (none while its editor opens it, or opens it again). */

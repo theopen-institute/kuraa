@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "format-rmarkdown",
+    "label": "R Markdown",
     "host": "./src/component.ts",
     "page": "./src/editor/component.ts",
     "runtimes": ["node", "bare"],
@@ -17,6 +17,7 @@
     },
     "uses": {
       "format-pandoc.extension": "1.0",
+      "format-pandoc.page": "1.0",
       "library.citing": "1.0"
     }
   },
@@ -28,7 +29,10 @@
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/library": "workspace:*",
     "prosemirror-model": "^1.25.13"
+  },
+  "devDependencies": {
+    "@kuraa-writer/kernel": "workspace:*"
   }
 }

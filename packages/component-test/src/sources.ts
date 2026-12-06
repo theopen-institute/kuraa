@@ -236,14 +236,17 @@ export function pointsUsed(program: ts.Program, files: readonly string[]): Point
       }
     }
   };
-  /** A call of a context's `service` or `platform` (a kit's): the point asked for, where its name is known. */
+  /**
+   * A call of a context's `service` or `platform` (a kit's: feature-kit's, or format-kit's for a format's page half, its
+   * editor module's and its page members' `service`, 0426 step 6): the point asked for, where its name is known.
+   */
   const asks = (call: ts.CallExpression) => {
     const callee = call.expression;
     if (!ts.isPropertyAccessExpression(callee)) return;
     const method = callee.name.text;
     if (method !== 'service' && method !== 'platform') return;
     const symbol = checker.getSymbolAtLocation(callee.name);
-    if (!symbol?.declarations?.some((d) => kitOf(d) === '@kuraa-writer/feature-kit')) return;
+    if (!symbol?.declarations?.some((d) => kitOf(d) === '@kuraa-writer/feature-kit' || (method === 'service' && kitOf(d) === '@kuraa-writer/format-kit'))) return;
     const arg = call.arguments[0];
     if (!arg) return;
     const type = checker.getTypeAtLocation(arg);

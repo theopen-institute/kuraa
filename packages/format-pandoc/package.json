@@ -19,14 +19,14 @@
       "library.citing": "1.0"
     },
     "provides": {
-      "format-pandoc.extension": "1.0"
+      "format-pandoc.extension": "1.0",
+      "format-pandoc.page": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./editor": "./src/editor/index.ts",
-    "./page": "./src/editor/page.ts",
     "./contract": "./src/contract.ts",
     "./editor-contract": "./src/editor-contract.ts",
     "./page-half": "./src/editor/component.ts"

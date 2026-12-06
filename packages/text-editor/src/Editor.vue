@@ -151,13 +151,10 @@ const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 // one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
 const formats = props.ctx.service('kuraa.formats');
 const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(frame.type.id) ?? undefined);
-/** Its format's page half (`kuraa.formats` 1.1, 0428 §1): the Source view's look, whether or not its editing is on. */
-const formatPage = shallowRef(formats.format(frame.type.id));
 setFormatLanguages(formats.languages());
 const stopFormats = formats.onChange(() => {
   setFormatLanguages(formats.languages());
   formatEditor.value = formats.editor(frame.type.id) ?? undefined;
-  formatPage.value = formats.format(frame.type.id);
 });
 onBeforeUnmount(stopFormats);
 /** The open document's header (docHeader.ts), through its live view: none where its type's header is no block. */
@@ -1176,7 +1173,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
   (from ? from.fileText().catch(() => '') : Promise.resolve('')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, formatPage.value?.source?.() ?? null);
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, formats.source(type.id));
     source.focus();
   });
   onCleanup(() => {

@@ -276,8 +276,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
             // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
             addBlockRenderer(f, id);
           } else if (isFormat(f)) {
-            // A format's page half (its type, and its editor or view).
-            formats.push(f);
+            // A format's page half (its type, and its editor or view); the services it offers other formats only those
+            // under its component's id (0426 step 6), as a feature's.
+            const services = f.services ? Object.fromEntries(Object.entries(f.services).filter(([name]) => name.startsWith(`${id}.`))) : undefined;
+            formats.push(services ? { ...f, services } : f);
           } else console.warn(`[kuraa] the component ${id}'s page module gives something that is neither a page part (definePage), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
         }
       } catch (e) {

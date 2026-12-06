@@ -881,6 +881,51 @@ render, tools, touch and motion (web), and export, render-builtin, block-rendere
 tests that run R in Podman were skipped on this computer. inspector.spec, which would show details' sections, is still
 in no project (the first batch's note).
 
+## Step 5 (third batch), as built
+
+Six kit components whose hooks H2 and H3 had given (step 3's list, sealed after the editor's readers), each a branch
+of its own (`worktree-seal-<component>`), made from `main` and merged alone, with this note after. None reads the open
+document: where one reads a document's text, it reads the format's meaning as format-kit 4.0 gives it (`header.read`,
+`header.title`, `toPandoc`), never format-pandoc's node names. What each needed:
+
+- **search**: its two `<style>` blocks became one `styles.css`. Its panel's classes were `search-…` already; the saved
+  search's page drew `saved-…`, now `search-saved-page`, `-head`, `-query`, `-count`, `-refresh`, `-list` and `-open`,
+  and its folder column `saved-muted`, which said what feature-ui's common `muted` says, now `muted`. Its test ids
+  (`saved-…`) stay. Its kernel dependency went: `pageOf` (the page a place in a shown file's text is on, by
+  `ShownText.pages`), which H2 left as search's, is its own (`search.ts`) and left the kernel; format-pdf's test, its one
+  other reader, counts the pages started before a place itself. Its host half imports the kit and sets' contract (a
+  set's columns), and reads a document's fields by `header.read`.
+- **templates**: its dialog's `<style>` became `styles.css` (its classes were `templates-…` already). Its kernel
+  dependency went (`DocumentType` from feature-kit), and so did its dependency on the file tree, which nothing in it
+  imported since the order went to `/workspace` (H2). A template's title is written by the type's `header.title`.
+- **compile**: its surface's `<style>` became `styles.css`. A row drew its kind and its being left out as bare
+  classes (`folder`, `document`, `out`): they are `compile-row-folder`, `compile-row-document` and `compile-row-out`,
+  and compile.spec reads the last. Its dependency on the file tree went, as templates'. A book's documents are those
+  whose type gives `toPandoc`, each joined through it (0428 step 2 had switched it).
+- **import**: its dialog's `<style>` became `styles.css`; the drop zone's `over` is `import-drop-over`, and its two
+  link buttons' `link` (which the client styles only inside its own panels) `import-link`. Its imports were shared
+  modules already: Devices' contract on the page, compile's and annotations' contracts on the host (H3).
+- **import-notion** and **import-obsidian**: the mark alone. Both halves imported only shared modules already (the
+  kit, `/workspace`, Import's contract, and Links' `pandocIdentifier` for Obsidian's links to headings) and their own
+  libraries, built in; their host halves load under Bare (notion's linkedom and papaparse among them). Neither
+  draws anything, so neither has a `styles.css`.
+
+Where the code said otherwise than the survey: its rows for these six were measured before H2 and H3. Their kernel
+values (`slugify`, `pathForTitle`, `KURAA_FIELD_PREFIX`, `proseWords`, the field names) had all gone to `/workspace`
+by H2, and their contracts (`sets`, `devices`, `compile`, `annotations`, `import`, `links`) were shared by H3, so what
+was left was the mark, `pageOf` and the types, the look, and the classes.
+
+Nothing was skipped, and no stale spec was met.
+
+Tests: for each, `sealed.test.ts -t <component>`, `component-classes.test.ts` and `vitest related` on its changed
+files, and the specs `pnpm e2e-for` names, in Chromium and, where its look moved, WebKit: search with search,
+search-pdf and feature-contexts (web and WebKit); templates and compile each with compile, sets, templates and words
+(web), and their own spec in WebKit; import with import and paired-devices (web), and import in WebKit. compile.spec's
+EPUB of a single document, which runs R Markdown in Podman, was skipped on this computer. import-notion and
+import-obsidian ran no spec: the mark is read only by the lint and the two tests, so no spec could tell their
+branches from `main`; import.spec, which imports a Notion export both ways and an Obsidian vault, passed on import's
+branch in both engines.
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

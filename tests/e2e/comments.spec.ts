@@ -116,13 +116,13 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.keyboard.press('Enter');
   await expect(top.getByTestId('document-new')).toHaveCount(0);
   await expect(top.getByTestId('document-thread')).toContainText('A short interview: ask for more.');
-  const [topBox, title, heading] = await Promise.all([top.boundingBox(), editor.locator('h1.doc-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  const [topBox, title, heading] = await Promise.all([top.boundingBox(), editor.locator('h1.editor-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
   expect(topBox!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
   expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(heading!.y);
   // Another, from Comment under the title: shown while the title is pointed at, not in the ⋯ menu.
   const add = top.getByTestId('document-comment-add');
   await expect(add).toBeHidden();
-  await editor.locator('h1.doc-title').hover();
+  await editor.locator('h1.editor-title').hover();
   await expect(add).toBeVisible();
   await add.click();
   await expect(top.getByTestId('document-new-text')).toBeFocused();

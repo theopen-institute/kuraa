@@ -11,7 +11,7 @@ import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelation
 import { settingsOf } from './pointsInUse.js';
 import { S } from './strings.js';
 import type { SlotOffer } from './featureHost.js';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
 import SlotChoices from './SlotChoices.vue';
 

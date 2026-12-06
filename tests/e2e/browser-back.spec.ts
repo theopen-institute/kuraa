@@ -17,7 +17,7 @@ test('Back and Forward go through the places seen, across tabs, and leave Kuraa 
   // A page before Kuraa's to go back to: a new tab's blank one is not kept in its history by every browser (Firefox).
   await page.goto('/apple-touch-icon.png');
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
-  const title = page.getByTestId('pane').first().locator('h1.doc-title');
+  const title = page.getByTestId('pane').first().locator('h1.editor-title');
 
   // Arrival, then Boats in its place, Cliffs in a tab of its own, Boats's tab shown again, Dunes in its place.
   await page.getByTestId(`file:${folder}/a.md`).click();

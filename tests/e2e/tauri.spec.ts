@@ -374,7 +374,7 @@ test('flags set what runs; --format turns nothing off (0201); the window shows o
   try {
     // R Markdown stays on, whatever --format says: the file opens as R Markdown; nothing runs.
     await click(app, 'file:analysis.Rmd');
-    await app.waitFor(inPage(`return !!$t('editor') && !$t('editor').classList.contains('lines-doc');`));
+    await app.waitFor(inPage(`return !!$t('editor') && !$t('editor').classList.contains('editor-lines');`));
     await click(app, 'document-menu-button');
     expect(await app.evaluate(inPage(`return $t('r-state') === null;`))).toBe(true);
     await pressEscape(app);

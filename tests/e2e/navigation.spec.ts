@@ -70,7 +70,7 @@ test('a file this tab remembers that is no longer there: a blank document, not a
   await page.goBack();
   await expect(page.getByRole('button', { name: 'New document', exact: true })).toBeVisible();
   await expect(page.getByTestId(`file:${path}`)).toHaveCount(0);
-  const title = page.getByTestId('editor').locator('h1.doc-title');
+  const title = page.getByTestId('editor').locator('h1.editor-title');
   await expect(title).toBeVisible();
   await expect(title).toHaveText('');
   await expect(page.getByTestId('editor')).not.toContainText('High water.');

@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "editor",
     "label": "Editor",
@@ -17,6 +16,7 @@
     },
     "requires": {
       "kuraa.page": "5.0",
+      "shell.settings": "1.0",
       "shell.tabs": "1.0"
     },
     "uses": {
@@ -54,6 +54,7 @@
     "@kuraa-writer/format-kit": "workspace:*",
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
+    "@lezer/lr": "^1.4.12",
     "emoji-picker-element": "^1.30.0",
     "emoji-picker-element-data": "^1.9.0",
     "franc": "^6.2.0",

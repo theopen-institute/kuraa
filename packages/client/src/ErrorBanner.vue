@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// A problem, in plain words with what to do next (errors.ts), and what was
-// actually said behind Details for whoever wants it. Actions (Try again,
-// Dismiss) go in the default slot.
+// A problem, in plain words with what to do next (errors.ts), and what was actually said behind Details for whoever
+// wants it: feature-ui's banner (0423 step 5, the page's one copy), given whatever was thrown, explained as the core
+// explains errors. Actions (Try again, Dismiss) go in the default slot.
 import { computed } from 'vue';
+import Banner from '@kuraa-writer/feature-ui/ErrorBanner.vue';
 import { explain } from './errors.js';
 import { S } from './strings.js';
 
@@ -17,15 +18,5 @@ const shown = computed(() => explain(props.error));
 </script>
 
 <template>
-  <div :class="inline ? 'error-line' : 'banner warn'" role="alert" data-testid="error">
-    <span>
-      <!-- The space in the expression: Vue drops one left in the template, after the last thing in it. -->
-      <template v-if="lead">{{ `${lead} ` }}</template>{{ shown.text }}
-    </span>
-    <slot />
-    <details v-if="shown.details" class="error-details">
-      <summary>{{ S.common.details }}</summary>
-      <pre>{{ shown.details }}</pre>
-    </details>
-  </div>
+  <Banner :explained="shown" :lead="lead" :inline="inline" :details-label="S.common.details"><slot /></Banner>
 </template>

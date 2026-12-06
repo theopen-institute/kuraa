@@ -2241,6 +2241,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@lezer/lr':
+        specifier: ^1.4.12
+        version: 1.4.12
       emoji-picker-element:
         specifier: ^1.30.0
         version: 1.30.0

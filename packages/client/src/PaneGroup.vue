@@ -19,7 +19,7 @@ import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { ShownTab } from './TabStrip.vue';
 import ErrorBanner from './ErrorBanner.vue';
-import FeatureMount from './FeatureMount.vue';
+import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import AccessBar from './AccessBar.vue';
 import LinkBar from './LinkBar.vue';

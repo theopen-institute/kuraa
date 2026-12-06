@@ -108,26 +108,26 @@ function done() {
 </script>
 
 <template>
-  <div :class="['format-bar', `format-bar-${place}`]" role="toolbar" :aria-label="S.editor.bar.name" :data-testid="top ? 'format-bar-top' : 'format-bar'" @mousedown.prevent @pointerdown.prevent>
-    <div class="format-bar-items">
+  <div :class="['editor-format-bar', `editor-format-bar-${place}`]" role="toolbar" :aria-label="S.editor.bar.name" :data-testid="top ? 'format-bar-top' : 'format-bar'" @mousedown.prevent @pointerdown.prevent>
+    <div class="editor-format-bar-items">
       <template v-if="!top && actions.length">
         <button
           v-for="a in actions"
           :key="a.label"
           type="button"
           tabindex="-1"
-          class="format-bar-button format-bar-action"
+          class="editor-format-bar-button editor-format-bar-action"
           :data-testid="a.testid"
           @click="a.run()"
         >{{ a.label }}</button>
-        <span class="format-bar-divider" aria-hidden="true" />
+        <span class="editor-format-bar-divider" aria-hidden="true" />
       </template>
       <template v-for="b in buttons" :key="b.id">
-        <span v-if="b.divided" class="format-bar-divider" aria-hidden="true" />
+        <span v-if="b.divided" class="editor-format-bar-divider" aria-hidden="true" />
         <!-- A list to choose from (0396): the text's style. It takes the focus to open, so the bar's own press is not prevented for it. -->
         <select
           v-if="b.choices"
-          class="format-bar-choices"
+          class="editor-format-bar-choices"
           :aria-label="S.editor.bar.style"
           :title="S.editor.bar.style"
           :value="b.choices.find((c) => c.on)?.id ?? ''"
@@ -143,7 +143,7 @@ function done() {
           v-else
           type="button"
           tabindex="-1"
-          :class="['format-bar-button', b.style && `format-bar-${b.style}`, { on: b.on }]"
+          :class="['editor-format-bar-button', b.style && `editor-format-bar-${b.style}`, { 'editor-format-bar-on': b.on }]"
           :disabled="!b.can"
           :aria-pressed="b.on"
           :aria-label="b.label"
@@ -153,6 +153,6 @@ function done() {
         ><svg v-if="typeof b.glyph !== 'string'" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in b.glyph.paths" :key="i" :d="d" /></svg><template v-else>{{ b.glyph }}</template></button>
       </template>
     </div>
-    <button v-if="!top" type="button" tabindex="-1" class="format-bar-button format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in DONE.paths" :key="i" :d="d" /></svg></button>
+    <button v-if="!top" type="button" tabindex="-1" class="editor-format-bar-button editor-format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in DONE.paths" :key="i" :d="d" /></svg></button>
   </div>
 </template>

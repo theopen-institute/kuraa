@@ -13,21 +13,23 @@ import { S } from './strings.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';
 import { deviceService } from './device-service.js';
 import { pdfLinkService } from './pdf-link-service.js';
+import STYLES from './styles.css?inline';
 
 /** A tablet with lines written on it, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
 const ICON = { paths: ['M4 1.75h8a1.25 1.25 0 0 1 1.25 1.25v10a1.25 1.25 0 0 1-1.25 1.25h-8a1.25 1.25 0 0 1-1.25-1.25v-10a1.25 1.25 0 0 1 1.25-1.25z', 'M5.5 5h5', 'M5.5 7.5h5', 'M5.5 10h3'] };
 
 export const devicesClient = definePage('devices', (ctx) => ({
+  // Its look (0426 §3): its own classes, each starting "devices-", from styles.css.
+  styles: STYLES,
   // The person's devices, and their PDF links (0251): a PDF here linked to a library's, its marks written there.
   services: { [DEVICE_SERVICE]: deviceService(ctx), [PDF_LINKS_SERVICE]: pdfLinkService(ctx) },
   contributes: [
-    // Your devices (0298: the core's before): below each device's pairing in Settings › Components, and as its own panel.
+    // Your devices (0298: the core's before; 0427 §4: each paired in its provider's row), as its own panel.
     contribute(SHELL_SETTINGS, {
       place: 'you',
       label: S.settingsYou,
-      beside: ['devices'],
-      mount(element, panel) {
-        const app = createApp(DevicesSettings, { ctx, ...(panel.beside ? { only: panel.beside.component } : {}) });
+      mount(element) {
+        const app = createApp(DevicesSettings, { ctx });
         app.mount(element);
         return () => app.unmount();
       },

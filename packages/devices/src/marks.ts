@@ -15,9 +15,9 @@
 // (0242: `DeviceInk.about`): the words it is over (a circle, an underline), else the line beside it (a note in the
 // margin, an arrow), each then placed here as a highlight's text is; else it is about the page, and says what it was
 // near. Ink the device keeps relative to typed text (a page added on the tablet) is about the page it is on.
-import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { findQuote, readable, readableOf, readableQuote } from '@kuraa-writer/feature-kit/workspace';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, DevicesService, MarkedPage, PdfOrigin, SentItem } from '@kuraa-writer/run-kit';
+import type { DeviceConnection, DeviceConnections, DeviceHighlight, DeviceInk, MarkedPage, PdfOrigin, SentItem } from './contract.js';
 
 /** A passage of the source, as an annotation names it (TextQuoteSelector and TextPositionSelector, in code points). */
 export interface Passage { exact: string; prefix: string; suffix: string; start: number; end: number }
@@ -117,7 +117,7 @@ export class SentMarks {
   private readonly pages = new Map<string, Promise<MarkedPage[]>>();
   private readonly listed = new Map<string, { at: number; items: Promise<SentItem[]> }>();
 
-  constructor(private readonly devices: () => DevicesService | null, private readonly typeOf: (path: string) => DocumentType | undefined = () => undefined) {}
+  constructor(private readonly devices: () => DeviceConnections | null, private readonly workspace: () => Promise<string | null>, private readonly typeOf: (path: string) => DocumentType | undefined = () => undefined) {}
 
   /** What was kept of a device let go: it said it changed. */
   changed(device: string): void {
@@ -156,7 +156,7 @@ export class SentMarks {
     const marks: DeviceMarkView[] = [];
     const problems: string[] = [];
     const svc = this.devices();
-    const workspace = svc ? await svc.workspace() : null;
+    const workspace = svc ? await this.workspace() : null;
     if (!svc || !workspace) return { marks, problems };
     // The source as a reader sees it, by its type (0298): read once, for every mark.
     const type = this.typeOf(path);

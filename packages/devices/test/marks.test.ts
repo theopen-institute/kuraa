@@ -3,7 +3,7 @@
 // the owner highlighted on their reMarkable, on field-note.md rendered by Kuraa's own renderer (the spike).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readable, readableQuote } from '@kuraa-writer/kernel';
+import { readable, readableQuote } from '@kuraa-writer/feature-kit/workspace';
 import { placeHighlight } from '../src/marks.js';
 
 const NOTE = readFileSync(new URL('./field-note.md', import.meta.url), 'utf8');

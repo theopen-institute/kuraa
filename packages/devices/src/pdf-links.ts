@@ -16,9 +16,9 @@
 // (never written again). Rounds run when the device says it synced, when the library says it changed, and every
 // minute besides; one at a time.
 import { createHash, randomBytes } from 'node:crypto';
-import type { ShownGlyphPage } from '@kuraa-writer/kernel';
+import type { ShownGlyphPage } from '@kuraa-writer/feature-kit';
 import { roundDue, SPEND, type Budget } from '@kuraa-writer/feature-kit';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, SentItem } from '@kuraa-writer/run-kit';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, SentItem } from './contract.js';
 import type { PdfMarkWrite, ReferenceLibrary } from '@kuraa-writer/references/contract';
 
 /** What the keeper reaches: the person's devices and libraries, a PDF's glyphs, and news of change. */
@@ -204,7 +204,7 @@ export class PdfLinks {
   private async reachable(device: string): Promise<DeviceConnection & { send: NonNullable<DeviceConnection['send']>; marks: NonNullable<DeviceConnection['marks']> }> {
     const c = await this.world.device(device);
     const label = this.world.label('device', device);
-    if (!c) throw new Error(`Pair your ${label} first, in Settings › Components › Devices.`);
+    if (!c) throw new Error(`Pair your ${label} first, in Settings › Components › You.`);
     if (!c.send || !c.marks || !c.send.find) throw new Error(`Marks cannot be read from a ${label} here.`);
     return c as DeviceConnection & { send: NonNullable<DeviceConnection['send']>; marks: NonNullable<DeviceConnection['marks']> };
   }

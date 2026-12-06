@@ -1,13 +1,12 @@
 {
   "name": "@kuraa-writer/run-kit",
   "version": "5.0.0",
-  "description": "The kit for running programs in Kuraa: the points engines, environments, tools and renderers contribute to, and devices until they move.",
+  "description": "The kit for running programs in Kuraa: the points engines, environments, tools and renderers contribute to.",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./code": "./src/code.ts",
-    "./devices": "./src/devices.ts",
     "./node": "./src/node.ts"
   },
   "files": [
@@ -23,10 +22,6 @@
       "./code": {
         "types": "./dist/code.d.ts",
         "import": "./dist/code.js"
-      },
-      "./devices": {
-        "types": "./dist/devices.d.ts",
-        "import": "./dist/devices.js"
       },
       "./node": {
         "types": "./dist/node.d.ts",

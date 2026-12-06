@@ -1,0 +1,135 @@
+/* The Devices feature's look (0426 §3: sealed): every class it draws starts with "devices-", or is one the app shares
+   (COMMON_CLASSES: muted, warn, …). Imported as a string (`?inline`) and returned as its page part's `styles`. Moved
+   from its components' <style> blocks, each under its file's name. */
+
+/* BarMenu */
+.devices-bar-menu { position: relative; display: inline-flex; }
+.devices-bar-menu-button { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.devices-bar-menu-caret { opacity: 0.6; flex: none; }
+.devices-bar-menu-pop { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); width: max-content; max-width: min(380px, 80vw); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4, 6px); background: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); font-size: var(--fs-12); }
+.devices-bar-menu-pop button[role^='menuitem'] { display: flex; align-items: center; gap: var(--sp-8); text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-6); border-radius: var(--r-2); font-size: var(--fs-12); }
+.devices-bar-menu-pop button[role^='menuitem']:hover:not(:disabled) { background: var(--selected); }
+.devices-bar-menu-pop button[aria-checked='true'] { background: var(--accent-soft); }
+
+/* DevicesSettings */
+.devices-settings { margin-bottom: var(--sp-12, 12px); font-size: var(--fs-13, 13px); }
+.devices-settings label { display: inline-flex; gap: var(--sp-6, 6px); align-items: baseline; }
+.devices-settings-note { color: var(--muted, #666); }
+.devices-settings-problem { color: var(--warn); }
+
+/* DevicesView */
+.devices-view { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; font-size: var(--fs-13); padding-bottom: var(--sp-12); }
+.devices-note { margin: 0; padding: var(--sp-4) var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
+.devices-note.warn { color: var(--warn, #b45309); }
+.devices-muted { color: var(--muted); font-size: var(--fs-12); }
+.devices-device { border-bottom: 1px solid var(--border); padding-bottom: var(--sp-6); }
+.devices-head { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-10) var(--sp-4) var(--sp-12); }
+.devices-name { flex: 1; min-width: 0; display: grid; }
+.devices-name .devices-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devices-refresh { border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-14); color: var(--muted); cursor: pointer; }
+.devices-refresh:hover { background: var(--selected); color: var(--text); }
+.devices-tree { list-style: none; margin: 0; padding: 0 var(--sp-6); }
+.devices-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.devices-link { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
+.devices-link.devices-inline { margin: 0; text-decoration: underline; text-underline-offset: 2px; }
+.devices-filter { margin: var(--sp-4) var(--sp-12) var(--sp-6); width: calc(100% - 24px); font-size: var(--fs-12); }
+.devices-tree-row { display: flex; align-items: baseline; gap: var(--sp-4); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-12); min-width: 0; }
+.devices-tree-row:hover:not(:disabled), .devices-tree-row:focus-visible { background: var(--selected); }
+.devices-tree-row:disabled { color: inherit; cursor: default; }
+.devices-doc { display: grid; gap: 0; }
+.devices-path { font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devices-own { margin-left: auto; font-size: var(--fs-11); white-space: nowrap; }
+.devices-tree-item { position: relative; display: flex; align-items: center; min-width: 0; }
+.devices-tree-item > .devices-tree-row { flex: 1; }
+/* Shown on hover or focus where there is a pointer that hovers; always on a touch screen. */
+.devices-row-actions { display: none; gap: var(--sp-2); position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); background: var(--selected); border-radius: var(--r-5); }
+.devices-tree-item:hover .devices-row-actions, .devices-tree-item:focus-within .devices-row-actions { display: flex; }
+@media (hover: none) { .devices-row-actions { display: flex; position: static; transform: none; background: none; } }
+.devices-row-action { border: 0; background: none; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-5); color: var(--muted); font-size: var(--fs-12); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; }
+.devices-row-action:hover:not(:disabled), .devices-row-action:focus-visible { color: var(--text); background: var(--bg, transparent); }
+.devices-caret { display: inline-block; width: 10px; flex: none; color: var(--muted); transition: transform 0.1s; }
+.devices-caret.devices-open { transform: rotate(90deg); }
+.devices-caret.devices-none { visibility: hidden; }
+
+/* DocumentPage */
+.devices-document { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.devices-document-link-said { margin: 0; padding: var(--sp-4) var(--sp-16); font-size: var(--fs-12); }
+.devices-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.devices-pdf > * { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.devices-document-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
+.devices-document-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.devices-document-title { font-weight: 600; }
+.devices-document-warn { color: var(--warn, #b45309); }
+.devices-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--panel); padding: 0 var(--sp-16) var(--sp-24); }
+/* The header and the ink bar stick together, above the pages (PageInk is positioned, so it would
+   otherwise paint over them), at whatever height the page's scale gives them. */
+.devices-notebook-top { position: sticky; top: 0; z-index: 2; margin: 0 calc(-1 * var(--sp-16)) var(--sp-16); background: var(--bg); }
+.devices-notebook-head { display: flex; gap: var(--sp-12); align-items: baseline; padding: var(--sp-6) var(--sp-16); border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
+.devices-notebook-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devices-notebook-actions { display: flex; gap: var(--sp-6); flex: none; }
+.devices-notebook-actions button { font-size: var(--fs-12); }
+.devices-linked { color: var(--accent); }
+.devices-notebook-said { max-width: 680px; margin: 0 auto 12px; font-size: var(--fs-12); }
+.devices-open-brought { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
+.devices-notebook-page { max-width: 680px; margin: 0 auto 16px; padding: var(--sp-24) var(--sp-32) var(--sp-32); background: #fff; color: #1a1a1a; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.devices-notebook-n { margin: 0 0 12px; font-size: var(--fs-11); }
+.devices-notebook-heading { font-size: var(--fs-20); margin: 0 0 10px; }
+.devices-notebook-text { margin: 0 0 6px; line-height: 1.5; }
+.devices-notebook-text.devices-style-bullet, .devices-notebook-text.devices-style-bullet2, .devices-notebook-text.devices-style-check, .devices-notebook-text.devices-style-checked, .devices-notebook-text.devices-style-numbered { margin: 0 0 2px; padding-left: var(--sp-22); position: relative; }
+.devices-notebook-text.devices-style-bullet2 { margin-left: 22px; }
+.devices-notebook-text.devices-style-bullet::before, .devices-notebook-text.devices-style-bullet2::before { content: '•'; position: absolute; left: 6px; }
+.devices-notebook-text.devices-style-check::before { content: '☐'; position: absolute; left: 2px; }
+.devices-notebook-text.devices-style-checked::before { content: '☑'; position: absolute; left: 2px; }
+.devices-notebook-text.devices-style-numbered::before { content: attr(data-number) '.'; position: absolute; left: 0; }
+.devices-drawn-page { max-width: 680px; margin: 0 auto 16px; }
+.devices-drawn-page .devices-page-ink { box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.devices-document-added { margin: 0; padding: var(--sp-6) var(--sp-12); font-size: var(--fs-12); border-bottom: 1px solid var(--border); background: var(--bg); }
+.devices-notebook-drawing { display: block; max-width: 100%; height: auto; margin: 6px 0 10px; }
+
+/* InkBar */
+.devices-ink-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
+.devices-ink-bar button, .devices-ink-bar select { font-size: var(--fs-12); }
+.devices-ink-modes { display: inline-flex; gap: var(--sp-2); }
+.devices-ink-mode { display: inline-flex; align-items: center; justify-content: center; padding: var(--sp-4) var(--sp-6); }
+.devices-ink-bar button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+.devices-ink-colour { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--border); }
+.devices-ink-width { display: block; flex: none; width: 16px; background: currentColor; border-radius: var(--r-2); }
+.devices-ink-said { min-width: 0; }
+.devices-ink-failed { color: var(--warn, #b45309); }
+
+/* PageInk */
+.devices-page-ink { position: relative; width: 100%; overflow: hidden; background: #fff; color: #1a1a1a; }
+.devices-page-ink-over { position: absolute; inset: 0; background: none; pointer-events: none; }
+/* Drawing or erasing on it: it takes the pointer (over a PDF's page too, above its text), and a finger draws, not scrolls. */
+.devices-page-ink-editing { pointer-events: auto; cursor: crosshair; touch-action: none; user-select: none; }
+.devices-page-ink-erasing { cursor: cell; }
+/* Typing on it: a click anywhere on the page puts the caret in its text. */
+.devices-page-ink-typing { cursor: text; }
+.devices-page-ink-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.devices-page-ink-marks { position: absolute; left: 0; top: 0; overflow: visible; }
+.devices-page-ink-highlight { opacity: 0.35; mix-blend-mode: multiply; }
+.devices-page-ink-typed { fill: #1a1a1a; white-space: pre; }
+
+/* PageText */
+/* The text block, typed on: the tablet's sizes; a caret, and a faint edge to say where its words go. */
+.devices-page-text { position: absolute; min-height: 69.6px; padding-top: var(--sp-14); color: #1a1a1a; outline: 2px dashed rgb(0 0 0 / 0.12); outline-offset: 8px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text; -webkit-user-select: text; caret-color: currentColor; }
+.devices-page-text:focus { outline-color: color-mix(in srgb, var(--accent, #2563eb) 45%, transparent); }
+.devices-page-text-p { position: relative; margin: 0; min-height: 1lh; }
+/* A list's mark, before its words, as the page draws it. */
+.devices-page-text-p[data-style='bullet']::before, .devices-page-text-p[data-style='bullet2']::before { content: '•'; }
+.devices-page-text-p[data-style='check']::before { content: '☐'; }
+.devices-page-text-p[data-style='checked']::before { content: '☑'; }
+.devices-page-text-p[data-style='numbered'] { counter-increment: page-text-n; }
+.devices-page-text-p:not([data-style='numbered']) { counter-reset: page-text-n; }
+.devices-page-text-p[data-style='numbered']::before { content: counter(page-text-n) '.'; }
+.devices-page-text-p::before { position: absolute; left: var(--indent, 0); transform: translateX(calc(-100% - 10px)); }
+
+/* PdfLinkMenu */
+.devices-pdf-link-menu { margin-left: auto; }
+.devices-pdf-link-menu .devices-bar-menu-button { position: relative; padding: var(--sp-4) var(--sp-6); }
+.devices-pdf-link-linked .devices-bar-menu-button { color: var(--accent); }
+.devices-pdf-link-stopped .devices-bar-menu-button { color: var(--warn, #b45309); }
+.devices-pdf-link-available .devices-bar-menu-button { color: var(--muted, currentColor); }
+.devices-pdf-link-badge { position: absolute; right: 1px; top: 0; font-size: var(--fs-9); font-weight: 700; line-height: 1; }
+.devices-pdf-link-warn { color: var(--warn, #b45309); }
+.devices-pdf-link-said { margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-6); white-space: normal; overflow-wrap: anywhere; }

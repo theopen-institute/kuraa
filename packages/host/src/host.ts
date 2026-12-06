@@ -34,13 +34,12 @@ import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './peer
 import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
-import { devicesService } from './devices-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
-import { loadDevices, runProviders } from './run-providers.js';
+import { runProviders } from './run-providers.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
@@ -73,7 +72,7 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, type Device, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { RUNS_SERVICE, STANDARD_FORMATS, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { Backups, type BackupStore } from './backups.js';
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
@@ -274,8 +273,8 @@ export interface HostOptions {
   /**
    * A seat's (0385, 0427 §5): the credentials its person may keep there, entered in the seat as on a computer of theirs
    * and kept in `folder` (the seat's own, beside its backups' tokens), never with the server's own person's or another
-   * seat's: their devices' pairings (a reMarkable), with what the device's component remembers, and each feature's
-   * credential that says `seat: true`; with what the features keep for them (`kept`), and their parts for them while
+   * seat's: each feature's credential that says `seat: true` (a tablet's pairing); with what the features keep for
+   * them (`kept`), and their parts for them while
    * the seat runs. No reference library's key or voice's is kept there. Absent: `--no-seat-credentials`.
    */
   seatCredentials?: { folder: string };
@@ -349,8 +348,6 @@ export class Host {
   private stopOnlineBudget: (() => void) | undefined;
   /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
   backups: Backups | null = null;
-  /** Devices people send documents to (0181), by id: those the devices' run components bring (reMarkable), until 0427's Devices merge. */
-  readonly devices = new Map<string, Device>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -506,7 +503,6 @@ export class Host {
   private gitDirPath = '';
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
-  /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private leavePersonParts: (() => Promise<void>) | undefined;
   /** A feature's person part's routes here, once person parts have been joined. */
   private personRoutes: ((id: string) => readonly import('@kuraa-writer/feature-kit/host').PartRoute[] | undefined) | undefined;
@@ -596,9 +592,6 @@ export class Host {
     await this.spaces.refresh(this.following.onBranch);
     // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
     // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
-    // The person's devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as
-    // their pairing is, or in a seat that keeps its person's (0385).
-    this.coreServices.set(DEVICES_SERVICE, () => (personFolderOf(this) !== null ? devicesService(this) : null));
     // The workspace's documents linked outside it (0191), for the features that keep links.
     this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
@@ -612,12 +605,9 @@ export class Host {
     this.coreServices.set(FORMATS_SERVICE, () => formatsService(this));
     await this.features.refresh();
     const run = this.options.run;
-    // What runs code (0427 §6): what the features on for the device contribute to the core's points for it; and the
-    // devices' run components (the bridge, until 0427's Devices merge).
+    // What runs code (0427 §6): what the features on for the device contribute to the core's points for it.
     const deviceOn = this.options.deviceFeatureOn ?? ((id: string) => this.features.loaded.get(id)?.onByDefault === true);
     const providers = runProviders(this.options.features, this.options.manifests, { on: (id) => this.features.loaded.get(id)?.scope !== 'device' || deviceOn(id), log: (m) => this.log(m) });
-    loadDevices(run?.components, providers);
-    for (const [id, device] of providers.devices) this.devices.set(id, device);
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): the standard formats', and those of the formats components bring.
     this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? standardFormatServices));
@@ -1614,7 +1604,7 @@ export class Host {
 
   /**
    * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here
-   * now. Filled by what the core offers (the person's references and devices).
+   * now. Filled by what the core offers (what it renders, its runs, its index, its linked documents, its formats).
    */
   readonly coreServices = new Map<string, () => object | null>();
   /** This device's runs for the component sharing them, and theirs shown with them (0319). */

@@ -10,14 +10,14 @@ let lastTier: ComponentsTier | null = null;
 const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
   host: ['formats', 'blocks', 'features'],
   workspace: ['features'],
-  you: ['formats', 'features', 'devices'],
+  you: ['formats', 'features'],
 };
 </script>
 
 <script setup lang="ts">
 // Settings › Components (decisions 0083, 0084, 0095, 0104; divided by who decides since 0201, step 1b): a tab
 // for each tier, Host, Workspace and You, and in each the kinds of component it decides about (document formats,
-// blocks, features, devices) as subheadings, each with only that tier's switches. A component can have settings at every tier; each is in its tier's tab alone, and what one
+// blocks, features) as subheadings, each with only that tier's switches. A component can have settings at every tier; each is in its tier's tab alone, and what one
 // tier lacks is said in another's as a note, with a way to the tab that decides it. What each tier holds:
 //
 // - Host: what the host has and allows, for everyone using it and every
@@ -112,7 +112,7 @@ const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 // ── Subpanels: a feature's settings for the workspace or for you, a credential's.
-type Sub = { kind: 'devices' | 'workspace' | 'you' | 'feature-key'; id: string };
+type Sub = { kind: 'workspace' | 'you' | 'feature-key'; id: string };
 const sub = ref<Sub | null>(null);
 const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
 const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
@@ -129,36 +129,19 @@ watch(subPart, (p) => {
 });
 
 
-// ── Credentials (0298): your key, pairing or token for each component that asks for one (a device; a feature's,
-// under its feature: Zotero's key, a cloud voice's, 0427), in a subpanel (yours alone), the same row for every kind. A credential added or removed
-// there shows in its row.
+// ── Credentials (0298): your key, pairing or token for each feature that asks for one, under its feature (Zotero's key,
+// a cloud voice's, a reMarkable's pairing: 0427), in a subpanel (yours alone), the same row for every one. A credential
+// added or removed there shows in its row.
 const { value: credentials, load: loadCredentials } = useForApi<CredentialsInfo | null>('credentials', () => props.api, (api) => api.credentials(), () => null);
 onMounted(() => window.addEventListener(CREDENTIALS_CHANGED, loadCredentials));
 onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, loadCredentials));
-type CredentialKind = 'devices';
-const credentialsOf = (kind: CredentialKind) => (credentials.value?.credentials ?? []).filter((c) => c.kind === kind);
-const isCredentialKind = (k: string): k is CredentialKind => k === 'devices';
 /** A feature's credentials (0417's credentials step: Header art's Unsplash key), each opened from its feature's row in You. */
 const featureKeys = (feature: string) => (credentials.value?.credentials ?? []).filter((c) => c.kind === 'features' && c.component === feature);
 const subCredential = computed(() => {
   const s = sub.value;
-  if (s?.kind === 'feature-key') return credentials.value?.credentials.find((c) => c.kind === 'features' && c.name === s.id) ?? null;
-  return s && isCredentialKind(s.kind) ? credentialsOf(s.kind).find((c) => c.component === s.id) ?? null : null;
+  return s?.kind === 'feature-key' ? credentials.value?.credentials.find((c) => c.kind === 'features' && c.name === s.id) ?? null : null;
 });
 const subTitle = computed(() => subCredential.value?.componentLabel ?? subPanel.value?.label ?? '');
-/**
- * What features in use keep with a credential (0298: `beside`, the Devices feature's with a device's pairing), drawn
- * below it once one is added, told which component.
- */
-const besideCredential = computed(() => {
-  const s = sub.value;
-  if (!s || !subCredential.value?.account || !isCredentialKind(s.kind)) return [];
-  const kind = s.kind;
-  return props.featureParts.flatMap((p) => {
-    const you = settingsOf(p).you;
-    return you?.beside?.includes(kind) ? [{ id: p.feature.id, mount: (el: HTMLElement) => you.mount(el, { beside: { kind, component: s.id } }) }] : [];
-  });
-});
 
 // ── What the host runs: its components, and the tools it downloads, each under the feature or format it comes with.
 const components = shallowRef<ComponentsInfo | null>(null);
@@ -294,7 +277,6 @@ const kinds = computed(() => {
     ['formats', formatRows.value.length],
     ['blocks', blockRows.value.length],
     ['features', featureRows.value.length + missingFeatures.value.length],
-    ['devices', credentialsOf('devices').length],
   ];
   return all.filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, label: S.components.kinds[id] }));
 });
@@ -303,8 +285,8 @@ const available = computed<ComponentsAvailable | null>(() => {
   const c = components.value;
   if (!c) return null;
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
-  // Beneath the host: what it has on (every format, every device of yours); features as the workspace and you have them.
-  const below = c.formats.length + (credentials.value?.credentials.filter((x) => x.kind !== 'backups' && x.kind !== 'features').length ?? 0);
+  // Beneath the host: what it has on (every format); features as the workspace and you have them.
+  const below = c.formats.length;
   if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.length, level: 'workspace' };
   return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
 });
@@ -334,7 +316,6 @@ function showTier(t: ComponentsTier) {
 }
 /** Which tier a place names (0183): the one that decides about the kind, a feature's by its settings. */
 function tierOf(kind: Kind, id?: string): ComponentsTier {
-  if (kind === 'devices') return 'you';
   if (kind === 'features') {
     const settings = settingsOf(id ? props.featureParts.find((p) => p.feature.id === id) : null);
     return settings.you && !settings.workspace ? 'you' : 'workspace';
@@ -347,7 +328,6 @@ function tierOf(kind: Kind, id?: string): ComponentsTier {
 /** A component's own settings, as its row opens them: a feature's for the workspace, else yours; null if none (yet). */
 function subAt(kind: Kind, id: string): Sub | null {
   switch (kind) {
-    case 'devices': return credentialsOf(kind).some((x) => x.component === id) ? { kind, id } : null;
     case 'features': {
       const settings = settingsOf(props.featureParts.find((p) => p.feature.id === id));
       // A feature with no settings of its own but a credential: the credential's (Header art's picker sends you there).
@@ -415,7 +395,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
       <section v-if="subCredential" class="settings-part" :data-testid="`subpanel-${sub.kind}:${sub.id}`">
         <p class="pref-note">{{ featureSettingsYou }}</p>
         <CredentialRow :api="api" :view="subCredential" :can-connect="!!credentials?.canConnect" :on-server="!!credentials?.onServer" />
-        <FeatureMount v-for="b in besideCredential" :key="`${b.id}:${sub.kind}:${sub.id}`" :mount="b.mount" :testid="`beside-${b.id}`" />
       </section>
       <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">
         <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : featureSettingsYou }}</p>
@@ -675,23 +654,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                   </tr>
                 </tbody>
 
-                <!-- Credentials (0298): your key, pairing or token for each component that asks for one, in a subpanel (yours alone). -->
-                <tbody v-else-if="isCredentialKind(kind)">
-                  <tr v-for="x in credentialsOf(kind)" :key="x.name" class="component-row" :data-testid="`component-${kind}:${x.component}`">
-                    <td class="component-text">
-                      <span class="component-name">{{ x.componentLabel }}<HelpTip v-if="x.description" :text="x.description" :about="x.componentLabel" /></span>
-                      <span class="component-about">{{ x.account ? S.components.credentialYours(x.account.name) : S.components.credentialNone }}</span>
-                    </td>
-                    <td class="component-cell">
-                      <button
-                        type="button"
-                        class="component-action"
-                        :data-testid="`${kind}-settings:${x.component}`"
-                        @click="sub = { kind, id: x.component }"
-                      >{{ S.components.syncSettings }}</button>
-                    </td>
-                  </tr>
-                </tbody>
               </table>
             </div>
           </TabsContent>

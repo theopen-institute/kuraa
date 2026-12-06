@@ -45,8 +45,11 @@ export { POINTS, serves, versionParts, type PointVersion } from './points.js';
  */
 export type {
   Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, FileIcon, MergeResult, MergeSide,
-  ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownText, SourceMap,
+  ParsedDocument, Reference, SentComment, ShownGlyph, ShownGlyphPage, ShownText, SourceMap,
 } from '@kuraa-writer/kernel';
+
+/** The marks made on a PDF's page away from Kuraa (a tablet's): Devices' and References' contracts share them. */
+export type { DeviceHighlight, DeviceInk, InkPlace } from './pdf-marks.js';
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

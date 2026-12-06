@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import {
   DEFAULT_POLICY, parseSize,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
-  type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent, type RunResult,
+  type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunResult,
   type Tool, type ToolUse,
 } from '@kuraa-writer/run-kit';
 import type { Download } from '@kuraa-writer/feature-kit';
@@ -44,10 +44,9 @@ export interface RunOptions {
   environment?: string;
   /**
    * Components named by path or package name (--component), loaded with their manifests as the host starts
-   * (withComponents); and the devices' run components, until 0427's Devices merge (@kuraa-writer/run-components'
-   * `standardDevices`). What runs code comes from features (0427 §6), passed as features are.
+   * (withComponents). What runs code comes from features (0427 §6), passed as features are.
    */
-  components?: (RunComponent | string)[];
+  components?: string[];
   /** Use an environment that is not sandboxed: code then runs with whatever rights it has there. */
   allowUnsandboxed?: boolean;
   /** Options by engine or environment id: { podman: { podman: '/path/to/podman' } }. */

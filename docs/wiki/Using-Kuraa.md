@@ -55,8 +55,8 @@ a note, a new note made from the document open) and offers to update cited
 entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](../decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
-([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired under
-Settings › Components › Devices (a one-time code from my.remarkable.com; the pairing stays on your
+([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired in its row under
+Settings › Components › You (*reMarkable*: a one-time code from my.remarkable.com; the pairing stays on your
 computer), Export and Compile offer **Send to reMarkable**: the document rendered as a PDF and added to
 `Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
 Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
@@ -68,7 +68,8 @@ panel's **Send to reMarkable with comments** sends the document with its comment
 the menu of the sidebar's header beside the Library, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
-([decision 0181](../decisions/0181-devices.md)). In a browser signed in to a server, you pair it in
+([decision 0181](../decisions/0181-devices.md)). Changing the tablet from Kuraa (writing on its pages, making
+folders, moving things to its trash) is off until you switch it on in Devices' panel under Settings › Components › You. In a browser signed in to a server, you pair it in
 your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
 off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows

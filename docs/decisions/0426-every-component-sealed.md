@@ -426,6 +426,21 @@ has this replace the separate run 5.0 and service-kit majors. Each feature's poi
 published. `shown.view` 1.1 gives a layer over each page (its size, its scale, as the format's view lays them out).
 `PdfView` then leaves the shared table, as 0417's reading foresaw.
 
+*H9, as built (6 December).* The layer is format-kit's `PageLayer` (in format-kit 4.0, which no release has carried):
+a format's view is given `layer(page)` in its `FormatViewContext` and calls it once for each page it draws, with
+`page` (from 1), `element` (an empty element over the page, above its text, that takes no pointer itself: what the
+component puts in it may), `size` (the page's size in the format's units, points for a PDF), `scale()` (pixels per
+unit now, as zoom changes it) and `selection()` (the page's share of the text selected, its words and rectangles in the
+page's units, or null). What it returns is called as the page goes. The editor's contract gives it to a component as
+`SHOWN_VIEW`'s `mount(element, file, { layer })` (`ShownViewOptions`, `ShownPageLayer`), `shown.view` 1.1; the client's
+`shownFiles.ts` passes it to the view. format-pdf's view gives it (`PdfView`'s `layer` prop, in place of `overlay`
+and `overlayActive`: the layer is always above the text, so a layer that draws takes the pointer by its own CSS).
+Devices' document page shows a PDF through `SHOWN_VIEW` and draws a tablet's ink in each page's layer (only where the
+page is marked or being drawn on); its highlighter reads the page's selection from the layer, not the view's text
+layer. `PdfView` has left the shared table and format-pdf's exports. Checked against the code: the 16 kernel values
+the row in §1 lists for devices were already switched by H2 (`@kuraa-writer/feature-kit/workspace`); what was left of
+`@kuraa-writer/kernel` there was types, which the Devices merge (0427, "Devices, as built") takes away.
+
 ## 3. How a seal is kept
 
 0424's lint block and test, made general:

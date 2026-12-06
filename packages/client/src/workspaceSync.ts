@@ -163,6 +163,11 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       redrawWorkspaceMenu();
     }, () => undefined);
   }
+  // Asked again as the workspaces here change (one copied here, from the menu, Settings or the welcome), so the one
+  // copied is not offered still: from as its copy begins, listed as opening.
+  watch(() => (hub.value ?? []).map((w) => w.id).join('\n'), () => {
+    if (elsewhere.value.length) loadElsewhere();
+  });
 
   // The other workspaces (0101): each syncs by itself, open or not; asked of each as the menu opens, so it warns of
   // what keeps one from syncing as it should.

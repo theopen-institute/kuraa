@@ -1608,7 +1608,8 @@ export class Hub {
   /** The workspaces you are in that a computer of yours holds and this one does not (0376); null where your settings are not kept here. */
   async offered(): Promise<Offered[] | null> {
     await this.opened();
-    return (await this.yours?.offered()) ?? null;
+    // One being copied or joined here already is not offered again: it is listed as opening.
+    return (await this.yours?.offered())?.filter((w) => !this.joiningWorkspaces.has(w.id)) ?? null;
   }
 
   /**

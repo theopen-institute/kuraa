@@ -213,6 +213,45 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/#grid\(columns: \(30fr, 70fr\), column-gutter: 1\.5em,\s*\[\s*Left words\.\s*\],\s*\[\s*Right words\.\s*\],\s*\)/);
   });
 
+  // 0448: images cropped, the picture kept whole, in each format. The pixel is square: cut 20% across and half down,
+  // what shows is 0.8 wide to 0.5 tall.
+  const CROPPED = '![Coast](art/pixel.png "The title"){width=40% crop="10% 20% 40% 0%"}\n\nA ![](art/pixel.png){crop=25%} inline.\n';
+
+  it('crops images in HTML and EPUB: a frame as tall as what shows, the picture whole inside it', async () => {
+    const input = doc(CROPPED);
+    const page = readFileSync((await render(input, 'html')).file!, 'utf8');
+    expect(page).toContain('<span class="kuraa-crop" style="display:inline-block;vertical-align:bottom;overflow:hidden;width:40%;max-width:100%"><span style="display:block;position:relative;padding-top:62.5%"><img');
+    expect(page).toMatch(/<img src="data:image\/png;base64,[^"]+" title="The title" style="position:absolute;max-width:none;width:125%;height:200%;left:0%;top:-20%"/);
+    // With no width, its own less what is cut: half of a pixel.
+    expect(page).toContain('width:0.5px;max-width:100%"><span style="display:block;position:relative;padding-top:100%">');
+    expect(page).not.toContain('crop=');
+    const epub = await render(input, 'epub');
+    expect(epub.ok).toBe(true);
+    const chapter = entries(epub.file!).find((e) => /^EPUB\/text\/ch\d+\.xhtml$/.test(e))!;
+    expect(unzip(epub.file!, chapter)).toContain('padding-top:62.5%');
+  });
+
+  it('crops images in Word by Word’s own crop, the title as it was, the size what shows', async () => {
+    const word = await render(doc(CROPPED), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).not.toContain('kuraa-crop');
+    expect(body).toContain('title="The title"');
+    expect(body).toMatch(/<a:blip r:embed="[^"]+" \/><a:srcRect l="0" t="10000" r="20000" b="40000" \/><a:stretch>/);
+    expect(body).toContain('<a:srcRect l="25000" t="25000" r="25000" b="25000" />');
+    const [cx, cy] = /<wp:extent cx="(\d+)" cy="(\d+)"/.exec(body)!.slice(1).map(Number) as [number, number];
+    expect(cy / cx).toBeCloseTo(0.625, 3);
+  });
+
+  it.skipIf(!typstParts())('crops images in a PDF: a box clipping the picture, laid out by Typst', async () => {
+    const pdf = await render(doc(CROPPED), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toContain('let w = size.width * 0.4');
+    expect(typ).toMatch(/box\(clip: true, width: w, height: ih \* 0\.5, place\(top \+ left, dx: -iw \* 0, dy: -ih \* 0\.1, image\("[^"]*pixel\.png", width: iw, height: ih, alt: "Coast"\)\)\)/);
+    expect(typ).toContain('let w = calc.min(size.width, measure(image(');
+  });
+
   // 0439: text colours, backgrounds and alignment by named classes, in each format.
   const LOOKS = 'A [red words]{.red} and [**marked**]{.yellow-background} here.\n\n::: text-center\nCentred words.\n:::\n\n# Right {.text-right}\n';
 

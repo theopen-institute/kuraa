@@ -57,7 +57,25 @@
 .format-pandoc-image { display: inline-block; max-width: 100%; position: relative; vertical-align: bottom; }
 .format-pandoc-image img { max-width: 100%; vertical-align: bottom; }
 .format-pandoc-image.format-pandoc-image-sized img { width: 100%; }
-.format-pandoc-image.ProseMirror-selectednode img { outline: 2px solid var(--accent); }
+.format-pandoc-image-frame { display: block; position: relative; line-height: 0; }
+.format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-frame { outline: 2px solid var(--accent); }
+/* Cropped: the frame as tall as what shows (its padding), the picture whole inside it, the rest hidden. */
+.format-pandoc-image-frame.format-pandoc-image-cropped { overflow: hidden; }
+.format-pandoc-image .format-pandoc-image-frame.format-pandoc-image-cropped img { position: absolute; max-width: none; }
+/* Being cropped: all of it, what is cut dimmed around the crop's box, its edges and corners dragged. */
+.format-pandoc-image-cropping .format-pandoc-image-handle { display: none !important; }
+.format-pandoc-image-crop-shade { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.format-pandoc-image-crop-hole { position: absolute; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.5); }
+.format-pandoc-image-crop-box { position: absolute; outline: 1px solid #fff; cursor: move; touch-action: none; z-index: 2; }
+.format-pandoc-image-crop-handle { position: absolute; width: 12px; height: 12px; margin: -6px; background: #fff; border: 1px solid var(--accent); border-radius: 2px; touch-action: none; }
+.format-pandoc-image-crop-handle.crop-n, .format-pandoc-image-crop-handle.crop-s { left: 50%; width: 24px; margin-left: -12px; cursor: ns-resize; }
+.format-pandoc-image-crop-handle.crop-e, .format-pandoc-image-crop-handle.crop-w { top: 50%; height: 24px; margin-top: -12px; cursor: ew-resize; }
+.format-pandoc-image-crop-handle.crop-n, .format-pandoc-image-crop-handle.crop-ne, .format-pandoc-image-crop-handle.crop-nw { top: 0; }
+.format-pandoc-image-crop-handle.crop-s, .format-pandoc-image-crop-handle.crop-se, .format-pandoc-image-crop-handle.crop-sw { top: 100%; }
+.format-pandoc-image-crop-handle.crop-w, .format-pandoc-image-crop-handle.crop-nw, .format-pandoc-image-crop-handle.crop-sw { left: 0; }
+.format-pandoc-image-crop-handle.crop-e, .format-pandoc-image-crop-handle.crop-ne, .format-pandoc-image-crop-handle.crop-se { left: 100%; }
+.format-pandoc-image-crop-handle.crop-nw, .format-pandoc-image-crop-handle.crop-se { cursor: nwse-resize; }
+.format-pandoc-image-crop-handle.crop-ne, .format-pandoc-image-crop-handle.crop-sw { cursor: nesw-resize; }
 /* Its handles, at the middle of each side, and its bar above it: while it is selected. */
 .format-pandoc-image-handle { display: none; position: absolute; top: 50%; width: 8px; height: 40px; max-height: 70%; transform: translateY(-50%); border-radius: var(--r-4); background: var(--accent); border: 1px solid var(--surface); cursor: ew-resize; touch-action: none; z-index: 2; }
 .format-pandoc-image-handle-left { left: -4px; }
@@ -72,8 +90,8 @@
 .format-pandoc-image-bar-gap { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
 .format-pandoc-image-badge { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
 .format-pandoc-image.format-pandoc-image-missing::after { content: attr(data-missing); font: 12px var(--mono); color: var(--warn); background: var(--warn-soft); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
-.format-pandoc-image.format-pandoc-image-missing img { display: none; }
-.format-pandoc-image.format-pandoc-image-remote img { display: none; }
+.format-pandoc-image.format-pandoc-image-missing .format-pandoc-image-frame { display: none; }
+.format-pandoc-image.format-pandoc-image-remote .format-pandoc-image-frame { display: none; }
 .format-pandoc-image .format-pandoc-image-load { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 .format-pandoc-image-uploading { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 

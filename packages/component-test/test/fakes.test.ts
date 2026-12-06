@@ -447,3 +447,65 @@ describe('the points’ fake contexts', () => {
     expect(platform.serves('haptics', '1.0')).toBe(true);
   });
 });
+
+// A page part's drags, faked (0426 H4): kept apart from the other fakes' tests, as they are from the fakes' other code.
+describe('a page part’s fake drags (ctx.drag)', () => {
+  const el = () => ({ dataset: {} }) as HTMLElement;
+
+  it('plays its own item onto its target where the test says it lands, its listeners told, and nothing once let go of', () => {
+    const ctx = fakePageContext();
+    const row = el();
+    const list = el();
+    const seen: string[] = [];
+    const overs: (string | null)[] = [];
+    const drops: { data: unknown; file: string | null; edge: string | null }[] = [];
+    ctx.drag.item(row, { data: () => ({ row: 'b.md' }), file: 'b.md' });
+    ctx.drag.target(list, {
+      hitbox: 'vertical',
+      accepts: (d) => d.data !== undefined,
+      over: (where) => void overs.push(where?.edge ?? null),
+      drop: (d, where) => void drops.push({ data: d.data, file: d.file, edge: where.edge }),
+    });
+    ctx.drag.onDrag((d) => void seen.push(`${d.phase}${d.phase === 'end' ? `:${d.dropped}` : ''}`));
+    expect(ctx.carried(row)).toEqual({ data: { row: 'b.md' }, file: 'b.md' });
+    expect(ctx.dragOnto(list, { item: row }, { where: 'top' })).toBe(true);
+    expect(drops).toEqual([{ data: { row: 'b.md' }, file: 'b.md', edge: 'top' }]);
+    expect(overs).toEqual(['top', null]);
+    expect(seen).toEqual(['start', 'move', 'end:true']);
+    // Where it lands is the hitbox's: a vertical one's top or bottom, never a side.
+    expect(() => ctx.dragOnto(list, { item: row }, { where: 'left' })).toThrow(/top or bottom/);
+    // Another component's file drag carries the file alone, which this target does not take; given up, nothing dropped.
+    expect(ctx.dragOnto(list, { file: 'c.md' }, { where: 'bottom' })).toBe(false);
+    expect(ctx.dragOnto(list, { item: row }, { where: 'bottom', cancel: true })).toBe(false);
+    expect(drops).toHaveLength(1);
+    expect(ctx.listening()).toBe(3);
+    ctx.stop();
+    expect([ctx.listening(), ctx.carried(row)]).toEqual([0, null]);
+    expect(() => ctx.dragOnto(list, { item: row }, { where: 'top' })).toThrow(/not a drop target/);
+  });
+
+  it('gives a tree’s row its instruction, the computer’s files only to a target taking them, and lists scrolled', () => {
+    const ctx = fakePageContext();
+    const row = el();
+    const scroller = el();
+    const got: unknown[] = [];
+    ctx.drag.target(row, { hitbox: () => ({ tree: { indent: 14, level: 1, mode: 'standard' } }), drop: (d, where) => void got.push([d.file, where.instruction?.type]) });
+    const reparent = { type: 'reparent', currentLevel: 1, indentPerLevel: 14, desiredLevel: 0 } as const;
+    expect(ctx.dragOnto(row, { file: 'notes/a.md' }, { where: reparent })).toBe(true);
+    expect(() => ctx.dragOnto(row, { file: 'notes/a.md' }, { where: 'top' })).toThrow(/instruction/);
+    // Files from the computer: not to a target that does not say it takes them.
+    expect(ctx.dragOnto(row, { outside: [new File(['x'], 'x.txt')] }, { where: reparent })).toBe(false);
+    const folder = el();
+    ctx.drag.target(folder, { outside: true, drop: (d) => void got.push(d.items.map((i) => i.file?.name)) });
+    expect(ctx.dragOnto(folder, { outside: [new File(['x'], 'x.txt'), new File(['y'], 'y.png')] })).toBe(true);
+    expect(got).toEqual([['notes/a.md', 'reparent'], ['x.txt', 'y.png']]);
+    // An item carrying nothing now is no drag.
+    const handle = el();
+    ctx.drag.item(handle, { file: () => null });
+    expect(ctx.carried(handle)).toBeNull();
+    ctx.drag.scroll(scroller);
+    expect(ctx.scrolled).toEqual([scroller]);
+    ctx.stop();
+    expect(ctx.scrolled).toEqual([]);
+  });
+});

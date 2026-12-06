@@ -1,0 +1,27 @@
+{
+  "name": "@acme/kuraa-broker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "acme.broker",
+    "label": "Broker",
+    "host": "./dist/host.js",
+    "brings": {
+      "features": ["acme.broker"]
+    },
+    "requires": {
+      "kuraa.host": "5.0"
+    },
+    "uses": {
+      "kuraa.rendered": "1.0"
+    },
+    "provides": {
+      "acme.broker.kinds": "1.0",
+      "acme.broker.things": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": "^5.0.0"
+  }
+}

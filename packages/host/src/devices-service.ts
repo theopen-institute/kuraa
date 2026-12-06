@@ -7,9 +7,10 @@
 import type { DeviceConnection, DevicesService } from '@kuraa-writer/run-kit';
 import type { Host } from './host.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import { personDevices, titleOf, workspaceOrigin } from './devices.js';
+import { personDevices } from './devices.js';
 import { HttpError } from './errors.js';
 import { notAWorkspace } from './references-service.js';
+import { renderedService } from './rendered-service.js';
 
 /** The person folder of a host given the service: its person's own, or its seat's (0385). */
 function folderOf(host: Host): string {
@@ -19,13 +20,6 @@ function folderOf(host: Host): string {
 }
 
 const devicesOf = (host: Host) => personDevices(folderOf(host), (m) => host.log(m), () => host.shown);
-
-/** A document's path, or a folder's to compile (ending in `/`, the top level `/`), as the workspace has it. */
-function pathOf(host: Host, v: string): string {
-  if (v === '/') return '/';
-  if (v.endsWith('/')) return `${host.relPath(v.replace(/\/+$/, ''))}/`;
-  return host.relPath(v);
-}
 
 /** Whether a device's connection can change anything there from Kuraa (0252, 0390): what the person's switch is for. */
 const changes = (c: DeviceConnection) => !!(c.pages?.edit || c.library?.makeFolder || c.library?.trash);
@@ -67,16 +61,9 @@ export function devicesService(host: Host): DevicesService {
       return out;
     },
     onChange: (id, fn) => devicesOf(host).onChange(device(id), fn),
-    rendered: async (asked) => {
-      const path = pathOf(host, asked);
-      const pdf = await host.renders.output(path, 'pdf');
-      if (!pdf) throw new HttpError(422, 'Render it as a PDF first.');
-      const workspace = await workspaceOrigin(host);
-      const made = await host.renders.madeFrom(path, 'pdf');
-      const origin = { workspace: workspace ?? '', name: host.name, path, commit: made?.commit ?? null, sent: new Date().toISOString() };
-      return { pdf: new Uint8Array(pdf), title: await titleOf(host, path), workspace: host.name, origin };
-    },
-    workspace: () => workspaceOrigin(host),
+    // The core's `kuraa.rendered` (0427 §5), until Devices uses that itself.
+    rendered: (asked) => renderedService(host).pdf(asked),
+    workspace: () => renderedService(host).workspace(),
     kept: (name, o) => keptFile(folderOf(host), 'devices', 'your pairings', name, o?.workspace ? host.dir : null),
   };
 }

@@ -376,7 +376,7 @@ code runs at all, and which languages, stays the host's operator's (Settings ›
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the
 page's providers but the theme editor (`shell.popup-menus`, `shell.citing`, `shell.search`, `shell.open-link`,
-`shell.folder-text`; Settings names them `popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
+`shell.folder-text`; a choice kept as `popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
 one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
 `kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
 workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own

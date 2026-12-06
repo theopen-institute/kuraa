@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "tool-tinytex",
+    "label": "TinyTeX",
     "host": "./src/index.ts",
     "runtimes": ["node"],
     "brings": {

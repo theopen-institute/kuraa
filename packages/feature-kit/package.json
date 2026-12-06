@@ -12,6 +12,7 @@
     "./theme": "./src/theme.ts",
     "./language": "./src/language.ts",
     "./platform": "./src/platform.ts",
+    "./workspace": "./src/workspace.ts",
     "./shared-modules.json": "./shared-modules.json"
   },
   "files": [
@@ -48,6 +49,10 @@
       "./platform": {
         "types": "./dist/platform.d.ts",
         "import": "./dist/platform.js"
+      },
+      "./workspace": {
+        "types": "./dist/workspace.d.ts",
+        "import": "./dist/workspace.js"
       },
       "./shared-modules.json": "./shared-modules.json"
     }

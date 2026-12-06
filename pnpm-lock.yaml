@@ -325,9 +325,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -503,9 +500,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
@@ -570,9 +564,6 @@ importers:
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -686,9 +677,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -722,9 +710,6 @@ importers:
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -743,9 +728,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -779,9 +761,6 @@ importers:
 
   packages/device-remarkable:
     dependencies:
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -795,9 +774,15 @@ importers:
         specifier: 15.0.0
         version: 15.0.0
     devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
       '@kuraa-writer/format-pdf':
         specifier: workspace:*
         version: link:../format-pdf
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/devices:
     dependencies:
@@ -874,13 +859,13 @@ importers:
 
   packages/engine-r:
     dependencies:
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
     devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
       '@kuraa-writer/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc
@@ -1622,9 +1607,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@xmldom/xmldom':
         specifier: ^0.9.12
         version: 0.9.12
@@ -1649,9 +1631,6 @@ importers:
       '@kuraa-writer/import':
         specifier: workspace:*
         version: link:../import
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/links':
         specifier: workspace:*
         version: link:../links
@@ -1680,9 +1659,6 @@ importers:
       '@kuraa-writer/import':
         specifier: workspace:*
         version: link:../import
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/links':
         specifier: workspace:*
         version: link:../links
@@ -1698,9 +1674,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1711,6 +1684,9 @@ importers:
       '@kuraa-writer/component-fakes':
         specifier: workspace:*
         version: link:../component-fakes
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/kernel:
     dependencies:
@@ -1780,9 +1756,6 @@ importers:
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1805,6 +1778,9 @@ importers:
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/menu-bar:
     dependencies:
@@ -1844,9 +1820,6 @@ importers:
       '@kuraa-writer/files':
         specifier: workspace:*
         version: link:../files
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1975,9 +1948,6 @@ importers:
       '@bjorn3/browser_wasi_shim':
         specifier: 0.4.2
         version: 0.4.2
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1990,6 +1960,10 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+    devDependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/run-components:
     dependencies:
@@ -2316,9 +2290,6 @@ importers:
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

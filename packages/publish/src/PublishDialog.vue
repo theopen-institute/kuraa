@@ -85,15 +85,15 @@ async function copy(link: string) {
 </script>
 
 <template>
-  <div class="publish" data-testid="publish-dialog">
+  <div class="publish-dialog" data-testid="publish-dialog">
     <header class="publish-head">
       <h2 id="publish-title">{{ S.label }}</h2>
       <p class="publish-name" :title="name">{{ name }}</p>
     </header>
-    <p v-if="!pages.length" class="naming-hint">{{ S.about }}</p>
+    <p v-if="!pages.length" class="publish-hint">{{ S.about }}</p>
     <template v-if="info">
-      <p v-if="!info.may && info.why" class="naming-hint" data-testid="publish-why">{{ info.why }}</p>
-      <p v-else-if="info.inSpace" class="naming-hint warn" data-testid="publish-space">{{ S.fromSpace }}</p>
+      <p v-if="!info.may && info.why" class="publish-hint" data-testid="publish-why">{{ info.why }}</p>
+      <p v-else-if="info.inSpace" class="publish-hint warn" data-testid="publish-space">{{ S.fromSpace }}</p>
       <section v-for="page in pages" :key="page.id" class="publish-page" :data-testid="`page:${page.id}`">
         <div v-for="link in page.links" :key="link" class="publish-link">
           <input :value="link" :data-link="link" readonly spellcheck="false" data-testid="publish-link" @focus="($event.target as HTMLInputElement).select()">
@@ -101,7 +101,7 @@ async function copy(link: string) {
           <button v-if="canShare(link)" type="button" data-testid="publish-share" @click="share(link)">{{ S.share }}</button>
           <button v-if="opener" type="button" data-testid="publish-open" @click="open(link)">{{ S.open }}</button>
         </div>
-        <p class="naming-hint" data-testid="publish-as-of">
+        <p class="publish-hint" data-testid="publish-as-of">
           {{ S.asOf(when(page.at), page.by) }}
           <span :class="{ 'publish-behind': behind(page) }">{{ behind(page) ? S.behind(page.changes) : S.upToDate }}</span>
         </p>
@@ -112,9 +112,9 @@ async function copy(link: string) {
         </div>
       </section>
     </template>
-    <p v-if="error" class="naming-error" role="alert" data-testid="publish-error">{{ error }}</p>
+    <p v-if="error" class="publish-error" role="alert" data-testid="publish-error">{{ error }}</p>
     <div v-if="unpublishing" class="publish-sure">
-      <p class="naming-hint">{{ S.unpublishSure }}</p>
+      <p class="publish-hint">{{ S.unpublishSure }}</p>
       <div class="modal-actions">
         <button type="button" @click="unpublishing = null">{{ S.cancel }}</button>
         <button type="button" class="primary danger" :disabled="busy" data-testid="publish-unpublish-sure" @click="unpublish(unpublishing)">{{ S.unpublish }}</button>
@@ -128,19 +128,3 @@ async function copy(link: string) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.publish { display: grid; gap: var(--sp-12); padding: var(--sp-20) var(--sp-22); width: min(460px, 92vw); box-sizing: border-box; }
-.publish-head { display: grid; gap: var(--sp-2); min-width: 0; }
-.publish-head h2 { margin: 0; }
-.publish-name { margin: 0; color: var(--muted); font-size: var(--fs-13); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.publish-page { display: grid; gap: var(--sp-6); }
-.publish-link { display: flex; gap: var(--sp-6); align-items: center; }
-.publish-link input { flex: 1; min-width: 0; align-self: stretch; font: 12.5px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); text-overflow: ellipsis; }
-.publish-behind { color: var(--text); }
-.publish-actions { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
-.publish-sure { display: grid; gap: var(--sp-8); }
-.publish-sure .modal-actions { margin-top: 0; }
-.modal-actions .publish-unpublish { margin-right: auto; }
-.publish-unpublish { color: var(--warn); }
-</style>

@@ -15,7 +15,8 @@
 // (0242: `DeviceInk.about`): the words it is over (a circle, an underline), else the line beside it (a note in the
 // margin, an arrow), each then placed here as a highlight's text is; else it is about the page, and says what it was
 // near. Ink the device keeps relative to typed text (a page added on the tablet) is about the page it is on.
-import { findQuote, readable, readableOf, readableQuote, type DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import { findQuote, readable, readableOf, readableQuote } from '@kuraa-writer/feature-kit/workspace';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, DevicesService, MarkedPage, PdfOrigin, SentItem } from '@kuraa-writer/run-kit';
 
 /** A passage of the source, as an annotation names it (TextQuoteSelector and TextPositionSelector, in code points). */

@@ -13,7 +13,7 @@
 //
 // Each component has a `describe` of its own, so that one is run alone: `vitest run packages/component-test -t sidebar`.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -75,6 +75,10 @@ for (const { dir, pkg, m } of SEALED) {
       // Its package as it would be published: its halves built, its kits and shared libraries its peers.
       const kuraa = { ...m, ...(m.host ? { host: './dist/host.js' } : {}), ...(m.page ? { page: './dist/client.js' } : {}) };
       writeFileSync(join(out, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, type: 'module', kuraa, peerDependencies: peers(pkg) }, null, 2));
+      // Its peers where the host loads its host half from: a host gives a component's imports of what it shares by Node's
+      // resolve hook (host-shared.ts), which the test's module runner does not take, so they are found beside it, in
+      // its own package's node_modules (the workspace's copies, the ones the host itself runs with).
+      if (m.host) symlinkSync(join(PACKAGES, dir, 'node_modules'), join(out, 'node_modules'), 'dir');
     }, 120_000);
 
     afterAll(() => {

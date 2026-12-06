@@ -8,7 +8,7 @@
 //   its routes   GET cards?folder= (./routes.ts)
 import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
 import { detailsOfText } from '@kuraa-writer/details/contract';
-import { proseWords, targetOf } from '@kuraa-writer/kernel';
+import { proseWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 import { CARDS } from './routes.js';
 
 /** A document's card: its details, words and target. */

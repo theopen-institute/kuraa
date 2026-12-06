@@ -126,24 +126,24 @@ async function colour(c: string | null) {
 </script>
 
 <template>
-  <p v-if="!hasHeader" class="inspector-quiet">{{ S.noHeader }}</p>
-  <label v-else-if="part === 'synopsis'" class="inspector-field details-synopsis">
+  <p v-if="!hasHeader" class="details-section-quiet">{{ S.noHeader }}</p>
+  <label v-else-if="part === 'synopsis'" class="details-section-field details-synopsis">
     <textarea v-model="synopsis" rows="4" :aria-label="S.synopsis" :placeholder="S.synopsisPlaceholder" data-testid="details-synopsis" @change="save('synopsis')" />
   </label>
   <template v-else>
-    <label class="inspector-field">
+    <label class="details-section-field">
       <span>{{ S.label }}</span>
       <input v-model="label" type="text" :list="`details-labels-${path}`" :placeholder="S.labelPlaceholder" data-testid="details-label" @change="save('label')" @keydown.enter="save('label')" />
       <datalist :id="`details-labels-${path}`"><option v-for="l in labels" :key="l" :value="l" /></datalist>
     </label>
-    <label class="inspector-field">
+    <label class="details-section-field">
       <span>{{ S.status }}</span>
       <select v-model="status" data-testid="details-status" @change="save('status')">
         <option value="">{{ S.noStatus }}</option>
         <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
       </select>
     </label>
-    <div class="inspector-field">
+    <div class="details-section-field">
       <span>{{ S.keywords }}</span>
       <FieldInput
         kind="tags"
@@ -163,15 +163,3 @@ async function colour(c: string | null) {
     </div>
   </template>
 </template>
-
-<style>
-.details-synopsis textarea { font: inherit; resize: vertical; min-height: 4.5em; }
-.details-colours {
-  position: fixed; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); width: 184px; padding: var(--sp-7);
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
-}
-.details-colour { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
-.details-colour:hover { outline: 2px solid var(--border); outline-offset: 1px; }
-.details-colour-auto { border: 0; background: none; padding: 0 var(--sp-2); color: var(--muted); font-size: var(--fs-12); }
-.details-colour-auto:hover { color: var(--text); }
-</style>

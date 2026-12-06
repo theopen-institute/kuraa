@@ -746,9 +746,6 @@ importers:
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets

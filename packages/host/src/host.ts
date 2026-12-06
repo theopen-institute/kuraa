@@ -54,7 +54,7 @@ import type { TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import { Committer } from './committer.js';
+import { Committer, creditFor } from './committer.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { describeOutcome, Integrator } from './integrate.js';
@@ -688,7 +688,7 @@ export class Host {
         for (const rec of this.records.values()) this.broadcast(rec, message);
       },
       commit: async (paths, message, by) => {
-        await this.serial(() => this.commitPaths(paths, message, by && by.email ? [by] : []));
+        await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
       hidden: (path) => this.hiddenFrom(path),
@@ -1115,7 +1115,7 @@ export class Host {
       await this.requireWritable();
       if (name === this.sharedName) return name;
       await writeWorkspaceName(this.dir, name);
-      await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, by && by.email ? [by] : []);
+      await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, creditFor(by));
       await this.refreshName();
       // Whoever has the workspace open sees the new name (as they do a rename from another device).
       this.filesChanged([NAME_FILE], { rooms: true });

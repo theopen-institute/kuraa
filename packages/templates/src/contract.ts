@@ -13,7 +13,7 @@
 // begins with that template's text, its title left to type. The top level's is
 // `.kuraa-templates.yml` at the top, which says only that.
 import { parse, stringify } from 'yaml';
-import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 
 /** The file that makes its folder a templates folder, and names the template its new documents begin with. */
 export const TEMPLATES_FILE = '.kuraa-templates.yml';

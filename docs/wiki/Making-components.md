@@ -136,6 +136,16 @@ functions over data, so a test runs them as they are, with no fake:
 
 A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/editor-kit`.
 
+A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes
+(`kuraa.format` 3.4, [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)): its
+`semantics` (which nodes are headings, links, links to documents, images, footnotes, code and its runs, line breaks,
+and how to make a heading, a paragraph or a link to a document in its schema), one `header` (its fields in the text,
+its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
+are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
+its merge changes and its schema does not. Kuraa's own components start reading these in place of Pandoc's node names
+with 0428's next step; give them now, beside `outline`, `links`, `title`, `markdown` and the editor's hints, which go
+in `kuraa.format` 4.0.
+
 ## The page part's context
 
 `ctx` is the same for every page part:
@@ -145,6 +155,18 @@ A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/e
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
   pasted into it kept beside it, who made a commit), until you `close()` it.
+- `ctx.drag`: dragging and dropping, with the page's one copy of what drags (never a drag-and-drop library of your
+  own: its drags would not meet the page's, nor the phone's touch drags). `item(element, { data, file })` makes an
+  element something to drag: your own `data`, which only your own targets read, and a workspace `file`, which the
+  panes, the editor and the file tree take as they take the tree's rows. `target(element, { accepts, hitbox, outside,
+  sticky, over, drop })` makes one take drags, told where a drop would land as the pointer moves (`over`) and of the
+  drop: by its nearer edge (`hitbox: 'vertical'` or `'horizontal'`), or by a tree's instruction (`{ tree: { indent,
+  level, mode } }`: above, below, into, out of its folder); with `outside: true` it takes files and folders from the
+  computer too, given at the drop as `items` (walk them with `droppedFiles`). Of targets one inside another, only the
+  innermost that takes a drag is told. `scroll(element)` scrolls a list while something is dragged near its edges;
+  `onDrag(fn)` tells you as a drag begins, moves and ends, to show what is being dragged. Each stops by itself as your
+  part stops. In tests, `fakePageContext`'s `dragOnto(target, from, { where })` plays a drag, where it lands said by
+  the test.
 - `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
   surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where find's bar goes),
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`
@@ -202,6 +224,30 @@ References is a broker, Zotero a references provider, the Library view and the e
 source of references, make a provider (contribute to the broker's point) rather than a feature of its own: it is listed,
 chosen and cited as every other is. Whether a job has a broker is decided job by job
 ([0418](../decisions/0418-the-core-the-shell-and-surfaces.md) §9).
+
+A broker and its providers are features, and what they share is the person's, so they meet in their `person` parts
+([decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)):
+
+- **The provider** contributes from its person part, as a workspace part does: `person(ctx) { return { contributes:
+  [contribute(BROKER_POINT, { … })] }; }`, its manifest naming the point (`requires`, so that it is off while its broker
+  is).
+- **The broker** reads them with `ctx.contributions(BROKER_POINT)` (the point in its `provides`), and is told by
+  `ctx.onContributions` once every person part has started. It offers its one service from its person part:
+  `return { services: { 'acme.broker.things': { … } } }`, the name under its id and in its `provides`. Any part of a
+  feature whose manifest names the service has it from `ctx.service('acme.broker.things')`, the broker's own workspace
+  part among them; ask for it as you use it, since it is null where its person part does not run (a server).
+- **A provider's credential is its own**: declared on its `defineHost`, read by its part with `ctx.credential(name)`,
+  never seen by the broker. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
+  the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.
+- **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
+  downloadBytes, present, fetch, remove }]` on `defineHost`: listed with the tools in Settings › Components, fetched
+  once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`).
+- **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
+  `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
+  host keeps nobody's.
+- **What the core renders** is the core's service `kuraa.rendered` (`ctx.service(RENDERED_SERVICE)`): a document's
+  latest PDF with its title and where it came from (`pdf(path)`), and the workspace as a PDF's origin names it
+  (`workspace()`).
 
 ## Slots: one at a time, chosen in Settings
 
@@ -274,7 +320,9 @@ Node's network modules) without `network`, which the host cannot check in its pr
 
 A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
 label, check, hosts }]` on `defineHost`): entered in Settings › Components › You under the feature, kept with their
-other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page.
+other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. With `seat:
+true`, a person using Kuraa in a browser signed in to a server enters it in their seat there, which keeps it on the
+server (`--no-seat-credentials` turns that off).
 
 ## Where it is on: scope
 
@@ -296,7 +344,9 @@ and gives fakes for each context, so that a part can be tested without the app: 
 with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code`, made with `fakeFormats`,
 `fakeBlocks` and `fakeCode`; `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
 followed and layers over an editor recorded), `fakeHostContext` (its settings
-as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, a document tab's frame
+as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
+(`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in
+`fetchedDownloads`), `fakeRendered` for `kuraa.rendered`, a surface's frame, the editor's view, a document tab's frame
 and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), and `fakePlatform`.
 The template's test uses them.
 

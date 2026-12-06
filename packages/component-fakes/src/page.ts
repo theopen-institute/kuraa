@@ -8,6 +8,7 @@ import { KURAA_ROOMS, type RoomsService } from '@kuraa-writer/feature-kit/client
 import type { DialogOptions, DocumentFiles, EditorCommand, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, ProviderSlot, SettingsPlace, ShellProviders, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/feature-kit/client';
 import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal, settingsBySchema } from './base.js';
 import type { FakeRooms } from './rooms.js';
+import { fakeDrags, type FakeDrags } from './drags.js';
 
 type DocumentType = NonNullable<ReturnType<PageContext['files']['typeOf']>>;
 
@@ -85,7 +86,7 @@ export interface FakeTransient {
 }
 
 /** A fake page context, and what the test reads of it and does to it. */
-export interface FakePageContext extends PageContext {
+export interface FakePageContext extends PageContext, FakeDrags {
   /** What it said (`notify`). */
   readonly notified: { text: string; kind: 'info' | 'warn'; document: boolean }[];
   /** The files it opened, where, and at what. */
@@ -257,6 +258,8 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
         },
       }
     : null;
+  // Its drags (0426 H4: `ctx.drag`), drags.ts: items, targets, lists scrolled, listeners, a drag played by the test.
+  const drags = fakeDrags(sub);
   const ctx: PageContext = {
     person: () => person,
     people: async () => o.people ?? {},
@@ -399,8 +402,9 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       modalOpen: () => modalOpen,
     },
     provider: ((slot: Exclude<ProviderSlot, 'themeEditor'>) => o.providers?.[slot] ?? null) as PageContext['provider'],
+    drag: drags.drag,
   };
-  return Object.assign(ctx, rec, {
+  return Object.assign(ctx, rec, drags.fakes, {
     tell: (message: Json, path: string | null = null) => told.message.tell(message, path),
     setSettings: (s: FeatureSettings) => told.settings.tell((settings = s)),
     setSyncState: (s: SyncState | null) => told.sync.tell((syncState = s)),

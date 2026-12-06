@@ -4,6 +4,7 @@
 // (the format's node view hint says chunks can run).
 import { createPandocEditor, insertNode } from '@kuraa-writer/format-pandoc/editor';
 import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import { rmarkdownHeaderFields } from '../index.js';
 
 const chunkAttrs = (header: string) => ({ header, engine: /^\s*([A-Za-z][\w-]*)/.exec(header)?.[1] ?? 'r' });
 
@@ -20,17 +21,6 @@ export const rmarkdownEditor: FormatEditor = {
     help: [
       { group: 'Code chunks', does: 'New R chunk', type: '```{r}', enter: true, keys: ['Mod-Alt-i'], note: 'options in the braces: {r label, echo=FALSE}' },
     ],
-    headerFields: [
-      {
-        key: 'output',
-        label: 'Output',
-        description: 'What knitting makes. With options (toc: true, …) it is edited as YAML.',
-        group: 'R Markdown',
-        kind: 'text',
-        choices: ['html_document', 'pdf_document', 'word_document', 'html_notebook', 'md_document', 'github_document', 'beamer_presentation', 'ioslides_presentation', 'slidy_presentation', 'powerpoint_presentation'],
-      },
-      { key: 'params', label: 'Parameters', description: 'Values the document reads as params$name, one name: value per line.', group: 'R Markdown', kind: 'yaml', initial: { name: 'value' } },
-      { key: 'always_allow_html', label: 'Allow HTML everywhere', description: 'Keep HTML output (widgets, say) when knitting to PDF or Word.', group: 'R Markdown', kind: 'boolean' },
-    ],
+    headerFields: rmarkdownHeaderFields,
   }),
 };

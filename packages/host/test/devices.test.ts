@@ -165,8 +165,8 @@ describe('devices on a host', () => {
     if (!moved(path)) return api(path, { method: 'POST', body: JSON.stringify(b) });
     return api(path, { method: 'POST', body: JSON.stringify(rest), headers: by ? { [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) } : {} });
   };
-  const start = async (o: { managePerson?: boolean; seatDevices?: { folder: string }; seatBackups?: { credentials: string } } = { managePerson: true }) => {
-    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: o.managePerson, ...(o.seatDevices ? { seatDevices: o.seatDevices } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+  const start = async (o: { managePerson?: boolean; seatCredentials?: { folder: string }; seatBackups?: { credentials: string } } = { managePerson: true }) => {
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: o.managePerson, ...(o.seatCredentials ? { seatCredentials: o.seatCredentials } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
   };
   type Listed = { devices: { id: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
 
@@ -226,7 +226,7 @@ describe('devices on a host', () => {
   it('pairs in a seat that keeps its person’s devices, in the seat’s own folder, said to be on the server (0385)', async () => {
     const seat = mkdtempSync(join(tmpdir(), 'kuraa-seat-'));
     try {
-      await start({ managePerson: false, seatDevices: { folder: seat } });
+      await start({ managePerson: false, seatCredentials: { folder: seat } });
       const credentials = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string }[] };
       expect(credentials).toMatchObject({ canConnect: true, onServer: true });
       expect(credentials.credentials.map((c) => c.name)).toEqual(['devices/tablet']);

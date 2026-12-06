@@ -33,7 +33,7 @@ import type { SyncStateService } from './sync.js';
 import type { RoomsService } from './rooms.js';
 import type { BlocksService, FormatsService } from './formats.js';
 import type { ProviderSlot, ShellProviders } from './shell.js';
-import type { CoreHost, CoreService, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, PaletteCommand, SettingsPlace } from './client.js';
+import type { CoreHost, CoreService, DroppedItem, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, PaletteCommand, SettingsPlace } from './client.js';
 
 /** A feature's settings for the workspace (its manifest's own), committed for everyone in it. */
 export interface PageSettings {
@@ -121,14 +121,16 @@ export interface PageFiles {
    * An element made a handle for dragging a workspace file or folder within the page (0424): its path (a folder's
    * ending in `/`), or a function asked as a drag starts (null: nothing to drag now). What it drags is a file's drag
    * as the file tree's rows make one: the main area's panes take it (opened there, or in a pane beside, 0178), as every
-   * `dropTarget` does. The core's, with the page's one copy of what drags. Returns how to stop.
+   * `dropTarget` does. The core's, with the page's one copy of what drags: `drag.item` with a `file` alone. Returns how
+   * to stop.
    */
   dragFile(element: HTMLElement, path: string | (() => string | null)): () => void;
   /**
    * An element made a target for a workspace file or folder dragged within the page (0424): the file tree's rows, a
    * set's, an element `dragFile` made a handle. Of targets one inside another, the innermost that accepts the drag
    * takes it. A drag from another window of the app is none (its path is its own workspace's, 0136), nor are files
-   * dragged in from the computer (`droppedItems`). Returns how to stop.
+   * dragged in from the computer (`drag.target`'s `outside`). A `drag.target` taking file drags alone. Returns how to
+   * stop.
    */
   dropTarget(element: HTMLElement, target: FileDropTarget): () => void;
   /**
@@ -167,6 +169,134 @@ export interface FileDropTarget {
   over?(on: boolean): void;
   /** Dropped on it. */
   drop(drag: FileDrag): void;
+}
+
+// ── Drags (0426 H4: `ctx.drag`), made with the page's one copy of Pragmatic drag and drop (0161): a component's rows
+// dragged and dropped, where they land by an edge or a tree's instruction (Pragmatic's own hitboxes), lists scrolled
+// while something is dragged near their edges, and files and folders from the computer. One copy, as a drag starts in
+// one component and ends in another (a set's row on a pane), and the phone's touch drags (0347) are made from the page's
+// own drag events.
+
+/** A side of an element a drop lands by: a `vertical` hitbox's top or bottom, a `horizontal` one's left or right. */
+export type DragEdge = 'top' | 'bottom' | 'left' | 'right';
+
+/** How a tree's row lies (Pragmatic's tree-item hitbox): an open folder's (`expanded`), the last in its folder's, or any other. */
+export type TreeItemMode = 'standard' | 'expanded' | 'last-in-group';
+
+/**
+ * Where on a tree's row a drop lands (Pragmatic's tree-item hitbox, as its instructions are): above it, below it, into
+ * it, out of its folder to `desiredLevel` (the last row in a folder, dragged left of its indent), or what was wanted
+ * where it is blocked.
+ */
+export type TreeInstruction =
+  | { type: 'reorder-above'; currentLevel: number; indentPerLevel: number }
+  | { type: 'reorder-below'; currentLevel: number; indentPerLevel: number }
+  | { type: 'make-child'; currentLevel: number; indentPerLevel: number }
+  | { type: 'reparent'; currentLevel: number; indentPerLevel: number; desiredLevel: number }
+  | { type: 'instruction-blocked'; desired: Exclude<TreeInstruction, { type: 'instruction-blocked' }> };
+
+/**
+ * How a drop target says where on it a drop lands: by its nearer edge, top or bottom (`vertical`, a list's rows) or
+ * left or right (`horizontal`, cards in a row), or by a tree's instruction, from the row's level, the indent per level
+ * and how the row lies.
+ */
+export type DragHitbox = 'vertical' | 'horizontal' | { tree: { indent: number; level: number; mode: TreeItemMode } };
+
+/** Where on a drop target a drop lands, as its hitbox says: an edge, or a tree's instruction; neither, for one with no hitbox. */
+export interface DropPlace {
+  readonly edge: DragEdge | null;
+  readonly instruction: TreeInstruction | null;
+}
+
+/** Something dragged, as a drop target and `onDrag` are told of it. */
+export interface Dragged {
+  /**
+   * What an item of this component's own carries (`item`'s `data`); undefined for any other's, whose data is kept
+   * apart by its component's id. A component keeps its own lists apart within it by what it puts here.
+   */
+  readonly data?: unknown;
+  /** The workspace file or folder (a folder's ending in `/`) it carries too, as the file tree's rows do (`item`'s `file`); else null. */
+  readonly file: string | null;
+  /** Files and folders dragged in from the computer (to a target that takes them: `outside`). */
+  readonly outside: boolean;
+  /**
+   * The computer's files and folders dropped, taken while the drop goes on (as `droppedItems` takes them: walk them
+   * with `droppedFiles`); none until the drop, and none for a drag of the page.
+   */
+  readonly items: readonly DroppedItem[];
+  /** Whether ⌥ (Alt) is held now. */
+  readonly altKey: boolean;
+  /** Where the pointer is now, in the window (as an event's `clientX` and `clientY`). */
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What an element made an item to drag carries (`PageDrag.item`). */
+export interface DragItem {
+  /**
+   * Its component's own data, which only its own targets read (a function is asked as the drag starts). Kept in the
+   * page, never in the drag's own data, so a drag from another window is none of it.
+   */
+  data?: unknown;
+  /**
+   * A workspace file or folder it carries too (a function asked as the drag starts; null: none now): a file's drag, as
+   * the file tree's rows make one, which the main area's panes, the editor (⌥) and every file target take.
+   */
+  file?: string | (() => string | null);
+}
+
+/** What an element that takes drags does with them (`PageDrag.target`). */
+export interface DragTarget {
+  /**
+   * Whether it takes this drag here now, asked again as it moves (and ⌥ is pressed): where not said, its own items, a
+   * file's drag, and (`outside`) the computer's files.
+   */
+  accepts?(dragged: Dragged, where: DropPlace): boolean;
+  /** Where on it a drop lands (a function asked as the pointer moves: a tree's row changes as it opens); none where unsaid. */
+  hitbox?: DragHitbox | (() => DragHitbox);
+  /** It takes files and folders from the computer too (0297, 0301): `items` at the drop. */
+  outside?: boolean;
+  /**
+   * It stays where the drag lands while the pointer is between it and the next, as long as it is over a target holding
+   * both (Pragmatic's stickiness): a list's rows, the list a target too.
+   */
+  sticky?: boolean;
+  /** What the pointer says a drop does: `move` where not said. */
+  effect?: 'move' | 'copy' | 'link';
+  /**
+   * Told where a drop would land on it, as that changes, while it is the innermost target taking the drag; null once it
+   * is not (gone from it, another inside it taking it, dropped, or the drag given up): to show it.
+   */
+  over?(where: DropPlace | null, dragged: Dragged | null): void;
+  /** Dropped on it, as the innermost target taking it (one inside another taking it too leaves it be). */
+  drop(dragged: Dragged, where: DropPlace): void;
+}
+
+/** A drag of the page, as `onDrag` is told of it: begun, moved, ended (dropped on a target that took it, or not). */
+export interface DragProgress {
+  readonly phase: 'start' | 'move' | 'end';
+  readonly dragged: Dragged;
+  /** At its end, whether a target took it. */
+  readonly dropped: boolean;
+}
+
+/**
+ * Drags (0426 H4), with the page's one copy of what drags: a component's rows dragged and dropped, by edges or a tree's
+ * instructions, lists scrolled near their edges, and the computer's files. Each returns how to stop, and is undone as
+ * the part stops.
+ */
+export interface PageDrag {
+  /** An element made an item to drag: its own data, a workspace file's drag, or both. Not dragged while it carries neither. */
+  item(element: HTMLElement, item: DragItem): () => void;
+  /**
+   * An element made a target for drags: its own items, a file's drag (from any component), the computer's files
+   * (`outside`). Of targets one inside another, the innermost that takes the drag is told of it.
+   */
+  target(element: HTMLElement, target: DragTarget): () => void;
+  /** An element scrolled while something is dragged near its edges (a drag of the page, or the computer's files). */
+  scroll(element: HTMLElement): () => void;
+  /** Be told as a drag of the page (an item's, not the computer's files) begins, moves and ends: what is being dragged, to show it. */
+  onDrag(fn: (drag: DragProgress) => void): () => void;
 }
 
 /**
@@ -319,6 +449,8 @@ export interface PageContext {
   files: PageFiles;
   /** The window. */
   window: PageWindow;
+  /** Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. */
+  drag: PageDrag;
 }
 
 /** What a page part gives, as it starts: its contributions, its services, its styles, and how to stop. */

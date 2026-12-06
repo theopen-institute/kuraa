@@ -6,4 +6,6 @@ runFormatSuite(pandocMarkdown, corpusFiles(/\.md$/i), {
   oracleKnownDiffs: {
     'pandoc-manual.md': 'nested emphasis and a definition list inside a list item',
   },
+  // No corpus file links to a document by its id (0182): its reader is tried on the nodes its maker makes.
+  unseen: ['docLink'],
 });

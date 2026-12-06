@@ -69,7 +69,7 @@ bring in, and the tablet's whole library: a PDF or a notebook opened from it is 
 tab of its own, and never put in the workspace
 ([decision 0181](../decisions/0181-devices.md)). In a browser signed in to a server, you pair it in
 your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
-off: `--no-seat-devices`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).

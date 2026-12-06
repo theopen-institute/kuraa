@@ -8,7 +8,7 @@ import type { Budget } from './budget.js';
 import type { Notice } from './notices.js';
 import { RouteError, checked, isBytes, queryObject, queryString, type BytesReply, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from './routes.js';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
-import { extensionPoint, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
+import { extensionPoint, type Anchor, type Contributed, type Contribution, type Download, type ExtensionPoint, type FeatureSettings, type GivenDownload, type Json, type Person } from './index.js';
 
 export * from './index.js';
 
@@ -46,6 +46,13 @@ export interface HostFeature<Settings = FeatureSettings> {
    * parts may reach (`fetch`), beside its manifest's.
    */
   credentials?: FeatureCredential[];
+  /**
+   * What it fetches when it is first needed and keeps once per computer (0427 §5: a voice's model), as a renderer
+   * declares one (0135): listed with the tools in Settings › Components while the feature is loaded, on or off; fetched
+   * by the core when the person or one of its parts asks (`download(id)`), one download of each id at a time for the
+   * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID).
+   */
+  downloads?: Download[];
   /**
    * Document types for its files (its companions, its codebook), usually
    * with a `merge` of their own. Registered on every host that loads the
@@ -370,6 +377,13 @@ export interface NewFile {
 export interface FeatureCredential<A extends CredentialAccount = CredentialAccount> extends CredentialDeclaration<A> {
   /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
   name: string;
+  /**
+   * Kept in a seat too (0385, 0427 §5: a tablet's pairing): where a server lets its seats keep their people's
+   * credentials (unless it runs with `--no-seat-credentials`), a person using Kuraa in a browser there enters it in
+   * their seat, which keeps it in the seat's own folder on the server and gives it to the feature's parts there; its
+   * row says that whoever runs the server can read it. Absent: never kept in a seat, only on the person's own computers.
+   */
+  seat?: boolean;
 }
 
 /** A credential as a part is given it (`credential(name)`): what was kept (the key, the token), and whose account it is. */
@@ -432,9 +446,12 @@ export interface BaseContext {
   tell(message: Json): void;
   /**
    * A service its manifest names (0196 §5; 0403), by its name: the core's (run-kit's `ReferencesService` for
-   * `references`), or one a feature on provides from its workspace part (`WorkspacePart.services`); null where there is
-   * none here now (the feature providing it off; the person's libraries and devices on a host that is not their own). A
-   * person part has the core's of the person alone, and a member of one that is a workspace's
+   * `references`), or one a feature on provides from its workspace part (`WorkspacePart.services`) or from its person
+   * part (`PersonPart.services`, 0427 §5), its own feature's among them; null where there is none here now (the feature
+   * providing it off, or its person part not running here: on a server, or before every person part has started; the
+   * person's libraries and devices on a host that is not their own). Ask again as it is used rather than keep it:
+   * `onContributions` tells as person parts start and stop. A person part has the core's of the person alone, never a
+   * workspace's (`kuraa.rendered`: null) nor a workspace part's services, and a member of one that is a workspace's
    * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws. Throws for one its manifest does not name.
    */
   service<T extends object = object>(name: string): T | null;
@@ -460,6 +477,11 @@ export interface BaseContext {
   credential(name: string): Promise<GivenCredential | null>;
   /** Told when one of its credentials is entered, changed or removed, until the part closes. Returns how to stop. */
   onCredentialsChange(fn: () => void): () => void;
+  /**
+   * One of its downloads (`HostFeature.downloads`) by its id (0427 §5): how it stands on this computer, and fetching it,
+   * as the person does from Settings › Components. Throws for an id it does not declare.
+   */
+  download(id: string): GivenDownload;
   /**
    * The network (0417 §9): the platform's `fetch`, to a host its manifest's `hosts` or one of its credentials' `hosts`
    * names, over https (or http to this computer, `localhost`). Rejects, saying why, without `network` in its manifest's
@@ -503,6 +525,16 @@ export type Serial = <T>(fn: () => T | Promise<T>) => Promise<T>;
 export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
   /** Its settings for the workspace, as they are now: what its schema makes of them, where it declares one. */
   settings(): Settings;
+  /** A file it keeps on this device for this workspace alone (BaseContext.kept), gone when the workspace's folder goes. */
+  kept(name: string): Kept;
+  /**
+   * A file it keeps for this workspace beside the person's keys and pairings (0427 §5: the links it keeps in step,
+   * what the person consented to for this workspace), apart from what its person part keeps (`kept(name)` there):
+   * readable by this computer's person alone, in a seat in the seat's own folder (0385), never synced, never committed.
+   * Null where this host keeps nobody's (a server's own, a host open to the network). The workspace is known by its
+   * folder, so a copy of it elsewhere has its own. Throws for a name that is not one (KEPT_NAME).
+   */
+  kept(name: string, o: { yours: true }): Kept | null;
   /** Told when its settings for the workspace change (here or in a merge). Returns how to stop. */
   onSettings(fn: (settings: Settings) => void | Promise<void>): () => void;
   /** Tell its page halves: those with `path` open; without one, every page of the workspace, a document open or not (0305). */
@@ -728,7 +760,7 @@ export interface RenderOf {
 /** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
 export type ResolvedLinks = { [href: string]: { to: string | null; text: string | null } };
 
-/** What a feature's person part is given (0298, step 1): the base, and what the person's formats read. */
+/** What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions. */
 export interface PersonContext extends BaseContext {
   /** The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is. */
   shownType(name: string): ShownType | undefined;
@@ -739,6 +771,19 @@ export interface PersonContext extends BaseContext {
   settings(): FeatureSettings;
   /** Told when its settings for the person change, here or on another computer of theirs. Returns how to stop. */
   onSettings(fn: (settings: FeatureSettings) => void | Promise<void>): () => void;
+  /**
+   * What the features in use for the person contribute to one of its own points (0427 §2: a broker's providers), in
+   * the order components are listed: each feature's own (`HostFeature.contributes`) and its person part's
+   * (`PersonPart.contributes`), never a workspace part's; each function guarded, as a workspace part's are. A feature is
+   * in use for the person where it is loaded here and so are the features it requires (0403 step 3b: a provider is off
+   * while its broker is). Throws if its manifest does not provide the point (`provides`).
+   */
+  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  /**
+   * Be told when what is contributed to its points may have changed: once every person part has started (one made
+   * before another has none of that one's yet). Returns how to stop.
+   */
+  onContributions(fn: () => void): () => void;
 }
 
 /** A feature's person part, as made (0298, step 1). */
@@ -748,6 +793,20 @@ export interface PersonPart {
    * that could be the same path, on the same method, is refused.
    */
   routes?: PartRoute[];
+  /**
+   * Services it provides for the person (0427 §2: a broker's one service), each by a name under its feature's id
+   * (`references.libraries`) that its manifest provides (0403): what any part of a feature whose manifest names it has
+   * from `ctx.service(name)`, its own feature's workspace part among them, while the part runs. A name not under its id
+   * is logged and left out.
+   */
+  services?: { [name: string]: object };
+  /**
+   * What it brings to points, made for the person (0427 §2: a provider's contribution to its broker's point), sharing
+   * what the part holds (its credential, its cache): read by the features providing those points (`ctx.contributions`),
+   * from their person parts and their workspace parts alike. Its manifest names each point it contributes to (`uses`
+   * or `requires`, 0403), or it is not asked.
+   */
+  contributes?: Contribution[];
   close?(): void | Promise<void>;
 }
 
@@ -997,6 +1056,51 @@ export interface WorkspaceIndexService {
   document(path: string): Promise<IndexedDocument | null>;
   /** The documents that link to one: by its path, or by the id it carries. */
   linksTo(path: string): Promise<IndexedDocument[]>;
+}
+
+/**
+ * The core's `rendered` service (0427 §5, `kuraa.rendered` 1.0): what the core renders, as a feature sends it on (to a
+ * tablet: the Devices feature), and the workspace as such a file says where it came from. A workspace part's alone: a
+ * person part has none (null).
+ */
+export const RENDERED_SERVICE = 'rendered';
+
+/** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). */
+export interface PdfOrigin {
+  /** The workspace, by its first commit: the same in every copy of it, shared or not. */
+  workspace: string;
+  /** What it is called, for people reading the PDF's properties. */
+  name: string;
+  /** The document, or the folder compiled (ending in `/`, the top level `/`: 0093). */
+  path: string;
+  /** The commit it was rendered at (null: none yet). */
+  commit: string | null;
+  /** When it was asked for (ISO 8601), as when it is sent. */
+  sent: string;
+}
+
+/** A document's latest render as a PDF, as `RenderedService.pdf` gives it. */
+export interface RenderedPdf {
+  /** The PDF, as it was rendered. */
+  pdf: Uint8Array;
+  /** The document's title (its header's, else its file's name; a folder compiled, by its name), to name it elsewhere. */
+  title: string;
+  /** The workspace's name, for a folder of its own elsewhere. */
+  workspace: string;
+  /** Where it came from, to be written into it where it goes. */
+  origin: PdfOrigin;
+}
+
+/** The core's `rendered` service (RENDERED_SERVICE). */
+export interface RenderedService {
+  /**
+   * The PDF a document is sent as (0242): its latest render as a PDF (a folder compiled: its path ending in `/`, the
+   * top level `/`), as it was rendered, with its title, the workspace's name and its origin (`sent` now). Rejects, in
+   * words, where there is none (not rendered as a PDF yet).
+   */
+  pdf(path: string): Promise<RenderedPdf>;
+  /** This workspace as a PDF's origin names it (its first commit); null before anything is committed. */
+  workspace(): Promise<string | null>;
 }
 
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the page's contract has it). */

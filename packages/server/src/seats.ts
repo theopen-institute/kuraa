@@ -118,10 +118,11 @@ export interface SeatsOptions {
    */
   backups?: boolean;
   /**
-   * Whether each seat keeps its person's devices (0385; the server's `--no-seat-devices` turns it off): a reMarkable
-   * paired in the seat as on a computer of theirs, the pairing kept in the seat's folder, which the server can read.
+   * Whether each seat keeps its person's credentials (0385, 0427 §5; the server's `--no-seat-credentials` turns it
+   * off): a reMarkable paired in the seat as on a computer of theirs, and each feature's credential that says `seat:
+   * true`, kept in the seat's folder, which the server can read. Off, a seat has no devices at all.
    */
-  devices?: boolean;
+  credentials?: boolean;
   /** Tests: how soon a seat's hub stops, and its hosts' timings. */
   idleMs?: number;
   timings?: Record<string, number>;
@@ -641,7 +642,7 @@ export class Seats {
       // Its person's backups (0382): their tokens in the seat's own folder, beside its keys.
       ...(this.o.backups ? { seatBackups: { credentials: join(dir, 'credentials') } } : {}),
       // Its person's devices (0385): their pairings, and what the Devices feature keeps for them, in the same folder.
-      ...(this.o.devices ? { seatDevices: { folder: join(dir, 'credentials') } } : {}),
+      ...(this.o.credentials ? { seatCredentials: { folder: join(dir, 'credentials') } } : {}),
       deviceName: `On ${this.o.name}`,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
       deviceKeyFor: (workspace) => {
@@ -656,7 +657,7 @@ export class Seats {
         manifests: standardManifests,
         languages: standardLanguages,
         ...(this.o.timings ? { timings: this.o.timings } : {}),
-        run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.devices ? {} : { devices: [] }) })) },
+        run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.credentials ? {} : { devices: [] }) })) },
       },
       peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       // Its person's settings (0384): taken from their computer where they approved the seat from one; founded by their

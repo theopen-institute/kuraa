@@ -571,8 +571,10 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
       const data = new DataTransfer();
       data.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'KaTeX_Fraktur-Regular.ttf', { type: 'font/ttf' }));
       data.items.add(new File(['SIL Open Font License'], 'OFL.txt', { type: 'text/plain' }));
-      zone.dispatchEvent(new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true }));
-      zone.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+      // As the browser sends them: entered, over, dropped (the page's drags, 0426 H4, begin as files enter the window).
+      const box = zone.getBoundingClientRect();
+      const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+      for (const type of ['dragenter', 'dragover', 'dragover', 'drop']) zone.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true, composed: true, ...at }));
     }, ttf);
     await expect(editor.getByTestId('theme-editor-family-1')).toContainText('KaTeX Fraktur');
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:KaTeX Fraktur');

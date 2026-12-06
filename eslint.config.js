@@ -61,7 +61,7 @@ const sealedTo = (side) => {
     { regex: `^@kuraa-writer/(?!(${allowed.join('|')})$)`, message: `This component is sealed (0426): of Kuraa, ${where}, and reaches the rest through its frame and ctx. Not yet sealed? Its package.json says "unsealed": "0426".` },
   ] }] };
 };
-const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed component drags and takes files through ctx.files.dragFile and ctx.files.dropTarget (0424, 0426), the page’s one copy of what drags.');
+const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed component drags and drops through ctx.drag (0426 H4), and files through ctx.files.dragFile and ctx.files.dropTarget (0424): the page’s one copy of what drags.');
 // Each half's files are those it reaches from its entry by relative imports (scripts/sealed-reach.mjs), a type's import
 // (`import type`) not among them.
 const SEALED = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir) => {

@@ -259,7 +259,8 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
 document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
-for each of its documents, with its title, its text below, and the set's columns, each a field of the
+for each of its documents, with its title, its text below (an image by its description, or 🖼; a - where there is
+nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
 without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's

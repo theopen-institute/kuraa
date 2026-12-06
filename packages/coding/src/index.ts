@@ -5,7 +5,7 @@
 // file type, where a workspace keeps it, its changes one at a time), how many passages each code has, every passage
 // coded with a code, and what a search can be narrowed by of a document's codes. Its client half is ./client.
 import { createTextType } from '@kuraa-writer/text-type';
-import { mergeLines } from '@kuraa-writer/kernel';
+import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { routeError } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';

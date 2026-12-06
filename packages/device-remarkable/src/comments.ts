@@ -26,7 +26,7 @@ import {
   beginText, endText, fill, moveText, popGraphicsState, pushGraphicsState, rectangle, setFillingRgbColor, setFontAndSize, setGraphicsState,
   setLineWidth, setStrokingRgbColor, showText, stroke,
 } from 'pdf-lib';
-import { findQuote, readable } from '@kuraa-writer/kernel';
+import { findQuote, readable } from '@kuraa-writer/feature-kit/workspace';
 import type { PdfPage, SentComment } from '@kuraa-writer/run-kit';
 import { lineText } from './place.js';
 

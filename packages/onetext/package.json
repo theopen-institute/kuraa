@@ -34,7 +34,6 @@
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/files": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "vue": "^3.5.45"
   }
 }

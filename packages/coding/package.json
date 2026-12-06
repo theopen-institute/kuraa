@@ -48,7 +48,6 @@
     "@kuraa-writer/annotations": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/search": "workspace:*",
     "@kuraa-writer/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13",

@@ -42,6 +42,12 @@ export const sharedExternal = {
   setup(b) {
     const exact = new RegExp(`^(${HOST_SHARED.map((n) => n.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})$`);
     b.onResolve({ filter: exact }, (args) => ({ path: args.path, external: true }));
+    // A shared module imported from within its own package (format-pandoc's page and host halves, its contracts: 0428
+    // §7): the shared one too, by its name, as the page's build has it; else the bundle carried a copy of its own.
+    b.onResolve({ filter: /^\./ }, (args) => {
+      const name = args.importer && ENTRY_FILES.get(resolve(dirname(args.importer), args.path).replace(/\.js$/, '.ts'));
+      return name ? { path: name, external: true } : undefined;
+    });
   },
 };
 

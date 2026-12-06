@@ -4,4 +4,4 @@
 // it imports ProseMirror's editor packages, which a host half never loads. The header's form and the Source view's look
 // (`pandocPage`, Vue and CodeMirror) are not in it yet: R Markdown's page half takes them from format-pandoc's package
 // until its seal (0426 step 6).
-export { createPandocEditor, insertNode, pandocViews, type PandocEditorExtension } from './editor/index.js';
+export { createPandocEditor, insertNode, pandocEditor, pandocViews, type PandocEditorExtension } from './editor/index.js';

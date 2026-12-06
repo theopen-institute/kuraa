@@ -212,7 +212,13 @@ against it loads in an app before it. No schema, file, room key or merge signatu
   in it: R Markdown's page half takes them from format-pandoc's package (`/page`) until its seal (0426 step 6).
   `contractBuild` takes the entries to build (`['contract', 'editor-contract']`). format-rmarkdown names the point in
   `uses` and imports both modules; references-zotero still reads `@kuraa-writer/format-pandoc` itself (its run-component
-  lint and 0426 H6 are its seal's).
+  lint and 0426 H6 are its seal's). The core host imports `/contract` itself (its standard types include R
+  Markdown's), the first component contract it does: the app and the server carry it among their shared modules, and
+  component-test, whose kit leaves shared modules to the author, takes `@kuraa-writer/format-pandoc` as a peer, as it
+  takes text-type. One copy, the provider's: format-pandoc's own halves, `@kuraa-writer/formats` and references-zotero
+  take the type and the editor module through the two contracts, and a shipped host's bundle, as the page's build
+  does, takes a shared module imported from within its own package as the shared one (`sharedExternal`). With two
+  copies, the built page registered prosemirror-tables' cell selection twice and did not start.
 - **format-pandoc's page half** (`editor/component.ts`): the type, its editor module and `pandocPage(type)` (the form,
   of the type's header's `fields` and `required`, and `markdownSource`); R Markdown's the same on its own type.
   format-text's page half gives its `languages` (BibTeX) and no editor module. The standard page halves are

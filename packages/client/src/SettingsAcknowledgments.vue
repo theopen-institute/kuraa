@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings › Acknowledgments (decision 0267): the larger open-source projects Kuraa is built on, in groups by what
 // they do in it, each with what it does here, its licence, and a link to it. Nothing to set. The core's
-// (acknowledgments.ts), and beside them those of the components loaded: the hub's run components and features, and
+// (acknowledgments.ts), and beside them those of the components loaded: the hub's features and devices, and
 // the page's block renderers, each in its own words.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';

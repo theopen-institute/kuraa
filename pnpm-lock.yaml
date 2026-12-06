@@ -1789,9 +1789,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

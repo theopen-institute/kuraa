@@ -250,11 +250,23 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     // Superscript or subscript, which hold no space but one escaped.
     const scriptOf = (node: PMNode | undefined) => node?.marks.find((m) => m.type.name === 'superscript' || m.type.name === 'subscript');
 
+    /** How many nodes from `idx` on have a mark, one after another. */
+    const runOf = (idx: number, mark: Mark) => {
+      let n = 0;
+      while (idx + n < nodes.length && mark.isInSet(nodes[idx + n]!.marks)) n++;
+      return n;
+    };
+
     for (const [idx, node] of nodes.entries()) {
       const code = node.marks.find((m) => m.type.spec.code);
-      const marks = node.marks.filter((m) => !m.type.spec.code);
+      const own = node.marks.filter((m) => !m.type.spec.code);
+      // Marks still open that go on stay open, outermost as they were; those opened here are nested by how far they
+      // run, the longest outermost, so that bold across a span or a link is not closed and opened again around it
+      // (`**a **[**b**]{.x}** c**`, no longer bold to Pandoc: 0439). Of two that run as far, the schema's order.
       let keep = 0;
-      while (keep < active.length && keep < marks.length && active[keep]!.eq(marks[keep]!)) keep++;
+      while (keep < active.length && own.some((m) => m.eq(active[keep]!))) keep++;
+      const kept = active.slice(0, keep);
+      const marks = [...kept, ...own.filter((m) => !kept.some((k) => k.eq(m))).sort((a, b) => runOf(idx, b) - runOf(idx, a))];
       closeTo(keep);
       // An autolink's address is written as it is (0136): within `<…>` nothing is escaped, and a backslash is
       // part of the address (`<http://e.org/a*(b)*c>` was written with its asterisks escaped, another address).

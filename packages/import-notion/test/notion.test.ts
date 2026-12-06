@@ -7,6 +7,7 @@ import { writePlan } from '@kuraa-writer/import';
 import type { PlanInput, PlannedFolder, SourceEntry } from '@kuraa-writer/import/contract';
 import { pandocRenderer } from '../../render-pandoc/src/index.js';
 import { pandocWasm } from '../../render-pandoc/src/where.js';
+import { notionColour, pageBody } from '../src/page.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -311,5 +312,17 @@ describe('the Markdown & CSV export (0200)', () => {
     it('leaves nothing out', () => {
       expect(r.left).toEqual([]);
     });
+  });
+});
+
+describe('Notion’s colours (0439)', () => {
+  it('become Kuraa’s classes: text colours and backgrounds, its teal green, one span of both where one is in another', () => {
+    expect(notionColour('highlight-red')).toBe('red');
+    expect(notionColour('highlight-teal_background')).toBe('green-background');
+    expect(notionColour('highlight-default')).toBeNull();
+    const html = '<div class="page-body"><p>A <mark class="highlight-red">red</mark>, <mark class="highlight-yellow_background">marked</mark>, '
+      + '<mark class="highlight-default">plain</mark> and <mark class="highlight-blue_background"><mark class="highlight-red">both</mark></mark>.</p></div>';
+    const body = pageBody(html, 'Page.html', { link: () => null, file: () => null }).html;
+    expect(body).toBe('<p>A <span class="red">red</span>, <span class="yellow-background">marked</span>, plain and <span class="red blue-background">both</span>.</p>');
   });
 });

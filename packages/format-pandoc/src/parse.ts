@@ -938,6 +938,19 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     }
   }
 
+  /**
+   * A span's inside that holds formatting (`[**a** b]{.red}`, 0439), read as one paragraph's text, so the span is a mark
+   * over its emphasis, code and citations; null where it is not one line of text alone (a list's or a heading's start, a
+   * line break, spaces at its ends) or holds a span itself (one span mark holds all of a stretch's classes): raw source.
+   */
+  function richSpan(inner: string, at: number): MdNode | null {
+    if (!inner || inner !== inner.trim() || inner.includes('\n') || /\]\{/.test(inner)) return null;
+    const frag = parseFragment(inner, at);
+    const para = frag.children?.[0];
+    if (frag.children?.length !== 1 || para?.type !== 'paragraph' || end(para) - start(para) !== inner.length) return null;
+    return para;
+  }
+
   /** Constructs remark cannot see: inline notes, bracketed citations and spans. */
   function findSpecials(parent: MdNode): Special[] {
     const from = start(parent);
@@ -963,11 +976,14 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
           const attrs = src.slice(close + 1, attrEnd + 1);
           const s = clean(src.slice(i, attrEnd + 1));
           const plain = /^[^\\`*_[\]<>$^~@&\n]*$/.test(inner);
+          const rich = plain ? null : richSpan(inner, abs + 1);
           sp = {
             from: abs, to: from + attrEnd + 1,
-            make: (marks) => plain && inner
-              ? text(inner, schema.marks.span!.create({ attrs }).addToSet(marks))
-              : [rawInline(s, marks)],
+            make: (marks) => {
+              const span = schema.marks.span!.create({ attrs });
+              if (plain && inner) return text(inner, span.addToSet(marks));
+              return rich ? convertInlines(rich, span.addToSet(marks)) : [rawInline(s, marks)];
+            },
           };
         }
       } else if (!isImage && after !== '(' && after !== '[' && CITES.test(inner)) {

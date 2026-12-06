@@ -189,7 +189,7 @@ class CitationView implements NodeView {
   private render() {
     const text = String(this.node.attrs.text);
     const { label, unknown } = citationLabel(text, this.bib);
-    this.dom.className = `atom citation${unknown.length ? ' citation-unknown' : ''}`;
+    this.dom.className = `format-pandoc-atom format-pandoc-citation${unknown.length ? ' format-pandoc-citation-unknown' : ''}`;
     this.dom.textContent = label;
     const c = readCitation(text);
     const lines = (c?.items ?? []).map((it) => {
@@ -396,7 +396,7 @@ class PickerView {
 
   constructor(private readonly view: EditorView, private readonly bib: Bibliography, private readonly ctx: EditorContext) {
     this.dom = document.createElement('div');
-    this.dom.className = 'citation-picker';
+    this.dom.className = 'format-pandoc-citation-picker';
     this.dom.dataset.testid = 'citation-picker';
     this.dom.setAttribute('role', 'listbox');
     this.dom.style.display = 'none';
@@ -458,14 +458,14 @@ class PickerView {
 
   private option(label: string, key: string, testid: string, i: number): HTMLElement {
     const el = document.createElement('div');
-    el.className = 'citation-option';
+    el.className = 'format-pandoc-citation-option';
     el.setAttribute('role', 'option');
     el.dataset.testid = testid;
     const who = document.createElement('span');
-    who.className = 'citation-option-label';
+    who.className = 'format-pandoc-citation-option-label';
     who.textContent = label;
     const k = document.createElement('span');
-    k.className = 'citation-option-key';
+    k.className = 'format-pandoc-citation-option-key';
     k.textContent = key;
     el.append(who, k);
     el.addEventListener('mousedown', (e) => {
@@ -488,7 +488,7 @@ class PickerView {
     for (const it of own) this.dom.append(it.el);
     if (theirs.length) {
       const head = document.createElement('div');
-      head.className = 'citation-picker-heading';
+      head.className = 'format-pandoc-citation-picker-heading';
       head.dataset.testid = 'citation-library-heading';
       head.textContent = lib!.label ? `From ${lib!.label}` : 'From your library';
       this.dom.append(head);
@@ -502,7 +502,7 @@ class PickerView {
 
   private highlight() {
     this.items.forEach((it, i) => {
-      it.el.classList.toggle('active', i === this.active);
+      it.el.classList.toggle('format-pandoc-citation-active', i === this.active);
       it.el.setAttribute('aria-selected', String(i === this.active));
     });
     this.items[this.active]?.el.scrollIntoView?.({ block: 'nearest' });

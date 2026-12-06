@@ -58,19 +58,19 @@ export const pandocNodes: Record<string, NodeSpec> = {
   front_matter: codeText('block', {
     // close: the line that ends it in the file, `---` or `...` (0136), written back as it was.
     attrs: { close: { default: '---' } },
-    parseDOM: [{ tag: 'pre.front-matter', preserveWhitespace: 'full' }],
-    toDOM: () => ['pre', { class: 'front-matter', dir: 'ltr' }, ['code', 0]],
+    parseDOM: [{ tag: 'pre.format-pandoc-front-matter', preserveWhitespace: 'full' }],
+    toDOM: () => ['pre', { class: 'format-pandoc-front-matter', dir: 'ltr' }, ['code', 0]],
   }),
 
   /** Tier 3: anything the parser does not recognise, kept verbatim. */
   raw_block: codeText('block', {
-    parseDOM: [{ tag: 'pre.raw-block', preserveWhitespace: 'full' }],
-    toDOM: () => ['pre', { class: 'raw-block', dir: 'ltr' }, ['code', 0]],
+    parseDOM: [{ tag: 'pre.format-pandoc-raw-block', preserveWhitespace: 'full' }],
+    toDOM: () => ['pre', { class: 'format-pandoc-raw-block', dir: 'ltr' }, ['code', 0]],
   }),
 
   math_display: codeText('block', {
-    parseDOM: [{ tag: 'pre.math-display', preserveWhitespace: 'full' }],
-    toDOM: () => ['pre', { class: 'math-display', dir: 'ltr' }, ['code', 0]],
+    parseDOM: [{ tag: 'pre.format-pandoc-math-display', preserveWhitespace: 'full' }],
+    toDOM: () => ['pre', { class: 'format-pandoc-math-display', dir: 'ltr' }, ['code', 0]],
   }),
 
   bullet_list: {
@@ -104,7 +104,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
       },
     }],
     toDOM: (node) =>
-      ['li', node.attrs.checked === null ? { dir: 'auto' } : { 'data-checked': String(node.attrs.checked), class: 'task', dir: 'auto' }, 0],
+      ['li', node.attrs.checked === null ? { dir: 'auto' } : { 'data-checked': String(node.attrs.checked), class: 'format-pandoc-task', dir: 'auto' }, 0],
   },
 
   footnote_def: {
@@ -112,8 +112,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
     content: 'block+',
     group: 'block',
     defining: true,
-    parseDOM: [{ tag: 'aside.footnote', getAttrs: (dom) => ({ label: (dom as HTMLElement).dataset.label ?? '1' }) }],
-    toDOM: (node) => ['aside', { class: 'footnote', 'data-label': node.attrs.label }, 0],
+    parseDOM: [{ tag: 'aside.format-pandoc-footnote', getAttrs: (dom) => ({ label: (dom as HTMLElement).dataset.label ?? '1' }) }],
+    toDOM: (node) => ['aside', { class: 'format-pandoc-footnote', 'data-label': node.attrs.label }, 0],
   },
 
   fenced_div: {
@@ -121,8 +121,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
     content: 'block+',
     group: 'block',
     defining: true,
-    parseDOM: [{ tag: 'div.fenced-div', getAttrs: (dom) => ({ attrs: (dom as HTMLElement).dataset.attrs ?? '' }) }],
-    toDOM: (node) => ['div', { class: 'fenced-div', 'data-attrs': node.attrs.attrs }, 0],
+    parseDOM: [{ tag: 'div.format-pandoc-div', getAttrs: (dom) => ({ attrs: (dom as HTMLElement).dataset.attrs ?? '' }) }],
+    toDOM: (node) => ['div', { class: 'format-pandoc-div', 'data-attrs': node.attrs.attrs }, 0],
   },
 
   definition_list: {
@@ -202,7 +202,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
   doc_link: {
     ...atom('doc-link', 'id'),
     attrs: { id: { default: '' }, anchor: { default: '' }, form: { default: 'link' } },
-    toDOM: (node) => ['span', { class: 'doc-link', 'data-value': node.attrs.id }, `${DOC_SCHEME}${String(node.attrs.id)}`],
+    toDOM: (node) => ['span', { class: 'format-pandoc-doc-link', 'data-value': node.attrs.id }, `${DOC_SCHEME}${String(node.attrs.id)}`],
   },
   footnote_ref: atom('footnote-ref', 'label'),
   /** An inline note, ^[text]; `text` is the note's markdown source. */
@@ -215,8 +215,8 @@ function atom(className: string, attr: string): NodeSpec {
     group: 'inline',
     atom: true,
     attrs: { [attr]: { default: '' } },
-    parseDOM: [{ tag: `span.${className}`, getAttrs: (dom) => ({ [attr]: (dom as HTMLElement).dataset.value ?? '' }) }],
-    toDOM: (node) => ['span', { class: className, 'data-value': node.attrs[attr] }, String(node.attrs[attr])],
+    parseDOM: [{ tag: `span.format-pandoc-${className}`, getAttrs: (dom) => ({ [attr]: (dom as HTMLElement).dataset.value ?? '' }) }],
+    toDOM: (node) => ['span', { class: `format-pandoc-${className}`, 'data-value': node.attrs[attr] }, String(node.attrs[attr])],
   };
 }
 
@@ -255,8 +255,8 @@ export const pandocMarks: Record<string, MarkSpec> = {
   },
   span: {
     attrs: { attrs: { default: '' } },
-    parseDOM: [{ tag: 'span.bracketed-span', getAttrs: (dom) => ({ attrs: (dom as HTMLElement).dataset.attrs ?? '' }) }],
-    toDOM: (mark) => ['span', { class: 'bracketed-span', 'data-attrs': mark.attrs.attrs }, 0],
+    parseDOM: [{ tag: 'span.format-pandoc-bracketed-span', getAttrs: (dom) => ({ attrs: (dom as HTMLElement).dataset.attrs ?? '' }) }],
+    toDOM: (mark) => ['span', { class: 'format-pandoc-bracketed-span', 'data-attrs': mark.attrs.attrs }, 0],
   },
   em: {
     parseDOM: [{ tag: 'i' }, { tag: 'em' }, { style: 'font-style=italic' }],

@@ -356,9 +356,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 <style scoped>
 .account-head { margin-top: 0; }
 .account-devices { list-style: none; margin: 8px 0 12px; padding: 0; }
-.account-devices li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.account-devices li { padding: var(--sp-6) 0; border-bottom: 1px solid var(--border); }
 .account-devices li:last-child { border-bottom: none; }
-.account-device-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }
 .account-folded details { margin: 6px 0; }

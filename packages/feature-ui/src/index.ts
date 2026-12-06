@@ -6,27 +6,25 @@
 // choice or tags); and the page's look a component may rely on, said here, as
 // it is part of the contract.
 //
-// The look a component may rely on (the client's style.css defines it):
+// The look a component may rely on:
 //
-//   Colours and fonts, as CSS variables: --bg, --surface, --panel, --text,
-//   --muted, --border, --selected, --accent, --accent-soft, --warn, --warn-soft,
-//   --code-bg; --font, --serif, --mono. Each has a dark-mode value.
+//   Colours, fonts and sizes, as CSS variables (the client's style.css defines them, a theme sets them): --bg,
+//   --surface, --panel, --text, --muted, --border, --selected, --accent, --accent-soft, --warn, --warn-soft,
+//   --code-bg; --font, --serif, --mono; the scale's --fs-…, --sp-…, --r-…. Each colour has a dark-mode value.
 //
-//   Classes:
-//     .pane, .pane-right        a pane beside the document, scrolling (a side panel is drawn in one)
-//     .pane-header              a pane's heading row, sticky at its top
-//     .pane-header-actions      small buttons at the heading's right
-//     .muted, .pad, .empty      quieter text; the usual padding; a quiet line where there is nothing
-//     .banner (.warn, .info)    a line across a pane saying something
-//     .error-details            the details of an error, folded
-//     .field                    a label above an input or select
-//     .file-icon                a file's icon (as drawn here)
-//     .dot, .sr-only            a small round light; text only screen readers read
+//   The page's common classes, with their rules (COMMON_CLASSES, COMMON_STYLES: ./common.ts, 0426 H1), which the
+//   core puts on the page once, before anything else's: quieter text, buttons to press, banners, a field, settings'
+//   rows, a dialog's actions, a small round light, text only screen readers read, a file's icon.
 //
-// Anything else a component draws is its own to style, in its own package (the
-// sidebar's header, the file tree's rows): the client keeps no component's look
-// but these.
+//   The page's own look of an element (a button, a field, the focus ring, a touch screen's sizes), which the client
+//   gives every element on the page.
+//
+// Anything else a component draws is its own to style, in its own package, under classes prefixed with its id (0426
+// §3). The frame a surface is drawn in (a pane and its heading, a dialog's window) is the core's: it draws and styles
+// it, and a component draws inside it.
 import type { FileIcon } from '@kuraa-writer/kernel';
+
+export { COMMON_CLASSES, COMMON_STYLES } from './common.js';
 
 /** A file's icon (the kernel's), as a format defines it: given here so that feature-ui needs nothing unpublished (0196). */
 export type { FileIcon };

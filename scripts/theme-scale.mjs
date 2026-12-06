@@ -20,11 +20,14 @@ const ROOT = join(import.meta.dirname, '..');
 // postcss from the drawing checker's package, where it is a dependency (0331 moved it out of editor-kit).
 const postcss = createRequire(join(ROOT, 'packages/drawing-check/package.json'))('postcss');
 const STYLE = join(ROOT, 'packages/client/src/style.css');
+// The page's common classes (0426 H1): feature-ui's COMMON_STYLES, CSS in a TypeScript string.
+const COMMON = join(ROOT, 'packages/feature-ui/src/common.ts');
+const COMMON_CSS = /(export const COMMON_STYLES = `)([\s\S]*?)(`;)/;
 const check = process.argv.includes('--check');
 
-/** The page's sources with styles: the client's stylesheet and every component's .vue files. */
+/** The page's sources with styles: the client's stylesheet, the common classes' and every component's .vue files. */
 function sources() {
-  const out = [STYLE];
+  const out = [STYLE, COMMON];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const p = join(dir, name);
@@ -111,7 +114,7 @@ for (const file of sources()) {
     continue;
   }
   let changed = false;
-  const next = text.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g, (m, open, css, close) => {
+  const next = text.replace(file === COMMON ? COMMON_CSS : /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g, (m, open, css, close) => {
     const swept = sweep(css, file);
     if (swept === null) return m;
     changed = true;

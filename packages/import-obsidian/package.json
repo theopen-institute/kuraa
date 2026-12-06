@@ -32,7 +32,6 @@
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/import": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/links": "workspace:*",
     "yaml": "^2.9.1"
   }

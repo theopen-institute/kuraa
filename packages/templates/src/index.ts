@@ -18,8 +18,8 @@
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext, type Person } from '@kuraa-writer/feature-kit/host';
-import { inOrder } from '@kuraa-writer/files/contract';
-import { pathForTitle } from '@kuraa-writer/kernel';
+import { inOrder } from '@kuraa-writer/feature-kit/workspace';
+import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
 import { DEFAULT, MAKE_FOLDER, NEW, SAVE, TEMPLATES, UNMAKE_FOLDER } from './routes.js';
 import { S } from './strings.js';

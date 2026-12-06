@@ -1,6 +1,6 @@
 # 0423 · The editor a component of its own, its contract apart
 
-**Status: decided (2026-12-06); step 1 built (the room the core's: below, "Step 1, as built").** The owner took every recommendation (the questions at the end), with
+**Status: decided (2026-12-06); steps 1 and 2 built (the room the core's, the editor's other services: below, "Step 1, as built" and "Step 2, as built").** The owner took every recommendation (the questions at the end), with
 one caveat on the third: *keep the possibility of other editors open*. So "the editor" is ProseMirror's text editor;
 another engine is another kind of document surface, with its own name and points, in the same slot (Q7); and what
 every editor would share is engine-neutral at its base: the room (§4) and the open document's common reads (§3). Built
@@ -100,6 +100,117 @@ Where the code said otherwise than §4, it was built so:
 What is left for step 2: the editor's other services (`kuraa.formats`, `kuraa.blocks`, `kuraa.code` 1.1 with the runner
 behind it, `ctx.files.of` in place of `api` and `settings` for its files and drawings, `overEditor`, `openLink`,
 `editorCommands`, `ctx.provider`), and who may change a document as the room's.
+
+## Step 2, as built
+
+Step 2 reads §4's other services and "How it would be built" so:
+
+- **The editor has a page part's context** (`PageContext`, its one prop `ctx` in place of eleven), made for it by the
+  client until it is a component (step 4): featureHost's `editorContext({ rooms, notify })` makes it with the page's own
+  `pageContext`, from the editor's manifest as its component will say it (`editorPart.ts`: `uses` `kuraa.rooms`,
+  `kuraa.formats`, `kuraa.blocks`, `kuraa.code` and `platform.spelling`; `provides` `editor.plugins`,
+  `editor.overTitle` and `editor.underTitle`; `may` `workspace.live` and `notify`). So every member is gated as a part's
+  is: a service its manifest does not name throws, a room opens only with `workspace.live`. It reads its own points
+  as a part reads the points it provides (`ctx.contributions`, each contribution guarded, by its feature's id;
+  `onContributions` as the features in use change), where it was given the features themselves. Which features
+  contribute is as the client read it before (`pointsInUse.ts`' `refusal`): one whose manifest the host has not said
+  contributes too, where a part's points are read only from features whose manifests name them (the browser specs'
+  features have none). So: `roomFeatures.ts`,
+  `UnderTitle.vue` and `OverTitle.vue` take contributions now. `App.vue` makes one context for each pane (the same each
+  time, so its document opens once; another once the host is asked another way, its access code changed, so the
+  document opens afresh as when the editor watched the host itself), and `embedEditor.ts` one for each embedded editor
+  (its rooms wrapped to say the file went elsewhere, its notes unsaid).
+- **`kuraa.formats` 1.0** (feature-kit's `formats.ts`, from `/client`: `KURAA_FORMATS`, `FormatsService`):
+  `editor(type)`, a type's editor module, none where this person turned it off; `languages()`, the languages formats
+  give to highlight in (the first format's where two give one name); `onChange`. The client's `useFormats` makes it
+  (`service`). The editor sets the languages for its code blocks and Source view itself (`setFormatLanguages`), so
+  `formats.ts` no longer reaches `languages.ts`.
+- **`kuraa.blocks` 1.0** (`KURAA_BLOCKS`, `BlocksService`, `BlockClaim`, `BlockDrawn`): `claims(info, engineRuns?)`,
+  `draw(claim, text, width)`, `keep(claim, text)` and `onChange`, made by `blockDrawings.ts`' `blocksService(send)`,
+  where the registry, the check (`@kuraa-writer/drawing-check`) and the drawing kept at the host stay. The node view
+  that draws a block is the editor's (`nodeviews.ts`, with `drawingElement`). A read-only document (a past version,
+  the preview while a room connects, a component's text editor) is given the service too, so its blocks are drawn as
+  before.
+- **`kuraa.code` 1.1**: `runner(room)`, a document's runner (`DocumentRunner`: `setChunks`, `indexAt`, `canRun`,
+  `unavailable`, `stands`, `run`, `runFirst`, `interrupt`, `clear`, `onChange`, `drawer`, `onDrawer`), each member
+  `@since kuraa.code 1.1`, with `CodeChunkFound` and `CodeChunkDrawer`. The core's `ChunkRunner` stays behind it
+  (`runs.ts`' `documentRunner`, one adapter for each runner, kept). Finding the chunks is the editor's (`chunks.ts`:
+  `collectChunks`, `chunkOf`, by the type's hints), and the runner hashes what it is given, so a chunk found carries no
+  hash. The run keys and controls are drawn through the component that draws chunks (`drawer()`, code.ts'
+  `chunkDrawer`), as before. The `runnerOf` prop went.
+- **`platform.spelling`, asked**: named in the editor's `uses`, asked through `ctx.platform('spelling')` as a suggestion
+  is wanted, where the `spelling` prop gave it.
+- **On the page's base context**: `ctx.files.of(path)` (`DocumentFiles`: editor-kit's `WorkspaceFiles` and `close`,
+  today's `workspaceFiles.ts`, the host asked as it is when asked, images kept beside the document as this person, let
+  go of with the part); `ctx.window.overEditor(element, view)`; `ctx.window.openLink(href, from)` (the `openLink`
+  slot's provider, else the core's, App.vue's `openLink`); `ctx.window.editorCommands()` and
+  `onEditorCommandsChange` (`EditorCommand`: feature, id, label, keys); `ctx.provider(slot)` (any slot but
+  `themeEditor`, as the page's own reads it). The tracked context stops a part's layers, its files and its listeners
+  with it. The props `api`, `settings`, `rooms`, `runnerOf`, `notify`, `formatEditor`, `features`, `citing`,
+  `featureCommands`, `featureItems` and `spelling` went, and the events `openLink` and `openFile`.
+- **The fakes and the checks**: `fakeFormats`, `fakeBlocks` and `fakeCode` (a fake runner for each room, its runs
+  recorded, how a chunk stands as the test says), given by `fakePageContext({ services })`; `fakePageContext` has
+  `files.of` (`texts`, images kept recorded), `overEditor` (`layers`), `openLink` (`links`), `editorCommands`
+  (`setEditorCommands`) and `providers`. `check` tells a manifest naming `kuraa.formats` or `kuraa.blocks` whose code
+  never asks for it, as it does `kuraa.rooms`. Neither needs a `may` entry: what they give is the page's to read.
+
+Where the code said otherwise than §4, it was built so:
+
+- **The runner is the room's, not the path's**: `runner(room)`, not `open(path)`. The core makes a runner with the
+  room (step 1) and hears its run messages there; two panes' rooms of one document have one each, as before. Its
+  `state(pos)` is `stands(pos, found?)`: the chunk found now, asked only where it is not among those last set (one just
+  typed). `session()` is unchanged.
+- **A block is claimed by its info string**, not its language: a chunk written ```` ```{mermaid} ```` is drawn only
+  where no engine here runs that language (`engineRuns`), which the runner knows. `draw` takes the claim and a width;
+  the theme is the page's, as the person sees it, and the service draws again on `onChange`. Keeping a render's
+  drawing is its own member (`keep`), as a draft has no file to keep it beside, and the editor keeps none for one.
+- **The additions joined `kuraa.page` 5.0**, not 5.1: no release has carried `kuraa.page`, so by 0426 §2 they are 5.0's,
+  with no `@since`.
+- **`editorCommands()` gives every `editor` command**, with its keys where it has some: a component's selection menu
+  names its commands (`{ command }`), keys or none, and the editor now resolves and runs them itself, in its own
+  document (an embedded one too), where `fh.menuItems` ran them in the open document.
+- **A file a format opens from an embedded editor opens** (`ctx.files.open`): nobody listened for its `openFile` before.
+- **A feature's state is listened for whenever the room keeps none for it**, where before only for a feature with an
+  identity for you (`status.me`): the editor no longer has the other features' standing, and the listener asks the
+  room again before it opens anything.
+- **`mayChange()` and `onMayChange` are still not built.** Who may change a document is asked for each pane by the
+  app (`paneAccess.ts`) and by the embedded editor for itself (`api.access`, every 10 s, a minute while the battery is
+  saved), and given as `readOnly`. Moving it into the room means the room asking the host, its rules followed from
+  other devices, and the panes' banners reading it from there; that is the frame's (step 3), which takes `readOnly`
+  with the rest the pane gives.
+
+What the editor still reaches outside its context, and why:
+
+- **The props the pane gives** (`readOnly`, `featuresKnown`, `place`, `tab`, `active`, `formatBar`, `focusText`,
+  `jumpToConflict`, `draft`, `showSource`, `embedded`), **its events** (`title`, `icon`, `conflicts`, `place`,
+  `jumped`, `textFocused`) and **what it exposes** (`view`, `command`, `featureState`, its document's actions): step 3's
+  `DocumentTabFrame` and `OpenDocument`.
+- **The page's one stack of modals** (`focus.ts`: `dialogOpen` in `Editor.vue` and `heldKeys.ts`, `openModal` in
+  `ask.ts` for a read-only document's questions and in `ModalDialog.vue` for the icon picker over the title): no
+  context member says a dialog is open; `ctx.window.dialog` would take the picker in step 4.
+- **Its words** (`strings.ts`' `S`, which reads `keys.ts`) and the run keys' names (`APP_KEYS` in `nodeviews.ts`):
+  step 5's "its look and words its own".
+- **Smart punctuation** (`smartPunctuation.ts`), kept in this browser (`browserStorage`), not in the person's
+  settings that `ctx.you` gives.
+- **The client's shared pieces it draws with**: `ErrorBanner.vue`, `FeatureMount.vue` (a component's element under or
+  over the title), `IconPicker.vue`, `randomIcon.ts`. They go to feature-ui or with it in step 4.
+- **The kernel's functions** (`documentIcon`, `sourceMapOf`, the type's own parse and serialize): what every editor
+  reads of a document type, to come through editor-kit in step 4.
+- **Its own modules**, which move with it: `editing.ts`, `nodeviews.ts`, `chunks.ts`, `lines.ts`, `languages.ts`,
+  `SourceEditor.ts`, `docActions.ts`, `docLanguage.ts`, `heldKeys.ts`, `readOnly.ts`, `roomFeatures.ts`,
+  `guardPlugin.ts`, `margin.ts`, `blocks.ts`, `placeholder.ts`, `FormatBar.vue`, `ReadOnlyDoc.vue`, `UnderTitle.vue`,
+  `OverTitle.vue`.
+- **Its neighbours outside `Editor.vue`**: `EmbeddedEditor.vue` asks the host who may change its document itself
+  (above) and reads the budget with `useBudget`; `textEditor.ts` (0177's text editor) and `PastVersion.vue` are given
+  a format's editor module and the blocks by the app, not a context. They become the component's with `editor.embed`
+  in step 4.
+
+Nothing on the hot path changed: the view's plugins are the same (the room's adapter, the format's, the features'
+guarded), a chunk's hash is made once for each find as before (by the runner now), the runner's adapter is made once
+for each runner, and what the context gives is read as a document opens, not as it is typed in.
+
+What is left for step 3: the shell's side (§3), with the pane's props, events and exposed members, and who may change
+a document as the room's (`mayChange`), its banners the frame's.
 
 ## Why
 

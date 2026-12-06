@@ -1,6 +1,5 @@
 // Client implementations of the node view hints that document types declare.
 import type { NodeViewHint } from '@kuraa-writer/kernel';
-import type { BlockRenderer } from '@kuraa-writer/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { Compartment } from '@codemirror/state';
@@ -9,20 +8,30 @@ import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, t
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
-import type { CodeChunkRun, CodeChunkView } from '@kuraa-writer/feature-kit/client';
-import { chunkOf, engineOf, type Chunk, type ChunkRunner } from './runs.js';
-import { chunkDrawer, onChunkDrawers } from './code.js';
-import { askText } from './ask.js';
+import type { BlockClaim, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeChunkView, DocumentRunner } from '@kuraa-writer/feature-kit/client';
+import { chunkOf, engineOf } from './chunks.js';
 import { defaultBlock } from './blocks.js';
 import { APP_KEYS } from './keys.js';
 import { S } from './strings.js';
-import { drawingElement, drawShown, keepBlock, onBlockRenderers, onDrawingTheme, rendererFor, type KeptDrawing } from './blockDrawings.js';
 
-/** What node views can use besides the document: the chunk runner, when the host runs code. */
+/** What node views can use besides the document: its runner, when its type runs code; the blocks block renderers draw. */
 export interface NodeViewContext {
-  runner?: ChunkRunner | null;
-  /** Where a block's drawing for renders is sent to be kept (0196, step 12): the host's, where the document is one of its. */
-  keepDrawing?: ((d: KeptDrawing) => Promise<unknown>) | null;
+  /** The document's runner (`kuraa.code` 1.1), the room's. */
+  runner?: DocumentRunner | null;
+  /** Block renderers (`kuraa.blocks`): none, and a block is shown as its code. */
+  blocks?: BlocksService | null;
+  /** A block's drawing for renders is kept at the host (0196, step 12): where the document has a file there. */
+  keepDrawings?: boolean;
+  /** A question for the person (an atom's source changed), as the window asks it: none, and nothing is asked. */
+  ask?: (message: string, value?: string, ok?: string) => Promise<string | null>;
+}
+
+/** A checked drawing as elements of the page: parsed as SVG (as it was checked), not as HTML. */
+function drawingElement(svg: string): Element | null {
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.nodeName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;
+  return document.importNode(root, true);
 }
 
 /** How long typing pauses before a block is drawn again, and before what is drawn is sent to be kept. */
@@ -58,14 +67,14 @@ class CodeView implements NodeView {
   private isEditable: boolean;
   private label: HTMLElement | null = null;
   private input: HTMLInputElement | null = null;
-  private runner: ChunkRunner | null = null;
+  private runner: DocumentRunner | null = null;
   private actions: HTMLElement | null = null;
   private output: HTMLElement | null = null;
   /** Delete, at the header's right: shown only where the document can be changed. */
   private deleteBtn: HTMLButtonElement;
   private unsubscribe: (() => void) | null = null;
   /** What draws its run controls and output (0322), how to stop that, and who is told as it changes. */
-  private drawnBy: ((chunk: CodeChunkView) => () => void) | null = null;
+  private drawnBy: CodeChunkDrawer | null = null;
   private stopDrawn: (() => void) | null = null;
   private stopDrawers: (() => void) | null = null;
   private readonly changed = new Set<() => void>();
@@ -78,7 +87,8 @@ class CodeView implements NodeView {
   /** Which drawing is wanted: one that comes back after a later one was asked for is not shown. */
   private drawTicket = 0;
   private stopDrawing: (() => void)[] = [];
-  private keepDrawing: NodeViewContext['keepDrawing'];
+  private blocks: BlocksService | null = null;
+  private keepDrawings = false;
 
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
@@ -138,7 +148,7 @@ class CodeView implements NodeView {
         if (l && !this.gone) this.cm.dispatch({ effects: this.languageSlot.reconfigure(l) });
       });
     }
-    if (hint.languageAttr) this.startDrawing(ctx);
+    if (hint.languageAttr && ctx.blocks) this.startDrawing(ctx.blocks, !!ctx.keepDrawings);
     let mine = codeViews.get(view);
     if (!mine) codeViews.set(view, (mine = new Set()));
     mine.add(this);
@@ -146,8 +156,8 @@ class CodeView implements NodeView {
       this.output = document.createElement('div');
       this.output.contentEditable = 'false';
       this.dom.append(this.output);
-      this.unsubscribe = this.runner.subscribe(() => this.tell());
-      this.stopDrawers = onChunkDrawers(() => this.drawRun());
+      this.unsubscribe = this.runner.onChange(() => this.tell());
+      this.stopDrawers = this.runner.onDrawer(() => this.drawRun());
       this.drawRun();
     }
   }
@@ -159,8 +169,9 @@ class CodeView implements NodeView {
    * clicked or moved into (and while what it says cannot be drawn); drawn again as it is typed, after a pause, and as
    * the theme or the system's scheme changes. Nothing of the drawing is in the document.
    */
-  private startDrawing(ctx: NodeViewContext): void {
-    this.keepDrawing = ctx.keepDrawing;
+  private startDrawing(blocks: BlocksService, keep: boolean): void {
+    this.blocks = blocks;
+    this.keepDrawings = keep;
     this.drawing = document.createElement('div');
     this.drawing.className = 'code-drawing';
     this.drawing.contentEditable = 'false';
@@ -177,15 +188,15 @@ class CodeView implements NodeView {
     this.dom.addEventListener('focusout', (e) => {
       if (!this.dom.contains(e.relatedTarget as Node | null)) this.dom.classList.remove('editing');
     });
-    this.stopDrawing.push(onDrawingTheme(() => this.draw()), onBlockRenderers(() => this.draw()));
+    this.stopDrawing.push(blocks.onChange(() => this.draw()));
     this.draw();
   }
 
   /** The renderer that draws this block, and its language, if one does. */
-  private claimed() {
+  private claimed(): BlockClaim | null {
     const attr = this.hint.languageAttr;
-    if (!attr) return null;
-    return rendererFor(String(this.node.attrs[attr] ?? ''), (language) => !!this.runner?.canRun(language));
+    if (!attr || !this.blocks) return null;
+    return this.blocks.claims(String(this.node.attrs[attr] ?? ''), (language) => !!this.runner?.canRun(language));
   }
 
   private drawSoon(): void {
@@ -210,13 +221,13 @@ class CodeView implements NodeView {
     this.dom.classList.add('drawn');
     box.hidden = false;
     const text = this.node.textContent;
-    void drawShown(claim.renderer, claim.language, text, this.dom.clientWidth || 680).then((d) => {
+    void this.blocks!.draw(claim, text, this.dom.clientWidth || 680).then((d) => {
       if (ticket !== this.drawTicket || !this.drawing) return;
       const el = 'svg' in d ? drawingElement(d.svg) : null;
       if (el) {
         box.replaceChildren(el);
         this.dom.classList.remove('draw-failed');
-        this.keepSoon(claim.renderer, claim.language, text);
+        this.keepSoon(claim, text);
       } else {
         box.replaceChildren(Object.assign(document.createElement('pre'), { className: 'out-error', textContent: 'error' in d ? d.error : S.code.drawingUnreadable }));
         this.dom.classList.add('draw-failed');
@@ -225,19 +236,19 @@ class CodeView implements NodeView {
   }
 
   /** What is drawn, once typing has paused, drawn for renders and sent to be kept. */
-  private keepSoon(renderer: BlockRenderer, language: string, text: string): void {
-    const send = this.keepDrawing;
-    if (!send) return;
+  private keepSoon(claim: BlockClaim, text: string): void {
+    const blocks = this.blocks;
+    if (!blocks || !this.keepDrawings) return;
     if (this.keepTimer) clearTimeout(this.keepTimer);
-    this.keepTimer = setTimeout(() => void keepBlock(renderer, language, text, send), KEEP_AFTER_MS);
+    this.keepTimer = setTimeout(() => blocks.keep(claim, text), KEEP_AFTER_MS);
   }
 
   // --- Running -------------------------------------------------------------
 
-  private chunk(): Chunk | null {
+  private chunk(): CodeChunkFound | null {
     const pos = this.getPos();
     if (pos === undefined || !this.hint.run) return null;
-    return chunkOf(this.node, this.hint, pos, this.runner?.chunkAt(pos)?.index ?? 0);
+    return chunkOf(this.node, this.hint, pos, this.runner?.indexAt(pos) ?? 0);
   }
 
   /** Whether this block can run here: asked on every change to the runs, so it reads only the header, not the code. */
@@ -258,7 +269,7 @@ class CodeView implements NodeView {
     this.output.replaceChildren();
     this.output.className = 'chunk-output';
     this.output.hidden = true;
-    this.drawnBy = chunkDrawer();
+    this.drawnBy = this.runner?.drawer() ?? null;
     if (!this.drawnBy) return;
     try {
       this.stopDrawn = this.drawnBy(this.chunkView());
@@ -294,12 +305,9 @@ class CodeView implements NodeView {
     const runner = this.runner;
     const pos = this.getPos();
     if (!runner || pos === undefined || !this.runnable()) return null;
-    // A chunk just made is not among the runner's until its chunks are next read: its place guessed till then.
-    const chunk = runner.chunkState(pos) ?? runner.chunkState(pos, this.chunk() ?? undefined);
-    if (!chunk) return null;
-    const st = runner.state(pos);
-    const c = runner.chunkAt(pos) ?? this.chunk();
-    return { chunk, ...st, unavailable: runner.unavailable, runsOn: c ? runner.runsOn(c.engine) : null, askedHere: !!st.pending && runner.askedHere(st.pending.id), error: this.error };
+    // A chunk just made is not among the runner's until its chunks are next set: read here till then.
+    const stands = runner.stands(pos, () => this.chunk());
+    return stands ? { ...stands, error: this.error } : null;
   }
 
   private tell(): void {
@@ -320,7 +328,7 @@ class CodeView implements NodeView {
 
   private runChunk(): boolean {
     const c = this.chunk();
-    if (!c || !this.drawnBy || !this.runner?.canRun(c.engine) || this.runner.unavailable) return false;
+    if (!c || !this.drawnBy || !this.runner?.canRun(c.engine) || this.runner.unavailable()) return false;
     this.attempt(this.runner.run(c));
     return true;
   }
@@ -328,7 +336,7 @@ class CodeView implements NodeView {
   /** ⌘↩: run the selection, or the current line and move to the next one. */
   private runLine(): boolean {
     const c = this.chunk();
-    if (!c || !this.drawnBy || !this.runner?.canRun(c.engine) || this.runner.unavailable) return false;
+    if (!c || !this.drawnBy || !this.runner?.canRun(c.engine) || this.runner.unavailable()) return false;
     const { state } = this.cm;
     const { main } = state.selection;
     if (!main.empty) {
@@ -576,15 +584,15 @@ class CodeView implements NodeView {
 /** An inline atom shown as a chip (citation, inline math, raw markup); double-click to edit its source. */
 class AtomView implements NodeView {
   dom: HTMLElement;
-  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'atom' }>) {
+  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'atom' }>, ask?: NodeViewContext['ask']) {
     this.dom = document.createElement('span');
     this.dom.className = `atom ${hint.className ?? ''}`;
     this.render();
     this.dom.title = S.code.doubleClick;
     this.dom.addEventListener('dblclick', (e) => {
       e.preventDefault();
-      if (!this.view.editable) return;
-      void askText(S.code.editAtom(this.node.type.name.replace(/_/g, ' ')), String(this.node.attrs[this.hint.attr] ?? ''), S.common.save).then((value) => {
+      if (!this.view.editable || !ask) return;
+      void ask(S.code.editAtom(this.node.type.name.replace(/_/g, ' ')), String(this.node.attrs[this.hint.attr] ?? ''), S.common.save).then((value) => {
         const pos = this.getPos();
         if (value === null || pos === undefined || this.view.isDestroyed) return;
         this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, [this.hint.attr]: value }));
@@ -607,7 +615,7 @@ export function buildNodeViews(hints: Record<string, NodeViewHint>, ctx: NodeVie
   const out: Record<string, NodeViewConstructor> = {};
   for (const [name, hint] of Object.entries(hints)) {
     out[name] = (node, view, getPos) =>
-      hint.kind === 'code' ? new CodeView(node, view, getPos, hint, ctx) : new AtomView(node, view, getPos, hint);
+      hint.kind === 'code' ? new CodeView(node, view, getPos, hint, ctx) : new AtomView(node, view, getPos, hint, ctx.ask);
   }
   return out;
 }

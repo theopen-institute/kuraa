@@ -2,8 +2,13 @@
 // workspace's backups of each kind it offers (one today, a git address), how each stands, an address to add, and the
 // core's row for the token each https address's site signs in with. All through the page's service
 // (`kuraa.backups`): the backups are your settings, copied to by the core; this part only draws them.
+//
+// Sealed (0426): it imports only the page's kit and its own files; its look is its own (`styles`, from styles.css, every
+// class it draws starting "sync-git-", beside feature-ui's common `muted` and `error-line`).
+// packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { contribute, definePage, SHELL_SETTINGS, type BackupKindView, type Backups, type BackupView, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -12,7 +17,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return e;
 };
 
-/** Shown or not, whatever display the page's classes give it (`hidden` loses to them: `.person-row` is a flex row). */
+/** Shown or not, whatever display the page's classes give it (`hidden` loses to them: `.sync-git-add` is a flex row). */
 const show = (e: HTMLElement, on: boolean) => {
   e.style.display = on ? '' : 'none';
 };
@@ -27,13 +32,13 @@ const state = (b: BackupView) => (b.busy ? S.syncing : b.error ? S.behind : b.la
 /** One kind's part of the panel: its backups, and the form that adds one while it has none. */
 function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promise<unknown>, done?: () => void) => void) {
   const backups = ctx.service('kuraa.backups');
-  const root = el('section', 'components-group');
+  const root = el('section', 'sync-git-group');
   root.dataset.testid = `sync:${kind.key}`;
-  if (kind.description) root.append(el('p', 'muted components-note', kind.description));
-  const list = el('ul', 'menu-devices');
+  if (kind.description) root.append(el('p', 'muted sync-git-note', kind.description));
+  const list = el('ul', 'sync-git-list');
   const errors = el('div');
   const credentials = el('div');
-  const form = el('form', 'person-row');
+  const form = el('form', 'sync-git-add');
   const input = el('input');
   input.placeholder = kind.placeholder;
   input.spellcheck = false;
@@ -43,7 +48,7 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
   add.type = 'submit';
   add.dataset.testid = 'sync-add';
   form.append(input, add);
-  const help = el('p', 'muted components-note', kind.help);
+  const help = el('p', 'muted sync-git-note', kind.help);
   root.append(list, errors, credentials, form, help);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -58,9 +63,9 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
     list.replaceChildren(...mine.map((b) => {
       const li = el('li');
       li.dataset.testid = `sync-target:${b.name}`;
-      const dot = el('span', `device-dot${!b.error && b.lastSync ? ' online' : ''}`);
+      const dot = el('span', `sync-git-dot${!b.error && b.lastSync ? ' sync-git-online' : ''}`);
       dot.setAttribute('aria-hidden', 'true');
-      li.append(dot, el('code', 'device-who', b.url), el('span', 'device-state', state(b)));
+      li.append(dot, el('code', 'sync-git-who', b.url), el('span', 'sync-git-state', state(b)));
       if (canManage) {
         const remove = el('button', undefined, S.remove);
         remove.type = 'button';
@@ -108,7 +113,7 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
 function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
   const backups = ctx.service('kuraa.backups');
   element.classList.add('sync-git-settings');
-  const about = el('p', 'muted components-note');
+  const about = el('p', 'muted sync-git-note');
   const parts = el('div');
   const failed = el('div', 'error-line');
   failed.setAttribute('role', 'alert');
@@ -167,6 +172,7 @@ function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
 
 export const syncGitPage = definePage('sync-git', (ctx) => ({
   contributes: [contribute(SHELL_SETTINGS, { place: 'you', label: S.label, mount: (element) => mountPanel(ctx, element) })],
+  styles: STYLES,
 }));
 
 // Its manifest's page module (0333): the feature's page part.

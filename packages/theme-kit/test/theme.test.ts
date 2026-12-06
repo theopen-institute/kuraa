@@ -139,7 +139,7 @@ describe('legibility (0212)', () => {
   it('lists every pair it compares, the app’s own all readable', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const checks = legibility({ label: 'X' }, scheme);
-      expect(checks).toHaveLength(16);
+      expect(checks).toHaveLength(34);
       expect(checks.every((x) => x.ok)).toBe(true);
     }
   });

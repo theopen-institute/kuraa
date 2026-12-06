@@ -82,7 +82,12 @@ Select an image to drag its sides narrower or wider and, alone on its line, plac
 right from the bar above it; drag an image or selected text to the side of a paragraph to put them in
 columns, and drag the gap between columns to share the line. The file keeps them as Pandoc and Quarto
 write them (`{width=60% fig-align=right}`, `:::: columns`), typed that way too, and every export
-follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)); `| a | b |` then Enter
+follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)). The formatting bar's
+**Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
+paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
+(`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
+and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
+([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
 makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
 `$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first

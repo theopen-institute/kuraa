@@ -213,6 +213,45 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/#grid\(columns: \(30fr, 70fr\), column-gutter: 1\.5em,\s*\[\s*Left words\.\s*\],\s*\[\s*Right words\.\s*\],\s*\)/);
   });
 
+  // 0439: text colours, backgrounds and alignment by named classes, in each format.
+  const LOOKS = 'A [red words]{.red} and [**marked**]{.yellow-background} here.\n\n::: text-center\nCentred words.\n:::\n\n# Right {.text-right}\n';
+
+  it('colours and aligns in HTML and EPUB: inline styles, the classes kept', async () => {
+    const input = doc(LOOKS);
+    const page = readFileSync((await render(input, 'html')).file!, 'utf8');
+    expect(page).toContain('<span class="red" style="color:#c0352f">red words</span>');
+    expect(page).toContain('<span class="yellow-background" style="background-color:#faefc2"><strong>marked</strong></span>');
+    expect(page).toMatch(/<div class="text-center" style="text-align:center">\s*<p>Centred words.<\/p>/);
+    expect(page).toMatch(/<h1[^>]*class="text-right"[^>]*style="text-align:right"/);
+    const epub = await render(input, 'epub');
+    expect(epub.ok).toBe(true);
+    const chapter = entries(epub.file!).find((e) => /^EPUB\/text\/ch\d+\.xhtml$/.test(e))!;
+    expect(unzip(epub.file!, chapter)).toContain('style="color:#c0352f"');
+  });
+
+  it('colours and aligns in Word: character styles coloured, a paragraph style aligned', async () => {
+    const word = await render(doc(LOOKS), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('<w:rStyle w:val="RedText" />');
+    expect(body).toContain('<w:rStyle w:val="YellowBackground" />');
+    expect(body).toContain('<w:pStyle w:val="TextCentre" />');
+    const styles = unzip(word.file!, 'word/styles.xml');
+    expect(styles).toMatch(/w:styleId="RedText">[\s\S]*?<w:color w:val="C0352F" \/>/);
+    expect(styles).toMatch(/w:styleId="YellowBackground">[\s\S]*?<w:shd w:val="clear" w:color="auto" w:fill="FAEFC2" \/>/);
+    expect(styles).toMatch(/w:styleId="TextCentre">[\s\S]*?<w:jc w:val="center" \/>/);
+  });
+
+  it.skipIf(!typstParts())('colours and aligns in a PDF: Typst’s text fill, highlight and align', async () => {
+    const pdf = await render(doc(LOOKS), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toContain('#text(fill: rgb("#c0352f"))[red words];');
+    expect(typ).toMatch(/#highlight\(fill: rgb\("#faefc2"\)\)\[#strong\[marked\]\];/);
+    expect(typ).toMatch(/#align\(center\)\[\s*Centred words\.\s*\]/);
+    expect(typ).toMatch(/#align\(right\)\[\s*= Right/);
+  });
+
   it('copies in only what the host gives: nothing outside the workspace, nothing of .git; what cannot be had, its description', async () => {
     const input = doc(`Words.\n\n![Outside](../../outside.png)\n\n![Hosts](/etc/hosts)\n\n![Git](../.git/config)\n\n![Web](https://example.org/x.png)\n\n<img src="../.git/config">\n`);
     const r = await render(input, 'html');

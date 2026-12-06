@@ -44,8 +44,8 @@ export const POINTS = Object.freeze({
   // A language pack's file of messages (0269).
   'kuraa.language': '1.0',
   // The core's services (0403, step 3), each a point of its own. The host's, which a host half asks for
-  // (`ctx.service`): the person's reference libraries, devices and voices, documents linked, the workspace's index, runs.
-  'kuraa.references': '1.0',
+  // (`ctx.service`): the person's devices and voices, documents linked, the workspace's index, runs. (The person's
+  // reference libraries left the core for the References feature's `references.libraries`, 0427 §3.)
   'kuraa.devices': '1.0',
   'kuraa.voices': '1.0',
   'kuraa.linked-documents': '1.0',
@@ -66,7 +66,8 @@ export const POINTS = Object.freeze({
   // its manifest's `may`.
   'kuraa.rooms': '1.0',
   // What a document's format does in an editor (its editor module, the languages formats give), and the blocks block
-  // renderers draw in it (0423 §4, formats.ts): page parts', by name.
+  // renderers draw in it (0423 §4, formats.ts): page parts', by name. kuraa.formats is the host's too, one service with
+  // the page's (0426 H6): a document type by its id (`FORMATS_SERVICE`), for a host half.
   'kuraa.formats': '1.0',
   'kuraa.blocks': '1.0',
   // The core's own points (0417 §5): what the core asks of the features in use, contributed to as any point is.

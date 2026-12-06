@@ -1,0 +1,16 @@
+/* References' panel (0427 §3), in Settings › Components › You: every class it draws starts "references-" (0426 §3),
+   beside feature-ui's common ones (`muted`, `error-line`). It looks as the Library's panel did, from which it came. */
+.references-panel { display: grid; gap: var(--sp-8); font-size: var(--fs-13); }
+.references-note { margin: 0; color: var(--muted); }
+.references-source { display: grid; gap: var(--sp-6); padding: var(--sp-12) 0; border-top: 1px solid var(--border); }
+.references-source h3 { margin: 0; font-size: var(--fs-14); }
+.references-source h4 { margin: var(--sp-8) 0 var(--sp-4); font-size: var(--fs-13); }
+.references-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.references-list li { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: baseline; }
+.references-source label { display: inline-flex; gap: var(--sp-6); align-items: baseline; }
+.references-state { color: var(--muted); }
+.references-problem { color: var(--warn); margin: 0; flex-basis: 100%; }
+.references-writes { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-8); }
+.references-name { font-weight: 600; margin: 0; }
+.references-list .references-name { font-weight: inherit; }
+.references-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

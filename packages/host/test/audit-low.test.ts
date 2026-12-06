@@ -6,10 +6,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isOwnFileName } from '@kuraa-writer/kernel';
-import type { Device, ReferenceSource } from '@kuraa-writer/run-kit';
+import type { Device } from '@kuraa-writer/run-kit';
 import { FileMaking } from '../src/file-making.js';
 import { PersonDevices } from '../src/devices.js';
-import { PersonReferences } from '../src/references.js';
 import { RoomTable, type RoomRecord } from '../src/room-records.js';
 import { Peers } from '../src/peers/peers.js';
 import { Connections, mayDialHint, type ConnectionsContext } from '../src/peers/connections.js';
@@ -56,17 +55,6 @@ describe('a connection asked for twice at once', () => {
     const device = { id: 'tablet', label: 'Tablet', open } as unknown as Device;
     const devices = new PersonDevices(dir);
     const [a, b] = await Promise.all([devices.connection(device), devices.connection(device)]);
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(a).toBe(b);
-  });
-
-  it('opens a library once', async () => {
-    const dir = temp();
-    writeFileSync(join(dir, 'zotero.json'), JSON.stringify({ credential: 'c', account: { name: 'Ada', libraries: [{ id: 'u1', name: 'Mine', read: true }] } }));
-    const open = vi.fn(() => ({ close: () => undefined }));
-    const source = { id: 'zotero', label: 'Zotero', open } as unknown as ReferenceSource;
-    const refs = new PersonReferences(dir);
-    const [a, b] = await Promise.all([refs.library(source, 'u1'), refs.library(source, 'u1')]);
     expect(open).toHaveBeenCalledTimes(1);
     expect(a).toBe(b);
   });

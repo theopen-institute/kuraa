@@ -49,7 +49,7 @@
 //   --render-for nobody|own|members    whom it renders for without running code (0368; default own: its person's devices)
 
 import { parseArgs } from 'node:util';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { nodeFeatures, nodeManifests, standardRunComponents } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
@@ -215,8 +215,8 @@ const hub = await startHub({
   ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()) } }),
   // What only flags set: more components, the sandbox, the Podman program, engines named.
   hosts: {
-    features: standardFeatures,
-    manifests: standardManifests,
+    features: [...standardFeatures, ...nodeFeatures],
+    manifests: [...standardManifests, ...nodeManifests],
     languages: standardLanguages,
     run: {
       ...(values.engine ? { engines: values.engine } : {}),

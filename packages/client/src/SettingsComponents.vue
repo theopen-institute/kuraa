@@ -10,14 +10,14 @@ let lastTier: ComponentsTier | null = null;
 const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
   host: ['formats', 'blocks', 'features', 'engines', 'environments', 'tools'],
   workspace: ['features'],
-  you: ['formats', 'features', 'references', 'devices', 'voices'],
+  you: ['formats', 'features', 'devices', 'voices'],
 };
 </script>
 
 <script setup lang="ts">
 // Settings › Components (decisions 0083, 0084, 0095, 0104; divided by who decides since 0201, step 1b): a tab
 // for each tier, Host, Workspace and You, and in each the kinds of component it decides about (document formats,
-// features, languages, environments, tools, reference libraries, devices) as subheadings, each with only
+// features, languages, environments, tools, devices) as subheadings, each with only
 // that tier's switches. A component can have settings at every tier; each is in its tier's tab alone, and what one
 // tier lacks is said in another's as a note, with a way to the tab that decides it. What each tier holds:
 //
@@ -44,7 +44,7 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 // them at is said to the window, for the list (`available`): to the host's owner,
 // every one the host has; to whoever may change the workspace's settings, those
 // in use beneath the host; to anyone else, those on for them.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FormatEditor } from '@kuraa-writer/editor-kit';
 import { POINTS, type FeatureStatus } from '@kuraa-writer/feature-kit/client';
@@ -106,7 +106,7 @@ const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 // ── Subpanels: a feature's settings for the workspace or for you, a credential's.
-type Sub = { kind: 'references' | 'devices' | 'voices' | 'workspace' | 'you' | 'feature-key'; id: string };
+type Sub = { kind: 'devices' | 'voices' | 'workspace' | 'you' | 'feature-key'; id: string };
 const sub = ref<Sub | null>(null);
 const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
 const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
@@ -123,15 +123,15 @@ watch(subPart, (p) => {
 });
 
 
-// ── Credentials (0298): your key, pairing or token for each component that asks for one (a reference library, a
-// device, a cloud voice), in a subpanel (yours alone), the same row for every kind. A credential added or removed
+// ── Credentials (0298): your key, pairing or token for each component that asks for one (a device, a cloud voice;
+// a feature's, under its feature: Zotero's key, 0427), in a subpanel (yours alone), the same row for every kind. A credential added or removed
 // there shows in its row.
 const { value: credentials, load: loadCredentials } = useForApi<CredentialsInfo | null>('credentials', () => props.api, (api) => api.credentials(), () => null);
 onMounted(() => window.addEventListener(CREDENTIALS_CHANGED, loadCredentials));
 onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, loadCredentials));
-type CredentialKind = 'references' | 'devices' | 'voices';
+type CredentialKind = 'devices' | 'voices';
 const credentialsOf = (kind: CredentialKind) => (credentials.value?.credentials ?? []).filter((c) => c.kind === kind);
-const isCredentialKind = (k: string): k is CredentialKind => k === 'references' || k === 'devices' || k === 'voices';
+const isCredentialKind = (k: string): k is CredentialKind => k === 'devices' || k === 'voices';
 /** A feature's credentials (0417's credentials step: Header art's Unsplash key), each opened from its feature's row in You. */
 const featureKeys = (feature: string) => (credentials.value?.credentials ?? []).filter((c) => c.kind === 'features' && c.component === feature);
 const subCredential = computed(() => {
@@ -141,7 +141,7 @@ const subCredential = computed(() => {
 });
 const subTitle = computed(() => subCredential.value?.componentLabel ?? subPanel.value?.label ?? '');
 /**
- * What features in use keep with a credential (0298: `beside`, the Library's libraries searched with a key), drawn
+ * What features in use keep with a credential (0298: `beside`, the Devices feature's with a device's pairing), drawn
  * below it once one is added, told which component.
  */
 const besideCredential = computed(() => {
@@ -284,7 +284,6 @@ const kinds = computed(() => {
     ['engines', c?.engines.length ?? 0],
     ['environments', c?.environments.length ?? 0],
     ['tools', tools.value?.tools.length ?? 0],
-    ['references', credentialsOf('references').length],
     ['devices', credentialsOf('devices').length],
     ['voices', credentialsOf('voices').length],
   ];
@@ -328,7 +327,7 @@ function showTier(t: ComponentsTier) {
 }
 /** Which tier a place names (0183): the one that decides about the kind, a feature's by its settings. */
 function tierOf(kind: Kind, id?: string): ComponentsTier {
-  if (kind === 'references' || kind === 'devices' || kind === 'voices') return 'you';
+  if (kind === 'devices' || kind === 'voices') return 'you';
   if (kind === 'features') {
     const settings = settingsOf(id ? props.featureParts.find((p) => p.feature.id === id) : null);
     return settings.you && !settings.workspace ? 'you' : 'workspace';
@@ -341,7 +340,6 @@ function tierOf(kind: Kind, id?: string): ComponentsTier {
 /** A component's own settings, as its row opens them: a feature's for the workspace, else yours; null if none (yet). */
 function subAt(kind: Kind, id: string): Sub | null {
   switch (kind) {
-    case 'references':
     case 'devices':
     case 'voices': return credentialsOf(kind).some((x) => x.component === id) ? { kind, id } : null;
     case 'features': {
@@ -367,6 +365,18 @@ watch([credentials, () => props.featureParts], () => {
   sub.value = s;
 }, { immediate: true });
 watch(sub, () => (waiting = null));
+// Another place asked for while Settings is open (a panel's link to another component's key, 0427: References' to its
+// provider's): gone to, as one opening Settings is.
+watch(() => props.at, (at) => {
+  if (!at?.kind) return;
+  chosenTier.value = lastTier = tierOf(at.kind, at.id);
+  const s = at.id ? subAt(at.kind, at.id) : null;
+  if (s?.kind === 'feature-key') chosenTier.value = lastTier = 'you';
+  sub.value = s;
+  // Its settings not known yet: opened once they are (after the change of `sub` has cleared what was waiting).
+  const id = at.id;
+  if (!s && id) void nextTick(() => (waiting = { kind: at.kind!, id }));
+});
 const L = S.components.levels;
 
 // ── Each kind's one column in a tier (0201, step 1b): what that tier switches, or none where it only lists. The host

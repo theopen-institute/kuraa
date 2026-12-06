@@ -63,12 +63,14 @@ component that names it.
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
 | `@kuraa-writer/devices/contract` | The services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library) | page |
+| `@kuraa-writer/format-pandoc/contract` | A citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back; the Pandoc type itself is asked of the core (`kuraa.formats`) | host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
 | `@kuraa-writer/library/contract` | The service `library.references`: the person's reference libraries, items, notes and citations | page |
 | `@kuraa-writer/links/contract` | How a link names a heading (`pandocIdentifier`), and where each document id is (`IdLookup`) | page and host |
 | `@kuraa-writer/onetext/contract` | `onetext.seams`: what may be done between two documents in the Text view | page |
+| `@kuraa-writer/references/contract` | `references.sources` (a source of reference libraries, contributed from a provider's person part) and the service `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
 
@@ -249,6 +251,9 @@ A broker and its providers are features, and what they share is the person's, so
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
   host keeps nobody's.
+- **A document type the host has on** is the core's service `kuraa.formats` (`ctx.service(FORMATS_SERVICE)`,
+  `type(id)`): a component that reads or writes a format's text uses the core's copy of that type rather than importing
+  its format (Zotero's notes as Pandoc Markdown, [0426](../decisions/0426-every-component-sealed.md) H6).
 - **What the core renders** is the core's service `kuraa.rendered` (`ctx.service(RENDERED_SERVICE)`): a document's
   latest PDF with its title and where it came from (`pdf(path)`), and the workspace as a PDF's origin names it
   (`workspace()`).

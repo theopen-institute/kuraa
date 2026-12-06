@@ -1,12 +1,12 @@
 // The Library (docs/decisions/0177-reference-libraries.md, step 2): your
 // reference libraries (Zotero), browsed in the sidebar: their collections, an
 // item's details, and Cite, which puts it in the document last written in, as
-// typing @ does. The libraries are the core's (reference sources, reached with
-// your own key); this, its host half, says what it is and that it is on by
-// default, and keeps which reference each PDF of the workspace is (0215: Quote,
+// typing @ does. The libraries are References' (0427: each source a provider's,
+// reached with your own key); this, its host half, says what it is and that it
+// is on by default, and keeps which reference each PDF of the workspace is (0215: Quote,
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
 import { contribute, defineHost, OUTSIDE_LINKS, route, routeError, WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/feature-kit/host';
-import { libraryAccess, NOT_HERE, referenceRoutes } from './references.js';
+import { libraryAccess, referenceRoutes, yourSources } from './references.js';
 import { noteLinks } from './links.js';
 import { libraryPart } from './person-part.js';
 import { ENTRIES, LINK_PDF, PDF_SOURCE, YOUR_SOURCES } from './routes.js';
@@ -83,8 +83,7 @@ export const keyOfName = (path: string) => /^(.+)\.pdf$/i.exec(path.slice(path.l
 
 export const libraryFeature = defineHost({
   id: 'library',
-  // The person's libraries (0196, step 10: the core's service), and the bibliographies citing changes.
-  // The person's libraries as their settings have them (0298): theirs, not a workspace's.
+  // Its drafts of notes, the person's (0427: its libraries are References'), and its pages told as the libraries change.
   person: libraryPart,
   files: () => [SOURCES],
   workspace(ctx) {
@@ -115,11 +114,8 @@ export const libraryFeature = defineHost({
         // Searching, citing, browsing and notes, and documents linked to notes (0196, step 10: the core's until now).
         ...referenceRoutes(ctx, access),
         ...links.routes,
-        // The person's libraries as their settings have them are its person part's (person-part.ts), served before
-        // these where the host manages its person: anywhere else, asked for here, refused, saying why.
-        route(YOUR_SOURCES, () => {
-          throw routeError('not-found', NOT_HERE);
-        }),
+        // The person's libraries, as they switched them in References' panel: refused, saying why, on a host not theirs.
+        route(YOUR_SOURCES, () => yourSources(access)),
         // A PDF's reference (0215): as linked, else by its name where the workspace's bibliography has that key; null where neither.
         route(PDF_SOURCE, async ({ body: { path } }) => {
           const linked = readSources(await ctx.read(SOURCES))?.[path];

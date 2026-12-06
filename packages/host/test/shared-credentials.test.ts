@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Device, ReferenceSource } from '@kuraa-writer/run-kit';
+import type { Device, VoiceSource } from '@kuraa-writer/run-kit';
 import type { Host } from '../src/host.js';
 import { changeSealed, readSealed, readYou } from '../src/you.js';
 import { keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';
@@ -14,18 +14,18 @@ import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf, takeSha
 import { keptOf } from '../src/credentialed.js';
 import { youOfLine, exportPerson } from '../src/peers/person.js';
 
-const ACCOUNT = { name: 'ana', libraries: [{ id: 'users/1', name: 'My Library', read: true, notes: true, write: false }] };
-const source: ReferenceSource = {
-  id: 'refs', label: 'Refs',
+const ACCOUNT = { name: 'ana' };
+/** A key that travels (a cloud voice's here; a reference library's, Zotero's, is its feature's since 0427). */
+const source = {
+  id: 'refs', label: 'Refs', description: 'A cloud voice', version: '1',
   credential: {
     label: 'Key', travels: true,
-    check: async ({ secret }) => {
+    check: async ({ secret }: { secret: string }) => {
       if (!secret.startsWith('key-')) throw new Error('not a key');
       return { credential: secret, account: ACCOUNT };
     },
   },
-  open: () => { throw new Error('not opened here'); },
-};
+} as unknown as VoiceSource;
 const tablet: Device = {
   id: 'tablet', label: 'Tablet',
   credential: { label: 'Code', reach: 'everything', travels: 'if-allowed', check: async ({ secret }) => ({ credential: `token-${secret}`, account: { name: 'ana@tablet' } }) },
@@ -61,9 +61,8 @@ describe('credentials on all your computers (0206)', () => {
   };
   const host = (o: { store?: CredentialStore | null } = {}) => ({
     options: { managePerson: true, youCredentials: () => (o.store === undefined ? shared : o.store) },
-    referenceSources: new Map([[source.id, source]]),
     devices: new Map([[tablet.id, tablet], [kept.id, kept]]),
-    voiceSources: new Map(),
+    voiceSources: new Map([[source.id, source]]),
     syncs: new Map(),
     log: () => undefined,
   }) as unknown as Host;
@@ -89,60 +88,60 @@ describe('credentials on all your computers (0206)', () => {
     on(a);
     expect(await readSealKey()).toBeNull();
     const key = Buffer.alloc(32, 7);
-    const text = seal(key, { credential: 'key-1' }, 'references/refs');
+    const text = seal(key, { credential: 'key-1' }, 'voices/refs');
     expect(text).toMatch(/^v2\./);
     expect(text).not.toContain('key-1');
-    expect(unseal(key, text, 'references/refs')).toEqual({ credential: 'key-1' });
-    expect(unseal(Buffer.alloc(32, 8), text, 'references/refs')).toBeNull();
-    expect(unseal(key, `${text.slice(0, -2)}AA`, 'references/refs')).toBeNull();
+    expect(unseal(key, text, 'voices/refs')).toEqual({ credential: 'key-1' });
+    expect(unseal(Buffer.alloc(32, 8), text, 'voices/refs')).toBeNull();
+    expect(unseal(key, `${text.slice(0, -2)}AA`, 'voices/refs')).toBeNull();
     // Bound to its name: moved to another credential's, it does not open.
     expect(unseal(key, text, 'references/other')).toBeNull();
   });
 
   it('keeps what is sealed apart from your settings, merged as they are, never given to a page', () => {
-    const text = changeSealed('', { sealed: { 'references/refs': 'v1.x.y.z', 'nothing/else': 'no' }, travel: { 'devices/tablet': true } }, 1000);
-    expect(readSealed(text)).toEqual({ sealed: { 'references/refs': 'v1.x.y.z' }, travel: { 'devices/tablet': true } });
+    const text = changeSealed('', { sealed: { 'voices/refs': 'v1.x.y.z', 'nothing/else': 'no' }, travel: { 'devices/tablet': true } }, 1000);
+    expect(readSealed(text)).toEqual({ sealed: { 'voices/refs': 'v1.x.y.z' }, travel: { 'devices/tablet': true } });
     expect(readYou(text)).toEqual({});
     // Taken out: kept as such, so that the later of sealing and taking out wins.
-    expect(readSealed(changeSealed(text, { sealed: { 'references/refs': null } }, 2000)).sealed).toEqual({});
+    expect(readSealed(changeSealed(text, { sealed: { 'voices/refs': null } }, 2000)).sealed).toEqual({});
   });
 
   it('is shared from one computer, taken by another of yours once it has the key, and follows it', async () => {
     // Computer A: a key given, put on all your computers.
     on(a);
-    await give('references/refs', 'key-1');
-    expect(await sharingOf(host(), credentialNamed(host(), 'references/refs'))).toEqual({ travels: true, allowed: false, shared: false, why: null });
-    await setShared(host(), credentialNamed(host(), 'references/refs'), true);
-    expect((await sharingOf(host(), credentialNamed(host(), 'references/refs'))).shared).toBe(true);
+    await give('voices/refs', 'key-1');
+    expect(await sharingOf(host(), credentialNamed(host(), 'voices/refs'))).toEqual({ travels: true, allowed: false, shared: false, why: null });
+    await setShared(host(), credentialNamed(host(), 'voices/refs'), true);
+    expect((await sharingOf(host(), credentialNamed(host(), 'voices/refs'))).shared).toBe(true);
     const sealKey = (await readSealKey())!.toString('hex');
 
     // Computer B, without the key yet: nothing taken, and it says how to have it.
     on(b);
     await takeShared(host());
-    expect(await read('references/refs')).toBeNull();
-    expect((await sharingOf(host(), credentialNamed(host(), 'references/refs'))).why).toMatch(/take your identity from it again/);
+    expect(await read('voices/refs')).toBeNull();
+    expect((await sharingOf(host(), credentialNamed(host(), 'voices/refs'))).why).toMatch(/take your identity from it again/);
 
     // The key carried in your identity's line (Copy identity): B takes the credential as its own.
     expect(await keepSealKey(sealKey)).toBe(true);
     await takeShared(host());
-    expect(await read('references/refs')).toMatchObject({ credential: 'key-1', account: { name: 'ana' }, fromStore: true });
+    expect(await read('voices/refs')).toMatchObject({ credential: 'key-1', account: { name: 'ana' }, fromStore: true });
 
     // A new key given on A: sealed again, and B takes it.
     on(a);
-    await give('references/refs', 'key-2');
-    await keptChanged(host(), named('references/refs'));
+    await give('voices/refs', 'key-2');
+    await keptChanged(host(), named('voices/refs'));
     on(b);
     await takeShared(host());
-    expect((await read('references/refs'))?.credential).toBe('key-2');
+    expect((await read('voices/refs'))?.credential).toBe('key-2');
 
     // Off on A: B forgets it; A keeps it.
     on(a);
-    await setShared(host(), credentialNamed(host(), 'references/refs'), false);
+    await setShared(host(), credentialNamed(host(), 'voices/refs'), false);
     on(b);
     await takeShared(host());
-    expect(await read('references/refs')).toBeNull();
+    expect(await read('voices/refs')).toBeNull();
     on(a);
-    expect((await read('references/refs'))?.credential).toBe('key-2');
+    expect((await read('voices/refs'))?.credential).toBe('key-2');
   });
 
   it('takes a pairing that asks to be allowed only once it is, and none whose component keeps it on one computer', async () => {
@@ -168,8 +167,8 @@ describe('credentials on all your computers (0206)', () => {
 
   it('offers nothing where your settings are not kept', async () => {
     on(a);
-    expect((await sharingOf(host({ store: null }), credentialNamed(host({ store: null }), 'references/refs'))).why).toMatch(/not kept on this computer/);
-    await expect(setShared(host({ store: null }), credentialNamed(host({ store: null }), 'references/refs'), true)).rejects.toThrow(/not kept on this computer/);
+    expect((await sharingOf(host({ store: null }), credentialNamed(host({ store: null }), 'voices/refs'))).why).toMatch(/not kept on this computer/);
+    await expect(setShared(host({ store: null }), credentialNamed(host({ store: null }), 'voices/refs'), true)).rejects.toThrow(/not kept on this computer/);
   });
 
   it('carries the key in your identity’s line, to your own computers alone', () => {

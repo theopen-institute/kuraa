@@ -1,29 +1,22 @@
-// Reference sources (run.references, 0326): the libraries people cite from, by their own credential (decision 0177).
-// Its version is `RUN_KINDS.references`: what is added here is marked `@since run.references 1.n`.
-import type { ShownGlyphPage } from '@kuraa-writer/kernel';
-import type { CredentialDeclaration } from './base.js';
-import type { DeviceHighlight, DeviceInk } from './devices.js';
-
-// ---------------------------------------------------------------------------
-// Reference libraries (decision 0177)
+// References' contract (0427 §3): what other components may use of @kuraa-writer/references, imported by name and
+// given by the host, one copy, References'. Two points:
 //
-// A place outside the workspace where a person keeps what they cite (Zotero),
-// reached with that person's own credential (an API key), which the host keeps
-// on this computer and never gives a page or a workspace. The component is given
-// a folder of its own for the copy of each library it keeps, and asks nothing of
-// the workspace: writing what is cited into the workspace's bibliography is the
-// host's, the same whichever source an entry came from. Items are given as CSL
-// JSON, so nothing outside the component depends on the source's own schema.
+// - `references.sources` 1.0, its provider contract: a reference source (Zotero, a CSL file, Mendeley), contributed by
+//   a provider's person part (`contribute(REFERENCE_SOURCES, …)`), reached with the provider's own credential, which
+//   References never holds (its panel draws the core's row for it);
+// - `references.libraries` 1.0, its service, offered by its person part: the person's libraries, switched on or off
+//   by them in References' settings (your settings, so on every computer of theirs), each opened once for every
+//   workspace and kept up to date, for the features that cite, browse and write marks with them (the Library,
+//   Devices), each naming it in `uses`.
+//
+// Items are given as CSL JSON, so nothing outside a provider depends on its source's own schema. Plain types, two
+// constants and a pure function: no framework, no state. Members added within 1.x say `@since references.sources 1.n`
+// or `@since references.libraries 1.n`.
+import { extensionPoint, type Json, type ShownGlyphPage } from '@kuraa-writer/feature-kit';
+import type { DeviceHighlight, DeviceInk } from '@kuraa-writer/run-kit';
 
 /** An item as CSL JSON: `type`, `title`, `author`, `issued`, … (only what a source has). */
 export type CslItem = Record<string, unknown>;
-
-/** What the host gives a reference source, beyond the credential. */
-export interface ReferenceContext {
-  /** A folder of its own on this computer, for the copies of libraries it keeps. Made before it is given. */
-  cacheDir: string;
-  log(message: string): void;
-}
 
 /** One library a credential reaches, and what it may do there. */
 export interface ReferenceLibraryInfo {
@@ -82,13 +75,13 @@ export interface ReferenceFile {
    */
   kind: 'stored' | 'linked' | 'link';
   url?: string;
-  /** Its file's MD5 (hex), where the source says (a file kept there): the same bytes elsewhere are the same file (0251). @since 2.1 */
+  /** Its file's MD5 (hex), where the source says (a file kept there): the same bytes elsewhere are the same file (0251). */
   md5?: string;
 }
 
 /**
  * An annotation on a PDF kept at a reference library's source (0251), as the source has it: its kind, page, colour
- * and comment. Only what Kuraa needs to keep its own in step: not where it lies. @since 2.1
+ * and comment. Only what Kuraa needs to keep its own in step: not where it lies.
  */
 export interface PdfAnnotation {
   /** Its id at the source (Zotero's: its key). */
@@ -105,7 +98,7 @@ export interface PdfAnnotation {
 }
 
 /** A page as the PDF draws it, and a glyph on it (the kernel's): what a source draws a device's mark on (PdfMarkWrite). */
-export type { ShownGlyph, ShownGlyphPage } from '@kuraa-writer/kernel';
+export type { ShownGlyph, ShownGlyphPage } from '@kuraa-writer/feature-kit';
 
 /**
  * A mark made on a device (a tablet's), to write on a PDF kept at the source (0251) as an annotation there. The source
@@ -129,7 +122,7 @@ export interface PdfMarkWrite {
   keepColour?: boolean;
 }
 
-/** What became of an annotation written (ReferenceLibrary.writeAnnotations). @since 2.1 */
+/** What became of an annotation written (ReferenceLibrary.writeAnnotations). */
 export type PdfAnnotationWritten =
   /** Written: its id and new version, and its colour as the source keeps it, where one was written. */
   | { id: string; version: number; colour?: string }
@@ -254,69 +247,83 @@ export interface ReferenceLibrary {
   updateNote?(id: string, markdown: string, version: number, w: ReferenceNoteWriting): Promise<{ version: number } | { changed: true } | { cannot: string[] }>;
   /**
    * The file kept at the source whose bytes have this MD5 (hex), from the copy: the item it belongs to (its address)
-   * and its key; null where none has (0251: a PDF put on a tablet by hand, found to be one of the library's). @since 2.1
+   * and its key; null where none has (0251: a PDF put on a tablet by hand, found to be one of the library's).
    */
   fileByHash?(md5: string): Promise<{ item: string; key: string } | null>;
-  /** The annotations on one of the source's files (its key), from the source (0251). Throws, in words. @since 2.1 */
+  /** The annotations on one of the source's files (its key), from the source (0251). Throws, in words. */
   annotations?(file: string): Promise<PdfAnnotation[]>;
   /**
    * Annotations written on one of the source's files (its key), in order, each made from a mark (0251), drawn by the
-   * source (`PdfMarkWrite`: its marks given as the device has them, run.references 1.0, 0298 step 5). With no
+   * source (`PdfMarkWrite`: its marks given as the device has them, 0298 step 5). With no
    * `version`, made, where none made from the same mark is there (else `exists`); with one, changed only if still at
    * it (else `changed`, or `gone` where deleted there). A change writes where it lies, its kind and text, and its
    * colour where given; never its comment or tags, which are the source's. Throws, in words, where the source cannot
-   * be reached or refuses them all (a credential that may not write). @since 2.1
+   * be reached or refuses them all (a credential that may not write).
    */
   writeAnnotations?(file: string, writes: { mark: PdfMarkWrite; version?: number }[]): Promise<PdfAnnotationWritten[]>;
-  /** An annotation deleted at the source (its id), only if still at `version`: else `changed`, or `gone` where deleted already. @since 2.1 */
+  /** An annotation deleted at the source (its id), only if still at `version`: else `changed`, or `gone` where deleted already. */
   deleteAnnotation?(id: string, version: number): Promise<'deleted' | 'changed' | 'gone'>;
   /**
    * What was deleted at the source since one of its versions (the library's, as `deleted` gave it last; 0 for all it
-   * keeps): the ids, and its version now, to ask from next time (0251: a mark deleted there not written again). @since 2.1
+   * keeps): the ids, and its version now, to ask from next time (0251: a mark deleted there not written again).
    */
   deleted?(since: number): Promise<{ ids: string[]; version: number }>;
   close(): void;
 }
 
+/**
+ * A reference source, as a provider contributes it from its person part (`references.sources` 1.0): what it is, whose
+ * account its own credential reaches, and each library opened with it. Its credential is its own, declared on its
+ * `defineHost` and read by its part (`ctx.credential(name)`); its copies of libraries are in its own cache folder.
+ */
 export interface ReferenceSource {
-  /** Its id, which the API names it by: 'zotero'. */
+  /** Its id, which libraries and citations are known by: 'zotero'. Lowercase words, digits and dashes. */
   id: string;
   /** What people call it: 'Zotero'. */
   label: string;
   /** A sentence on what it is. */
   description?: string;
-  /** Its credential (0298): the person's key, checked to say who it is and what libraries it reaches. */
-  credential: CredentialDeclaration<ReferenceAccount>;
-  /** Open one library the credential reaches, kept as a copy in `ctx.cacheDir`. */
-  open(credential: string, library: string, ctx: ReferenceContext): ReferenceLibrary;
+  /** Whose account its credential reaches, and the libraries it reaches; null without one (none entered, or none kept here). */
+  account(): Promise<ReferenceAccount | null>;
   /**
-   * Be told, as it happens, of each library the credential reaches that has a new version (0177: linked documents
-   * kept in step at once): its id. Returns how to stop. Absent in a source that cannot tell (they are asked every
-   * minute instead).
+   * One library its credential reaches, opened: a copy kept in its own cache folder, reached with its own credential;
+   * null without one.
    */
-  watch?(credential: string, onChange: (library: string) => void, ctx: ReferenceContext): () => void;
+  open(library: string): Promise<ReferenceLibrary | null>;
+  /**
+   * Be told, as it happens, of each library its credential reaches that has a new version (0177: linked documents kept
+   * in step at once): its id. Returns how to stop. Absent in a source that cannot tell (they are asked every minute).
+   */
+  watch?(onChange: (library: string) => void): () => void;
+  /** Be told as its credential is entered, changed or removed: what it reaches may differ. Returns how to stop. */
+  onAccount(fn: () => void): () => void;
 }
 
-/**
- * The core's `references` service (0196 §5, step 10): the person's reference libraries, reached with their own key,
- * given to a feature that `uses` it (`ctx.service<ReferencesService>(REFERENCES_SERVICE)`), only on a host that is
- * its person's own (null elsewhere: nobody uses another's key). Their keys, and which of their libraries are on, stay
- * the core's (Settings); what is done with the libraries (citing, browsing, notes) is the feature's. @since 1.4
- */
-export const REFERENCES_SERVICE = 'references';
+/** References' provider contract (`references.sources` 1.0): a provider's manifest requires it, so it is off while References is. */
+export const REFERENCE_SOURCES = extensionPoint<ReferenceSource>('references.sources', 1);
 
-/** One of the person's libraries switched on, opened: its source, what it is, and its copy. @since 1.4 */
+/** References' service (`references.libraries` 1.0), by name: `ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES)`. */
+export const REFERENCE_LIBRARIES = 'references.libraries';
+
+/** One of the person's libraries switched on, opened: its source, what it is, and its copy. */
 export interface OpenedLibrary {
   source: { id: string; label: string };
   info: ReferenceLibraryInfo;
   library: ReferenceLibrary;
 }
 
-/** The core's `references` service (REFERENCES_SERVICE). @since 1.4 */
-export interface ReferencesService {
-  /** The reference sources this host has, by id and name, whether the person has a key for one or not. */
+/** A library as the person has it: switched on (`on`), its notes edited from Kuraa (`edits`, 0191), their devices' marks written to it (`marks`, 0251). */
+export type ChosenLibrary = ReferenceLibraryInfo & { on: boolean; edits: boolean; marks: boolean };
+
+/**
+ * The person's libraries (`references.libraries` 1.0), from References' person part: on a host that runs it for them
+ * (one that manages its person, or a seat, where its sources reach nothing), whichever workspaces are open; null
+ * elsewhere, or while References is off for them. Ask again as it is used rather than keep it.
+ */
+export interface ReferenceLibraries {
+  /** The reference sources in use for the person, by id and name, whether they have a credential for one or not. */
   sources(): { id: string; label: string }[];
-  /** The person's libraries switched on, each opened, in the order their sources are listed: none without a key. */
+  /** The person's libraries switched on, each opened, in the order their sources are listed: none without a credential. */
   opened(): Promise<OpenedLibrary[]>;
   /**
    * A library's copy brought up to date: now, waited for (`now`), or else in the background, begun only where it was
@@ -325,44 +332,57 @@ export interface ReferencesService {
   refresh(l: OpenedLibrary, o?: { now?: boolean }): Promise<void>;
   /** What went wrong the last time a library's copy was brought up to date, in words; null if nothing did. */
   problem(l: OpenedLibrary): string | null;
-  /** Why no library can be searched, in words, where none can: no key, every library switched off, no source here. */
+  /** Why no library can be searched, in words, where none can: no credential, every library switched off, no source. */
   whyNone(): Promise<string>;
-  /** Whether the person lets Kuraa change a library's notes as they edit them (Settings: theirs to switch on). */
+  /** Whether the person lets Kuraa change a library's notes as they edit them (References' settings: theirs to switch on). */
   editsOn(l: OpenedLibrary): Promise<boolean>;
   /**
-   * One library the person's key reaches, switched on or not, opened, its copy made first where it never was (and
-   * brought up to date in the background where it is old); null where the key does not reach it, or there is none.
-   * `info.write` says whether the key may change it. @since 2.3
+   * One library the person's credential reaches, switched on or not, opened, its copy made first where it never was
+   * (and brought up to date in the background where it is old); null where it does not reach it, or there is none.
+   * `info.write` says whether the credential may change it.
    */
   library(source: string, library: string): Promise<OpenedLibrary | null>;
-  /** Whether the person lets their devices' marks be written to a library (0251; Settings: theirs to switch on). @since 2.3 */
+  /** Whether the person lets their devices' marks be written to a library (0251; References' settings). */
   marksOn(l: OpenedLibrary): Promise<boolean>;
+  /** Whose account the person's credential for a source reaches, and each library it reaches as they chose it; null without one. */
+  account(source: string): Promise<{ name: string; libraries: ChosenLibrary[] } | null>;
   /**
-   * Whose account the person's key for a source reaches, and each library it reaches as they have it: searched
-   * (`on`), its notes edited from Kuraa (`edits`, 0191), their devices' marks written to it (`marks`, 0251). Null
-   * where they have no key for it. For the feature whose settings these are (0298: the Library's). @since 3.0
-   */
-  account(source: string): Promise<{ name: string; libraries: (ReferenceLibraryInfo & { on: boolean; edits: boolean; marks: boolean })[] } | null>;
-  /** A library switched on or off, its notes' editing or its marks allowed or not: the person's choice, kept with their key. Throws, in words, where it cannot be. @since 3.0 */
-  setLibrary(source: string, library: string, change: { on?: boolean; edits?: boolean; marks?: boolean }): Promise<void>;
-  /**
-   * Be told, as it happens, that one of the person's libraries changed, where a source can tell (ReferenceSource.watch,
-   * with their key, watched again as their keys change); else nothing is said. Returns how to stop.
+   * Be told, as it happens, that one of the person's libraries changed (where a source can tell), or what they chose of
+   * them did (a library switched on or off, here or on another computer of theirs). Returns how to stop.
    */
   watch(onChange: () => void): () => void;
   /**
-   * A file of the person's own, kept beside their key on this computer, never in a workspace (0191: what keeps a link
-   * in step, a note's text not yet sent): by a name of lowercase words, digits and dashes (`drafts/1f3a…`), for this
-   * workspace alone where `workspace` is said.
+   * Be told only that what the person chose changed (here or on another computer of theirs), or which sources or
+   * credentials there are: what the libraries switched on are. Watches no source. Returns how to stop.
    */
-  kept(name: string, o?: { workspace?: boolean }): KeptFile;
+  onChoices(fn: () => void): () => void;
 }
 
-/** A file kept beside the person's key (ReferencesService.kept). @since 1.4 */
-export interface KeptFile {
-  /** Its text, or null where there is none. */
-  read(): Promise<string | null>;
-  /** Written whole, readable by this computer's person alone. */
-  write(text: string): Promise<void>;
-  remove(): Promise<void>;
+/** What the person chose of one library, where it differs from where each starts (searched; notes not edited, marks not written). */
+export interface LibraryChoice {
+  on?: boolean;
+  edits?: boolean;
+  marks?: boolean;
+}
+
+/** What the person chose of their libraries, by source, then library: References' settings for them (`libraries`). */
+export type LibraryChoices = { [source: string]: { [library: string]: LibraryChoice } };
+
+/** The choices read from settings as they are kept (JSON from anywhere, a hand's edit): what is not one, left out. */
+export function choicesIn(v: Json | undefined | null): LibraryChoices {
+  const out: LibraryChoices = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [source, libs] of Object.entries(v)) {
+    if (!libs || typeof libs !== 'object' || Array.isArray(libs)) continue;
+    for (const [library, c] of Object.entries(libs)) {
+      if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
+      const one: LibraryChoice = {};
+      for (const k of ['on', 'edits', 'marks'] as const) {
+        const x = c[k];
+        if (typeof x === 'boolean') one[k] = x;
+      }
+      (out[source] ??= {})[library] = one;
+    }
+  }
+  return out;
 }

@@ -118,7 +118,7 @@ export interface Elsewhere {
 }
 
 /** The kinds of component Settings › Components has a tab for (0183): `blocks`, block renderers (0196, step 12); `voices`, cloud voices' keys (0254). */
-export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'references' | 'devices' | 'voices';
+export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'devices' | 'voices';
 
 /**
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of

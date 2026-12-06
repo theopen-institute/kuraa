@@ -6,8 +6,8 @@
 // - Linked from a note (the Library's Link into the workspace), only where the note goes to a document and back
 //   unchanged (the source says why not); or a document linked to the note made from it (New note from this document).
 // - Kept in step by the person who linked it (0191: its header names them, `kuraa-linked-by`), on the computer that
-//   keeps for the link the note's version and text last in step (`references/links/`, beside the person's key: the
-//   `references` service's `kept`): every minute while the host runs, a moment after the note changes or the document
+//   keeps for the link the note's version and text last in step (`features/library/links/`, beside the person's key:
+//   its `kept('links', { yours: true })`): every minute while the host runs, a moment after the note changes or the document
 //   is committed here (0236), and when asked. Another person's Kuraa shows the
 //   link and leaves it alone; what they change in the document goes to the note when the linker's next keeps it in step.
 // - A change in the note is merged into the document by the format's own three-way merge against the text last in
@@ -21,14 +21,14 @@
 //
 // Notes edited in place (step 3): the note in its library only, Kuraa its editor. Every citation in it is given a key
 // for the editor (the workspace's, else the item's own, else one made as Pandoc makes them) without writing anything
-// into the workspace; what is typed is kept beside the person's key (`references/drafts/`) until the library has taken
+// into the workspace; what is typed is kept beside the person's key (`features/library/drafts/`, by its person part's service) until the library has taken
 // it, and sent only from the version it was read at: changed meanwhile, merged against the text last read, a conflict
 // shown in the editor and never sent.
-import { createHash } from 'node:crypto';
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type LinkedDocumentsService, type MergeResult, type MergeSide, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
 import { othersLink, type DocumentType } from '@kuraa-writer/kernel';
 import { byView, countMarkers, fieldNames, linkerFields, linkerOf, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
-import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa-writer/run-kit';
+import type { CslItem, OpenedLibrary } from '@kuraa-writer/references/contract';
+import { DRAFTS_SERVICE, type LibraryDrafts } from './person-part.js';
 import { entriesText, makeKey, readEntries, withItem } from './cite.js';
 import type { Cited, LibraryAccess } from './references.js';
 import { COPY_NOTE, EDIT_NOTE, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE_KEY, SAVE_NOTE, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK } from './routes.js';
@@ -162,7 +162,7 @@ function elsewhereWhy(me: string | null, linker: Linker | null): string[] {
 
 /** Why a note may not be edited in place where the key could: the person has not said it may (0191). */
 const editsOff = (label: string, library: string) =>
-  `Editing ${library}’s notes from Kuraa is off. Switch it on in Settings › Components › Reference libraries (what you change goes to ${label} as you type).`;
+  `Editing ${library}’s notes from Kuraa is off. Switch it on in Settings › Components › You › Reference libraries (what you change goes to ${label} as you type).`;
 
 const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
 
@@ -189,7 +189,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
   const { service, personal, findItem, citedIn } = a;
   const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
   /** What this computer keeps of the links, beside the person's key: none on a host that is not theirs. */
-  const store = () => service()?.kept('links', { workspace: true }) ?? null;
+  const store = () => (service() ? ctx.kept('links', { yours: true }) : null);
   const readStore = async (): Promise<Record<string, LinkState>> => {
     try {
       const text = await store()?.read();
@@ -591,12 +591,14 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
 
   // ---------------------------------------------------------------------------
   // Kept in step while the host runs: every minute, and, while the workspace has any, a moment after a source tells
-  // of a change (Zotero's streaming API, through the `references` service, with the person's key), or a linked
+  // of a change (Zotero's streaming API, through References' `references.libraries`, with the person's key), or a linked
   // document is committed here (0236). The minute's rounds at their resting pace while the device saves its battery,
   // and none offline (0389); news of a change still starts one. The rounds are the host's (ctx.every, 0417 §4).
 
-  // Only on a host that is the person's own: on any other, their key is not reached, and nothing is kept in step.
-  const here = !!service();
+  // Only on a host that keeps something of the person's (beside their key, or in their seat): on any other, their key is
+  // not reached, and nothing is kept in step. Not References' service, asked as each round goes: it is there only once
+  // the person's parts have started, after this workspace part may have (0427).
+  const here = ctx.kept('links', { yours: true }) !== null;
   const round = here
     ? ctx.every({
         ms: LINK_SYNC_MS,
@@ -690,17 +692,18 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
     return { uriOf: (key: string) => noteKeys.get(key) ?? w.uriOf(key), itemData: (uri: string) => data.get(uri) ?? w.itemData(uri) };
   };
 
-  const draftOf = (refs: ReferencesService, uri: string) => refs.kept(`drafts/${createHash('sha256').update(uri).digest('hex').slice(0, 32)}`);
-  const readDraft = async (refs: ReferencesService, uri: string): Promise<Draft | null> => {
+  /** A note's draft, kept by the Library's person part, for every workspace (none where it does not run here). */
+  const draftOf = (uri: string) => ctx.service<LibraryDrafts>(DRAFTS_SERVICE)?.of(uri) ?? null;
+  const readDraft = async (uri: string): Promise<Draft | null> => {
     try {
-      const text = await draftOf(refs, uri).read();
+      const text = await draftOf(uri)?.read();
       return text ? (JSON.parse(text) as Draft) : null;
     } catch {
       return null;
     }
   };
-  const keepDraft = (refs: ReferencesService, uri: string, d: Draft) => draftOf(refs, uri).write(JSON.stringify(d));
-  const dropDraft = (refs: ReferencesService, uri: string) => draftOf(refs, uri).remove();
+  const keepDraft = async (uri: string, d: Draft) => draftOf(uri)?.write(JSON.stringify(d));
+  const dropDraft = async (uri: string) => draftOf(uri)?.remove();
 
   const libsHere = async () => {
     const { libs } = await personal();
@@ -790,14 +793,14 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       const parent = read.note.parent ? await findItem(libs, read.note.parent) : null;
       return {
         note: read.note, markdown: read.markdown, why, ...(rewritten.length ? { rewritten } : {}), label: l.source.label, library: l.info.name,
-        item: parent ? String(parent.item.csl.title ?? '') : null, draft: await readDraft(refs, uri),
+        item: parent ? String(parent.item.csl.title ?? '') : null, draft: await readDraft(uri),
       };
     }),
 
     route(SAVE_NOTE, async ({ body: b }) => {
       const { refs, libs } = await personal();
       const { id, version } = b;
-      await keepDraft(refs, id, { text: b.text, base: b.base, version });
+      await keepDraft(id, { text: b.text, base: b.base, version });
       const md = noteText();
       if (!md) throw routeError('conflict', 'No format here reads Markdown, so what was typed is kept on this computer and not sent.');
       if (md.conflicts(b.text)) return { state: 'conflict' as const, text: b.text, base: b.base, version };
@@ -815,11 +818,11 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
         text = merged.text;
         base = theirs;
         at = read.note.version;
-        await keepDraft(refs, id, { text, base, version: at });
+        await keepDraft(id, { text, base, version: at });
         if (merged.conflicts) return { state: 'conflict' as const, text, base, version: at };
       }
       if (text === theirs) {
-        await dropDraft(refs, id);
+        await dropDraft(id);
         return { state: 'saved' as const, text, base: theirs, version: at };
       }
       if (!l.info.write || !l.library.updateNote) return { state: 'not-sent' as const, why: [`Your ${l.source.label} key may not change ${l.info.name}.`], text, base, version: at };
@@ -827,7 +830,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       const r = await l.library.updateNote(id, text, at, await noteWriting(libs, text));
       if ('cannot' in r) return { state: 'not-sent' as const, why: r.cannot.map((c) => `It holds ${c}, which a note cannot.`), text, base, version: at };
       if ('changed' in r) return { state: 'waiting' as const, text, base, version: at };
-      await dropDraft(refs, id);
+      await dropDraft(id);
       return { state: 'saved' as const, text, base: text, version: r.version };
     }),
 
@@ -882,7 +885,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (!found) throw routeError('not-found', 'None of your libraries switched on has that item.');
       const l = found.l;
       if (!l.library.addNote) throw routeError('conflict', `${l.source.label} cannot be given notes here.`);
-      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again under Settings › Components › Reference libraries.`);
+      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in ${l.source.label}’s row under Settings › Components › You.`);
       const path = docPath(body.file);
       if (!/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'A note is made from a Markdown document.');
       const text = await ctx.read(path);
@@ -929,7 +932,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (!found) throw routeError('not-found', 'None of your libraries switched on has that item.');
       const l = found.l;
       if (!l.library.addNote || !l.library.updateNote) throw routeError('conflict', `${l.source.label} cannot be given notes here.`);
-      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again under Settings › Components › Reference libraries.`);
+      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in ${l.source.label}’s row under Settings › Components › You.`);
       if (!(await refs.editsOn(l))) throw routeError('conflict', editsOff(l.source.label, l.info.name));
       const r = await l.library.addNote(found.item.id, '', { uriOf: () => null });
       if ('cannot' in r) throw routeError('unprocessable', `Not sent to ${l.source.label}: ${r.cannot.join('; ')}.`);

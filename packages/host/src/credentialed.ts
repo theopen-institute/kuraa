@@ -1,9 +1,9 @@
 // The components that ask the person for a credential (0298, step 3), as the core keeps them: each declares what it
-// asks for (`CredentialDeclaration`); the core keeps it beside the person's key, by a name (`references/zotero`,
+// asks for (`CredentialDeclaration`); the core keeps it beside the person's key, by a name (`features.references-zotero/key`,
 // `devices/remarkable`, `voices/elevenlabs`, `online/github.com` for a personal backup's token by site, 0422), shares it among their
 // computers where they say so (shared-credentials.ts, by that name alone), and shows one row for it in Settings
 // (credential-routes.ts). What a kind keeps beside a credential, and what it opens with one, is its keeper's
-// (references.ts, devices.ts); the rest keep nothing more (`plainKeeper`).
+// (devices.ts); the rest keep nothing more (`plainKeeper`).
 //
 // A feature's host part declares its credentials the same way (0417's credentials step: `HostFeature.credentials`),
 // each by a name of its own, kept in a folder for the feature (`features.cover/unsplash`) and given to its parts by
@@ -17,13 +17,12 @@ import { plainKeeper, type CredentialKeeper, type KeptCredential } from './crede
 import type { Host } from './host.js';
 import { personFile } from './peers/person.js';
 import { personDevices } from './devices.js';
-import { personReferences } from './references.js';
 import { checkedFetch } from './network.js';
 
 /** A component asking for a credential. */
 export interface Asker {
   /** The kind of component, as Settings › Components lists it: a feature's under its feature. */
-  kind: 'references' | 'devices' | 'voices' | 'backups' | 'features';
+  kind: 'devices' | 'voices' | 'backups' | 'features';
   /** The folder its credentials are kept in beside the person's key: the first part of their names. */
   folder: string;
   /** The component's id; a feature's credential's, its name among the feature's. */
@@ -107,7 +106,7 @@ function featureAskers(host: Host, seat?: string): Asker[] {
 /**
  * Every component here that asks for a credential, in the order Settings lists them, the features' last. In a seat,
  * its devices' (0385), its backups' (0382) and the features' that say `seat: true` (0427 §5), where it keeps each: no
- * reference library's key, voice's, or other feature's.
+ * voice's, or other feature's.
  */
 export function askers(host: Host): Asker[] {
   const log = (m: string) => host.log(m);
@@ -123,11 +122,7 @@ export function askers(host: Host): Asker[] {
     const { seatBackups: kept, seatCredentials: paired } = host.options;
     return [...(paired ? devices(paired.folder) : []), ...(kept ? backups(seatKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
   }
-  const out: Asker[] = [];
-  for (const s of host.referenceSources.values()) {
-    out.push({ kind: 'references', folder: 'references', id: s.id, label: s.label, description: s.description ?? '', declared: s.credential, keeper: personReferences(log).keeper(s), fetch: platformFetch });
-  }
-  out.push(...devices(personDir()));
+  const out: Asker[] = [...devices(personDir())];
   for (const v of host.voiceSources.values()) {
     if (v.credential) out.push({ kind: 'voices', folder: 'voices', id: v.id, label: v.label, description: v.description, declared: v.credential, keeper: plainAt('voices'), fetch: platformFetch });
   }

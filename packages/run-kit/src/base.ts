@@ -4,7 +4,6 @@ import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 import type { Device } from './devices.js';
 import type { FormatService } from './formats.js';
-import type { ReferenceSource } from './references.js';
 import type { VoiceSource } from './voices.js';
 
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel';
@@ -16,12 +15,11 @@ export type PointVersion = `${number}.${number}`;
  * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
  * RUN_KINDS is read from here; what each minor added is said where it was added (`@since run.<kind> 1.n`). The run
  * contract's own version (RUN_API_VERSION) is no point: it goes in a later step of 0403. The services' kinds
- * (references, devices, voices) keep these ids until they move to their consumers' points; syncs moved to the core's
- * `kuraa.backups` (0422).
+ * (devices, voices) keep these ids until they move to their consumers' points; syncs moved to the core's
+ * `kuraa.backups` (0422), and reference sources to the References feature's `references.sources` (0427 §3).
  */
 export const POINTS = Object.freeze({
   'kuraa.run.code': '1.1',
-  'kuraa.run.references': '1.0',
   'kuraa.run.devices': '1.1',
   'kuraa.run.voices': '1.1',
   'kuraa.run.formats': '1.0',
@@ -59,7 +57,6 @@ export const RUN_API_MINOR = 0;
  */
 export const RUN_KINDS = {
   code: versionParts(POINTS['kuraa.run.code']),
-  references: versionParts(POINTS['kuraa.run.references']),
   devices: versionParts(POINTS['kuraa.run.devices']),
   voices: versionParts(POINTS['kuraa.run.voices']),
   formats: versionParts(POINTS['kuraa.run.formats']),
@@ -74,14 +71,13 @@ export const RUN_KIND_OF = {
   environments: 'code',
   tools: 'code',
   renderers: 'code',
-  references: 'references',
   devices: 'devices',
   voices: 'voices',
   formats: 'formats',
 } as const satisfies Record<string, RunKind>;
 
 /**
- * The id of a tool, a renderer, a reference source, a device or a voice source: it names folders, files and
+ * The id of a tool, a renderer, a device or a voice source: it names folders, files and
  * the API's paths.
  * One of Kuraa's own is lower-case letters, digits and dashes ('zotero'); one from elsewhere is its publisher's, a
  * dot, and its own (0196: 'acme.mendeley'), so that components nobody coordinated do not take each other's ids.
@@ -122,8 +118,6 @@ export interface RunComponent {
   tools?: Tool[];
   /** Renderers of documents that need no environment (decision 0107). */
   renderers?: Renderer[];
-  /** Reference libraries people cite from, by their own credential (decision 0177). */
-  references?: ReferenceSource[];
   /** Devices people send documents to, by their own pairing (decision 0181). */
   devices?: Device[];
   /** What the host does for shown types beyond serving their bytes (decision 0219: office documents). @since 1.2 */

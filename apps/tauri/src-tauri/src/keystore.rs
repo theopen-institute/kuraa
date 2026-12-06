@@ -1,6 +1,6 @@
 // The system's key store (0391, step 4: the platform's `keyStore`, the host's side): the person's credentials kept by
 // the system rather than in files another program could read: the Keychain on a Mac, Credential Manager on Windows,
-// the Secret Service on Linux (through the keyring crate), each secret by its name (`references/zotero`) under the
+// the Secret Service on Linux (through the keyring crate), each secret by its name (`devices/remarkable`) under the
 // service `Kuraa`. On a Mac only from the app as it is bundled: the Keychain lets the app that made an item read it
 // without asking, and a program built afresh (`pnpm dev`) is another app each time. Where the store fails (no Secret
 // Service running), the host keeps the credential in its file, as before.

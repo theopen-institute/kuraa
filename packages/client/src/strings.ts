@@ -1006,21 +1006,6 @@ export const S = {
     confirmed: (names: string[]) => (names.length ? `confirmed by ${list(names)}` : 'not confirmed by anyone else yet'),
   },
 
-  /** Reference libraries (0177): your key for each, and what the workspace cites from. */
-  references: {
-    libraries: 'Searched when you type @',
-    librariesAbout: 'What you cite is copied into the workspace’s bibliography (.kuraa/references.json, read with every document), so anyone renders it, with or without your library.',
-    writes: (source: string) => `Written back to ${source}`,
-    edits: (source: string) => `Edit its notes from the Library (each change goes to ${source})`,
-    marks: (source: string) => `Write what you mark on its PDFs on your devices to ${source}, as their annotations`,
-    access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),
-    cannotRead: 'your key cannot read it',
-    copy: (n: number, when: string) => `${n.toLocaleString()} ${n === 1 ? 'item' : 'items'} on this computer, up to date ${when}`,
-    copying: 'being copied to this computer…',
-    update: 'Update now',
-    updating: 'Updating…',
-  },
-
   /** Your keys to cloud voices (0254, step 4). */
 
   /** A credential a component asks for (0298): a key, a pairing, a token, one row for each. */
@@ -1279,7 +1264,6 @@ export const S = {
       engines: 'Languages',
       environments: 'Environments',
       tools: 'Tools',
-      references: 'Reference libraries',
       devices: 'Devices',
       voices: 'Voices',
     },
@@ -1290,7 +1274,6 @@ export const S = {
       engines: 'The languages code in documents is written in.',
       environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
       tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
-      references: 'Where you keep what you cite, reached with your own key. What you cite is copied into the workspace, so its documents render with or without the library.',
       devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
       voices: 'Services that read aloud, with your own key: what is read is sent to them, for each workspace only once you say yes there.',
     },

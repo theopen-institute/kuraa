@@ -1,21 +1,24 @@
-// Reference libraries (decision 0177), yours alone: your key added in the
-// source's subpanel under Settings › Components (kept on this computer, never
-// shown again), each library it reaches searched unless switched off there, and
+// Reference libraries (decisions 0177, 0427), yours alone: your key added in its
+// provider's row under Settings › Components › You (kept on this computer, never
+// shown again), each library it reaches searched unless switched off in
+// References' panel there, and
 // typing @ offering their items below the document's own bibliography; taking
 // one copies its entry into the workspace's own bibliography (0195:
 // .kuraa/references.json, read with every document, named in no header, not in
-// the file list), and cites it. A source of the test's own stands in for Zotero, on a host of the
-// test's own.
+// the file list), and cites it. A source of the test's own stands in for Zotero (a provider of References, with its
+// own key, as Zotero's feature is), on a host of the test's own.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, type ReferenceItem, type ReferenceSource } from '../../packages/run-kit/src/index.js';
+import { contribute, defineHost, type PersonContext } from '../../packages/feature-kit/src/host.js';
+import { REFERENCE_SOURCES, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
+import { pandocMarkdown } from '../../packages/format-pandoc/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
-import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from '../../packages/references-zotero/src/note.js';
+import { markdownToNote as toNote, noteTitle, noteToMarkdown as toMarkdown, roundTrip as tripOf, type NoteWriting } from '../../packages/references-zotero/src/note.js';
 import { KEYS } from './env.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
@@ -53,19 +56,20 @@ const LIBRARIES = [
   { id: 'lib/2', name: 'Refuge group', read: true, notes: false, write: false },
 ];
 
-const source: ReferenceSource = {
+/** Zotero's notes as Pandoc Markdown, through the real conversion, in the Pandoc format's own type (0426 H6). */
+const noteToMarkdown = (html: string, keyOf: (uri: string) => string | null) => toMarkdown(pandocMarkdown, html, keyOf);
+const markdownToNote = (markdown: string, w: NoteWriting) => toNote(pandocMarkdown, markdown, w);
+const roundTrip = (html: string, keyOf: (uri: string) => string | null, w: NoteWriting) => tripOf(pandocMarkdown, html, keyOf, w);
+
+/** The test's source, as its provider's person part contributes it (0427): its libraries reached with its own key. */
+const sourceOf = (ctx: PersonContext): ReferenceSource => ({
   id: 'refs',
   label: 'Refs',
   description: 'A library of the test’s own.',
-  credential: {
-    label: 'API key',
-    help: 'Any key the test knows.',
-    async check({ secret }) {
-      if (secret !== KEY) throw new Error('Refs did not accept this key.');
-      return { credential: secret, account: { name: 'ana', libraries: LIBRARIES } };
-    },
-  },
-  open(_credential, library) {
+  account: async () => ((await ctx.credential('key'))?.secret === KEY ? { name: 'ana', libraries: LIBRARIES } : null),
+  onAccount: (fn) => ctx.onCredentialsChange(fn),
+  async open(library) {
+    if ((await ctx.credential('key'))?.secret !== KEY) return null;
     const items = library === 'lib/1' ? MINE : GROUP;
     let updated: string | null = null;
     return {
@@ -144,7 +148,32 @@ const source: ReferenceSource = {
       close() {},
     };
   },
-};
+});
+
+/** Its provider: a person's feature with its own key, contributing the source to References (0427 §3). */
+const testRefs = defineHost({
+  id: 'test-refs',
+  credentials: [{
+    name: 'key',
+    label: 'API key',
+    help: 'Any key the test knows.',
+    async check({ secret }) {
+      if (secret !== KEY) throw new Error('Refs did not accept this key.');
+      return { credential: secret, account: { name: 'ana' } };
+    },
+  }],
+  person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, sourceOf(ctx))] }),
+});
+const TEST_REFS = { id: 'test-refs', label: 'Refs', description: 'A library of the test’s own.', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' } };
+/** The key's name, as the core keeps it: its provider's credential. */
+const KEY_NAME = 'features.test-refs/key';
+const authorized = () => ({ authorization: `Bearer ${host.token}`, 'content-type': 'application/json' });
+/** One library's choice changed, as References' panel changes it (0427): what the person chose, whole, given back changed. */
+async function choose(source: string, library: string, change: { on?: boolean; edits?: boolean; marks?: boolean }) {
+  const { choices } = (await (await fetch(`${host.url}/api/features/references/sources`, { headers: authorized() })).json()) as { choices: Record<string, Record<string, object>> };
+  const next = { ...choices, [source]: { ...choices[source], [library]: { ...choices[source]?.[library], ...change } } };
+  await fetch(`${host.url}/api/features/references/choices`, { method: 'POST', headers: authorized(), body: JSON.stringify({ libraries: next }) });
+}
 
 let host: RunningHost;
 let dir: string;
@@ -163,15 +192,15 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    features: standardFeatures, manifests: standardManifests,
-    run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [source] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-references-data-')) },
+    features: [...standardFeatures, testRefs], manifests: [...standardManifests, TEST_REFS],
+    run: { engines: [], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-references-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });
 });
 
 test.afterAll(async () => {
-  await fetch(`${host.url}/api/credentials?name=references%2Frefs`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
 });
 
@@ -180,20 +209,26 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › Components › Reference libraries: a row of its own, its settings in a subpanel.
-  await openComponents(page, 'references');
-  await expect(page.getByTestId('component-references:refs')).toContainText('Not added yet.');
-  await page.getByTestId('references-settings:refs').click();
-  const panel = page.getByTestId('subpanel-references:refs');
-  await panel.getByTestId('credential-secret').fill('wrong-key-0000');
-  await panel.getByTestId('credential-keep').click();
-  await expect(panel).toContainText('Refs did not accept this key.');
-  await panel.getByTestId('credential-secret').fill(KEY);
-  await panel.getByTestId('credential-keep').click();
-  await expect(panel.getByTestId('credential-account')).toHaveText('Added: ana.');
+  // Settings › Components › You: References' panel says the source has no key yet, and leads to its provider's row.
+  await openComponents(page, 'features', 'you');
+  await page.getByTestId('open-feature-you-references').click();
+  let panel = page.getByTestId('feature-you-references');
+  await expect(panel.getByTestId('references:refs')).toContainText('Add your Refs key');
+  await panel.getByTestId('references-add-key:refs').click();
+  // The key, the provider's own, in its row's subpanel (the broker never holds it).
+  const key = page.getByTestId(`subpanel-feature-key:${KEY_NAME}`);
+  await key.getByTestId('credential-secret').fill('wrong-key-0000');
+  await key.getByTestId('credential-keep').click();
+  await expect(key).toContainText('Refs did not accept this key.');
+  await key.getByTestId('credential-secret').fill(KEY);
+  await key.getByTestId('credential-keep').click();
+  await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
   await expect(page.getByTestId('settings-window')).not.toContainText(KEY);
+  await page.getByTestId('subpanel-back').click();
 
-  // Every library it reaches on, its copy made on this computer.
+  // In References' panel: every library it reaches on, its copy made on this computer.
+  await page.getByTestId('open-feature-you-references').click();
+  panel = page.getByTestId('feature-you-references');
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
   // Editing a library's notes from Kuraa: off until the person says (0191); only where the key may write notes.
@@ -201,7 +236,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items on this computer');
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId('component-references:refs')).toContainText('Added: ana.');
+  await expect(page.getByTestId(`feature-key-${KEY_NAME}`)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
@@ -239,8 +274,8 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.keyboard.press('Escape');
 
   // The group switched off: no longer offered.
-  await openComponents(page, 'references');
-  await page.getByTestId('references-settings:refs').click();
+  await openComponents(page, 'features', 'you');
+  await page.getByTestId('open-feature-you-references').click();
   await page.getByTestId('references-on:lib/2').uncheck();
   await expect(page.getByTestId('references-on:lib/2')).not.toBeChecked();
   await page.getByTestId('subpanel-back').click();
@@ -257,8 +292,8 @@ test('a key added and its libraries switched under Components, and @ citing from
 test('the Library in the sidebar: a collection chosen, an item’s details, Cite at the cursor, and entries changed in Zotero updated when asked (step 2)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  await call('/api/credentials', { name: 'references/refs', secret: KEY });
-  await call('/api/features/library/sources/library', { source: 'refs', library: 'lib/2', on: true });
+  await call('/api/credentials', { name: KEY_NAME, secret: KEY });
+  await choose('refs', 'lib/2', { on: true });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await page.getByTestId('file:notes.md').click();
   const editor = page.getByTestId('editor');
@@ -328,7 +363,7 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
 
 test('an item’s note listed in the Library, and opened in the workspace as a document of its own (step 3)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
@@ -358,7 +393,7 @@ test('an item’s note listed in the Library, and opened in the workspace as a d
 
 test('a note linked into the workspace, kept in step both ways: a change in Zotero comes in, one typed here goes back (step 3)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
@@ -413,9 +448,9 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
 
 test('a note edited in place, in a window over the page: what is typed reaches Zotero, nothing in the workspace (step 3)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
   // Editing My Library's notes from Kuraa switched on (0191).
-  await fetch(`${host.url}/api/features/library/sources/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  await choose('refs', 'lib/1', { edits: true });
   const filesBefore = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
@@ -447,8 +482,8 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
 
 test('a new note started from an item’s page (0239): empty in Zotero, opened in place, what is typed reaching it, then its title in the list', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
-  await fetch(`${host.url}/api/features/library/sources/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
+  await choose('refs', 'lib/1', { edits: true });
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
     await showView(page, 'library:library');
@@ -496,7 +531,7 @@ test('a new note started from an item’s page (0239): empty in Zotero, opened i
 
 test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a new note made from the document, the two linked (step 3)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await page.getByTestId('file:memo.md').click();
   await expect(page.getByTestId('editor')).toContainText('To be a note.');
@@ -516,7 +551,7 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
 
 test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in its place, or a tab of its own, how far it has come shown as it comes (0179, 0185, 0192)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
@@ -571,8 +606,8 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
 test('the Library’s list goes on as it is scrolled: the next page asked for as its end comes near (0179)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  await call('/api/credentials', { name: 'references/refs', secret: KEY });
-  await call('/api/features/library/sources/library', { source: 'refs', library: 'lib/2', on: true });
+  await call('/api/credentials', { name: KEY_NAME, secret: KEY });
+  await choose('refs', 'lib/2', { on: true });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
@@ -589,23 +624,26 @@ test('the Library’s list goes on as it is scrolled: the next page asked for as
   await expect(library.getByTestId('library-end')).toHaveCount(0);
 });
 
-test('the Library without a key, or with every library off, links to where that is set: the source’s own settings under Components (0183)', async ({ page }) => {
+test('the Library without a key, or with every library off, links to where that is set: References’ panel under Components › You (0183, 0427)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials?name=references%2Frefs`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } });
+  await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
-  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Reference libraries to browse your library here.');
+  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › You › Reference libraries to browse your library here.');
 
-  // The link: Settings at Components, its Reference libraries tab, Refs' own settings open, where the key goes.
+  // The link: Settings at Components, You, References' panel open, which leads on to Refs' key.
   await library.getByTestId('library-open-settings').click();
-  const panel = page.getByTestId('subpanel-references:refs');
-  await expect(panel.getByTestId('credential-secret')).toBeVisible();
+  const panel = page.getByTestId('feature-you-references');
   await expect(page.getByTestId('settings-tab-components')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('subpanel-title')).toHaveText('Refs');
-  await panel.getByTestId('credential-secret').fill(KEY);
-  await panel.getByTestId('credential-keep').click();
-  await expect(panel.getByTestId('credential-account')).toHaveText('Added: ana.');
+  await expect(page.getByTestId('subpanel-title')).toHaveText('Reference libraries');
+  await panel.getByTestId('references-add-key:refs').click();
+  const key = page.getByTestId(`subpanel-feature-key:${KEY_NAME}`);
+  await key.getByTestId('credential-secret').fill(KEY);
+  await key.getByTestId('credential-keep').click();
+  await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
+  await page.getByTestId('subpanel-back').click();
+  await page.getByTestId('open-feature-you-references').click();
 
   // Every library switched off there: the Library says so, its link going back to the same place.
   await panel.getByTestId('references-on:lib/1').uncheck();
@@ -615,7 +653,7 @@ test('the Library without a key, or with every library off, links to where that 
   await expect(page.getByTestId('tier:you')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
-  await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');
+  await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › You › Reference libraries.');
   await library.getByTestId('library-open-settings').click();
   await panel.getByTestId('references-on:lib/1').check();
   await panel.getByTestId('references-on:lib/2').check();
@@ -626,8 +664,8 @@ test('the Library without a key, or with every library off, links to where that 
 
 /** The note (as the test's Zotero has it now) opened in place, in its window. */
 async function editInPlace(page: Page) {
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
-  await fetch(`${host.url}/api/features/library/sources/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
+  await choose('refs', 'lib/1', { edits: true });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');

@@ -2,7 +2,6 @@
 // Its version is `RUN_KINDS.devices`: what is added here is marked `@since run.devices 1.n`.
 import type { SentComment } from '@kuraa-writer/kernel';
 import type { CredentialDeclaration } from './base.js';
-import type { KeptFile } from './references.js';
 
 // ---------------------------------------------------------------------------
 // Devices (decision 0181): what a person reads, writes or records on away from
@@ -464,4 +463,13 @@ export interface DevicesService {
    * said.
    */
   kept(name: string, o?: { workspace?: boolean }): KeptFile;
+}
+
+/** A file kept beside the person's pairing (DevicesService.kept). @since 1.4 */
+export interface KeptFile {
+  /** Its text, or null where there is none. */
+  read(): Promise<string | null>;
+  /** Written whole, readable by this computer's person alone. */
+  write(text: string): Promise<void>;
+  remove(): Promise<void>;
 }

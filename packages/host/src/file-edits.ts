@@ -30,9 +30,10 @@ export class FileEdits {
    */
   async checkTitle(path: string, title: string, as = path): Promise<void> {
     const type = this.host.typeFor(as);
-    if (!type?.title) throw new HttpError(400, `${as} is not a document with a title`);
+    const titled = type?.header?.title;
+    if (!titled) throw new HttpError(400, `${as} is not a document with a title`);
     try {
-      type.title.write(await readText(this.host.resolvePath(path), path), title);
+      titled.write(await readText(this.host.resolvePath(path), path), title);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
@@ -44,8 +45,8 @@ export class FileEdits {
    */
   async setTitle(path: string, title: string): Promise<void> {
     const type = this.host.typeFor(path);
-    if (!type?.title) throw new HttpError(400, `${path} is not a document with a title`);
-    const titled = type.title;
+    const titled = type?.header?.title;
+    if (!titled) throw new HttpError(400, `${path} is not a document with a title`);
     await this.editText(path, (text) => {
       try {
         return titled.write(text, title);

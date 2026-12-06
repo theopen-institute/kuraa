@@ -548,6 +548,13 @@ export interface Renderer {
   label: string;
   /** File extensions it renders, lower case, with the dot: ['.md']. */
   extensions: string[];
+  /**
+   * What it reads besides files of its `extensions` (0428 §4): `'pandoc'`, a document of any type that gives
+   * `toPandoc`, rendered through it (the host gives the renderer the document as Pandoc's Markdown). Not a type whose
+   * documents run code (a block its `semantics.code` says runs), which renders where code runs. Devices still offer
+   * renders to each other by `extensions`. @since run.code 1.1
+   */
+  reads?: 'pandoc'[];
   /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
   /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
@@ -581,6 +588,12 @@ export interface Renderer {
    * downloads one when asked (whether or not code runs here: they run none).
    */
   downloads?: RendererDownload[];
+  /**
+   * What a host's render page runs for it (0300, 0426 H7), where the host runs no WebAssembly itself (an iPhone's): the
+   * programs it has for the page here, and the files the hub serves the page for them. The host imports no renderer:
+   * it asks each renderer's `page`, in the order they were loaded. @since run.code 1.1
+   */
+  page?: RendererPage;
 }
 
 /**
@@ -695,6 +708,28 @@ export interface WebAssemblyJobs {
   programs: string[];
   /** A job, run; given up, its program stopped, when `signal` aborts. */
   run(job: ProgramJob, signal: AbortSignal): Promise<ProgramRun>;
+}
+
+/**
+ * A file the hub serves a render page (0300, 0426 H7), under its render tools: one of this computer's to send as it is
+ * (`file`, a path), or the bytes made for it (`text`), and its media type. @since run.code 1.1
+ */
+export interface RenderPageFile {
+  file?: string;
+  text?: string;
+  type: string;
+}
+
+/**
+ * What a renderer gives a host's render page (0426 H7): the programs the page runs for it (`ProgramJob.program`), and
+ * the files the page loads them from. Names are one namespace for the hub's render tools: the first renderer to give
+ * a name serves it. @since run.code 1.1
+ */
+export interface RendererPage {
+  /** The programs it has for the page here ('pandoc', 'typst'): what the page will say it has, once it has connected. */
+  programs(): string[];
+  /** A file the page may have, by its name under the render tools ('tools.json', 'pandoc.wasm'); null for any other. */
+  file(name: string): Promise<RenderPageFile | null>;
 }
 
 /** Renders documents of some file types to some formats, through the engine's environment. */

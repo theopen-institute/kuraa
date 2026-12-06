@@ -1,33 +1,41 @@
 // The start of a document as a reader reads it, for the line under its row in a set's list: its type's own reading
 // of the text (`parse`, the editor's), so that every mark the format knows (emphasis, lists at any depth, rules,
 // breaks, escapes, tables, divs) is a mark, not words. A type's `prose` keeps those marks, as counting words wants.
-import type { DocumentType } from '@kuraa-writer/kernel';
+// What is not prose is as the type reads its nodes (0428 §3: `semantics.code`, `note`, `lineBreak`), and its header
+// stepped over as the type does (§2: `header.body`).
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 
-const HEADER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
-/** How much of a Markdown document's text past its header is read for its start: more than a list shows, in blocks. */
+/** How much of a document's text past its header is read for its start: more than a list shows, in blocks. */
 const READ = 4000;
 
 /**
- * The start of a Markdown document's text that is read: its header and READ characters past it, on to where that
- * block ends (a blank line) if it does soon, so a long document is not read whole for a line of it.
+ * The start of a document's text after its header that is read: READ characters, on to where that block ends (a blank
+ * line) if it does soon, so a long document is not read whole for a line of it.
  */
-function startOf(text: string): string {
-  const read = (HEADER.exec(text)?.[0].length ?? 0) + READ;
-  if (text.length <= read) return text;
-  const end = text.indexOf('\n\n', read);
-  return text.slice(0, end >= 0 && end < read + READ ? end : read + READ);
+function startOf(body: string): string {
+  if (body.length <= READ) return body;
+  const end = body.indexOf('\n\n', READ);
+  return body.slice(0, end >= 0 && end < READ + READ ? end : READ + READ);
 }
 
-/** A Markdown document's words as a reader reads them, in order, one space between each; up to `chars` of them and an ellipsis. */
-export function readerStart(type: Pick<DocumentType, 'parse' | 'prose' | 'markdown'>, text: string, chars: number): string {
+/** The type a document's start is read by: one that reads its nodes and steps over its header. */
+export type StartType = Pick<DocumentType, 'parse' | 'prose' | 'semantics' | 'header'>;
+
+/** Whether a type's documents' start is read by their nodes (`readerStart`), not their prose alone. */
+export const readsStart = (type: StartType): boolean => !!type.semantics && !!type.header?.body;
+
+/** A document's words as a reader reads them, in order, one space between each; up to `chars` of them and an ellipsis. */
+export function readerStart(type: StartType, text: string, chars: number): string {
   let words: string;
+  const meaning = type.semantics;
   try {
     const parts: string[] = [];
-    type.parse(startOf(text)).doc.descendants((node) => {
-      // Notes are read where they are called for, not as the document's start.
-      if (node.type.spec.code || node.type.name === 'footnote_def') return false;
+    const body = type.header?.body ? type.header.body(text) : text;
+    type.parse(startOf(body)).doc.descendants((node) => {
+      // Code is not prose; notes are read where they are called for, not as the document's start.
+      if (meaning?.code?.(node) || meaning?.note?.(node)?.part === 'text' || type.header?.block?.is(node)) return false;
       if (!node.isTextblock) return true;
-      parts.push(node.textBetween(0, node.content.size, ' ', (leaf) => (leaf.type.name === 'hard_break' ? ' ' : '')));
+      parts.push(node.textBetween(0, node.content.size, ' ', (leaf) => (meaning?.lineBreak?.(leaf) ? ' ' : '')));
       return false;
     });
     words = parts.join(' ');

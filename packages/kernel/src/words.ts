@@ -8,6 +8,10 @@
 // now: telling their words apart takes a dictionary, which the hub's Node does
 // not have, and counts must be the same in the hub and the page (0158).
 import type { Node as PMNode } from 'prosemirror-model';
+import type { DocumentHeaderBlock, DocumentLines, DocumentSemantics } from './index.js';
+
+/** What `liveWords` reads of a document's type: what its code is, and its header's block (0428). */
+type WordsType = { semantics?: Pick<DocumentSemantics, 'code'>; header?: { block?: Pick<DocumentHeaderBlock, 'is'> }; lines?: Pick<DocumentLines, 'line'> };
 
 /** Letters or digits, with apostrophes and hyphens inside; or one character of a script written without spaces. */
 const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}\p{M}]+(?:['’‐-][\p{L}\p{N}\p{M}]+)*/gu;
@@ -56,14 +60,20 @@ export function wordChange(before: string | null, after: string | null): { net: 
 /**
  * The words of a document as it is open, counted as a file's are: each
  * paragraph's text, but code (blocks, inline), the header, maths and other
- * atoms, which are not prose. (Words' and Composition's: 0094, 0120.)
+ * atoms, which are not prose. (Words' and Composition's: 0094, 0120.) Its
+ * blocks of code, its header and its lines (a file of lines has no prose) as
+ * its `type` says (0428: `semantics.code`, `header.block`, `lines`), where
+ * given; else the blocks its schema marks as code.
  * @since feature-kit 5.0
  */
-export function liveWords(doc: PMNode): number {
+export function liveWords(doc: PMNode, type?: WordsType): number {
   let n = 0;
+  const notProse = type
+    ? (node: PMNode) => !!type.semantics?.code?.(node) || !!type.header?.block?.is(node) || node.type.name === type.lines?.line
+    : (node: PMNode) => !!node.type.spec.code;
   doc.descendants((node) => {
     // Code blocks, the header (its YAML), raw blocks and display maths: not prose.
-    if (node.type.spec.code) return false;
+    if (notProse(node)) return false;
     if (!node.isTextblock) return true;
     let text = '';
     node.forEach((child) => {

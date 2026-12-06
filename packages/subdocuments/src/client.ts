@@ -101,17 +101,18 @@ const isDocument = (ctx: PageContext, path: string) => !!ctx.files.typeOf(path)?
 async function split(ctx: PageContext, path: string, type: DocumentType, view: EditorView): Promise<void> {
   const { from, to } = view.state.selection;
   const planned = view.state.doc;
-  const plan = planSplit(planned, from, to);
+  const plan = planSplit(planned, type, from, to);
   if (plan === 'start' || plan === 'empty') {
     ctx.notify(plan === 'start' ? S.splitStart : S.splitEmpty, 'warn');
     return;
   }
   const title = plan.title ?? (await ctx.window.ask(S.splitTitleAsk, '', S.splitOk))?.replace(/\s+/g, ' ').trim();
-  if (!title || !type.title) return;
+  const titled = type.header?.title;
+  if (!title || !titled) return;
   // Its label, status and keywords go with it (it is part of the same work); not its synopsis, which was the whole's.
   const fields = type.header?.read(type.serialize(planned)) ?? {};
   const kept = Object.fromEntries(['label', 'status', 'keywords'].filter((k) => fields[k] !== undefined && fields[k] !== null && fields[k] !== '').map((k) => [k, fields[k]]));
-  let text = type.title.write(type.serialize(plan.tail), title);
+  let text = titled.write(type.serialize(plan.tail), title);
   if (type.header && Object.keys(kept).length) text = type.header.write(text, kept);
   let made: { path: string; names: string[] };
   try {
@@ -156,10 +157,12 @@ async function mergeNext(ctx: PageContext, path: string, type: DocumentType, vie
     }
     if (!(await ctx.window.confirm(S.mergeAsk(next.title), S.mergeOk))) return;
     const { text } = await ctx.route(TEXT, { query: { path: next.path } });
-    const blocks = relabelled(bodyBlocks(type.parse(text).doc), footnoteLabels(view.state.doc));
-    const schema = view.state.schema;
+    const blocks = relabelled(bodyBlocks(type.parse(text).doc, type), footnoteLabels(view.state.doc, type), type);
     const first = blocks[0];
-    const heading = first?.type.name === 'heading' && first.textContent.trim() === next.title ? [] : [schema.nodes.heading!.create({ level: 1 }, schema.text(next.title))];
+    // Under its title as a heading, as its type makes one (0428 §3); none where it has none, or begins with it.
+    const begins = !!first && (type.semantics?.heading?.(first) ?? null) !== null && first.textContent.trim() === next.title;
+    const made = begins ? null : type.semantics?.make?.heading?.(1, next.title);
+    const heading = made ? [made] : [];
     // Deleted first: if it cannot be, nothing is added here.
     await ctx.files.delete(next.path);
     const tr = view.state.tr.insert(view.state.doc.content.size, [...heading, ...blocks]);
@@ -177,7 +180,7 @@ async function mergeNext(ctx: PageContext, path: string, type: DocumentType, vie
 async function joinAt(ctx: PageContext, before: string, after: string): Promise<void> {
   const type = ctx.files.typeOf(before);
   const view = views.get(before);
-  if (!type?.title || !view) {
+  if (!type?.header?.title || !view) {
     ctx.notify(S.mergeNotOpen, 'warn');
     return;
   }
@@ -187,7 +190,7 @@ async function joinAt(ctx: PageContext, before: string, after: string): Promise<
 /** Merge with next document, asked for on a document's menu in the tree (0192): in its live editor, opened if it is not. */
 async function mergeFrom(ctx: PageContext, path: string): Promise<void> {
   const type = ctx.files.typeOf(path);
-  if (!type?.title) return;
+  if (!type?.header?.title) return;
   const view = await viewOf(ctx, path);
   if (!view) {
     ctx.notify(S.mergeNotOpen, 'warn');
@@ -232,7 +235,7 @@ export const subdocumentsClient = definePage('subdocuments', (ctx) => {
           })]),
           commands: {
             split: (view) => {
-              if (document.readOnly || !document.type.title) return false;
+              if (document.readOnly || !document.type.header?.title) return false;
               void split(ctx, document.path, document.type, view);
               return true;
             },

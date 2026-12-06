@@ -4,6 +4,7 @@
 // workspace.
 import { documentIdOf, workspacePath } from '@kuraa-writer/feature-kit/workspace';
 import type { Node as PMNode } from 'prosemirror-model';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 
 /** What a document links to: documents by their ids, and workspace files by their paths. */
 export interface LinksOut {
@@ -11,15 +12,14 @@ export interface LinksOut {
   paths: string[];
 }
 
-/** What a document (`from`, its parsed `doc`) links to. */
-export function linksOut(doc: PMNode, from: string): LinksOut {
+/** What a document (`from`, its parsed `doc`) links to, as its `type` reads its nodes (0428 §3: `semantics.links`). */
+export function linksOut(doc: PMNode, from: string, type: Pick<DocumentType, 'semantics'> | undefined): LinksOut {
   const ids = new Set<string>();
   const paths = new Set<string>();
+  const links = type?.semantics?.links;
+  if (!links) return { ids: [], paths: [] };
   doc.descendants((node) => {
-    if (node.type.name === 'doc_link' && node.attrs.id) ids.add(String(node.attrs.id));
-    for (const mark of node.marks) {
-      if (mark.type.name !== 'link') continue;
-      const href = String(mark.attrs.href ?? '');
+    for (const href of links(node)) {
       const id = documentIdOf(href);
       if (id !== null) ids.add(id);
       else {
@@ -42,12 +42,12 @@ export class LinksCache {
 
   constructor(private readonly digest: (text: string) => string) {}
 
-  /** What a document links to, its text as it is now; `parse` only where it changed. */
-  of(path: string, text: string, parse: () => PMNode): LinksOut {
+  /** What a document of `type` links to, its text as it is now; `parse` only where it changed. */
+  of(path: string, text: string, parse: () => PMNode, type: Pick<DocumentType, 'semantics'> | undefined): LinksOut {
     const digest = this.digest(text);
     const was = this.kept.get(path);
     if (was?.digest === digest) return was.out;
-    const out = linksOut(parse(), path);
+    const out = linksOut(parse(), path, type);
     this.kept.set(path, { digest, out });
     return out;
   }

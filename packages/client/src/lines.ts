@@ -2,7 +2,7 @@
 // one node per line (see packages/format-text). Highlighting runs CodeMirror's
 // parsers over the document text, outside any CodeMirror editor, and shows the
 // result as decorations, so remote cursors and presence work as in prose.
-import type { LayoutHint } from '@kuraa-writer/kernel';
+import type { DocumentLines } from '@kuraa-writer/kernel';
 import type { Node as PMNode, NodeType, Schema, Slice } from 'prosemirror-model';
 import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
@@ -14,7 +14,8 @@ import { highlightTree } from '@lezer/highlight';
 import { highlighter, language as languageNamed, languagePending, loadLanguage } from './languages.js';
 import { historyKeys } from './editing.js';
 
-type Lines = Extract<LayoutHint, { kind: 'lines' }>;
+/** What a type's documents are as lines (0428 §1: `DocumentType.lines`). */
+type Lines = DocumentLines;
 
 /** Files longer than this are shown without highlighting. */
 const MAX_HIGHLIGHT = 2_000_000;

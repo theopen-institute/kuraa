@@ -14,7 +14,7 @@ const props = defineProps<{ ctx: PageContext; here: InspectorHere }>();
 const here = props.here;
 const ctx = props.ctx;
 // The inspector gives the open document's view (inspector.sections 1.0): its words counted from it as it is typed.
-const { words, target, hasHeader, recount } = useLiveWords(ctx, { path: here.path, header: here.header, words: () => viewWords(here.view()), onDocument: here.onDocument });
+const { words, target, hasHeader, recount } = useLiveWords(ctx, { path: here.path, header: here.header, words: () => { const path = here.path(); return viewWords(here.view(), path ? ctx.files.typeOf(path) : undefined); }, onDocument: here.onDocument });
 void load(ctx);
 
 const today = computed(() => {

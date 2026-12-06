@@ -5,7 +5,14 @@
 // Footnotes travel with their references: Pandoc keeps a footnote's text in a
 // definition of its own (`[^1]: …`), anywhere in the document. A definition goes
 // with the text that refers to it; one referred to from both sides is in both.
+//
+// Its footnotes, headings and header as the document's type reads them (0428 §3: `semantics.note`, `heading`,
+// `make.heading`; §2: `header.block`), so another format's documents split as its nodes say.
 import { Fragment, type Node } from 'prosemirror-model';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
+
+/** What a split reads of a document's type: what its nodes mean, and its header's block. */
+export type SplitType = Pick<DocumentType, 'semantics' | 'header'>;
 
 /** A split, worked out: where the document is cut, the new document's title and text, and what changes in the one split. */
 export interface SplitPlan {
@@ -24,22 +31,27 @@ export interface SplitPlan {
 /** Why a document cannot be split there: nothing would stay (the cursor at its start, or in its header), or nothing would go. */
 export type SplitRefusal = 'start' | 'empty';
 
-const labelsIn = (doc: Node, from: number, to: number): Set<string> => {
+const labelsIn = (doc: Node, from: number, to: number, type: SplitType): Set<string> => {
   const out = new Set<string>();
   doc.nodesBetween(from, to, (n) => {
-    if (n.type.name === 'footnote_ref') out.add(String(n.attrs.label));
+    const note = type.semantics?.note?.(n);
+    if (note?.part === 'mark') out.add(note.label);
   });
   return out;
 };
 
-/** The footnote definitions at the document's top level, with where each is. */
-function definitions(doc: Node): { node: Node; from: number; to: number; label: string }[] {
+/** The footnotes' texts at the document's top level (Pandoc's definitions), with where each is. */
+function definitions(doc: Node, type: SplitType): { node: Node; from: number; to: number; label: string }[] {
   const out: { node: Node; from: number; to: number; label: string }[] = [];
   doc.forEach((node, offset) => {
-    if (node.type.name === 'footnote_def') out.push({ node, from: offset, to: offset + node.nodeSize, label: String(node.attrs.label) });
+    const note = type.semantics?.note?.(node);
+    if (note?.part === 'text') out.push({ node, from: offset, to: offset + node.nodeSize, label: note.label });
   });
   return out;
 }
+
+/** Whether a block is a footnote's text. */
+const isNoteText = (node: Node, type: SplitType): boolean => type.semantics?.note?.(node)?.part === 'text';
 
 const hasContent = (f: Fragment): boolean => {
   let any = false;
@@ -56,13 +68,13 @@ const hasContent = (f: Fragment): boolean => {
  * all from the cursor (or the selection's start) goes into a new document,
  * titled by the selected text, or by the heading it begins with (taken out of
  * its text), or by what the person is asked. At the start of a paragraph, the
- * cut is before it. Never in the header (`front_matter`).
+ * cut is before it. Never in the header (its type's `header.block`).
  */
-export function planSplit(doc: Node, from: number, to: number = from): SplitPlan | SplitRefusal {
+export function planSplit(doc: Node, type: SplitType, from: number, to: number = from): SplitPlan | SplitRefusal {
   const $from = doc.resolve(from);
   const at = $from.depth > 0 && $from.parentOffset === 0 ? $from.before($from.depth) : from;
   const first = doc.firstChild;
-  const headerEnd = first?.type.name === 'front_matter' ? first.nodeSize : 0;
+  const headerEnd = first && type.header?.block?.is(first) ? first.nodeSize : 0;
   if (at <= headerEnd) return 'start';
   const end = doc.content.size;
   if (at >= end) return 'empty';
@@ -70,18 +82,18 @@ export function planSplit(doc: Node, from: number, to: number = from): SplitPlan
   if (!hasContent(content)) return 'empty';
   let title: string | null = null;
   if (to > from) title = doc.textBetween(from, to, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || null;
-  else if (content.firstChild?.type.name === 'heading' && content.firstChild.textContent.trim() && at === $from.before(Math.max(1, $from.depth))) {
+  else if (content.firstChild && (type.semantics?.heading?.(content.firstChild) ?? null) !== null && content.firstChild.textContent.trim() && at === $from.before(Math.max(1, $from.depth))) {
     title = content.firstChild.textContent.replace(/\s+/g, ' ').trim().slice(0, 200);
     content = content.cut(content.firstChild.nodeSize);
     if (!hasContent(content)) return 'empty';
   }
-  const before = labelsIn(doc, 0, at);
-  const after = labelsIn(doc, at, end);
-  const defs = definitions(doc);
+  const before = labelsIn(doc, 0, at, type);
+  const after = labelsIn(doc, at, end, type);
+  const defs = definitions(doc, type);
   // What goes: its blocks but the definitions among them, then every definition it refers to, wherever it was.
   const blocks: Node[] = [];
   content.forEach((n) => {
-    if (n.type.name !== 'footnote_def') blocks.push(n);
+    if (!isNoteText(n, type)) blocks.push(n);
   });
   for (const d of defs) if (after.has(d.label)) blocks.push(d.node);
   const tail = doc.type.createAndFill(null, Fragment.from(blocks)) ?? doc.type.create(null, Fragment.from(blocks));
@@ -119,7 +131,7 @@ export function cutNow(planned: Node, plan: SplitPlan, now: Node): { at: number;
  * other has them already (`1` → `1-2`), so each note keeps its own text: the
  * blocks to append, as they are or relabelled.
  */
-export function relabelled(blocks: readonly Node[], taken: ReadonlySet<string>): Node[] {
+export function relabelled(blocks: readonly Node[], taken: ReadonlySet<string>, type: SplitType): Node[] {
   const used = new Set(taken);
   const map = new Map<string, string>();
   const labelOf = (old: string): string => {
@@ -135,9 +147,11 @@ export function relabelled(blocks: readonly Node[], taken: ReadonlySet<string>):
     return next;
   };
   const visit = (node: Node): Node => {
-    if (node.type.name === 'footnote_ref' || node.type.name === 'footnote_def') {
-      const label = labelOf(String(node.attrs.label));
-      if (label !== node.attrs.label) return node.type.create({ ...node.attrs, label }, node.content.size ? mapContent(node.content) : node.content, node.marks);
+    const note = type.semantics?.note?.(node);
+    if (note) {
+      // Its label written where Pandoc's notes keep it (their `label`): the one format with notes.
+      const label = labelOf(note.label);
+      if (label !== note.label) return node.type.create({ ...node.attrs, label }, node.content.size ? mapContent(node.content) : node.content, node.marks);
     }
     return node.content.size ? node.copy(mapContent(node.content)) : node;
   };
@@ -150,19 +164,20 @@ export function relabelled(blocks: readonly Node[], taken: ReadonlySet<string>):
 }
 
 /** The footnote labels a document has, referred to or defined. */
-export function footnoteLabels(doc: Node): Set<string> {
+export function footnoteLabels(doc: Node, type: SplitType): Set<string> {
   const out = new Set<string>();
   doc.descendants((n) => {
-    if (n.type.name === 'footnote_ref' || n.type.name === 'footnote_def') out.add(String(n.attrs.label));
+    const note = type.semantics?.note?.(n);
+    if (note) out.add(note.label);
   });
   return out;
 }
 
-/** A document's blocks but its header (`front_matter`): what is appended when it is merged into another. */
-export function bodyBlocks(doc: Node): Node[] {
+/** A document's blocks but its header (its type's `header.block`): what is appended when it is merged into another. */
+export function bodyBlocks(doc: Node, type: SplitType): Node[] {
   const out: Node[] = [];
   doc.forEach((n) => {
-    if (n.type.name !== 'front_matter') out.push(n);
+    if (!type.header?.block?.is(n)) out.push(n);
   });
   return out;
 }

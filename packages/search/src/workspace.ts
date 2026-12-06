@@ -617,9 +617,10 @@ export class WorkspaceIndex {
     const lang = await this.languageOf(path, text, had?.lang ?? null, shown);
     await loadStemmer(lang);
     const type = this.ctx.typeOf(path);
-    const title = type?.title?.read(text) ?? '';
+    const titled = type?.header?.title;
+    const title = titled?.read(text) ?? '';
     const header = type?.header ? (type.header.read(text) ?? {}) : null;
-    const facts: Facts = { fields: header && plainFields(header), words: proseWords(type, text), title: type?.title ? title || null : null, type: type?.id ?? null, typeLabel: type?.label ?? null };
+    const facts: Facts = { fields: header && plainFields(header), words: proseWords(type, text), title: titled ? title || null : null, type: type?.id ?? null, typeLabel: type?.label ?? null };
     const body: string[] = [];
     scan(text, lang, (term) => body.push(term));
     const head: string[] = [];

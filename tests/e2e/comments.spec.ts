@@ -84,7 +84,11 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(card).toHaveCount(0);
 
   // A comment begun (⌥⌘M) and clicked away from: kept open while something is typed in it; Esc drops it.
+  // The keys act on the editor's selection, which it reads from the page's a moment after selectText (selectionchange):
+  // a key pressed before then finds the caret where the thread left it, nothing selected. Its actions beside the
+  // selection say it has it.
   await editor.locator('p', { hasText: 'Nobody' }).selectText();
+  await expect(page.getByTestId('annotations-comment')).toBeVisible();
   await page.keyboard.press(`${mod}+Alt+m`);
   await expect(box).toBeVisible();
   await page.keyboard.type('Half a thought');

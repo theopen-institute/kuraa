@@ -7,7 +7,7 @@
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/feature-kit/host';
 import { proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { bookItems, joinBook, type BookPart, type CompileEntry } from './book.js';
-import { isCoverImage, isTemplate } from './settings.js';
+import { isBookDocument, isCoverImage, isTemplate } from './settings.js';
 
 /** How a folder is compiled (0093, 0106), as the panel asks the core's render for it: its `compile`. */
 export interface CompileRequest {
@@ -115,13 +115,14 @@ async function workspace(ctx: WorkspaceContext, folder: string): Promise<{ paths
     }
     if (ctx.belongsTo(path) !== null) continue;
     const type = ctx.typeOf(path);
-    if (!type?.title) {
+    const titled = type?.header?.title;
+    if (!type || !titled) {
       entries.push({ path });
       continue;
     }
     const text = await textOf(ctx, path);
     texts.set(path, text);
-    entries.push({ path, title: text === null ? null : type.title.read(text), book: !!type.markdown });
+    entries.push({ path, title: text === null ? null : titled.read(text), book: isBookDocument(type) });
   }
   return { paths, entries, orders, texts };
 }
@@ -173,8 +174,11 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
       parts.push(i);
       continue;
     }
-    const text = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
-    if (text === null) return `${i.path} could not be read.`;
+    const read = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
+    if (read === null) return `${i.path} could not be read.`;
+    // Joined as Pandoc's Markdown, as its type writes it (0428 §4: `toPandoc`).
+    const toPandoc = ctx.typeOf(i.path)?.toPandoc;
+    const text = toPandoc ? toPandoc(read) : read;
     // A folder's own text (0147) has no heading of its own: its folder's is its title.
     const title = i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null;
     const anchor = `kuraa-document-${Object.keys(anchors).length + 1}`;

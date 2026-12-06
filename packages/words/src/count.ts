@@ -6,8 +6,11 @@ import { liveWords, proseWords } from '@kuraa-writer/feature-kit/workspace';
 
 export { liveWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 
-/** The words in ProseMirror's document of a live view, as it is typed; null where there is no view. */
-export const viewWords = (view: { state: { doc: PMNode } } | null): number | null => (view ? liveWords(view.state.doc) : null);
+/**
+ * The words in ProseMirror's document of a live view, as it is typed; null where there is no view. Its code and header
+ * as its type says (0428 §3).
+ */
+export const viewWords = (view: { state: { doc: PMNode } } | null, type?: Parameters<typeof liveWords>[1]): number | null => (view ? liveWords(view.state.doc, type) : null);
 
 /**
  * The words of the open document: from ProseMirror's document where its surface has one (as it is typed, without
@@ -16,7 +19,7 @@ export const viewWords = (view: { state: { doc: PMNode } } | null): number | nul
  */
 export function wordsOf(open: OpenDocument): number | null {
   const view = open.view();
-  if (view) return liveWords(view.state.doc);
+  if (view) return liveWords(view.state.doc, open.type);
   const text = open.text();
   return text === null ? null : proseWords(open.type, text);
 }

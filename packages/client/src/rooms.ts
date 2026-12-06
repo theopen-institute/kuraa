@@ -17,7 +17,7 @@
 import { computed, markRaw, shallowReactive, watch } from 'vue';
 import type { Node as PMNode } from 'prosemirror-model';
 import { browserStorage, type FeatureState, type Json, type ProseMirrorRoom, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/feature-kit/client';
-import type { DocumentType } from '@kuraa-writer/kernel';
+import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import type { HostApi, RunInfo } from './api.js';
 import { carryOver } from './carry.js';
@@ -158,8 +158,8 @@ export function useRooms(ctx: RoomsContext) {
     // A runner whenever the document may have code to run, though what the host runs is not known yet (the workspace's
     // answer can come after the document opens) or runs nothing: told when that changes, it shows its chunks as they
     // then stand. Shown once the room is ready.
-    const hints = type?.editor?.nodeViews ?? {};
-    const runnable = Object.values(hints).some((h) => h.kind === 'code' && h.run);
+    // As its type reads its nodes (0428 §3: a block its `semantics.code` says runs).
+    const runnable = !!type && runsCode(type);
     const runner = runnable ? markRaw(new ChunkRunner(api, path, runInfo(), user)) : null;
     let runnerShown = false;
     let runnerLoaded = false;

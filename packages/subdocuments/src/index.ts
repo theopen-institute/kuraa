@@ -65,7 +65,8 @@ export async function shownNames(ctx: WorkspaceContext, folder: string, paths: r
     }
     if (hidden(rest)) continue;
     const type = ctx.typeOf(p);
-    files.push({ path: p, title: type?.title ? type.title.read((await textNow(ctx, p)) ?? '') : null });
+    const titled = type?.header?.title;
+    files.push({ path: p, title: titled ? titled.read((await textNow(ctx, p)) ?? '') : null });
   }
   const own = folder ? folderTextName([...files.map((f) => nameOf(f.path))]) : null;
   files.sort(byShownName);
@@ -129,7 +130,8 @@ export const subdocumentsFeature = defineHost({
           const path = `${folder}/index.md`;
           const type = ctx.typeOf(path);
           const title = nameOf(folder);
-          const text = type?.title ? type.title.write('\n', title) : `---\ntitle: ${JSON.stringify(title)}\n---\n`;
+          const titled = type?.header?.title;
+          const text = titled ? titled.write('\n', title) : `---\ntitle: ${JSON.stringify(title)}\n---\n`;
           await ctx.create([{ path, text }], { message: `Give ${folder} a text of its own`, by: person });
           return { path };
         }),

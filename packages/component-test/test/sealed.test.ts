@@ -24,7 +24,7 @@ const PACKAGES = join(import.meta.dirname, '../..');
 const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
 
 interface Manifest { id: string; host?: string; page?: string; runtimes?: string[]; requires?: { [p: string]: string } }
-interface Package { name: string; version: string; kuraa?: Manifest; unsealed?: string; dependencies?: { [name: string]: string } }
+interface Package { name: string; version: string; kuraa?: Manifest; unsealed?: string; dependencies?: { [name: string]: string }; peerDependencies?: { [name: string]: string } }
 
 /** The template's build (templates/component/build.mjs), as an author runs it. */
 type BuildComponent = (root: string, o: { outDir: string; host?: string; page?: string }) => Promise<void>;
@@ -46,12 +46,13 @@ const PAGE = new Set(modules.filter((m) => m.page).map((m) => m.name));
 const packageOf = (spec: string) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]!);
 
 /**
- * Its peers as a component from elsewhere names them: each package it depends on that the host or the page shares, at
- * the range the table says, else at its own version's major (a kit's).
+ * Its peers as a component from elsewhere names them: each package it depends on, or names as a peer already (a host
+ * half alone names feature-kit so, as run-kit does), that the host or the page shares, at the range the table says,
+ * else at its own version's major (a kit's).
  */
 function peers(pkg: Package): { [name: string]: string } {
   const out: { [name: string]: string } = {};
-  for (const name of Object.keys(pkg.dependencies ?? {})) {
+  for (const name of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
     if (!modules.some((m) => packageOf(m.name) === name)) continue;
     const own = name.startsWith('@kuraa-writer/') ? read(name.slice('@kuraa-writer/'.length)).version : null;
     out[name] = modules.find((m) => packageOf(m.name) === name && m.range)?.range ?? `^${own}`;

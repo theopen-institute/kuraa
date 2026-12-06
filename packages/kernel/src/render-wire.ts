@@ -1,4 +1,5 @@
-// What passes between a host and its render page (0300), on the page's WebSocket: a job and what it came to, each one
+// What passes between a host and its render page (0300), on the page's WebSocket (the core's: the host's hub and the
+// app's render page speak it, and a renderer gives only the programs and their files, 0426 H7): a job and what it came to, each one
 // binary message (their files are bytes, often large: no base64); the rest, a few words of JSON.
 //
 //   page → host  {type:'hello', token, programs}   the hub's access code, and the programs the page has
@@ -10,10 +11,12 @@
 //
 // A binary message: the length of its head (4 bytes, little-endian), its head (JSON, its files' paths and lengths as
 // `files`), then the files' bytes one after another.
-import type { JobFiles } from '@kuraa-writer/run-kit';
+
+/** A job's files, by path, as bytes: run-kit's `JobFiles`. */
+type JobFiles = Record<string, Uint8Array>;
 
 export const RENDER_PAGE_PATH = '/hub/render-page';
-/** Where the hub serves the programs the page runs (0300): render-pandoc's page-tools.ts says what each is. */
+/** Where the hub serves the programs the page runs (0300): each renderer's `page` says what its files are (H7). */
 export const RENDER_TOOLS_PATH = '/hub/render-tools/';
 
 export interface JobHead {

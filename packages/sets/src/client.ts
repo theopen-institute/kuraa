@@ -4,6 +4,14 @@
 // menu (no new set from the top level's, ＋'s: a set is made from a folder, 0156);
 // the columns a set puts under each document's title, there (0375). Each a contribution to its point (0417 §3):
 // the inspector's section, the line under the title, the folder's tab, a folder's menu and its mark.
+//
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, the editor's and the
+// inspector's contracts, Vue) and its own files (yaml built in); its look is its own (`styles`, from styles.css, every
+// class it draws starting "sets-", its inspector section's fields too). A list's rows are dragged with the page's
+// drags (`ctx.drag`: items carrying the list's own data and their file's drag, sticky targets by their edges, `onDrag`
+// to show the row dragged), never a copy of Pragmatic drag and drop of its own. A document's start is read by its
+// type's meaning (reading.ts: `semantics`, `header.body`). packages/component-test/test/sealed.test.ts builds and
+// checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_TABS, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
@@ -15,6 +23,7 @@ import { SAVE_SET, UNSET } from './routes.js';
 import { SET_FILE } from './set.js';
 import { forget, load, sets, setKnown } from './store.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** A list: three lines, each with a box before it. */
 const LIST = { paths: ['M2.5 3.5h2v2h-2z', 'M2.5 7h2v2h-2z', 'M2.5 10.5h2v2h-2z', 'M6.5 4.5h7', 'M6.5 8h7', 'M6.5 11.5h7'] };
@@ -114,6 +123,7 @@ export const setsClient = definePage('sets', (ctx) => {
         },
       }),
     ],
+    styles: STYLES,
     close() {
       forget();
     },

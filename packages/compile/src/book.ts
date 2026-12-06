@@ -19,9 +19,9 @@ export interface CompileEntry {
   /** A document's title (null: none); absent for other files. */
   title?: string | null;
   /**
-   * A document a book is made of: its type's text is pandoc's Markdown
-   * (DocumentType.markdown, 0123), as Pandoc markdown's and R Markdown's are
-   * (R Markdown's chunks are not run when compiled, and show as code).
+   * A document a book is made of: its type gives its text as Pandoc's Markdown
+   * (`toPandoc`, 0428 §4; before, `markdown`, 0123), as Pandoc markdown's and R
+   * Markdown's do (R Markdown's chunks are not run when compiled, and show as code).
    */
   book?: boolean;
 }

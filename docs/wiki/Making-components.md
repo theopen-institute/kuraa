@@ -144,9 +144,13 @@ A document type says what its documents mean, for whatever reads documents of an
 and how to make a heading, a paragraph or a link to a document in its schema), one `header` (its fields in the text,
 its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
 are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
-its merge changes and its schema does not. Kuraa's own components start reading these in place of Pandoc's node names
-with 0428's next step; give them now, beside `outline`, `links`, `title`, `markdown` and the editor's hints, which go
-in `kuraa.format` 4.0.
+its merge changes and its schema does not. Kuraa's own components read these, not Pandoc's node names: a type without
+them has no outline, links, notes or chunks to them, and is not compiled into a book, rendered by Pandoc or published.
+Give them beside `outline`, `links`, `title`, `markdown` and the editor's hints, which go in `kuraa.format` 4.0. A
+renderer says what it reads besides its file extensions (`reads: ['pandoc']`, `kuraa.run.code` 1.1): any document whose
+type gives `toPandoc` and runs no code. Where the host runs no WebAssembly itself (an iPhone's), a renderer's programs
+run in the app's render page, handed each render's files: its `page` (1.1) says which programs it has for the page and
+gives the files the page loads them from, which the hub serves it.
 
 ## The page part's context
 

@@ -11,6 +11,7 @@
 // keeps, are its manifest's (`header`).
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
 import { documentHref, documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
@@ -152,9 +153,10 @@ class DocLinkView implements NodeView {
     this.dom.classList.toggle('kuraa-doc-link-loading', s.state === 'loading');
   };
 
-  constructor(node: PMNode) {
-    this.id = String(node.attrs.id);
-    this.anchor = node.attrs.anchor ? String(node.attrs.anchor) : null;
+  constructor(node: PMNode, private readonly read: (node: PMNode) => { id: string; heading?: string } | null) {
+    const to = read(node);
+    this.id = to?.id ?? '';
+    this.anchor = to?.heading || null;
     this.dom = document.createElement('a');
     this.dom.className = 'kuraa-doc-link';
     this.dom.contentEditable = 'false';
@@ -164,9 +166,10 @@ class DocLinkView implements NodeView {
   }
 
   update(node: PMNode): boolean {
-    if (node.type.name !== 'doc_link') return false;
-    this.id = String(node.attrs.id);
-    this.anchor = node.attrs.anchor ? String(node.attrs.anchor) : null;
+    const to = this.read(node);
+    if (!to) return false;
+    this.id = to.id;
+    this.anchor = to.heading || null;
     this.draw();
     return true;
   }
@@ -207,7 +210,11 @@ function textLinks(doc: PMNode): DecorationSet {
 
 const key = new PluginKey<DecorationSet>('kuraa-links');
 
-function linksPlugin(): Plugin<DecorationSet> {
+/** The open document's links drawn: its links to documents (by its type's node for one, 0428 §3), and `[words](doc:…)`. */
+function linksPlugin(type: DocumentType): Plugin<DecorationSet> {
+  const read = type.semantics?.docLink;
+  // The node its type makes a link to a document with, drawn by its own view.
+  const name = type.semantics?.make?.docLink?.('', undefined)?.type.name;
   return new Plugin<DecorationSet>({
     key,
     state: {
@@ -216,7 +223,7 @@ function linksPlugin(): Plugin<DecorationSet> {
     },
     props: {
       decorations: (state) => key.getState(state),
-      nodeViews: { doc_link: (node) => new DocLinkView(node) },
+      nodeViews: name && read ? { [name]: (node) => new DocLinkView(node, read) } : {},
     },
     view(view: EditorView) {
       const again = () => {
@@ -239,6 +246,7 @@ const linkEditor = (ctx: PageContext, document: EditorDocument): LinkEditor => (
   notify: (text, kind) => ctx.notify(text, kind),
   window: ctx.window,
   dropTarget: (element, target) => ctx.files.dropTarget(element, target),
+  docLink: (id, anchor) => document.type.semantics?.make?.docLink?.(id, anchor || undefined) ?? null,
 });
 
 /** What links do in an open document: draw them, `[[`, a document dropped with ⌥, Link to document…, the bubble. */
@@ -251,7 +259,7 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
     headings: async (path) => (await ctx.route(HEADINGS, { query: { path } })).headings,
   };
   return {
-    plugins: () => [linksPlugin(), pickerPlugin(editor, deps), dropPlugin(editor, deps)],
+    plugins: () => [linksPlugin(document.type), pickerPlugin(editor, deps), dropPlugin(editor, deps)],
     commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, editor, deps) },
     // The link the cursor is in (0250): where it goes, Open (as ⌘-click), and for a format's link Edit (as ⌘K). A
     // plain click in a link puts the cursor there to edit it; where the document may not be changed it opens it, and

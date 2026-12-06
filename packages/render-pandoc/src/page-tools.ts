@@ -1,4 +1,5 @@
-// The programs a render page runs (0300), as the hub serves them to it (RENDER_TOOLS_PATH): what this host has of
+// The programs a render page runs (0300), as the hub serves them to it (the core's RENDER_TOOLS_PATH), given as the
+// renderer's `page` (0426 H7: the host imports no renderer): what this host has of
 // pandoc.wasm, typst.ts and Typst's fonts (where.ts: on an iPhone, the copies the app carries). Nothing else is served
 // there, and nothing of anyone's: these are the programs as published.
 //
@@ -9,15 +10,9 @@
 //   fonts/NAME   one of Typst's fonts
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { RendererPage, RenderPageFile } from '@kuraa-writer/run-kit';
 import { pageGlueOf } from './typst.js';
 import { pandocWasm, typstParts } from './where.js';
-
-export interface RenderPageTool {
-  /** A file to send as it is, or the bytes made for it. */
-  file?: string;
-  text?: string;
-  type: string;
-}
 
 const FONT = /^[\w.-]+\.(otf|ttf|ttc)$/i;
 const fontType = (name: string) => (/\.otf$/i.test(name) ? 'font/otf' : /\.ttc$/i.test(name) ? 'font/collection' : 'font/ttf');
@@ -28,7 +23,7 @@ export function renderPagePrograms(): string[] {
 }
 
 /** What the page may have, by name; null for anything else. */
-export async function renderPageTool(name: string): Promise<RenderPageTool | null> {
+export async function renderPageTool(name: string): Promise<RenderPageFile | null> {
   const pandoc = pandocWasm();
   const typst = typstParts();
   const fonts = typst ? (await readdir(typst.fonts).catch(() => [] as string[])).filter((n) => FONT.test(n)).sort() : [];
@@ -41,3 +36,6 @@ export async function renderPageTool(name: string): Promise<RenderPageTool | nul
   if (font && fonts.includes(font)) return { file: join(typst.fonts, font), type: fontType(font) };
   return null;
 }
+
+/** The renderer's page (run.code 1.1): its programs and their files. */
+export const pandocPage: RendererPage = { programs: renderPagePrograms, file: renderPageTool };

@@ -37,7 +37,8 @@ function toggle(ctx: PageContext): void {
  */
 function wordsOf(open: OpenDocument): number | null {
   const view = open.view();
-  if (view) return liveWords(view.state.doc);
+  // Its code and header as its type says (0428 §3).
+  if (view) return liveWords(view.state.doc, open.type);
   const text = open.text();
   return text === null ? null : proseWords(open.type, text);
 }

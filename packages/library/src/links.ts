@@ -65,11 +65,14 @@ export interface NoteText {
   conflicts(text: string): number;
 }
 
-/** What a type gives for it; null where it lacks a part (a document of it is then not kept in step with a note). */
+/**
+ * What a type gives for it; null where it lacks a part (a document of it is then not kept in step with a note): its
+ * header's title, body and fields (0428 §2), and its merge.
+ */
 export function noteTextOf(type: DocumentType | undefined): NoteText | null {
   const header = type?.header;
-  const title = type?.title;
-  if (!type?.markdown || !title || !header?.body || !header.withBody || !type.merge) return null;
+  const title = header?.title;
+  if (!type || !title || !header.body || !header.withBody || !type.merge) return null;
   const { body, withBody } = header;
   return {
     title: (text) => title.read(text),

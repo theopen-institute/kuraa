@@ -3,6 +3,7 @@
 // file. A heading reworded keeps the links to it: the identifier it had is kept as another name for the one it has
 // now (an alias), worked out on each device from the versions it sees, never written into any document.
 import type { Node as PMNode } from 'prosemirror-model';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { pandocIdentifier } from './contract.js';
 
 export { pandocIdentifier } from './contract.js';
@@ -43,12 +44,18 @@ function headingLines(text: string): number[] {
   return out;
 }
 
-/** A document's headings (its parsed `doc`, and its `text` for their lines), as a link names them. */
-export function headingsOf(doc: PMNode, text: string): Heading[] {
+/**
+ * A document's headings (its parsed `doc`, and its `text` for their lines), as a link names them: its headings as its
+ * `type` reads them (0428 §3: `semantics.heading`), each named by its own identifier (`{#harbour}`) or its words.
+ */
+export function headingsOf(doc: PMNode, text: string, type: Pick<DocumentType, 'semantics'> | undefined): Heading[] {
   const found: Omit<Heading, 'line'>[] = [];
   const used = new Map<string, number>();
+  const heading = type?.semantics?.heading;
+  if (!heading) return [];
   doc.descendants((node) => {
-    if (node.type.name !== 'heading') return true;
+    const level = heading(node);
+    if (level === null) return true;
     const own = /(?:^|[\s{])#([^\s}]+)/.exec(String(node.attrs.attrs ?? ''))?.[1];
     const words = node.textContent.trim();
     let anchor = own ?? pandocIdentifier(words);
@@ -58,7 +65,7 @@ export function headingsOf(doc: PMNode, text: string): Heading[] {
       used.set(anchor, n + 1);
       if (n > 0) anchor = `${anchor}-${n}`;
     }
-    found.push({ anchor, text: words, level: Number(node.attrs.level) || 1, own: own !== undefined });
+    found.push({ anchor, text: words, level, own: own !== undefined });
     return false;
   });
   const lines = headingLines(text);

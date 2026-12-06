@@ -41,7 +41,7 @@ const ICON_LINE = new RegExp(`^${ICON_FIELD}[ \\t]*:`, 'm');
 
 /** A document's icon (0413), as its header says it: null where it has none, or its type has no header fields. */
 function iconIn(text: string, type: DocumentType): string | null {
-  if (!type.title || !type.header || !ICON_LINE.test(text)) return null;
+  if (!type.header?.title || !ICON_LINE.test(text)) return null;
   const icon = documentIcon(type.header.read(text)?.[ICON_FIELD]);
   return icon ? iconValue(icon) : null;
 }
@@ -86,7 +86,7 @@ export class FileList {
     // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
     if (!type) return { path, type: shownTypeFor(this.host.shown, path)?.id ?? null };
     const entry: TreeEntry = { path, type: type.id };
-    const facts = (text: string) => ({ title: type.title?.read(text) ?? null, icon: iconIn(text, type), conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
+    const facts = (text: string) => ({ title: type.header?.title?.read(text) ?? null, icon: iconIn(text, type), conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
     let found: Omit<FileFacts, 'stamp'>;
     const rec = this.port.roomAt(branch, path);
     if (rec) found = facts(type.serialize(this.port.current(rec), rec.previous));
@@ -109,7 +109,7 @@ export class FileList {
       }
     }
     if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
-    if (type.title) entry.title = found.title;
+    if (type.header?.title) entry.title = found.title;
     if (found.icon) entry.icon = found.icon;
     if (found.conflicts) entry.conflicts = found.conflicts;
     return entry;

@@ -40,8 +40,8 @@ export function changedParts(type: DocumentType, before: string, after: string):
     let heading: string | null = null;
     return p.blocks.map((r, i) => {
       const node = i < p.doc.childCount ? p.doc.child(i) : null;
-      if (node && type.outline?.heading(node) != null) heading = node.textContent.trim();
-      const part = node && type.outline?.header?.(node) ? 'header' : heading;
+      if (node && type.semantics?.heading?.(node) != null) heading = node.textContent.trim();
+      const part = node && type.header?.block?.is(node) ? 'header' : heading;
       return { key: text.slice(r.from, r.to).trimEnd(), part };
     });
   };
@@ -66,14 +66,14 @@ export function changedParts(type: DocumentType, before: string, after: string):
 export function describeEdit(type: DocumentType | undefined, path: string, before: string | null, after: string, people: string[], beside: string[] = []): string {
   const file = path.slice(path.lastIndexOf('/') + 1);
   // A title may hold a line break (a quoted one in a header), a name whatever was typed: each one line here (0136).
-  const name = oneLine(type?.title?.read(after) ?? '') || file;
+  const name = oneLine(type?.header?.title?.read(after) ?? '') || file;
   const who = [...new Set(people.map(oneLine).filter(Boolean))];
   const by = who.length ? ` (${who.join(', ')})` : '';
   // Only what features keep beside it changed (0082): what they say of it, for the document.
   if (beside.length && before === after) return `${name}: ${beside.join(', ')}${by}`;
   const verb = before === null ? 'Create' : 'Edit';
-  // Parts are headings, as its type says (0298: `outline`): types without (source files) have none.
-  const parts = type?.outline && before !== null ? changedParts(type, before, after) : [];
+  // Parts are headings, as its type says (0428 §3: `semantics.heading`): types without (source files) have none.
+  const parts = type?.semantics?.heading && before !== null ? changedParts(type, before, after) : [];
   const shown = parts.length > MAX_PARTS ? `${parts.slice(0, MAX_PARTS).join(', ')} and ${parts.length - MAX_PARTS} more` : parts.join(', ');
   return `${verb} ${name}${shown ? `: ${shown}` : ''}${beside.length ? `; ${beside.join(', ')}` : ''}${by}`;
 }

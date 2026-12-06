@@ -26,10 +26,12 @@ export function mountTextEditor(
   let readOnly = !!o.readOnly;
   const steps = { undo, redo };
   const ctx = editorContext(type, { history: steps, isRemote: () => false, language: () => language, references: o.references, notify: ui.notify, spelling: ui.spelling });
+  // The header's block (0428 §2), which the placeholder does not count.
+  const headerBlock = type.header?.block;
   const stateOf = (text: string) => EditorState.create({
     schema: type.schema,
     doc: type.parse(text).doc,
-    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)],
+    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
   });
   // Its language (0274): told once from the text it opens with, unknown until then.
   let language: string | null = null;

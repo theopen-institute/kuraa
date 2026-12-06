@@ -6,7 +6,7 @@
 // run none: `renderFor` (its own person's devices by default). Offered to nobody, it is still said, so the others can
 // say who could do what they cannot.
 import type { Offer, OfferedFor } from './peers/offers.js';
-import type { DocumentType, NodeViewHint } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Runner } from './runner.js';
 
 /** What a host can do now, offered to `forWhom` (0368). */
@@ -32,24 +32,21 @@ export async function offersHere(runner: Runner, forWhom: { render: OfferedFor; 
 /**
  * Whether a document's text holds this code as a chunk of `language` (0368): the whole chunk, or for a line or
  * selection (`partial`), within one; the chunk's header (`r label, echo = FALSE`) where it does, else null. Its chunks
- * are as its type reads them (a block its `code` hint says can be run, its engine as the hint's `run` says), not as R
- * Markdown's fences would be: a type with no runnable blocks holds none. What a device runs for another is only what
- * its own copy holds, so a device asking can never have code run that the document does not have.
+ * are as its type reads them (a block its `semantics.code` says can be run, its engine as the format reads it: 0428 §3),
+ * not as R Markdown's fences would be: a type with no runnable blocks holds none. What a device runs for another is
+ * only what its own copy holds, so a device asking can never have code run that the document does not have.
  */
 export function chunkHolding(type: DocumentType, text: string, language: string, code: string, partial: boolean): string | null {
-  const hints = new Map<string, Extract<NodeViewHint, { kind: 'code' }>>();
-  for (const [name, h] of Object.entries(type.editor?.nodeViews ?? {})) if (h.kind === 'code' && h.run) hints.set(name, h);
-  if (!hints.size) return null;
+  const codeOf = type.semantics?.code;
+  if (!codeOf) return null;
   let held: string | null = null;
   type.parse(text.replace(/\r\n?/g, '\n')).doc.descendants((node) => {
     if (held !== null) return false;
-    const hint = hints.get(node.type.name);
-    if (!hint) return !node.isTextblock;
-    const header = hint.header ? String(node.attrs[hint.header.attr] ?? '').trim() : '';
-    const engine = header ? (hint.run!.parseHeader?.(header).engine ?? /^[A-Za-z][\w-]*/.exec(header)?.[0] ?? '') : String(node.attrs[hint.run!.engineAttr] ?? '');
-    if (engine.toLowerCase() !== language.toLowerCase()) return false;
+    const run = codeOf(node)?.run;
+    if (!run) return !node.isTextblock;
+    if (run.engine.toLowerCase() !== language.toLowerCase()) return false;
     const body = node.textContent;
-    if (partial ? code.trim() !== '' && body.includes(code) : body === code || body === code.replace(/\n$/, '')) held = header || engine;
+    if (partial ? code.trim() !== '' && body.includes(code) : body === code || body === code.replace(/\n$/, '')) held = run.raw.trim() || run.engine;
     return false;
   });
   return held;

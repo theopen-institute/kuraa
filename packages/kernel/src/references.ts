@@ -122,7 +122,10 @@ export function relativeTarget(docPath: string, path: string): string {
   return [...from.slice(same).map(() => '..'), ...to.slice(same)].join('/');
 }
 
-/** A target written again for a new path: its place in the file (`#…`, `?…`) kept, spaces and the like made safe as Markdown writes them. */
+/**
+ * A target written again for a new path: its place in the file (`#…`, `?…`) kept, spaces and the like made safe as
+ * Markdown writes them. For a reference whose format does not write it (`Reference.write`, format 3.4), until 4.0.
+ */
 function writeTarget(old: Reference, text: string, path: string): string {
   const tail = /[?#].*$/.exec(old.target)?.[0] ?? '';
   const angled = text[old.from] === '<';
@@ -150,7 +153,8 @@ export function rewriteReferences(text: string, refs: Reference[], oldDoc: strin
     const now = moved(was) ?? was;
     // Unchanged where it still names the same file from where the document now is.
     if (workspacePath(newDoc, r.target) === now) continue;
-    const written = writeTarget(r, text, relativeTarget(newDoc, now));
+    // As its format writes it (0428, F2: `Reference.write`); Markdown's way where it does not say.
+    const written = r.write ? r.write(relativeTarget(newDoc, now)) : writeTarget(r, text, relativeTarget(newDoc, now));
     edits.push({ from: r.from, to: r.to, text: written });
     const own = r.column?.find((end) => end.at >= r.to);
     if (!r.column || !own) continue;

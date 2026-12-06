@@ -19,6 +19,7 @@ export { importFields, importOf, isImportPath, IMPORTED_AT, IMPORTED_BY, IMPORTE
 export { commentMarks, drawingText, type PackageResult, type SentComment } from './shared.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
 export { documentIcon, iconValue, ICON_FIELD, type DocumentIcon } from './icons.js';
+export { runsCode } from './semantics.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';
 

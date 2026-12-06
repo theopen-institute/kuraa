@@ -88,7 +88,7 @@ export function readable(source: string, markdown = true): { text: string; at: n
 
 /**
  * A document's text as a reader sees it, read by its type (0298; Markdown's syntax, whatever the type, until then):
- * its blocks' text in order, its header left out (`outline.header`), typography plain, each character with where it is
+ * its blocks' text in order, its header left out (`header.block`, 0428 §2), typography plain, each character with where it is
  * in the source (`sourceMapOf`). A space between blocks, and for an inline node that is not text (a line break, an
  * image, a citation drawn as one: what it shows is not the document's text). Never throws: a type's parse never does.
  * @since feature-kit 5.0
@@ -104,7 +104,7 @@ export function readableOf(type: DocumentType, source: string): { text: string; 
     at.push(i);
   };
   parsed.doc.forEach((block, offset) => {
-    if (type.outline?.header?.(block)) return;
+    if (type.header?.block?.is(block)) return;
     space(map.toText(offset));
     block.descendants((node, pos) => {
       const start = offset + 1 + pos;

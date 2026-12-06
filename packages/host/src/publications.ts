@@ -44,7 +44,7 @@ export async function publishedPage(host: Host, workspace: string, pub: Publicat
   if (!path) return null;
   // In the space it was published from, still: a file moved where fewer read it is not shown through an old link.
   if ((host.spaceOf(path) ?? null) !== pub.space) return null;
-  const renderer = host.runner.standaloneFor(path);
+  const renderer = host.runner.standaloneFor(path, host.typeFor(path));
   if (!renderer?.formats.includes('html') || (await renderer.unavailable('html'))) return null;
   const text = await host.git.fileAt(pub.version, path);
   if (!text) return null;
@@ -72,7 +72,7 @@ function render(host: Host, pub: Publication, path: string, text: Buffer, dir: s
 }
 
 async function renderOnce(host: Host, pub: Publication, path: string, text: Buffer, dir: string): Promise<Buffer | null> {
-  const renderer = host.runner.standaloneFor(path)!;
+  const renderer = host.runner.standaloneFor(path, host.typeFor(path))!;
   const work = join(dir, `render-${hashing('sha1').update(pub.version).digest('hex').slice(0, 12)}`);
   await rm(work, { recursive: true, force: true });
   // The document alone in a folder standing for the workspace; what it refers to is read as the snapshot has it.
@@ -81,7 +81,11 @@ async function renderOnce(host: Host, pub: Publication, path: string, text: Buff
   const input = join(root, ...path.split('/'));
   await mkdir(dirname(input), { recursive: true });
   await mkdir(scratch, { recursive: true });
-  await writeFile(input, text);
+  // As Pandoc's Markdown, to a renderer that reads it (0428 §4), where its type writes it otherwise.
+  const type = host.typeFor(path);
+  const source = text.toString('utf8');
+  const converted = renderer.reads?.includes('pandoc') && type?.toPandoc ? type.toPandoc(source) : source;
+  await writeFile(input, converted === source ? text : converted);
   const read = snapshotReader(host, pub);
   // The workspace's own bibliography (0195), as the snapshot has it.
   const refs = await read(WORKSPACE_BIBLIOGRAPHY);

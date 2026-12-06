@@ -15,7 +15,7 @@ import type { Host } from './host.js';
 /** The most of a document read for the index: larger ones are listed by their path alone. */
 const MOST = 4 * 1024 * 1024;
 
-/** What a parsed document says of itself, as its type reads its nodes (0298: `outline`, `links`): its headings, and what it links to. */
+/** What a parsed document says of itself, as its type reads its nodes (0428 §3: `semantics`): its headings, and what it links to. */
 function read(type: DocumentType, doc: PMNode, from: string): Pick<IndexedDocument, 'headings' | 'links'> {
   const headings: IndexedDocument['headings'] = [];
   const links: IndexedDocument['links'] = [];
@@ -26,11 +26,12 @@ function read(type: DocumentType, doc: PMNode, from: string): Pick<IndexedDocume
     const id = documentIdOf(href);
     links.push(id !== null ? { href, id, path: null } : { href, id: null, path: workspacePath(from, href) });
   };
-  if (!type.outline && !type.links) return { headings, links };
+  const meaning = type.semantics;
+  if (!meaning?.heading && !meaning?.links) return { headings, links };
   doc.descendants((node) => {
-    const level = type.outline?.heading(node) ?? null;
+    const level = meaning.heading?.(node) ?? null;
     if (level !== null) headings.push({ level, text: node.textContent.trim() });
-    for (const href of type.links?.(node) ?? []) add(href);
+    for (const href of meaning.links?.(node) ?? []) add(href);
     return true;
   });
   return { headings, links };
@@ -46,7 +47,8 @@ export class WorkspaceIndex {
   /** A document's entry, read again only where its text changed; null for what is not a document with a title here. */
   private async entry(path: string): Promise<IndexedDocument | null> {
     const type = this.host.typeFor(path);
-    if (!type?.title || this.host.belongsTo(path) !== null) return null;
+    const title = type?.header?.title;
+    if (!type || !title || this.host.belongsTo(path) !== null) return null;
     const live = await this.host.liveTextOf(path);
     let stamp: string;
     if (live !== undefined) stamp = `room:${hashing('sha1').update(live).digest('hex')}`;
@@ -65,7 +67,7 @@ export class WorkspaceIndex {
     const doc: IndexedDocument = { path, title: null, id: null, fields: {}, headings: [], links: [] };
     if (text !== undefined) {
       try {
-        doc.title = type.title.read(text) ?? null;
+        doc.title = title.read(text) ?? null;
         const fields = (type.header?.read(text) ?? {}) as { [field: string]: Json };
         doc.fields = fields;
         doc.id = documentIdIn(fields);

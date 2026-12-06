@@ -29,6 +29,7 @@ import {
 } from '@kuraa-writer/run-kit';
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/server';
+import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunComponents } from './components.js';
 import type { OfferedFor } from './peers/offers.js';
 import { writeAtomic } from './files.js';
@@ -551,11 +552,16 @@ export class Runner {
     return null;
   }
 
-  /** A renderer that needs no environment (0107) for a file, by its extension: on wherever it is loaded, code running or not. */
-  standaloneFor(path: string): Renderer | null {
+  /**
+   * A renderer that needs no environment (0107) for a file, by its extension, or by what it reads (0428 §4: `reads:
+   * ['pandoc']`, a document of a `type` that gives Pandoc's Markdown and runs no code): on wherever it is loaded, code
+   * running or not.
+   */
+  standaloneFor(path: string, type?: DocumentType): Renderer | null {
     const ext = extensionOf(path);
-    if (!ext) return null;
-    for (const r of this.o.components.renderers?.values() ?? []) if (r.extensions.includes(ext)) return r;
+    const renderers = [...(this.o.components.renderers?.values() ?? [])];
+    if (ext) for (const r of renderers) if (r.extensions.includes(ext)) return r;
+    if (type?.toPandoc && !runsCode(type)) for (const r of renderers) if (r.reads?.includes('pandoc')) return r;
     return null;
   }
 

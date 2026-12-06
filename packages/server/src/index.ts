@@ -222,15 +222,16 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     port: o.port ?? SERVER_PORT,
     token: o.token,
     // Formats and features to read with; code run for the members' devices only where its operator turned it on (0368).
-    // No backup either: syncs are a person's, with their credentials (0059, 0115); a server has no person. (A seat
-    // is a person's, and keeps theirs: 0382, seats.ts.)
+    // No backup either: backups are a person's, kept in their settings with their credentials (0059, 0115, 0422); a
+    // server has no person, so the hub keeps none here (manageOnline). (A seat is a person's, and keeps theirs: 0382,
+    // seats.ts.)
     hosts: {
       features: standardFeatures,
       manifests: standardManifests,
       languages: standardLanguages,
       run: {
         engines: o.runCode?.engines ?? [],
-        components: standardRunComponents.map((c) => ({ ...c, syncs: [] })),
+        components: standardRunComponents,
         renderFor: o.renderFor ?? 'nobody',
         // Code run for the members' devices where its operator turned it on (0368): sandboxed only (a server never takes
         // --allow-unsandboxed), for the members (a server has no person, so "its own" devices are none).

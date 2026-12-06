@@ -42,7 +42,7 @@ kernel that feature-kit gives.
   core's navigation, the views among it) and its context. Its own lint block says so (`sealed` in eslint.config.js:
   no other module of Kuraa's, no Pragmatic drag and drop).
   - **Its look is its own** (`styles.ts`, its page part's `styles`, put on the page as it starts and taken away as it
-    stops, 0417 §3): every class it draws (`.sidebar`, its header, bar, search, foot, `.connection-dot`), with the
+    stops, 0417 §3): every class it draws (`.sidebar-surface`, its header, bar, search, foot, `.connection-dot`), with the
     theme's values and feature-ui's (`.file-icon`, `.sr-only`). It no longer uses `.pane` or `.pane-header`; the
     client's stylesheet styles none of its classes. The column it is drawn in (its width, put away, a drawer at a
     phone's width, the core's button that brings it back) is the core's, under the core's classes.
@@ -53,7 +53,7 @@ kernel that feature-kit gives.
   the panes take what `dragFile` drags, and a target is told the path, whether ⌥ is held and where the pointer is.
   Tracked with the part's other subscriptions, undone as it stops; faked in `fakePageContext` (`dragged`, `dropFile`).
   **Links' ⌥-drop** uses `dropTarget` too, and links no longer depend on the library.
-- **Its test** (`packages/sidebar/test/sealed.test.ts`): the sidebar's page module built as a component from elsewhere
+- **Its test** (`packages/component-test/test/sidebar.test.ts`): the sidebar's page module built as a component from elsewhere
   is built (the template's rule, what feature-kit's table shares with the page left out by exact name, everything else
   built in; with Vite, as its .vue files need), its bundle importing nothing but those three and carrying no
   stylesheet; then `checkComponent` on it, as on a component from elsewhere (its manifest, its points' kits among the
@@ -72,5 +72,10 @@ kernel that feature-kit gives.
   plugin, as the sidebar's test uses. Saying so in the template, or giving it the plugin, is left.
 - **The sidebar is still built into the app** (`@kuraa/features`), not loaded as a component from elsewhere; its seal
   is its imports and its look, tested, not where it is loaded from.
+- **Its class names share the page's one namespace** with the core's, every component's and the libraries' they load:
+  its root was `.sidebar` until pdf.js's viewer stylesheet, loaded on the page, was found to style `.sidebar` (a width
+  of its own) and the column no longer followed navigation's width. It is `.sidebar-surface` now, its other classes
+  `sidebar-…` or names no stylesheet of the page uses; nothing yet keeps a component's names apart (a prefix the check
+  asks for, or a shadow root, would), which is a question for the guidelines.
 - **The light's colours** (connected, connecting, off) are the sidebar's own: the theme has no values for them.
 - **0423 names this record 0422**, the number it expected; another worktree's record took 0422 first.

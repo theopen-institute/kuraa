@@ -5,8 +5,10 @@
 // `.layout-area`, `.nav-…`).
 
 export const STYLES = `
-/* The sidebar: a column down the left, its header, the view shown below it with a quiet bar above, its foot. */
-.sidebar { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--panel); border-right: 1px solid var(--border); }
+/* The sidebar: a column down the left, its header, the view shown below it with a quiet bar above, its foot. Its root
+   is not \`.sidebar\`: the page's class names are one namespace, and pdf.js's viewer styles \`.sidebar\` (its comments'
+   panel), loaded with the page. */
+.sidebar-surface { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--panel); border-right: 1px solid var(--border); }
 /* The connection's light, before the workspace's name. */
 .connection-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
 .connection-dot.conn-connected { background: #30a46c; }

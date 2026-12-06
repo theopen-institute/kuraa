@@ -239,7 +239,7 @@ onBeforeUnmount(() => stopDrop());
 </script>
 
 <template>
-  <div class="sidebar" data-testid="sidebar">
+  <div class="sidebar-surface" data-testid="sidebar">
     <div ref="header" :class="['sidebar-header', { 'drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
            Its menu: the workspaces (the views are in the bar's, 0232). -->

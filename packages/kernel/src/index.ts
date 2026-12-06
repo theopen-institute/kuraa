@@ -12,7 +12,7 @@ export { charWidth, displayWidth } from './width.js';
 export { createdAt, createdStamp, folderName, pathForTitle, slugify, spokenDate, untitledName } from './filenames.js';
 export { arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, placeName, shownName, type Child, type Folder, type FolderTexts, type OrderedFile, type Orders } from './order.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
-export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from './doc-links.js';
+export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, HEADING_ANCHOR, newDocumentId } from './doc-links.js';
 export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from './readable.js';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from './linked.js';
 export { importFields, importOf, isImportPath, IMPORTED_AT, IMPORTED_BY, IMPORTED_BY_ID, IMPORTED_COMMIT, IMPORTED_FROM, IMPORTED_PATH, IMPORTED_WORKSPACE, IMPORTS_FOLDER, type Imported } from './imported.js';

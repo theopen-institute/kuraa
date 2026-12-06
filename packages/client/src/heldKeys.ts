@@ -2,7 +2,6 @@
 // editing changed): for a moment there is no editor, and the keys went nowhere, a letter of a word or a whole title
 // typed fast (0307). They are held as it opens again, and typed into it once it is there, where the person is.
 import type { EditorView } from 'prosemirror-view';
-import { dialogOpen } from './focus.js';
 
 /** A key held: one that types (a character, Enter, Backspace, Delete), with what changes it. */
 export interface HeldKey {
@@ -19,12 +18,13 @@ const types = (e: KeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.isComposing &
 /**
  * Hold the keys that type, pressed while the focus is on the page itself (the editor gone) or in `root`, from now
  * until the returned function is called: it gives them, in order, and holds no more (called again, it gives none).
- * Keys meant for a dialog, or for a field elsewhere, are left to it.
+ * Keys meant for a dialog (while `modalOpen` says one is open: the page context's `window.modalOpen`), or for a field
+ * elsewhere, are left to it.
  */
-export function holdTyping(root: () => HTMLElement | null): () => HeldKey[] {
+export function holdTyping(root: () => HTMLElement | null, modalOpen: () => boolean): () => HeldKey[] {
   let keys: HeldKey[] | null = [];
   const onKey = (e: KeyboardEvent) => {
-    if (!keys || e.defaultPrevented || !types(e) || dialogOpen()) return;
+    if (!keys || e.defaultPrevented || !types(e) || modalOpen()) return;
     const at = document.activeElement;
     if (at && at !== document.body && !root()?.contains(at)) return;
     e.preventDefault();

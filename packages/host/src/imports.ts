@@ -5,7 +5,7 @@
 
 import { lstatSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { DOCUMENT_ID, fieldIn, filesFolderOf, importFields, importOf, IMPORTS_FOLDER, isImportPath, kuraaField, type Imported } from '@kuraa-writer/kernel';
+import { documentIdIn, filesFolderOf, importFields, importOf, IMPORTS_FOLDER, isImportPath, type Imported } from '@kuraa-writer/kernel';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
@@ -47,13 +47,6 @@ export async function workspaceKeys(host: Host): Promise<string[]> {
 /** A workspace's key as an import is named by it; null for a workspace with no commit yet. */
 export async function workspaceKey(host: Host): Promise<string | null> {
   return (await workspaceKeys(host))[0] ?? null;
-}
-
-/** The id a document's header gives it (0182: `kuraa-document-id`, `document-id` before 0207), or null. */
-function idIn(fields: Record<string, unknown> | null | undefined): string | null {
-  const v = fieldIn(fields, kuraaField('document-id'));
-  const id = typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? String(v) : '';
-  return DOCUMENT_ID.test(id) ? id : null;
 }
 
 /** A commit's time, as an import's header says it. */
@@ -112,7 +105,7 @@ export async function importDocument(
   // What was typed in it a moment ago, committed: the import is its last commit.
   let now = await committed(from, rel);
   if (!now) throw new HttpError(409, `${rel} is not committed in ${o.names.from} yet: try again in a moment`);
-  let id = idIn(header.read(now.text));
+  let id = documentIdIn(header.read(now.text));
 
   // A document with no id yet is given one there, as a link within its workspace gives one (0182), where this person
   // may change it.
@@ -120,13 +113,13 @@ export async function importDocument(
     if (from.peers && !(await from.peers.access(rel)).canWrite) throw new HttpError(403, `${rel} has no id yet, and you may not give it one in ${o.names.from}: ask someone who may change it to link to it once there`);
     // The id the links component gives a new document: a core without it gives none.
     const fields = from.features.newDocumentFields(rel, now.text);
-    if (!idIn(fields)) throw new HttpError(409, `${rel} has no id yet, and ${o.names.from} gives documents none: turn Links on there`);
+    if (!documentIdIn(fields)) throw new HttpError(409, `${rel} has no id yet, and ${o.names.from} gives documents none: turn Links on there`);
     await from.serial(async () => {
       await from.requireWritable();
       if (await from.setHeader(rel, fields)) await from.commitPaths([rel], `Give ${rel.slice(rel.lastIndexOf('/') + 1)} an id, to import it into ${o.names.to}`);
     });
     now = await committed(from, rel);
-    id = now ? idIn(header.read(now.text)) : null;
+    id = now ? documentIdIn(header.read(now.text)) : null;
     if (!now || !id) throw new HttpError(409, `${rel} could not be given an id in ${o.names.from}`);
   }
   const { commit, text } = now;
@@ -138,7 +131,7 @@ export async function importDocument(
     // Imported already: links go to the import there is (updated by hand, 0415 step 2).
     const there = (await to.liveTextOf(dest).catch(() => undefined)) ?? (await readFile(destAbs, 'utf8').catch(() => null));
     const theirs = there === null ? null : to.typeFor(dest)?.header?.read(there);
-    return { path: dest, id: idIn(theirs) ?? id, already: true };
+    return { path: dest, id: documentIdIn(theirs) ?? id, already: true };
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
   }
@@ -184,7 +177,7 @@ export async function readImport(to: Host, path: string): Promise<{ rel: string;
   const text = (await to.liveTextOf(rel).catch(() => undefined)) ?? (await readFile(to.resolvePath(rel, { link: 'self' }), 'utf8').catch(() => null));
   const fields = text === null ? null : header.read(text);
   const imported = importOf(fields);
-  const id = idIn(fields);
+  const id = documentIdIn(fields);
   return imported && id ? { rel, imported, id } : null;
 }
 
@@ -202,7 +195,7 @@ async function sourcePathOf(from: Host, imported: Imported, id: string): Promise
     const header = from.typeFor(rel)?.header;
     if (!header || from.belongsTo(rel) !== null) return false;
     const text = await readFile(from.resolvePath(rel, { link: 'self' }), 'utf8').catch(() => null);
-    return text !== null && idIn(header.read(text)) === id;
+    return text !== null && documentIdIn(header.read(text)) === id;
   };
   if (imported.path && !imported.path.startsWith('.kuraa/') && (await carries(imported.path))) return imported.path;
   // Moved: where it was last found, else every document read for it, at most once a minute where none carries it

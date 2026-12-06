@@ -10,7 +10,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, contributionsTo, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type PageContext, type Room } from '@kuraa-writer/feature-kit/client';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, contributionsTo, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type PageContext, type Room } from '@kuraa-writer/feature-kit/client';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/editor-kit';
@@ -40,12 +40,6 @@ import { POINTS as FEATURE_POINTS, SPEND, serves, type Budget, type Moment, type
 const PAGE_POINTS: { readonly [point: string]: PointVersion } = Object.fromEntries(
   Object.entries({ ...FEATURE_POINTS, ...EDITOR_POINTS }).filter(([p]) => !p.startsWith('platform.')),
 );
-
-/** What the ⋯ menu's entries are given of the open document, as the menu opens (0094). */
-export interface OpenDocument {
-  view(): EditorView | null;
-  header(): DocumentHeader | null;
-}
 
 /** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
 const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
@@ -639,6 +633,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
               state: () => panelCtx.state(),
               header: () => panelCtx.header(),
               sync: () => panelCtx.document(),
+              opened: () => panelCtx.open(),
               onChange: (fn) => panelCtx.onDocument(fn),
               showVersion: (v) => panelCtx.showVersion(v),
               shownVersion: () => panelCtx.shownVersion(),
@@ -995,17 +990,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /**
    * What features add to the open document's ⋯ menu (0192): their surfaces shown with the document, together under
    * Show, each ticked while it is open; and the rest, each feature's lines in a group of their own, those of features with one heading on the
-   * shortcuts sheet (Preview's and the Outline's) together. Made as the menu opens, each given the document's live
-   * view and header (0094: its words).
+   * shortcuts sheet (Preview's and the Outline's) together. Made as the menu opens, each given the open document (0423
+   * §3: as its surface gave it, none while it opens), its live view and header (0094: its words).
    */
-  function documentMenu(path: string, type: DocumentType, source: boolean, doc: OpenDocument): { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] } {
+  function documentMenu(path: string, type: DocumentType, source: boolean, doc: OpenDocument | null): { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] } {
     const panels: (FeatureMenuItem & { checked: boolean })[] = [];
     const groups = new Map<string, MenuLine[]>();
     for (const f of features.value) {
       let entries: FeatureMenuEntry[];
       try {
         // Its entries from `shell.menus` (0417 §1), each given the document.
-        const document: DocumentMenuContext = { path, type, source, view: () => doc.view(), header: () => doc.header() };
+        const document: DocumentMenuContext = { path, type, source, view: () => doc?.view() ?? null, header: () => doc?.header() ?? null, opened: () => doc };
         entries = ownTo(f, SHELL_MENUS).flatMap((m) => m.documentMenu?.(document) ?? []);
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);
@@ -1030,10 +1025,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return { panels, groups: [...groups.values()] };
   }
   /** Lines features add to the ⋯ menu's foot (`editor.footer`), above whether it is saved (0094: its word count). */
-  function documentFooter(path: string, type: DocumentType, source: boolean, doc: OpenDocument): FooterLine[] {
+  function documentFooter(path: string, type: DocumentType, source: boolean, doc: OpenDocument | null): FooterLine[] {
     return contributedTo(features.value, EDITOR_FOOTER).flatMap(({ active, value }) => {
       try {
-        const line = value.line({ path, type, source, ...doc });
+        const line = value.line({ path, type, source, view: () => doc?.view() ?? null, header: () => doc?.header() ?? null });
         return line ? [line] : [];
       } catch (e) {
         console.error(`[kuraa] the feature ${active.feature.id} could not add to the menu's foot`, e);
@@ -1349,11 +1344,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
 
   /** What the features in use open in tabs (0417 §1: `shell.tabs`). */
-  const tabs = computed(() => (ready.value ? tabsOf(features.value) : { folders: [], pages: [] }));
+  const tabs = computed(() => (ready.value ? tabsOf(features.value) : { folders: [], pages: [], documents: [] }));
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
   const folderViews = computed(() => tabs.value.folders);
   /** The pages features show in the main area (0179), each by its feature's id and its own. */
   const pages = computed(() => tabs.value.pages);
+  /** The surfaces features give to open documents in a tab (0423 §2: `shows: 'document'`), after Kuraa's own editor. */
+  const documentTabs = computed(() => tabs.value.documents.map((d) => d.tab));
 
   return {
     status, known, hidden, setHidden, personChosen, setPersonChoices, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
@@ -1363,7 +1360,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorContext, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
-    navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
+    navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
   };
 }

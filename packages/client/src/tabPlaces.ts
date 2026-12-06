@@ -1,9 +1,8 @@
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178, App.vue's): read as a
 // workspace is shown, written as they change, followed through a rename or move, and put back as a tab is shown.
 import { nextTick, onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import { browserStorage } from '@kuraa-writer/feature-kit/client';
+import { browserStorage, type Json } from '@kuraa-writer/feature-kit/client';
 import type { HostApi } from './api.js';
-import type { Place } from './Editor.vue';
 import * as L from './layout.js';
 
 /** The file this tab had open, per workspace, before the main area had panes: opened as the first tab, once. */
@@ -13,11 +12,12 @@ const LAYOUT_KEY = 'kuraa:layout';
 
 /**
  * Where you were in each tab (0178), by tab and what it showed (0192: a tab goes back to where it was): a document's
- * place (its selection, and how far it was scrolled), or how far a folder's view was scrolled. Put back as the tab
+ * place (as its surface keeps it, 0423 §3: the editor's selection, where the focus was, how far it was scrolled), or how
+ * far a folder's view was scrolled. Put back as the tab
  * shows it again, in its pane, by Back, or after a reload; kept for you in this browser, per workspace, beside the
  * panes.
  */
-export type TabPlace = { editor?: Place; scroll?: number; shown?: unknown };
+export type TabPlace = { editor?: Json; scroll?: number; shown?: unknown };
 const PLACES_KEY = 'kuraa:tab-places';
 
 export interface TabPlacesContext {
@@ -28,8 +28,8 @@ export interface TabPlacesContext {
   tabOf: (group: string) => L.Tab | null;
   placeKey: (tab: string, t: L.TabTarget) => string;
   placeKeyOf: (t: L.Tab | null) => string | null;
-  /** Each pane's live editor: asked to tell where it is before a rename moves its tab. */
-  paneEditors: () => Iterable<{ tellPlace: () => void }>;
+  /** Each pane's document's place kept now, before a rename moves its tab (documentTabs.ts). */
+  keepPlaces: () => void;
   /** New documents with no file yet (0097): not kept. */
   drafts: Readonly<Ref<Set<string>>>;
   /** Renames and moves made here that the host has not answered yet: kept as made. */
@@ -90,7 +90,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
    */
   function followRename(from: string, to: string, skip?: (t: L.Tab) => boolean) {
     const was = layout.value;
-    for (const e of ctx.paneEditors()) e.tellPlace();
+    ctx.keepPlaces();
     layout.value = L.renamed(was, from, to, skip);
     for (const m of L.movedTargets(was, layout.value)) {
       const key = placeKey(m.tab, m.from);
@@ -100,11 +100,17 @@ export function useTabPlaces(ctx: TabPlacesContext) {
       keepPlace(placeKey(m.tab, m.to), place);
     }
   }
-  /** A document's place to put back as its tab is shown: the focus with it only in the active pane, which is the one worked in. */
-  function placeOf(tab: L.Tab | null, active: boolean): Place | null {
-    const p = tab ? tabPlaces.get(placeKey(tab.id, tab))?.editor : undefined;
-    return p ? (active ? p : { ...p, focus: null }) : null;
+  /**
+   * A document's place to put back as its tab shows it: the focus with it only in the active pane, which is the one
+   * worked in (an editor's place says where the focus was, `focus`).
+   */
+  function placeOf(tab: string, path: string, active: boolean): Json | null {
+    const p = tabPlaces.get(placeKey(tab, { kind: 'file', path }))?.editor;
+    if (p === undefined || p === null) return null;
+    return active || typeof p !== 'object' || Array.isArray(p) ? p : { ...p, focus: null };
   }
+  /** A document's place, as its surface keeps it for its tab. */
+  const keepDocumentPlace = (tab: string, path: string, place: Json) => keepPlace(placeKey(tab, { kind: 'file', path }), { editor: place });
   /** A folder view's scroll put back as its tab is shown (0178): once what it shows is tall enough, or after a second and a half. */
   function restoreFolderScroll(group: string, key: string) {
     const want = tabPlaces.get(key)?.scroll;
@@ -190,5 +196,5 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     layout.value = L.single();
   }
 
-  return { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf };
+  return { tabPlace, keepPlace, keepDocumentPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf };
 }

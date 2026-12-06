@@ -139,7 +139,8 @@ A component can read every document and act as whoever uses the app: only its ow
 What a component should do, so that people can trust it and it keeps working as Kuraa changes:
 
 - **Reach Kuraa only through the contracts** (`@kuraa-writer/feature-kit`, `@kuraa-writer/run-kit`, `@kuraa-writer/editor-kit`,
-  `@kuraa-writer/feature-ui`, and the editor's points, `@kuraa-writer/editor/contract`): never Kuraa's own modules, nor the page's
+  `@kuraa-writer/feature-ui`, the editor's points, `@kuraa-writer/editor/contract`, and Kuraa's components' published
+  contracts, `@kuraa-writer/inspector/contract` and the others the wiki's *Making components* lists): never Kuraa's own modules, nor the page's
   or the host's insides, nor a library the page has a copy of that it does not share (a file dragged within the page
   goes through `ctx.files.dragFile` and `dropTarget`). What a contract lacks is
   asked for as an extension point or a service, not reached around.

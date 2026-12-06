@@ -13,18 +13,22 @@
 //                         handlers given, `may` refused, how the workspace syncs (`kuraa.sync-state`, fakeSyncState)
 //   fakeSurfaceFrame      a surface's frame (with fakeSurfaceDocument, the open document beside it)
 //   fakeNavigation        what navigation gives a view of `shell.views`
-//   fakeFooterDocument    the open document, as the foot of its ⋯ menu is made for it (`editor.footer`)
+//   fakeFooterDocument    the open document, as the foot of its ⋯ menu is made for it (`editor.footer`), and as its
+//                         entries are given it (`shell.menus`' DocumentMenuContext)
+//   fakeDocumentTabFrame  what a document's tab gives the surface showing it (`shell.tabs`, `shows: 'document'`)
+//   fakeOpenDocument      the open document as its surface gives it back to the shell (`OpenDocument`)
 //   fakeEditorDocument    an open document as `editor.plugins` gives it, with a view (and fakeRoomState, its room's)
 //   fakePlatform          the device's services, each recorded, each removable
-//   fakeRooms             documents' rooms (`kuraa.rooms`): ready at once, their standing, states and files as the
-//                         test says, replaced or gone when it says, ProseMirror's adapter a plain one
+//   fakeRooms             documents' rooms (`kuraa.rooms`): ready at once, their standing, who may change them,
+//                         states and files as the test says, replaced or gone when it says, ProseMirror's adapter a
+//                         plain one
 //   fakeFormats           what a document's format does in an editor (`kuraa.formats`): its editor modules as given
 //   fakeBlocks            the blocks drawn by renderers (`kuraa.blocks`): what was drawn and kept recorded
 //   fakeCode              code chunks' runners and drawers (`kuraa.code` 1.1): a runner for each room, runs recorded
 export { EVERY_MAY, FAKE_ME, FAKE_PERSON } from './base.js';
 export { fakeHostContext, fakePersonContext, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions } from './host.js';
 export { contributionsOf, fakePageContext, fakeSyncState, type FakePageContext, type FakePageOptions, type FakeTransient } from './page.js';
-export { fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';
+export { fakeDocumentTabFrame, fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeOpenDocument, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeDocumentTabFrame, type FakeDocumentTabFrameOptions, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeOpenDocument, type FakeOpenDocumentOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';
 export { fakePlatform, type FakePlatform } from './platform.js';
 export { FAKE_REMOTE, fakeRooms, type FakeRoom, type FakeRooms, type FakeRoomsOptions } from './rooms.js';
 export { fakeBlocks, fakeCode, fakeFormats, type FakeBlocks, type FakeBlocksOptions, type FakeCode, type FakeCodeOptions, type FakeFormats, type FakeFormatsOptions, type FakeRunner } from './services.js';

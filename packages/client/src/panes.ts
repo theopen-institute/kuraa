@@ -1,8 +1,8 @@
-// The main area's panes (0178, App.vue's): groups of tabs in a tree of splits (layout.ts), each group's own beside its
-// tabs, and each pane's live editor. The active group's tab shown is what is open.
+// The main area's panes (0178, App.vue's): groups of tabs in a tree of splits (layout.ts), and each group's own beside
+// its tabs. The active group's tab shown is what is open; each pane's document, as its surface gives it, is
+// documentTabs.ts'.
 import { computed, reactive, shallowReactive, shallowRef, watch } from 'vue';
 import type { FileAccess } from './api.js';
-import type Editor from './Editor.vue';
 import * as L from './layout.js';
 import type { RoomStatus } from './types.js';
 import type { Viewing } from './versions.js';
@@ -58,27 +58,6 @@ export function usePanes(ctx: PanesContext) {
   const viewing = computed({ get: () => activePane.value.viewing, set: (v) => (activePane.value.viewing = v) });
   const showSource = computed({ get: () => activePane.value.showSource, set: (v) => (activePane.value.showSource = v) });
 
-  /** Each pane's live editor, by group (0178). */
-  type EditorInstance = InstanceType<typeof Editor>;
-  const paneEditors = shallowReactive(new Map<string, EditorInstance>());
-  /** Each group's ref, made once, so a render does not take it down and set it again. */
-  const editorRefs = new Map<string, (c: unknown) => void>();
-  function editorRef(group: string) {
-    let r = editorRefs.get(group);
-    if (!r) {
-      r = (c) => {
-        const e = (c as EditorInstance | null) ?? null;
-        if (e) {
-          if (paneEditors.get(group) !== e) paneEditors.set(group, e);
-        } else if (paneEditors.has(group)) paneEditors.delete(group);
-      };
-      editorRefs.set(group, r);
-    }
-    return r;
-  }
-  /** The open document's live editor (the active pane's): its find bar, outline and format commands, for the menu. */
-  const editor = computed(() => paneEditors.get(layout.value.active) ?? null);
-
   // A pane shows another tab: what it had of the one before (a past version, the Source view) goes.
   watch(() => L.groupOrder(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?? ''}`).join('\n'), (now, was) => {
     const before = new Set((was ?? '').split('\n'));
@@ -91,5 +70,5 @@ export function usePanes(ctx: PanesContext) {
     }
   });
 
-  return { layout, panes, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource, paneEditors, editorRefs, editorRef, editor };
+  return { layout, panes, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource };
 }

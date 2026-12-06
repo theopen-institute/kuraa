@@ -13,7 +13,7 @@ import type { EditorView } from 'prosemirror-view';
 import { extensionPoint } from './extensions.js';
 import type { Json } from './index.js';
 import type { PopupMenu } from './platform.js';
-import type { ComponentKind, DocumentHeader, FeatureMenuEntry, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './client.js';
+import type { ComponentKind, DocumentHeader, FeatureMenuEntry, FeatureState, MatchTarget, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './client.js';
 import type { FileMark } from './marks.js';
 
 // ── shell.menus: commands, help, the document's menu, a file's menu.
@@ -54,6 +54,8 @@ export interface DocumentMenuContext {
   view(): EditorView | null;
   /** The open document's header, as panels have it. */
   header(): DocumentHeader | null;
+  /** The open document as its surface gives it (`OpenDocument`, 0423 §3): its common reads, any editor's; null while it opens. */
+  opened(): OpenDocument | null;
 }
 
 /**
@@ -115,7 +117,7 @@ export interface SettingsPanel {
 /** The shell's settings (0417 §1), version 1: `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
 export const SHELL_SETTINGS = extensionPoint<SettingsPanel>('shell.settings', 1);
 
-// ── shell.tabs: what opens in a tab of the main area, by what it shows.
+// ── shell.tabs: what opens in a tab of the main area, by what it shows (a folder's view, a page, a document: 0423 §2).
 
 /**
  * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
@@ -269,8 +271,119 @@ export interface PageTab {
   mount(element: HTMLElement, tab: PageTabFrame): () => void;
 }
 
-/** What opens in a tab (0417 §1, §2): a folder's view, or a page. @since shell.tabs 1.0 */
-export type Tab = FolderTab | PageTab;
+/**
+ * What the shell asks an open document to show (0423 §3): a search match (0089), a range of its text (offsets in its
+ * source text, as a component's `openFile` gives them, 0082), its first conflict (0192: its count clicked), or the
+ * start of its text, below its title (0303: a new document, the cursor put there). Asked before the document is open,
+ * it is held by the shell and given once its surface says it is (`DocumentTabFrame.opened`).
+ * @since shell.tabs 1.0
+ */
+export type Reveal =
+  | { kind: 'match'; match: MatchTarget }
+  | { kind: 'range'; from: number; to: number }
+  | { kind: 'conflict' }
+  | { kind: 'start' };
+
+/**
+ * A document open in a tab, as its surface gives it back to the shell (0423 §3): the one object behind what other
+ * surfaces read of it (`SurfaceDocument`, the ⋯ menu's `DocumentMenuContext`), Document settings, versions restored and
+ * the core's commands on it. Its common reads are any editor's, whatever its engine (the owner's caveat on 0423's third
+ * question): its path, type, header, text, selection in its source text, what to reveal. ProseMirror's view is one
+ * member beside them, `view()`, null in a surface that is not ProseMirror's: a reader that needs it says so by asking
+ * for it, and does without where there is none.
+ * @since shell.tabs 1.0
+ */
+export interface OpenDocument {
+  readonly path: string;
+  readonly type: DocumentType;
+  /** The selection, in its source text's positions (as its source map gives them); null while it is not ready. */
+  selection(): { from: number; to: number } | null;
+  /** ProseMirror's view, while it is ready; null while it opens (again), and in another engine's surface. */
+  view(): EditorView | null;
+  /** The Source view is shown, not the rich one. */
+  source(): boolean;
+  /** Its header (front matter), where its format has one and it is ready: changing it is an edit as any other. */
+  header(): DocumentHeader | null;
+  /** A component's state in its room (0082), as the room keeps it for the person; null where it keeps none. */
+  state(feature: string): FeatureState | null;
+  /** Be told when it changes: edited, the selection moved, a component's state changed, opened again. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /** Show a match, a range of its text, its first conflict or the start of its text: once it is ready, if it is not yet. */
+  reveal(at: Reveal): void;
+  /** Do a command its format offers by name ('nextConflict', 'insertTable'): false where it has none, or it did not apply. */
+  command(name: string): boolean;
+  /** Do a component's `editor` command in it (0091), pressed outside it: false where none did. */
+  run(feature: string, id: string): boolean;
+  /** Its text now, as its file would be written; null while it is not ready. */
+  text(): string | null;
+  /** Make it read as `text`, as the person's edit, undoable (a version restored): false where it is not ready. */
+  replaceText(text: string): boolean;
+  /** The focus given to it, where the person was in it. */
+  focus(): void;
+  /** Where the person is in it, JSON its surface's own, for its tab to keep (`DocumentTabFrame.keep`); null while not ready. */
+  place(): Json | null;
+}
+
+/**
+ * What a document's tab gives the surface showing the document in it (0423 §3), in place of an editor's props and
+ * events: what it shows, where the person was, the pane's state about it (worked in, its Source view, the formatting
+ * bar), and what the surface tells the shell back (the document open, its title and conflicts ahead of the host). Who
+ * may change the document is its room's (`Room.mayChange`). The shell keeps the rest around it: the crumbs, the ⋯
+ * button and menu, the access, link and conflicts bars, the layer over it, the pane's foot.
+ * @since shell.tabs 1.0
+ */
+export interface DocumentTabFrame {
+  readonly path: string;
+  readonly type: DocumentType;
+  /** The tab it is shown in (0178), by its id; null where it is in none. */
+  readonly tab: string | null;
+  /** A new document with no file yet (0097): its room opens empty, its file made when there is first something in it. */
+  draft(): boolean;
+  /** Where the person was in it when it was last shown in this tab (0178, 0192), as the surface kept it; null for none. */
+  place(): Json | null;
+  /** Keep where the person is in it (JSON, the surface's own), as it is scrolled and as it goes: `place` gives it back. */
+  keep(place: Json): void;
+  /** Its pane is the one worked in (0178), where there are several. */
+  active(): boolean;
+  /** The Source view is shown in its pane (the ⋯ and View menus'), not the rich one. */
+  source(): boolean;
+  /** The formatting bar over the text is shown, as the person has it (0396). */
+  formatBar(): boolean;
+  /** Be told when `active`, `source` or `formatBar` change. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /**
+   * Resolves once the host has said which components are in use: a surface opens the document once with theirs (0341),
+   * waiting for this a few seconds at most, not without them and again as they come.
+   */
+  readonly known: Promise<void>;
+  /** The open document, once it is ready (requests held for it given then); null as it goes. */
+  opened(document: OpenDocument | null): void;
+  /** What the file list and the tab show of it ahead of the host: its title (null: none), its icon (0413), its conflicts. */
+  said(what: { title?: string | null; icon?: string | null; conflicts?: number }): void;
+  /** The band over the text, where the formatting bar goes on a computer (0396); null where there is none now. */
+  top(): HTMLElement | null;
+  /** The pane's foot, above a phone's keyboard (0314, 0342); null where there is none now. */
+  foot(): HTMLElement | null;
+}
+
+/**
+ * A surface opening documents in a tab (0423 §2): the editor, or another kind of document surface. The shell draws a
+ * document's tab by the first that opens its type (Kuraa's own editor first), keeps the frame around it, and is given
+ * the open document back (`DocumentTabFrame.opened`).
+ * @since shell.tabs 1.0
+ */
+export interface DocumentTab {
+  shows: 'document';
+  id: string;
+  /** What it is called, for people: 'Editor'. */
+  label: string;
+  /** Whether it opens documents of this type: absent, every type. */
+  opens?(type: DocumentType): boolean;
+  mount(element: HTMLElement, tab: DocumentTabFrame): () => void;
+}
+
+/** What opens in a tab (0417 §1, §2; 0423 §2): a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
+export type Tab = FolderTab | PageTab | DocumentTab;
 
 /** The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. @since shell.tabs 1.0 */
 export const SHELL_TABS = extensionPoint<Tab>('shell.tabs', 1);

@@ -56,7 +56,7 @@ export const wordsClient = definePage('words', (ctx) => {
       }),
       contribute(EDITOR_FOOTER, {
         line(document) {
-          const words = viewWords(document.view());
+          const words = viewWords(document.view(), document.type);
           if (words === null) return null;
           // Asked again, for the next time the menu opens.
           void load(ctx);

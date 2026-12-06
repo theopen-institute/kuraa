@@ -205,6 +205,8 @@ export interface LinkEditor {
   window: Pick<FeatureWindow, 'popover'>;
   /** An element made a target for workspace files dragged within the page (`ctx.files.dropTarget`, 0424). */
   dropTarget: PageFiles['dropTarget'];
+  /** A link to a document by its id (and a heading in it), made in the open document's schema; null where its type has none (0428 §3). */
+  docLink(id: string, anchor: string): PMNode | null;
 }
 
 /** What a document is shown as in a list: its title, else its filename. */
@@ -412,7 +414,6 @@ class PickerView {
     if (!option || !open) return;
     const file = option.file;
     const title = titleOf(file);
-    const { doc_link: docLink } = this.view.state.schema.nodes;
     const { link } = this.view.state.schema.marks;
     // What was typed goes; where the link goes is kept (through what is typed meanwhile: the id may take a moment).
     this.view.dispatch(this.view.state.tr.delete(open.from, open.to).setMeta(key, { dismiss: null }));
@@ -425,9 +426,11 @@ class PickerView {
     };
     const anchor = option.heading?.anchor ?? '';
     const byPath = () => put((state) => state.schema.text(title, link ? [link.create({ href: relativeTarget(this.ctx.path, file.path) + (anchor ? `#${anchor}` : '') })] : []));
-    const id = docLink ? await idFor(this.ctx, this.deps, file) : null;
-    if (!id || !docLink) return byPath();
-    put(() => docLink.create({ id, anchor }));
+    const linksById = !!this.ctx.docLink('', '');
+    const id = linksById ? await idFor(this.ctx, this.deps, file) : null;
+    const made = id ? this.ctx.docLink(id, anchor) : null;
+    if (!made) return byPath();
+    put(() => made);
   }
 
   destroy(): void {

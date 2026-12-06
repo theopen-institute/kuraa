@@ -66,7 +66,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
     const type = ctx.type();
     const doc = !!ctx.path() && !!type && !ctx.viewing();
     if (doc) {
-      const layoutType = !!type?.editor?.layout;
+      const layoutType = !!type?.lines;
       const d = S.commands.documentGroup;
       if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, group: d, run: () => (showSource.value = !showSource.value) });
       // The formatting bar over the text (0396): in the View menu, beside Source.

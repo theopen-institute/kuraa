@@ -45,7 +45,7 @@ async function carriedBy(ctx: WorkspaceContext, path: string, text?: string): Pr
   if (!type?.header || ctx.belongsTo(path) !== null) return null;
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
   const id = t === null ? null : documentIdIn(type.header.read(t));
-  return id === null ? null : { id, title: type.title?.read(t!) ?? null };
+  return id === null ? null : { id, title: type.header.title?.read(t!) ?? null };
 }
 
 /** A document as a link may go to it: what its header carries (its id, its title), its headings, read from its text as it is now, and where it was imported from (0415). */
@@ -57,7 +57,7 @@ async function readDoc(ctx: WorkspaceContext, path: string, text?: string): Prom
   const id = documentIdIn(fields);
   if (t === null || id === null) return { carried: null, headings: null };
   const imported = isImportPath(path) ? importOf(fields) : null;
-  return { carried: { id, title: type.title?.read(t) ?? null }, headings: headingsOf(type.parse(t).doc, t), imported };
+  return { carried: { id, title: type.header.title?.read(t) ?? null }, headings: headingsOf(type.parse(t).doc, t, type), imported };
 }
 
 /** The banner over a document imported from another workspace (0415): where from, read only, as of when, who imported it. */
@@ -307,7 +307,7 @@ export const linksFeature = defineHost({
           const text = type ? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES })) : null;
           if (!type || text === null) throw routeError('not-found', `No document ${path} here`);
           await ready;
-          const headings = headingsOf(type.parse(text).doc, text).map(({ anchor, text: words, level, line }) => ({ anchor, text: words, level, line }));
+          const headings = headingsOf(type.parse(text).doc, text, type).map(({ anchor, text: words, level, line }) => ({ anchor, text: words, level, line }));
           return { headings, aliases: book.aliasesOf(path) };
         }),
         // What links to a document (0182): every document this device holds, read as it is now and parsed.
@@ -325,10 +325,11 @@ export const linksFeature = defineHost({
           outgoing.keepOnly(all);
           for (const from of all) {
             const type = ctx.typeOf(from);
-            if (from === path || !type?.title || ctx.belongsTo(from) !== null) continue;
+            const title = type?.header?.title;
+            if (from === path || !type || !title || ctx.belongsTo(from) !== null) continue;
             const text = (await ctx.live(from)) ?? (await ctx.read(from, { maxBytes: MAX_BYTES }));
             if (text === null) continue;
-            if (linksTo(outgoing.of(from, text, () => type.parse(text).doc), path, id)) documents.push({ path: from, title: type.title.read(text) });
+            if (linksTo(outgoing.of(from, text, () => type.parse(text).doc, type), path, id)) documents.push({ path: from, title: title.read(text) });
           }
           return { documents };
         }),

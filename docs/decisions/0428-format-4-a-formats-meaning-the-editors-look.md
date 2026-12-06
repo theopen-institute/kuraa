@@ -1,6 +1,6 @@
 # 0428 · Format 4.0: a format's meaning, apart from the editor's look
 
-**Status: decided (2026-12-06); step 1 built (the meaning added, `kuraa.format` 3.4: below, "Step 1, as built").** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
+**Status: decided (2026-12-06); step 1 built (the meaning added, `kuraa.format` 3.4: below, "Step 1, as built"); step 2 built (the readers switched: below, "Step 2, as built").** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
 nothing. It is 0418's "What follows", 2 ("Format 4.0: §7 built"), and the record 0418 §7 names: *"Format 4.0's record
 builds this. It covers today's DocumentType semantics, one header, and `toPandoc`, from the review of 4 December."*
 
@@ -72,6 +72,78 @@ Step 1 (§9) adds the meaning beside what `kuraa.format` 3.3 had, takes nothing 
   `withHeaderFields`, the title's `write`, the editor's `documentFields` and `writeTitle` give, and the type's header
   (`write`, `title.write`, `block.write`, `block.title`) held to the same, character for character. A reference's
   `write` is held to what the kernel writes for it, for the corpus.
+
+## Step 2, as built
+
+Step 2 (§9) switches every reader of the old members to the new ones, on `main` as it stood at 551db326, sealed or not
+(0426 step 5's first batch was being sealed on branches of its own: each feature's switch is a few lines in its own
+files, so a seal merge after it meets a small conflict). It takes nothing away: the old members are still there, and
+the formats still give them, for step 3 to remove.
+
+- **The kernel.** `readableOf` steps over the header by `header.block`, not `outline.header`. `liveWords(doc, type?)`
+  is given the document's type (feature-kit 5.0's `/workspace` re-exports it; the argument is optional, so nothing that
+  calls it breaks): code by `semantics.code`, the header by `header.block`, a document of lines by its `lines.line`, none
+  of which is prose; without a type, the schema's `spec.code` as before. `rewriteReferences` asks each reference's
+  `write` (F2), Markdown's way only where a reference gives none. **`runsCode(type)`** (new, `semantics.ts`): whether a
+  type's documents may hold code that runs, asked of `semantics.code` for a node made of each of its schema's nodes, once
+  per type. The core needs it in three places below; no member says it.
+- **The host.** The workspace's index and commit messages read `semantics.heading`, `semantics.links` and
+  `header.block`; every title (the index, messages, the file list and its icons, file edits, devices, imports) is
+  `header.title`. `chunkHolding` (offers) finds chunks by `semantics.code`'s `run` (its engine, its header as written:
+  `raw`, trimmed, what was `header || engine`). Renders find the blocks to draw by `semantics.code`'s `language`, for
+  blocks that do not run (a chunk is run, not drawn); `blockLanguage` on an info string is gone from the host. The merge
+  signature says `id@mergeVersion`, `version` where a type gives none (every type of Kuraa's: no signature changes).
+- **Renderers claim what they read.** `kuraa.run.renderers` does not exist yet: 0427, which makes it, is decided, not
+  built, and renderers are `kuraa.run.code`'s. So `reads?: 'pandoc'[]` is a member of run-kit's `Renderer` at
+  **`kuraa.run.code` 1.1** (render-pandoc requires 1.1), and moves with renderers to their point when 0427 is built. The
+  runner's `standaloneFor(path, type)` takes a renderer by its extensions first, then one that reads `'pandoc'` for a type
+  with `toPandoc` **that runs no code** (`runsCode`): R Markdown gives `toPandoc`, but its documents render where code
+  runs, through knitr, as before (§4: "a render that runs them runs knitr first"); without that, render-pandoc would have
+  taken every `.Rmd` file from engine-r. **render-pandoc keeps its `extensions`** beside `reads: ['pandoc']`: devices
+  offer renders to each other by extension (`offersHere`, `elsewhere`, the peers' offers), a protocol between devices of
+  different versions. The host gives a renderer that reads Pandoc the document through `toPandoc`, in scratch, only where
+  that changes its text (for every format of Kuraa's it is the identity, so the file itself goes, its relative paths as
+  they were); a published page likewise. Publishing (`mayPublishHere`) allows, where the host loads no renderer, a
+  document whose type gives `toPandoc` and runs no code, in place of the `.md` regex, and says "code runs" by
+  `runsCode`, in place of the `.rmd` one.
+- **The client.** Its chunk finder (`chunks.ts`), a code block's run controls (`nodeviews.ts`, given `semantics.code`
+  through `nodeViewsFor`) and a room's runner (`rooms.ts`, `runsCode`) read `semantics.code`, not the hints' `run`. A
+  document of lines is the type's `lines` (Editor.vue, ReadOnlyDoc, PastVersion, DocumentMenu, the View menu's commands,
+  the panes' overlays, a match's place, the tree's groups; `lines.ts` takes `DocumentLines`). The header's block is
+  `header.block` (the title read again, the words' language detected after it, the placeholder, which takes a test now,
+  not a node's name), titles `header.title` (Editor.vue, New file's first text, the tree's `titled`).
+- **The features.** Outline: `semantics.heading`, and `lines` for its menu. Links: what a document links to by
+  `semantics.links`, headings by `semantics.heading`; a link to a document made by `make.docLink` (`[[`, the chooser, a
+  dropped file) and drawn by its view on the node `make.docLink` makes, read by `docLink`. Subdocuments: a split's and a
+  merge's notes by `note`, the heading it begins with by `heading`, the header by `header.block`, the merged document's
+  title made by `make.heading`. Annotations' band and onetext's top: `header.block`. Read aloud: `code`, `image`,
+  `lineBreak`, `header.block`, `lines` (the reader is given each editor's type by its plugin). Sets: a card's text read by
+  the type's nodes (code and notes' text left out, line breaks as spaces) where it has `semantics` and `header.body`,
+  after `header.body`, else its `prose`; no `markdown` flag. Compile: a book's documents are those whose type gives
+  `toPandoc` (`isBookDocument`), each joined through it. The Library's notes: `header.title`, `body` and `withBody`, no
+  flag. Search, templates, find, preview, words and composition: `header.title`, `lines`, and `liveWords` given the type.
+- **The format suite** keeps the chunk finder by the hints (`chunksByHints`, in the suite until step 3) and holds both
+  `semantics.code`'s runs and the client's finder to it.
+
+**Where the code says more than §3 did.** `semantics` has no reader for a link's mark or maker for a note, so two
+readings stay Pandoc's: links' `[[` still writes a link by path with the schema's `link` mark where a document has no
+id (`make.docLink` covers the link by id), and subdocuments relabel a note by writing its `label` attribute (read by
+`note`). Links reads a heading's own identifier from Pandoc's attributes (`{#harbour}`), which another format's headings
+simply lack (their identifier is then made from their words).
+
+**What still reads an old member**, outside the formats, editor-kit and their tests, and why:
+
+- `HeaderSpec.fieldsOf`: Editor.vue's `OpenDocument.header()`, OverTitle.vue and UnderTitle.vue. It is the open
+  document's header, which step 3 makes in the editor from `header.block` (§2, §9 step 3).
+- `SettingsComponents.vue`'s `e.header` (whether an editor module edits): it goes with `HeaderSpec` in step 3 (§2).
+- The hints' look: the client's node views (`nodeViewsFor`, `buildNodeViews`) draw code blocks and chips from
+  `editor.nodeViews` until they read the editor module's `views` (step 3); only their runs are read from `semantics`
+  now. Their drawings are claimed by an info string (`kuraa.blocks`' `claims(info)`, `blockLanguage` in
+  `blockDrawings.ts`): the editor's look, with the node views.
+- references-zotero's `note.ts` writes a Pandoc document as a Zotero note by Pandoc's node names: a reader of
+  format-pandoc's schema (its contract, 0426 H6), not of a type's members.
+- Editor plugins that ask whether the cursor is in code by the schema's `spec.code` (find, links' picker, comments,
+  coding): ProseMirror's own flag in the editor, not a member of the type.
 
 ## Why
 

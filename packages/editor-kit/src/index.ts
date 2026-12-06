@@ -542,7 +542,7 @@ export const FORMAT_API_VERSION = versionParts(POINTS['kuraa.format']).major;
  * buttons' keys and a list to choose from (0396: `FormatBarItem.keys`, `choices`), for the bar over the text. 3.3: the core's row above the title,
  * `EditorContext.overTitle` (0413). 3.4: a format's meaning, added beside what it had (0428, step 1): the type's
  * `semantics`, `lines`, `toPandoc` and `mergeVersion`, its header's `title`, `block`, `fields` and `required`, a field's
- * kind `structured`, and a reference's `write`; nothing reads them yet, and nothing is taken away until 4.0.
+ * kind `structured`, and a reference's `write`, which every reader asks since 0428 step 2; nothing is taken away until 4.0.
  */
 export const FORMAT_API_MINOR = versionParts(POINTS['kuraa.format']).minor;
 

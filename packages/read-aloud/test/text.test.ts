@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Schema, type Node as PMNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt } from '../src/text.js';
+import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type SpokenType } from '../src/text.js';
 import { pickVoice } from '../src/reader.js';
 import { voiceGroups } from '../src/voices.js';
 
@@ -33,7 +33,16 @@ describe('speechText', () => {
     p(t('See '), schema.node('image', { alt: 'the map' }), t('.')),
     p(),
   ]);
-  const st = speechText(doc);
+  // What the test schema's nodes mean, as a format would say (0428 §3).
+  const type: SpokenType = {
+    semantics: {
+      code: (n) => (n.type.name === 'code_block' ? { language: null } : null),
+      image: (n) => (n.type.name === 'image' ? { src: '', alt: String(n.attrs.alt) } : null),
+      lineBreak: (n) => n.type.name === 'hard_break',
+    },
+    header: { read: () => null, write: (text) => text, block: { is: (n) => n.type.name === 'front_matter', read: () => null, write: () => null, make: () => schema.node('front_matter') } },
+  };
+  const st = speechText(doc, type);
 
   it('says the prose, each block ending in a line break; code, the header and atoms left out', () => {
     expect(st.text).toBe('The quay\nDr. Smith came  late. He left.\nSee the map .\n');

@@ -59,7 +59,7 @@ describe('splitting', () => {
   it('puts what follows the cursor in a new document, titled by the heading it begins with', () => {
     const doc = parse(TEXT);
     const at = where(doc, 'The harbour');
-    const plan = planSplit(doc, at) as SplitPlan;
+    const plan = planSplit(doc, T, at) as SplitPlan;
     expect(plan.title).toBe('The harbour');
     expect(T.serialize(plan.tail).trim()).toBe('Boats lay on their sides.');
     expect(applied(doc, plan)).toContain('The tide was out.');
@@ -68,28 +68,28 @@ describe('splitting', () => {
 
   it('cuts inside a paragraph at the cursor, and before a paragraph at its start; a selection is its title', () => {
     const doc = parse(TEXT);
-    const mid = planSplit(doc, where(doc, 'was out')) as SplitPlan;
+    const mid = planSplit(doc, T, where(doc, 'was out')) as SplitPlan;
     expect(mid.title).toBeNull();
     expect(T.serialize(mid.tail)).toMatch(/^was out\.\n\n## The harbour/);
-    const start = planSplit(doc, where(doc, 'The tide')) as SplitPlan;
+    const start = planSplit(doc, T, where(doc, 'The tide')) as SplitPlan;
     expect(T.serialize(start.tail)).toMatch(/^The tide was out\./);
     expect(applied(doc, start).trim().endsWith('We came at dawn.')).toBe(true);
     const from = where(doc, 'The tide');
-    const chosen = planSplit(doc, from, from + 'The tide'.length) as SplitPlan;
+    const chosen = planSplit(doc, T, from, from + 'The tide'.length) as SplitPlan;
     expect(chosen.title).toBe('The tide');
   });
 
   it('refuses where nothing would stay, or nothing would go', () => {
     const doc = parse(TEXT);
-    expect(planSplit(doc, 1)).toBe('start');
-    expect(planSplit(doc, where(doc, 'We came'))).toBe('start');
-    expect(planSplit(doc, doc.content.size)).toBe('empty');
+    expect(planSplit(doc, T, 1)).toBe('start');
+    expect(planSplit(doc, T, where(doc, 'We came'))).toBe('start');
+    expect(planSplit(doc, T, doc.content.size)).toBe('empty');
   });
 
   it('takes footnotes with the text that refers to them, and keeps those both sides refer to on both', () => {
     const text = 'One[^a] and two[^b].\n\nThree[^b] and four[^c].\n\n[^a]: Note a.\n\n[^b]: Note b.\n\n[^c]: Note c.\n';
     const doc = parse(text);
-    const plan = planSplit(doc, where(doc, 'Three')) as SplitPlan;
+    const plan = planSplit(doc, T, where(doc, 'Three')) as SplitPlan;
     const tail = T.serialize(plan.tail);
     expect(tail).toContain('[^b]: Note b.');
     expect(tail).toContain('[^c]: Note c.');
@@ -102,7 +102,7 @@ describe('splitting', () => {
 
   it('drops from what stays a footnote only what goes refers to', () => {
     const doc = parse('One[^a].\n\n[^z]: Note z.\n\n[^a]: Note a.\n\nTwo[^z].\n');
-    const plan = planSplit(doc, where(doc, 'Two')) as SplitPlan;
+    const plan = planSplit(doc, T, where(doc, 'Two')) as SplitPlan;
     expect(T.serialize(plan.tail)).toContain('[^z]: Note z.');
     expect(plan.drop).toHaveLength(1);
     expect(applied(doc, plan)).not.toContain('Note z.');
@@ -112,7 +112,7 @@ describe('splitting', () => {
 describe('a split, once the new document is made', () => {
   it('cuts the document as it is now: where others typed before the cut, further on; where they changed what goes, not at all', () => {
     const planned = parse('One.\n\n[^z]: Note z.\n\nTwo[^z] and three.\n');
-    const plan = planSplit(planned, where(planned, 'Two')) as SplitPlan;
+    const plan = planSplit(planned, T, where(planned, 'Two')) as SplitPlan;
     // Text typed at the start: the same text still ends it, further on.
     const longer = parse('Before. One.\n\n[^z]: Note z.\n\nTwo[^z] and three.\n');
     const cut = cutNow(planned, plan, longer)!;
@@ -129,8 +129,8 @@ describe('merging', () => {
   it('appends a document’s body, its footnotes relabelled where the other has them', () => {
     const into = parse('Here[^1].\n\n[^1]: Mine.\n');
     const next = parse('---\ntitle: Next\n---\n\nThere[^1].\n\n[^1]: Theirs.\n');
-    const blocks = relabelled(bodyBlocks(next), footnoteLabels(into));
-    const merged = T.serialize(into.type.create(null, [...bodyBlocks(into), ...blocks]));
+    const blocks = relabelled(bodyBlocks(next, T), footnoteLabels(into, T), T);
+    const merged = T.serialize(into.type.create(null, [...bodyBlocks(into, T), ...blocks]));
     expect(merged).toContain('Here[^1]');
     expect(merged).toContain('There[^1-2]');
     expect(merged).toContain('[^1-2]: Theirs.');

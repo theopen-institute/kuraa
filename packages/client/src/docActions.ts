@@ -165,7 +165,7 @@ export function locateMatch(type: DocumentType, doc: PMNode, target: MatchTarget
   const { line, column, inLine, offset } = found;
 
   // A source file: one node per line.
-  if (type.editor?.layout?.kind === 'lines') {
+  if (type.lines) {
     if (line < doc.childCount) {
       let at = 0;
       for (let i = 0; i < line; i++) at += doc.child(i).nodeSize;

@@ -27,9 +27,13 @@ export function editorContext(
     : { schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui };
 }
 
-/** The type's node views: the client's from its hints, then the editor module's, which win. */
+/**
+ * The type's node views: the client's from its hints (their look), which blocks run as its `semantics.code` says (0428
+ * §3), then the editor module's, which win.
+ */
 export function nodeViewsFor(type: DocumentType, ctx: EditorContext, formatEditor?: FormatEditor, nodeCtx?: NodeViewContext): Record<string, NodeViewConstructor> {
-  return { ...buildNodeViews(type.editor?.nodeViews ?? {}, nodeCtx), ...(formatEditor?.nodeViews?.(ctx) ?? {}) };
+  const code = type.semantics?.code;
+  return { ...buildNodeViews(type.editor?.nodeViews ?? {}, { ...nodeCtx, ...(code ? { code } : {}) }), ...(formatEditor?.nodeViews?.(ctx) ?? {}) };
 }
 
 /**

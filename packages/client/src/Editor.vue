@@ -221,7 +221,7 @@ function onBlankMouseDown(e: MouseEvent) {
     // or after a rule) is an empty paragraph added; left empty, it writes nothing.
     const end = Selection.atEnd(doc);
     const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code;
-    if (!textEnd && block && !frame.type.editor?.layout) {
+    if (!textEnd && block && !frame.type.lines) {
       v.focus();
       const tr = v.state.tr.insert(doc.content.size, block.create());
       v.dispatch(tr.setSelection(TextSelection.create(tr.doc, doc.content.size + 1)).scrollIntoView());
@@ -261,15 +261,15 @@ function followDrag(v: EditorView, scroller: HTMLElement, anchor: number) {
 
 let lastTitle: string | null | undefined;
 let lastIcon: string | null | undefined;
-/** Whether a change to the first block could change the title: it is (or was) the header, if the format says which block that is. */
+/** Whether a change to the first block could change the title: it is (or was) the header, if its type says which block that is (0428 §2: `header.block`). */
 function touchesHeader(before: EditorView['state']['doc'], after: EditorView['state']['doc']) {
-  const node = formatEditor.value?.header?.node;
-  return !node || before.firstChild?.type.name === node || after.firstChild?.type.name === node;
+  const block = frame.type.header?.block;
+  return !block || (!!before.firstChild && block.is(before.firstChild)) || (!!after.firstChild && block.is(after.firstChild));
 }
 /** The header read, once its text is had: the title reported, the language it declares shown (or the words' told). */
 function reportTitle(doc: EditorView['state']['doc'], force = false) {
-  const titles = frame.type.title;
   const header = frame.type.header;
+  const titles = header?.title;
   if (!titles && !header) return languageLater(force ? 0 : DETECT_AFTER);
   const text = frame.type.serialize(doc);
   const fields = header?.read(text);
@@ -308,13 +308,13 @@ function showLanguage(tag: string | null) {
 /** The words' language told a moment from now, where the header declares none: the text after the header. */
 function languageLater(ms: number) {
   clearTimeout(languageTimer);
-  if (declaredLanguage || frame.type.editor?.layout) return;
+  if (declaredLanguage || frame.type.lines) return;
   languageTimer = setTimeout(() => {
     const shown = view.value;
     if (!shown || shown.isDestroyed || declaredLanguage) return;
     const doc = shown.state.doc;
-    const header = formatEditor.value?.header?.node;
-    const from = header && doc.firstChild?.type.name === header ? doc.firstChild.nodeSize : 0;
+    const header = frame.type.header?.block;
+    const from = header && doc.firstChild && header.is(doc.firstChild) ? doc.firstChild.nodeSize : 0;
     void detectLanguage(doc.textBetween(from, Math.min(doc.content.size, from + 4000), ' ', ' ')).then((tag) => {
       if (shown === view.value && !declaredLanguage) showLanguage(tag);
     });
@@ -463,7 +463,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     if (!cancelled && loading.value) preview.value = text;
   }, () => undefined);
 
-  const hints = type.editor?.nodeViews ?? {};
+  // Its chunks as its type reads them (0428 §3: `semantics.code`).
+  const code = type.semantics?.code;
   // The document's runner, where it may have code to run (`kuraa.code` 1.1): the room's, told what the host runs as that
   // changes, so it shows its chunks as they then stand without the document opened again (0134).
   const runner = ctx.service('kuraa.code').runner(live);
@@ -477,7 +478,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Undoing is a change too, made to the room's text (and so not stopped by the guard below): none while read-only.
     const unlessReadOnly = (c: Command): Command => (state, dispatch, v) => !readOnly.value && c(state, dispatch, v);
     const history = { undo: unlessReadOnly(pm.undo), redo: unlessReadOnly(pm.redo) };
-    const layout = type.editor?.layout;
+    const layout = type.lines;
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
     const files: DocumentFiles = ctx.files.of(path);
@@ -532,9 +533,10 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const featureKeys = Object.keys(commandKeys).length ? keymap(commandKeys) : null;
     if (featureKeys) featurePlugins.push(featureKeys);
     // A feature's plugins come after the format's, before the client's generic ones.
-    const plugins = layout?.kind === 'lines'
+    const headerBlock = type.header?.block;
+    const plugins = layout
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(fe?.plugins?.(ectx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, fe?.header?.node)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins] });
@@ -608,12 +610,12 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
           // By the time this runs, construction is over and pmView is set.
           chunkTimer = setTimeout(() => {
             if (!pmView || pmView.isDestroyed) return;
-            runner.setChunks(collectChunks(pmView.state.doc, hints));
+            runner.setChunks(collectChunks(pmView.state.doc, code));
           }, 150);
         }
       },
     });
-    if (runner) runner.setChunks(collectChunks(pmView.state.doc, hints));
+    if (runner) runner.setChunks(collectChunks(pmView.state.doc, code));
     // The live editor is shown (in place of the preview) before anything is told it is ready:
     // what follows (go to a conflict, a search match, the title) scrolls and focuses it.
     loading.value = false;
@@ -1182,8 +1184,8 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
-      <OverTitle v-if="view && !embedded && !frame.type.editor?.layout && formatEditor?.header?.fieldsOf" :parts="overParts" :path="frame.path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
-      <div ref="mount" :class="frame.type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
+      <OverTitle v-if="view && !embedded && !frame.type.lines && formatEditor?.header?.fieldsOf" :parts="overParts" :path="frame.path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
+      <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <button
         v-for="m in margin"
         :key="m.key"

@@ -29,7 +29,6 @@ import { hashing } from './crypto.js';
 import { dirname, join, posix, resolve } from 'node:path';
 import { renderDrawingText, STANDARD_FORMATS, type Renderer, type RenderDrawing, type RenderFormat, type RenderFormatInfo, type RenderLinks, type RenderResult } from '@kuraa-writer/run-kit';
 import { emptiedDir, emptyDir } from '@kuraa-writer/run-kit/node';
-import { blockLanguage } from '@kuraa-writer/editor-kit';
 import type { Drawings } from './drawings.js';
 import type { MadeFrom, PresenceUser } from '@kuraa-writer/session/server';
 import type { Json } from '@kuraa-writer/feature-kit';
@@ -273,18 +272,17 @@ export class Renders {
   private async blockDrawings(path: string, joined: CompiledBook | null): Promise<{ found: { drawing: RenderDrawing; from: string }[]; undrawn: number }> {
     const kept = this.o.drawings;
     if (!kept) return { found: [], undrawn: 0 };
-    // Its blocks as its type reads them (a code block whose language its node says, as the page draws it), not as
-    // Markdown's fences would be: a type with no such blocks has none drawn.
+    // Its blocks as its type reads them (a block of code in the language its format reads, 0428 §3: `semantics.code`),
+    // not as Markdown's fences would be: a type with no such blocks has none drawn. A chunk that runs is run, not drawn.
     const type = this.o.typeFor?.(asRendered(path));
-    const hints = Object.entries(type?.editor?.nodeViews ?? {}).filter(([, h]) => h.kind === 'code' && h.languageAttr);
-    if (!type || !hints.length) return { found: [], undrawn: 0 };
+    const codeOf = type?.semantics?.code;
+    if (!type || !codeOf) return { found: [], undrawn: 0 };
     const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
     if (!text) return { found: [], undrawn: 0 };
-    const attrOf = new Map(hints.map(([name, h]) => [name, (h as { languageAttr: string }).languageAttr]));
-    const blocks: { info: string; text: string }[] = [];
+    const blocks: { language: string; text: string }[] = [];
     type.parse(text).doc.descendants((node) => {
-      const attr = attrOf.get(node.type.name);
-      if (attr) blocks.push({ info: String(node.attrs[attr] ?? ''), text: node.textContent });
+      const code = codeOf(node);
+      if (code?.language && !code.run) blocks.push({ language: code.language, text: node.textContent });
       return !node.isTextblock;
     });
     if (!blocks.length) return { found: [], undrawn: 0 };
@@ -292,17 +290,16 @@ export class Renders {
     const found = new Map<string, { drawing: RenderDrawing; from: string }>();
     let undrawn = 0;
     for (const b of blocks) {
-      const lang = blockLanguage(b.info);
-      if (!lang || !known.has(lang.language)) continue;
+      if (!known.has(b.language)) continue;
       const t = renderDrawingText(b.text);
-      const key = `${lang.language}\n${t}`;
+      const key = `${b.language}\n${t}`;
       if (found.has(key)) continue;
-      const from = await kept.find(lang.language, t);
+      const from = await kept.find(b.language, t);
       if (!from) {
         undrawn++;
         continue;
       }
-      found.set(key, { drawing: { language: lang.language, text: t, file: `drawings/${found.size + 1}.svg` }, from });
+      found.set(key, { drawing: { language: b.language, text: t, file: `drawings/${found.size + 1}.svg` }, from });
     }
     return { found: [...found.values()], undrawn };
   }
@@ -318,7 +315,7 @@ export class Renders {
   /** Why a document cannot be rendered where code runs, here and now, or null if it can. */
   private async engineUnavailable(path: string): Promise<string | null> {
     const { runner } = this.o;
-    if (!runner.enabled) return runner.standaloneFor(asRendered(path)) ? 'This needs code to run (Podman), and running code is off on this host. Whoever runs the host can turn it on.' : 'Rendering is turned off on this host: documents are rendered where code runs, and running code is off here. Whoever runs the host can turn it on.';
+    if (!runner.enabled) return runner.standaloneFor(asRendered(path), this.o.typeFor?.(asRendered(path))) ? 'This needs code to run (Podman), and running code is off on this host. Whoever runs the host can turn it on.' : 'Rendering is turned off on this host: documents are rendered where code runs, and running code is off here. Whoever runs the host can turn it on.';
     if (!runner.rendererFor(asRendered(path))) return 'Nothing on this host renders this kind of file.';
     const { environment } = await runner.describe();
     if (!environment?.available) return environment?.message ?? 'There is nowhere to render documents.';
@@ -352,7 +349,7 @@ export class Renders {
 
   private async routeHere(path: string, format: RenderFormat, input?: string): Promise<RenderRoute> {
     const { runner } = this.o;
-    const alone = runner.standaloneFor(asRendered(path));
+    const alone = runner.standaloneFor(asRendered(path), this.o.typeFor?.(asRendered(path)));
     const found = runner.rendererFor(asRendered(path));
     const engine = async () => (found?.renderer.formats.includes(format) && !(await this.engineUnavailable(path)) ? found : null);
     if (alone?.formats.includes(format)) {
@@ -376,7 +373,7 @@ export class Renders {
   }
 
   async info(path: string): Promise<RenderInfo> {
-    const alone = this.o.runner.standaloneFor(asRendered(path));
+    const alone = this.o.runner.standaloneFor(asRendered(path), this.o.typeFor?.(asRendered(path)));
     const found = this.o.runner.rendererFor(asRendered(path));
     // And those a device online would make for this one (0368, step 4): Kuraa's own formats, as only those are described.
     const remote = this.o.remote && !path.endsWith('/') ? await this.o.remote.formats(path).catch(() => []) : [];
@@ -395,7 +392,7 @@ export class Renders {
 
   /** A format of a document, as people see it and its output is named and sent; null where nothing renders it to that. */
   formatInfo(path: string, format: RenderFormat): RenderFormatInfo | null {
-    const alone = this.o.runner.standaloneFor(asRendered(path));
+    const alone = this.o.runner.standaloneFor(asRendered(path), this.o.typeFor?.(asRendered(path)));
     const found = this.o.runner.rendererFor(asRendered(path));
     return formatsOf([alone, found?.renderer]).find((f) => f.id === format) ?? null;
   }
@@ -491,6 +488,22 @@ export class Renders {
     return entry;
   }
 
+  /**
+   * A document as Pandoc's Markdown (0428 §4: its type's `toPandoc`), for a renderer that reads it: its file where that
+   * is what it holds (Pandoc's Markdown, R Markdown), else the text converted, in scratch.
+   */
+  private async asPandoc(path: string, input: string, scratch: string): Promise<string> {
+    const type = this.o.typeFor?.(path);
+    if (!type?.toPandoc) return input;
+    const text = await readFile(input, 'utf8');
+    const converted = type.toPandoc(text);
+    if (converted === text) return input;
+    const to = join(scratch, 'in', `${bookName(path)}.md`);
+    await mkdir(dirname(to), { recursive: true });
+    await writeFile(to, converted);
+    return to;
+  }
+
   /** The links in what is rendered, resolved (0182): a document's text as its file has it, or the book joined. */
   private async renderLinks(path: string, joined: CompiledBook | null): Promise<RenderLinks> {
     if (!this.o.links) return {};
@@ -561,8 +574,11 @@ export class Renders {
     let release: (() => void) | null = null;
     try {
       let result: RenderResult;
-      const input = await prepare();
+      let input = await prepare();
       let route = await this.route(path, format, input, asked.served);
+      // A renderer that reads Pandoc's Markdown (0428 §4) is given the document as that, where its type writes it
+      // otherwise (the book joined is already: compile joins documents as Pandoc's Markdown).
+      if ('alone' in route && !joined && route.alone.reads?.includes('pandoc')) input = await this.asPandoc(path, input, scratch);
       // Saving battery (0389): another device's first; where none makes it, here, as ever.
       let first: Awaited<ReturnType<RemoteRenders['render']>> | null = null;
       if ('remote' in route && route.here) {

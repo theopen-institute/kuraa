@@ -220,7 +220,7 @@ export async function titleOf(host: Host, path: string): Promise<string> {
   if (path.endsWith('/')) return path === '/' ? host.name : bookName(path);
   const file = path.split('/').pop() ?? path;
   try {
-    const title = host.typeFor(path)?.title?.read((await readWorkspaceFile(host.dir, path)).toString('utf8'));
+    const title = host.typeFor(path)?.header?.title?.read((await readWorkspaceFile(host.dir, path)).toString('utf8'));
     if (title && title.trim()) return title.trim();
   } catch { /* the file's name, then */ }
   return file.replace(/\.[^.]*$/, '');

@@ -20,7 +20,7 @@ export type PointVersion = `${number}.${number}`;
  * `kuraa.backups` (0422).
  */
 export const POINTS = Object.freeze({
-  'kuraa.run.code': '1.0',
+  'kuraa.run.code': '1.1',
   'kuraa.run.references': '1.0',
   'kuraa.run.devices': '1.1',
   'kuraa.run.voices': '1.1',

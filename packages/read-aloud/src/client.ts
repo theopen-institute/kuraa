@@ -49,8 +49,8 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
         documentMenu: (document) => (document.source ? [] : [{ label: S.menu, keys: KEYS, testid: 'menu-read-aloud', run: () => void read(document.view()) }]),
       }),
       contribute(EDITOR_PLUGINS, {
-        open: () => ({
-          plugins: () => [reader.plugin()],
+        open: (document) => ({
+          plugins: () => [reader.plugin(document.type)],
           commands: { read: (view) => read(view) },
         }),
       }),

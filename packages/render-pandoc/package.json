@@ -12,7 +12,7 @@
       "renderers": ["pandoc"]
     },
     "requires": {
-      "kuraa.run.code": "1.0"
+      "kuraa.run.code": "1.1"
     },
     "may": ["network"]
   },

@@ -92,9 +92,9 @@ export const pandocHeader: DocumentHeaderFields = {
 //
 // The type's header as every reader of a header will use it: its fields in the text (above), its title, the block that
 // holds it in the document (`front_matter`, its YAML without the `---` lines), and what its fields mean (Pandoc's own
-// metadata and the template variables people most often set, what Document settings offers to add). Nothing reads the
-// block or the fields from here yet (0428 step 2); what each writes is what the editor's header code writes today,
-// byte for byte (test/header-recorded.test.ts).
+// metadata and the template variables people most often set, what Document settings offers to add). The core and the
+// features read the title and the block from here (0428 step 2), and the editor writes through them from step 3; what
+// each writes is what the editor's header code writes today, byte for byte (test/header-recorded.test.ts).
 
 const TITLE = 'Title and authors';
 const LANGUAGE = 'Language';

@@ -24,7 +24,8 @@ onBeforeUnmount(stop);
 
 const entries = computed(() => {
   void tick.value;
-  return view.value ? outlineOf(view.value.state.doc) : [];
+  const path = doc.path();
+  return view.value && path ? outlineOf(view.value.state.doc, props.ctx.files.typeOf(path)) : [];
 });
 const here = computed(() => {
   void tick.value;

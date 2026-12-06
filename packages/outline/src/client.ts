@@ -25,7 +25,7 @@ export const outlinePage = definePage('outline', (ctx) => ({
     }),
     contribute(SHELL_MENUS, {
       group: S.helpGroup,
-      documentMenu: (document) => (document.type.editor?.layout || document.source ? [] : [{ command: SURFACE, testid: 'menu-outline' }]),
+      documentMenu: (document) => (document.type.lines || document.source ? [] : [{ command: SURFACE, testid: 'menu-outline' }]),
     }),
   ],
 }));

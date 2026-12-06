@@ -32,7 +32,7 @@ function render() {
   extended?.destroy();
   extended = null;
   const { type, text, path, formatEditor } = props;
-  const layout = type.editor?.layout;
+  const layout = type.lines;
   const ctx = editorContext(type);
   const doc = type.parse(text).doc;
   language = null;
@@ -73,5 +73,5 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="mount" :class="type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
+  <div ref="mount" :class="type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
 </template>

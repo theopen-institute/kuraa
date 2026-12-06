@@ -9,7 +9,7 @@ import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
 import type { BlockClaim, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeChunkView, DocumentRunner } from '@kuraa-writer/feature-kit/client';
-import { chunkOf, engineOf } from './chunks.js';
+import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
 import { APP_KEYS } from './keys.js';
 import { S } from './strings.js';
@@ -18,6 +18,8 @@ import { S } from './strings.js';
 export interface NodeViewContext {
   /** The document's runner (`kuraa.code` 1.1), the room's. */
   runner?: DocumentRunner | null;
+  /** What its type says of a block of code (0428 §3: `semantics.code`): which run, with what engine. None: none runs. */
+  code?: CodeReader;
   /** Block renderers (`kuraa.blocks`): none, and a block is shown as its code. */
   blocks?: BlocksService | null;
   /** A block's drawing for renders is kept at the host (0196, step 12): where the document has a file there. */
@@ -89,6 +91,8 @@ class CodeView implements NodeView {
   private stopDrawing: (() => void)[] = [];
   private blocks: BlocksService | null = null;
   private keepDrawings = false;
+  /** What its type says of the block: whether it runs, and with what engine (0428 §3). */
+  private readonly code: CodeReader | undefined;
 
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
@@ -116,7 +120,8 @@ class CodeView implements NodeView {
     // At the header's right: a chunk's run controls (a component's to draw), then Copy and Delete, which every block has.
     const tools = document.createElement('span');
     tools.className = 'code-node-tools';
-    if (hint.run && ctx.runner) {
+    this.code = ctx.code;
+    if (this.code?.(node)?.run && ctx.runner) {
       this.runner = ctx.runner;
       this.actions = document.createElement('span');
       this.actions.className = 'chunk-actions';
@@ -247,13 +252,15 @@ class CodeView implements NodeView {
 
   private chunk(): CodeChunkFound | null {
     const pos = this.getPos();
-    if (pos === undefined || !this.hint.run) return null;
-    return chunkOf(this.node, this.hint, pos, this.runner?.indexAt(pos) ?? 0);
+    const run = this.code?.(this.node)?.run;
+    if (pos === undefined || !run) return null;
+    return chunkOf(this.node, run, pos, this.runner?.indexAt(pos) ?? 0);
   }
 
   /** Whether this block can run here: asked on every change to the runs, so it reads only the header, not the code. */
   private runnable(): boolean {
-    return !!this.hint.run && this.getPos() !== undefined && !!this.runner?.canRun(engineOf(this.node, this.hint));
+    const run = this.code?.(this.node)?.run;
+    return !!run && this.getPos() !== undefined && !!this.runner?.canRun(run.engine);
   }
 
   /**

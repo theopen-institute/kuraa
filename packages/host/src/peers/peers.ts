@@ -39,6 +39,7 @@ import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import { offersHere } from '../offers.js';
+import { runsCode } from '@kuraa-writer/kernel';
 import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
 import { WaitingRuns } from './waiting.js';
 import { join } from 'node:path';
@@ -1670,9 +1671,11 @@ export class Peers {
     if (policy.rulesVersion < PUBLISHING_RULES) return no('Publishing waits for the workspace’s owner to open it in a newer Kuraa.');
     if (!policy.mayPublish(me, space)) return no(space ? 'Only whoever chose who reads this file, or the workspace’s owner, publishes it.' : 'Only the workspace’s admins publish its files: they say who reads them.');
     // What the server renders with no environment (0107): as this host's renderers say, or, where it loads none
-    // (running nothing), by its name, as a server's say for Markdown.
-    const renderer = this.host.runner.standaloneFor(path);
-    if (!(renderer ? renderer.formats.includes('html') : /\.(md|markdown)$/i.test(path))) return no(/\.(rmd|qmd)$/i.test(path) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
+    // (running nothing), by its type, as a server's say for a document that is Pandoc's Markdown (0428 §4: `toPandoc`)
+    // and runs no code.
+    const type = this.host.typeFor(path);
+    const renderer = this.host.runner.standaloneFor(path, type);
+    if (!(renderer ? renderer.formats.includes('html') : !!type?.toPandoc && !runsCode(type))) return no(type && runsCode(type) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
     if (!servers.length) return no('Pages are published by a server with a web address, and none of this workspace’s servers has one.');
     return { may: true, why: null };
   }

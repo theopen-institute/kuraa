@@ -44,8 +44,8 @@ export const MERGE_VERSION = 9;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
- * and every type it reads files by when merging (`typeFor`), at its version and
- * priority, and whether it merges its own way. Not only those that do: a type
+ * and every type it reads files by when merging (`typeFor`), at the version of its
+ * merge (`mergeVersion`, its `version` where it gives none: 0428 §8) and its priority, and whether it merges its own way. Not only those that do: a type
  * that claims a file merges it by lines where a type of lower priority would
  * merge it by its own (one device with a format for .md that another lacks).
  * Of types of the same priority the first by id takes a file (TypeRegistry),
@@ -55,7 +55,7 @@ export const MERGE_VERSION = 9;
  * stores the objects.
  */
 export function mergeSignature(types: DocumentType[]): string {
-  const said = (t: DocumentType) => `${t.id}@${t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}`;
+  const said = (t: DocumentType) => `${t.id}@${t.mergeVersion ?? t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}`;
   return [`merge@${MERGE_VERSION}`, ...types.map(said).sort(byCodeUnit)].join(' ');
 }
 

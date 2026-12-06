@@ -240,7 +240,7 @@ defineProps<{
           </div>
           <!-- The document, drawn by the surface that opens it (0423 §3), given its tab's frame; over it, features' panels (the Outline: 0089), the active pane's, over the rich view only. -->
           <div class="document-surface">
-            <template v-if="v.active && app.documentView(v.id) && !v.pane.showSource && !v.type.editor?.layout">
+            <template v-if="v.active && app.documentView(v.id) && !v.pane.showSource && !v.type.lines">
               <FeaturePanel
                 v-for="o in app.overPanels"
                 :key="`${o.active.feature.id}:${o.panel.id}`"

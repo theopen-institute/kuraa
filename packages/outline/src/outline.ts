@@ -1,5 +1,6 @@
 // The document's outline: its headings, in order, for the Outline panel.
 import type { Node as PMNode } from 'prosemirror-model';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 
 export interface OutlineEntry {
   level: number;
@@ -8,16 +9,23 @@ export interface OutlineEntry {
   pos: number;
 }
 
-/** The document's headings (any node with a level and text: a format's heading), not those inside notes or quotes' own structure. */
-export function outlineOf(doc: PMNode): OutlineEntry[] {
+/**
+ * The document's headings, as its type reads them (0428 §3: `semantics.heading`), not those inside notes or quotes' own
+ * structure. A type that says of none has none.
+ */
+export function outlineOf(doc: PMNode, type: Pick<DocumentType, 'semantics'> | undefined): OutlineEntry[] {
   const out: OutlineEntry[] = [];
+  const meaning = type?.semantics;
+  const heading = meaning?.heading;
+  if (!heading) return out;
   doc.descendants((node, pos) => {
-    if (node.type.name === 'heading') {
-      out.push({ level: Number(node.attrs.level) || 1, text: node.textContent.trim(), pos });
+    const level = heading(node);
+    if (level !== null) {
+      out.push({ level, text: node.textContent.trim(), pos });
       return false;
     }
     // Headings are blocks: look only into blocks that hold blocks.
-    return !node.isTextblock && !node.type.spec.code;
+    return !node.isTextblock && !meaning.code?.(node);
   });
   return out;
 }

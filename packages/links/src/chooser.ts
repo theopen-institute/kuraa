@@ -138,12 +138,11 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
     if (!place || view.isDestroyed) return;
     const { from: a, to: b } = place;
     const state = view.state;
-    const { doc_link: docLink } = state.schema.nodes;
     const { link } = state.schema.marks;
     const href = (id ? documentHref(id) : relativeTarget(ctx.path, file.path)) + (anchor ? `#${anchor}` : '');
     if (a === b) {
-      // Nothing selected: a link at the cursor, showing the document's title.
-      const node = id && docLink ? docLink.create({ id, anchor }) : state.schema.text(titleOf(file), link ? [link.create({ href })] : []);
+      // Nothing selected: a link at the cursor, showing the document's title (made as its type makes one, 0428 §3).
+      const node = (id ? ctx.docLink(id, anchor) : null) ?? state.schema.text(titleOf(file), link ? [link.create({ href })] : []);
       view.dispatch(state.tr.insert(a, node).scrollIntoView());
     } else if (link) {
       view.dispatch(state.tr.removeMark(a, b, link).addMark(a, b, link.create({ href })).scrollIntoView());

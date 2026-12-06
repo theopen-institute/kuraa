@@ -116,7 +116,7 @@ export const findClient = definePage('find', (ctx) => ({
       ],
     }),
     // In each editor of a document laid out as text, not in a source file's, laid out by line.
-    contribute(EDITOR_PLUGINS, { open: (document) => (document.type.editor?.layout ? {} : findEditor(ctx)) }),
+    contribute(EDITOR_PLUGINS, { open: (document) => (document.type.lines ? {} : findEditor(ctx)) }),
     contribute(SHELL_SURFACES, findBar),
   ],
 }));

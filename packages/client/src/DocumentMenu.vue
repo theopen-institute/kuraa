@@ -105,7 +105,7 @@ interface Item {
   heading?: string;
 }
 
-const layout = computed(() => !!props.type.editor?.layout);
+const layout = computed(() => !!props.type.lines);
 /** A touch screen, whose formatting bar is at the foot while typing (0315), not one to show or hide. */
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 

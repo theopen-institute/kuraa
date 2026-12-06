@@ -7,7 +7,7 @@ import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { Mapping } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { FilePlaces, SystemSpeech } from '@kuraa-writer/feature-kit/client';
-import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText } from './text.js';
+import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText, type SpokenType } from './text.js';
 import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type Around, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
 import { CONSENT, FETCH } from './routes.js';
@@ -105,10 +105,10 @@ function scrollerOf(el: HTMLElement): HTMLElement {
 
 /** A document in the editor, as the reader reads it. */
 class EditorSurface implements Surface {
-  constructor(readonly view: EditorView) {}
+  constructor(readonly view: EditorView, private readonly type: SpokenType | undefined) {}
 
   speech(): SpeechText {
-    return speechText(this.view.state.doc);
+    return speechText(this.view.state.doc, this.type);
   }
 
   start(): number {
@@ -185,6 +185,8 @@ export class Reader {
   private surface: Surface | null = null;
   /** The surfaces of the editors open, by their view: one each, so that a reading is known by where it is. */
   private readonly editors = new WeakMap<EditorView, EditorSurface>();
+  /** The type of each editor's document, as its plugin was made for it: what its nodes mean (0428 §3). */
+  private readonly types = new WeakMap<EditorView, SpokenType>();
   /** The last file shown that could be read: what the player's ▶ reads where no document is open. */
   private lastFile: FileSurface | null = null;
   private st: SpeechText = { text: '', runs: [] };
@@ -265,8 +267,8 @@ export class Reader {
     }
   }
 
-  /** The editor plugin that marks what is said and moves the reading to a word clicked. */
-  plugin(): Plugin {
+  /** The editor plugin that marks what is said and moves the reading to a word clicked, for a document of `type`. */
+  plugin(type: SpokenType): Plugin {
     let mine: EditorSurface | null = null;
     return new Plugin<DecorationSet>({
       key,
@@ -288,6 +290,7 @@ export class Reader {
         },
       },
       view: (v) => {
+        this.types.set(v, type);
         mine = this.editorSurface(v);
         return {
           // The editor closing: nothing more is marked in it.
@@ -306,7 +309,7 @@ export class Reader {
   /** The surface of an editor's document. */
   editorSurface(view: EditorView): EditorSurface {
     let s = this.editors.get(view);
-    if (!s) this.editors.set(view, (s = new EditorSurface(view)));
+    if (!s) this.editors.set(view, (s = new EditorSurface(view, this.types.get(view))));
     return s;
   }
 

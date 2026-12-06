@@ -85,7 +85,7 @@ onMounted(() => {
         </div>
       </details>
       <div class="toolbar-spacer" />
-      <button v-if="!type.editor?.layout && mode !== 'compare'" type="button" :class="{ active: mode === 'source' }" @click="mode = mode === 'source' ? 'read' : 'source'">{{ mode === 'source' ? S.past.rendered : S.past.source }}</button>
+      <button v-if="!type.lines && mode !== 'compare'" type="button" :class="{ active: mode === 'source' }" @click="mode = mode === 'source' ? 'read' : 'source'">{{ mode === 'source' ? S.past.rendered : S.past.source }}</button>
       <button type="button" :class="{ active: mode === 'compare' }" :aria-pressed="mode === 'compare'" data-testid="compare-now" @click="compare">{{ mode === 'compare' ? S.past.showVersion : S.past.compare }}</button>
       <button v-if="canRestore !== false" type="button" data-testid="restore-version" :title="S.past.restoreTitle" @click="emit('restore')">{{ commit ? S.past.restore : `${S.versions.useOutside}…` }}</button>
       <button type="button" class="primary" @click="emit('back')">{{ S.past.back }}</button>
@@ -107,7 +107,7 @@ onMounted(() => {
           <div v-else :class="['compare-block', `compare-${b.kind}`]" :data-testid="`compare-${b.kind}`">{{ b.text }}</div>
         </template>
       </div>
-      <ReadOnlyCode v-else-if="mode === 'source' && !type.editor?.layout" :text="text" :look="formatEditor?.source?.()" />
+      <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="formatEditor?.source?.()" />
       <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :extend="extend" />
     </div>
   </div>

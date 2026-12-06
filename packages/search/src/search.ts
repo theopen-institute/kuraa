@@ -185,7 +185,8 @@ export async function textOf(ctx: WorkspaceContext, path: string, room = true, s
 /** A file's type and title, as the result lists it. */
 export function described(ctx: WorkspaceContext, path: string, text: string): Pick<SearchFile, 'type' | 'title'> {
   const type = ctx.typeOf(path);
-  return { type: type?.id ?? null, ...(type?.title ? { title: type.title.read(text) } : {}) };
+  const titled = type?.header?.title;
+  return { type: type?.id ?? null, ...(titled ? { title: titled.read(text) } : {}) };
 }
 
 /**

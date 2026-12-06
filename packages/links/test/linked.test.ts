@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { LinksCache, linksOut, linksTo } from '../src/linked.js';
 
-const to = (text: string, from = 'notes/day.md', target = 'novel/storm.md', id: string | null = 'a1') => linksTo(linksOut(md.parse(text).doc, from), target, id);
+const to = (text: string, from = 'notes/day.md', target = 'novel/storm.md', id: string | null = 'a1') => linksTo(linksOut(md.parse(text).doc, from, md), target, id);
 
 describe('what links to a document', () => {
   it('counts its doc: links, of either kind, by the id it carries', () => {
@@ -31,7 +31,7 @@ describe('what links to a document', () => {
   it('are kept for each document while its text is the same, parsed again only once it changes', () => {
     let parsed = 0;
     const cache = new LinksCache((text) => text);
-    const of = (text: string) => cache.of('notes/day.md', text, () => (parsed++, md.parse(text).doc));
+    const of = (text: string) => cache.of('notes/day.md', text, () => (parsed++, md.parse(text).doc), md);
     expect(of('See [doc:a1](doc:a1).\n')).toEqual({ ids: ['a1'], paths: [] });
     expect(of('See [doc:a1](doc:a1).\n')).toEqual({ ids: ['a1'], paths: [] });
     expect(parsed).toBe(1);

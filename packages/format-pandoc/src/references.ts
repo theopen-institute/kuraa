@@ -63,7 +63,7 @@ export function pandocReferences(source: string): Reference[] {
 /**
  * A target written again for a new path, as Pandoc's Markdown writes one (0428, F2: `Reference.write`): its place in
  * the file (`#…`, `?…`) kept; in angle brackets where it was, or where the path has spaces or brackets; percent-escaped
- * where it was. What the kernel's `rewriteReferences` writes for every type until it asks the reference (0428 step 2).
+ * where it was. What the kernel's `rewriteReferences` writes for it (0428 step 2), as it wrote every type's before.
  */
 export function markdownTarget(target: string, angled: boolean, path: string): string {
   const tail = /[?#].*$/.exec(target)?.[0] ?? '';

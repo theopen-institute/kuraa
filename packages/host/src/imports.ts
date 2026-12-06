@@ -149,7 +149,7 @@ export async function importDocument(
 const byOf = (o: { by: PresenceUser | null; me: string | null }): Imported['by'] => (o.by?.name?.trim() ? { name: o.by.name.trim(), id: o.me } : null);
 
 /** A document's title, else its name. */
-const titleOf = (host: Host, rel: string, text: string) => host.typeFor(rel)?.title?.read(text) ?? rel.slice(rel.lastIndexOf('/') + 1);
+const titleOf = (host: Host, rel: string, text: string) => host.typeFor(rel)?.header?.title?.read(text) ?? rel.slice(rel.lastIndexOf('/') + 1);
 
 type Header = NonNullable<NonNullable<ReturnType<Host['typeFor']>>['header']>;
 

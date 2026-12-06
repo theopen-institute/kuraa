@@ -5,7 +5,7 @@ import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import { pandocReferences } from '../src/references.js';
 import { pandocMarkdown as md } from '../src/index.js';
 import { displayWidth, writeGrid } from '../src/grid.js';
-import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
+import { corpusFiles, hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
 
 const targets = (text: string) => pandocReferences(text).map((r) => [r.kind, r.target, text.slice(r.from, r.to)]);
 
@@ -176,5 +176,35 @@ describe('pandoc references', () => {
       expect(pandocReferences(last)[0]!.column).toBeUndefined();
       expect(pandocReferences(simple).map((r) => r.column === undefined)).toEqual([false, false, false, true]);
     });
+  });
+});
+
+describe('a reference written for a new path by itself (0428, F2: Reference.write)', () => {
+  const text = [
+    'The ![bay](report.md.files/bay.jpg "The bay") and [notes](notes.md#day-2) and [spaced](<my notes.md>).',
+    '',
+    '![encoded](figures/a%20b.png?raw=1) and [plain](a.md).',
+    '',
+    '[ref]: ../data/table.csv "A table"',
+    '',
+    'Use [the table][ref].',
+  ].join('\r\n');
+  const paths = ['x.png', 'deep/new name (2).png', 'a/b<c>.md', 'files/über.md'];
+
+  it('writes what the kernel writes for it, for each path', () => {
+    let compared = 0;
+    for (const source of [text, ...corpusFiles(/\.(md|rmd)$/i).map((f) => f.text)]) {
+      for (const ref of pandocReferences(source)) {
+        if (ref.column) continue;
+        for (const path of paths) {
+          // The document at the top: the path is written as it is, relative to it.
+          const kernel = rewriteReferences(source, [ref], 'd.md', 'd.md', () => path);
+          if (kernel === null) continue;
+          expect(source.slice(0, ref.from) + ref.write!(path) + source.slice(ref.to), `${ref.target} → ${path}`).toBe(kernel);
+          compared++;
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(20);
   });
 });

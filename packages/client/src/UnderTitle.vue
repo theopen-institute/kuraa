@@ -6,15 +6,15 @@
 // What a part is told of the document (it was edited, whether it may be changed)
 // goes to whoever it asked to be told.
 import { computed, onBeforeUnmount, watch } from 'vue';
-import { EDITOR_UNDER_TITLE, type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/contract';
+import { type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa-writer/editor-kit';
-import type { ActiveFeature } from './features.js';
+import type { Contributed } from '@kuraa-writer/feature-kit/client';
 import FeatureMount from './FeatureMount.vue';
-import { contributedTo } from './pointsInUse.js';
 
 const props = defineProps<{
-  features: ActiveFeature[];
+  /** What the components in use contribute here, as the editor reads its point (`ctx.contributions`), each guarded. */
+  parts: Contributed<UnderTitlePart>[];
   path: string;
   view: () => EditorView | null;
   headerSpec: HeaderSpec | null;
@@ -36,17 +36,18 @@ watch(() => [props.tick, props.readOnly], () => {
 onBeforeUnmount(() => listeners.clear());
 
 /** Whether a part is drawn for this document: a part whose `shows` fails is not. */
-function shows(active: ActiveFeature, part: UnderTitlePart): boolean {
+function shows(from: string, part: UnderTitlePart): boolean {
   try {
-    return part.shows?.(props.path) ?? true;
+    // (Guarded: one that throws says nothing, and is not drawn.)
+    return !part.shows || part.shows(props.path) === true;
   } catch (e) {
-    console.error(`[kuraa] the feature ${active.feature.id} could not say whether it draws under the title`, e);
+    console.error(`[kuraa] the feature ${from} could not say whether it draws under the title`, e);
     return false;
   }
 }
 
 /** Each part drawn here, with how to draw it: drawn again only for another document, or as features change. */
-const parts = computed(() => contributedTo(props.features, EDITOR_UNDER_TITLE).filter(({ active, value }) => shows(active, value)).map(({ active, value: part }) => {
+const parts = computed(() => props.parts.filter(({ from, value }) => shows(from, value)).map(({ from, value: part }) => {
   const ctx: TitleDocument = {
     path: () => props.path,
     view: () => props.view(),
@@ -60,7 +61,7 @@ const parts = computed(() => contributedTo(props.features, EDITOR_UNDER_TITLE).f
       return () => listeners.delete(fn);
     },
   };
-  return { key: `${active.feature.id}:${part.id}`, mount: (el: HTMLElement) => part.mount(el, ctx) };
+  return { key: `${from}:${part.id}`, mount: (el: HTMLElement) => part.mount(el, ctx) };
 }));
 </script>
 

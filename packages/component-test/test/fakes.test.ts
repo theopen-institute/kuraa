@@ -7,7 +7,7 @@ import { defineHost, route } from '@kuraa-writer/feature-kit/host';
 import { definePage, SHELL_MENUS, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
-import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
+import { contributionsOf, fakeBlocks, fakeCode, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
 
 describe('a host part’s fake context', () => {
   it('keeps the workspace’s files, and captures each commit, notice and message', async () => {
@@ -259,6 +259,73 @@ describe('a page part’s fake context', () => {
     expect(rooms.opened.map((r) => [r.path, r.closed()])).toEqual([['a.md', true]]);
     // Without "workspace.live" in its manifest's "may": refused, as the page refuses it.
     expect(() => fakePageContext({ rooms, may: [] }).service('kuraa.rooms').open('a.md')).toThrow('"may": ["workspace.live"]');
+  });
+
+  it('gives the editor’s services (kuraa.formats, kuraa.blocks, kuraa.code 1.1), each recording what it is asked', async () => {
+    const formats = fakeFormats({ editors: { md: { plugins: () => [] } } });
+    const blocks = fakeBlocks({ renderers: { mermaid: { label: 'Mermaid' } } });
+    const code = fakeCode({ engines: ['r'] });
+    const ctx = fakePageContext({ services: { 'kuraa.formats': formats, 'kuraa.blocks': blocks, 'kuraa.code': code }, rooms: fakeRooms() });
+    // Formats: an editor module as given, turned off when the test says, those listening told.
+    const f = ctx.service('kuraa.formats');
+    expect(f.editor('md')).not.toBeNull();
+    let changed = 0;
+    const stop = f.onChange(() => void changed++);
+    formats.setEditor('md', null);
+    expect(f.editor('md')).toBeNull();
+    stop();
+    expect([changed, formats.listening()]).toEqual([1, 0]);
+    // Blocks: claimed by a fence's first word, a chunk's left to an engine that runs it; drawn and kept recorded.
+    const b = ctx.service('kuraa.blocks');
+    expect(b.claims('mermaid')).toEqual({ renderer: 'mermaid', label: 'Mermaid', language: 'mermaid' });
+    expect(b.claims('{mermaid}', (l) => l === 'mermaid')).toBeNull();
+    expect(b.claims('python')).toBeNull();
+    const claim = b.claims('{mermaid}')!;
+    expect(await b.draw(claim, 'graph TD; a-->b', 300)).toEqual({ svg: expect.stringContaining('a--&gt;b') as string });
+    b.keep(claim, 'graph TD; a-->b');
+    expect([blocks.drawn.length, blocks.kept.map((k) => k.text)]).toEqual([1, ['graph TD; a-->b']]);
+    // Code: a runner for each room, its chunks as set, runs recorded, how a chunk stands as the test says.
+    const room = ctx.service('kuraa.rooms').open('a.Rmd');
+    const runner = ctx.service('kuraa.code').runner(room)!;
+    expect(ctx.service('kuraa.code').runner(room)).toBe(runner);
+    const chunk = { pos: 4, index: 0, engine: 'r', label: null, header: '{r}', code: '1 + 1' };
+    runner.setChunks([chunk]);
+    expect([runner.indexAt(4), runner.canRun('r'), runner.canRun('python')]).toEqual([0, true, false]);
+    let told = 0;
+    runner.onChange(() => void told++);
+    code.runners[0]!.setRun(4, { stale: true });
+    expect([told, runner.stands(4)?.stale, runner.stands(9)]).toEqual([1, true, null]);
+    await runner.run(chunk, '1');
+    expect(code.runners[0]!.runs).toEqual([{ chunk, part: '1' }]);
+    const stopDrawing = ctx.service('kuraa.code').drawChunks(() => () => undefined);
+    expect(runner.drawer()).not.toBeNull();
+    stopDrawing();
+    expect(runner.drawer()).toBeNull();
+  });
+
+  it('gives what an editor reaches through its context: a document’s files, links, its layer, editor commands, providers', async () => {
+    const citing = (() => ({})) as never;
+    const ctx = fakePageContext({ texts: { 'refs.bib': '@book{a}' }, editorCommands: [{ feature: 'acme', id: 'go', label: 'Go', keys: 'Mod-g' }], providers: { citing } });
+    const files = ctx.files.of('notes/a.md');
+    expect(await files.text('refs.bib')).toBe('@book{a}');
+    expect(await files.text('none.bib')).toBeNull();
+    expect(await files.uploadImage(new Blob(['x']), 'plot.png')).toBe('images/plot.png');
+    expect(ctx.uploaded).toEqual([{ doc: 'notes/a.md', name: 'plot.png', path: 'notes/images/plot.png' }]);
+    ctx.window.openLink('b.md', 'notes/a.md');
+    expect(ctx.links).toEqual([{ href: 'b.md', from: 'notes/a.md' }]);
+    expect(ctx.window.editorCommands().map((c) => c.id)).toEqual(['go']);
+    let commands = 0;
+    ctx.window.onEditorCommandsChange(() => void commands++);
+    ctx.setEditorCommands([]);
+    expect([commands, ctx.window.editorCommands()]).toEqual([1, []]);
+    expect(ctx.provider('citing')).toBe(citing);
+    expect(ctx.provider('openLink')).toBeNull();
+    const layer = { dataset: {} } as HTMLElement;
+    ctx.window.overEditor(layer, fakeEditorDocument().view);
+    expect(ctx.layers).toEqual([layer]);
+    // Stopped with the part: its layer and its files let go of, as every subscription.
+    ctx.stop();
+    expect([ctx.layers, ctx.listening()]).toEqual([[], 0]);
   });
 });
 

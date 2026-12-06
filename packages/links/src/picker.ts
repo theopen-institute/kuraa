@@ -5,7 +5,7 @@
 // may not, the link is a relative path to it, as before. The list is a popover of the window's (0417), placed by the
 // shell at the `[[` and kept there as the page scrolls; focus stays in the text, whose keys move in it.
 import type { Elsewhere, FeatureWindow, NavigationFile, PageFiles, WindowTransient } from '@kuraa-writer/feature-kit/client';
-import { isImportPath, relativeTarget } from '@kuraa-writer/kernel';
+import { isImportPath, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';

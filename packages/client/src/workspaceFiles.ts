@@ -1,9 +1,9 @@
 // The workspace's files as a document's editor module reaches them
-// (editor-kit's WorkspaceFiles): its bibliography's text, its images, images
+// (editor-kit's WorkspaceFiles; a page part's `ctx.files.of`, 0423 §4): its bibliography's text, its images, images
 // pasted or dropped into it, and who made a commit. Everything goes through the
 // host, with the token in a header, never in an address: images are fetched and
 // shown from addresses made for this page (object URLs), let go when it closes.
-import type { WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import type { DocumentFiles } from '@kuraa-writer/feature-kit/client';
 import { ApiError, type HostApi } from './api.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
@@ -14,12 +14,8 @@ const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'im
  */
 export const CREDENTIALS_CHANGED = 'kuraa:credentials-changed';
 
-export interface DisposableFiles extends WorkspaceFiles {
-  /** Let go of the images' addresses. */
-  dispose(): void;
-}
-
-export function workspaceFiles(api: HostApi, doc: string, by: () => { name: string; email: string }): DisposableFiles {
+/** The files as `doc` reaches them: asked of the host as it is now (`api`), images kept beside it as `by`. */
+export function workspaceFiles(api: () => HostApi, doc: string, by: () => { name: string; email: string }): DocumentFiles {
   const urls = new Map<string, Promise<string | null>>();
   const commits = new Map<string, Promise<{ author: string; date: string } | null>>();
   let disposed = false;
@@ -28,11 +24,11 @@ export function workspaceFiles(api: HostApi, doc: string, by: () => { name: stri
     throw e;
   };
   return {
-    text: (path) => api.fileText(path).catch(missing),
+    text: (path) => api().fileText(path).catch(missing),
     imageUrl(path) {
       let url = urls.get(path);
       if (!url) {
-        url = api.rawFile(path).then((blob) => {
+        url = api().rawFile(path).then((blob) => {
           // Only images are shown, and an SVG only ever as an image (never in the page).
           if (disposed || !SHOWN.has(blob.type)) return null;
           return URL.createObjectURL(blob);
@@ -45,18 +41,18 @@ export function workspaceFiles(api: HostApi, doc: string, by: () => { name: stri
       return url;
     },
     async uploadImage(file, name) {
-      const r = await api.uploadImage(doc, name, file, by());
+      const r = await api().uploadImage(doc, name, file, by());
       return r.src;
     },
     commit(hash) {
       let c = commits.get(hash);
       if (!c) {
-        c = api.commitInfo(hash).catch(missing);
+        c = api().commitInfo(hash).catch(missing);
         commits.set(hash, c);
       }
       return c;
     },
-    dispose() {
+    close() {
       disposed = true;
       for (const u of urls.values()) void u.then((x) => x && URL.revokeObjectURL(x), () => undefined);
       urls.clear();

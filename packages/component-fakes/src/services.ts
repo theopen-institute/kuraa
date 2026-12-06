@@ -1,0 +1,214 @@
+// The editor's other services, faked (0423 §4, step 2): what a document's format does in an editor (`kuraa.formats`),
+// the blocks drawn in it (`kuraa.blocks`), and code chunks' runners (`kuraa.code` 1.1), each in memory, what the part
+// asks of them recorded, changes told when the test says. Given to `fakePageContext` by name (`services`).
+import type { BlockClaim, BlockDrawn, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, FormatsService, Room } from '@kuraa-writer/feature-kit/client';
+import { listeners } from './base.js';
+
+type FormatEditor = NonNullable<ReturnType<FormatsService['editor']>>;
+type Languages = ReturnType<FormatsService['languages']>;
+
+/** What fake formats are told. */
+export interface FakeFormatsOptions {
+  /** Each document type's editor module, by the type's id; none where unsaid. */
+  editors?: { [type: string]: FormatEditor };
+  /** The languages the formats give to highlight in, by name. */
+  languages?: Languages;
+}
+
+/** Fake formats, and what the test does to them. */
+export interface FakeFormats extends FormatsService {
+  /** A type's editor module given (null: none, or turned off): those listening told. */
+  setEditor(type: string, editor: FormatEditor | null): void;
+  /** How many listen now (`onChange`, not stopped). */
+  listening(): number;
+}
+
+/** What a document's format does in an editor (`kuraa.formats`), as the test says. */
+export function fakeFormats(o: FakeFormatsOptions = {}): FakeFormats {
+  const editors = { ...o.editors };
+  const languages = { ...o.languages };
+  const told = listeners<[]>();
+  return {
+    editor: (type) => editors[type] ?? null,
+    languages: () => languages,
+    onChange: (fn) => told.add(fn),
+    setEditor(type, editor) {
+      if (editor) editors[type] = editor;
+      else delete editors[type];
+      told.tell();
+    },
+    listening: () => told.size,
+  };
+}
+
+/** What fake blocks are told. */
+export interface FakeBlocksOptions {
+  /**
+   * Each renderer, by the language it draws (`mermaid`): its label, and what it draws of a block's text (SVG, or what is
+   * wrong); `<svg>` with the text in it where unsaid.
+   */
+  renderers?: { [language: string]: { label?: string; draw?(text: string, width: number): BlockDrawn } };
+}
+
+/** Fake blocks, and what the test reads of them and does to them. */
+export interface FakeBlocks extends BlocksService {
+  /** What was drawn, for whom, at what width; what was kept for renders. */
+  readonly drawn: { claim: BlockClaim; text: string; width: number }[];
+  readonly kept: { claim: BlockClaim; text: string }[];
+  /** A renderer came, or the theme shown changed: those listening told. */
+  changed(): void;
+}
+
+/** The blocks drawn by renderers (`kuraa.blocks`), as the test says: claimed by a fence's first word (```mermaid, ```{mermaid}). */
+export function fakeBlocks(o: FakeBlocksOptions = {}): FakeBlocks {
+  const renderers = o.renderers ?? {};
+  const told = listeners<[]>();
+  const drawn: FakeBlocks['drawn'] = [];
+  const kept: FakeBlocks['kept'] = [];
+  return {
+    claims(info, engineRuns) {
+      const chunk = /^\s*\{\s*([A-Za-z0-9_-]+)/.exec(info);
+      const language = chunk?.[1] ?? /^\s*([A-Za-z0-9_-]+)/.exec(info)?.[1];
+      if (!language || !(language in renderers)) return null;
+      // Written as a chunk, an engine that runs the language takes it.
+      if (chunk && engineRuns?.(language)) return null;
+      return { renderer: language, label: renderers[language]!.label ?? language, language };
+    },
+    async draw(claim, text, width) {
+      drawn.push({ claim, text, width });
+      const r = renderers[claim.language];
+      if (!r) return { error: `${claim.label} draws nothing here now.` };
+      return r.draw?.(text, width) ?? { svg: `<svg xmlns="http://www.w3.org/2000/svg"><text>${text.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</text></svg>` };
+    },
+    keep: (claim, text) => void kept.push({ claim, text }),
+    onChange: (fn) => told.add(fn),
+    drawn,
+    kept,
+    changed: () => told.tell(),
+  };
+}
+
+/** What a fake code service is told. */
+export interface FakeCodeOptions {
+  /** The engines that run here (`r`, `python`); none where unsaid. */
+  engines?: string[];
+  /** Why code cannot run now, though an engine would run it; null where unsaid. */
+  unavailable?: string | null;
+  /** The open document's session (`session()`); none where unsaid. */
+  session?: CodeSession | null;
+}
+
+/** A fake runner, and what the test reads of it and does to it. */
+export interface FakeRunner extends DocumentRunner {
+  readonly room: Room;
+  /** The chunks as last set; the runs asked (with the part of a chunk, where one), the chunks run first, cleared. */
+  chunks(): readonly CodeChunkFound[];
+  readonly runs: { chunk: CodeChunkFound; part?: string }[];
+  readonly runFirsts: { pos: number; chunks: number[] }[];
+  readonly cleared: number[];
+  readonly interrupted: number;
+  /** How the chunk at a position stands, as the test says (none: never run); those listening told. */
+  setRun(pos: number, run: Partial<Omit<CodeChunkRun, 'error' | 'chunk'>> | null): void;
+}
+
+/** A fake code service, and what the test reads of it and does to it. */
+export interface FakeCode extends CodeService {
+  /** The runners made, one for each room asked of. */
+  readonly runners: FakeRunner[];
+  /** What draws chunks now (the first `drawChunks`' not stopped), or none. */
+  drawer(): CodeChunkDrawer | null;
+  /** The open document's session is another: those listening told. */
+  setSession(session: CodeSession | null): void;
+}
+
+/**
+ * Code chunks' runners and drawers (`kuraa.code` 1.1), in memory: a runner for each room asked of, its chunks as set,
+ * the runs asked recorded, how each chunk stands as the test says; nothing runs.
+ */
+export function fakeCode(o: FakeCodeOptions = {}): FakeCode {
+  const engines = new Set(o.engines ?? []);
+  let session = o.session ?? null;
+  const sessions = listeners<[]>();
+  const drawers: CodeChunkDrawer[] = [];
+  const drawerTold = listeners<[]>();
+  const runners: FakeRunner[] = [];
+  const byRoom = new Map<Room, FakeRunner>();
+  const runnerOf = (room: Room): FakeRunner => {
+    const told = listeners<[]>();
+    let chunks: readonly CodeChunkFound[] = [];
+    const states = new Map<number, Partial<Omit<CodeChunkRun, 'error' | 'chunk'>>>();
+    const key = (c: CodeChunkFound) => ({ label: c.label, index: c.index, codeHash: c.code });
+    const r: FakeRunner = {
+      room,
+      setChunks: (found) => void (chunks = [...found]),
+      indexAt: (pos) => chunks.find((c) => c.pos === pos)?.index,
+      canRun: (engine) => engines.has(engine),
+      unavailable: () => o.unavailable ?? null,
+      stands(pos, found) {
+        const c = chunks.find((x) => x.pos === pos) ?? found?.() ?? null;
+        if (!c || !engines.has(c.engine)) return null;
+        const s = states.get(pos);
+        return {
+          chunk: {
+            chunk: { ...key(c), engine: c.engine },
+            above: chunks.filter((x) => x.index < c.index && x.engine === c.engine).map(key),
+            outputAfter: null,
+            session: null,
+          },
+          last: null,
+          pending: null,
+          stale: false,
+          unavailable: o.unavailable ?? null,
+          ...s,
+        };
+      },
+      run: async (chunk, part) => void r.runs.push({ chunk, ...(part === undefined ? {} : { part }) }),
+      runFirst: async (pos, list) => void r.runFirsts.push({ pos, chunks: list }),
+      interrupt: async () => void (r as { interrupted: number }).interrupted++,
+      clear: async (pos) => void r.cleared.push(pos),
+      onChange: (fn) => told.add(fn),
+      drawer: () => drawers[0] ?? null,
+      onDrawer: (fn) => drawerTold.add(fn),
+      chunks: () => chunks,
+      runs: [],
+      runFirsts: [],
+      cleared: [],
+      interrupted: 0,
+      setRun(pos, run) {
+        if (run) states.set(pos, run);
+        else states.delete(pos);
+        told.tell();
+      },
+    };
+    return r;
+  };
+  return {
+    session: () => session,
+    onSession: (fn) => sessions.add(fn),
+    drawChunks(draw) {
+      drawers.push(draw);
+      drawerTold.tell();
+      return () => {
+        const i = drawers.indexOf(draw);
+        if (i < 0) return;
+        drawers.splice(i, 1);
+        drawerTold.tell();
+      };
+    },
+    runner(room) {
+      let r = byRoom.get(room);
+      if (!r) {
+        r = runnerOf(room);
+        byRoom.set(room, r);
+        runners.push(r);
+      }
+      return r;
+    },
+    runners,
+    drawer: () => drawers[0] ?? null,
+    setSession(s) {
+      session = s;
+      sessions.tell();
+    },
+  };
+}

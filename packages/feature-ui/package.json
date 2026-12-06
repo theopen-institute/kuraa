@@ -1,7 +1,7 @@
 {
   "name": "@kuraa-writer/feature-ui",
-  "version": "0.1.0",
-  "description": "What Kuraa's components draw with: file icons, documents' icons and form fields, in Vue, as the app draws them.",
+  "version": "0.2.0",
+  "description": "What Kuraa's components draw with: file icons, documents' icons and form fields, in Vue, as the app draws them, and the page's common classes.",
   "private": true,
   "type": "module",
   "exports": {

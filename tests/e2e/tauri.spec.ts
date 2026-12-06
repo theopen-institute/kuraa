@@ -377,7 +377,9 @@ test('saves two downloads asked for at once, each where the person says, and non
     const both = mkdtempSync(join(tmpdir(), 'kuraa-saved-two-'));
     await app.answerSave(join(both, 'one.txt'));
     await app.answerSave(join(both, 'two.txt'));
-    const download = (files: [string, string][]) => `(() => { for (const [name, text] of ${JSON.stringify(files)}) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; document.body.append(a); a.click(); a.remove(); } return true; })()`;
+    // Each download begun in a task of its own, half a second apart, as a page's are (two links clicked in one task are
+    // one navigation in WebKit: the second takes the first's place before it is a download).
+    const download = (files: [string, string][]) => `(() => { ${JSON.stringify(files)}.forEach(([name, text], i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; document.body.append(a); a.click(); a.remove(); }, 500 * i)); return true; })()`;
     await app.evaluate(download([['a.txt', 'first'], ['b.txt', 'second']]));
     await expect.poll(() => ['one.txt', 'two.txt'].filter((f) => existsSync(join(both, f))).length, { timeout: 30_000 }).toBe(2);
     expect(['one.txt', 'two.txt'].map((f) => readFileSync(join(both, f), 'utf8')).sort()).toEqual(['first', 'second']);

@@ -20,7 +20,7 @@
 //   taken away goes with the newline before it, which keeps its style (the first, with
 //   the newline after it, its style given to what is first now), so that the next
 //   keeps its own.
-import { hunksBy } from '@kuraa-writer/kernel';
+import { hunksBy } from '@kuraa-writer/feature-kit/workspace';
 
 export type Style = 'plain' | 'heading' | 'bold' | 'bullet' | 'bullet2' | 'check' | 'checked' | 'numbered';
 export interface Paragraph { style: Style; text: string }

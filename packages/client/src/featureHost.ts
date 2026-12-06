@@ -10,7 +10,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext, type RoomsService } from '@kuraa-writer/feature-kit/client';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, contributionsTo, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type PageContext, type Room } from '@kuraa-writer/feature-kit/client';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/editor-kit';
@@ -19,12 +19,13 @@ import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
 import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, tabsOf } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
+import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, refusal, tabsOf } from './pointsInUse.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageContext, providesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
+import { EDITOR_PART, EDITOR_STATUS } from './editorPart.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type Refusal, type SurfacePanel } from './surfaces.js';
-import { editorLayers, layerFor } from './editorLayer.js';
+import { editorLayer, editorLayers, layerFor } from './editorLayer.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
 import { pageBackups } from './backupService.js';
@@ -144,6 +145,13 @@ export interface FeatureHostOptions {
   syncState?(): SyncStateService | null;
   /** Documents' rooms (0423 §4: `kuraa.rooms`), the core's, as a page part is given them; none where not given (a test's). */
   rooms?(): RoomsService | null;
+  /** What a document's format does in an editor, and block renderers (0423 §4: `kuraa.formats`, `kuraa.blocks`). */
+  formatsService?(): FormatsService | null;
+  blocksService?(): BlocksService | null;
+  /** A room's runner (0423 §4: `kuraa.code` 1.1), the core's, made with the room. */
+  runnerOf?(room: Room): DocumentRunner | null;
+  /** A link followed as ⌘-click does (the `openLink` slot's provider, else the core's: a web address, a file). */
+  followLink?(href: string, from: string | null): void;
 }
 
 /**
@@ -365,6 +373,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return () => codeListeners.delete(fn);
       },
       drawChunks: (fn) => addChunkDrawer(fn),
+      runner: (room) => o.runnerOf?.(room) ?? null,
     },
     // Pages published (0268): the Publish dialog a feature's (0328), who may publish the host's.
     publications: {
@@ -470,6 +479,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
     platform: () => o.platform?.() ?? NO_PLATFORM,
     syncState: () => o.syncState?.() ?? null,
     rooms: () => o.rooms?.() ?? null,
+    formats: () => o.formatsService?.() ?? null,
+    blocks: () => o.blocksService?.() ?? null,
+    provider: (slot) => (provider(slot)?.given[slot] ?? null) as never,
+    // The layer over an editor (0417 §2), in the element it gives: its frames the shell's (editorLayer.ts).
+    overEditor: (element, view) => editorLayer(view, element).stop,
+    openLink: (href, from) => o.followLink?.(href, from),
+    editorCommands: () => editorCommandList.value,
+    onEditorCommandsChange: (fn) => watch(() => JSON.stringify(editorCommandList.value), () => fn()),
   };
   /** Told, by feature, when the page parts in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();
@@ -864,8 +881,34 @@ export function useFeatureHost(o: FeatureHostOptions) {
     ...pointsRefused.value,
     ...claimed.value.refused.map(({ command: c, by }) => ({ feature: c.feature, text: S.features.keysRefused(keyLabel(c.keys!), c.label, by) })),
   ]);
-  /** The `editor` commands that have keys: bound in the open document's editor. */
-  const editorCommands = computed(() => commands.value.filter((c) => c.about === 'editor' && c.keys));
+  /** The `editor` commands (0091), each by its feature and id: an editor binds those with keys while it has the focus. */
+  const editorCommandList = computed((): EditorCommand[] => commands.value.filter((c) => c.about === 'editor').map((c) => ({ feature: c.feature, id: c.id, label: c.label, ...(c.keys ? { keys: c.keys } : {}) })));
+
+  /**
+   * The editor's context, as a page part's would be (0423 step 2): made here, from its manifest as its component will
+   * say it (editorPart.ts), until it is one (step 4). It reads its own points from the components in use, as a part
+   * reads the points it provides, and is told as the features in use change at all (their settings: what they draw
+   * beside the text may say otherwise). `rooms`: the service as its rooms are held (by its pane, or by none inside a
+   * component's view); `notify`: whether its notes about the document are said (inside a component's view, none are).
+   */
+  function editorContext(e: { rooms: RoomsService; notify: boolean }): PageContext {
+    const editorApp: FeatureApp = {
+      ...app,
+      rooms: () => e.rooms,
+      notify: e.notify ? app.notify : () => undefined,
+      // Its points as the client read them for it before (pointsInUse.ts' `refusal`): a feature the host has said no
+      // manifest for yet contributes too (a part's points are read only from features whose manifests name them).
+      contributions: (_feature, point) => {
+        if (!providesPoint(EDITOR_STATUS.points, point)) throw new Error(`The editor reads ${point.id}, which its manifest does not provide.`);
+        const from = features.value.filter((f) => !refusal(f, point)).map((f) => f.feature);
+        return contributionsTo({ id: EDITOR_PART.id, provides: [point] }, point, from, (id, err) => {
+          console.error(`[kuraa] ${id}: its contribution to ${point.id} failed; taken as saying nothing`, err);
+        });
+      },
+      onContributions: (_feature, fn) => watch(features, () => fn()),
+    };
+    return pageContext(EDITOR_PART, () => EDITOR_STATUS, editorApp, messages, (name) => contexts.service(name, EDITOR_PART.id));
+  }
   function runCommand(c: BoundCommand) {
     if (c.surface) openSurface(c.surface);
     else if (c.search) askSearch();
@@ -1318,7 +1361,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
-    commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
+    commands, editorContext, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
     navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,

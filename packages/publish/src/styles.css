@@ -1,0 +1,18 @@
+/* The Publish dialog (0268): every class it draws starts "publish-" (0426 §3), beside feature-ui's common ones
+   (`primary`, `danger`, `modal-actions`, `warn`). */
+.publish-dialog { display: grid; gap: var(--sp-12); padding: var(--sp-20) var(--sp-22); width: min(460px, 92vw); box-sizing: border-box; }
+.publish-head { display: grid; gap: var(--sp-2); min-width: 0; }
+.publish-head h2 { margin: 0; }
+.publish-name { margin: 0; color: var(--muted); font-size: var(--fs-13); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Its words, and what went wrong: as the client's dialogs that name a file say them. */
+.publish-hint { margin: 0; font-size: var(--fs-12_5); color: var(--muted); }
+.publish-error { margin: 0; font-size: var(--fs-12_5); color: var(--warn); }
+.publish-page { display: grid; gap: var(--sp-6); }
+.publish-link { display: flex; gap: var(--sp-6); align-items: center; }
+.publish-link input { flex: 1; min-width: 0; align-self: stretch; font: 12.5px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); text-overflow: ellipsis; }
+.publish-behind { color: var(--text); }
+.publish-actions { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
+.publish-sure { display: grid; gap: var(--sp-8); }
+.publish-sure .modal-actions { margin-top: 0; }
+.modal-actions .publish-unpublish { margin-right: auto; }
+.publish-unpublish { color: var(--warn); }

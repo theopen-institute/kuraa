@@ -21,6 +21,8 @@
 // Its manifest requires `kuraa.page` (`"requires": { "kuraa.page": "5.0" }`); members added within the major are marked
 // `@since page 5.n`.
 import type { DocumentType } from '@kuraa-writer/kernel';
+import type { WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import type { EditorView } from 'prosemirror-view';
 import type { Budget } from './budget.js';
 import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Person } from './index.js';
 import type { PlatformServiceName, PlatformServices } from './platform.js';
@@ -29,6 +31,8 @@ import type { FeatureWindow } from './window.js';
 import type { FileMark } from './marks.js';
 import type { SyncStateService } from './sync.js';
 import type { RoomsService } from './rooms.js';
+import type { BlocksService, FormatsService } from './formats.js';
+import type { ProviderSlot, ShellProviders } from './shell.js';
 import type { CoreHost, CoreService, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, PaletteCommand, SettingsPlace } from './client.js';
 
 /** A feature's settings for the workspace (its manifest's own), committed for everyone in it. */
@@ -127,6 +131,19 @@ export interface PageFiles {
    * dragged in from the computer (`droppedItems`). Returns how to stop.
    */
   dropTarget(element: HTMLElement, target: FileDropTarget): () => void;
+  /**
+   * The workspace's files as a document reaches them (0423 §4: editor-kit's `WorkspaceFiles`, which an editor gives its
+   * format and the parts over its title): its bibliography's text, its images shown, images pasted or dropped into it
+   * kept beside it (as this person), who made a commit. Through the host, the token never in an address; images shown
+   * from addresses made for this page, let go of as it is closed (`close`), or as the part stops.
+   */
+  of(path: string): DocumentFiles;
+}
+
+/** The workspace's files as a document reaches them (`PageFiles.of`), until closed. */
+export interface DocumentFiles extends WorkspaceFiles {
+  /** Let go of the images' addresses made for it. */
+  close(): void;
 }
 
 /** A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`). */
@@ -178,6 +195,36 @@ export interface PageWindow extends FeatureWindow {
   commandList(): PaletteCommand[];
   /** Be told when what `commandList()` gives may have changed. Returns how to stop. */
   onCommandListChange(fn: () => void): () => void;
+  /**
+   * The layer over an editor (0417 §2: find's bar, opened by its id over that editor), drawn in `element`, which the
+   * editor gives for it over its view, for as long as that view is shown: the shell keeps the frames in it (one open at a
+   * time, Escape, focus given and taken back), and a surface opened by `open` goes over the editor named, the one with
+   * the focus, else the open document's. An editor inside another (a composition's) has its own. Returns how to stop.
+   */
+  overEditor(element: HTMLElement, view: EditorView): () => void;
+  /**
+   * A link followed, as ⌘-click does in a document: by the `openLink` slot's provider (a component's own kind: a
+   * document by its id), else the core's: a web address where the system opens it, a file of the workspace, written
+   * relative to `from` (the document it is in), opened here.
+   */
+  openLink(href: string, from: string | null): void;
+  /**
+   * Every component's `editor` commands (0091), by feature and id, with their keys where they have some: what an editor
+   * binds while it has the focus, each done by that feature's `editor.plugins` contribution in its document.
+   */
+  editorCommands(): EditorCommand[];
+  /** Be told when what `editorCommands()` gives may have changed. Returns how to stop. */
+  onEditorCommandsChange(fn: () => void): () => void;
+}
+
+/** A component's `editor` command (`PageWindow.editorCommands`). */
+export interface EditorCommand {
+  /** The feature whose it is, and its id within the feature. */
+  readonly feature: string;
+  readonly id: string;
+  readonly label: string;
+  /** Its keys, as key bindings write them, where it has some. */
+  readonly keys?: string;
 }
 
 /**
@@ -221,12 +268,21 @@ export interface PageContext {
    * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa-writer/editor/contract`;
    * another feature's page part's (`PagePart.services`), or its own (null where that feature is not in use here); the
    * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6); documents' rooms
-   * (`kuraa.rooms`, 0423 §4: a document's live state, `workspace.live` in its `may`). Ask each time it is wanted.
+   * (`kuraa.rooms`, 0423 §4: a document's live state, `workspace.live` in its `may`); what a document's format does in an
+   * editor and the blocks drawn in it (`kuraa.formats`, `kuraa.blocks`, 0423 §4). Ask each time it is wanted.
    */
   service(name: 'kuraa.sync-state'): SyncStateService;
   service(name: 'kuraa.rooms'): RoomsService;
+  service(name: 'kuraa.formats'): FormatsService;
+  service(name: 'kuraa.blocks'): BlocksService;
   service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
   service<T extends object = object>(name: FeatureServiceName): T | null;
+  /**
+   * A slot's provider (0417 §7), as the part that uses one reads it: the one chosen in Settings, where it is in use,
+   * else the first in use that fills it; null where none does. Citing (`citing`: 0177) for an editor, say. Ask each time
+   * it is wanted: which one fills it changes as components come and go and the choice is changed.
+   */
+  provider<K extends Exclude<ProviderSlot, 'themeEditor'>>(slot: K): NonNullable<ShellProviders[K]> | null;
   /** What the device may spend now (0389): whether to save its battery, its data, whether it is online. */
   budget(): Budget;
   /** Be told when the budget changes. Returns how to stop. */

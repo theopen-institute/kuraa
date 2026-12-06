@@ -86,9 +86,9 @@ const show = (v: DocumentVersion) => doc.showVersion(viewing.value === v.id ? nu
 <template>
   <p v-if="!path" class="history-empty">{{ S.openFile }}</p>
   <p v-if="error" class="history-error" role="alert">{{ error }}</p>
-  <ol class="history" data-testid="history">
+  <ol class="history-list" data-testid="history">
     <template v-for="e in entries" :key="e.kind === 'session' ? e.id : e.version.id">
-      <li v-if="e.kind === 'version'" :class="['history-' + e.version.kind, { selected: viewing === e.version.id }]">
+      <li v-if="e.kind === 'version'" :class="['history-' + e.version.kind, { 'history-selected': viewing === e.version.id }]">
         <button type="button" @click="show(e.version)">
           <span class="history-subject">{{ title(e.version) }}</span>
           <span class="history-meta">{{ when(e.version.date) }}{{ e.version.id === latest ? S.latest : '' }}</span>
@@ -102,7 +102,7 @@ const show = (v: DocumentVersion) => doc.showVersion(viewing.value === v.id ? nu
           <span class="history-people">{{ peopleOf(e.versions) }}</span>
         </button>
         <ol v-if="open.has(e.id)" class="history-saves">
-          <li v-for="v in e.versions" :key="v.id" :class="{ selected: viewing === v.id }">
+          <li v-for="v in e.versions" :key="v.id" :class="{ 'history-selected': viewing === v.id }">
             <button type="button" @click="show(v)">
               <span class="history-subject">{{ when(v.date) }}</span>
               <span class="history-meta">{{ people(v) }}{{ partsOf([v]).length ? ` · ${partsOf([v]).join(', ')}` : '' }}</span>
@@ -113,20 +113,3 @@ const show = (v: DocumentVersion) => doc.showVersion(viewing.value === v.id ? nu
     </template>
   </ol>
 </template>
-
-<style>
-/* History (0317): editing sessions fold their saves; saves inside are quieter; versions stand out. */
-.history { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-12); }
-.history li button { display: grid; gap: var(--sp-1); width: 100%; text-align: left; border: 0; border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
-.history li.selected button { background: var(--accent-soft); }
-.history-subject { font-weight: 600; }
-.history-meta, .history-people { font-size: var(--fs-12); color: var(--muted); }
-.history-session > button .history-subject { font-weight: 500; }
-.history-caret { display: inline-block; width: 1em; color: var(--muted); }
-.history-saves { list-style: none; margin: 0 0 4px 14px; padding: 0; border-left: 1px solid var(--border); }
-.history-saves .history-subject { font-weight: 400; font-size: var(--fs-13); }
-.history-merge .history-subject { font-weight: 500; color: var(--muted); }
-.history-not-kept .history-subject { font-style: italic; color: var(--muted); }
-.history-empty { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--muted); }
-.history-error { margin: var(--sp-6) var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); background: var(--warn-soft, var(--accent-soft)); }
-</style>

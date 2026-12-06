@@ -12,7 +12,7 @@
 //
 // A page's text needs no conversion (it is Markdown): its links and files are
 // made Kuraa's (./md.ts).
-import { slugify } from '@kuraa-writer/kernel';
+import { slugify } from '@kuraa-writer/feature-kit/workspace';
 import { ID_FIELD, docHref, newDocumentId } from '@kuraa-writer/links/contract';
 import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, notionId, stripId, withoutExportRoot } from './export.js';

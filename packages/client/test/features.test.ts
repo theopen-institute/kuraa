@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/feature-kit/client';
-import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, marginLayout, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { marginLayout } from '../src/margin.js';
+import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/feature-kit/client';
 import { makePlatform } from '@kuraa-writer/feature-kit/platform';
 

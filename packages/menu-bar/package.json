@@ -4,7 +4,6 @@
   "description": "Kuraa's commands in the app's own menu bar, where the device has one (0369, step 4).",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "menu-bar",
     "label": "System menu bar",

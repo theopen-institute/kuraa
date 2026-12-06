@@ -10,7 +10,8 @@
 // is drawn by it, and a folder with text by its text's.
 import { computed, inject, type Directive } from 'vue';
 import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa-writer/feature-kit/client';
-import { shownName, TREE, type DropAt, type Folder } from './tree.js';
+import { shownName } from '@kuraa-writer/feature-kit/workspace';
+import { TREE, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';

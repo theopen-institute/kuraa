@@ -1,9 +1,9 @@
 // Zotero, as a reference library (decision 0177): a person's own library and
 // their groups', reached with their API key through Zotero's web API. The host
 // keeps the key on this computer and knows Zotero only through the
-// ReferenceSource contract in @kuraa/run-kit; whoever starts the host passes it
-// (with @kuraa/run-components).
-import { defineRunComponent, type ReferenceAccount, type ReferenceLibraryInfo, type ReferenceSource } from '@kuraa/run-kit';
+// ReferenceSource contract in @kuraa-writer/run-kit; whoever starts the host passes it
+// (with @kuraa-writer/run-components).
+import { defineRunComponent, type ReferenceAccount, type ReferenceLibraryInfo, type ReferenceSource } from '@kuraa-writer/run-kit';
 import { ZoteroApi, type ApiOptions } from './api.js';
 import { ZoteroLibrary } from './library.js';
 import { watchZotero, type StreamOptions } from './stream.js';
@@ -75,4 +75,4 @@ export function zoteroSource(o: ApiOptions & { stream?: StreamOptions } = {}): R
 
 export const zotero = zoteroSource();
 
-export default defineRunComponent({ name: '@kuraa/references-zotero', references: [zotero] });
+export default defineRunComponent({ name: '@kuraa-writer/references-zotero', references: [zotero] });

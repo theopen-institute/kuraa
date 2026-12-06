@@ -2,9 +2,9 @@
 // recorded, its settings in memory, its routes answered by the handlers the test gives (checked by their definitions,
 // as the host checks them), any `may` refused on request, and services given or absent. Started with `start(page)`,
 // its contributions read with `contributionsOf`.
-import { isBytes, KURAA_SYNC_STATE, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1, type SyncState, type SyncStateService } from '@kuraa/feature-kit';
-import { callRoute, type PartRoute } from '@kuraa/feature-kit/host';
-import type { DialogOptions, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa/feature-kit/client';
+import { isBytes, KURAA_SYNC_STATE, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1, type SyncState, type SyncStateService } from '@kuraa-writer/feature-kit';
+import { callRoute, type PartRoute } from '@kuraa-writer/feature-kit/host';
+import type { DialogOptions, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/feature-kit/client';
 import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal, settingsBySchema } from './base.js';
 
 type DocumentType = NonNullable<ReturnType<PageContext['files']['typeOf']>>;

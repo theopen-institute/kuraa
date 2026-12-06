@@ -16,13 +16,13 @@
 // goes back where it was. Keys for the page wait while it is open.
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorStatus } from './types.js';
 import { time } from './labels.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { focusBack, focusPlace, holdKeys } from './focus.js';
-import type { FeatureMenuItem } from '@kuraa/feature-kit/client';
+import type { FeatureMenuItem } from '@kuraa-writer/feature-kit/client';
 import type { MenuLine } from './commands.js';
 
 const props = defineProps<{

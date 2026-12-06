@@ -5,10 +5,10 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, HOST_PATTERN, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa/feature-kit';
-import type { HostFeature } from '@kuraa/feature-kit/host';
-import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
-import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
+import { FEATURE_ID, HOST_PATTERN, POINTS as FEATURE_POINTS, pointOwner, publisherOf, serves, versionParts, type FeatureScope, type PointVersion } from '@kuraa-writer/feature-kit';
+import type { HostFeature } from '@kuraa-writer/feature-kit/host';
+import { POINTS as EDITOR_POINTS } from '@kuraa-writer/editor-kit';
+import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
 
 /** The points this host offers of its own (the core's and the device's), each at its version: the kits' tables. */
 export const OFFERED: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
@@ -79,7 +79,7 @@ const FEATURE_4_GONE =
 /** The sidebar's views, the shell's point since 0424: refused by name, saying what it is now. */
 const SIDEBAR_VIEWS = 'sidebar.views';
 const SIDEBAR_VIEWS_GONE =
-  'it names "sidebar.views", which is the shell\'s now (0424): "shell.views" ("requires": { "shell.views": "1.0" }), its token SHELL_VIEWS from @kuraa/feature-kit/client';
+  'it names "sidebar.views", which is the shell\'s now (0424): "shell.views" ("requires": { "shell.views": "1.0" }), its token SHELL_VIEWS from @kuraa-writer/feature-kit/client';
 
 const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
@@ -168,13 +168,13 @@ export const broughtBy = (m: Pick<Manifest, 'brings'>): [BringsKind, string][] =
 /** Whether an offer of a point serves one asked for: the kit's rule (0403). */
 export { serves };
 
-/** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa/…` may take an id of Kuraa's own). */
+/** What is wrong with a manifest, in words for its author, or null. `packageName`: its package's (`@kuraa-writer/…` may take an id of Kuraa's own). */
 export function manifestProblem(m: unknown, packageName: string | null): string | null {
   const parsed = manifestSchema.safeParse(m);
   if (!parsed.success) return parsed.error.issues[0]?.message ?? 'its "kuraa" field in package.json is not a manifest';
   const v = parsed.data;
   const publisher = publisherOf(v.id);
-  if (publisher === null && !packageName?.startsWith('@kuraa/')) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
+  if (publisher === null && !packageName?.startsWith('@kuraa-writer/')) return `its id "${v.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${v.id})`;
   const brought = broughtBy(v);
   // From elsewhere: each id its publisher's, as its manifest's is (Kuraa's own are not for it to take).
   if (publisher !== null) {

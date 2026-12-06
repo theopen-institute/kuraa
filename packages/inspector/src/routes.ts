@@ -1,6 +1,6 @@
 // The inspector's routes (0417 §8), defined once: its host part serves them (./index.ts) and its notes section asks
 // them (./NotesSection.vue).
-import { defineRoute } from '@kuraa/feature-kit';
+import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** Where a document's notes are (or, with none named, the workspace's), and whether they are there yet. */

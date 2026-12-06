@@ -1,6 +1,6 @@
 // Notices (0391): what the person hears of while Kuraa is not in front, where they want it, and how.
 import { describe, expect, it } from 'vitest';
-import { makePlatform, NO_PLATFORM, type SystemNotification } from '@kuraa/feature-kit/platform';
+import { makePlatform, NO_PLATFORM, type SystemNotification } from '@kuraa-writer/feature-kit/platform';
 import { Notices, type NoticesOptions } from '../src/notices.js';
 import { LASTING_MS, SyncWatch, troubleOf } from '../src/syncNotices.js';
 import type { PeersStatus } from '../src/peers/peers.js';

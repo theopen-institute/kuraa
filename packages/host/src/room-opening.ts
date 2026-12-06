@@ -2,8 +2,8 @@
 // open or kept warm, else read and parsed apart from the host's queue and taken only if nothing changed meanwhile;
 // with edits kept from before the host last stopped, and a new document's beginning.
 import { existsSync } from 'node:fs';
-import type { DocumentType } from '@kuraa/kernel';
-import { encodeDoc, type Relay } from '@kuraa/session/server';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import { encodeDoc, type Relay } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
 import { readText, spelledOnDisk } from './files.js';
 import { blobId } from './git.js';

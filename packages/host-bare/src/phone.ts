@@ -17,16 +17,16 @@
 //   KURAA_RENDER_PAGE  1: renders' programs run in the render page (render.html) outside an app too (tests); in an
 //                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
 // First: libgit2's thread starts while the rest is evaluated (0358).
-import '@kuraa/host/early';
+import '@kuraa-writer/host/early';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { standardFeatures, standardManifests } from '@kuraa/features';
-import { standardLanguages } from '@kuraa/language-en';
-import pandocComponent from '@kuraa/render-pandoc';
-import backupComponent from '@kuraa/sync-git';
-import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa/host';
+import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardLanguages } from '@kuraa-writer/language-en';
+import pandocComponent from '@kuraa-writer/render-pandoc';
+import backupComponent from '@kuraa-writer/sync-git';
+import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
 import { followMoved } from './folders.js';

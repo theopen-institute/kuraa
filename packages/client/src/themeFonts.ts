@@ -1,7 +1,7 @@
 // The fonts a person's own themes bring (0212, step 3b): kept in this browser for them alone, beside their themes,
 // in IndexedDB (too large for localStorage), under the name the browser's storage gives this person (0173). On a
 // shared computer nothing is kept: a theme of one's own that brings fonts is shown in its fonts' fallbacks there.
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 
 const STORE = 'fonts';
 

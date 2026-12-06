@@ -10,8 +10,8 @@
 import { lstatSync } from 'node:fs';
 import { readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ownerOf } from '@kuraa/feature-kit';
-import { filesFolderOf } from '@kuraa/kernel';
+import { ownerOf } from '@kuraa-writer/feature-kit';
+import { filesFolderOf } from '@kuraa-writer/kernel';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { followOrders, ordersAfterDelete } from './order.js';

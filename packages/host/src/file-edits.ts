@@ -2,8 +2,8 @@
 // this host's person may, and references written again after files moved; open or not, the room taking the change
 // where the document is open (takeEdit), never taking back what was typed meanwhile.
 import { existsSync, lstatSync } from 'node:fs';
-import { movedBy, rewriteReferences } from '@kuraa/kernel';
-import type { PresenceUser } from '@kuraa/session/server';
+import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
+import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError, NotAllowed } from './errors.js';
 import { present, readText, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';

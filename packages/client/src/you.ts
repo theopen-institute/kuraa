@@ -8,8 +8,8 @@
 // Its value is then kept in this browser alone (`kuraa:you-here`, through the feature kit's storage, so each person
 // signed in has their own: 0173), applied over yours, and never sent; given up again, yours applies.
 import { ref, shallowRef, watch } from 'vue';
-import type { FeatureSettings } from '@kuraa/feature-kit';
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import type { FeatureSettings } from '@kuraa-writer/feature-kit';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { ApiError, type HubApi, type YouSettings } from './api.js';
 
 export interface YouOptions {

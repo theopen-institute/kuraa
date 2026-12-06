@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pandocRenderer } from '@kuraa/render-pandoc';
+import { pandocRenderer } from '@kuraa-writer/render-pandoc';
 import { pandocWasm } from '../../render-pandoc/src/where.js';
 import { withWordComments } from '../src/word-comments.js';
 

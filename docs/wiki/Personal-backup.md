@@ -1,7 +1,7 @@
 # A personal backup
 
 You can keep your own copy of a workspace on a git server: GitHub, GitLab, any git host, or a
-folder. It is a component (`@kuraa/sync-git`, loaded with the others;
+folder. It is a component (`@kuraa-writer/sync-git`, loaded with the others;
 [decision 0059](../decisions/0059-online-copy-is-a-component.md)). In **Settings › Components**,
 the personal backup's **Settings…**, in its Workspace column (for the open workspace), add the
 address of an empty repository, such as `https://github.com/you/notes-backup.git`, then give the

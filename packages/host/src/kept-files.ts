@@ -5,7 +5,7 @@
 import { hashing } from './crypto.js';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { KeptFile } from '@kuraa/run-kit';
+import type { KeptFile } from '@kuraa-writer/run-kit';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 import type { Host } from './host.js';

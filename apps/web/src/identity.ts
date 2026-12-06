@@ -5,7 +5,7 @@
 //
 // No framework, no Node: noble's Ed25519 and the browser's own WebCrypto.
 import { getPublicKeyAsync, keygenAsync, signAsync } from '@noble/ed25519';
-import { eventBody, eventHashText, identityIdText, nextDigestText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa/kernel';
+import { eventBody, eventHashText, identityIdText, nextDigestText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel';
 import { base64url, fromBase64url, hex, unhex } from './bytes.js';
 
 /** A key pair as the host keeps keys (libsodium's layout): the secret half is the seed then the public half, hex. */

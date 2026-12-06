@@ -1,8 +1,8 @@
 // One workspace's codes are not another's (0136): a feature's context lasts as long as the page, so
 // what it keeps of a workspace is read afresh as each is opened (its page part started again).
 import { describe, expect, it } from 'vitest';
-import { fakePageContext } from '@kuraa/component-fakes';
-import { route } from '@kuraa/feature-kit/host';
+import { fakePageContext } from '@kuraa-writer/component-fakes';
+import { route } from '@kuraa-writer/feature-kit/host';
 import { codingPage, codesOf } from '../src/client.js';
 import { CODEBOOK_NOW } from '../src/routes.js';
 

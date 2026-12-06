@@ -3,13 +3,13 @@
 // A format's core (schema, parser, serializer) is headless and runs on the host
 // too. What a format does in the editor (typing cues, key bindings, commands,
 // behaviour like keeping footnotes in order, its own node views) lives in a
-// separate editor module, e.g. @kuraa/format-pandoc/editor, which implements
+// separate editor module, e.g. @kuraa-writer/format-pandoc/editor, which implements
 // FormatEditor. The shell passes those modules to the client by type id, and
 // the client calls them when it opens a document of that type.
 //
 // The client keeps only what is generic: the editor shell, code blocks and
 // running chunks, plain chips, the source-file layout, where clicks go.
-import type { FormatType } from '@kuraa/kernel';
+import type { FormatType } from '@kuraa-writer/kernel';
 import { POINTS, versionParts } from './points.js';
 import type { Schema } from 'prosemirror-model';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
@@ -437,7 +437,7 @@ export interface HeaderField {
 
 /**
  * What a shown type does in the client (0198): draws a file shown as it is (a
- * PDF), never edited. The format's view module (`@kuraa/format-pdf/view`)
+ * PDF), never edited. The format's view module (`@kuraa-writer/format-pdf/view`)
  * implements it; the shell passes view modules to the client by type id, as it
  * passes editor modules. Framework-free: the client gives an element, the view
  * draws into it, and what `mount` returns takes it down.
@@ -552,8 +552,8 @@ export interface PassageMark {
 /**
  * The format contract's version (0196): major and minor, as the feature contract's. A format written for 2.n
  * (its manifest's `requires` `kuraa.format`, 0403) is refused where the minor is older, and one written for another major always.
- * 2 since 0245: the type of lines (`createTextType`) is no longer given here, but by @kuraa/text-type. 3 since 0331:
- * the drawing checker (`@kuraa/editor-kit/drawing`) is no longer given here, but kept by the core, so that no format
+ * 2 since 0245: the type of lines (`createTextType`) is no longer given here, but by @kuraa-writer/text-type. 3 since 0331:
+ * the drawing checker (`@kuraa-writer/editor-kit/drawing`) is no longer given here, but kept by the core, so that no format
  * installs what it needs. Members marked `@since 1.n` and `2.n` are all there in 3.0; what is added now says
  * `@since 3.n`.
  */
@@ -591,12 +591,12 @@ export function isFormat(v: unknown): v is Format {
 
 /**
  * What a format is made of, as the contract names it: the kernel's, given here so that a format needs only this
- * kit. A document type of lines whose round trip is exact (`createTextType`) is @kuraa/text-type's (0245).
+ * kit. A document type of lines whose round trip is exact (`createTextType`) is @kuraa-writer/text-type's (0245).
  */
 export type {
   Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
   MergeSide, NodeViewHint, ParsedDocument, Reference, ShownPage, ShownType, SourceMap,
-} from '@kuraa/kernel';
+} from '@kuraa-writer/kernel';
 
 // Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
 /** The points this kit describes, each at its version (0403): `kuraa.format`, `kuraa.block`. */

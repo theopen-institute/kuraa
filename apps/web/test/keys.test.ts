@@ -3,12 +3,12 @@
 // apart from the app's own keys and those the standard editor modules list. A
 // clash is refused when the app runs (said in the console); here it fails.
 import { describe, expect, it, vi } from 'vitest';
-import { standardFeatureClients } from '@kuraa/features/client';
-import { clients as exampleClients } from '@kuraa/feature-example/client';
-import { standardEditors } from '@kuraa/formats/editor';
-import { claimKeys, takenKeys } from '@kuraa/client/commands';
-import { moduleCommands } from '@kuraa/client/module-commands';
-import type { PageContext } from '@kuraa/feature-kit/client';
+import { standardFeatureClients } from '@kuraa-writer/features/client';
+import { clients as exampleClients } from '@kuraa-writer/feature-example/client';
+import { standardEditors } from '@kuraa-writer/formats/editor';
+import { claimKeys, takenKeys } from '@kuraa-writer/client/commands';
+import { moduleCommands } from '@kuraa-writer/client/module-commands';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 
 /**
  * A context that does nothing and answers anything: each answer callable, empty as text, and awaited as one more such

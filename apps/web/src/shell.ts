@@ -7,9 +7,9 @@
 //   web           a host or hub serves this page; a link may carry ?token=… (with
 //                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
-import { webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
-import { browserStorage } from '@kuraa/feature-kit/storage';
-import { makePlatform, reportFor, type Platform } from '@kuraa/feature-kit/platform';
+import { webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
+import { makePlatform, reportFor, type Platform } from '@kuraa-writer/feature-kit/platform';
 import { leaveGuard } from './leave.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
@@ -31,7 +31,7 @@ const TAB_KEY = 'kuraa:connection';
  */
 function platformOf(): Platform {
   const app = (window as { kuraaPlatform?: PlatformBridge }).kuraaPlatform;
-  // Else what the page does by itself, only what a web standard really does (@kuraa/client's webPlatform). Of the
+  // Else what the page does by itself, only what a web standard really does (@kuraa-writer/client's webPlatform). Of the
   // app's, only the page's side: its host's (the system's search) are the host's to call.
   return makePlatform(reportFor('page', app?.report), app?.call, webPlatform(), app?.on);
 }

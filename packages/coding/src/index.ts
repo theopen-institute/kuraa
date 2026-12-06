@@ -4,13 +4,13 @@
 // it on (comments are for any workspace, coding a method a project chooses). Its host half is here: the codebook (its
 // file type, where a workspace keeps it, its changes one at a time), how many passages each code has, every passage
 // coded with a code, and what a search can be narrowed by of a document's codes. Its client half is ./client.
-import { createTextType } from '@kuraa/text-type';
-import { mergeLines } from '@kuraa/kernel';
-import { routeError } from '@kuraa/feature-kit';
+import { createTextType } from '@kuraa-writer/text-type';
+import { mergeLines } from '@kuraa-writer/kernel';
+import { routeError } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
-import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
-import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa/annotations/contract';
+import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
+import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa-writer/annotations/contract';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE } from './routes.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 

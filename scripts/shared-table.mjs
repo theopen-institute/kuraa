@@ -23,14 +23,14 @@ export const HOST_SHARED = SHARED.filter((m) => m.host).map((m) => m.name);
 /** The names the page shares with components' page halves. */
 export const PAGE_SHARED = SHARED.filter((m) => m.page).map((m) => m.name);
 
-/** A module of Kuraa's own (`@kuraa/…`): its package's name and the subpath after it ('.' for its main entry). */
+/** A module of Kuraa's own (`@kuraa-writer/…`): its package's name and the subpath after it ('.' for its main entry). */
 export function kuraaModule(name) {
-  const at = /^(@kuraa\/[^/]+)(?:\/(.+))?$/.exec(name);
+  const at = /^(@kuraa-writer\/[^/]+)(?:\/(.+))?$/.exec(name);
   return at ? { pkg: at[1], sub: at[2] ? `./${at[2]}` : '.' } : null;
 }
 
 /** A package of Kuraa's own's folder: packages/<its name without the scope>. */
-export const packageDir = (pkg) => join(ROOT, 'packages', pkg.replace(/^@kuraa\//, ''));
+export const packageDir = (pkg) => join(ROOT, 'packages', pkg.replace(/^@kuraa-writer\//, ''));
 
 /** A shared module of Kuraa's own's source file, from its package's `exports` (absolute); null for one from elsewhere. */
 export function sourceOf(name) {

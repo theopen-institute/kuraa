@@ -7,8 +7,8 @@
 // an image at a web address shows only once the person asks (its server would
 // otherwise learn who opened the document, and when: anyone editing it could
 // put one there to find out), and anything else (file:, javascript:) does not.
-import type { EditorContext, ImageToAdd } from '@kuraa/editor-kit';
-import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa/kernel';
+import type { EditorContext, ImageToAdd } from '@kuraa-writer/editor-kit';
+import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/kernel';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';

@@ -4,7 +4,7 @@
 // for it, a book; a folder with no heading, a struck H. What it knows of the workspace is asked as it comes into use,
 // and again whenever its host half says it changed.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark } from '@kuraa-writer/feature-kit/client';
 import CompilePanel from './CompilePanel.vue';
 import { excludedBy, isBookDocument } from './settings.js';
 import { forget, known, load, settingsOf, target } from './store.js';

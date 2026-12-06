@@ -10,10 +10,10 @@
 // (`GET ids`), again whenever it says they changed. The header fields it owns, and those a past version restored
 // keeps, are its manifest's (`header`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa/feature-kit/client';
-import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa/editor/contract';
-import { documentLinkOf } from '@kuraa/kernel';
-import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa/inspector/contract';
+import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
+import { documentLinkOf } from '@kuraa-writer/kernel';
+import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
 import { bookmarkKind, webText } from './bookmarks.js';
 import { idFor, pickerPlugin, type LinkEditor, type PickerDeps } from './picker.js';

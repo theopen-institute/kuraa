@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/voice-kokoro",
+  "name": "@kuraa-writer/voice-kokoro",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -19,7 +19,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "misaki-js": "0.2.0",
     "onnxruntime-node": "1.31.1"
   }

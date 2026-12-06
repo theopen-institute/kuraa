@@ -1,8 +1,8 @@
 // The example feature's contract (docs/decisions/0146-components-own-extension-points.md):
 // what other components may use of it. Types, point tokens and pure functions,
-// no framework and no state, as @kuraa/feature-kit is. A component imports
+// no framework and no state, as @kuraa-writer/feature-kit is. A component imports
 // another only through its /contract.
-import { extensionPoint } from '@kuraa/feature-kit';
+import { extensionPoint } from '@kuraa-writer/feature-kit';
 
 /** A mark, as the marks feature tells those who add notes to it. */
 export interface NotedMark {

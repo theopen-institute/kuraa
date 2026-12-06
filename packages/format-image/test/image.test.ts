@@ -1,6 +1,6 @@
 // Images, a shown type (0209): which files they are, and how their view zooms and says their size.
 import { describe, expect, it } from 'vitest';
-import { isShownType, shownTypeFor } from '@kuraa/kernel';
+import { isShownType, shownTypeFor } from '@kuraa-writer/kernel';
 import { imageFile, imageIcon } from '../src/index.js';
 import { bytesText, clampZoom, fitZoom, kindOf, MAX_ZOOM, MIN_ZOOM, stepZoom, zoomText } from '../src/view/zoom.js';
 

@@ -1,7 +1,7 @@
 // The Devices feature's routes (0417 §8), defined once: its workspace part (./index.ts) and its part for the person
 // (./person-part.ts, ./pdf-link-part.ts) serve them, and its page (./device-service.ts, ./pdf-link-service.ts and its
 // settings panel) asks them, each typed from the same object. What each does is said where it is served.
-import { defineRoute, BYTES } from '@kuraa/feature-kit';
+import { defineRoute, BYTES } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import type { CaptureView, DeviceLibraryEntry, DeviceMark, DeviceOverview, DevicePage, PdfLinkMatch, PdfLinkView } from './contract.js';
 

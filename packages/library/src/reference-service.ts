@@ -1,7 +1,7 @@
 // The person's reference libraries in the page (0177; `CoreHost.references` until 0298): the service the Library's
 // page part offers (`library.references`, ./contract), made from its own context and asking its own routes (its
 // workspace part's, references.ts and links.ts; its part for the person's, person-part.ts).
-import type { PageContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import { citeInOpenDocument, quoteInOpenDocument } from './citing.js';
 import type { ReferenceService } from './contract.js';
 import { CITED, COLLECTIONS, COPY_NOTE, EDIT_NOTE, FILE, ITEM, ITEMS, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE, NOTE_KEY, NOTES, SAVE_NOTE, SEARCH, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK, UPDATE_CITED, YOUR_SOURCES } from './routes.js';

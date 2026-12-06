@@ -1,6 +1,6 @@
 // Client implementations of the node view hints that document types declare.
-import type { NodeViewHint } from '@kuraa/kernel';
-import type { BlockRenderer } from '@kuraa/editor-kit';
+import type { NodeViewHint } from '@kuraa-writer/kernel';
+import type { BlockRenderer } from '@kuraa-writer/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { Compartment } from '@codemirror/state';
@@ -9,7 +9,7 @@ import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, t
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
-import type { CodeChunkRun, CodeChunkView } from '@kuraa/feature-kit/client';
+import type { CodeChunkRun, CodeChunkView } from '@kuraa-writer/feature-kit/client';
 import { chunkOf, engineOf, type Chunk, type ChunkRunner } from './runs.js';
 import { chunkDrawer, onChunkDrawers } from './code.js';
 import { askText } from './ask.js';

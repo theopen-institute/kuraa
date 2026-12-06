@@ -1,7 +1,7 @@
 // What automatic commits say.
 import { describe, expect, it } from 'vitest';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { textFile } from '@kuraa/format-text';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { textFile } from '@kuraa-writer/format-text';
 import { changedParts, describeEdit } from '../src/messages.js';
 
 const DOC = '---\ntitle: Field notes\n---\n\nIntro.\n\n# Methods\n\nWe walked.\n\n# Results\n\nCrabs.\n\n# Discussion\n\nMore crabs.\n';

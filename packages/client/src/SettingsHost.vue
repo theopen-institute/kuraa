@@ -13,7 +13,7 @@
 // saying what (0063).
 import { shallowRef, watch } from 'vue';
 import type { HostAllows, HostApi, HubApi } from './api.js';
-import type { NamedStyle } from '@kuraa/feature-kit/theme';
+import type { NamedStyle } from '@kuraa-writer/feature-kit/theme';
 import type { FolderPurpose, Shell } from './shell.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
@@ -24,7 +24,7 @@ import HelpTip from './HelpTip.vue';
 import { useBudget } from './budget.js';
 import { linksAllowed, setLinksAllowed } from './appLinks.js';
 import { usePlatform } from './webPlatform.js';
-import type { SaveChoice, SaveChoices } from '@kuraa/feature-kit/client';
+import type { SaveChoice, SaveChoices } from '@kuraa-writer/feature-kit/client';
 
 /** What this device saves (0389), changed here at once. */
 const budget = useBudget();

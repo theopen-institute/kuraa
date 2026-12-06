@@ -3,7 +3,7 @@
 // whose drags it would see only while its copy is the page's. What is dragged is a file's drag as the file tree's rows
 // make one (`{ kind: FILE_DRAG, path }`), so the main area's panes take it (0178), and the editor's ⌥-drop (0182).
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { FILE_DRAG, type FileDrag, type FileDropTarget } from '@kuraa/feature-kit/client';
+import { FILE_DRAG, type FileDrag, type FileDropTarget } from '@kuraa-writer/feature-kit/client';
 
 /** The file a drag of the page carries, where it carries one, as a drop target is told of it; else null. */
 function fileDragOf(data: Record<string | symbol, unknown>, input: { altKey: boolean; clientX: number; clientY: number }): FileDrag | null {

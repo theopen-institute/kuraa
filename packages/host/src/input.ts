@@ -3,7 +3,7 @@
 // schema's own words for the first thing wrong. Where a field was always taken
 // leniently (a default for anything else), its schema says so with `.catch`.
 import { z } from 'zod';
-import type { PresenceUser } from '@kuraa/session/server';
+import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
 import { oneLine } from './messages.js';
 

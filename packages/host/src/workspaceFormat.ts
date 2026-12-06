@@ -13,7 +13,7 @@
 // Kuraa is never left misreading what came after. The file only gains names, merged
 // as their union (`mergeFormatFile`), the same bytes on every device.
 import { readFile } from 'node:fs/promises';
-import type { MergeResult } from '@kuraa/kernel';
+import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
 
 /** The file, in the workspace. */

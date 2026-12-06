@@ -7,11 +7,11 @@
 // written to yours through the host half's `shown` route, one change at a time. Its view (FilePlaces) says what is
 // selected and draws the marks; this draws the rest: a bar by the selection (Highlight, Comment), and a card at a
 // mark with its thread (the comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
-import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa/feature-kit/client';
-import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa/annotations/contract';
+import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-writer/feature-kit/client';
+import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
-import { LINE_ICON_CSS, lineIcon } from '@kuraa/annotations/contract';
+import { LINE_ICON_CSS, lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 
 /** What it shares with the rest of the client half (client.ts), given it, so neither imports the other. */

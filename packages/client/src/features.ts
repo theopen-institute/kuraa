@@ -4,16 +4,16 @@
 // (0417 §10). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark } from '@kuraa/feature-kit/client';
-import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
+import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark } from '@kuraa-writer/feature-kit/client';
+import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
-import { KURAA_SYNC_STATE, type FeatureSettings, type SyncStateService } from '@kuraa/feature-kit';
-import type { DocumentType } from '@kuraa/kernel';
+import { KURAA_SYNC_STATE, type FeatureSettings, type SyncStateService } from '@kuraa-writer/feature-kit';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
-import type { RouteDef } from '@kuraa/feature-kit';
+import type { RouteDef } from '@kuraa-writer/feature-kit';
 import type { EditorView } from 'prosemirror-view';
-import { EDITOR_EMBED, SHOWN_VIEW, type EditorEmbed, type ShownView } from '@kuraa/editor/contract';
+import { EDITOR_EMBED, SHOWN_VIEW, type EditorEmbed, type ShownView } from '@kuraa-writer/editor/contract';
 import { shallowRef, watch } from 'vue';
 
 /**

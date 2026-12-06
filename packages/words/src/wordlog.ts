@@ -20,8 +20,8 @@
 // their own, so only the days asked for are read, and only a day that gained a
 // commit is written again (0136: all of them, ever, were one value, read whole
 // and written whole at every new commit, though seven days are asked for).
-import { wordChange } from '@kuraa/kernel';
-import type { CommitPerson, WorkspaceContext, FileAt, HistoryCommit, Json } from '@kuraa/feature-kit/host';
+import { wordChange } from '@kuraa-writer/kernel';
+import type { CommitPerson, WorkspaceContext, FileAt, HistoryCommit, Json } from '@kuraa-writer/feature-kit/host';
 
 /**
  * What it keeps its counts under: a day's, under `commits-YYYY-MM-DD`. 4: by day (0136); 3: kept in the feature's

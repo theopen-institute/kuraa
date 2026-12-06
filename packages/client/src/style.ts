@@ -3,8 +3,8 @@
 // choice is kept in this browser with the style's CSS as it was (0173), so the page opens in it at once; brought up to
 // date once the host has said what it offers, and let go where it no longer offers it. Drawn after the page's own
 // stylesheet, as a <style> of its own (the page's style-src allows those; a host elsewhere is not 'self').
-import { browserStorage } from '@kuraa/feature-kit/storage';
-import { STYLE_LIMIT, type NamedStyle } from '@kuraa/feature-kit/theme';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
+import { STYLE_LIMIT, type NamedStyle } from '@kuraa-writer/feature-kit/theme';
 
 /** The style chosen: its id and name, and its CSS as it was when chosen. */
 export interface StyleChoice {

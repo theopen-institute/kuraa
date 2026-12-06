@@ -3,8 +3,8 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { SearchIndexService, SearchItem } from '@kuraa/feature-kit/platform';
-import { makePlatform, reportFor } from '@kuraa/feature-kit/platform';
+import type { SearchIndexService, SearchItem } from '@kuraa-writer/feature-kit/platform';
+import { makePlatform, reportFor } from '@kuraa-writer/feature-kit/platform';
 import { MOST_TEXT, searchItem, SystemSearch, type SearchedWorkspace } from '../src/systemSearch.js';
 
 /** The system's index, as calls to it. */

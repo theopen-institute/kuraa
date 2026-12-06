@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { build } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import table from '@kuraa/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
 import { checkComponent, checkSources } from '../src/index.js';
 
 const ROOT = join(import.meta.dirname, '../../sidebar');
@@ -31,7 +31,7 @@ function peers(): { [name: string]: string } {
   for (const name of Object.keys(pkg.dependencies)) {
     const shared = modules.find((m) => m.page && packageOf(m.name) === name);
     if (!shared) continue;
-    const own = name.startsWith('@kuraa/') ? (JSON.parse(readFileSync(join(ROOT, '..', name.slice('@kuraa/'.length), 'package.json'), 'utf8')) as { version: string }).version : null;
+    const own = name.startsWith('@kuraa-writer/') ? (JSON.parse(readFileSync(join(ROOT, '..', name.slice('@kuraa-writer/'.length), 'package.json'), 'utf8')) as { version: string }).version : null;
     out[name] = modules.find((m) => packageOf(m.name) === name && m.range)?.range ?? `^${own}`;
   }
   return out;
@@ -72,7 +72,7 @@ describe('the sidebar, sealed (0424)', () => {
     const imports = ts.preProcessFile(readFileSync(join(dir, 'dist/client.js'), 'utf8'), true, true).importedFiles.map((f) => f.fileName);
     expect(imports.filter((spec) => !PAGE.has(spec))).toEqual([]);
     // What it reaches of the app it reaches through the kit (its frame, its context), drawn with feature-ui and Vue.
-    expect(new Set(imports)).toEqual(new Set(['@kuraa/feature-kit/client', '@kuraa/feature-ui/FileIcon.vue', 'vue']));
+    expect(new Set(imports)).toEqual(new Set(['@kuraa-writer/feature-kit/client', '@kuraa-writer/feature-ui/FileIcon.vue', 'vue']));
   });
 
   it('passes kuraa-component check, as a component from elsewhere does', async () => {

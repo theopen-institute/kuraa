@@ -2,7 +2,7 @@
 // document's parsed text has them, so what only looks like one (in code, say) does not count. Worked out when asked,
 // from the documents this device holds, each document's own links kept while its text is the same; never kept in the
 // workspace.
-import { documentIdOf, workspacePath } from '@kuraa/kernel';
+import { documentIdOf, workspacePath } from '@kuraa-writer/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 
 /** What a document links to: documents by their ids, and workspace files by their paths. */

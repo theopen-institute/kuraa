@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineHost } from '@kuraa/feature-kit/host';
+import { defineHost } from '@kuraa-writer/feature-kit/host';
 import { HostFeatures } from '../src/features.js';
 import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';

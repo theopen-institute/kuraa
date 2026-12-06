@@ -5,7 +5,7 @@
 // whether what was done is being written. On a notebook, the text tool (0392): its
 // paragraph's style, the tablet's own, a dropdown (Undo is the text's own, ⌘Z).
 import { computed } from 'vue';
-import type { FeatureWindow, WindowMenuItem } from '@kuraa/feature-kit/client';
+import type { FeatureWindow, WindowMenuItem } from '@kuraa-writer/feature-kit/client';
 import BarMenu from './BarMenu.vue';
 import type { Style } from './notebookText.js';
 import type { InkTool } from './PageInk.vue';

@@ -2,8 +2,8 @@
 // asked of the host half as it comes into use, and again when that says one
 // changed; for the file tree's marks and the panel's suggestions.
 import { shallowRef } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
-import { readProperty, type Property } from '@kuraa/sets/contract';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import { readProperty, type Property } from '@kuraa-writer/sets/contract';
 import { DEFAULT_STATUSES, readKeywordColours, type Details } from './details.js';
 import { DOCUMENTS } from './routes.js';
 

@@ -22,9 +22,9 @@
 // notebook (0392), the text tool: each page's typed text typed on where it is
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { PageContext, PageTabFrame } from '@kuraa/feature-kit/client';
+import type { PageContext, PageTabFrame } from '@kuraa-writer/feature-kit/client';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
-import PdfView from '@kuraa/format-pdf/PdfView.vue';
+import PdfView from '@kuraa-writer/format-pdf/PdfView.vue';
 import InkBar from './InkBar.vue';
 import PageInk from './PageInk.vue';
 import PdfLinkMenu from './PdfLinkMenu.vue';

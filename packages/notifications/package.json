@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/notifications",
+  "name": "@kuraa-writer/notifications",
   "version": "0.1.0",
   "description": "What happened while Kuraa was not in front, told by the system's notifications (0391).",
   "private": true,
@@ -27,6 +27,6 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*"
+    "@kuraa-writer/feature-kit": "workspace:*"
   }
 }

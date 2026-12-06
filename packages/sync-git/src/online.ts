@@ -18,7 +18,7 @@
 // site (0285) or, on a computer of theirs, their own git credentials (SSH keys,
 // a credential helper), never asking for any and never waiting forever; only the
 // merge runs in the queue (`bringIn`).
-import type { SyncContext, SyncGit, SyncSession, SyncTargetStatus } from '@kuraa/run-kit';
+import type { SyncContext, SyncGit, SyncSession, SyncTargetStatus } from '@kuraa-writer/run-kit';
 
 export type OnlineCopyStatus = SyncTargetStatus;
 

@@ -3,16 +3,16 @@
 // made into folders of the workspace in one commit each, converted by the
 // host's convert (pandoc.wasm), added by its create (new files only).
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa/features';
-import { ASKED_BY } from '@kuraa/feature-kit';
+import { standardManifests } from '@kuraa-writer/features';
+import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { importFeature } from '@kuraa/import';
-import { annotationsFeature } from '@kuraa/annotations';
-import { commentsFeature } from '@kuraa/comments';
-import pandocComponent, { pandocRenderer, pandocWasm } from '@kuraa/render-pandoc';
+import { importFeature } from '@kuraa-writer/import';
+import { annotationsFeature } from '@kuraa-writer/annotations';
+import { commentsFeature } from '@kuraa-writer/comments';
+import pandocComponent, { pandocRenderer, pandocWasm } from '@kuraa-writer/render-pandoc';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
 

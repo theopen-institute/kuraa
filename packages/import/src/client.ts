@@ -1,7 +1,7 @@
 // Import's page part (0116; 0417 §3): Import… on a folder's menu, and on the top level's (right-clicking the files'
 // empty space, ＋'s menu) (`shell.menus`), opening its dialog for that folder (`shell.surfaces`, the dialog layer).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem } from '@kuraa-writer/feature-kit/client';
 import ImportDialog from './ImportDialog.vue';
 import { into } from './store.js';
 import { S } from './strings.js';

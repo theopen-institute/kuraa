@@ -3,9 +3,9 @@
 import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { mergeLines, type DocumentType, type MergeSide } from '@kuraa/kernel';
-import { encodeDoc, type Relay, type RoomMessage } from '@kuraa/session/server';
-import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa/feature-kit/host';
+import { mergeLines, type DocumentType, type MergeSide } from '@kuraa-writer/kernel';
+import { encodeDoc, type Relay, type RoomMessage } from '@kuraa-writer/session/server';
+import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/feature-kit/host';
 import { isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';

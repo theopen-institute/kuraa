@@ -43,11 +43,11 @@ beforeAll(() => {
   mkdirSync(component);
   for (const f of ['package.json', 'build.mjs', 'src']) cpSync(join(ROOT, 'templates/component', f), join(component, f), { recursive: true });
   const modules = join(component, 'node_modules');
-  mkdirSync(join(modules, '@kuraa'), { recursive: true });
+  mkdirSync(join(modules, '@kuraa-writer'), { recursive: true });
   for (const tgz of readdirSync(packs)) {
     const name = /^kuraa-(.+)-\d+\.\d+\.\d+\.tgz$/.exec(tgz)![1]!;
-    mkdirSync(join(modules, '@kuraa', name));
-    execFileSync('tar', ['-xzf', join(packs, tgz), '-C', join(modules, '@kuraa', name), '--strip-components=1']);
+    mkdirSync(join(modules, '@kuraa-writer', name));
+    execFileSync('tar', ['-xzf', join(packs, tgz), '-C', join(modules, '@kuraa-writer', name), '--strip-components=1']);
   }
   for (const name of INSTALLED) {
     mkdirSync(dirname(join(modules, name)), { recursive: true });
@@ -55,7 +55,7 @@ beforeAll(() => {
   }
   // Its test, in plain JavaScript, as its author's would be.
   writeFileSync(join(component, 'run.mjs'), `
-    import { checkComponent, startTestHost } from '@kuraa/component-test';
+    import { checkComponent, startTestHost } from '@kuraa-writer/component-test';
     import { buildComponent } from './build.mjs';
     await buildComponent(import.meta.dirname);
     const problems = await checkComponent(import.meta.dirname);
@@ -78,7 +78,7 @@ afterAll(() => {
 describe('a component made outside the repository, with the published kit (0196)', () => {
   it('is built, checked and tested on the kit’s real host, by plain Node', () => {
     const component = join(work, 'hello');
-    expect(existsSync(join(component, 'node_modules/@kuraa/component-test/dist/index.js'))).toBe(true);
+    expect(existsSync(join(component, 'node_modules/@kuraa-writer/component-test/dist/index.js'))).toBe(true);
     // As a component's author runs it: the kit's host asks the git program (it carries no libgit2), whichever git
     // these tests ask (KURAA_GIT).
     const env = { ...process.env };

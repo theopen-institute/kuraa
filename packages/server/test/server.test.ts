@@ -1,4 +1,4 @@
-// @kuraa/server (decision 0099): a server run from its folder, with its own key; a workspace brought
+// @kuraa-writer/server (decision 0099): a server run from its folder, with its own key; a workspace brought
 // onto it by its owner's link for a server, through the running server; listed, and taken in.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { personKeys, startHost, type RunningHost } from '@kuraa/host';
+import { personKeys, startHost, type RunningHost } from '@kuraa-writer/host';
 import { joinServer, listServer, readAddress, retireServerKey, serverKey, startAfresh, startServer, statusServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;

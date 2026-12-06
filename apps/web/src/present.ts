@@ -4,7 +4,7 @@
 // screen lock); or, where it could not be sealed (a shared computer, a passkey without PRF), kept for this tab
 // alone. Opened keys are kept in this page's memory for a few minutes, so several changes in a row ask once; never
 // in the browser's storage beyond this tab.
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { unhex } from './bytes.js';
 import { isUnsealed, keyFromSecret, sealingKey, sign, unlock, unseal, type KeyHex, type Sealed, type Unsealed } from './identity.js';
 

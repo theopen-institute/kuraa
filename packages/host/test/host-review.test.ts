@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { startHost, type RunningHost, type HostTimings } from '../src/index.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */

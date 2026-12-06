@@ -33,9 +33,9 @@
 //   POST edit       { device, id, edits }: edits made here written to the document's pages (0252, steps 3 and 4): its
 //                   new version and the ids of the strokes and highlights added; refused while the person has not
 //                   allowed it
-import { routeError, type RouteAnswer, type RouteDef } from '@kuraa/feature-kit';
-import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, type RouteCall } from '@kuraa/feature-kit/host';
-import { DEVICES_SERVICE, type DevicesService, type PageEdit } from '@kuraa/run-kit';
+import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
+import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import { DEVICES_SERVICE, type DevicesService, type PageEdit } from '@kuraa-writer/run-kit';
 import { CAPTURES, DOCUMENT, EDIT, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
 import { served as servedAs } from './served.js';
 import { SentMarks } from './marks.js';

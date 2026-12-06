@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What it does on the page: clears the device's notifications (platform.notify 1.1), and nothing with haptics.
-import type { PageContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
 
 const props = defineProps<{ ctx: PageContext }>();
 

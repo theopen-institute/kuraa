@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { DecorationSet, EditorView } from 'prosemirror-view';
-import type { FeatureState, Json, MarginItem, PageContext } from '@kuraa/feature-kit/client';
-import { annotationsPage } from '@kuraa/annotations/client';
+import type { FeatureState, Json, MarginItem, PageContext } from '@kuraa-writer/feature-kit/client';
+import { annotationsPage } from '@kuraa-writer/annotations/client';
 import { commentsKind } from '../src/client.js';
 
 const schema = new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*', toDOM: () => ['p', 0] }, text: {} } });

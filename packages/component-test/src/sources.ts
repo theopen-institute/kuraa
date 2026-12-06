@@ -4,7 +4,7 @@
 // Each member a kit adds within a major is marked `@since`: `@since platform.notify 1.1`, `@since page 5.1`
 // (a point named, `kuraa.` left out where it is the core's), or a bare `@since 4.13`, which is the kit's own point
 // (editor-kit's kuraa.format; feature-kit's name their point, and run-kit's are its base's, no point). The editor's
-// contract (@kuraa/editor) marks its points' members so too, and so may a component's /contract, its own points'
+// contract (@kuraa-writer/editor) marks its points' members so too, and so may a component's /contract, its own points'
 // (`@since acme.shapes 1.0`), at the version its manifest provides. A tag of an
 // older major than the point's is all there in its .0, and asks for nothing. The code's use of a member is any name
 // that is the member (a function called, a type written, a property read) or that gives it (a property of an object
@@ -19,9 +19,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
-import { POINTS as FEATURE_POINTS, serves, versionParts, type PointVersion } from '@kuraa/feature-kit';
-import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
-import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
+import { POINTS as FEATURE_POINTS, serves, versionParts, type PointVersion } from '@kuraa-writer/feature-kit';
+import { POINTS as EDITOR_POINTS } from '@kuraa-writer/editor-kit';
+import { POINTS as RUN_POINTS } from '@kuraa-writer/run-kit';
 
 /** Every point the kits describe, at the version this Kuraa has. */
 const POINTS: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, ...EDITOR_POINTS, ...RUN_POINTS };
@@ -29,11 +29,11 @@ const POINTS: { readonly [point: string]: PointVersion } = { ...FEATURE_POINTS, 
 /** The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. */
 const BARE_SINCE: { readonly [kit: string]: string | null } = {
   // Each of its tags names its point (`@since page 5.1`, 0417 step 4): a point's .0 members carry none.
-  '@kuraa/feature-kit': null,
-  '@kuraa/editor-kit': 'kuraa.format',
-  '@kuraa/run-kit': null,
+  '@kuraa-writer/feature-kit': null,
+  '@kuraa-writer/editor-kit': 'kuraa.format',
+  '@kuraa-writer/run-kit': null,
   // The editor's points (0417 §1), their versions in feature-kit's table.
-  '@kuraa/editor': null,
+  '@kuraa-writer/editor': null,
 };
 
 /**
@@ -238,7 +238,7 @@ export function pointsUsed(program: ts.Program, files: readonly string[]): Point
     const method = callee.name.text;
     if (method !== 'service' && method !== 'platform') return;
     const symbol = checker.getSymbolAtLocation(callee.name);
-    if (!symbol?.declarations?.some((d) => kitOf(d) === '@kuraa/feature-kit')) return;
+    if (!symbol?.declarations?.some((d) => kitOf(d) === '@kuraa-writer/feature-kit')) return;
     const arg = call.arguments[0];
     if (!arg) return;
     const type = checker.getTypeAtLocation(arg);

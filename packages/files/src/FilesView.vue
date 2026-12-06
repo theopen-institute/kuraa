@@ -21,7 +21,7 @@ import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types';
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
 import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
-import { droppedFiles, droppedItems, openIn, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa/feature-kit/client';
+import { droppedFiles, droppedItems, openIn, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/feature-kit/client';
 import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';

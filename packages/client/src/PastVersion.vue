@@ -6,8 +6,8 @@
 // outside edit the host kept beside the file (decision 0037) is shown the same
 // way, to read, compare with now, or take.
 import { computed, onMounted, ref } from 'vue';
-import type { DocumentType } from '@kuraa/kernel';
-import type { FormatEditor } from '@kuraa/editor-kit';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import type { FormatEditor } from '@kuraa-writer/editor-kit';
 import type { CommitInfo } from './api.js';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
 import { S } from './strings.js';

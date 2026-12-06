@@ -15,9 +15,9 @@
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
 //                each defined once in ./routes.ts, for the host part and its pages
-import { routeError } from '@kuraa/feature-kit';
-import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
-import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa/kernel';
+import { routeError } from '@kuraa-writer/feature-kit';
+import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
+import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa-writer/kernel';
 import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';

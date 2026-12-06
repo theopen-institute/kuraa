@@ -3,7 +3,7 @@
 // folder a file is in, a new document's text from a template's, a draft's, and
 // the template named for new documents following a rename and a deletion.
 import { describe, expect, it } from 'vitest';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile } from '../src/contract.js';
 
 describe('a folder’s file', () => {

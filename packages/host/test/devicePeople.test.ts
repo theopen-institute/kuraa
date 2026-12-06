@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DeviceHub, DevicePeople, FIRST, folderLabel, startHub, type PersonStart } from '../src/index.js';
 import { createPerson, exportPerson, importPerson, recoveryLine, signingKey, signingFile } from '../src/peers/person.js';
-import type { Platform } from '@kuraa/feature-kit/platform';
+import type { Platform } from '@kuraa-writer/feature-kit/platform';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const dirs: string[] = [];

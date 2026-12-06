@@ -8,8 +8,8 @@ import { readOffers, rendersTo, runs, sameOffers } from '../src/peers/offers.js'
 import { HintsStore } from '../src/peers/hints.js';
 import { ago, chunkHolding, offersHere, whoCould } from '../src/offers.js';
 import type { Runner } from '../src/runner.js';
-import { rmarkdown } from '@kuraa/format-rmarkdown';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 
 const KEY = 'ab'.repeat(32);
 const runsR = { work: 'run', engines: [{ id: 'r', label: 'R', handles: ['R'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'own' };

@@ -2,8 +2,8 @@
 // Obsidian's own Markdown made Kuraa's, planned and written as Import writes them.
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { writePlan } from '@kuraa/import';
-import type { SourceEntry } from '@kuraa/import/contract';
+import { writePlan } from '@kuraa-writer/import';
+import type { SourceEntry } from '@kuraa-writer/import/contract';
 import { callouts, convertNote, planVault, splitProperties, Vault } from '../src/index.js';
 import { recognizeVault } from '../src/recognize.js';
 

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '@kuraa/host';
+import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '@kuraa-writer/host';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 import { SoftAuthenticator } from './softAuthenticator.js';
 // What a browser does (0174, step 2), as the sign-in page does it.

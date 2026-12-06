@@ -13,9 +13,9 @@
 // What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
 // step and the notebook's text then, each character with its id) is beside the person's pairings (`devices/links/`:
 // the `devices` service's `kept`), never in the workspace.
-import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
-import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
-import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa/run-kit';
+import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
+import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/kernel';
+import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa-writer/run-kit';
 import { readBody, textEdit, type Base, type Style } from './notebookText.js';
 
 /** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */

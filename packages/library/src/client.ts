@@ -5,8 +5,8 @@
 // searches, where a cited item goes). Its view is drawn by navigation, so it is started before the host has said how
 // features stand (`navigation: true`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa/feature-kit/client';
-import { SHOWN_PLACES } from '@kuraa/editor/contract';
+import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
+import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import LibraryView from './LibraryView.vue';
 import LibrarySettings from './LibrarySettings.vue';
 import NoteEditor from './NoteEditor.vue';

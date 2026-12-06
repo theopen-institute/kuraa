@@ -3,7 +3,7 @@
 // (`shell.providers`' `themeEditor`). A person's feature (0417 §10): on for you in every workspace and with none open,
 // so its part runs wherever you are, and the core reads its editor from the running part.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_PROVIDERS, type PickedFile, type PlatformFile } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_PROVIDERS, type PickedFile, type PlatformFile } from '@kuraa-writer/feature-kit/client';
 import ThemeEditor from './ThemeEditor.vue';
 import { S } from './strings.js';
 

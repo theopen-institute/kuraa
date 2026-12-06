@@ -5,7 +5,7 @@
 import { execFile } from 'node:child_process';
 import { rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { gitInUse, type ServerHub, type ServerRole } from '@kuraa/host';
+import { gitInUse, type ServerHub, type ServerRole } from '@kuraa-writer/host';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {

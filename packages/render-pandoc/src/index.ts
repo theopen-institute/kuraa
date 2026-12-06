@@ -15,7 +15,7 @@
 // render/ folder, or the cache). Not there, they are fetched when first needed
 // (0135, fetch.ts): a render answers with what it needs downloaded, which people
 // are offered, and rendered again once it is here.
-import { defineRunComponent, type Renderer, type RendererDownload, type RenderFormat, type WebAssemblyJobs } from '@kuraa/run-kit';
+import { defineRunComponent, type Renderer, type RendererDownload, type RenderFormat, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { convertToMarkdown, READERS } from './convert.js';
 import { fetched, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';
 import { programsHere, programsThere } from './programs.js';
@@ -119,7 +119,7 @@ export const pandocRenderer: Renderer = {
 };
 
 export default defineRunComponent({
-  name: '@kuraa/render-pandoc',
+  name: '@kuraa-writer/render-pandoc',
   renderers: [pandocRenderer],
   acknowledges: [
     { name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Reading and writing documents in other formats, and exporting them; its WebAssembly build runs inside Kuraa.', group: 'documents' },

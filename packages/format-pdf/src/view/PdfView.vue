@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A PDF shown, by pdf.js, Mozilla's renderer, and its own viewer (0357: pdfjs-dist's PDFViewer, as Firefox's): the
 // same in every engine and in the desktop app, nothing of the browser's own viewer. The PDF format's (0334), and
-// shared with components (@kuraa/format-pdf/PdfView.vue, a module the page shares): a PDF of the workspace (0198: this
+// shared with components (@kuraa-writer/format-pdf/PdfView.vue, a module the page shares): a PDF of the workspace (0198: this
 // format's view module), a reference library item's file (0178, 0185), a document of a device's library (0181).
 // Read in pdf.js's worker (which evaluates nothing; its forms and scripts off). The viewer lays its pages out, draws
 // those in view and near it, lets the others' pictures and text go (a long PDF's canvases would grow without bound:

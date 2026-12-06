@@ -1,6 +1,6 @@
 // The Pandoc Lua filters engine-r's pandoc runs (0182, 0196 step 12): links a host resolved, and blocks' drawings, done
 // as pandoc.wasm's render does them, for R Markdown rendered through rmarkdown. Engine-r's since 0326 (run-kit's before).
-import type { RenderDrawing, RenderLinks } from '@kuraa/run-kit';
+import type { RenderDrawing, RenderLinks } from '@kuraa-writer/run-kit';
 
 /** A string as Lua writes one: in double quotes, its backslashes, quotes and control characters escaped. */
 function luaString(s: string): string {

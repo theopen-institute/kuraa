@@ -3,9 +3,9 @@
 // pushed to after each save and fetched and merged from on Sync and every few
 // minutes (decision 0039). It is its person's: what comes in from it is judged
 // as work from one of their own devices. The host knows it only through the
-// Sync contract in @kuraa/run-kit; whoever starts the host passes it (with
-// @kuraa/run-components), and without it a host has no backup.
-import { defineRunComponent, type Sync } from '@kuraa/run-kit';
+// Sync contract in @kuraa-writer/run-kit; whoever starts the host passes it (with
+// @kuraa-writer/run-components), and without it a host has no backup.
+import { defineRunComponent, type Sync } from '@kuraa-writer/run-kit';
 import { OnlineCopies } from './online.js';
 
 export { OnlineCopies, copyName, shownUrl, type OnlineCopyStatus } from './online.js';
@@ -40,4 +40,4 @@ export const onlineCopy: Sync = {
   open: (ctx) => new OnlineCopies(ctx),
 };
 
-export default defineRunComponent({ name: '@kuraa/sync-git', syncs: [onlineCopy] });
+export default defineRunComponent({ name: '@kuraa-writer/sync-git', syncs: [onlineCopy] });

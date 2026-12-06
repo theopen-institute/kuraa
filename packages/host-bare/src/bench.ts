@@ -15,7 +15,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { initWorkspace, repositoryAt, startHost, type RunningHost } from '@kuraa/host';
+import { initWorkspace, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 
 const FAST = { flushMs: 100, idleCommitMs: 300, maxCommitMs: 2000 };
 

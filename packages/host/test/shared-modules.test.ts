@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import table from '@kuraa/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
 import { HOST_SHARED } from '../src/host-shared.js';
 
 type Module = { name: string; host?: boolean; page?: boolean; range?: string; published?: boolean };
@@ -21,36 +21,36 @@ const { kits, sourceOf } = (await import(join(ROOT, 'scripts/shared-table.mjs'))
 };
 const { drift } = (await import(join(ROOT, 'scripts/shared-lists.mjs'))) as { drift: () => string[] };
 
-/** A kit's module as the table names it, from its package's subpath: '.' → the package, './host' → '@kuraa/feature-kit/host'. */
+/** A kit's module as the table names it, from its package's subpath: '.' → the package, './host' → '@kuraa-writer/feature-kit/host'. */
 const nameOf = (pkg: string, sub: string) => (sub === '.' ? pkg : `${pkg}/${sub.slice(2)}`);
 /** What a kit publishes that is no module: its look's styles, the table itself. */
 const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
 /** The page's alone: a host half never imports them. */
-const PAGE_ONLY = new Set(['@kuraa/feature-kit/client', '@kuraa/editor/contract']);
+const PAGE_ONLY = new Set(['@kuraa-writer/feature-kit/client', '@kuraa-writer/editor/contract']);
 
 describe('the table of what is shared', () => {
   it("names each kit's published modules, and no other", () => {
     for (const [pkg, entries] of kits()) {
-      const exports = json(`packages/${pkg.replace('@kuraa/', '')}/package.json`).publishConfig?.exports ?? { '.': null };
+      const exports = json(`packages/${pkg.replace('@kuraa-writer/', '')}/package.json`).publishConfig?.exports ?? { '.': null };
       const published = Object.keys(exports).filter((s) => !NOT_MODULES.has(s)).map((s) => nameOf(pkg, s));
       expect(entries.map((e) => (e === 'index' ? pkg : `${pkg}/${e}`)).sort(), pkg).toEqual(published.sort());
     }
   });
 
   it('shares with the host every module of the contracts a host half may import', () => {
-    const kitsModules = [...kits()].flatMap(([pkg, entries]) => (pkg === '@kuraa/feature-ui' ? [] : entries.map((e) => (e === 'index' ? pkg : `${pkg}/${e}`))));
+    const kitsModules = [...kits()].flatMap(([pkg, entries]) => (pkg === '@kuraa-writer/feature-ui' ? [] : entries.map((e) => (e === 'index' ? pkg : `${pkg}/${e}`))));
     expect(kitsModules.filter((m) => !PAGE_ONLY.has(m) && !HOST_SHARED.includes(m))).toEqual([]);
     expect(HOST_SHARED.filter((m) => PAGE_ONLY.has(m))).toEqual([]);
   });
 
   it('gives each module of Kuraa’s its source file', () => {
-    for (const m of MODULES) if (m.name.startsWith('@kuraa/')) expect(() => sourceOf(m.name), m.name).not.toThrow();
+    for (const m of MODULES) if (m.name.startsWith('@kuraa-writer/')) expect(() => sourceOf(m.name), m.name).not.toThrow();
   });
 
   it('says each module from elsewhere at the range the app depends on it by', () => {
     const deps = ['packages/client', 'packages/session', 'packages/host'].map((p) => ({ ...json(`${p}/package.json`).dependencies } as Record<string, string>));
     for (const m of MODULES) {
-      if (m.name.startsWith('@kuraa/')) continue;
+      if (m.name.startsWith('@kuraa-writer/')) continue;
       expect(m.range, m.name).toBeTruthy();
       const at = deps.find((d) => d[m.name]);
       expect(at?.[m.name], m.name).toBe(m.range);
@@ -64,7 +64,7 @@ describe('the table of what is shared', () => {
   it('carries every package component-test asks a contract’s version of', () => {
     const text = readFileSync(join(ROOT, 'packages/component-test/src/index.ts'), 'utf8');
     const block = /const KIT_OF[\s\S]*?\)\);/.exec(text)?.[0] ?? '';
-    const named = [...block.matchAll(/'(@kuraa\/[^']+)'/g)].map((m) => m[1]!);
+    const named = [...block.matchAll(/'(@kuraa-writer\/[^']+)'/g)].map((m) => m[1]!);
     expect(named.length).toBeGreaterThan(0);
     for (const n of named) expect(kits().has(n), n).toBe(true);
   });

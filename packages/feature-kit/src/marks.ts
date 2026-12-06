@@ -3,7 +3,7 @@
 // draws nothing. A contribution to the core's point, `kuraa.file-marks` (`contribute(KURAA_FILE_MARKS, { mark })`),
 // named in its manifest (`"uses": { "kuraa.file-marks": "1.0" }`). Marks are asked for again when the component says
 // they changed (`marksChanged`).
-import type { FileIcon } from '@kuraa/kernel';
+import type { FileIcon } from '@kuraa-writer/kernel';
 import { extensionPoint } from './extensions.js';
 
 /**

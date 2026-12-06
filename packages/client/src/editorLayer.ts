@@ -3,7 +3,7 @@
 // a time in each editor (another opened closes it, `replaced`), focus given to what is in it as it opens and back to
 // the editor as it closes, Escape closing it, its role and label; and a surface opened by `ctx.window.open` goes to
 // the editor named, else the one with focus, else the open document's.
-import type { Json, SurfaceFrame, WindowClosing } from '@kuraa/feature-kit/client';
+import type { Json, SurfaceFrame, WindowClosing } from '@kuraa-writer/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import { focusables } from './focus.js';
 import { frameRole, isNarrow, type PlacedSurface } from './surfaces.js';

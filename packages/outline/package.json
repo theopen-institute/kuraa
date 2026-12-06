@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/outline",
+  "name": "@kuraa-writer/outline",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -27,7 +27,7 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",

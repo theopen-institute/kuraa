@@ -1,10 +1,10 @@
 // What a feature's page part reaches beyond its context (0417 §3, `kuraa.page` 5.0): the types its contributions are
-// drawn and asked with (the shell's points, surfaces, the editor's points in @kuraa/editor/contract), the core's
+// drawn and asked with (the shell's points, surfaces, the editor's points in @kuraa-writer/editor/contract), the core's
 // services to pages (`kuraa.documents`, `kuraa.renders`, …), the window's primitives, and the helpers every page part
 // may use (what was dropped from the computer, a file dragged within the page). Framework free, as editor modules are
 // (0016). A page part is `definePage`'s (page.ts); this entry gives it all, with what both halves share (./index).
-import type { FileIcon, PackageResult, SentComment } from '@kuraa/kernel';
-import type { EditorReferences } from '@kuraa/editor-kit';
+import type { FileIcon, PackageResult, SentComment } from '@kuraa-writer/kernel';
+import type { EditorReferences } from '@kuraa-writer/editor-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
 import type { Anchor, Json } from './index.js';
@@ -18,7 +18,7 @@ export type Moment = 'menu' | 'dropped' | 'done' | 'refused';
 
 export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticsService, HapticWeight, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PopupMenu, PopupMenuItem, PopupMenuService, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for a `shown.places` contribution. */
-export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa/editor-kit';
+export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa-writer/editor-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
 export { definePage, isPage, type FileDrag, type FileDropTarget, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
@@ -260,7 +260,7 @@ export interface CoreHost {
 
 /**
  * A document's pages published (0268), for anyone with a link, served by the workspace's servers with a web address
- * (0328: the Publish dialog a feature's, @kuraa/publish). Who may publish, and the signed change to the workspace's
+ * (0328: the Publish dialog a feature's, @kuraa-writer/publish). Who may publish, and the signed change to the workspace's
  * policy that publishing is, stay the core's: each call is refused, saying why, where this person may not.
  */
 export interface PublicationService {
@@ -314,7 +314,7 @@ export interface PublishedPage {
 export type { SentComment };
 
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries. */
-export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
+export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
 
 /** A service of the host's (CoreHost), by name. */
 export type CoreService = keyof CoreHost;

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { LinkEditor } from '../src/picker.js';
-import { pandocMarkdown as md } from '@kuraa/format-pandoc';
+import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { keep, kept, pickerPlugin } from '../src/picker.js';
 
 function view(text: string) {

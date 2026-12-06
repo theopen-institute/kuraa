@@ -5,11 +5,11 @@
 // kept on this computer, never in a workspace, never given to the page). A photo chosen is told to Unsplash, as its
 // guidelines require, and kept as a link, its photographer credited.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { RouteError } from '@kuraa/feature-kit';
-import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
-import type { OverTitleDocument } from '@kuraa/editor/contract';
-import type { ImageToAdd } from '@kuraa/editor-kit';
-import { relativeTarget } from '@kuraa/kernel';
+import type { RouteError } from '@kuraa-writer/feature-kit';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { OverTitleDocument } from '@kuraa-writer/editor/contract';
+import type { ImageToAdd } from '@kuraa-writer/editor-kit';
+import { relativeTarget } from '@kuraa-writer/kernel';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, IMAGE, UNSPLASH_PAGE } from './cover.js';
 import { KEY, SEARCH, USED } from './routes.js';
 import type { Photo } from './unsplash.js';

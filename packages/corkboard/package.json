@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/corkboard",
+  "name": "@kuraa-writer/corkboard",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -33,11 +33,11 @@
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.2.1",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "3.0.0",
-    "@kuraa/details": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/files": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
+    "@kuraa-writer/details": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
+    "@kuraa-writer/files": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   }

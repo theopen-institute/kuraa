@@ -3,14 +3,14 @@
 // folderText); a folder given a text; the new document a split makes, after the
 // one split, its commit saying so; the document after another, to merge.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { standardManifests } from '@kuraa/features';
+import { standardManifests } from '@kuraa-writer/features';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileFeature } from '@kuraa/compile';
-import { subdocumentsFeature } from '@kuraa/subdocuments';
-import { ASKED_BY } from '@kuraa/feature-kit';
+import { compileFeature } from '@kuraa-writer/compile';
+import { subdocumentsFeature } from '@kuraa-writer/subdocuments';
+import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };

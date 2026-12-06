@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/server",
+  "name": "@kuraa-writer/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,10 +7,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/features": "workspace:*",
-    "@kuraa/host": "workspace:*",
-    "@kuraa/language-en": "workspace:*",
-    "@kuraa/run-components": "workspace:*",
+    "@kuraa-writer/features": "workspace:*",
+    "@kuraa-writer/host": "workspace:*",
+    "@kuraa-writer/language-en": "workspace:*",
+    "@kuraa-writer/run-components": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "acme-client": "^5.4.0",
     "apns2": "^14.0.0",

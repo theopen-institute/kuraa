@@ -11,7 +11,7 @@ import process from 'node:process';
 import { ROOT, kits, packageDir, sourceOf } from './shared-table.mjs';
 
 /** The look's kit: Vue components, which the reference (TypeScript's) does not read. */
-const NOT_IN_REFERENCE = new Set(['@kuraa/feature-ui']);
+const NOT_IN_REFERENCE = new Set(['@kuraa-writer/feature-ui']);
 
 /**
  * The reference's entry points: each kit's modules' source files, but those its main entry exports whole (`export *

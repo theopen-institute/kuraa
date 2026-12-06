@@ -9,7 +9,7 @@
 import { hashing } from './crypto.js';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa/kernel';
+import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa-writer/kernel';
 import type { Host } from './host.js';
 import { hashedPath, type Publication } from './peers/policy.js';
 import { readOutput } from './renders.js';

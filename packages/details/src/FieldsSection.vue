@@ -5,10 +5,10 @@
 // undone; × takes it out again. The fields themselves are the workspace's, set in
 // Settings (as a set's columns are its own, 0142).
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { PageContext } from '@kuraa/feature-kit/client';
-import type { InspectorHere } from '@kuraa/inspector/contract';
-import { coerce, type Property, type Value } from '@kuraa/sets/contract';
-import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
+import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { InspectorHere } from '@kuraa-writer/inspector/contract';
+import { coerce, type Property, type Value } from '@kuraa-writer/sets/contract';
+import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { fieldsOf } from './store.js';
 import { S } from './strings.js';
 

@@ -5,7 +5,7 @@
 // Signed in to a server (0170), the server says in the page which seat this is, and whether it was
 // signed in to as a shared computer; anywhere else the storage is this computer's own person's, by
 // their folder where the device keeps several people (0402).
-import { useBrowserStorage } from '@kuraa/feature-kit/storage';
+import { useBrowserStorage } from '@kuraa-writer/feature-kit/storage';
 
 /** What the server says in the page of who is signed in (a tag it adds: no script of its own). */
 export interface SignedIn {

@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ShownType } from '@kuraa/kernel';
-import { standardTypes } from '@kuraa/formats';
-import { defineRunComponent, type FormatServiceContext, type RendererDownload } from '@kuraa/run-kit';
+import type { ShownType } from '@kuraa-writer/kernel';
+import { standardTypes } from '@kuraa-writer/formats';
+import { defineRunComponent, type FormatServiceContext, type RendererDownload } from '@kuraa-writer/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

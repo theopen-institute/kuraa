@@ -6,12 +6,12 @@
 // framework.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/feature-kit/client';
 import { SUFFIX, findQuote, readMarks } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
 // The editor's point, from its contract: published, and the page's own copy (0417, after its build).
-import { EDITOR_PLUGINS, type EditorDocument } from '@kuraa/editor/contract';
+import { EDITOR_PLUGINS, type EditorDocument } from '@kuraa-writer/editor/contract';
 import type { RoomMark } from './index.js';
 
 /** A mark as shown: where it is in the document now, and whose. */

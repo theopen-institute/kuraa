@@ -2,7 +2,7 @@
 // column, in the shell's frame, anew only for another one; its form on a phone's width (a drawer, the whole window, or
 // hidden); one that could not draw itself none (0189); and what the views add to ＋.
 import { computed } from 'vue';
-import type { SurfaceFrame, SurfaceNarrow } from '@kuraa/feature-kit/client';
+import type { SurfaceFrame, SurfaceNarrow } from '@kuraa-writer/feature-kit/client';
 import type { FeatureHost } from './featureHost.js';
 import { navigationRegion, viewNavigation, viewNewItems, type NavigationApp, type NavigationEvents } from './navigation.js';
 import { frameRole, isNarrow, narrowForm } from './surfaces.js';

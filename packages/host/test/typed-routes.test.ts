@@ -4,8 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
-import { ASKED_BY, BYTES, defineRoute, failureOf, pathWith, queryString, routeError } from '@kuraa/feature-kit';
-import { callRoute, route, type PartRoute } from '@kuraa/feature-kit/host';
+import { ASKED_BY, BYTES, defineRoute, failureOf, pathWith, queryString, routeError } from '@kuraa-writer/feature-kit';
+import { callRoute, route, type PartRoute } from '@kuraa-writer/feature-kit/host';
 import { findRoute, overlapping, serveTyped } from '../src/feature-routes.js';
 import { sendFeatureFile } from '../src/http.js';
 

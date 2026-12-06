@@ -4,7 +4,7 @@
 // as rendered, and where it came from. What is drawn into it and read from it is the device component's (0242).
 // Apart from the routes (device-routes.ts), which the host's HTTP table holds: the host makes this service as it
 // starts, before that table is there.
-import type { DeviceConnection, DevicesService } from '@kuraa/run-kit';
+import type { DeviceConnection, DevicesService } from '@kuraa-writer/run-kit';
 import type { Host } from './host.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { personDevices, titleOf, workspaceOrigin } from './devices.js';

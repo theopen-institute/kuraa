@@ -9,14 +9,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import type { RunRecord } from '@kuraa/session/model';
+import type { RunRecord } from '@kuraa-writer/session/model';
 import { commitSigner } from '../src/signing.js';
-import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '@kuraa/code';
-import type { Json } from '@kuraa/feature-kit/host';
+import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '@kuraa-writer/code';
+import type { Json } from '@kuraa-writer/feature-kit/host';
 import { DATA, DeviceData, dataRefspec, fetchedFrom, type DeviceDataDeps, type LiveFrame } from '../src/peers/deviceData.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { partScheduler } from '../src/scheduler.js';
-import { SPEND } from '@kuraa/feature-kit';
+import { SPEND } from '@kuraa-writer/feature-kit';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];

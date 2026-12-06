@@ -1,8 +1,8 @@
 // Types shared by both sides of the session layer. No runtime dependencies.
-import type { RunRecord, RunStep } from '@kuraa/run-kit';
+import type { RunRecord, RunStep } from '@kuraa-writer/run-kit';
 
 // A run's record is the run contract's (0319: the code component shares runs through the core's `runs` service).
-export type { ChunkOutput, ChunkRef, RunState, RunStep, RunBasis, MadeFrom, RunRecord } from '@kuraa/run-kit';
+export type { ChunkOutput, ChunkRef, RunState, RunStep, RunBasis, MadeFrom, RunRecord } from '@kuraa-writer/run-kit';
 
 /** The name of the shared type that holds the document in every room. */
 export const FRAGMENT = 'doc';

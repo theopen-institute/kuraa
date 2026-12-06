@@ -38,17 +38,17 @@
 // keeps everything; KURAA_USER_DATA puts it elsewhere (tests), KURAA_TIMINGS
 // shortens the host's timings (tests). It brings no git program of its own (0288).
 // First: libgit2's thread starts while the rest is evaluated (0358).
-import '@kuraa/host/early';
+import '@kuraa-writer/host/early';
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type WriteStream } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa/host';
-import { standardRunComponents } from '@kuraa/run-components';
-import { standardFeatures, standardManifests } from '@kuraa/features';
-import { standardLanguages } from '@kuraa/language-en';
+import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { standardRunComponents } from '@kuraa-writer/run-components';
+import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardLanguages } from '@kuraa-writer/language-en';
 import { hubAddress, keepPort } from './address.js';
 
 const { values: flags } = parseArgs({

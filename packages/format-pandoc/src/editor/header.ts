@@ -8,11 +8,11 @@
 //
 // pandocHeaderFields is what Document settings offers to add: Pandoc's own metadata
 // fields and the template variables people most often set in the header.
-import { DELIBERATE_EDIT, type EditorContext, type HeaderField, type HeaderSpec } from '@kuraa/editor-kit';
+import { DELIBERATE_EDIT, type EditorContext, type HeaderField, type HeaderSpec } from '@kuraa-writer/editor-kit';
 import type { Node as PMNode, NodeType, Schema } from 'prosemirror-model';
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view';
-import { untitledName } from '@kuraa/kernel';
+import { untitledName } from '@kuraa-writer/kernel';
 import { titleOfHeader, withTitle } from '../title.js';
 
 const HEADER_NODE = 'front_matter';

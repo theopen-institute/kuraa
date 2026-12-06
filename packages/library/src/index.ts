@@ -5,7 +5,7 @@
 // your own key); this, its host half, says what it is and that it is on by
 // default, and keeps which reference each PDF of the workspace is (0215: Quote,
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
-import { contribute, defineHost, OUTSIDE_LINKS, route, routeError, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/feature-kit/host';
+import { contribute, defineHost, OUTSIDE_LINKS, route, routeError, WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/feature-kit/host';
 import { libraryAccess, NOT_HERE, referenceRoutes } from './references.js';
 import { noteLinks } from './links.js';
 import { libraryPart } from './person-part.js';

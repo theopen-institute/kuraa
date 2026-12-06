@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { rmarkdown } from '@kuraa/format-rmarkdown';
-import { textSchema } from '@kuraa/format-text';
-import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
-import { hashText } from '@kuraa/kernel';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
+import { textSchema } from '@kuraa-writer/format-text';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { hashText } from '@kuraa-writer/kernel';
 import { gitIdentity, inspectFolder, startHost, type RunningHost } from '../src/index.js';
-import syncGit from '@kuraa/sync-git';
-import { libgit } from '@kuraa/git-native';
+import syncGit from '@kuraa-writer/sync-git';
+import { libgit } from '@kuraa-writer/git-native';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { syncGitOf } from '../src/syncGit.js';
 import { ProgramRepository } from './programRepository.js';
@@ -735,7 +735,7 @@ describe('the online copy: a git server each save is pushed to, and work is fetc
   });
 
   it('show addresses without the passwords in them, and name copies after them', async () => {
-    const { shownUrl, copyName } = await import('@kuraa/sync-git');
+    const { shownUrl, copyName } = await import('@kuraa-writer/sync-git');
     expect(shownUrl('https://ada:s3cret@github.com/ada/notes.git')).toBe('https://github.com/ada/notes.git');
     expect(shownUrl('git@github.com:ada/notes.git')).toBe('git@github.com:ada/notes.git');
     expect(copyName('git@github.com:ada/notes.git')).toBe('online-ada-notes');

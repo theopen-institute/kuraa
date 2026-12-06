@@ -1,6 +1,6 @@
 // Reference sources (run.references, 0326): the libraries people cite from, by their own credential (decision 0177).
 // Its version is `RUN_KINDS.references`: what is added here is marked `@since run.references 1.n`.
-import type { ShownGlyphPage } from '@kuraa/kernel';
+import type { ShownGlyphPage } from '@kuraa-writer/kernel';
 import type { CredentialDeclaration } from './base.js';
 import type { DeviceHighlight, DeviceInk } from './devices.js';
 
@@ -105,7 +105,7 @@ export interface PdfAnnotation {
 }
 
 /** A page as the PDF draws it, and a glyph on it (the kernel's): what a source draws a device's mark on (PdfMarkWrite). */
-export type { ShownGlyph, ShownGlyphPage } from '@kuraa/kernel';
+export type { ShownGlyph, ShownGlyphPage } from '@kuraa-writer/kernel';
 
 /**
  * A mark made on a device (a tablet's), to write on a PDF kept at the source (0251) as an annotation there. The source

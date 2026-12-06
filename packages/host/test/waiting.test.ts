@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RunRecord } from '@kuraa/session/server';
+import type { RunRecord } from '@kuraa-writer/session/server';
 import { WAIT_MS, WaitingRuns } from '../src/peers/waiting.js';
 import type { WorkRun } from '../src/peers/work.js';
 

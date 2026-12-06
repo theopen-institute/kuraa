@@ -4,7 +4,7 @@
 //
 // It is drawn as SVG with nothing of HTML in it (`htmlLabels: false`): what the check allows (no foreignObject), and
 // what Typst, Word and EPUB can show. Mermaid itself is loaded the first time a diagram is drawn, not with the page.
-import { defineBlockRenderer, type BlockDrawing, type BlockRenderOptions } from '@kuraa/editor-kit';
+import { defineBlockRenderer, type BlockDrawing, type BlockRenderOptions } from '@kuraa-writer/editor-kit';
 
 /** Mermaid's version, which is this renderer's (its package.json's; a test sees that they agree). */
 export const MERMAID_VERSION = '12.4.0';

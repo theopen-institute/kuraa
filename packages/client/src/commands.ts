@@ -2,8 +2,8 @@
 // From them the core binds keys (refusing keys something else already has),
 // fills menu items that name a command, and lists the keys on the Markdown and
 // shortcuts sheet. Pure: featureHost.ts and Editor.vue use these.
-import type { FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, NavigationView, ShellMenus, ShellSearch, Surface } from '@kuraa/feature-kit/client';
-import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
+import type { FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, NavigationView, ShellMenus, ShellSearch, Surface } from '@kuraa-writer/feature-kit/client';
+import type { FormatEditor, HelpItem } from '@kuraa-writer/editor-kit';
 import { APP_KEYS, RESERVED_KEYS, WORKSPACE_NUMBERS } from './keys.js';
 import { surfaceCommand } from './surfaces.js';
 

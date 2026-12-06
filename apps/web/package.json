@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/web",
+  "name": "@kuraa-writer/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,19 +9,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@kuraa/blocks-mermaid": "workspace:*",
-    "@kuraa/client": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/features": "workspace:*",
-    "@kuraa/formats": "workspace:*",
-    "@kuraa/kernel": "workspace:*",
-    "@kuraa/render-pandoc": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
+    "@kuraa-writer/blocks-mermaid": "workspace:*",
+    "@kuraa-writer/client": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/features": "workspace:*",
+    "@kuraa-writer/formats": "workspace:*",
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/render-pandoc": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
     "@noble/ed25519": "^3.2.0",
     "@simplewebauthn/browser": "^14.0.0"
   },
   "devDependencies": {
-    "@kuraa/feature-example": "workspace:*",
+    "@kuraa-writer/feature-example": "workspace:*",
     "@vitejs/plugin-vue": "^6.0.11",
     "vite": "^8.3.8"
   }

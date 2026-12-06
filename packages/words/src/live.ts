@@ -2,7 +2,7 @@
 // (0094): counted a moment after each change (not at every keystroke in a long
 // document), and today's words asked of the host again soon after.
 import { onBeforeUnmount, ref } from 'vue';
-import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
 import { liveWords, targetOf } from './count.js';
 import { soon as askAgainSoon } from './session.js';
 

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ProgramJob, ProgramRun, RendererContext, WebAssemblyJobs } from '@kuraa/run-kit';
+import type { ProgramJob, ProgramRun, RendererContext, WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { pandocRenderer } from '../src/index.js';
 import { jobPath } from '../src/jobs.js';
 import { programsThere } from '../src/programs.js';

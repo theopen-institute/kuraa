@@ -4,7 +4,7 @@
 // names it (`<doc:k7f3q2>`, `[words](doc:k7f3q2)`), and where the document is
 // and what it is called are looked up, never written into the link.
 
-import { DOCUMENT_ID, DOC_SCHEME, fieldIn, writingFields } from '@kuraa/kernel';
+import { DOCUMENT_ID, DOC_SCHEME, fieldIn, writingFields } from '@kuraa-writer/kernel';
 
 /** The header field a document's id is kept in (0207: one of Kuraa's own; `document-id` before, still read). */
 export const ID_FIELD = 'kuraa-document-id';
@@ -13,7 +13,7 @@ export const ID_FIELD = 'kuraa-document-id';
 export const idFields = (id: string): Record<string, string | null> => writingFields({ [ID_FIELD]: id });
 
 /** What a link's address begins with (a document by its id), and a document's id as a link names one: the kernel's. */
-export { DOC_SCHEME, DOCUMENT_ID } from '@kuraa/kernel';
+export { DOC_SCHEME, DOCUMENT_ID } from '@kuraa-writer/kernel';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 

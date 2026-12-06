@@ -30,7 +30,7 @@
 //   typed text yet (0392: typed on in the Devices view) is given the text block the
 //   tablet makes, where it puts it.
 import { blocks as rm } from 'rmapi-js/lazy';
-import type { PageEdit, PageTextEdit } from '@kuraa/run-kit';
+import type { PageEdit, PageTextEdit } from '@kuraa-writer/run-kit';
 import { COLOURS } from './ink.js';
 import { COLOUR_CODES, END_ID, idOf, key, PEN_CODES, textUnits, type Block, type BlockOf, type CrdtId } from './scene.js';
 

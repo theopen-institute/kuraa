@@ -125,9 +125,9 @@ describe('pnpm release', () => {
     const table = (points: string) => `export const POINTS = Object.freeze({\n${points}\n} as const satisfies { readonly [id: string]: string });\n`;
     mkdirSync(join(dir, 'packages/feature-kit/src'), { recursive: true });
     mkdirSync(join(dir, 'packages/editor-kit/src'), { recursive: true });
-    writeFileSync(join(dir, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa/feature-kit', version: '4.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/feature-kit', version: '4.0.0' }, null, 2)}\n`);
     writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.17',\n  'platform.notify': '1.0',"));
-    writeFileSync(join(dir, 'packages/editor-kit/package.json'), `${JSON.stringify({ name: '@kuraa/editor-kit', version: '3.0.0' }, null, 2)}\n`);
+    writeFileSync(join(dir, 'packages/editor-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/editor-kit', version: '3.0.0' }, null, 2)}\n`);
     writeFileSync(join(dir, 'packages/editor-kit/src/points.ts'), table("  'kuraa.format': '3.2',"));
     commit(dir, 'Kits', true);
     git(dir, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
@@ -136,7 +136,7 @@ describe('pnpm release', () => {
     writeFileSync(join(dir, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',\n  'platform.notify': '1.1',"));
     const tested = commit(dir, 'Points', true);
     const r = await release(dir, '0.2.0');
-    expect(r.said).toContain("@kuraa/feature-kit's 4.0.0 → 4.1.0 (kuraa.feature 4.17 → 4.18, platform.notify 1.0 → 1.1)");
+    expect(r.said).toContain("@kuraa-writer/feature-kit's 4.0.0 → 4.1.0 (kuraa.feature 4.17 → 4.18, platform.notify 1.0 → 1.1)");
     expect(r.status).toBe(0);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
     expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'packages/feature-kit/package.json']);
@@ -148,9 +148,9 @@ describe('pnpm release', () => {
     const { dir: next } = repository();
     mkdirSync(join(next, 'packages/feature-kit/src'), { recursive: true });
     mkdirSync(join(next, 'packages/acme'), { recursive: true });
-    writeFileSync(join(next, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa/feature-kit', version: '4.1.0' }, null, 2)}\n`);
+    writeFileSync(join(next, 'packages/feature-kit/package.json'), `${JSON.stringify({ name: '@kuraa-writer/feature-kit', version: '4.1.0' }, null, 2)}\n`);
     writeFileSync(join(next, 'packages/feature-kit/src/points.ts'), table("  'kuraa.feature': '4.18',"));
-    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa/feature-kit': '^4.0.0' } }, null, 2)}\n`);
+    writeFileSync(join(next, 'packages/acme/package.json'), `${JSON.stringify({ name: 'acme', peerDependencies: { '@kuraa-writer/feature-kit': '^4.0.0' } }, null, 2)}\n`);
     commit(next, 'Kits', true);
     git(next, 'tag', '-a', 'v0.1.0', '-m', 'Kuraa 0.1.0');
     git(next, 'push', '-q', 'origin', 'v0.1.0');
@@ -158,7 +158,7 @@ describe('pnpm release', () => {
     commit(next, 'Feature 5', true);
     const refused = await release(next, '0.2.0');
     expect(refused.status).not.toBe(0);
-    expect(refused.said).toContain('@kuraa/feature-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
+    expect(refused.said).toContain('@kuraa-writer/feature-kit 5.0.0: packages/acme/package.json: "^4.0.0"');
   });
 
   it('leaves out what was merged after the commit released', async () => {

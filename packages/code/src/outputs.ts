@@ -28,8 +28,8 @@
 // they finish or the device goes. Git stays what every device ends up with:
 // for a device that was not connected, or did not have the document open.
 import { createHash } from 'node:crypto';
-import { checkMadeFrom, type ChunkOutput, type ChunkRef, type RunRecord } from '@kuraa/run-kit';
-import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, Kept, PublishedData as Published, Serial } from '@kuraa/feature-kit/host';
+import { checkMadeFrom, type ChunkOutput, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
+import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, Kept, PublishedData as Published, Serial } from '@kuraa-writer/feature-kit/host';
 
 /** The shelf run outputs are kept on: the code component's. */
 export const OUTPUTS_SHELF = 'code';

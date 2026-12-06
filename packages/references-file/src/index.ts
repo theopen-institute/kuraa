@@ -11,7 +11,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceLibrary, type ReferenceQuery, type ReferenceSource } from '@kuraa/run-kit';
+import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceLibrary, type ReferenceQuery, type ReferenceSource } from '@kuraa-writer/run-kit';
 
 /** The most a file is read at. */
 const MOST = 32 * 1024 * 1024;

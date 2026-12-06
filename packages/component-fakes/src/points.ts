@@ -4,9 +4,9 @@
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import type { Json } from '@kuraa/feature-kit';
-import type { DocumentHeader, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa/feature-kit/client';
-import type { EditorDocument, EditorParts, EditorPlugins, FooterDocument } from '@kuraa/editor/contract';
+import type { Json } from '@kuraa-writer/feature-kit';
+import type { DocumentHeader, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/feature-kit/client';
+import type { EditorDocument, EditorParts, EditorPlugins, FooterDocument } from '@kuraa-writer/editor/contract';
 import { FAKE_ME, listeners } from './base.js';
 
 type DocumentType = EditorDocument['type'];

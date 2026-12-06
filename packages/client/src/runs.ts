@@ -6,11 +6,11 @@
 // label, then by code, then by position among unlabelled chunks. A run claimed
 // in an earlier pass is not offered to later ones, so a chunk inserted above
 // another does not take over its output.
-import { hashText, type NodeViewHint } from '@kuraa/kernel';
-import type { ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/model';
+import { hashText, type NodeViewHint } from '@kuraa-writer/kernel';
+import type { ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/model';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { HostApi, RunInfo } from './api.js';
-import type { CodeChunkState } from '@kuraa/feature-kit/client';
+import type { CodeChunkState } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 
 export interface Chunk {

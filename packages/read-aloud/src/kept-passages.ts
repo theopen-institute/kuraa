@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SaidPassage, VoicesService } from '@kuraa/run-kit';
+import type { SaidPassage, VoicesService } from '@kuraa-writer/run-kit';
 
 /** How much is kept, at most: the oldest used goes first. About three hours of speech. */
 const KEEP_BYTES = 200_000_000;

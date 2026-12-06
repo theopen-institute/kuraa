@@ -19,7 +19,7 @@ const PACKAGE = resolve(import.meta.dirname, '..');
  */
 export const PLATFORMS = ['darwin-arm64', 'linux-x64', 'linux-arm64', 'win32-x64'];
 
-/** onnxruntime-node as installed for @kuraa/voice-kokoro: its folder and version. */
+/** onnxruntime-node as installed for @kuraa-writer/voice-kokoro: its folder and version. */
 export function installed() {
   const dir = dirname(createRequire(join(PACKAGE, 'package.json')).resolve('onnxruntime-node/package.json'));
   return { dir, version: JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version };
@@ -43,11 +43,11 @@ export function runtimeFiles(platform) {
     .sort();
 }
 
-/** Where a bundle's onnxruntime-node finds the folder it loads from: set by @kuraa/voice-kokoro (speak.ts) before it loads. */
+/** Where a bundle's onnxruntime-node finds the folder it loads from: set by @kuraa-writer/voice-kokoro (speak.ts) before it loads. */
 export const RUNTIME_DIR_KEY = "Symbol.for('kuraa.onnxruntime.dir')";
 
 /**
- * An esbuild plugin: onnxruntime-node's binding.js loading its binding from the folder @kuraa/voice-kokoro gives
+ * An esbuild plugin: onnxruntime-node's binding.js loading its binding from the folder @kuraa-writer/voice-kokoro gives
  * (globalThis[Symbol.for('kuraa.onnxruntime.dir')]); where none is given, from `fallback` (an expression: the folder
  * the app carries it in, where it does), else not at all. The library is found beside the binding (@loader_path,
  * $ORIGIN, the addon's own folder on Windows).

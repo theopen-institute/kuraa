@@ -1,12 +1,12 @@
 // Placing ink made on a device by the PDF's own text (docs/decisions/0181-devices.md, step 3; the component's since
-// 0242, the text read by the PDF format's layout), on the owner's field note as Kuraa rendered and sent it, at the four places their ink is (as @kuraa/device-remarkable reads
+// 0242, the text read by the PDF format's layout), on the owner's field note as Kuraa rendered and sent it, at the four places their ink is (as @kuraa-writer/device-remarkable reads
 // them from their page: points from the page's top, x from its middle). What the owner said they marked: an
 // underline under "who had been helped before spoke", a circle round "and some".
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readable, readableQuote } from '@kuraa/kernel';
-import { pdfFile } from '@kuraa/format-pdf';
-import type { PdfPage } from '@kuraa/run-kit';
+import { readable, readableQuote } from '@kuraa-writer/kernel';
+import { pdfFile } from '@kuraa-writer/format-pdf';
+import type { PdfPage } from '@kuraa-writer/run-kit';
 import { lineText, placeInk } from '../src/place.js';
 
 const PDF = new Uint8Array(readFileSync(new URL('./fixtures/field-note.pdf', import.meta.url)));

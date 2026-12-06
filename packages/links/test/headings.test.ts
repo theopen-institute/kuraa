@@ -1,6 +1,6 @@
 // Headings a link may go to (0182): pandoc's identifiers, their lines, and a heading reworded followed.
 import { describe, expect, it } from 'vitest';
-import { pandocMarkdown as md } from '@kuraa/format-pandoc';
+import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { anchorNow, headingsOf, pandocIdentifier, reworded } from '../src/headings.js';
 
 const of = (text: string) => headingsOf(md.parse(text).doc, text);

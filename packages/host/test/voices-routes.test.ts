@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineRunComponent, type RendererDownload, type VoiceSource } from '@kuraa/run-kit';
-import { standardManifests } from '@kuraa/features';
-import { readAloudFeature } from '@kuraa/read-aloud';
+import { defineRunComponent, type RendererDownload, type VoiceSource } from '@kuraa-writer/run-kit';
+import { standardManifests } from '@kuraa-writer/features';
+import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };

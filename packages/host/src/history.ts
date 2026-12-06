@@ -2,7 +2,7 @@
 // the commits on the branch checked out, what each changed, and files as they
 // were, read from git all at once where many are asked. Read only.
 import { isUtf8 } from 'node:buffer';
-import type { CommitPerson, FeatureHistory, FileAt, FileChange, HistoryCommit } from '@kuraa/feature-kit/host';
+import type { CommitPerson, FeatureHistory, FileAt, FileChange, HistoryCommit } from '@kuraa-writer/feature-kit/host';
 import { isoTime, type Repository } from './repository.js';
 
 const COMMIT = /^[0-9a-f]{40}$/;

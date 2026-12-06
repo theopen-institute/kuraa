@@ -4,7 +4,7 @@
 // where the device can (0369: an iPhone's Open In…); else saves it. One that would run as a program when opened is
 // shown in its folder instead (the host says which: open-files.ts).
 import { ref, watch } from 'vue';
-import type { Platform } from '@kuraa/feature-kit/platform';
+import type { Platform } from '@kuraa-writer/feature-kit/platform';
 import type { HostApi } from './api.js';
 import { isMac, isWindows } from './keys.js';
 import { S } from './strings.js';

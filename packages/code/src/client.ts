@@ -4,7 +4,7 @@
 // with what is said beside one whose output or session misses the code above (0320, behind.ts). All through the core's
 // code service (`kuraa.code`), the session the core follows for the open document.
 import { createApp } from 'vue';
-import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa/feature-kit/client';
+import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/feature-kit/client';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
 import { S } from './strings.js';

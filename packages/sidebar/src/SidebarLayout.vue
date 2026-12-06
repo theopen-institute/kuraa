@@ -14,10 +14,10 @@
 // ⚙, Settings (at its right). A file dragged onto the header goes to the top level. Sealed (0424): the app reached
 // only through its frame (`nav`) and its context (`ctx`); its look its own (styles.ts).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, type FileIcon as FileIconType, type NavigationRegion, type PageContext, type SearchField, type WindowMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, type FileIcon as FileIconType, type NavigationRegion, type PageContext, type SearchField, type WindowMenuItem } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 import ConnectionLight from './ConnectionLight.vue';
-import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
+import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import ViewMount from './ViewMount.vue';
 
 // Its feature's context, and the core's navigation from the surface's frame (what a layout was given).

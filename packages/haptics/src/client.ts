@@ -1,6 +1,6 @@
 // Haptics' page part (0369, step 4; 0417 §3): each moment told (`onMoment`) felt as the device's tap (`feel.ts`).
 // Started only where the device offers touch feedback (its manifest requires it).
-import { definePage } from '@kuraa/feature-kit/client';
+import { definePage } from '@kuraa-writer/feature-kit/client';
 import { feel } from './feel.js';
 
 export const hapticsClient = definePage('haptics', (ctx) => {

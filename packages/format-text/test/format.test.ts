@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
-import { TypeRegistry } from '@kuraa/kernel';
-import { pandocMarkdown } from '@kuraa/format-pandoc';
-import { rmarkdown } from '@kuraa/format-rmarkdown';
+import { TypeRegistry } from '@kuraa-writer/kernel';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { parseText, serializeText, textFile, textSchema, textTypes } from '../src/index.js';
 import { rng } from '../../../tests/format-helpers.js';
 

@@ -7,7 +7,7 @@ import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
 import { parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { identityId, incept, keyFromSecret, newBox, newKey, openBox, PRF_SALT, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
-import { makeBrowserStorage } from '@kuraa/feature-kit/storage';
+import { makeBrowserStorage } from '@kuraa-writer/feature-kit/storage';
 import { TAB_KEYS, openKeys } from './present.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
 

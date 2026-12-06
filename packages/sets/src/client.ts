@@ -5,9 +5,9 @@
 // the columns a set puts under each document's title, there (0375). Each a contribution to its point (0417 §3):
 // the inspector's section, the line under the title, the folder's tab, a folder's menu and its mark.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_TABS, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa/feature-kit/client';
-import { EDITOR_UNDER_TITLE } from '@kuraa/editor/contract';
-import { SECTIONS } from '@kuraa/inspector/contract';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_TABS, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
+import { SECTIONS } from '@kuraa-writer/inspector/contract';
 import SetSection from './SetSection.vue';
 import SetUnderTitle from './SetUnderTitle.vue';
 import SetView from './SetView.vue';

@@ -4,8 +4,8 @@
 // the same words, and those 0251's spike found Zotero's reader took as its own.
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { pdfFile } from '@kuraa/format-pdf';
-import type { DeviceHighlight, DeviceInk, ShownGlyphPage } from '@kuraa/run-kit';
+import { pdfFile } from '@kuraa-writer/format-pdf';
+import type { DeviceHighlight, DeviceInk, ShownGlyphPage } from '@kuraa-writer/run-kit';
 import { highlightAsDrawn, inkAsDrawn } from '../src/pdf-marks.js';
 
 const pdf = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));

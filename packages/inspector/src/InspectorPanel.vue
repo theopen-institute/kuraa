@@ -4,7 +4,7 @@
 // on this device. A document's sections are drawn again for each document
 // opened; the workspace's stay as they are.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { browserStorage, type PageContext, type SurfaceDocument } from '@kuraa/feature-kit/client';
+import { browserStorage, type PageContext, type SurfaceDocument } from '@kuraa-writer/feature-kit/client';
 import { SECTIONS, type InspectorHere, type InspectorSection } from './contract.js';
 import { SectionMount } from './mount.js';
 import { isOpen, shownSections, type Placed } from './sections.js';

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { standardTypes } from '@kuraa/formats';
+import { standardTypes } from '@kuraa-writer/formats';
 import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
 import { vouchMessage } from '../src/peers/records.js';
 import { WaitingSigner, type PresentVouch } from '../src/peers/present.js';

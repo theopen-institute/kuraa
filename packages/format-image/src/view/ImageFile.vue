@@ -8,7 +8,7 @@
 // (an <img>): nothing in it runs.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
-import type { FormatViewContext } from '@kuraa/editor-kit';
+import type { FormatViewContext } from '@kuraa-writer/editor-kit';
 import { bytesText, clampZoom, fitZoom, kindOf, MAX_ZOOM, MIN_ZOOM, stepZoom, zoomText } from './zoom.js';
 
 /** What it says. */

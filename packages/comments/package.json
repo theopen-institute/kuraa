@@ -1,5 +1,5 @@
 {
-  "name": "@kuraa/comments",
+  "name": "@kuraa-writer/comments",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -36,11 +36,11 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@kuraa/annotations": "workspace:*",
-    "@kuraa/devices": "workspace:*",
-    "@kuraa/editor": "workspace:*",
-    "@kuraa/feature-kit": "workspace:*",
-    "@kuraa/search": "workspace:*",
+    "@kuraa-writer/annotations": "workspace:*",
+    "@kuraa-writer/devices": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/search": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",

@@ -2,7 +2,7 @@
 // size and zoomed, once its bytes have come from the host. Browser only; the host
 // never loads this.
 import { createApp, h } from 'vue';
-import type { FormatView } from '@kuraa/editor-kit';
+import type { FormatView } from '@kuraa-writer/editor-kit';
 import ImageFile from './ImageFile.vue';
 
 export const imageView: FormatView = {

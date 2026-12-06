@@ -12,7 +12,7 @@
 // list being read again, must not make new ones.
 import { computed, markRaw, ref, shallowRef, watch, type Ref } from 'vue';
 import { HostApi, HubApi, type HubWorkspace } from './api.js';
-import { browserStorage } from '@kuraa/feature-kit/storage';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { Settings } from './settings.js';
 
 /** The id of the one workspace of an address that is a single workspace’s host, not a hub. */

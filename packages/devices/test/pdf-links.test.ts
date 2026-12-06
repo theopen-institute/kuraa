@@ -6,8 +6,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { pdfFile } from '@kuraa/format-pdf';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
+import { pdfFile } from '@kuraa-writer/format-pdf';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa-writer/run-kit';
 import { markUrn, PdfLinks, type PdfLinkWorld } from '../src/pdf-links.js';
 
 const PDF = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));

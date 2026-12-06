@@ -14,7 +14,7 @@
 // make the same commit, whichever git they run, and nothing more needs merging.
 import { isUtf8 } from 'node:buffer';
 import { hashing } from './crypto.js';
-import { mergeLines, countMarkers, type DocumentType, type MergeResult, type MergeSide } from '@kuraa/kernel';
+import { mergeLines, countMarkers, type DocumentType, type MergeResult, type MergeSide } from '@kuraa-writer/kernel';
 import type { Entry, Repository } from './repository.js';
 import { mergeFeatureFile } from './featureFiles.js';
 import { FORMAT_FILE, mergeFormatFile } from './workspaceFormat.js';

@@ -249,8 +249,8 @@ if (chosenMode === 'dev') {
   mkdirSync(workspaces, { recursive: true });
   // The app built from the worktree (apps/tauri: the build the desktop tests drive, which needs no signing and,
   // on a Mac, only the app's bundle; minutes the first time, less after), then started.
-  console.log('[try] building its desktop app (pnpm --filter @kuraa/tauri build:test)…');
-  execFileSync('pnpm', ['--filter', '@kuraa/tauri', 'build:test'], { cwd: wt.path, stdio: ['ignore', 'ignore', 'inherit'] });
+  console.log('[try] building its desktop app (pnpm --filter @kuraa-writer/tauri build:test)…');
+  execFileSync('pnpm', ['--filter', '@kuraa-writer/tauri', 'build:test'], { cwd: wt.path, stdio: ['ignore', 'ignore', 'inherit'] });
   const release = join(wt.path, 'apps/tauri/src-tauri/target/release');
   const app = process.platform === 'darwin' ? join(release, 'bundle/macos/Kuraa.app/Contents/MacOS/Kuraa') : join(release, process.platform === 'win32' ? 'Kuraa.exe' : 'Kuraa');
   console.log(`[try] its desktop app, with data of its own (${data})`);

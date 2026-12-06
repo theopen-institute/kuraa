@@ -2,7 +2,7 @@
 // layer), opened and closed by its keys (⌥⌘O) or the document's ⋯ menu (`shell.menus`), over the rich view of any
 // document whose format lays it out as text (not a line-by-line source file).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import OutlinePanel from './OutlinePanel.vue';
 import { KEYS, S } from './strings.js';
 

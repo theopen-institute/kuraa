@@ -20,7 +20,7 @@
 //
 // Its manifest requires `kuraa.page` (`"requires": { "kuraa.page": "5.0" }`); members added within the major are marked
 // `@since page 5.n`.
-import type { DocumentType } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Budget } from './budget.js';
 import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Person } from './index.js';
 import type { PlatformServiceName, PlatformServices } from './platform.js';
@@ -217,7 +217,7 @@ export interface PageContext {
   /**
    * A service by name, only one its manifest names (0403), else it throws: the core's (`kuraa.documents`, `kuraa.renders`,
    * `kuraa.tools`, `kuraa.code`, `kuraa.publications`); the editor's (`editor.embed`: an editor inside a contribution)
-   * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa/editor/contract`;
+   * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa-writer/editor/contract`;
    * another feature's page part's (`PagePart.services`), or its own (null where that feature is not in use here); the
    * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6). Ask each time it is wanted.
    */

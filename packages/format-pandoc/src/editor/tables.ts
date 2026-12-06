@@ -19,7 +19,7 @@
 // another cell keeps what they type. What is Pandoc's is ours: the first row is
 // always the header, the alignment keeps one letter per column, and a grid
 // table's widths one per column.
-import type { EditorContext, Spelling } from '@kuraa/editor-kit';
+import type { EditorContext, Spelling } from '@kuraa-writer/editor-kit';
 import type { Fragment, Node as PMNode, NodeType, Schema } from 'prosemirror-model';
 import { Plugin, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

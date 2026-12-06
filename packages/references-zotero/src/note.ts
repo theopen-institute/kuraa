@@ -21,8 +21,8 @@
 //   highlights, underlines, colours             bracketed spans: [text]{.highlight data-annotation="…"}
 import { parseHTML } from 'linkedom';
 import { DOMParser as PMDOMParser, DOMSerializer, Fragment, type Mark, type Node as PMNode, type ParseRule } from 'prosemirror-model';
-import { pandocMarkdown, readCitation } from '@kuraa/format-pandoc';
-import type { CslItem } from '@kuraa/run-kit';
+import { pandocMarkdown, readCitation } from '@kuraa-writer/format-pandoc';
+import type { CslItem } from '@kuraa-writer/run-kit';
 
 /** The versions of Zotero's note editor's HTML this reads and writes. */
 export const NOTE_VERSIONS = [8, 9, 10] as const;

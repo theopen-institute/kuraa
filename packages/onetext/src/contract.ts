@@ -1,6 +1,6 @@
 // One text's contract (docs/decisions/0146-components-own-extension-points.md): what other components may use of
-// @kuraa/onetext. A component imports another only through its /contract.
-import { extensionPoint } from '@kuraa/feature-kit';
+// @kuraa-writer/onetext. A component imports another only through its /contract.
+import { extensionPoint } from '@kuraa-writer/feature-kit';
 
 /** Something to do at the seam between two documents one after the other in the Text view (0192). */
 export interface SeamAction {

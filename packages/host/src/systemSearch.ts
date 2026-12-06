@@ -9,8 +9,8 @@
 // system's index of Kuraa's is cleared and everything given again: what it has is never left unknown.
 import { readFile, rm } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
-import { readWorkspaceFile } from '@kuraa/run-kit/node';
-import type { SearchIndexService, SearchItem } from '@kuraa/feature-kit/platform';
+import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import type { SearchIndexService, SearchItem } from '@kuraa-writer/feature-kit/platform';
 import { hashing } from './crypto.js';
 import { writeAtomic } from './files.js';
 import type { Host } from './host.js';

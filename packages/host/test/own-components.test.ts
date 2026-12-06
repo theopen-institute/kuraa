@@ -6,21 +6,21 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { standardFeatures } from '@kuraa/features';
-import { standardTypes } from '@kuraa/formats';
-import { standardRunComponents } from '@kuraa/run-components';
-import type { RunComponent } from '@kuraa/run-kit';
+import { standardFeatures } from '@kuraa-writer/features';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardRunComponents } from '@kuraa-writer/run-components';
+import type { RunComponent } from '@kuraa-writer/run-kit';
 import { loadComponents } from '../src/component-packages.js';
 
 /** A package of this repository's, by its name: its folder (as a component's folder is named, `--component <path>`). */
-const dirOf = (name: string) => fileURLToPath(new URL(`../../${name.slice('@kuraa/'.length)}`, import.meta.url));
+const dirOf = (name: string) => fileURLToPath(new URL(`../../${name.slice('@kuraa-writer/'.length)}`, import.meta.url));
 const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/package.json`, 'utf8')) as { dependencies?: Record<string, string>; kuraa?: { runtimes?: string[] } };
 
 /** What the standard lists are made of: the packages each list's package depends on, and the page's block renderer. */
-const LISTS = ['@kuraa/features', '@kuraa/run-components', '@kuraa/formats'];
-const named = [...new Set([...LISTS.flatMap((l) => Object.keys(packageJson(l).dependencies ?? {})), '@kuraa/blocks-mermaid', '@kuraa/language-en'])].filter((n) => n.startsWith('@kuraa/'));
+const LISTS = ['@kuraa-writer/features', '@kuraa-writer/run-components', '@kuraa-writer/formats'];
+const named = [...new Set([...LISTS.flatMap((l) => Object.keys(packageJson(l).dependencies ?? {})), '@kuraa-writer/blocks-mermaid', '@kuraa-writer/language-en'])].filter((n) => n.startsWith('@kuraa-writer/'));
 /** Contracts and the kernel, which the lists' packages depend on and which are no components. */
-const KITS = ['@kuraa/editor-kit', '@kuraa/feature-kit', '@kuraa/feature-ui', '@kuraa/kernel', '@kuraa/run-kit'];
+const KITS = ['@kuraa-writer/editor-kit', '@kuraa-writer/feature-kit', '@kuraa-writer/feature-ui', '@kuraa-writer/kernel', '@kuraa-writer/run-kit'];
 
 describe('Kuraa’s own components, as components from elsewhere (0333)', () => {
   it('each has a manifest, but the contracts and the kernel', () => {
@@ -45,7 +45,7 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
   });
 
   it('says Bare for what the phone’s host runs (0403: a phone loads only a host half that says so)', () => {
-    const onPhone = new Set([...standardFeatures.map((f) => `@kuraa/${f.id}`), '@kuraa/render-pandoc', '@kuraa/sync-git']);
+    const onPhone = new Set([...standardFeatures.map((f) => `@kuraa-writer/${f.id}`), '@kuraa-writer/render-pandoc', '@kuraa-writer/sync-git']);
     for (const name of onPhone) if (packageJson(name).kuraa) expect(packageJson(name).kuraa?.runtimes, name).toContain('bare');
   });
 });

@@ -1,7 +1,7 @@
 // Committing (0025, 0066, 0136): the workspace's own files onto its branch, a space's into its own history, a file
 // onto a branch not checked out by its ref alone; each signed where devices sync, with the trailers the host adds;
 // and whoever listens told when a branch moved.
-import type { PresenceUser } from '@kuraa/session/server';
+import type { PresenceUser } from '@kuraa-writer/session/server';
 import { existsSync } from 'node:fs';
 import type { HostFeatures } from './features.js';
 import type { Peers } from './peers/peers.js';

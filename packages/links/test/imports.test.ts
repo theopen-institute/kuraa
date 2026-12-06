@@ -1,7 +1,7 @@
 // Documents imported from another workspace (0415): the banner over one, and a link going to the workspace's own
 // document before an import that carries the same id.
 import { describe, expect, it } from 'vitest';
-import { importOf } from '@kuraa/kernel';
+import { importOf } from '@kuraa-writer/kernel';
 import { DocumentIds, firstOwn, importView } from '../src/index.js';
 
 const fields = {

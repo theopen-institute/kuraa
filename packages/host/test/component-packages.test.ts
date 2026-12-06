@@ -9,9 +9,9 @@ import { join } from 'node:path';
 import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
 import { loadedIds } from '../src/component-packages.js';
 import { setHostHalfLoader } from '../src/host-halves.js';
-import { POINTS } from '@kuraa/feature-kit';
-import { FORMAT_API_MINOR } from '@kuraa/editor-kit';
-import type { FormatType } from '@kuraa/kernel';
+import { POINTS } from '@kuraa-writer/feature-kit';
+import { FORMAT_API_MINOR } from '@kuraa-writer/editor-kit';
+import type { FormatType } from '@kuraa-writer/kernel';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const ECHO = fixture('echo-engine');
@@ -48,7 +48,7 @@ describe('components named by package', () => {
       const typed = pkg('typed', 'acme.typed', "{ type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }", { formats: ['acme.note'] });
       await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
       await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
-      const md = pkg('md', 'md', "{ id: 'md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], workspace: () => ({}) }", { features: ['md'], formats: ['pandoc-markdown'] }, '@kuraa');
+      const md = pkg('md', 'md', "{ id: 'md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], workspace: () => ({}) }", { features: ['md'], formats: ['pandoc-markdown'] }, '@kuraa-writer');
       await expect(loadComponents([md], { loaded: loadedIds({}) })).rejects.toThrow(/brings the format "pandoc-markdown"/);
       // The host's own, where it names no formats: those of Kuraa.
       expect(loadedIds({}).get('format')?.has('pandoc-markdown')).toBe(true);
@@ -182,9 +182,9 @@ describe('components named by package', () => {
   it('check a manifest before anything of it runs', () => {
     const ok = { id: 'acme.cloud', host: './host.js', brings: { features: ['acme.cloud'] }, requires: FEATURE };
     expect(manifestProblem(ok, '@acme/kuraa-cloud')).toBeNull();
-    // Kuraa's own: a word, from a package published as @kuraa/….
+    // Kuraa's own: a word, from a package published as @kuraa-writer/….
     const search = { id: 'search', host: './host.js', brings: { features: ['search'] }, requires: FEATURE };
-    expect(manifestProblem(search, '@kuraa/search')).toBeNull();
+    expect(manifestProblem(search, '@kuraa-writer/search')).toBeNull();
     expect(manifestProblem(search, null)).toMatch(/one of Kuraa's own/);
     expect(manifestProblem('acme.cloud', null)).toMatch(/not an object/);
     expect(manifestProblem({ id: 'Acme.Cloud', host: './h.js' }, null)).toMatch(/its id/);
@@ -243,10 +243,10 @@ describe('components named by package', () => {
     // Its own points its publisher's; the core's never a component's.
     expect(manifestProblem({ ...{ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, provides: { 'files.rows': '1.0' } }, null)).toMatch(/provides points that are not its publisher's: "files\.rows"/);
     expect(manifestProblem({ ...{ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, provides: { 'acme.cloud.shapes': '1.0', 'platform.notify': '1.0' } }, null)).toBeNull();
-    expect(manifestProblem({ id: 'files', host: './h.js', brings: { features: ['files'] }, requires: FEATURE, provides: { 'kuraa.page': '9.0' } }, '@kuraa/files')).toMatch(/provides the core's points/);
+    expect(manifestProblem({ id: 'files', host: './h.js', brings: { features: ['files'] }, requires: FEATURE, provides: { 'kuraa.page': '9.0' } }, '@kuraa-writer/files')).toMatch(/provides the core's points/);
     // Each under its id or one it brings (0146), Kuraa's own too: files.rows is files', not nest's.
-    expect(manifestProblem({ id: 'nest', host: './h.js', brings: { features: ['nest'] }, requires: FEATURE, provides: { 'files.rows': '1.0' } }, '@kuraa/nest')).toMatch(/provides points under no id of its own: "files\.rows"/);
-    expect(manifestProblem({ id: 'example', host: './h.js', brings: { features: ['marks', 'mark-lengths'] }, requires: FEATURE, provides: { 'marks.notes': '1.0', 'example.x': '1.0' } }, '@kuraa/example')).toBeNull();
+    expect(manifestProblem({ id: 'nest', host: './h.js', brings: { features: ['nest'] }, requires: FEATURE, provides: { 'files.rows': '1.0' } }, '@kuraa-writer/nest')).toMatch(/provides points under no id of its own: "files\.rows"/);
+    expect(manifestProblem({ id: 'example', host: './h.js', brings: { features: ['marks', 'mark-lengths'] }, requires: FEATURE, provides: { 'marks.notes': '1.0', 'example.x': '1.0' } }, '@kuraa-writer/example')).toBeNull();
     // The old shape, refused with what each field is now.
     expect(manifestProblem({ id: 'acme.cloud', host: './h.js', contracts: { feature: '4.0' } }, null)).toMatch(/of the old shape: "client" is now "page", and "contracts" are "requires"/);
     expect(manifestProblem({ id: 'acme.cloud', client: './c.js' }, null)).toMatch(/of the old shape/);

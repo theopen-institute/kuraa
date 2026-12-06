@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { zipSync } from 'fflate';
 import { parse } from 'yaml';
-import { writePlan } from '@kuraa/import';
-import type { PlanInput, PlannedFolder, SourceEntry } from '@kuraa/import/contract';
+import { writePlan } from '@kuraa-writer/import';
+import type { PlanInput, PlannedFolder, SourceEntry } from '@kuraa-writer/import/contract';
 import { pandocRenderer } from '../../render-pandoc/src/index.js';
 import { pandocWasm } from '../../render-pandoc/src/where.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';

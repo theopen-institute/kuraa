@@ -6,9 +6,9 @@
 // It tells its client halves when a document there is saved, or files move.
 //
 //   its routes   GET cards?folder= (./routes.ts)
-import { defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
-import { detailsOfText } from '@kuraa/details/contract';
-import { proseWords, targetOf } from '@kuraa/kernel';
+import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { detailsOfText } from '@kuraa-writer/details/contract';
+import { proseWords, targetOf } from '@kuraa-writer/kernel';
 import { CARDS } from './routes.js';
 
 /** A document's card: its details, words and target. */

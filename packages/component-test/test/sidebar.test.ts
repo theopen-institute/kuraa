@@ -1,8 +1,9 @@
-// The sidebar sealed (0424): a component like any other. Its page module is built as a component from elsewhere is
-// built (the template's rule, build.mjs: what feature-kit's table shares with the page left out, imported by name,
-// everything else built in; with Vite, as its .vue files need), and the bundle is checked as one from elsewhere is
-// checked, by checkComponent: it imports nothing of Kuraa's the page does not share, it names the kits of its points,
-// and the host loads its manifest. Its sources are read for the versions they use. Whatever it reaches of the app is
+// Kuraa's sidebar sealed (0424): a component like any other, checked here as one from elsewhere is. Its page module
+// (packages/sidebar, by its folder: no package of Kuraa's depends on it but the list of Kuraa's own) is built as a
+// component from elsewhere is built (the template's rule, build.mjs: what feature-kit's table shares with the page
+// left out, imported by name, everything else built in; with Vite, as its .vue files need), and the bundle is checked
+// as one from elsewhere is checked, by checkComponent: it imports nothing of Kuraa's the page does not share, it
+// names the kits of its points, and the host loads its manifest. Its sources are read for the versions they use. Whatever it reaches of the app is
 // then through its frame and its context, as a component's must be.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,9 +13,9 @@ import ts from 'typescript';
 import { build } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import table from '@kuraa/feature-kit/shared-modules.json' with { type: 'json' };
-import { checkComponent, checkSources } from '@kuraa/component-test';
+import { checkComponent, checkSources } from '../src/index.js';
 
-const ROOT = join(import.meta.dirname, '..');
+const ROOT = join(import.meta.dirname, '../../sidebar');
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { name: string; version: string; kuraa: { page: string; requires?: { [p: string]: string } }; dependencies: { [name: string]: string } };
 const modules = table.modules as { name: string; page?: boolean; range?: string }[];
 /** What the page shares with every component, by exact name (its import map). */

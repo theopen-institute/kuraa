@@ -47,7 +47,7 @@ const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.t
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
 // The sidebar, sealed (0424): of Kuraa's, only what the page shares with every component (feature-kit's table,
 // shared-modules.json: the kits, feature-ui, Vue), as one from elsewhere has; its look its own, its drags through
-// ctx.files. Its test (packages/sidebar/test/sealed.test.ts) builds it as a third party would and checks the bundle.
+// ctx.files. Its test (packages/component-test/test/sidebar.test.ts) builds it as a third party would and checks the bundle.
 const sealed = { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa/(?!feature-kit(/(?!host$)[a-z]+)?$|feature-ui(/[A-Za-z]+\\.vue|/icons)?$)', message: 'The sidebar is sealed (0424): of Kuraa, it imports only what the page shares with every component (@kuraa/feature-kit’s page modules, @kuraa/feature-ui), and reaches the rest through its frame and ctx.' }, { group: ['@atlaskit/pragmatic-drag-and-drop*'], message: 'The sidebar drags and takes files through ctx.files.dragFile and ctx.files.dropTarget (0424), the page’s one copy of what drags.' }] }] };
 
 // What the host core may not import (its blocks below).

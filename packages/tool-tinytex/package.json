@@ -5,6 +5,7 @@
   "type": "module",
   "kuraa": {
     "id": "tool-tinytex",
+    "label": "TinyTeX",
     "host": "./src/index.ts",
     "runtimes": ["node"],
     "brings": {

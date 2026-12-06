@@ -20,6 +20,7 @@ function plain(ch: string): string {
  * Text as a reader sees it, with where each of its characters is in what it was read from: whitespace one space,
  * typography plain. For a Markdown source, its markup is left out: the header, emphasis and code marks, heading,
  * quote and list marks at the start of a line, footnote marks, a link's address, escapes.
+ * @since feature-kit 5.0
  */
 export function readable(source: string, markdown = true): { text: string; at: number[] } {
   let text = '';
@@ -90,6 +91,7 @@ export function readable(source: string, markdown = true): { text: string; at: n
  * its blocks' text in order, its header left out (`outline.header`), typography plain, each character with where it is
  * in the source (`sourceMapOf`). A space between blocks, and for an inline node that is not text (a line break, an
  * image, a citation drawn as one: what it shows is not the document's text). Never throws: a type's parse never does.
+ * @since feature-kit 5.0
  */
 export function readableOf(type: DocumentType, source: string): { text: string; at: number[] } {
   const parsed = type.parse(source);
@@ -130,12 +132,12 @@ export function readableOf(type: DocumentType, source: string): { text: string; 
   return { text, at };
 }
 
-/** A highlight's text as a reader sees it: as `readable`, with a word broken over a line by a hyphen joined again. */
+/** A highlight's text as a reader sees it: as `readable`, with a word broken over a line by a hyphen joined again. @since feature-kit 5.0 */
 export function readableQuote(text: string): string {
   return readable(text, false).text.replace(/(\p{L})- (\p{Ll})/gu, '$1$2').trim();
 }
 
-/** A passage found in a text: where it starts and ends, and how many of its characters were wrong (none: exactly). */
+/** A passage found in a text: where it starts and ends, and how many of its characters were wrong (none: exactly). @since feature-kit 5.0 */
 export interface FoundQuote {
   start: number;
   end: number;
@@ -148,6 +150,7 @@ export interface FoundQuote {
  * characters or more, approximately (approx-string-match, as Hypothesis finds passages: at most one character in
  * eight wrong), the fewest errors, then the nearest the start. Null where it is not there. The one way a passage is
  * found, for a device's highlight in a source, a comment's words in a render, a source's words in a PDF.
+ * @since feature-kit 5.0
  */
 export function findQuote(text: string, quote: string, context: { prefix?: string; suffix?: string } = {}): FoundQuote | null {
   if (!quote) return null;

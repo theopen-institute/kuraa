@@ -22,7 +22,8 @@ import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-sc
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
 import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
 import { droppedFiles, droppedItems, openIn, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/feature-kit/client';
-import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
+import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
+import { choose, DRAGGED, folderOf, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeFolder from './TreeFolder.vue';

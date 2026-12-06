@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FeatureSettings, NavigationFile } from '@kuraa-writer/feature-kit/client';
+import { buildTree } from '@kuraa-writer/feature-kit/workspace';
 import { foldsIn, foldsToKeep, readFolds, saveFolds, type FoldSettings, type FoldStorage } from '../src/folds.js';
-import { buildTree } from '../src/tree.js';
 
 function settings(): FoldSettings & { now: FeatureSettings; sets: number } {
   const s = {

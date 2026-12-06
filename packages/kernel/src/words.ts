@@ -19,7 +19,7 @@ export function countWords(text: string): number {
   return n;
 }
 
-/** The words in a document's text, as its type counts them (its `prose`); null for a type without prose. */
+/** The words in a document's text, as its type counts them (its `prose`); null for a type without prose. @since feature-kit 5.0 */
 export function proseWords(type: { prose?(text: string): string } | undefined, text: string): number | null {
   return type?.prose ? countWords(type.prose(text)) : null;
 }
@@ -32,6 +32,7 @@ export function proseWords(type: { prose?(text: string): string } | undefined, t
  * (in any case), so a sentence rewritten counts though the length stays,
  * and a paragraph moved counts nothing. A document that is new (before: null)
  * or gone (after: null) is counted from or to nothing.
+ * @since feature-kit 5.0
  */
 export function wordChange(before: string | null, after: string | null): { net: number; added: number } {
   const bag = (text: string | null) => {
@@ -56,6 +57,7 @@ export function wordChange(before: string | null, after: string | null): { net: 
  * The words of a document as it is open, counted as a file's are: each
  * paragraph's text, but code (blocks, inline), the header, maths and other
  * atoms, which are not prose. (Words' and Composition's: 0094, 0120.)
+ * @since feature-kit 5.0
  */
 export function liveWords(doc: PMNode): number {
   let n = 0;
@@ -73,7 +75,7 @@ export function liveWords(doc: PMNode): number {
   return n;
 }
 
-/** A target as a header or a field has it (`target-words`): a whole number above nought, or null. */
+/** A target as a header or a field has it (`target-words`): a whole number above nought, or null. @since feature-kit 5.0 */
 export function targetOf(v: unknown): number | null {
   const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d[\d,_ ]*\s*$/.test(v) ? Number(v.replace(/[,_ ]/g, '')) : NaN;
   return Number.isFinite(n) && n >= 1 ? Math.round(n) : null;

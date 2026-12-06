@@ -42,7 +42,6 @@
     "@kuraa-writer/compile": "workspace:*",
     "@kuraa-writer/devices": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@xmldom/xmldom": "^0.9.12",
     "fflate": "^0.8.3",
     "vue": "^3.5.45",

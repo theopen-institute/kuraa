@@ -1,15 +1,21 @@
 // The file tree (0087): files grouped into folders, the rows the keyboard moves
 // through, and what each row can do. The folders and their order are the
-// tree's contract (./contract, 0146), for other components to use; this module
-// adds what only the tree's own view uses.
+// workspace's (@kuraa-writer/feature-kit/workspace, 0426 H2), as every view of
+// them has them; this module adds what only the tree's own view uses.
 import type { InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import type { FileMark, NavigationFile, OpenIn } from '@kuraa-writer/feature-kit/client';
-import type { Folder } from './contract.js';
+import type { Folder as WorkspaceFolder } from '@kuraa-writer/feature-kit/workspace';
 
 export * from './contract.js';
 
 type TreeFile = NavigationFile;
+
+/** A folder of the tree, in the workspace's order, of the files the tree is given. */
+export type Folder = WorkspaceFolder<TreeFile>;
+
+/** A folder's own path, of a file or folder's ('' the top). */
+export const folderOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 /** A row of the tree as the keyboard moves through it: a folder or a file, at its depth (1 at the top). */
 export interface TreeItem {

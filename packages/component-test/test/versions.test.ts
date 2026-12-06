@@ -77,6 +77,49 @@ describe('the versions its sources use', () => {
     expect(versionProblems({ uses: { 'kuraa.runs': '1.0' } }, { since: {}, asked: {}, askedUnknown: true, may: {} })).toEqual([]);
   });
 
+  it('reads an older major still served (0434 §2): its members against the major named, the newest suggested', () => {
+    const tables = { points: { 'test.example': '2.1' as const }, served: { 'test.example': ['1.3' as const] } };
+    const use = (version: `${number}.${number}`) => ({ version, member: 'greet', at: 'a.ts:1' });
+    const older = { since: {}, older: { 'test.example': { 1: use('1.2') } }, asked: {}, askedUnknown: false, may: {} };
+    const served = 'its manifest names test.example 1.2, a major this Kuraa serves only through a translation: build it against test.example 2.1, the newest';
+    expect(versionProblems({ requires: { 'test.example': '1.2' } }, older, tables)).toEqual([served]);
+    expect(versionProblems({ requires: { 'test.example': '1.0' } }, older, tables)).toEqual([expect.stringContaining('says test.example 1.0: say "1.2"'), served.replace('1.2', '1.0')]);
+    // Its code in one major, its manifest naming the other: either way, no member of what the host gives it.
+    expect(versionProblems({ requires: { 'test.example': '2.0' } }, older, tables)).toEqual([`its code uses greet (test.example 1.2, a.ts:1), a member of test.example 1, but its manifest's "requires" says test.example 2.0: use test.example 2's members, or name the major it uses`]);
+    const mixed = { ...older, since: { 'test.example': use('2.1') } };
+    expect(versionProblems({ uses: { 'test.example': '1.3' } }, mixed, tables)).toEqual([
+      `its code uses greet (test.example 2.1, a.ts:1), a member of test.example 2, but its manifest's "uses" says test.example 1.3: use test.example 1's members, or name the major it uses`,
+      served.replace('1.2', '1.3'),
+    ]);
+  });
+
+  it('reads the tags of an older major still served as that major’s members, and any other older major’s as nothing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-served-tags-'));
+    try {
+      const write = (path: string, text: string) => {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), text);
+      };
+      // A contract at acme.shapes 3.0, with 2 served: its old declarations beside the new, each tagged with its major.
+      write('contract/package.json', JSON.stringify({ name: 'acme-shapes', kuraa: { provides: { 'acme.shapes': '3.0' } } }));
+      write('contract/index.ts', [
+        '/** @since acme.shapes 1.4 */ export const ancient = 1;',
+        '/** @since acme.shapes 2.0 */ export const square = 2;',
+        '/** @since acme.shapes 2.2 */ export const circle = 3;',
+        'export const Square = 4;',
+        '/** @since acme.shapes 3.1 */ export const Circle = 5;',
+      ].join('\n'));
+      write('component/src/a.ts', "import { ancient, square, circle, Square, Circle } from '../../contract/index.js';\nexport default [ancient, square, circle, Square, Circle];\n");
+      const file = join(dir, 'component/src/a.ts');
+      const program = ts.createProgram({ rootNames: [file], options: { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, noEmit: true } });
+      const used = pointsUsed(program, [file], { points: {}, served: { 'acme.shapes': ['2.2'] } });
+      expect(used.since).toEqual({ 'acme.shapes': expect.objectContaining({ version: '3.1', member: 'Circle' }) });
+      expect(used.older).toEqual({ 'acme.shapes': { 2: expect.objectContaining({ version: '2.2', member: 'circle' }) } });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('reads a .vue file’s scripts at their lines, with the macros it uses', () => {
     const text = '<template>\n  <p>{{ x }}</p>\n</template>\n<script setup lang="ts">\nconst p = defineProps<{ x: string }>();\n</script>\n';
     const script = vueScript(text);

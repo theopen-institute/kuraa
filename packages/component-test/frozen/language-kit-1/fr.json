@@ -1,0 +1,12 @@
+{
+  "locale": "fr",
+  "label": "Français (figé)",
+  "description": "Written against kuraa.language 1.0, and never written again.",
+  "messages": {
+    "core": {
+      "common.cancel": "Annuler",
+      "common.close": "Fermer",
+      "common.aboutThis": "À propos de {what}"
+    }
+  }
+}

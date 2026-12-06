@@ -1,0 +1,27 @@
+{
+  "name": "@frozen/prosemirror-kit-1",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a format's editor module built against prosemirror-kit 1 (kuraa.prosemirror 1.0), its build committed, run against today's host and page.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.edited",
+    "label": "Frozen: an editor module",
+    "host": "./built/host.js",
+    "page": "./built/client.js",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "formats": ["frozen.edited"]
+    },
+    "requires": {
+      "kuraa.format": "4.0",
+      "kuraa.prosemirror": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/format-kit": ">=5.0.0",
+    "@kuraa-writer/prosemirror-kit": ">=1.0.0",
+    "@kuraa-writer/text-type": ">=1.0.0",
+    "prosemirror-state": "^1.4.4"
+  }
+}

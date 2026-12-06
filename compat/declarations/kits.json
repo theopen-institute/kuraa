@@ -1,0 +1,107 @@
+{
+  "feature-kit": {
+    "points": {},
+    "served": {}
+  },
+  "host-kit": {
+    "points": {
+      "kuraa.host": "5.0",
+      "kuraa.linked-documents": "1.0",
+      "kuraa.workspace-index": "1.0",
+      "kuraa.runs": "1.0",
+      "kuraa.rendered": "1.0",
+      "kuraa.document-types": "1.0",
+      "kuraa.compile-folder": "1.0",
+      "kuraa.new-document": "1.0",
+      "kuraa.send-back": "1.0",
+      "kuraa.draft-text": "1.0",
+      "kuraa.render-links": "1.0",
+      "kuraa.outside-links": "1.0",
+      "kuraa.folder-text": "1.0",
+      "kuraa.commit-line": "1.0",
+      "kuraa.backup-kinds": "1.0"
+    },
+    "served": {}
+  },
+  "page-kit": {
+    "points": {
+      "kuraa.page": "5.0",
+      "shell.surfaces": "1.1",
+      "editor.footer": "1.0",
+      "shown.places": "1.0",
+      "shown.view": "1.1",
+      "kuraa.file-marks": "1.0",
+      "shell.menus": "1.0",
+      "shell.settings": "1.0",
+      "shell.tabs": "1.0",
+      "shell.views": "1.1",
+      "shell.providers": "1.0",
+      "kuraa.documents": "1.0",
+      "kuraa.renders": "1.0",
+      "kuraa.tools": "1.0",
+      "kuraa.code": "1.1",
+      "kuraa.publications": "1.0",
+      "kuraa.sync-state": "1.0",
+      "kuraa.rooms": "1.0",
+      "kuraa.formats": "1.1",
+      "kuraa.blocks": "1.0",
+      "kuraa.backups": "1.0"
+    },
+    "served": {}
+  },
+  "theme-kit": {
+    "points": {
+      "kuraa.theme": "1.7",
+      "kuraa.style": "1.0"
+    },
+    "served": {}
+  },
+  "language-kit": {
+    "points": {
+      "kuraa.language": "1.0"
+    },
+    "served": {}
+  },
+  "platform-kit": {
+    "points": {
+      "platform.spelling": "1.0",
+      "platform.speech": "1.0",
+      "platform.save": "1.0",
+      "platform.share": "1.0",
+      "platform.open": "1.0",
+      "platform.menuBar": "1.0",
+      "platform.pick": "1.0",
+      "platform.popupMenus": "1.1",
+      "platform.haptics": "1.0",
+      "platform.device": "1.0",
+      "platform.notify": "1.1",
+      "platform.links": "1.0",
+      "platform.searchIndex": "1.0",
+      "platform.keyStore": "1.0",
+      "platform.wake": "1.0"
+    },
+    "served": {}
+  },
+  "prosemirror-kit": {
+    "points": {
+      "kuraa.prosemirror": "1.0"
+    },
+    "served": {}
+  },
+  "format-kit": {
+    "points": {
+      "kuraa.format": "4.0",
+      "kuraa.block": "1.1"
+    },
+    "served": {}
+  },
+  "run-kit": {
+    "points": {
+      "kuraa.run.engines": "1.0",
+      "kuraa.run.environments": "1.0",
+      "kuraa.run.tools": "1.0",
+      "kuraa.run.renderers": "1.0"
+    },
+    "served": {}
+  }
+}

@@ -3,6 +3,8 @@
 //
 //   node scripts/contract-types.mjs <kit>     (a kit's build runs it after tsup has built its JavaScript)
 //
+// and, for the release check of the kits' declarations (scripts/compat.ts), as a function: bundleDeclarations.
+//
 // TypeScript first writes the declarations of every file the contracts reach, theirs and those of the packages that
 // are not published (the kernel, the text format); rollup-plugin-dts then joins each entry's into one, taking in
 // what those packages declare and leaving only what is published (ProseMirror, the other kits) as imports.
@@ -11,7 +13,7 @@ import process from 'node:process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rollup } from 'rollup';
 import { dts } from 'rollup-plugin-dts';
 import { kits } from './shared-table.mjs';
@@ -33,40 +35,53 @@ const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')}
 /** What is not published: its declarations taken in, from its package's source. */
 const UNPUBLISHED = { '@kuraa-writer/kernel': 'kernel/src/index.d.ts' };
 
-const kit = process.argv[2];
-if (!KITS[kit]) throw new Error(`Which kit? One of ${Object.keys(KITS).join(', ')}`);
-
-const emitted = mkdtempSync(join(tmpdir(), 'kuraa-contract-types-'));
-try {
-  // Vue's own compiler for a kit with Vue components (feature-ui), TypeScript's for the rest.
-  execFileSync(join(ROOT, 'node_modules/.bin', kit === 'feature-ui' ? 'vue-tsc' : 'tsc'), [
-    '-p', join(ROOT, 'tsconfig.contracts.json'),
-    '--declaration', '--emitDeclarationOnly', '--noEmit', 'false', '--outDir', emitted, '--rootDir', join(ROOT, 'packages'),
-  ], { stdio: 'inherit' });
-  const bundle = await rollup({
-    input: Object.fromEntries(KITS[kit].map((e) => [e, join(emitted, kit, 'src', `${e}.d.ts`)])),
-    external: (id) => PUBLISHED.some((p) => p.test(id)),
-    plugins: [
-      {
-        name: 'unpublished',
-        resolveId(id) {
-          const at = UNPUBLISHED[id];
-          if (!at) return null;
-          const file = join(emitted, at);
-          if (!existsSync(file)) throw new Error(`${id}'s declarations were not written (${file})`);
-          return file;
+/**
+ * Each kit's declarations bundled, one file for each of its entries, into the folder `outDirOf(kit)` gives: TypeScript
+ * run once over every file the contracts reach (Vue's own compiler where a kit has Vue components, feature-ui), then
+ * rollup-plugin-dts for each kit. Read by each kit's build (below) and by the release check of the kits' declarations
+ * (scripts/compat.ts, 0434 §7), whose chunks are named without a hash (`o.chunkFileNames`), as they are committed.
+ */
+export async function bundleDeclarations(kitNames, outDirOf, o = {}) {
+  for (const kit of kitNames) if (!KITS[kit]) throw new Error(`Which kit? One of ${Object.keys(KITS).join(', ')}`);
+  const emitted = mkdtempSync(join(tmpdir(), 'kuraa-contract-types-'));
+  try {
+    execFileSync(join(ROOT, 'node_modules/.bin', kitNames.includes('feature-ui') ? 'vue-tsc' : 'tsc'), [
+      '-p', join(ROOT, 'tsconfig.contracts.json'),
+      '--declaration', '--emitDeclarationOnly', '--noEmit', 'false', '--outDir', emitted, '--rootDir', join(ROOT, 'packages'),
+    ], { stdio: 'inherit' });
+    for (const kit of kitNames) {
+      const bundle = await rollup({
+        input: Object.fromEntries(KITS[kit].map((e) => [e, join(emitted, kit, 'src', `${e}.d.ts`)])),
+        external: (id) => PUBLISHED.some((p) => p.test(id)),
+        plugins: [
+          {
+            name: 'unpublished',
+            resolveId(id) {
+              const at = UNPUBLISHED[id];
+              if (!at) return null;
+              const file = join(emitted, at);
+              if (!existsSync(file)) throw new Error(`${id}'s declarations were not written (${file})`);
+              return file;
+            },
+          },
+          dts({ respectExternal: true }),
+        ],
+        onwarn(w, warn) {
+          // Anything left unresolved would be an import of what is not published: never quietly.
+          if (w.code === 'UNRESOLVED_IMPORT') throw new Error(`${kit}: its declarations import ${w.exporter ?? w.id}, which is not published`);
+          warn(w);
         },
-      },
-      dts({ respectExternal: true }),
-    ],
-    onwarn(w, warn) {
-      // Anything left unresolved would be an import of what is not published: never quietly.
-      if (w.code === 'UNRESOLVED_IMPORT') throw new Error(`${kit}: its declarations import ${w.exporter ?? w.id}, which is not published`);
-      warn(w);
-    },
-  });
-  await bundle.write({ dir: join(ROOT, 'packages', kit, 'dist'), format: 'es', entryFileNames: '[name].d.ts', chunkFileNames: '[name]-[hash].d.ts' });
-  await bundle.close();
-} finally {
-  rmSync(emitted, { recursive: true, force: true });
+      });
+      await bundle.write({ dir: outDirOf(kit), format: 'es', entryFileNames: '[name].d.ts', chunkFileNames: o.chunkFileNames ?? '[name]-[hash].d.ts' });
+      await bundle.close();
+    }
+  } finally {
+    rmSync(emitted, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const kit = process.argv[2];
+  if (!KITS[kit]) throw new Error(`Which kit? One of ${Object.keys(KITS).join(', ')}`);
+  await bundleDeclarations([kit], (k) => join(ROOT, 'packages', k, 'dist'));
 }

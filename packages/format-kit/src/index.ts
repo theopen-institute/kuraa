@@ -426,5 +426,6 @@ export { documentIcon, iconValue, ICON_FIELD, sourceMapOf, untitledName, wordTok
 
 // Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
 /** The points this kit describes, each at its version (0403): `kuraa.format`, `kuraa.block`. */
-export { POINTS, versionParts, type PointVersion } from './points.js';
+export { POINTS, SERVED, versionParts, type PointVersion } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer, type BlockDrawing, type BlockRenderer, type BlockRenderOptions } from './blocks.js';

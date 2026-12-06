@@ -15,7 +15,8 @@ import type { Json } from '@kuraa-writer/feature-kit';
 import { serves, versionParts, type PointVersion } from '@kuraa-writer/feature-kit';
 import { POINTS } from './points.js';
 /** The points this kit describes, each at its version (0403, 0434): `platform.*`. */
-export { POINTS } from './points.js';
+export { POINTS, SERVED } from './points.js';
+export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
 // added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394); notify 1.1: `clear`

@@ -35,6 +35,9 @@
 //
 // Each run deletes the candidate branches on origin that its main has already: done with (0228, 0237, 0272).
 //
+// The kits are held to the last release's (0434 §7): a change to a point that breaks an old component, without the
+// point's major and its translation, stops it (scripts/compat.ts, as the Check workflow runs it on every push).
+//
 // Nothing is done in a working tree but the candidate's: the release commit is made from the tested commit's tree,
 // so it can run in any checkout, with anything uncommitted, while other merges go on.
 import { execFileSync } from 'node:child_process';
@@ -390,6 +393,16 @@ const readAt = (rev, path) => (ok('cat-file', '-e', `${rev}:${path}`) ? git('sho
 const kits = kitVersions(readAt, last ?? null, commit);
 const untaken = kits.flatMap((k) => rangesNotTaking(readAt, commit, k.name, k.to).map((r) => `${k.name} ${k.to}: ${r}`));
 if (untaken.length) fail([`the kits' versions go to a new major, which these peer ranges do not take: set them (and the kit's version) on the candidate, and release that:`, ...untaken.map((u) => `  ${u}`)].join('\n'));
+// The kits' declarations and points against the last release's (0434 §7, scripts/compat.ts): what breaks an old
+// component without a major and its translation stops the release. Both as git has them (compat/declarations/), nothing
+// built: the Check workflow, which passed on the commit, holds them to be its kits' own.
+if (last) {
+  try {
+    execFileSync('pnpm', ['exec', 'tsx', 'scripts/compat.ts', '--release', last, commit], { cwd: ROOT, stdio: 'inherit' });
+  } catch {
+    fail(`the kits at ${short(commit)} break an old component against ${last}'s (above, 0434 §7): make the change a point's major, its old declarations kept beside the new and served through a translation (0434 §2, §4), on the candidate, and release that`);
+  }
+}
 const kitsMoved = kits.filter((k) => k.from !== k.to);
 const kitFiles = Object.fromEntries(kitsMoved.map((k) => [k.pkg, withVersion(git('show', `${commit}:${k.pkg}`), k.to)]));
 for (const k of kitsMoved) console.log(`release: ${k.name}'s ${k.from} → ${k.to} (${k.why.join(', ')})`);

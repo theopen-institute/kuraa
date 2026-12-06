@@ -1,0 +1,280 @@
+/** theme-kit's points, by id. */
+declare const POINTS: Readonly<{
+    readonly 'kuraa.theme': "1.7";
+    readonly 'kuraa.style': "1.0";
+}>;
+/**
+ * The older majors of theme-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
+ * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ */
+declare const SERVED: Readonly<{}>;
+
+/** Every step of theme-kit's translations. */
+declare const TRANSLATIONS: readonly {
+    readonly point: string;
+    readonly from: number;
+    readonly given?: (newer: never) => unknown;
+    readonly contributed?: (older: never) => unknown;
+}[];
+
+/** The points this kit describes, each at its version (0403, 0434). */
+
+/**
+ * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
+ * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
+ * 1.3 (0196, step 13): sizes as factors. 1.4 (0274, step 2): `doc-measure`, a document's column in characters, in place
+ * of `doc-width`, which is still read. 1.5 (0274, step 7): `marks`, a document's Markdown marks shown around what they
+ * make in the rich view. 1.6 (0274, step 8): `fontFiles` TrueType or OpenType too (`.ttf`, `.otf`), as a browser loads
+ them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
+ * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
+ * by script, as Fontsource gives them) are each used for their own.
+ */
+declare const THEME_API_VERSION: number;
+declare const THEME_API_MINOR: number;
+/**
+ * Whether a document's Markdown marks (`**`, `*`, `[…](…)`, `#`…) are shown around what they make in the rich view
+ * (0274, step 7): drawn by the page's own CSS, dimmed, not text (they are not selected, copied or typed into); hidden,
+ * Kuraa's own, where a theme says nothing.
+ */
+declare const THEME_MARKS: readonly ["hidden", "shown"];
+type ThemeMarks = (typeof THEME_MARKS)[number];
+/** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
+declare const THEME_COLOURS: readonly ["bg", "panel", "surface", "text", "muted", "border", "accent", "accent-soft", "warn", "warn-soft", "code-bg", "selected", "tok-comment", "tok-keyword", "tok-string", "tok-number", "tok-atom", "tok-function", "tok-definition", "tok-builtin", "tok-property", "tok-type", "tok-operator", "tok-meta", "tok-inserted", "tok-deleted"];
+/**
+ * The page's fonts a theme may give: its interface's, its serif (a document's text), its title (a document's title and
+ * headings, 0274 step 8: the text's where not given) and its monospace (code).
+ */
+declare const THEME_FONTS: readonly ["font", "serif", "title", "mono"];
+type ThemeColour = (typeof THEME_COLOURS)[number];
+type ThemeFont = (typeof THEME_FONTS)[number];
+type Colours = Record<ThemeColour, string>;
+type Fonts = Record<ThemeFont, string>;
+/** The app's own colours (style.css). */
+declare const DEFAULT_COLOURS: {
+    light: Colours;
+    dark: Colours;
+};
+/** The kinds of face Kuraa bundles: monospaced, for writing and code; serif and sans serif, for reading. */
+type FaceKind = 'mono' | 'serif' | 'sans';
+/** A face Kuraa bundles (0274): its name for people, the family the page loads it as, and its list of fonts. */
+interface BundledFace {
+    /** Its id among the theme editor's choices. */
+    id: string;
+    /** Its own name: `IBM Plex Mono`. */
+    label: string;
+    /** The family the page loads it as: `Kuraa Face Plex Mono`. */
+    family: string;
+    kind: FaceKind;
+    /** The page's font list for it: the face, then the system's of its kind for what it lacks. */
+    stack: string;
+}
+/** What each kind falls back to: the system's own, for the letters a face lacks. */
+declare const FACE_FALLBACKS: Record<FaceKind, string>;
+/**
+ * The faces Kuraa bundles (0274): IBM Plex Mono, a document's default, and its code's; faces for writing and reading
+ * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
+ * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
+ * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
+ * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
+ */
+declare const BUNDLED_FACES: readonly BundledFace[];
+/** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
+declare const BUNDLED_FONTS: readonly string[];
+/**
+ * The app's own fonts (style.css): a document's text and its code in IBM Plex Mono; its title and headings in the
+ * text's (`var(--serif)`, which no theme may write: a theme gives a list of fonts or nothing).
+ */
+declare const DEFAULT_FONTS: Fonts;
+/**
+ * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px
+ * at the browser's own text size (16 px), so it grows with a reader's setting; its line spacing, a multiple of the
+ * text's size. Each between bounds it can be read in.
+ *
+ * And (0274, step 2; theme 1.4) its column, in characters of the face it is drawn in: how many of its letters, on
+ * average, a line holds (`doc-measure`). It takes the place of 1.1's width in rem (`doc-width`, LEGACY_SIZES).
+ *
+ * And (0196, step 13; theme 1.3), each a factor, 1 the app's own: how much larger than its text a document's headings
+ * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
+ * the page's own scale of sizes (`--fs-…`, `--r-…`, `--sp-…`), within bounds where nothing is hidden or unreadable.
+ */
+declare const THEME_SIZES: {
+    readonly 'doc-text': {
+        readonly unit: "px";
+        readonly least: 13;
+        readonly most: 28;
+        readonly step: 0.5;
+    };
+    readonly 'doc-leading': {
+        readonly unit: "";
+        readonly least: 1.2;
+        readonly most: 2.2;
+        readonly step: 0.05;
+    };
+    readonly 'doc-measure': {
+        readonly unit: "";
+        readonly least: 50;
+        readonly most: 80;
+        readonly step: 1;
+    };
+    readonly 'doc-headings': {
+        readonly unit: "";
+        readonly least: 0;
+        readonly most: 1.6;
+        readonly step: 0.05;
+    };
+    readonly 'ui-text': {
+        readonly unit: "";
+        readonly least: 0.85;
+        readonly most: 1.4;
+        readonly step: 0.05;
+    };
+    readonly radius: {
+        readonly unit: "";
+        readonly least: 0;
+        readonly most: 2;
+        readonly step: 0.1;
+    };
+    readonly density: {
+        readonly unit: "";
+        readonly least: 0.75;
+        readonly most: 1.4;
+        readonly step: 0.05;
+    };
+};
+type ThemeSize = keyof typeof THEME_SIZES;
+type Sizes = Record<ThemeSize, number>;
+/** The app's own sizes (style.css). */
+declare const DEFAULT_SIZES: Sizes;
+/**
+ * Sizes a theme may still give, though no editor offers them: 1.1's width of a document's text, in rem (0212), which
+ * `doc-measure` replaced (0274). A theme that gives it has its text that wide, whatever its measure.
+ */
+declare const LEGACY_SIZES: {
+    readonly 'doc-width': {
+        readonly unit: "rem";
+        readonly least: 30;
+        readonly most: 80;
+        readonly step: 1;
+    };
+};
+type LegacySize = keyof typeof LEGACY_SIZES;
+/**
+ * A theme: its name for people, and the values it gives (the app's own for the rest).
+ * @contributed what a theme's author writes (0434 §7: a new member a theme must give is optional, or a major)
+ */
+interface Theme {
+    label: string;
+    /** What it is like, in a phrase. */
+    description?: string;
+    light?: Partial<Colours>;
+    dark?: Partial<Colours>;
+    fonts?: Partial<Fonts>;
+    /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3) */
+    sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
+    /** @since kuraa.theme 1.2 */
+    fontFiles?: FontFile[];
+    /** @since kuraa.theme 1.5 */
+    marks?: ThemeMarks;
+}
+/**
+ * A font a theme brings as a file (0212, step 3), for a document's fonts alone (`serif`, `mono`), which name its
+ * family: WOFF2, beside the theme (in its package, or with it in a .zip). Loaded by the page from its bytes, under a
+ * name of the app's own (`fontFileFamily`), so the interface's font, in which the app's own words and warnings are
+ * drawn, is never one a theme brings: a font draws any letter as any shape.
+ */
+interface FontFile {
+    /** The family the theme's fonts name it by: `Literata`. */
+    family: string;
+    /** Its file, beside the theme: `fonts/Literata-Regular.woff2`. */
+    file: string;
+    /** Its weight or range of weights, as CSS has them: `400`, `100 900`; normal if not said. */
+    weight?: string;
+    style?: 'normal' | 'italic';
+    /**
+     * The characters it is used for, as CSS's `unicode-range` has them (`U+0000-00FF, U+0131`): all it has where not
+     * said. For a face split into several files, each with its own characters. @since kuraa.theme 1.7
+     */
+    unicodeRange?: string;
+}
+/** How many font files a theme may bring, and how large: each, and all together, in bytes. */
+declare const FONT_FILE_LIMITS: {
+    readonly files: 12;
+    readonly bytes: 2000000;
+    readonly total: 8000000;
+};
+/** Whether bytes are a WOFF2 font: its signature, `wOF2`. */
+declare const isWoff2: (b: Uint8Array) => boolean;
+/**
+ * The format of a font's bytes, by its signature (0274, step 8; theme 1.6): WOFF2; TrueType (`00 01 00 00`, or Apple's
+ * `true`); OpenType (`OTTO`, its outlines CFF). An `.otf` may hold TrueType outlines and a `.ttf` OpenType's: the bytes
+ * say which, not the name. Null for anything else, a collection of fonts (`.ttc`) among them, which a page loads only
+ * the first of.
+ */
+declare function fontFormat(b: Uint8Array): 'woff2' | 'ttf' | 'otf' | null;
+/** Whether bytes are a font a theme may bring: WOFF2, TrueType or OpenType. */
+declare const isFontFile: (b: Uint8Array) => boolean;
+/** The content type a theme's font is served as, by its file's name. */
+declare const fontType: (file: string) => string;
+/** The family a font a theme brings is loaded as: a name of the app's own, which no theme may name itself. */
+declare const fontFileFamily: (family: string) => string;
+/** The fonts a list names, without their quotes: `Literata, 'Iowan Old Style', serif` is three. */
+declare const fontNames: (list: string) => string[];
+/**
+ * A size as the page has it: its number and its unit (`1.65`, `46rem`); a document's text in rem, as so many px at the
+ * browser's own text size (`calc(17rem / 16)`), so a reader's larger text makes it larger too.
+ */
+declare const sizeValue: (size: ThemeSize | LegacySize, n: number) => string;
+/** A theme, and the id it is known by: its component's (`acme.sepia`), or one a person gave it on this browser. */
+interface NamedTheme {
+    id: string;
+    theme: Theme;
+}
+/** Characters as CSS's `unicode-range` has them: up to UNICODE_RANGES code points or ranges of them, by commas. */
+declare const UNICODE_RANGES = 200;
+/** The patterns a theme's values are checked by, for the JSON Schema published for its authors (0344). */
+declare const THEME_PATTERNS: {
+    readonly colour: RegExp;
+    readonly font: RegExp;
+    readonly family: RegExp;
+    readonly fontFile: RegExp;
+    readonly weight: RegExp;
+    readonly unicodeRange: RegExp;
+};
+/** The contrast between two colours (WCAG 2): from 1 (the same) to 21 (black on white). */
+declare function contrast(a: string, b: string): number;
+/** A scheme's colours as a theme makes them: its own, the app's for the rest. */
+declare const coloursOf: (theme: Theme, scheme: "light" | "dark") => Colours;
+/** One pair the legibility check compares: a colour on a background, their contrast, and the least it may be. */
+interface LegibilityCheck {
+    fore: ThemeColour;
+    back: ThemeColour;
+    ratio: number;
+    least: number;
+    ok: boolean;
+}
+/**
+ * Every pair the legibility check compares in a scheme, as a theme makes its colours (the app's own for the rest):
+ * for an editor to show as it goes (0212). `themeProblem` refuses a theme where one is not ok.
+ */
+declare function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCheck[];
+/** What is wrong with a theme, in words for the person adding it, or null. */
+declare function themeProblem(v: unknown): string | null;
+/** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts and its sizes. */
+declare function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string>;
+/** A document's list of fonts, those a theme brings as files named as the page loads them (`"Kuraa Literata"`), the rest as written. */
+declare function withFontFiles(list: string, files: FontFile[] | undefined): string;
+/** The style contract's version: a manifest's `"contracts": { "style": "1.0" }`. What a style may rely on is the page's tokens alone (`var(--accent)`). */
+declare const STYLE_API_VERSION: number;
+declare const STYLE_API_MINOR: number;
+/** The largest style a host takes, in bytes. */
+declare const STYLE_LIMIT = 512000;
+/** A style the host offers: its component's id, and its name and description for people. */
+interface NamedStyle {
+    id: string;
+    label: string;
+    description?: string;
+}
+
+export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, isFontFile, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles };
+export type { BundledFace, Colours, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeFont, ThemeMarks, ThemeSize };

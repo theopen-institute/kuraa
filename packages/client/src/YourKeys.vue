@@ -217,17 +217,19 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
     <!-- Add a device… (0435): where first; then for a computer or phone your identity, for it to take (0171), or for a
          browser a server's sign-in, approved here (0170). -->
-    <fieldset v-if="sub === 'add' && person" class="settings-part add-kind" data-testid="add-kind">
-      <legend class="menu-facts">{{ S.account.addKind }}</legend>
-      <label class="check">
-        <input v-model="addKind" type="radio" value="device" :disabled="!me?.identity" data-testid="add-kind-device">
-        <span>{{ S.account.addDevice }}<span class="menu-facts add-kind-about">{{ S.account.addDeviceAbout }}</span></span>
-      </label>
-      <label class="check">
-        <input v-model="addKind" type="radio" value="browser" data-testid="add-kind-browser">
-        <span>{{ S.account.addBrowser }}<span class="menu-facts add-kind-about">{{ S.account.addBrowserAbout }}</span></span>
-      </label>
-    </fieldset>
+    <section v-if="sub === 'add' && person" class="settings-part">
+      <fieldset class="add-kind" data-testid="add-kind">
+        <legend class="menu-facts">{{ S.account.addKind }}</legend>
+        <label class="check">
+          <input v-model="addKind" type="radio" value="device" :disabled="!me?.identity" data-testid="add-kind-device">
+          <span>{{ S.account.addDevice }}<span class="menu-facts add-kind-about">{{ S.account.addDeviceAbout }}</span></span>
+        </label>
+        <label class="check">
+          <input v-model="addKind" type="radio" value="browser" data-testid="add-kind-browser">
+          <span>{{ S.account.addBrowser }}<span class="menu-facts add-kind-about">{{ S.account.addBrowserAbout }}</span></span>
+        </label>
+      </fieldset>
+    </section>
     <section v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add">
       <p class="menu-facts">{{ S.person.toUseAnother }}</p>
       <div class="menu-actions">
@@ -375,6 +377,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 .account-head { margin-top: 0; }
 .add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .add-kind legend { padding: 0; margin-bottom: 4px; }
+.add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
 .add-kind-about { display: block; margin: 2px 0 0; }
 .account-devices { list-style: none; margin: 8px 0 12px; padding: 0; }
 .account-devices li { padding: 6px 0; border-bottom: 1px solid var(--border); }

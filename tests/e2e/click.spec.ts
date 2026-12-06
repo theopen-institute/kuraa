@@ -32,14 +32,14 @@ test('a click below the text puts the cursor at the end; beside a line, on that 
 
   await clickBlank(page, 0.5, 40);
   await page.keyboard.type(' and more');
-  await expect(editor.locator('h1:not(.doc-title)')).toHaveText('One line and more');
+  await expect(editor.locator('h1:not(.editor-title)')).toHaveText('One line and more');
 
   // The left margin, level with the heading: the start of that line.
-  const h1 = (await editor.locator('h1:not(.doc-title)').boundingBox())!;
+  const h1 = (await editor.locator('h1:not(.editor-title)').boundingBox())!;
   const scroll = (await page.locator('.editor-scroll:not(.editor-preview)').boundingBox())!;
   await page.mouse.click(scroll.x + 8, h1.y + h1.height / 2);
   await page.keyboard.type('Just ');
-  await expect(editor.locator('h1:not(.doc-title)')).toHaveText('Just One line and more');
+  await expect(editor.locator('h1:not(.editor-title)')).toHaveText('Just One line and more');
 
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe('# Just One line and more\n');
 });
@@ -62,8 +62,8 @@ test('below a document that ends with a code block, a click starts a new paragra
   await clickBlank(page, 0.5, 40);
   await page.keyboard.type('More text');
   await expect(editor.locator('p')).toHaveText('More text');
-  await expect(editor.locator('.code-node')).toContainText('code here');
-  await expect(editor.locator('.code-node')).not.toContainText('More text');
+  await expect(editor.locator('.editor-code-node')).toContainText('code here');
+  await expect(editor.locator('.editor-code-node')).not.toContainText('More text');
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${start}\nMore text\n`);
 });
 
@@ -76,7 +76,7 @@ test('Copy in a code block’s header puts all of its code on the clipboard', as
   });
   const path = `runs/copy-${Date.now().toString(36)}.Rmd`;
   await openNew(page, path, '# Copy\n\n```{r setup}\nx <- 1\ny <- x + 1\n```\n');
-  const copy = page.getByTestId('editor').locator('.code-node').getByTestId('code-copy');
+  const copy = page.getByTestId('editor').locator('.editor-code-node').getByTestId('code-copy');
   await copy.click();
   await expect(copy).toHaveText('Copied');
   expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe('x <- 1\ny <- x + 1');
@@ -87,15 +87,15 @@ test('Delete in a code block’s header takes the block out; Backspace takes out
   const path = `runs/delete-${Date.now().toString(36)}.Rmd`;
   await openNew(page, path, '# Delete\n\n```{r setup}\nx <- 1\n```\n\nAfter\n\n```{r}\n```\n');
   const editor = page.getByTestId('editor');
-  await expect(editor.locator('.code-node')).toHaveCount(2);
-  await editor.locator('.code-node').first().getByTestId('code-delete').click();
-  await expect(editor.locator('.code-node')).toHaveCount(1);
+  await expect(editor.locator('.editor-code-node')).toHaveCount(2);
+  await editor.locator('.editor-code-node').first().getByTestId('code-delete').click();
+  await expect(editor.locator('.editor-code-node')).toHaveCount(1);
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).not.toContain('x <- 1');
 
   // The empty one left: Backspace in it leaves a paragraph to type in.
-  await editor.locator('.code-node .cm-content').click();
+  await editor.locator('.editor-code-node .cm-content').click();
   await page.keyboard.press('Backspace');
-  await expect(editor.locator('.code-node')).toHaveCount(0);
+  await expect(editor.locator('.editor-code-node')).toHaveCount(0);
   await page.keyboard.type('Typed');
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe('# Delete\n\nAfter\n\nTyped\n');
 });

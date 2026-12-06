@@ -64,5 +64,5 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
 </script>
 
 <template>
-  <FeatureMount v-for="p in parts" :key="`${path}|${p.key}`" class="under-title-part" :testid="`under-title:${p.key}`" :mount="p.mount" />
+  <FeatureMount v-for="p in parts" :key="`${path}|${p.key}`" class="editor-under-title-part" :testid="`under-title:${p.key}`" :mount="p.mount" />
 </template>

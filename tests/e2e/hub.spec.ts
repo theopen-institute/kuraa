@@ -53,7 +53,7 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     expect(existsSync(join(root, 'field-notes', '.git'))).toBe(true);
     await page.getByRole('button', { name: 'New document', exact: true }).click();
     await expect(page.getByTestId('editor')).toBeFocused();
-    await page.getByTestId('editor').locator('h1.doc-title').click();
+    await page.getByTestId('editor').locator('h1.editor-title').click();
     await page.keyboard.type('Day one');
     await expect(page.locator('[data-testid^="file:untitled-"]')).toContainText('Day one');
     expect(readdirSync(join(root, 'field-notes')).some((f) => /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}\.md$/.test(f))).toBe(true);

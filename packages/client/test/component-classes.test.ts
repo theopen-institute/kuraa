@@ -18,13 +18,10 @@ type Exceptions = readonly { component: string; classes: readonly string[] }[];
 
 /**
  * What the client still styles of components not yet sealed, each with its component: each goes from here, and from
- * style.css into the component's own styles.css, as that component is sealed.
+ * style.css into the component's own styles.css, as that component is sealed. None since the editor's look became its
+ * own (0423 step 5), the code blocks it draws (`editor-code-node…`, once `code-node…`) with it.
  */
-const STILL_THE_CLIENTS: Exceptions = [
-  { component: 'code', classes: ['code-drawing', 'code-node', 'code-node-attr', 'code-node-header', 'code-node-tools'] },
-  // The editor's look stays here until it is sealed (0423 step 5): its pane, its scroll, the preview, embedded and compact.
-  { component: 'editor', classes: ['editor-compact', 'editor-embedded', 'editor-mount', 'editor-mount-lines', 'editor-pane', 'editor-preview', 'editor-scroll'] },
-];
+const STILL_THE_CLIENTS: Exceptions = [];
 
 /**
  * What the client's templates still draw of components not yet sealed: none since the files list's (FilesList.vue, the

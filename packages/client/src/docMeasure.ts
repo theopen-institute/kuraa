@@ -37,7 +37,7 @@ export function measureDocChar(): void {
     probe = document.createElement('span');
     probe.setAttribute('aria-hidden', 'true');
     probe.dataset.docMeasure = '';
-    // As a document's text is drawn (style.css's .prose): its face, size and figures; never seen, never wrapped.
+    // As a document's text is drawn (the editor's .editor-prose): its face, size and figures; never seen, never wrapped.
     probe.style.cssText = 'position: fixed; left: -100000px; top: 0; visibility: hidden; pointer-events: none; white-space: pre; '
       + 'font-family: var(--serif); font-size: var(--doc-size); font-variant-numeric: oldstyle-nums; font-variant-ligatures: no-common-ligatures; letter-spacing: normal;';
     probe.textContent = SAMPLE;

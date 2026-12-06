@@ -60,7 +60,7 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
               return;
             }
             // Its start is its title, where the page shows one (0055).
-            const title = at === 'start' ? v.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]') : null;
+            const title = at === 'start' ? v.dom.querySelector<HTMLElement>('.editor-title[contenteditable="true"]') : null;
             if (title) {
               title.focus();
               const r = document.createRange();

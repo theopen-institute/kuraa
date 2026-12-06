@@ -116,14 +116,14 @@ const featuresHere = ref('');
  * (docHeader.ts). One for as long as this document is shown, moved as the title is drawn anew.
  */
 const underTitle = document.createElement('div');
-underTitle.className = 'under-title';
+underTitle.className = 'editor-under-title';
 underTitle.dataset.testid = 'under-title';
 /**
  * The row above the title (0413: the document's icon; what features offer there), drawn here (OverTitle) and put
  * above the title, as the line under it is. The band over the page (0414) is OverTitle's too.
  */
 const overTitle = document.createElement('div');
-overTitle.className = 'over-title';
+overTitle.className = 'editor-over-title';
 overTitle.dataset.testid = 'over-title';
 /** The workspace's files as the open document reaches them, for what is drawn over its title (0414: an image kept beside it). */
 const pageFiles = shallowRef<WorkspaceFiles | null>(null);
@@ -335,7 +335,7 @@ function languageLater(ms: number) {
 }
 /** The prose editor's attributes: its language and direction (null: unknown, its direction told by its text). */
 function editorAttributes(): Record<string, string> {
-  return { class: 'prose', spellcheck: 'true', 'data-testid': 'editor', ...languageAttributes(shownLanguage) };
+  return { class: 'editor-prose', spellcheck: 'true', 'data-testid': 'editor', ...languageAttributes(shownLanguage) };
 }
 
 let lastConflicts = -1;
@@ -369,7 +369,7 @@ export interface Place {
   title: [number, number] | null;
   scroll: number;
 }
-const titleOf = () => mount.value?.querySelector<HTMLElement>('.doc-title[contenteditable="true"]') ?? null;
+const titleOf = () => mount.value?.querySelector<HTMLElement>('.editor-title[contenteditable="true"]') ?? null;
 function placeNow(): Place | null {
   const v = view.value;
   if (!v || v.isDestroyed) return null;
@@ -571,7 +571,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
       // selection in it the view's, and what features offer beside it shown.
       attributes: () => ({
-        ...(layout ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' } : editorAttributes()),
+        ...(layout ? { class: 'editor-lines', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' } : editorAttributes()),
         ...(readOnly.value ? { tabindex: '0' } : {}),
       }),
       // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
@@ -1035,7 +1035,7 @@ function keepInside() {
   const box = scroller.value;
   if (!box) return;
   const edge = box.clientWidth + box.scrollLeft - 8;
-  for (const el of box.querySelectorAll<HTMLElement>(':scope > .selection-actions, :scope > .at-cursor')) {
+  for (const el of box.querySelectorAll<HTMLElement>(':scope > .editor-selection-actions, :scope > .editor-at-cursor')) {
     const over = el.offsetLeft + el.offsetWidth - edge;
     if (over > 0) el.style.left = `${Math.max(box.scrollLeft + 8, el.offsetLeft - over)}px`;
   }
@@ -1190,7 +1190,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
 <template>
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
-    <div v-if="loading && !error && preview === null && slow" class="loading">{{ S.editor.opening(name) }}</div>
+    <div v-if="loading && !error && preview === null && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service('kuraa.blocks')" :questions="questions" />
     </div>
@@ -1199,8 +1199,8 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
       <UnderTitle :parts="underParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" />
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
-    <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
-    <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
+    <div v-show="view && !showSource" ref="overs" class="editor-overs" />
+    <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
       <OverTitle v-if="view && !embedded && !frame.type.lines && frame.type.header?.block" :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" :dialog="ctx.window.dialog" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
@@ -1208,7 +1208,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
         v-for="m in margin"
         :key="m.key"
         type="button"
-        :class="['feature-mark', { 'feature-tag': m.kind === 'tag', 'feature-icon': m.kind !== 'tag' && m.icon, active: m.active }]"
+        :class="['editor-mark', { 'editor-mark-tag': m.kind === 'tag', 'editor-mark-icon': m.kind !== 'tag' && m.icon, 'editor-mark-active': m.active }]"
         :style="m.kind === 'tag' ? { top: `${m.at}px`, left: `${m.left}px`, maxWidth: `${m.room}px`, '--mark-color': m.color ?? 'var(--muted)' } : { top: `${m.at}px`, left: `${m.left}px`, color: m.color }"
         :title="m.title"
         :aria-label="m.title ?? m.label"
@@ -1218,19 +1218,19 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
         @mouseleave="m.hover?.(false)"
         @click="runMark(m, $event)"
       ><svg v-if="m.kind !== 'tag' && m.icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in m.icon.paths" :key="i" :d="d" /></svg><template v-else>{{ m.label }}</template></button>
-      <div v-if="selectionBar && !barShown" class="selection-actions" role="toolbar" :aria-label="S.selection" :style="{ top: `${selectionBar.top}px`, left: `${selectionBar.left}px` }" data-testid="selection-actions" @mousedown.stop.prevent>
+      <div v-if="selectionBar && !barShown" class="editor-selection-actions" role="toolbar" :aria-label="S.selection" :style="{ top: `${selectionBar.top}px`, left: `${selectionBar.left}px` }" data-testid="selection-actions" @mousedown.stop.prevent>
         <button v-for="a in selectionBar.items" :key="a.label" type="button" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
       </div>
       <div
         v-if="atCursor"
-        :class="['at-cursor', { above: atCursor.above }]"
+        :class="['editor-at-cursor', { 'editor-at-cursor-above': atCursor.above }]"
         role="toolbar"
         :aria-label="atCursor.label"
         :style="{ top: `${atCursor.top}px`, left: `${atCursor.left}px` }"
         :data-testid="atCursor.testid"
         @mousedown.stop.prevent
       >
-        <span class="at-cursor-text" :title="atCursor.title" :data-testid="atCursor.textTestid">{{ atCursor.text }}</span>
+        <span class="editor-at-cursor-text" :title="atCursor.title" :data-testid="atCursor.textTestid">{{ atCursor.text }}</span>
         <button
           v-for="a in atCursor.items"
           :key="a.label"
@@ -1242,7 +1242,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
         >{{ a.label }}</button>
       </div>
     </div>
-    <div v-if="showSource && view" ref="sourceMount" class="source-view" />
+    <div v-if="showSource && view" ref="sourceMount" class="editor-source" />
     <Teleport v-if="topBarShown && view && bar && barPlace" :to="barPlace">
       <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" place="top" />
     </Teleport>

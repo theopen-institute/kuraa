@@ -50,7 +50,7 @@ async function open(browser: Browser, name: string, path: string): Promise<Page>
   return page;
 }
 
-const chunk = (page: Page, i: number) => page.locator('.code-node-code_chunk').nth(i);
+const chunk = (page: Page, i: number) => page.locator('.editor-code-node-code_chunk').nth(i);
 const output = (page: Page, i: number) => chunk(page, i).locator('.chunk-output');
 
 test('chunks run on the host, and everyone sees the outputs', async ({ browser }) => {

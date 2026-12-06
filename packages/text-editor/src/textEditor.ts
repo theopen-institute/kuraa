@@ -42,7 +42,7 @@ export function mountTextEditor(
     state: stateOf(o.text),
     editable: () => !readOnly,
     nodeViews: nodeViewsFor(type, ctx, formatEditor, { blocks: ui.blocks ?? null }),
-    attributes: () => ({ class: 'prose', spellcheck: 'true', 'data-testid': 'text-editor', ...languageAttributes(language) }),
+    attributes: () => ({ class: 'editor-prose', spellcheck: 'true', 'data-testid': 'text-editor', ...languageAttributes(language) }),
     dispatchTransaction(this: EditorView, tr) {
       if (this.isDestroyed) return;
       this.updateState(this.state.apply(tr));

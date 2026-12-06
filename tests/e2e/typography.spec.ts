@@ -19,7 +19,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
  */
 const lineLengths = (page: Page) => page.evaluate(() => {
   const counts: number[] = [];
-  const paragraphs = [...document.querySelectorAll('.prose > p')].filter((p) => (p.textContent ?? '').length > 300).slice(0, 12);
+  const paragraphs = [...document.querySelectorAll('.editor-prose > p')].filter((p) => (p.textContent ?? '').length > 300).slice(0, 12);
   for (const p of paragraphs) {
     const lines: number[] = [];
     let top: number | null = null;
@@ -73,13 +73,13 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
-  await expect(page.locator('.prose > p').nth(20)).toBeVisible();
+  await expect(page.locator('.editor-prose > p').nth(20)).toBeVisible();
 
   // Headings in the face of the text, a step above it.
   const fonts = await page.evaluate(() => {
     const family = (sel: string) => getComputedStyle(document.querySelector(sel)!).fontFamily;
     const size = (sel: string) => parseFloat(getComputedStyle(document.querySelector(sel)!).fontSize);
-    return { text: family('.prose > p'), heading: family('.prose > h3'), ratio: size('.prose > h3') / size('.prose > p') };
+    return { text: family('.editor-prose > p'), heading: family('.editor-prose > h3'), ratio: size('.editor-prose > h3') / size('.editor-prose > p') };
   });
   expect(fonts.heading).toBe(fonts.text);
   expect(fonts.ratio).toBeGreaterThan(1);
@@ -88,7 +88,7 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
   // Each face Kuraa bundles (step 8's too), and the system's serif.
   for (const face of [...BUNDLED_FACES.map((f) => f.id), 'system']) {
     await showFonts(page, path, { serif: face === 'system' ? SYSTEM_SERIF : stackOf(face) });
-    await expect(page.locator('.prose > p').nth(20)).toBeVisible();
+    await expect(page.locator('.editor-prose > p').nth(20)).toBeVisible();
     for (const px of [13, 28]) {
       await page.evaluate((n) => document.documentElement.style.setProperty('--doc-text', `calc(${n}rem / 16)`), px);
       await page.evaluate(() => document.fonts.ready);
@@ -230,7 +230,7 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
     const style = getComputedStyle(e);
     return { width: e.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), font: style.fontFamily };
   });
-  await expect(page.locator('.prose > p').first()).toBeVisible();
+  await expect(page.locator('.editor-prose > p').first()).toBeVisible();
   const rich = await columnOf('.editor-mount');
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('toggle-source').click();
@@ -238,7 +238,7 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
   await expect(source).toContainText('## The year 1888');
 
   // The document's face, and its column within a few characters.
-  const shown = await columnOf('.source-view .cm-content');
+  const shown = await columnOf('.editor-source .cm-content');
   expect(shown.font).toContain('Kuraa Face Plex Mono');
   expect(Math.abs(shown.width - rich.width)).toBeLessThan(40);
 
@@ -300,7 +300,7 @@ test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the 
   expect(await mark('a', '::before')).toContain('[');
   expect(await mark('a', '::after')).toContain('https://example.org/almanac');
   expect(await mark('h2', '::before')).toContain('##');
-  expect(await mark('.doc-title', '::before')).toBe('none');
+  expect(await mark('.editor-title', '::before')).toBe('none');
 
   // A heading's #s hung in the margin: its text begins at the column's edge.
   const hung = await prose.locator('h2').evaluate((h) => {
@@ -326,7 +326,7 @@ test('a title font (0274, step 8): a document’s title and headings in a face o
   await expect(prose.locator('h2')).toHaveText('The year 1888');
   const fonts = () => prose.evaluate((e) => {
     const family = (sel: string) => getComputedStyle(e.querySelector(sel)!).fontFamily.replace(/["']/g, '');
-    return { title: family('.doc-title'), heading: family('h2'), text: family('p:not(.doc-title)') };
+    return { title: family('.editor-title'), heading: family('h2'), text: family('p:not(.editor-title)') };
   });
   // As it starts: all in the text's face.
   let now = await fonts();

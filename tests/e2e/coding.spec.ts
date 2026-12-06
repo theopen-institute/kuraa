@@ -130,7 +130,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   // document alone; Retrieve listing it, first.
   const top = editor.getByTestId('document-annotations');
   await expect(top.getByTestId('document-code-add')).toBeHidden();
-  await editor.locator('h1.doc-title').hover();
+  await editor.locator('h1.editor-title').hover();
   await top.getByTestId('document-code-add').click();
   await expect(box).toBeVisible();
   await page.keyboard.type('Distrust of institutions');
@@ -139,13 +139,13 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   const chip = top.getByTestId('document-code');
   await expect(chip).toHaveText('Distrust of institutions');
   await expect(tags).toHaveCount(1);
-  const [chipBox, title, heading] = await Promise.all([chip.boundingBox(), editor.locator('h1.doc-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  const [chipBox, title, heading] = await Promise.all([chip.boundingBox(), editor.locator('h1.editor-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
   expect(chipBox!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
   expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(heading!.y);
   await expect.poll(() => codings(path).length).toBe(2);
   expect(codings(path).map((c) => c.target).filter((t) => typeof t === 'string')).toEqual([`../${path}`]);
   // The same code again: not given twice.
-  await editor.locator('h1.doc-title').hover();
+  await editor.locator('h1.editor-title').hover();
   await top.getByTestId('document-code-add').click();
   await expect(box).toBeVisible();
   await page.keyboard.type('Distrust of institutions');

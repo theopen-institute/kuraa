@@ -184,8 +184,8 @@ async function keepInWorkspace() {
 
 <style>
 /* No title line (0239): a note has no header for it to be written to; its first line is its title, as in Zotero. */
-.note-body .doc-title-block { display: none; }
-.note-body .prose > .doc-title-block + * { margin-top: 0; }
+.note-body .editor-title-block { display: none; }
+.note-body .editor-prose > .editor-title-block + * { margin-top: 0; }
 .note-window { display: flex; flex-direction: column; width: min(760px, 92vw); height: min(80vh, 900px); }
 .note-head { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-14) var(--sp-18) var(--sp-8); border-bottom: 1px solid var(--border); }
 .note-title { flex: 1; min-width: 0; }
@@ -198,6 +198,6 @@ async function keepInWorkspace() {
 .note-warn { margin: 6px 18px 0; font-size: var(--fs-12); color: var(--warn, #b45309); }
 .note-said { margin: var(--sp-6) var(--sp-18) 0; font-size: var(--fs-12); }
 .note-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-8) var(--sp-18); }
-.note-body .prose { min-height: 100%; outline: none; }
+.note-body .editor-prose { min-height: 100%; outline: none; }
 .note-foot { display: flex; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-8) var(--sp-18) var(--sp-12); border-top: 1px solid var(--border); }
 </style>

@@ -45,7 +45,7 @@ test('an empty document says how to start; ⌘/ lists the cues and keys, from th
   await expect(page.getByTestId('editor')).toBeFocused();
 
   await openFile(page, path);
-  const placeholder = page.getByTestId('editor').locator('.empty-placeholder');
+  const placeholder = page.getByTestId('editor').locator('.editor-placeholder');
   await expect(placeholder).toHaveAttribute('data-placeholder', 'Start writing…');
   // Drawn, but not text for screen readers and apps that read the screen: the editor's placeholder (0118).
   const editor = page.getByTestId('editor');

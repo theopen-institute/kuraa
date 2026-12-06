@@ -1,4 +1,4 @@
 /* A style (0212, step 4): CSS the host's owner adds, full access. It relies on the page's tokens alone. */
 :root { --doc-leading: 1.35; }
 button { border-radius: 0; }
-.prose { letter-spacing: 0.01em; }
+.editor-prose { letter-spacing: 0.01em; }

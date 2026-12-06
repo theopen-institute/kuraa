@@ -343,7 +343,7 @@ const TOP_CSS = `
 .kuraa-top-actions[hidden] { display: none; }
 .kuraa-top:has(> .kuraa-top-actions:not([hidden])) { padding-top: 10px; }
 .kuraa-top:has(> .kuraa-top-actions:not([hidden])) > .kuraa-top-actions { transform: translateY(5px); }
-.ProseMirror:has(.doc-title-block:hover) .kuraa-top-actions, .ProseMirror:has(.doc-title-block:focus-within) .kuraa-top-actions, .kuraa-top-actions:hover, .kuraa-top-actions:focus-within { visibility: visible; opacity: 1; transition: opacity 0.15s; }
+.ProseMirror:has(.editor-title-block:hover) .kuraa-top-actions, .ProseMirror:has(.editor-title-block:focus-within) .kuraa-top-actions, .kuraa-top-actions:hover, .kuraa-top-actions:focus-within { visibility: visible; opacity: 1; transition: opacity 0.15s; }
 @media (hover: none) { .kuraa-top-actions { visibility: visible; opacity: 0.7; } }
 .kuraa-top-action { all: unset; display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border-radius: 6px; color: var(--muted, #666); font: 12px/18px var(--font, system-ui); cursor: pointer; white-space: nowrap; }
 .kuraa-top-action[hidden] { display: none; }

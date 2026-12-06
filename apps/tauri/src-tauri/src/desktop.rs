@@ -224,10 +224,11 @@ fn not_started(app: &AppHandle, why: &str) {
 /// handler cannot take: the app aborted (2026-12-06).
 fn download(app: &AppHandle, event: DownloadEvent) -> bool {
     match event {
-        DownloadEvent::Requested { destination, .. } => {
+        DownloadEvent::Requested { url, destination } => {
             let name = destination.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "download".into());
             match taking_in(&name) {
                 Ok(at) => {
+                    taken_in().entry(url.to_string()).or_default().push_back(at.clone());
                     *destination = at;
                     true
                 }
@@ -237,8 +238,18 @@ fn download(app: &AppHandle, event: DownloadEvent) -> bool {
                 }
             }
         }
-        DownloadEvent::Finished { path, success, .. } => {
-            let Some(taken) = path else { return true };
+        DownloadEvent::Finished { url, path, success } => {
+            // Where it was taken in, as the download began: WebKit's end says no path (wry passes none on macOS).
+            let kept = {
+                let mut all = taken_in();
+                let key = url.to_string();
+                let at = all.get_mut(&key).and_then(|q| q.pop_front());
+                if all.get(&key).is_some_and(|q| q.is_empty()) {
+                    all.remove(&key);
+                }
+                at
+            };
+            let Some(taken) = path.or(kept) else { return true };
             if !success {
                 forget_taken(&taken);
                 let app = app.clone();
@@ -252,6 +263,13 @@ fn download(app: &AppHandle, event: DownloadEvent) -> bool {
         }
         _ => true,
     }
+}
+
+/// The downloads under way, by their address: where each was taken in, in the order they began.
+fn taken_in() -> std::sync::MutexGuard<'static, std::collections::HashMap<String, std::collections::VecDeque<std::path::PathBuf>>> {
+    type Taken = std::collections::HashMap<String, std::collections::VecDeque<std::path::PathBuf>>;
+    static TAKEN: std::sync::LazyLock<std::sync::Mutex<Taken>> = std::sync::LazyLock::new(Default::default);
+    TAKEN.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Where a download is taken in: its own name, in a folder of its own (two of one name never meet).

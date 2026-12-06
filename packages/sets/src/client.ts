@@ -21,7 +21,7 @@ import SetUnderTitle from './SetUnderTitle.vue';
 import SetView from './SetView.vue';
 import { SAVE_SET, UNSET } from './routes.js';
 import { SET_FILE } from './set.js';
-import { forget, load, sets, setKnown } from './store.js';
+import { forget, load, madeHere, sets, setKnown } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -38,6 +38,7 @@ const inSet = (ctx: PageContext, path: string): boolean => sets.value.has(folder
 async function make(ctx: PageContext, folder: string): Promise<void> {
   try {
     await ctx.route(SAVE_SET, { body: { folder } });
+    madeHere(folder);
     setKnown(ctx, folder, true);
     ctx.files.changed();
     if (!ctx.window.showFolder(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));

@@ -19,7 +19,7 @@ import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetSort from './SetSort.vue';
 import { ADD_ITEM, SAVE_SET, SET } from './routes.js';
-import { setKnown } from './store.js';
+import { setKnown, takeJustMade } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; tab: FolderTabFrame }>();
@@ -84,8 +84,9 @@ async function ask() {
     // While the set's own changes are on their way, what is shown is what was asked for.
     if (!saving) set.value = r.set;
     items.value = withWriting(r.items);
-    // A set with no columns yet (one just made): its columns, to choose them.
-    if (first && r.set && !r.set.properties.length) showColumns.value = true;
+    // A set just made here, with no columns yet: its columns, to choose them. Only then: one left without columns
+    // opens as its list, the columns behind their button.
+    if (first && takeJustMade(folder) && r.set && !r.set.properties.length) showColumns.value = true;
     first = false;
     failed.value = null;
   } catch (e) {

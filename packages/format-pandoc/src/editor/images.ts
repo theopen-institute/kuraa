@@ -15,7 +15,7 @@ import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-stat
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
 import { InputRule } from 'prosemirror-inputrules';
 import { safeUrl } from '../schema.js';
-import { attrValue, cssLength, described, formatAttrs, imageAlign, imageCrop, MIN_CROP_LEFT, parseAttrs, withAttr, withImageAlign, withImageCrop, type ImageAlign, type ImageCrop } from '../attributes.js';
+import { attrValue, cssLength, described, formatAttrs, imageAlign, imageCrop, imageRotation, MIN_CROP_LEFT, parseAttrs, turnedCrop, withAttr, withImageAlign, withImageCrop, withImageRotation, type ImageAlign, type ImageCrop } from '../attributes.js';
 import { relativeTarget, workspacePath } from './paths.js';
 
 /** What can be added, by type: the image types every browser shows, and SVG (only ever shown as an image). */
@@ -125,6 +125,8 @@ class ImageView implements NodeView {
   dom: HTMLElement;
   /** What shows of the image: all of it, or what its crop leaves (the rest hidden, the file whole). */
   private readonly frame: HTMLElement;
+  /** The picture as shown, turned if it is (0449): in the frame, larger than it by what is cut. */
+  private readonly turn: HTMLElement;
   private readonly img: HTMLImageElement;
   private shown = '';
   /** Asks to load an image at a web address, until it is. */
@@ -153,9 +155,12 @@ class ImageView implements NodeView {
     this.dom.dataset.testid = 'image';
     this.frame = document.createElement('span');
     this.frame.className = 'format-pandoc-image-frame';
+    this.turn = document.createElement('span');
+    this.turn.className = 'format-pandoc-image-turn';
     this.img = document.createElement('img');
     this.img.draggable = false;
-    this.frame.append(this.img);
+    this.turn.append(this.img);
+    this.frame.append(this.turn);
     this.dom.append(this.frame);
     this.img.addEventListener('error', () => this.missing());
     // Its crop needs its own size, known once it has loaded.
@@ -276,6 +281,7 @@ class ImageView implements NodeView {
     if (this.img.naturalWidth > 0 && !this.dom.classList.contains('format-pandoc-image-missing')) {
       button('Crop', 'Crop it: drag its edges to choose what shows (the picture itself is kept whole)', 'image-crop', () => this.startCrop());
     }
+    button('Rotate', 'Turn it a quarter clockwise (the picture itself is kept as it is)', 'image-rotate', () => this.rotate());
     button('Describe…', 'Describe the image (its alt text, and its caption when it is alone on its line)', 'image-describe', () => this.describe());
     // Its file, seen whole and zoomed (0209), where it is one of the workspace's.
     if (this.workspaceFile()) button('Open', 'Open the image in a tab, to see it whole and zoom (⌘-click it)', 'image-open', () => this.openFile());
@@ -319,7 +325,7 @@ class ImageView implements NodeView {
       const px = Math.min(whole, Math.max(24, startW + dx));
       pct = Math.max(5, Math.min(100, Math.round((px / whole) * 100)));
       this.dom.style.width = `${pct}%`;
-      if (!this.frame.classList.contains('format-pandoc-image-cropped')) this.img.style.height = '';
+      if (!this.frame.classList.contains('format-pandoc-image-shaped')) this.img.style.height = '';
       badge.textContent = `${pct}%`;
     };
     const done = () => {
@@ -339,38 +345,62 @@ class ImageView implements NodeView {
     handle.addEventListener('pointercancel', done);
   }
 
+  /** The picture's size in pixels as it is shown: its own, or the other way round when turned a quarter (0449). */
+  private turnedSize(): { width: number; height: number } {
+    const sideways = imageRotation(String(this.node.attrs.attrs ?? '')) % 180 !== 0;
+    const { naturalWidth: w, naturalHeight: h } = this.img;
+    return sideways ? { width: h, height: w } : { width: w, height: h };
+  }
+
   /**
-   * Its width and height, as its attributes say (a bare number being pixels, as in Pandoc), and
-   * its crop: the frame as tall as what is left shows (its padding a share of its width), the
-   * picture whole inside it, larger by what is cut and moved by the top and left cut. Its width is
-   * what shows: its own width less what is cut, when it says none. While it is being cropped, all
-   * of it shows.
+   * Its width and height, as its attributes say (a bare number being pixels, as in Pandoc), its
+   * turn and its crop. Turned or cropped, it is shaped: the frame as tall as what shows (its
+   * padding a share of its width), the picture as shown inside it (the turn), larger by what is
+   * cut and moved by the top and left cut, and the picture itself turned in the middle of that.
+   * Its width is what shows: its own width (turned) less what is cut, when it says none. While it
+   * is being cropped, all of it shows, turned.
    */
   private layout() {
     const raw = String(this.node.attrs.attrs ?? '');
     const width = cssLength(attrValue(raw, 'width'));
     const height = cssLength(attrValue(raw, 'height'));
     const crop = this.cropping ? null : imageCrop(raw);
-    const nw = this.img.naturalWidth;
-    const nh = this.img.naturalHeight;
+    const turned = imageRotation(raw);
+    const { width: pw, height: ph } = this.turnedSize();
     const img = this.img.style;
-    const cropped = !!crop && nw > 0 && nh > 0;
-    if (cropped) {
-      const across = 1 - crop.left - crop.right;
-      const down = 1 - crop.top - crop.bottom;
-      const ratio = (nw * across) / (nh * down);
-      this.frame.classList.add('format-pandoc-image-cropped');
+    const shaped = (!!crop || turned !== 0) && pw > 0 && ph > 0;
+    if (shaped) {
+      const c = crop ?? NO_CROP;
+      const across = 1 - c.left - c.right;
+      const down = 1 - c.top - c.bottom;
+      const ratio = (pw * across) / (ph * down);
+      const sideways = turned % 180 !== 0;
+      this.frame.classList.add('format-pandoc-image-shaped');
       this.frame.style.paddingTop = `${100 / ratio}%`;
-      Object.assign(img, { width: `${100 / across}%`, height: `${100 / down}%`, left: `${(-100 * crop.left) / across}%`, top: `${(-100 * crop.top) / down}%` });
-      this.dom.style.width = width ?? (height ? `calc(${height} * ${ratio})` : `${nw * across}px`);
+      Object.assign(this.turn.style, { width: `${100 / across}%`, height: `${100 / down}%`, left: `${(-100 * c.left) / across}%`, top: `${(-100 * c.top) / down}%` });
+      Object.assign(img, {
+        width: sideways ? `${(100 * ph) / pw}%` : '100%',
+        height: sideways ? `${(100 * pw) / ph}%` : '100%',
+        left: '', top: '',
+        transform: turned ? `translate(-50%, -50%) rotate(${turned}deg)` : 'translate(-50%, -50%)',
+      });
+      if (!this.cropping) this.dom.style.width = width ?? (height ? `calc(${height} * ${ratio})` : `${pw * across}px`);
     } else {
-      this.frame.classList.remove('format-pandoc-image-cropped');
+      this.frame.classList.remove('format-pandoc-image-shaped');
       this.frame.style.paddingTop = '';
-      Object.assign(img, { width: '', left: '', top: '', height: height ?? '' });
+      Object.assign(this.turn.style, { width: '', height: '', left: '', top: '' });
+      Object.assign(img, { width: '', left: '', top: '', transform: '', height: height ?? '' });
       if (!this.cropping) this.dom.style.width = width ?? '';
     }
-    this.dom.classList.toggle('format-pandoc-image-sized', !!width || cropped || !!this.cropping);
+    this.dom.classList.toggle('format-pandoc-image-sized', !!width || shaped || !!this.cropping);
     if (this.dom.classList.contains('ProseMirror-selectednode')) this.fillBar();
+  }
+
+  /** Turned a quarter clockwise, as one edit: its crop turned with it, so the same part of the picture shows. */
+  private rotate() {
+    const raw = String(this.node.attrs.attrs ?? '');
+    const next = ((imageRotation(raw) + 90) % 360) as 0 | 90 | 180 | 270;
+    this.setAttrs(withImageCrop(withImageRotation(raw, next), turnedCrop(imageCrop(raw))));
   }
 
   /**
@@ -411,7 +441,7 @@ class ImageView implements NodeView {
     this.frame.append(shade, box);
     this.dom.append(size);
     window.addEventListener('keydown', this.cropKeys, true);
-    this.dom.style.width = `${Math.min(shown, this.img.naturalWidth)}px`;
+    this.dom.style.width = `${Math.min(shown, this.turnedSize().width)}px`;
     this.layout();
     this.placeCropBox();
   }
@@ -424,7 +454,8 @@ class ImageView implements NodeView {
     Object.assign(this.cropBox.style, inset);
     const hole = this.cropShade?.firstElementChild as HTMLElement | null;
     if (hole) Object.assign(hole.style, inset);
-    if (this.cropSize) this.cropSize.textContent = `${Math.round(this.img.naturalWidth * (1 - c.left - c.right))} × ${Math.round(this.img.naturalHeight * (1 - c.top - c.bottom))}`;
+    const size = this.turnedSize();
+    if (this.cropSize) this.cropSize.textContent = `${Math.round(size.width * (1 - c.left - c.right))} × ${Math.round(size.height * (1 - c.top - c.bottom))}`;
   }
 
   /** A crop handle dragged (or the box itself, to move it): its sides follow the pointer, as shares of the image shown. */

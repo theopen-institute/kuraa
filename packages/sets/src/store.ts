@@ -34,7 +34,21 @@ export function setKnown(ctx: PageContext, folder: string, isSet: boolean): void
   ctx.files.marksChanged();
 }
 
+/**
+ * Sets made here and not yet shown as their list: the first showing of one opens its columns, to choose them (0437).
+ * Only then, not each time a set with no columns yet is opened again.
+ */
+const justMade = new Set<string>();
+export function madeHere(folder: string): void {
+  justMade.add(folder);
+}
+/** Whether the set was just made here, said once. */
+export function takeJustMade(folder: string): boolean {
+  return justMade.delete(folder);
+}
+
 export function forget(): void {
   asked++;
   sets.value = new Set();
+  justMade.clear();
 }

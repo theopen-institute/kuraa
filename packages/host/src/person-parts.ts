@@ -51,8 +51,9 @@ const SERVICES: Record<string, (host: Host) => object> = {
 };
 
 /**
- * What a person part is given, through one host; `hosts`, every host that manages the person here now. A service only
- * where the host gives it (a seat its devices, never its libraries: 0385), and in a seat its own cache, in its folder.
+ * What a person part is given, through one host; `parts`, the person's (every host that manages them here now, the other
+ * parts' services and contributions). A core service only where the host gives it (a seat its devices, never its
+ * libraries: 0385), and in a seat its own cache, in its folder.
  */
 function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
   const seat = !host.options.managePerson;

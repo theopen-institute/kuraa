@@ -155,6 +155,18 @@ in `kuraa.format` 4.0.
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
   pasted into it kept beside it, who made a commit), until you `close()` it.
+- `ctx.drag`: dragging and dropping, with the page's one copy of what drags (never a drag-and-drop library of your
+  own: its drags would not meet the page's, nor the phone's touch drags). `item(element, { data, file })` makes an
+  element something to drag: your own `data`, which only your own targets read, and a workspace `file`, which the
+  panes, the editor and the file tree take as they take the tree's rows. `target(element, { accepts, hitbox, outside,
+  sticky, over, drop })` makes one take drags, told where a drop would land as the pointer moves (`over`) and of the
+  drop: by its nearer edge (`hitbox: 'vertical'` or `'horizontal'`), or by a tree's instruction (`{ tree: { indent,
+  level, mode } }`: above, below, into, out of its folder); with `outside: true` it takes files and folders from the
+  computer too, given at the drop as `items` (walk them with `droppedFiles`). Of targets one inside another, only the
+  innermost that takes a drag is told. `scroll(element)` scrolls a list while something is dragged near its edges;
+  `onDrag(fn)` tells you as a drag begins, moves and ends, to show what is being dragged. Each stops by itself as your
+  part stops. In tests, `fakePageContext`'s `dragOnto(target, from, { where })` plays a drag, where it lands said by
+  the test.
 - `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
   surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where find's bar goes),
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`

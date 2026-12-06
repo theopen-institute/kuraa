@@ -6,14 +6,14 @@
 // Kuraa's is not written into the theme.
 import { strToU8, zipSync } from 'fflate';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { droppedFiles, droppedItems, type PickedFile, type PlatformFile, type ThemeEditorContext } from '@kuraa-writer/feature-kit/client';
+import { droppedFiles, type PageDrag, type PickedFile, type PlatformFile, type ThemeEditorContext } from '@kuraa-writer/feature-kit/client';
 import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/feature-kit/theme';
 import { GROUPS, draftOf, familiesOf, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily, type Draft } from './model.js';
 import { readFont } from './read.js';
 import { Steps, historyKey } from './steps.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: ThemeEditorContext; saveFile: (file: PlatformFile) => Promise<void>; pickFiles: (o: { accept?: string[]; multiple?: boolean }) => Promise<PickedFile[]>; pickFolder?: () => Promise<PickedFile[]> }>();
+const props = defineProps<{ ctx: ThemeEditorContext; drag: PageDrag; saveFile: (file: PlatformFile) => Promise<void>; pickFiles: (o: { accept?: string[]; multiple?: boolean }) => Promise<PickedFile[]>; pickFolder?: () => Promise<PickedFile[]> }>();
 
 const draft = reactive(draftOf(props.ctx.start.theme));
 /** The scheme being edited: the theme's only one, if it gives one alone; else the system's. */
@@ -206,23 +206,21 @@ async function askFonts() {
 async function askFontFolder() {
   if (props.pickFolder) await addFonts((await props.pickFolder()).map((f) => ({ name: f.name, path: f.path ?? f.name, data: f.data })));
 }
-// Dropped: files, or a folder walked to its files.
+// Dropped: files, or a folder walked to its files, taken through the page's drags (`ctx.drag`, 0426 H4), which read
+// them while the drop goes on, as `droppedItems` does.
 const dropOver = ref(false);
-const carriesFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
-function dragOver(e: DragEvent) {
-  if (!carriesFiles(e) || !fontsReady.value || adding.value) return;
-  e.preventDefault();
-  e.dataTransfer!.dropEffect = 'copy';
-  dropOver.value = true;
-}
-function dropped(e: DragEvent) {
-  dropOver.value = false;
-  if (!carriesFiles(e) || !fontsReady.value || adding.value) return;
-  e.preventDefault();
-  // Taken now, while the drop goes on: whether each is a folder is known only meanwhile.
-  const items = droppedItems(e.dataTransfer!.items);
-  void droppedFiles(items).then((found) => addFonts(found.map((d) => ({ name: d.file.name, path: d.path, data: d.file }))));
-}
+const brought = useTemplateRef<HTMLElement>('brought');
+let stopDrop = () => {};
+onMounted(() => {
+  stopDrop = props.drag.target(brought.value!, {
+    outside: true,
+    accepts: (d) => d.outside && fontsReady.value && !adding.value,
+    effect: 'copy',
+    over: (where) => (dropOver.value = where !== null),
+    drop: (d) => void droppedFiles(d.items).then((found) => addFonts(found.map((f) => ({ name: f.file.name, path: f.path, data: f.file })))),
+  });
+});
+onBeforeUnmount(() => stopDrop());
 /** A family taken out of the theme: its files, and its name from every list of a document's fonts. */
 function removeFamily(family: string) {
   steps.apart();
@@ -548,12 +546,10 @@ function saveToFile() {
       <!-- Fonts it brings (0212, step 3; 0407): by family, once, for any of a document's fonts; added from files, a
            folder, or dropped here. -->
       <div
+        ref="brought"
         class="theme-editor-brought"
         :class="{ 'theme-editor-over': dropOver }"
         data-testid="theme-editor-brought"
-        @dragover="dragOver"
-        @dragleave="dropOver = false"
-        @drop="dropped"
       >
         <div class="theme-editor-colour-name">{{ S.broughtLegend }}</div>
         <div class="theme-editor-brought-list">

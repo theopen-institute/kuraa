@@ -1,0 +1,391 @@
+# 0426 · Every component sealed, reaching the app only through hooks
+
+**Status: proposed.** For the owner to decide: the questions at the end. A plan; it builds nothing itself.
+
+It carries [0424](0424-the-sidebar-a-component-its-point-the-shells.md)'s seal from the sidebar to every other
+component, by [0418](0418-the-core-the-shell-and-surfaces.md)'s model: the core holds the fundamentals, and a component
+reaches the rest of the app only through hooks (points contributed to, services called, events listened to), each
+versioned, declared once, named in the manifest and gated by `may`. The editor is its own track
+([0423](0423-the-editor-a-component-its-contract-apart.md)), and the components that read it wait for its steps 1–3.
+The rename the building waited for is done ([0425](0425-packages-named-kuraa-writer.md)): the names below are
+`@kuraa-writer/*`.
+
+The owner, 6 December: every other existing component refactored the way the sidebar was.
+
+## What sealed means
+
+0424 sealed the sidebar in four ways, and each is a test a component from elsewhere has to pass:
+
+1. **Its imports.** Of Kuraa's, it imports only what the page or the host shares with every component
+   (`packages/feature-kit/shared-modules.json`), and its own dependencies.
+2. **Its look.** Every class it draws is styled by its own `styles`, with the theme's variables and feature-ui's
+   classes. The client's stylesheet styles none of them, and it brings no stylesheet the page would never load.
+3. **Its reach.** What it does to the app goes through its frame and `ctx` (file drags through `ctx.files`), never
+   through a library's state shared by luck (its own copy of Pragmatic drag and drop).
+4. **Its test.** It is built as a third party builds (`shared-modules.json`'s modules left out by exact name), its bundle
+   imports nothing else, and `checkComponent` passes on it.
+
+0424 left two rules unwritten: how a component's class names stay apart from everyone else's, and how its host half is
+checked (the sidebar has none). §3 writes them.
+
+## Where each component stands
+
+Measured on `main` at 6fc81b65, 6 December, with a script over each package's `src` that reads imports the way
+`checkSources` does, the client's `style.css` against each component's classes, and each Vue file's `<style>` blocks.
+Lines are the component's source, both halves.
+
+**Distance**, the closest first:
+
+- **near**: only its look (§3) and its test stand between it and sealed;
+- **kit**: it also needs the workspace's conventions from a kit, or another component's contract published (§2: H2, H3);
+- **drags**: it also needs `ctx.drag` (H4);
+- **host**: it also needs a new host hook (H6, H7);
+- **editor**: it reads the editor and waits for 0423's steps 1–3;
+- **format**: it waits for Format 4.0 (0418's "What follows", 2) and 0423's step 4.
+
+"SFC" counts the Vue files whose `<style>` block would be lost when the component is built as a third party builds.
+"Kernel" lists the values it imports from `@kuraa-writer/kernel`, which nothing shares.
+
+### Features
+
+| Component | Lines | Halves | Distance | What blocks it |
+|---|---:|---|---|---|
+| sidebar | 584 | page | **sealed** (0424) | its class names are not yet prefixed (`.connection-dot`) |
+| popup-menus | 16 | page | near | its test |
+| haptics | 35 | page | near | its test |
+| menu-bar | 98 | page | near | its test |
+| notifications | 100 | page | near | the client's `.pref-hint`, `.pref-check` (H1) |
+| publish | 219 | both | near | 1 SFC; the client's `button.primary`, `.danger`, `.modal-actions` (H1) |
+| history | 260 | page | near | 1 SFC |
+| quickopen | 333 | both | near | 1 SFC |
+| feature-example | 665 | both | near | its test (the example authors copy, so it goes early) |
+| theme-editor | 1239 | page | near | 1 SFC; `.menu-actions` (H1) |
+| onetext | 399 | page | kit | `files/contract`'s order (`buildTree`, `shownName`: H2); 1 SFC; `editor.embed` unchanged |
+| import-obsidian | 484 | both | kit | kernel `formerFieldName`, `slugify`; `import/contract`, `links/contract` (H3) |
+| preview | 529 | both | kit | `devices/contract` (H3); 1 SFC; `.banner`, `.error-details` (H1) |
+| templates | 770 | both | kit | kernel `pathForTitle`; `files/contract`'s `inOrder` (H2); 1 SFC |
+| details | 814 | both | kit | `inspector/contract`, `sets/contract` (H3); 3 SFC |
+| import-notion | 1233 | both | kit | kernel `slugify`, `fieldNames`, `kuraaField`, `KURAA_FIELD_PREFIX`; `import`, `links` contracts |
+| compile | 1630 | both | kit | kernel `proseWords`; `devices`, `files` contracts; 1 SFC |
+| import | 1638 | both | kit | kernel `filesFolderOf`, `folderName`, `pathForTitle`, `slugify`; `devices`, `compile`, `annotations` contracts; 1 SFC |
+| search | 2932 | both | kit | kernel `KURAA_FIELD_PREFIX`, `pageOf`, `proseWords`; `sets/contract`; 2 SFC |
+| corkboard | 627 | both | drags | Pragmatic (edges); kernel `proseWords`, `targetOf`; `files`, `details` contracts; 1 SFC |
+| files | 1569 | page | drags | Pragmatic (a tree's instructions, files from the computer, scrolling, a monitor); kernel `createdAt`, `untitledName`; the client styles `.tree-file`, `.tree-dir-row`, `.tree-space`; 1 SFC |
+| sets | 2590 | both | drags, editor | Pragmatic (edges); kernel `pathForTitle`; `inspector`, `files` contracts; `editor.underTitle`; the client styles `.set-row`; 3 SFC |
+| outline | 201 | both | editor | reads the open document's view; 1 SFC |
+| composition | 289 | page | editor | `editor.plugins`; kernel `liveWords`, `targetOf`; the client styles its three classes |
+| find | 425 | page | editor | `editor.plugins`; 1 SFC; bundles `prosemirror-search` (only it uses it) |
+| inspector | 602 | both | editor | reads the open document's view; kernel `filesFolderOf`; 3 SFC |
+| words | 645 | both | editor | `editor.footer` (to `shell.menus`' `documentFoot` in 0423 step 3); kernel `liveWords`, `targetOf`, `wordChange`; `inspector/contract`; 2 SFC |
+| subdocuments | 718 | both | editor | `editor.plugins`; kernel `pathForTitle`; `files`, `onetext` contracts |
+| cover | 1026 | both | editor | `editor.overTitle` (its document's files to `ctx.files.of`, 0423 step 2); kernel's images (`IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage`), `relativeTarget`, `workspacePath`; 2 SFC |
+| annotations | 1390 | both | editor | `editor.plugins`, `shown.places`, the open document; kernel `mergeLines` |
+| code | 1494 | both | editor | the runner (`kuraa.code` 1.1, 0423 step 2) and the chunks' controls the editor draws; the client styles `.chunk-button`, `.out-error`; 1 SFC |
+| coding | 1767 | both | editor | `editor.plugins`; kernel `mergeLines`; `annotations`, `search` contracts |
+| read-aloud | 1861 | both | editor | `editor.plugins`, `shown.places`, the open document; the client styles `.read-aloud-sentence`, `.read-aloud-word`; voices become its own point (H8) |
+| links | 2460 | both | editor | `editor.plugins`, the open document; 11 kernel values (document ids, the link scheme, imports, paths); `inspector/contract`; 1 SFC |
+| comments | 2563 | both | editor | `editor.plugins`; `annotations`, `devices`, `search` contracts |
+| library | 4449 | both | editor | `editor.embed`, `shown.places`, `shown.view` (to feature-kit in 0423 step 3); 15 kernel values (linkers, fields, paths, bibliography); `devices/contract`; 9 SFC; the client styles `.citation`, `.note-body`; references become its point (H8) |
+| devices | 4884 | both | editor | its document page imports format-pdf's `PdfView` (shared, not published) to draw over a PDF (H9, after 0423 step 3); 16 kernel values (quotes, linkers, `diff3`, `hunksBy`); 8 SFC |
+
+### Formats and block renderers
+
+| Component | Lines | Halves | Distance | What blocks it |
+|---|---:|---|---|---|
+| blocks-mermaid | 89 | page | near | its test |
+| format-text | 145 | both | format | kernel types (reached through editor-kit, 0423 Q9) |
+| format-rmarkdown | 152 | both | format | builds on format-pandoc's package (`createPandocType`, `createPandocEditor`: 0003), which is not published |
+| format-image | 319 | both | format | kernel types; 1 SFC |
+| format-pdf | 1727 | both | format | kernel types; 2 SFC; `PdfView` shared but unpublished; pdf.js's stylesheet is the one that styled `.sidebar` |
+| office | 2558 | both | format | kernel types; 1 SFC; run-components imports `office/component` |
+| format-pandoc | 8873 | both | format | 22 kernel values (merging, ids, links, words, widths); the client styles some 80 of its editor's classes (tasks, notes, citations, images, tables, columns, conflict blocks); its node views' look is the client's (`nodeviews.ts`); a format has no `styles` (H5) |
+
+### Run components (a host half alone)
+
+| Component | Lines | Distance | What blocks it |
+|---|---:|---|---|
+| tool-tinytex | 287 | near | its host test |
+| sync-git | 294 | near | its host test; its kind becomes the core's point (H8) |
+| env-podman | 445 | near | its host test |
+| voice-cloud | 650 | near | its host test; its kind becomes read-aloud's point (H8) |
+| voice-kokoro | 884 | near | its host test; as voice-cloud |
+| engine-r | 2099 | kit | kernel `findQuote`, `readable` (H2) |
+| device-remarkable | 2847 | kit | kernel `findQuote`, `readable` (H2); its kind becomes the Devices feature's point (H8) |
+| references-zotero | 1782 | host | imports format-pandoc (`pandocMarkdown` to parse and write a note, `readCitation`) (H6); its kind becomes the Library's point (H8) |
+| render-pandoc | 2214 | host | kernel `findQuote`; **the host imports it** (`render-page.ts`, `hub.ts`: the render page's programs and wire) (H7) |
+| references-file | 115 | — | no manifest, and nothing but a host test uses it: not a component today (Q11) |
+
+Language packs, themes and styles are data, and are sealed by being data. `language-en` is passed to the host by
+whoever starts it, as the formats' list is.
+
+### What reaches in from the core
+
+- **The client's stylesheet** styles some components' own classes: the file tree's rows, a set's row (both for a long
+  press on a touch screen), composition's and read aloud's decorations, code's chunk buttons, citations and notes
+  (the Library, the reference sources, format-pandoc's editor), and about 80 classes of format-pandoc's editor. And
+  **about 25 components lean on the client's common classes**: `.muted`, `button.primary`, `.danger`, `.banner`, `.empty`,
+  `.field`, `.pref-hint`, `.pref-check`, `.modal-actions`, `.error-details`, `.menu-actions`. feature-ui says a
+  component may rely on two classes only (`.dot`, `.sr-only`).
+- **Vue's `<style>` blocks**: 48 in 29 components. In the app they go into the app's one stylesheet. Built as a
+  component from elsewhere is built, they would be a CSS file the page never loads.
+- **The host imports one component**: render-pandoc (its page programs and their wire). The lint's `hostCore` refuses
+  engines, environments, tools and syncs, but not renderers. It also imports the formats' list (`@kuraa-writer/formats`)
+  in `host.ts`, `hub.ts` and `component-packages.ts`, as the lint allows (0207); language packs, by contrast, are
+  passed in by whoever starts the host.
+- **The client's `package.json`** still depends on format-pandoc, for two tests (`compare`, `restore`).
+- **No core code names a component's id any more.** 0417 removed those names. What is left is in comments and in the
+  shell's region name `inspector` (`PanelPlace`).
+- **The lint lets any component import another's `/contract`** (0146). A component from elsewhere can do that only for
+  the editor's, since no other contract is published or shared.
+
+### What the survey corrects
+
+- **Files dropped from the computer are the file tree's alone.** Sets and the corkboard import Pragmatic only to
+  reorder rows by their edges.
+- **Some contracts hold what is not their component's.** `files/contract` holds the workspace's order (`buildTree`,
+  `arranged`, `draftNames`, `shownName`, `inOrder`, `byShownName`, `placeName`, `nudgeName`), which seven components
+  read. A workspace's order is a fundamental (0418 §1), so it belongs to the core, not to the file tree that draws it.
+  `annotations/contract` holds a small kit for drawing (`KIT_CSS`, `button`, `el`, `useStyle`), which is a comment
+  kind's, and says so.
+
+## 1. What stays the core's, and why
+
+By 0418 §1's test (what two devices or two components must agree on), and 0423 §6:
+
+- **The workspace's conventions**: how a title becomes a path (`pathForTitle`, `untitledName`), a relative link
+  (`relativeTarget`, `workspacePath`), the header's field names (`fieldNames`, `kuraaField`, `formerFieldName`,
+  `writingFields`), a document's id and the link scheme (`DOCUMENT_ID`, `DOC_SCHEME`, `documentIdOf`,
+  `documentLinkOf`), imports (`isImportPath`, `importOf`), linkers (`linkerOf`, `whose`, `byView`), the order of
+  files, how words are counted (`proseWords`, `liveWords`, `targetOf`), how a quoted passage is found (`findQuote`,
+  `readable`), and how text is merged (`mergeLines`, `diff3`, `hunksBy`). Two components that disagree on any of these
+  break a workspace. So they stay the core's code and are **given to components through a kit** (H2), never copied.
+- **File drags, with the page's one copy of Pragmatic drag and drop** (H4). A drag starts in one component and ends
+  in another (a set's row onto a pane, a tree's row onto the editor), and the phone's touch drags (0347) are made from
+  the page's events. Both work only through one copy.
+- **The shell's frame and its common look**: the navigation column, panes, the layer, Settings, the ⋯ menu, and the
+  page's common classes, which move from the client to feature-ui (H1) so that components rely on a published package,
+  not on the client.
+- **Live editing, runs and renders, formats' registry, credentials, sync**: as 0418 and 0423 have them. A run kind's
+  point is the core's where its user is the core (syncs, engines, renderers), and a feature's where its user is a
+  feature (voices, devices, reference sources: 0418 §9, H8).
+- **Which components are Kuraa's own** (`@kuraa-writer/features`, `run-components`, `formats`). They stay built into the
+  app, as the sidebar is. The seal covers imports, look and test, not where a component is loaded from (Q1).
+
+## 2. The new shared hooks, built before the components that use them
+
+Each is a merge of its own, before any component that needs it. Where a version is given, it is the kit's next minor
+when it merges. `kuraa.page`'s next minor is 5.1 if it merges before 0423's step 2, which then takes 5.2; while no
+release has carried `kuraa.page` 5.0, an addition joins 5.0, as 0424's drags did.
+
+| | Hook | Kind | Version | For |
+|---|---|---|---|---|
+| H1 | **The page's common classes**, in feature-ui | a published stylesheet (`COMMON_STYLES`, the list `COMMON_CLASSES`) | feature-ui's next minor | about 25 components |
+| H2 | **The workspace's conventions**, `@kuraa-writer/feature-kit/workspace` | a shared module, host and page | feature-kit's next minor, as `/storage` and `/theme` | about 22 components |
+| H3 | **Components' contracts published and shared** | contract modules | each at its component's points | about 18 components |
+| H4 | **`ctx.drag`**: rows dragged and dropped, by edges or a tree's instructions, scrolling, files from the computer | page context (`kuraa.page`) | next minor | files, sets, corkboard |
+| H5 | **A format's `styles`** | `kuraa.format` | 3.4, or with Format 4.0 | every format |
+| H6 | **`kuraa.formats` on the host**: a document type by its id (`schema`, `parse`, `serialize`) | service | 1.0, one service with 0423's page half | references-zotero |
+| H7 | **A renderer's page programs** | `kuraa.run.code` | 1.1 | render-pandoc |
+| H8 | **The run kinds as points of whoever uses them** (0418 §9) | points | 1.0 each | the run components, read-aloud, the Library, Devices |
+| H9 | **A layer over a shown file's pages** | `shown.view` | 1.1, after 0423 step 3 | devices |
+
+**H1. The page's common classes.** feature-ui gets a closed list of classes, with their rules, that any component may
+use: `muted`, `primary` and `danger` buttons, `banner` (with `warn` and `info`), `empty`, `field`, `pref-hint`,
+`pref-check`, `modal-actions`, `error-details`, `menu-actions`, beside `dot` and `sr-only`. Their rules leave the
+client's `style.css` for feature-ui's `COMMON_STYLES`, which the core puts on the page once. The client keeps using
+them. A new common class is a feature-ui minor. The touch-screen rules for them (0294: what shows on hover shown, a
+field's text at 16px) move with them.
+
+**H2. The workspace's conventions.** A new shared entry of feature-kit, given to both halves. It **re-exports by name**
+the kernel's members listed in §1, as editor-kit re-exports the kernel's types, so the kernel keeps the code and stays
+unpublished, and the kit says what is relied on. It also takes the workspace's order from `files/contract`, by moving
+that code into the kernel, and the kernel's images (`IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage`). A format's needs
+(parsing, merging words, widths) stay with editor-kit, as 0423 Q9 has them.
+
+**H3. Contracts published and shared.** Each `/contract` that offers points or services a component from elsewhere may
+use is published alone, as `@kuraa-writer/editor/contract` is (0417's reading: `publishConfig.exports`,
+`files: ["dist"]`, its declarations by `contract-types.mjs`). It goes into the shared table, page or host by what it
+holds, so there is one copy and it is the provider's: the contracts carry pure functions over their component's data
+(`readSet`, `coerce`, `annotationsOf`, `findPassage`), which have to agree with the version that writes that data. That
+means annotations, compile, details, devices, files (`files.rows`), import, inspector, library, links, onetext, search,
+sets, subdocuments and templates. `check` learns where a component's point is declared from the point's id: a point
+`inspector.sections` is declared in `@kuraa-writer/inspector/contract`, named among the peers. What a contract holds
+that is the workspace's goes to H2 first.
+
+**H4. `ctx.drag`**, built on the page's one copy, as `fileDrags.ts` builds `dragFile` and `dropTarget`:
+
+```ts
+ctx.drag.item(element, { data, file?: path | (() => path | null) });  // a row dragged; `file` makes it a file's drag too, which panes take
+ctx.drag.target(element, {
+  accepts: (dragged) => boolean,                    // its own items (`data` is the component's, kept apart by its id), a file's, the computer's files
+  hitbox?: 'vertical' | 'horizontal' | { tree: { indent: number; level: number; mode: 'standard' | 'expanded' | 'last-in-group' } },
+  outside?: true,                                   // files and folders from the computer (0297, read as `droppedItems` reads them)
+  over(where | null), drop(dragged, where),         // where: an edge, or a tree's instruction (reorder above, below, make child, reparent)
+});
+ctx.drag.scroll(element);                          // scrolled while something is dragged near its edges
+ctx.drag.onDrag(fn);                               // told as a drag of the page starts, moves and ends (the tree's monitor)
+```
+
+The hitboxes are Pragmatic's own (`closest-edge`, `tree-item`), so the instructions a component is given are the ones
+it reads today. Each subscription is tracked with the part's other subscriptions, undone as it stops, and faked in
+`fakePageContext`. The lint's seal refuses `@atlaskit/pragmatic-drag-and-drop*` in every sealed component, as it does
+in the sidebar.
+
+**H5. A format's look.** A format's editor module and its shown view give `styles`, put on the page while the format is
+in use. The look of format-pandoc's editor (tasks, notes, tables, images, columns, conflict blocks) leaves
+`style.css`. This lands with Format 4.0, since node views' look is split between the format and the editor (0418 §7:
+meaning to the format, appearance to the editor).
+
+**H6. A type by its id, on the host.** references-zotero turns a Zotero note into Pandoc Markdown and back with
+format-pandoc's schema. It asks the core for the type instead (`ctx.service('kuraa.formats').type('pandoc-markdown')`)
+and reads `readCitation` from format-pandoc's contract (published with H3).
+
+**H7. A renderer's page programs.** The host's render page (0300: an iPhone's renders run in a page) takes
+render-pandoc's programs and wire directly. A renderer gives them through `kuraa.run.code` 1.1 instead, so the host
+imports no renderer, and `hostCore`'s lint refuses `@kuraa-writer/render-*` as it refuses engines.
+
+**H8. The run kinds as their users' points**, 0418 §9, decided there and left to a record of its own, which decides
+their members: syncs the core's (places a workspace's history is copied to, with the personal backup, 0422), voices
+read aloud's, devices the Devices feature's, reference sources the Library's. Code (engines, environments, tools,
+renderers) and formats stay the core's in run-kit. Each feature's point moves in the merge that seals that feature.
+
+**H9. A layer over a shown file.** Devices draws over a PDF's pages with format-pdf's `PdfView`, which is shared but not
+published. `shown.view` 1.1 gives a layer over each page (its size, its scale, as the format's view lays them out).
+`PdfView` then leaves the shared table, as 0417's reading foresaw.
+
+## 3. How a seal is kept
+
+0424's lint block and test, made general:
+
+- **One mark, in each package.** A component not yet sealed says so in its own `package.json` (`"unsealed": "0426"`),
+  and its merge removes the line. The lint and the test read every component package from it. So **a new component is
+  sealed from its first commit**, two merges never edit the same list, and when the last mark goes, so does the field.
+- **The lint**: `sealed` (0424's block) applies to every component package without the mark. It allows Kuraa's
+  modules from the shared table (the page's in a page half, the host's in a host half) and the published contracts, and
+  refuses Pragmatic drag and drop. Where a component is sealed, `contractOnly` and `CLIENT_EXTRA` have nothing more to
+  say, and they go once every component is sealed.
+- **The test** (`packages/component-test/test/sealed.test.ts`, 0424's `sidebar.test.ts` made general): for each
+  sealed component, its page half built with Vite as the template builds (shared modules left out by exact name), its
+  host half as the template builds it (and for Bare where its `runtimes` say so), both checked by `checkComponent`, and
+  its sources by `checkSources`. Each component a `describe` of its own, so one can be run alone (`-t files`).
+- **The template's build**, 0424's leftover: it gets Vue's plugin and builds `.vue` files, so what the test builds is
+  what an author gets.
+- **A component's look comes from its own CSS file**: `styles.css`, imported as a string (`import STYLES from
+  './styles.css?inline'`, which Vite supports) and returned as the part's `styles`. There are no `<style>` blocks in
+  its `.vue` files (Q6). The test checks the bundle brings no stylesheet, as the sidebar's does.
+- **Class names are prefixed** (Q4). After the `.sidebar` collision with pdf.js, a shadow root was the other choice
+  0424 named. It does not fit here: contributions nest across components (a details section inside the inspector, a
+  comment's marks inside the editor's text, a file's marks on the tree's rows, a dialog in the shell's layer), so a
+  surface's shadow root would keep each contribution's own styles out. Focus, the one keyboard map and Escape would
+  also cross shadow boundaries. So:
+  - every class a component draws or styles starts with its id and `-`: `sets-row`, `files-tree-dir`, and for a
+    component from elsewhere `acme-wordcloud-…`;
+  - **every selector in its `styles` names one of its own classes**, so a bare `button {}` or a `.ProseMirror-…` that is
+    not under its own class is refused. The theme's variables and feature-ui's common classes are free to use;
+  - **checked by `checkComponent`**: the part is started with the fakes (`fakePageContext`), its returned `styles`
+    parsed with PostCSS's selector parser (an established library, already among Vite's), and the static class names in
+    its bundle (Vue's compiled `class:` strings) read too. Dynamic names are left to review;
+  - **and the other way**: a test in the client checks that `style.css` styles no class with a component's prefix.
+- **What the core keeps styling** is the frame: the column a navigation surface is drawn in, a pane, a dialog's
+  window, a panel's heading. These use the core's own classes.
+
+## 4. The order
+
+One component per merge, smallest first, each its own branch. Building waited for the rename, which is done (0425).
+The editor's track runs alongside: 0423 step 1 is already being built (`worktree-423-rooms`).
+
+0. **The seal kept for every component** (§3): the `unsealed` mark on every component but the sidebar, the general
+   lint and test, the prefix check and the client's opposite check, the template's build with Vue, and the sidebar's
+   classes prefixed (`.connection-dot` becomes `sidebar-connection-dot`). The test starts with the sidebar alone.
+1. **The shared hooks**, each a merge: H1 (common classes), H2 (the workspace's conventions), H3 (contracts published
+   and shared), H4 (`ctx.drag`). H8's record is written and decided alongside, since its points land in step 5.
+2. **Near**, smallest first: popup-menus, haptics, blocks-mermaid, menu-bar, notifications, publish, history,
+   tool-tinytex, sync-git, quickopen, env-podman, voice-cloud, feature-example, voice-kokoro, theme-editor.
+3. **Kit**: onetext, import-obsidian, preview, templates, details, import-notion, compile, import, engine-r,
+   device-remarkable, search. Then H6 and references-zotero, and H7 and render-pandoc.
+4. **Drags**: corkboard, files. Sets waits for step 5, for its band under the title.
+5. **After 0423's steps 1–3** (the editor's readers; a reader of the editor's points gives up nothing it had before,
+   but it is sealed against the contract as it ends up, and away from the files those steps change): outline,
+   composition, find, inspector, words, subdocuments, cover, annotations (before coding and comments, which use its
+   contract), code, coding, read-aloud (with voices, H8), links, comments, sets, library (with reference sources, H8),
+   then H9 and devices (with devices, H8). `editor.embed`'s callers do not wait: the service keeps its contract,
+   and only its provider moves (onetext).
+6. **The formats, after Format 4.0 and 0423's step 4**, with H5: format-text, format-rmarkdown (with format-pandoc's
+   contract), format-image, format-pdf, office, format-pandoc.
+7. **The end**: no `unsealed` mark left; `contractOnly`, `CLIENT_EXTRA` and the `FEATURES` list's exceptions go from
+   the lint; the wiki's *Making components* says that Kuraa's own components pass the same check as anyone's.
+
+## What it costs
+
+- **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's
+  record.
+  Most are small. The large ones are devices, library, search and format-pandoc.
+- **`style.css` loses its components' rules** (well over a hundred with format-pandoc's editor), and 48 `<style>` blocks
+  become 29 `styles.css` files.
+- **Browser specs change with their components' classes**: 49 of the 80 specs locate something by a class (136 classes
+  in all, `.devices-tree-row`, `.code-node`, `.pdf-overlay` the most read). Each merge renames its component's classes
+  in its specs, and gives a test id where a spec reads a class for something other than its look.
+- **feature-kit gains `/workspace` and `ctx.drag`; feature-ui its common classes; 15 contracts are published** (format-pandoc's among them). They
+  are added before any release carries them, so as additions, not majors.
+- **No person's data changes.** Class names, contracts' homes and imports are code. Manifests change only for H8.
+
+## Risks
+
+- **Performance.** Each running part puts its `styles` on the page, so about 45 `<style>` elements in place of one
+  sheet. That costs little to parse, but a part's look exists only while it runs. A contribution drawn inside another
+  surface (a details section in the inspector) loses its look with its part, which is right, as it is then not drawn.
+  `ctx.drag` adds one call per row registered and nothing per move. The seal test builds every component with Vite,
+  roughly 2–4 seconds each, about three minutes in all on CI. Locally only the component's own `describe` is run.
+- **The phone.** Touch drags (0347) are made from browser events that the page's Pragmatic takes. `ctx.drag` keeps
+  that copy, so the tree and sets still drag on a phone. A component's touch rules (a long press's callout, sizes for
+  a finger) move into its `styles` with the rest, so each component with touch rules (files, sets, the formatting
+  bar's neighbours) is tried in WebKit at a phone's width before it merges. Host halves on Bare (iOS) are checked
+  against Bare's module table by the same test.
+- **One copy of each library.** Yjs stays the session's (the lint's `noYjs`). ProseMirror's packages, Vue and
+  CodeMirror's core are shared. Pragmatic becomes the page's alone (H4). pdf.js stays format-pdf's alone once `PdfView`
+  leaves the table (H9). Two libraries are bundled by one component each, `prosemirror-search` (find) and
+  `prosemirror-tables` (format-pandoc); a second user of either makes it a shared module. The seal test fails a
+  component that bundles a shared module.
+- **Other chats in the same files.** `style.css` loses rules in nearly every merge, and so does the editor's track (its
+  260 lines). The hunks are apart, but they do have to take turns. `feature-kit/src/client.ts` gains `ctx.drag` while
+  0423's step 2 adds to `kuraa.page`, so the minors are numbered as they merge. `eslint.config.js` and the test read the
+  packages' marks, so no list is edited per component. The worktrees open now are the rooms (0423 step 1), the
+  personal backup (0422) and a locked feature-5-0. The backup touches syncs, which is H8.
+- **Prefixes in specs.** A class renamed breaks the specs that locate by it (49 of 80 do, for some class). `pnpm
+  e2e-for` names the specs a component's files reach, and those are run in the merge that renames them.
+
+## Questions for the owner
+
+1. **The scope.** Every component, Kuraa's own included, sealed to the bar a component from elsewhere meets (imports,
+   look, test), and still built into the app. Or Kuraa's own also loaded as components from elsewhere are.
+   *Recommended: sealed, still built in. Loading from elsewhere changes nothing that sealing tests, and it can come
+   later on its own.*
+2. **The workspace's conventions** (H2): a shared kit module re-exporting the kernel's members by name. Or the kernel
+   published and shared whole, or each component its own copy. *Recommended: the kit module. The kit then says what is
+   relied on, the kernel stays the core's to change, and copies would disagree.*
+3. **Components' contracts** (H3): published and shared, one copy, the provider's. Or published and bundled into each
+   user. *Recommended: shared. Their functions read their component's data and have to agree with the version that
+   writes it.*
+4. **Class names** (§3): a prefix (the component's id), every selector under one of its own classes, checked on the
+   parsed `styles`. Or a shadow root per surface. *Recommended: the prefix. Contributions nest across components, and a
+   shadow root would keep their styles out.*
+5. **The common classes** (H1): a closed list in feature-ui, moved out of the client. Or every component styles its own
+   buttons, banners and fields. *Recommended: feature-ui's list. Components look alike, and the theme reaches them in
+   one place.*
+6. **A component's look** (§3): a `styles.css` imported `?inline`, no `<style>` blocks in its `.vue` files. Or strings
+   in TypeScript, as the sidebar's `styles.ts`. *Recommended: the CSS file. An editor reads it as CSS, and Vite makes
+   the string.*
+7. **Drags** (H4): `ctx.drag` in the page's context, with Pragmatic's hitboxes, scrolling and the computer's files. Or
+   Pragmatic made a shared module that components import. *Recommended: `ctx.drag`. Drags between components and the
+   phone's drags work only with one copy, and a library's API would become Kuraa's contract by accident.*
+8. **The mark** (§3): `"unsealed"` in each package until its merge, new packages sealed from their first commit. Or
+   one list of sealed components. *Recommended: the mark. No two merges edit the same line, and nothing new starts
+   unsealed.*
+9. **The renderer's page programs** (H7): given through `kuraa.run.code` 1.1. Or render-pandoc declared the core's.
+   *Recommended: the point. Pandoc is one renderer, and another would need the same way in.*
+10. **The order** (§4): hooks first, then near, kit, drags; the editor's readers after 0423's steps 1–3; formats after
+    Format 4.0 and 0423's step 4. *Recommended: each step is worth having alone, and the early ones touch nothing the
+    editor's track touches but `style.css`.*
+11. **references-file**, a reference source with no manifest that only a host test uses: made a run component (a
+    manifest, in `run-components`), or moved into the host's tests. *Recommended: a run component, if a CSL JSON file
+    on the computer is wanted as a library; otherwise the test's fixture.*

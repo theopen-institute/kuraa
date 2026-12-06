@@ -1,15 +1,13 @@
 // The features at work in an open document's room (0082, Editor.vue's): each contribution to the editor's plugins
-// (`editor.plugins`, 0417 §1) given the document and the room's state for its feature, where the room was started with
-// it; opened again once a feature's state is seeded later; their plugins, each guarded (0189); and stopping them all as
-// the document closes, one that fails never keeping the others from it.
+// (`editor.plugins`, 0417 §1) given the document and the room's state for its feature (`kuraa.rooms`' `state`), where
+// the room was started with it; opened again once a feature's state is seeded later; their plugins, each guarded
+// (0189); and stopping them all as the document closes, one that fails never keeping the others from it.
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { sourceMapOf } from '@kuraa-writer/kernel';
-import type { FeatureState } from '@kuraa-writer/feature-kit/client';
+import type { FeatureState, Room } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
 import type { FormatCommands } from '@kuraa-writer/editor-kit';
-import type { RoomConnection } from '@kuraa-writer/session/client';
 import type { Plugin } from 'prosemirror-state';
-import type { HostApi } from './api.js';
 import type { ActiveFeature } from './features.js';
 import { guardPlugin } from './guardPlugin.js';
 import { contributedTo } from './pointsInUse.js';
@@ -17,10 +15,10 @@ import { contributedTo } from './pointsInUse.js';
 export interface RoomFeaturesContext {
   /** The features on (0082). */
   features: ActiveFeature[];
-  conn: RoomConnection;
+  /** The document's room, ready (the core's: `kuraa.rooms`). */
+  room: Room;
   type: DocumentType;
   path: string;
-  api: HostApi;
   /** Whether this person may not change the document, as it opens. */
   readOnly: boolean;
   /** Whether the document was closed meanwhile. */
@@ -42,26 +40,25 @@ export interface RoomFeaturesContext {
 export type RoomFeatureEditor = { id: string; editor: EditorParts; state: FeatureState | null };
 
 export function openRoomFeatures(ctx: RoomFeaturesContext) {
-  const { conn, type, path, api } = ctx;
+  const { room, type, path } = ctx;
   // Features (0082): each given the room's state for it, where the room was started with it (else nothing it does here would be kept).
   const stops: (() => void)[] = [];
   // Each feature's room state once, for all its contributions.
-  const rooms = new Map<string, { room: ReturnType<RoomConnection['feature']> | null; state: FeatureState | null; followed: boolean }>();
+  const rooms = new Map<string, { state: FeatureState | null; seedable: boolean; followed: boolean }>();
   const editors: RoomFeatureEditor[] = contributedTo(ctx.features, EDITOR_PLUGINS).flatMap(({ active: { feature, status }, value }) => {
     // Yours: your own map in the room, where your device seeded it from your file (0082). A document you may not change
     // is still yours to annotate.
     let r = rooms.get(feature.id);
     if (!r) {
-      const me = status.me;
-      const room = me ? conn.feature(feature.id, type.schema, me) : null;
-      r = { room, state: room?.seeded() ? room : null, followed: false };
+      const state = room.state(feature.id);
+      r = { state, seedable: !state && !!status.me, followed: false };
       rooms.set(feature.id, r);
     }
-    const { room, state } = r;
+    const { state, seedable } = r;
     try {
       const editor = value.open({
         path, type, schema: type.schema, readOnly: ctx.readOnly, state,
-        companions: async (suffix) => (await api.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
+        companions: (suffix) => room.companions(suffix).catch(() => []),
         sourceMap: (doc) => sourceMapOf(type, doc, type.parse(type.serialize(doc))),
         redraw: () => ctx.redraw(),
         openLink: (href) => ctx.openLink(href),
@@ -71,9 +68,9 @@ export function openRoomFeatures(ctx: RoomFeaturesContext) {
       r.followed = true;
       if (state) stops.push(state.observe(() => ctx.redraw()));
       // Seeded later (turned on, or your device came, while the room was open): opened again, with its state.
-      else if (room) {
-        const off = conn.onSeeded(() => {
-          if (!room.seeded() || ctx.cancelled()) return;
+      else if (seedable) {
+        const off = room.onSeeded(() => {
+          if (!room.state(feature.id) || ctx.cancelled()) return;
           off();
           setTimeout(() => {
             if (!ctx.cancelled()) ctx.reopen();

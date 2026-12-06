@@ -27,6 +27,8 @@ export interface VersionsContext {
   path: () => string | null;
   type: () => DocumentType | undefined;
   editor: () => InstanceType<typeof Editor> | null;
+  /** Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts); null if it is not. */
+  savePaused: () => string | null;
   viewing: () => Viewing | null;
   notice: Ref<Notice | null>;
   fail: (e: unknown) => void;
@@ -98,7 +100,7 @@ export function useVersions(ctx: VersionsContext) {
     const v = ctx.viewing();
     if (!v) return;
     const date = v.commit ? S.versions.date(v.commit.date) : null;
-    const paused = ctx.editor()?.savePaused();
+    const paused = ctx.savePaused();
     if (paused) {
       notice.value = { kind: 'warn', text: S.versions.restorePaused(paused), document: true };
       return;

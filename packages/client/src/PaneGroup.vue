@@ -5,20 +5,20 @@
 import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
 import type { FormatEditor } from '@kuraa-writer/editor-kit';
-import type { OpenIn } from '@kuraa-writer/feature-kit/client';
+import type { OpenIn, Room, RoomsService } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { CarriedEdits, Place } from './Editor.vue';
+import type { Place } from './Editor.vue';
 import type { FeatureHost } from './featureHost.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import type * as L from './layout.js';
 import type { PaneDrops } from './paneDrops.js';
 import type { Pane } from './panes.js';
+import type { ChunkRunner } from './runs.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { ShownTab } from './TabStrip.vue';
-import type { EditorStatus } from './types.js';
 import Editor from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from './FeatureMount.vue';
@@ -68,7 +68,6 @@ export interface PaneGroupApp {
   /** The formatting bar over the text, on a computer (0396): shown. */
   readonly formatBar: boolean;
   readonly drafts: Set<string>;
-  readonly carriedEdits: { path: string; edits: CarriedEdits } | null;
   readonly features: FeatureHost['features']['value'];
   readonly overPanels: FeatureHost['overPanels']['value'];
   readonly footPanels: FeatureHost['footPanels']['value'];
@@ -79,7 +78,7 @@ export interface PaneGroupApp {
   readonly drops: PaneDrops;
   /** One pane seen at a time (0343: too narrow for two side by side). */
   readonly narrow: boolean;
-  fh: Pick<FeatureHost, 'editorCommands' | 'menuItems' | 'messages' | 'closePanel' | 'known' | 'citing'>;
+  fh: Pick<FeatureHost, 'editorCommands' | 'menuItems' | 'closePanel' | 'known' | 'citing'>;
   paneStyle: (group: string) => Record<string, string | undefined>;
   activateGroup: (group: string) => void;
   shownTabs: (group: string) => ShownTab[];
@@ -106,25 +105,23 @@ export interface PaneGroupApp {
   fileAt: (p: string | null) => TreeFile | null;
   editorRef: (group: string) => (c: unknown) => void;
   editorFor: (typeId: string) => FormatEditor | undefined;
+  /** Documents' rooms as a pane's editor is given the service (`kuraa.rooms`), its rooms held by the pane (rooms.ts). */
+  roomsFor: (group: string) => RoomsService;
+  /** A room's runner (the core's, until `kuraa.code` 1.1). */
+  runnerOf: (room: Room) => ChunkRunner | null;
+  /** A note about the open document, as an editor module says one. */
+  notify: (text: string, kind: 'info' | 'warn') => void;
   readOnlyIn: (group: string) => boolean;
   placeOf: (tab: L.Tab | null, active: boolean) => Place | null;
   keepPlace: (key: string, place: { editor: Place }) => void;
   placeKey: (tab: string, t: L.TabTarget) => string;
   jumped: () => void;
   textFocused: () => void;
-  setStatus: (pane: Pane, s: EditorStatus | null) => void;
   setLiveTitle: (p: string, t: string | null) => void;
   setLiveIcon: (p: string, icon: string | null) => void;
   setLiveConflicts: (p: string, n: number) => void;
-  treeSoon: () => void;
-  followGone: (from: string, to: string | null) => void;
-  carry: (to: string, edits: CarriedEdits) => void;
-  carryTaken: () => void;
   openLink: (href: string, from: string | null) => void;
   openFile: (p: string) => void;
-  toolsChanged: () => void;
-  committed: () => void;
-  outsideConflict: (savedAs: string, group: string) => void;
   paneText: (group: string) => string | null;
   view: (commit: CommitInfo | null, group: string) => void;
   restoreVersion: () => void;
@@ -259,11 +256,13 @@ defineProps<{
             :key="`${app.api.baseUrl}|${v.path}|${v.type.id}`"
             :api="app.api"
             :settings="app.settings"
+            :rooms="app.roomsFor(v.id)"
+            :runner-of="app.runnerOf"
+            :notify="app.notify"
             :path="v.path"
             :type="v.type"
             :show-source="v.pane.showSource"
             :format-bar="app.formatBar"
-            :run="app.workspace?.run ?? null"
             :format-editor="app.editorFor(v.type.id)"
             :read-only="app.readOnlyIn(v.id)"
             :features="app.features"
@@ -280,22 +279,12 @@ defineProps<{
             @jumped="app.jumped()"
             :focus-text="v.active && app.textFocus === v.path"
             :draft="app.drafts.has(v.path)"
-            :carried="app.carriedEdits?.path === v.path ? app.carriedEdits.edits : null"
             @text-focused="app.textFocused()"
-            @status="(s) => app.setStatus(v.pane, s)"
             @title="(t) => app.setLiveTitle(v.path!, t)"
             @icon="(i) => app.setLiveIcon(v.path!, i)"
             @conflicts="(n) => app.setLiveConflicts(v.path!, n)"
-            @files-changed="app.treeSoon()"
-            @gone="(to) => app.followGone(v.path!, to)"
-            @carry="(to, edits) => app.carry(to, edits)"
-            @carry-taken="app.carryTaken()"
             @open-link="(href) => app.openLink(href, v.path)"
             @open-file="(p) => app.openFile(p)"
-            @tools-changed="app.toolsChanged()"
-            @committed="app.committed()"
-            @outside-conflict="(s) => app.outsideConflict(s, v.id)"
-            @feature-message="(f, m, p) => app.fh.messages.emit(f, m, p)"
           >
             <!-- Features' panels over the open document (the Outline: 0089): the active pane's. -->
             <template #over>

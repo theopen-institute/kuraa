@@ -1,15 +1,16 @@
 // A document's live editor drawn in a component's element (0148: `mountEditor`, App.vue's): the app's own editor,
-// embedded (EmbeddedEditor), with what the open document's has: its type and its format's editor, what the host runs,
+// embedded (EmbeddedEditor), with what the open document's has: its type and its format's editor, its room (the core's),
 // the features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
 import { defineComponent, getCurrentInstance, h, render } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem, ShellProviders } from '@kuraa-writer/feature-kit/client';
+import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem, Room, RoomsService, ShellProviders } from '@kuraa-writer/feature-kit/client';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
 import type { FormatEditor, Spelling } from '@kuraa-writer/editor-kit';
-import type { HostApi, RunInfo } from './api.js';
+import type { HostApi } from './api.js';
 import type { BoundCommand } from './commands.js';
 import type { ActiveFeature } from './features.js';
+import type { ChunkRunner } from './runs.js';
 import type { Settings } from './settings.js';
 import { S } from './strings.js';
 import EmbeddedEditor from './EmbeddedEditor.vue';
@@ -20,8 +21,10 @@ export interface EmbedContext {
   /** A file's type, as the file list says it. */
   fileType: (p: string) => string | null | undefined;
   registry: () => TypeRegistry;
-  /** What the host runs. */
-  run: () => RunInfo | null;
+  /** Documents' rooms (`kuraa.rooms`), the core's, for an editor held by no pane (rooms.ts). */
+  rooms: () => RoomsService;
+  /** A room's runner (the core's, until `kuraa.code` 1.1). */
+  runnerOf: (room: Room) => ChunkRunner | null;
   /** A format's editor module, unless this person turned it off. */
   formatEditor: (typeId: string) => FormatEditor | undefined;
   features: () => ActiveFeature[];
@@ -46,6 +49,15 @@ export function useEmbedEditor(ctx: EmbedContext) {
     // Its host, file and type as it was made; the rest read each time it is drawn, so that it follows the app as the
     // open document's editor does (settings changed, a feature turned on, what the host runs), not as they were.
     const api = ctx.api();
+    // Its rooms, the core's, followed to say its file went elsewhere (renamed, moved, deleted): the component's to act on.
+    const core = ctx.rooms();
+    const rooms: RoomsService = {
+      open: (path, options) => {
+        const room = core.open(path, options);
+        room.onGone((to) => o?.onGone?.(to));
+        return room;
+      },
+    };
     let inner: { view?: () => PMView | null } | null = null;
     const Live = defineComponent({
       name: 'LiveEmbeddedEditor',
@@ -55,9 +67,10 @@ export function useEmbedEditor(ctx: EmbedContext) {
         },
         api,
         settings: ctx.settings(),
+        rooms,
+        runnerOf: ctx.runnerOf,
         path: p,
         type: t,
-        run: ctx.run(),
         formatEditor: ctx.formatEditor(t.id),
         features: ctx.features(),
         citing: ctx.citing(),
@@ -65,7 +78,6 @@ export function useEmbedEditor(ctx: EmbedContext) {
         featureItems: ctx.featureItems,
         spelling: ctx.spelling(),
         writableUntilKnown: ctx.writableUntilKnown(),
-        onGone: (to: string | null) => o?.onGone?.(to),
         compact: !!o?.compact,
         // A link written relative to this document, not to the one open in the pane.
         onOpenLink: (href: string) => ctx.openLink(href, p),

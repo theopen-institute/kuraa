@@ -1,9 +1,14 @@
 // Publish's page part (0328; 0417 §3): Publish… in the open document's menu (`shell.menus`), where the workspace is
 // shared through a server, opening the Publish dialog (0268) over the page (`shell.surfaces`, the dialog layer).
+//
+// Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
+// from styles.css, every class it draws starting "publish-", beside feature-ui's common ones).
+// packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
 import PublishDialog from './PublishDialog.vue';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** Its surface's id: the feature's own. */
 const SURFACE = 'publish';
@@ -26,6 +31,7 @@ export const publishPage = definePage('publish', (ctx) => ({
       documentMenu: () => (ctx.service('kuraa.publications').offered() ? [{ label: S.menu, testid: 'menu-publish', run: () => ctx.window.open(SURFACE) }] : []),
     }),
   ],
+  styles: STYLES,
 }));
 
 export const clients = { publish: publishPage };

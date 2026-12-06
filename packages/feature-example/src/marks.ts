@@ -13,6 +13,12 @@
 // `start` and `end` are offsets in the document's text (JavaScript's); the quote
 // is the truth, the offsets say where to look first. A mark whose passage cannot
 // be found keeps its quote, with no offsets, and is never dropped.
+import type { Json } from '@kuraa-writer/feature-kit';
+
+/** What a mark is in a room: its ends as anchors, or (lost) where it last was. Both halves read it. */
+export type RoomMark =
+  | { from: Json; to: Json; quote: string; by: string; color: string }
+  | { lost: true; start: number | null; end: number | null; quote: string; by: string; color: string };
 
 /** The folder beside a document, and each person's file's extension. */
 export const SUFFIX = '.marks';

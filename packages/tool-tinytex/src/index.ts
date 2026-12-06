@@ -17,6 +17,9 @@
 // the digest of its multi-architecture index (pins.json; scripts/pin-images.mjs
 // updates it), so that what is published under its tag next is not taken
 // unseen (0136).
+//
+// Sealed (0426): its host half imports only run-kit, which the host shares, and its own files;
+// packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it so.
 import { APT_UPDATE, defineRunComponent, type Tool } from '@kuraa-writer/run-kit';
 import { ADD_SH, INSTALL_SH } from './scripts.js';
 import { missingParts, validPart } from './missing.js';

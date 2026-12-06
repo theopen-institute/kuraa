@@ -1,0 +1,19 @@
+/* Quick open (0157, 0192): every class it draws starts "quickopen-" (0426 §3), beside feature-ui's common ones (`muted`)
+   and what feature-ui's DocIcon draws (`file-icon`, `doc-icon`), styled here only under its own list. */
+/* Always as tall: the core centres its dialogs, so a box that grew and shrank with the list would move the field as letters are typed. */
+.quickopen-dialog { width: min(600px, 92vw); display: grid; grid-template-rows: auto minmax(0, 1fr); height: min(440px, 70vh); }
+/* On a phone, the shell draws it the whole window (its narrow form, 0417 §2): all of it the list's. */
+.surface-narrow-full .quickopen-dialog { width: auto; height: 100%; }
+.quickopen-dialog input { margin: 12px; font-size: var(--fs-15); padding: var(--sp-8) var(--sp-10); }
+.quickopen-list { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-8); overflow: auto; }
+.quickopen-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; }
+.quickopen-list li.quickopen-chosen { background: var(--selected); }
+.quickopen-list :is(.file-icon, .doc-icon) { align-self: center; }
+.quickopen-list .doc-icon-text { width: 14px; flex: 0 0 auto; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.quickopen-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quickopen-where { font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quickopen-list mark { background: none; color: inherit; font-weight: 700; }
+.quickopen-empty { margin: 0; padding: var(--sp-4) var(--sp-16) var(--sp-16); font-size: var(--fs-13); }
+/* The commands (0192): the name, whose it is, its keys at the right. */
+.quickopen-commands li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; }
+.quickopen-keys { font: inherit; font-size: var(--fs-12); white-space: nowrap; }

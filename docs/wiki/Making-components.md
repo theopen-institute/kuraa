@@ -57,12 +57,17 @@ DOM, inside the element given. A page part gives its CSS as `styles`, on the pag
 - `ctx.files`: the workspace's files (list, open, create, move, delete, place, their marks), each write gated by
   `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
-  tree's.
+  tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
+  pasted into it kept beside it, who made a commit), until you `close()` it.
 - `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
-  surfaces.
+  surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where find's bar goes),
+  `openLink(href, from)` (a link followed as ⌘-click does), and `editorCommands()` (every component's `editor`
+  commands, by feature and id, with their keys).
+- `ctx.provider(slot)`: the component that fills a slot (below), as the one you use (citing, say).
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
 - `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
-  core's: `kuraa.documents`, `editor.embed`, `kuraa.sync-state`, `kuraa.rooms`, …, each named in `uses`), `ctx.moment`,
+  core's: `kuraa.documents`, `editor.embed`, `kuraa.sync-state`, `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks`,
+  `kuraa.code`, …, each named in `uses`), `ctx.platform(name)` (the device's: `spelling`, `speech`, …), `ctx.moment`,
   `ctx.explain`.
 
 `kuraa.sync-state` says how the open workspace syncs, as facts: for each other device and online copy, up to date,
@@ -75,6 +80,14 @@ who is here, a component's `state(feature)`, `fileText()`, being told it was rep
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
 `snapshot`), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
 `may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.
+
+An editor of yours has the rest of what Kuraa's own editor uses the same way. `kuraa.formats` gives a document type's
+editor module (`editor(type)`: its keys, cues, header; none where the person turned it off), the languages formats give
+to highlight in, and `onChange` as either changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
+which renderer `claims` a fenced block, the block drawn as the person sees it (checked before you have it), one `keep`
+for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s `runner(room)` (1.1) gives a document's
+runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
+through the component that draws chunks (`drawer()`); what the host runs and where stays Kuraa's.
 
 A kind of personal backup is a contribution to the core's `kuraa.backups` from a host part: what people call it, an
 example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are
@@ -181,7 +194,9 @@ A feature's `scope` says who switches it on, and where it runs:
 `@kuraa-writer/component-test` checks a built component (`checkComponent`), starts a real host with it (`startTestHost`),
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
-with `fakeRooms`), `fakeHostContext` (its settings
+with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code`, made with `fakeFormats`,
+`fakeBlocks` and `fakeCode`; `texts` for `files.of`, `providers`, `editorCommands`, and the links followed and layers
+over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, and `fakePlatform`.
 The template's test uses them.
 

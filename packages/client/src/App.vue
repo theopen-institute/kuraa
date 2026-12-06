@@ -2,7 +2,7 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { type DocumentVersion, type OpenIn } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
@@ -31,6 +31,7 @@ import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { useRenames } from './renames.js';
+import { useRooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
 import { usePanes } from './panes.js';
 import { usePaneCommands } from './paneCommands.js';
@@ -185,7 +186,9 @@ const historyKey = ref(0);
 
 // The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs, and each pane's
 // live editor; the active group's tab shown is what is open (panes.ts).
-const { layout, panes, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource, paneEditors, editorRefs, editorRef, editor } = usePanes();
+const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource, paneEditors, editorRefs, editorRef, editor } = usePanes({
+  standing: (group) => rooms.standing(group),
+});
 /** A file's permissions, open (0066, 0067): its path, and what it is called. */
 const permissionsFor = shallowRef<{ path: string; name: string } | null>(null);
 function openPermissions(p: string) {
@@ -301,6 +304,8 @@ const fh = useFeatureHost({
   platform: () => props.shell.platform ?? NO_PLATFORM,
   // How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`).
   syncState: () => syncState,
+  // Documents' rooms (0423 §4: `kuraa.rooms`), held by no pane.
+  rooms: () => rooms.serviceFor(null),
   documentShown: () => !!(path.value && type.value && !viewing.value),
   documentPath: () => (path.value && type.value && !viewing.value ? path.value : null),
   // A version of the open document shown in its place, where History's panel stays (0317).
@@ -868,13 +873,30 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
 
 // Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,
 // 0178) (renames.ts).
-const { renaming, settleCutOff, followGone, filesApi, carriedEdits } = useRenames({
+const { renaming, settleCutOff, followGone, filesApi } = useRenames({
   api,
   files,
   layout,
   refreshTree: () => refreshTree(),
   followRename: (from, to, skip) => followRename(from, to, skip),
   keepLayout: () => keepLayout(),
+});
+
+// Documents' rooms, the core's (0423 §4: `kuraa.rooms`): connected here, each one's standing kept for the shell, what
+// the host says in them handled here, what was typed carried across a replaced room or a rename (rooms.ts). Each
+// editor opens its room through the service, a pane's held by its group.
+const rooms = useRooms({
+  api: () => api.value,
+  settings: () => settings.value,
+  typeOf: (p) => typeAt(p),
+  run: () => workspace.value?.run ?? null,
+  me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
+  committed: () => void historyKey.value++,
+  filesChanged: () => treeSoon(),
+  toolsChanged: () => void toolsKey.value++,
+  featureMessage: (feature, message, p) => fh.messages.emit(feature, message, p),
+  outsideConflict: (savedAs, group) => outsideConflict(savedAs, group),
+  gone: (from, to) => void followGone(from, to),
 });
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
@@ -906,7 +928,8 @@ const { mountEmbedded } = useEmbedEditor({
   settings: () => settings.value,
   fileType: (p) => files.value.find((f) => f.path === p)?.type,
   registry: () => registry.value,
-  run: () => workspace.value?.run ?? null,
+  rooms: () => rooms.serviceFor(null),
+  runnerOf: rooms.runnerOf,
   formatEditor: editorFor,
   features: () => features.value,
   citing: () => fh.citing.value,
@@ -991,7 +1014,7 @@ onBeforeUnmount(() => clearTimeout(offlineTimer));
 const rejected = computed(() => status.value?.connection === 'unauthorized');
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
-watch(() => [...panes.values()].reduce((n, p) => n + (p.status?.unsynced ?? 0), 0), (n) => props.shell.unsent?.(n));
+watch(() => rooms.unsent(), (n) => props.shell.unsent?.(n));
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();
   else location.reload();
@@ -1008,6 +1031,7 @@ const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
   path: () => path.value,
   type: () => type.value,
   editor: () => editor.value,
+  savePaused: () => rooms.savePaused(layout.value.active),
   viewing: () => viewing.value,
   notice,
   fail,
@@ -1061,7 +1085,7 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   files,
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
-  carriedEdits,
+  letGoOfCarried: (p) => rooms.letGoOfCarried(p),
   coreMenu,
   narrow: () => oneAtATime.value,
 });
@@ -1199,7 +1223,6 @@ const paneApp: PaneGroupApp = {
   get textFocus() { return textFocus.value; },
   get formatBar() { return formatBar.value; },
   get drafts() { return drafts.value; },
-  get carriedEdits() { return carriedEdits.value; },
   get features() { return features.value; },
   get overPanels() { return overPanels.value; },
   get footPanels() { return footPanels.value; },
@@ -1240,25 +1263,20 @@ const paneApp: PaneGroupApp = {
   fileAt,
   editorRef,
   editorFor,
+  roomsFor: (group) => rooms.serviceFor(group),
+  runnerOf: rooms.runnerOf,
+  notify: (text, kind) => notify(text, kind, { document: true }),
   readOnlyIn,
   placeOf,
   keepPlace,
   placeKey,
   jumped: () => (conflictJump.value = null),
   textFocused: () => (textFocus.value = null),
-  setStatus: (pane, s) => (pane.status = s),
   setLiveTitle,
   setLiveIcon,
   setLiveConflicts,
-  treeSoon: () => treeSoon(),
-  followGone: (from, to) => void followGone(from, to),
-  carry: (to, edits) => (carriedEdits.value = markRaw({ path: to, edits })),
-  carryTaken: () => (carriedEdits.value = null),
   openLink: (href, from) => openLink(href, from),
   openFile: (p) => navApp.open(p),
-  toolsChanged: () => void toolsKey.value++,
-  committed: () => void historyKey.value++,
-  outsideConflict: (savedAs, group) => outsideConflict(savedAs, group),
   paneText: (group) => paneEditors.get(group)?.text() ?? null,
   view: (commit, group) => void view(commit, group),
   restoreVersion: () => void restoreVersion(),
@@ -1280,7 +1298,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     </div>
     <div v-else-if="offline" class="banner warn" role="status" data-testid="offline-banner">
       <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span data-testid="offline-unsent">{{ S.offline.unsent(status?.unsynced ?? 0) }}</span>
-      <button type="button" data-testid="offline-retry" @click="editor?.reconnect()">{{ S.offline.retry }}</button>
+      <button type="button" data-testid="offline-retry" @click="rooms.reconnect(layout.active)">{{ S.offline.retry }}</button>
     </div>
     <div v-if="status?.saving" class="banner warn" role="status" data-testid="saving-banner">
       <strong>{{ status.saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ status.saving.message }}

@@ -4,8 +4,10 @@
 // its contributions read with `contributionsOf`.
 import { isBytes, KURAA_SYNC_STATE, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1, type SyncState, type SyncStateService } from '@kuraa-writer/feature-kit';
 import { callRoute, type PartRoute } from '@kuraa-writer/feature-kit/host';
+import { KURAA_ROOMS, type RoomsService } from '@kuraa-writer/feature-kit/client';
 import type { DialogOptions, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/feature-kit/client';
 import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal, settingsBySchema } from './base.js';
+import type { FakeRooms } from './rooms.js';
 
 type DocumentType = NonNullable<ReturnType<PageContext['files']['typeOf']>>;
 
@@ -29,6 +31,11 @@ export interface FakePageOptions {
    * `now()` (null: not read yet), changed with `setSyncState`. Unsaid: the service is not here.
    */
   syncState?: SyncState | null;
+  /**
+   * Documents' rooms (`kuraa.rooms`, 0423 §4), for a part whose manifest names them (`fakeRooms`): `open` refused, as the
+   * page refuses it, without `workspace.live` in `may`. Unsaid: the service is not here.
+   */
+  rooms?: FakeRooms;
   /** What its manifest's `may` says: every entry where unsaid. A member needing one not here refuses, as the page's does. */
   may?: readonly string[];
   /** Its host part's routes (`route(def, handler)`, or the part's own `routes`): what `ctx.route` asks. */
@@ -198,6 +205,15 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
   };
   // How the workspace syncs (`kuraa.sync-state`): as the test says, those listening told as it changes.
   const syncService: SyncStateService = { now: () => syncState, onChange: (fn) => sub(told.sync.add(fn)) };
+  // Documents' rooms (`kuraa.rooms`): the test's, opened only where `may` says `workspace.live`, as the page has it.
+  const roomsService: RoomsService | null = o.rooms
+    ? {
+        open: (path, options) => {
+          check('workspace.live', 'opens a document live');
+          return o.rooms!.open(path, options);
+        },
+      }
+    : null;
   const ctx: PageContext = {
     person: () => person,
     people: async () => o.people ?? {},
@@ -235,6 +251,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     platform: (name) => o.platform?.get(name) ?? null,
     service: ((name: string) => {
       if (name === KURAA_SYNC_STATE && o.syncState !== undefined) return syncService;
+      if (name === KURAA_ROOMS && o.rooms) return roomsService;
       if (!o.services || !(name in o.services)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so`);
       return o.services[name] ?? null;
     }) as PageContext['service'],

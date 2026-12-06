@@ -4,7 +4,7 @@
 // (0417 §10). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark } from '@kuraa-writer/feature-kit/client';
+import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PagePart, type FileMark, KURAA_ROOMS, type RoomsService } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
@@ -147,11 +147,13 @@ export interface FeatureApp {
   shownView?(): ShownView | null;
   /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given. */
   syncState?(): SyncStateService | null;
+  /** Documents' rooms (0423 §4: `kuraa.rooms`), the core's; none where not given. */
+  rooms?(): RoomsService | null;
   /** What this device offers (0369): the app's services, or the browser's; none where not given. */
   platform?(): Platform;
 }
 
-/** What hosts tell features' page parts, passed on to whoever listens (Editor.vue hears it from rooms). */
+/** What hosts tell features' page parts, passed on to whoever listens (the core's rooms hear it: rooms.ts). */
 export class FeatureMessages {
   private readonly listeners = new Map<string, Set<(message: Json, path: string | null) => void>>();
 
@@ -448,6 +450,16 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       if (name === KURAA_SYNC_STATE) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
         return app.syncState?.() ?? NO_SYNC_STATE;
+      }
+      // Documents' rooms (0423 §4), only where its manifest names them, each opened only where it says it may
+      // (`workspace.live`: the document live, every component's state in it); none where the app gives none.
+      if (name === KURAA_ROOMS) {
+        if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+        const rooms = app.rooms?.();
+        return rooms ? ({ open: (path, options) => {
+          may('workspace.live', 'opens a document live');
+          return rooms.open(path, options);
+        } } satisfies RoomsService) : null;
       }
       // The device's, by the same name (0369): 'platform.speech'.
       if (name.startsWith('platform.')) return platform(name.slice('platform.'.length));

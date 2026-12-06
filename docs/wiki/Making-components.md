@@ -83,11 +83,19 @@ Any other class it draws is its own, and its `styles` style it. A class added to
   surfaces.
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
 - `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
-  core's: `kuraa.documents`, `editor.embed`, `kuraa.sync-state`, …, each named in `uses`), `ctx.moment`, `ctx.explain`.
+  core's: `kuraa.documents`, `editor.embed`, `kuraa.sync-state`, `kuraa.rooms`, …, each named in `uses`), `ctx.moment`,
+  `ctx.explain`.
 
 `kuraa.sync-state` says how the open workspace syncs, as facts: for each other device and online copy, up to date,
 behind or failing, and why (`now()`, and `onChange` as it changes). The warning beside the workspace's name reads it,
 and so may any surface of yours.
+
+`kuraa.rooms` opens a document live: its room, as every editor of it edits it (`open(path)`, `ready`, `standing()`,
+who is here, a component's `state(feature)`, `fileText()`, being told it was replaced or its file went elsewhere,
+`close()`). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
+ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
+`snapshot`), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
+`may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.
 
 A kind of personal backup is a contribution to the core's `kuraa.backups` from a host part: what people call it, an
 example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are
@@ -166,6 +174,7 @@ wrong; bytes go as `BYTES`, and every call takes a `signal`.
 | `workspace.create` | host: `create`, `convert`; page: `files.create` |
 | `workspace.move` | host: `move`; page: `files.move` |
 | `workspace.delete` | host: `write(path, null)`; page: `files.delete` |
+| `workspace.live` | page: `kuraa.rooms`' `open` (a document live, every component's state in it) |
 | `notify` | host: `notice`; page: `notify`, and the platform's `notify` |
 | `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials') |
 
@@ -192,7 +201,8 @@ A feature's `scope` says who switches it on, and where it runs:
 
 `@kuraa-writer/component-test` checks a built component (`checkComponent`), starts a real host with it (`startTestHost`),
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
-`settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`), `fakeHostContext` (its settings
+`settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
+with `fakeRooms`), `fakeHostContext` (its settings
 as the feature's schema makes them), `fakePersonContext`, a surface's frame, the editor's view, and `fakePlatform`.
 The template's test uses them.
 

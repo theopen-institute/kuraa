@@ -10,7 +10,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext } from '@kuraa-writer/feature-kit/client';
+import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext, type RoomsService } from '@kuraa-writer/feature-kit/client';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/editor-kit';
@@ -142,6 +142,8 @@ export interface FeatureHostOptions {
   platform?(): Platform;
   /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given (a test's). */
   syncState?(): SyncStateService | null;
+  /** Documents' rooms (0423 §4: `kuraa.rooms`), the core's, as a page part is given them; none where not given (a test's). */
+  rooms?(): RoomsService | null;
 }
 
 /**
@@ -467,6 +469,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     shownView: () => o.shownView?.() ?? null,
     platform: () => o.platform?.() ?? NO_PLATFORM,
     syncState: () => o.syncState?.() ?? null,
+    rooms: () => o.rooms?.() ?? null,
   };
   /** Told, by feature, when the page parts in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();

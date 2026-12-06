@@ -319,7 +319,7 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
   for (const entry of [...may].filter((e) => !(e in used.may)).sort()) problems.push(`its manifest's "may" says "${entry}", but its code never needs it: leave it out`);
   // A service named that the code never asks for: only where every service it asks for is known by name.
   if (!used.askedUnknown) {
-    const services = (p: string) => p.startsWith('platform.') || HOST_SERVICES.has(p);
+    const services = (p: string) => p.startsWith('platform.') || HOST_SERVICES.has(p) || PAGE_SERVICES.has(p);
     for (const point of [...Object.keys(m.requires ?? {}), ...Object.keys(m.uses ?? {})].filter(services).sort()) {
       if (!(point in used.asked)) problems.push(`its manifest names the service ${point}, but its code never asks for it: leave it out`);
     }
@@ -332,6 +332,12 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
  * is told. Not the page's (`ctx.host`, CoreHost), which a page half reaches by a property, not a name.
  */
 const HOST_SERVICES = new Set(['kuraa.references', 'kuraa.devices', 'kuraa.voices', 'kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs']);
+
+/**
+ * The core's services a page half asks for by name (`ctx.service`), so a manifest naming one its code never asks for is
+ * told: documents' rooms (0423 §4), whose `open` needs `workspace.live` in its `may` (read from its `@may`).
+ */
+const PAGE_SERVICES = new Set(['kuraa.rooms']);
 
 /**
  * A component's own sources: the .ts and .vue files under its folder's `src` (or the folder), not its tests or what it

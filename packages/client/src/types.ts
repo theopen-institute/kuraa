@@ -68,7 +68,11 @@ export interface WorkspaceLink {
   trouble: string[];
 }
 
-export interface EditorStatus {
+/**
+ * How a document's room stands, as the core keeps it (rooms.ts, 0423 §4) and the shell shows it: the connection, who is
+ * here, edits not sent, written and committed, a note about the document, saving, and its runner.
+ */
+export interface RoomStatus {
   connection: ConnectionStatus;
   peers: Peer[];
   room: RoomInfo | null;

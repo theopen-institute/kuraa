@@ -45,10 +45,6 @@
       "host": true
     },
     {
-      "name": "@kuraa-writer/run-kit/syncs",
-      "host": true
-    },
-    {
       "name": "@kuraa-writer/run-kit/references",
       "host": true
     },

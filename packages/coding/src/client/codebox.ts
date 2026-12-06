@@ -56,12 +56,12 @@ export function findCodes(all: Suggestion[], typed: string): Suggestion[] {
 
 /** Open the box. Returns how to close it (with nothing chosen, nothing typed). */
 export function openCodeBox(o: CodeBoxOptions): () => void {
-  const box = el('div', 'kuraa-codebox');
+  const box = el('div', 'annotations-box');
   box.dataset.testid = 'codebox';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', o.whole ? 'Code the document as a whole' : o.point ? 'Code this point' : 'Code the passage selected');
-  const row = el('div', 'kuraa-codebox-input');
-  const hash = el('span', 'kuraa-codebox-hash', '#');
+  const row = el('div', 'coding-codebox-input');
+  const hash = el('span', 'coding-codebox-hash', '#');
   const input = el('input');
   input.dataset.testid = 'codebox-input';
   input.setAttribute('aria-autocomplete', 'list');
@@ -69,9 +69,9 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   input.autocomplete = 'off';
   input.placeholder = 'Name a code';
   row.append(hash, input);
-  const list = el('div', 'kuraa-codebox-list');
+  const list = el('div', 'coding-codebox-list');
   list.setAttribute('role', 'listbox');
-  const hint = el('div', 'kuraa-codebox-hint');
+  const hint = el('div', 'coding-codebox-hint');
   box.append(row, list, hint);
 
   let done = false;
@@ -104,16 +104,16 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
     if (!moved || selected >= rows.length) selected = exact >= 0 ? exact : typed ? rows.length - 1 : -1;
     list.replaceChildren();
     rows.forEach((r, i) => {
-      const item = el('div', `kuraa-codebox-row${i === selected ? ' selected' : ''}${r.kind === 'new' ? ' new' : ''}`);
+      const item = el('div', `coding-codebox-row${i === selected ? ' coding-selected' : ''}${r.kind === 'new' ? ' coding-codebox-new' : ''}`);
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(i === selected));
       item.dataset.testid = r.kind === 'new' ? 'codebox-new' : 'codebox-code';
       if (r.kind === 'code') {
-        const sw = el('span', 'kuraa-swatch');
+        const sw = el('span', 'coding-swatch');
         sw.style.background = r.s.code.color ?? '#888';
-        item.append(sw, el('span', 'kuraa-codebox-label', r.s.code.label));
-        if (r.s.parents.length) item.append(el('span', 'kuraa-codebox-parents', r.s.parents.join(' › ')));
-      } else item.append(el('span', 'kuraa-codebox-plus', '+'), el('span', 'kuraa-codebox-label', `New code “${r.label}”`));
+        item.append(sw, el('span', 'coding-codebox-label', r.s.code.label));
+        if (r.s.parents.length) item.append(el('span', 'coding-codebox-parents', r.s.parents.join(' › ')));
+      } else item.append(el('span', 'coding-codebox-plus', '+'), el('span', 'coding-codebox-label', `New code “${r.label}”`));
       // Chosen with the mouse: before the input loses the focus (which would close the box).
       item.addEventListener('mousedown', (e) => {
         e.preventDefault();
@@ -121,7 +121,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
       });
       list.append(item);
     });
-    if (!rows.length) list.append(el('div', 'kuraa-codebox-empty', 'No codes yet: type a name, then Enter.'));
+    if (!rows.length) list.append(el('div', 'coding-codebox-empty', 'No codes yet: type a name, then Enter.'));
     const now = rows[selected];
     hint.textContent = [
       now ? (now.kind === 'new' ? '↵ new code' : `↵ apply “${now.s.code.label}”`) : '',
@@ -191,16 +191,16 @@ export interface MenuItem {
 
 /** A small menu beside an element (a tag in the margin): a heading, lines about it, and what can be done. Returns how to close it. */
 export function openMenu(at: HTMLElement, o: { title: string; color?: string; lines: string[]; items: MenuItem[] }): () => void {
-  const box = el('div', 'kuraa-codebox kuraa-codemenu');
+  const box = el('div', 'annotations-box coding-codemenu');
   box.dataset.testid = 'code-menu';
   box.setAttribute('role', 'menu');
   box.tabIndex = -1;
-  const head = el('div', 'kuraa-codemenu-title');
-  const sw = el('span', 'kuraa-swatch');
+  const head = el('div', 'coding-codemenu-title');
+  const sw = el('span', 'coding-swatch');
   sw.style.background = o.color ?? '#888';
   head.append(sw, el('span', '', o.title));
   box.append(head);
-  for (const l of o.lines) box.append(el('div', 'kuraa-codemenu-line', l));
+  for (const l of o.lines) box.append(el('div', 'coding-codemenu-line', l));
   let closed = false;
   const close = () => {
     if (closed) return;
@@ -210,7 +210,7 @@ export function openMenu(at: HTMLElement, o: { title: string; color?: string; li
     box.remove();
   };
   for (const i of o.items) {
-    const b = el('button', `kuraa-codemenu-item${i.danger ? ' danger' : ''}`, i.label);
+    const b = el('button', `coding-codemenu-item${i.danger ? ' danger' : ''}`, i.label);
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     if (i.testid) b.dataset.testid = i.testid;

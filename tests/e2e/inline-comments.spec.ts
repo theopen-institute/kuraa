@@ -64,7 +64,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await expect(first.getByTestId('inline-comment')).toContainText('Which council: the old one or the new?');
   await expect(first.getByTestId('inline-comment')).toContainText('You');
   // The paragraph as a whole: not quoted (it is just above), and no bubble in the margin (the thread is in the text).
-  await expect(first.locator('.kuraa-inline-quote')).toHaveCount(0);
+  await expect(first.locator('.comments-inline-quote')).toHaveCount(0);
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   // Set apart from the text: another face than the document's.
   const face = await first.evaluate((e) => getComputedStyle(e).fontFamily);
@@ -98,13 +98,13 @@ test('inline comments: a discussion in the text, after its block, kept beside th
     s.addRange(r);
   });
   await page.getByTestId('annotations-inline').click();
-  await expect(begun.locator('.kuraa-inline-quote')).toHaveText('“Nobody came for us.”');
-  await expect(editor.locator('.kuraa-inline-passage')).toHaveText('Nobody came for us.');
+  await expect(begun.locator('.comments-inline-quote')).toHaveText('“Nobody came for us.”');
+  await expect(editor.locator('.comments-inline-passage')).toHaveText('Nobody came for us.');
   await page.keyboard.type('Ask who she means by nobody.');
   await page.keyboard.press('Enter');
   await expect(editor.getByTestId('inline-thread')).toHaveCount(2);
   await expect(nobody.locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-testid', 'inline-thread');
-  await expect(editor.getByTestId('inline-thread').nth(1).locator('.kuraa-inline-quote')).toHaveText('“Nobody came for us.”');
+  await expect(editor.getByTestId('inline-thread').nth(1).locator('.comments-inline-quote')).toHaveText('“Nobody came for us.”');
 
   // Begun and given up (Esc): nothing kept.
   await editor.locator('p', { hasText: 'rebuilt' }).click();
@@ -133,15 +133,15 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await expect(first.getByTestId('inline-reply')).toHaveCount(2);
   await expect(first.getByTestId('inline-reply').nth(1)).toContainText('Ben');
   await expect(first.getByTestId('inline-reply').nth(1)).toContainText('No: the old one.');
-  const hues = await first.locator('.kuraa-inline-message').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).style.getPropertyValue('--who-color')));
+  const hues = await first.locator('.comments-inline-message').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).style.getPropertyValue('--who-color')));
   expect(hues[0]).toBe(hues[1]);
   expect(hues[2]).not.toBe(hues[0]);
-  await expect(first.locator('.kuraa-inline-title')).toHaveText('3 messages');
+  await expect(first.locator('.comments-inline-title')).toHaveText('3 messages');
 
   // Folded away, and shown again: a convenience of the reader's.
   await first.getByTestId('inline-fold').click();
   await expect(first.getByTestId('inline-comment')).toHaveCount(0);
-  await expect(first.locator('.kuraa-inline-who')).toHaveText('You, Ben');
+  await expect(first.locator('.comments-inline-who')).toHaveText('You, Ben');
   await first.getByTestId('inline-fold').click();
   await expect(first.getByTestId('inline-comment')).toBeVisible();
 

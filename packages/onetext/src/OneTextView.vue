@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A folder as one text (0148): its documents, all through it, one after
-// another as one text, each written in where it stands. Each is the core's own
-// editor for that document (`mountEditor`), made once it comes near the screen
+// another as one text, each written in where it stands. Each is the editor's,
+// embedded for that document (`editor.embed`), made once it comes near the screen
 // (a book of a hundred documents opens a hundred rooms only as it is read
 // through); the arrow keys go on from one into the next: ↓ at the end of one to
 // the next one's title, ↑ from a title to the end of the one before. Or the
@@ -67,7 +67,7 @@ const root = ref<HTMLElement | null>(null);
 const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
 const made = ref(new Set<string>());
-// The core's editor inside the view (`editor.embed`, 0417 §3).
+// The editor inside the view (`editor.embed`, 0417 §3; the text editor's, 0423 step 4).
 const embed = ctx.service<EditorEmbed>(EDITOR_EMBED);
 const cannot = !embed;
 
@@ -88,6 +88,14 @@ function make(path: string): EmbeddedEditor | null {
 }
 
 let observer: IntersectionObserver | null = null;
+/** What scrolls the view: its nearest ancestor that scrolls (found by its look, not by the core's class names). */
+function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  for (let at = el?.parentElement ?? null; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if (overflowY === 'auto' || overflowY === 'scroll') return at;
+  }
+  return null;
+}
 function target(path: string, el: Element | null) {
   const was = targets.get(path);
   if (el === was) return;
@@ -105,7 +113,7 @@ onMounted(() => {
       const path = (e.target as HTMLElement).dataset.path;
       if (path) make(path);
     }
-  }, { root: root.value?.closest('.folder-view') ?? null, rootMargin: '800px 0px' });
+  }, { root: scrollerOf(root.value), rootMargin: '800px 0px' });
   for (const el of targets.values()) observer.observe(el);
 });
 
@@ -164,7 +172,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" class="onetext" data-testid="one-text" @keydown.capture="onKey">
+  <div ref="root" class="onetext-view" data-testid="one-text" @keydown.capture="onKey">
     <header class="onetext-head">
       <nav class="onetext-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
@@ -204,48 +212,3 @@ function onKey(e: KeyboardEvent) {
     </ol>
   </div>
 </template>
-
-<style>
-.onetext { padding: var(--sp-14) 0 30vh; }
-.onetext-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin: 0 20px 18px; }
-.onetext-head h2 { margin: 0; font-size: var(--fs-18); }
-.onetext-crumbs { display: flex; align-items: baseline; gap: var(--sp-6); flex-wrap: wrap; min-width: 0; }
-.onetext-crumb { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; font: inherit; }
-.onetext-crumb:hover { color: var(--text); text-decoration: underline; }
-.onetext-crumb-sep { color: var(--muted); }
-.onetext-summary { color: var(--muted); font-size: var(--fs-12); }
-.onetext-views { margin-left: auto; display: inline-flex; gap: 0; }
-.onetext-views button { border-radius: 0; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
-.onetext-views button:first-child { border-radius: var(--r-6) 0 0 var(--r-6); }
-.onetext-views button:last-child { border-radius: 0 var(--r-6) var(--r-6) 0; }
-.onetext-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
-.onetext-empty { color: var(--muted); margin: 0 20px; }
-.onetext-list { list-style: none; margin: 0; padding: 0; }
-.onetext-section { position: relative; }
-/* Between one document and the next: a quiet rule, the width of the page. */
-.onetext-document + .onetext-document { margin-top: 18px; padding-top: var(--sp-22); }
-.onetext-document + .onetext-document::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100% - 64px)); border-top: 1px dashed var(--border); }
-.onetext-folder { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 28px auto 6px; padding: 0 var(--sp-32); font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-/* The seam's actions (0192): on the rule between two documents, at its middle, as it is pointed at. */
-.onetext-seam { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: var(--sp-4); opacity: 0; transition: opacity 0.15s; }
-.onetext-section:hover > .onetext-seam, .onetext-seam:focus-within { opacity: 1; }
-.onetext-seam button { padding: var(--sp-1) var(--sp-10); font-size: var(--fs-12); border-radius: var(--r-10); background: var(--surface); color: var(--muted); }
-.onetext-seam button:hover, .onetext-seam button:focus-visible { color: var(--text); }
-@media (prefers-reduced-motion: reduce) { .onetext-seam { transition: none; } }
-.onetext-open { position: absolute; right: max(8px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: var(--fs-13); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); opacity: 0; }
-.onetext-section:hover .onetext-open, .onetext-open:focus-visible { opacity: 1; }
-.onetext-open:hover { background: var(--accent-soft); color: var(--text); }
-/* A touch screen points at nothing (0345): a document's ↗ always there; the seams' actions about the document being
-   edited (a row of them between every two, always, would crowd the text). */
-@media (hover: none) {
-  .onetext-open, .onetext-section:focus-within > .onetext-seam { opacity: 1; }
-}
-.onetext-waiting { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: 0 var(--sp-32); min-height: 9rem; display: flex; flex-direction: column; gap: var(--sp-6); }
-.onetext-waiting-title { font-size: 2em; font-weight: 700; }
-.onetext-waiting-note { color: var(--muted); font-size: var(--fs-13); }
-/* A narrow pane (0343): the page's margins as a document's are there (style.css), the head's in line with them. */
-@container (max-width: 480px) {
-  .onetext-head, .onetext-empty { margin-left: var(--sp-18); margin-right: var(--sp-18); }
-  .onetext-folder, .onetext-waiting { padding: 0 var(--sp-18); }
-}
-</style>

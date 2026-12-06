@@ -24,27 +24,27 @@ export function screenAt(view: EditorView, from: number | null, to: number | nul
   }
 }
 
-/** An icon, a line drawing in the text's colour (paths in a 16×16 box, never an emoji), with this class for its size. */
+/**
+ * An icon, a line drawing in the text's colour (paths in a 16×16 box, never an emoji), with this class for its size:
+ * the base's `annotations-icon` gives it its thin strokes.
+ */
 export function lineIcon(path: string, cls: string): SVGElement {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
-  svg.classList.add(cls);
+  svg.classList.add('annotations-icon', cls);
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', path);
   svg.append(p);
   return svg;
 }
 
-/** What a line icon's class needs beside its size: thin strokes in the text's colour. */
-export const LINE_ICON_CSS = 'flex: none; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round;';
-
 /** An action under the title: its icon (a line drawing, paths in a 16×16 box), and its label, said in full to a screen reader and as its tooltip. */
 export function topAction(icon: string, label: string, full: string, testid: string, run: () => void): HTMLElement {
-  const b = button('', run, testid, 'kuraa-top-action');
-  b.append(lineIcon(icon, 'kuraa-top-icon'), el('span', { text: label }));
+  const b = button('', run, testid, 'annotations-top-action');
+  b.append(lineIcon(icon, 'annotations-top-icon'), el('span', { text: label }));
   b.title = full;
   b.setAttribute('aria-label', full);
   return b;

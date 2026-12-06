@@ -5,6 +5,8 @@ import { Transform } from 'prosemirror-transform';
 import type { DocumentType } from '../packages/kernel/src/index.js';
 import { decodeDoc, encodeDoc, patchState } from '../packages/session/src/server.js';
 import { hasPandoc, normalise, pandocAst, randomEdit, rng, textblocks } from './format-helpers.js';
+import { collectChunks } from '../packages/client/src/chunks.js';
+import { blockLanguage } from '../packages/editor-kit/src/blocks.js';
 
 export { corpusFiles } from './format-helpers.js';
 
@@ -13,7 +15,8 @@ function editableTopBlocks(doc: Parameters<typeof textblocks>[0]): number[] {
   return [...new Set(textblocks(doc).map((t) => t.top))];
 }
 
-export function runFormatSuite(type: DocumentType, files: { name: string; text: string }[], opts: { oracleKnownDiffs?: Record<string, string> } = {}): void {
+export function runFormatSuite(type: DocumentType, files: { name: string; text: string }[], opts: { oracleKnownDiffs?: Record<string, string>; unseen?: string[] } = {}): void {
+  runMeaningSuite(type, files, opts.unseen);
   describe(`${type.id}: format tests`, () => {
     it('has a corpus', () => {
       expect(files.length).toBeGreaterThan(0);
@@ -148,6 +151,102 @@ export function runFormatSuite(type: DocumentType, files: { name: string; text: 
           expect(type.serialize(parsed!.doc, parsed)).toBe(s);
         }
       });
+    });
+  });
+}
+
+type Readers = Exclude<keyof NonNullable<DocumentType['semantics']>, 'make'>;
+const READERS: Readers[] = ['heading', 'links', 'docLink', 'image', 'note', 'code', 'lineBreak'];
+
+/**
+ * A type's meaning (0428 §3, §4, format 3.4), checked against its corpus: every reader it gives answers for some node
+ * of the corpus (but those in `unseen`, of nodes no corpus file has) and throws on none; what its makers make, its
+ * serializer writes and its parser reads back as made; its code's runs are the chunks the editor finds by the hints,
+ * its code's languages the ones renders read from an info string; and it agrees with the members it is to replace
+ * (`outline`, `links`, the type's `title`, `markdown`). `toPandoc` is the identity on the corpus.
+ */
+export function runMeaningSuite(type: DocumentType, files: { name: string; text: string }[], unseen: string[] = []): void {
+  describe(`${type.id}: its meaning (0428)`, () => {
+    const docs = files.map((f) => ({ ...f, doc: type.parse(f.text).doc }));
+    const nodes = (each: (node: Parameters<NonNullable<DocumentType['links']>>[0], file: string) => void) => {
+      for (const d of docs) d.doc.descendants((node) => each(node, d.name));
+    };
+    const sem = type.semantics;
+
+    it('has semantics', () => {
+      expect(sem).toBeTruthy();
+    });
+
+    it('answers every reader for some node of the corpus, and throws on none', () => {
+      const answered = new Set<string>();
+      nodes((node) => {
+        for (const r of READERS) {
+          const read = sem?.[r] as ((n: typeof node) => unknown) | undefined;
+          if (!read) continue;
+          const v = read(node);
+          if (v !== null && v !== false && !(Array.isArray(v) && !v.length)) answered.add(r);
+        }
+      });
+      const given = READERS.filter((r) => sem?.[r]);
+      expect(given.filter((r) => !answered.has(r) && !unseen.includes(r))).toEqual([]);
+      // One said to be unseen that the corpus has after all is no longer unseen.
+      expect(unseen.filter((r) => answered.has(r))).toEqual([]);
+    });
+
+    it('makes nodes its serializer writes and its parser reads back', () => {
+      const make = sem?.make;
+      const heading = make?.heading?.(2, 'A heading made');
+      const paragraph = make?.paragraph?.('A paragraph made');
+      const link = make?.docLink?.('k7f3q2ab', 'the-harbour');
+      if (!heading || !paragraph) return;
+      const blocks = [heading, paragraph];
+      if (link) blocks.push(paragraph.type.create(null, [type.schema.text('See '), link]));
+      const doc = type.schema.topNodeType.create(null, blocks);
+      const back = type.parse(type.serialize(doc)).doc;
+      expect(back.eq(doc)).toBe(true);
+      expect(sem!.heading?.(back.child(0))).toBe(2);
+      if (link) {
+        let found: unknown = null;
+        back.descendants((n) => {
+          found ??= sem!.docLink?.(n) ?? null;
+        });
+        expect(found).toEqual({ id: 'k7f3q2ab', heading: 'the-harbour' });
+      }
+    });
+
+    it('runs the chunks the editor finds, in the languages renders read', () => {
+      for (const d of docs) {
+        const found = collectChunks(d.doc, type.editor?.nodeViews ?? {}).map((c) => ({ pos: c.pos, engine: c.engine, label: c.label, raw: c.header }));
+        const runs: typeof found = [];
+        d.doc.descendants((node, pos) => {
+          const run = sem?.code?.(node)?.run;
+          if (run) runs.push({ pos, engine: run.engine, label: run.label, raw: run.raw });
+          return !node.isTextblock;
+        });
+        expect(runs, d.name).toEqual(found);
+      }
+      // A block whose language its hint reads from an attribute: the language a block renderer would claim.
+      const hints = Object.entries(type.editor?.nodeViews ?? {}).filter(([, h]) => h.kind === 'code' && h.languageAttr) as [string, { languageAttr: string }][];
+      const attrOf = new Map(hints.map(([name, h]) => [name, h.languageAttr]));
+      nodes((node, file) => {
+        const attr = attrOf.get(node.type.name);
+        if (attr) expect(sem?.code?.(node)?.language ?? null, file).toBe(blockLanguage(String(node.attrs[attr] ?? ''))?.language ?? null);
+      });
+    });
+
+    it('agrees with what it is to replace: outline, links, title, markdown', () => {
+      nodes((node, file) => {
+        expect(sem?.heading?.(node) ?? null, file).toBe(type.outline?.heading(node) ?? null);
+        expect(sem?.links?.(node) ?? [], file).toEqual(type.links?.(node) ?? []);
+        if (type.outline?.header && type.header?.block) expect(type.header.block.is(node), file).toBe(type.outline.header(node));
+      });
+      for (const f of files) expect(type.header?.title?.read(f.text) ?? null, f.name).toBe(type.title?.read(f.text) ?? null);
+      expect(!!type.toPandoc).toBe(!!type.markdown);
+    });
+
+    it('gives its text to Pandoc as it is (toPandoc)', () => {
+      if (!type.toPandoc) return;
+      for (const f of files) expect(type.toPandoc(f.text), f.name).toBe(f.text);
     });
   });
 }

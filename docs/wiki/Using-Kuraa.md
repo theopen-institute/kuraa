@@ -6,8 +6,11 @@
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
-on this computer; and, where the app does not run the host itself, the host address and access
-code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
+on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
+whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**,
+**Approve a browser…**, **Sign out of this device…**, and, folded, recovering your identity, signing in here
+from another device, and the keys); and, where the app does not run the host itself, the host address and
+access code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
 **Advanced**: the starting points for finding other computers on a private network, the limits on each

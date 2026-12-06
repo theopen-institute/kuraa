@@ -213,6 +213,11 @@ export interface Standing {
   members: Set<string>;
   /** Devices out: dropped, their key revoked, their person taken out; or removed before (0072). */
   removed: Set<string>;
+  /**
+   * Of those, the devices out only because their own person revoked their key (0433): what they say of who they are
+   * (a new key they sign with, its vouch, their person's log) is taken, and proves itself; nothing else of theirs.
+   */
+  back?: Set<string>;
   /** Devices whose person is an admin of the workspace (policy.ts); null: no policy yet, every member's word counts (0038). */
   managers: Set<string> | null;
   /** The person each device is (as its signing key's vouch says), where known: a person removes their own computers (0068). */
@@ -223,6 +228,9 @@ export interface Standing {
   /** Now, as this device's clock says (ms). */
   now?: number;
 }
+
+/** What a device that may come back (0433) says of who it is now: the key it signs with, its vouch, its person's log. */
+const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 
 /** Records from before that only an admin's device may have made (0066), or, for a device, one of the same person's (0068): removing a device. */
 export const forAdmins = (k: RecordKind) => k === 'remove';
@@ -238,7 +246,7 @@ export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' 
 export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' {
   if (r.workspace !== s.workspace) return 'refuse';
   if (r.by === s.self) return 'take';
-  if (s.removed.has(r.by)) return 'refuse';
+  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing.

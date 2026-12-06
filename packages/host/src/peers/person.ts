@@ -474,21 +474,91 @@ export async function revokeKey(key: string, file = personFile()): Promise<void>
   await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), p.secretKey).toString('hex'), by: p.publicKey.toString('hex') });
 }
 
-/** You on this computer, as the app shows it: its signing key, your identity if here, and your keys `known` to workspaces. */
-export async function personInfo(known: string[] = []): Promise<{
+/**
+ * A person's signing keys as workspaces know them (0433: your devices in Account): each key that is theirs, with the
+ * names of the devices signing with it, whether a server holds it (0174), and when one of them was last seen (ms;
+ * null: not known); and their keys revoked, or left behind when their identity was recovered (cut).
+ */
+export interface KeysKnown {
+  keys: { key: string; names: string[]; held: boolean; seen: number | null }[];
+  cut: string[];
+}
+
+/** What several workspaces know of a person's keys (KeysKnown), as one: names together, held if any says so, the latest seen. */
+export function keysTogether(all: KeysKnown[]): KeysKnown {
+  const keys = new Map<string, { key: string; names: string[]; held: boolean; seen: number | null }>();
+  for (const k of all.flatMap((a) => a.keys)) {
+    const had = keys.get(k.key);
+    keys.set(k.key, had
+      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen) }
+      : { ...k, names: [...new Set(k.names)] });
+  }
+  return { keys: [...keys.values()], cut: [...new Set(all.flatMap((a) => a.cut))] };
+}
+
+/** You on this computer, as the app shows it (personInfo). */
+export interface PersonInfo {
+  /** This computer's signing key. */
   signing: string;
   identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' } | null;
-  keys: { key: string; thisComputer: boolean }[];
-}> {
+  /**
+   * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
+   * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
+   * one of them was last seen (ms; null: not known) (0433).
+   */
+  keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; seen: number | null }[];
+  /**
+   * This computer's signing key was revoked by your identity (0433: removed from another of your devices), as revoked.json
+   * here or any workspace's records say: signing in again (POST /api/person/again) gives it a new one.
+   */
+  removed: boolean;
+}
+
+/**
+ * You on this computer, as the app shows it: its signing key, your identity if here, and your keys `known` to
+ * workspaces, with what they know of each (`about`, 0433).
+ */
+export async function personInfo(known: string[] = [], about: KeysKnown = { keys: [], cut: [] }): Promise<PersonInfo> {
   const signing = (await signingKey()).publicKey.toString('hex');
   const p = await readPerson();
   const revoked = new Set((await revokedKeys()).map((r) => r.key));
-  const keys = [...new Set([signing, ...(p ? known : [])])].filter((k) => !revoked.has(k));
+  const removed = !!p && (revoked.has(signing) || about.cut.includes(signing));
+  // This computer's always, removed or not (0433: the first of your devices, said to be removed).
+  const keys = [...new Set([signing, ...(p ? known : [])])].filter((k) => k === signing || !revoked.has(k));
+  const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
     identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState() },
-    keys: keys.map((key) => ({ key, thisComputer: key === signing })),
+    keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null })),
+    removed,
   };
+}
+
+/**
+ * Sign in again on a device whose signing key its identity revoked (0433: removed from another device of yours): only
+ * as the identity kept here (another's is refused, saying whose), with its line (exportPerson) or its recovery key
+ * (recoveryLine). Any newer log the line carries is taken (a recovery key recovers it, keeping `known`, the keys
+ * workspaces know to be yours, but this device's old one); this device's old signing key stays revoked, by the
+ * identity's word kept here; and it is given a new one, which each workspace's copy shows as it starts again.
+ */
+export async function signInAgain(line: string, known: string[], file = personFile()): Promise<Person> {
+  const now = await readPerson(file);
+  if (!now) throw new Error('No identity is kept on this device: sign in as on a new one');
+  const typed = line.trim();
+  const recovering = typed.startsWith('kuraa-recovery:');
+  const who = recovering ? readRecoveryLine(typed) : readIdentityLine(typed);
+  if (who.id !== now.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${now.name}’s: sign in again with ${now.name}’s`);
+  const signing = signingFile(file);
+  const had = await readFile(signing, 'utf8').then(() => true, () => false);
+  const old = had ? (await signingKey(signing)).publicKey.toString('hex') : null;
+  if (recovering) await recoverPerson(typed, known.filter((k) => k !== old), file);
+  else await importPerson(typed, file);
+  // The old key's revocation, as the identity says it now: kept here, and said in each workspace as it syncs.
+  const revocation = had ? await ownRevocation(file) : null;
+  if (revocation) await keepRevoked(revocation, revokedFile(file));
+  await rm(signing, { force: true });
+  await signingKey(signing);
+  return (await readPerson(file))!;
 }
 
 // A person's keys deleted from a device (0402, step 3) -------------------------

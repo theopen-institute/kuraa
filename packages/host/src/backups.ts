@@ -1,0 +1,416 @@
+// Personal backups (0422; before it the online copy, 0039, 0059, 0115): one person's copies of this workspace on a git
+// server (GitHub, GitLab, any git host, or a folder), through which their own computers meet when they cannot reach
+// each other directly. The core's: a component only describes a kind of them (`kuraa.backups`, feature-kit's
+// `BackupKind`), and the person's settings say which there are, by the workspace's own id, so that each of their
+// computers keeps the same ones (you.ts, `backup:<workspace>/<name>`).
+//
+// - Each save is pushed to every backup (a while after the last), and so is everything at start.
+// - On Sync, and every few minutes as the budget paces it (the host's clock), each is fetched from, its branches merged
+//   in (the same merges every device makes), and the result pushed.
+// - A push refused because the backup moved (another computer of theirs pushed first) is followed by the same: fetch,
+//   merge, push. Never forced.
+// - What comes in is judged as work from one of the person's own devices, this one (`bringIn`, 0115).
+//
+// The repository's git config is a cache of the settings: each backup has a remote, the one already at its address or
+// one made for it (marked `remote.<name>.kuraaonline`, and taken away with it). Network calls run outside the host's
+// queue of git work, with the token the person gave Kuraa for an https address's site, or on a computer of theirs their
+// own git sign-in; only the merge runs in the queue.
+import type { BackupKind } from '@kuraa/feature-kit/host';
+import { BACKUP_NAME, shownUrl, type BackupChange, type StoredBackup } from './you.js';
+import { seatAddressRefused, type SyncGit } from './syncGit.js';
+
+/** Your settings, as far as backups go (the hub's YouKeeper). */
+export interface BackupStore {
+  backups(): Promise<StoredBackup[] | null>;
+  changeBackups(change: readonly BackupChange[], message?: string): Promise<void>;
+}
+
+/** A kind of backup offered here: from a feature on for the person, by its key (`sync-git.git`). */
+export interface OfferedKind {
+  key: string;
+  feature: string;
+  kind: BackupKind;
+}
+
+/** How one backup stands, as the app shows it. */
+export interface BackupStanding {
+  /** Its name among the workspace's backups (and its remote's, where one was made for it). */
+  name: string;
+  /** Its kind's key (`sync-git.git`), and what people call it. */
+  kind: string;
+  label: string;
+  /** Where, with no password in it. */
+  url: string;
+  /** When this device and it last had the same work (ISO), if they have. */
+  lastSync: string | null;
+  /** Why the last sync with it did not go through, if it did not. */
+  error: string | null;
+  /** Syncing with it now. */
+  busy: boolean;
+  /** Commits here it does not have yet, as far as this device knows (from its last fetch or push); null if unknown. */
+  pending: number | null;
+}
+
+export interface BackupsOptions {
+  git: SyncGit;
+  /** The workspace's own id (`kuraa.workspace`), the same on each of the person's computers; null where it does not sync. */
+  workspaceId(): Promise<string | null>;
+  /** Turn syncing on (as a first invitation does), so that the workspace has an id to keep backups by. */
+  startSyncing?(): Promise<void>;
+  /** The person's settings; null where this host keeps none of theirs (a server's own, the command line). */
+  store: () => BackupStore | null;
+  /** The kinds offered here: each feature on for the person that contributes one. */
+  kinds(): Promise<OfferedKind[]>;
+  /** A seat's (0382): https addresses on the internet alone. */
+  seat: boolean;
+  /** Environment for git talking to other computers: never a prompt for a password or a host key. */
+  nonInteractive: Record<string, string>;
+  /** Push this long after the last commit. */
+  delayMs: number;
+  log(message: string): void;
+  /** Run in turn with the host's commits and merges (reading which commits the branches are at, so none is half made). */
+  serial<T>(fn: () => Promise<T>): Promise<T>;
+  /** Bring the branches fetched into refs/remotes/<remote>/ into the workspace's, as every device merges; what the merge into the open branch kept, to say. */
+  bringIn(remote: string): Promise<string>;
+}
+
+/** An address as a remote's name: github.com/ada/notes → online-ada-notes. */
+export function backupName(url: string): string {
+  const tail = shownUrl(url).replace(/\.git$/, '').split(/[/:]/).filter(Boolean).slice(-2).join('-');
+  const slug = tail.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return `online-${slug || 'copy'}`;
+}
+
+/** How long one fetch or push may take. */
+const NETWORK_MS = 10 * 60_000;
+/** How many times a push refused because the backup moved is tried again (after fetching and merging). */
+const TRIES = 3;
+/** The kind a backup kept in git config before 0422 is: the only one there was. */
+export const GIT_KIND = 'sync-git.git';
+/** Said where this host keeps no settings of the person's. */
+const NOT_HERE = 'Your backups are kept in your settings, which this computer does not keep.';
+
+/** One backup of this workspace, as the settings keep it and the remote it is copied through here. */
+interface Target {
+  backup: StoredBackup;
+  kind: OfferedKind;
+  remote: string;
+}
+
+export class Backups {
+  private readonly status = new Map<string, { lastSync: string | null; error: string | null; busy: boolean }>();
+  /** One sync per backup at a time. */
+  private readonly running = new Map<string, Promise<string | null>>();
+  /** The backups as last read, by name; made again as the settings change. */
+  private targets: Promise<Map<string, Target>> | null = null;
+  private timer: NodeJS.Timeout | undefined;
+  private closed = false;
+
+  constructor(private readonly o: BackupsOptions) {}
+
+  /** The person's settings opened or changed, here or on another computer of theirs: any backups still in git config moved, and all read again. */
+  youChanged(): void {
+    if (this.closed) return;
+    void this.moveFromConfig()
+      .catch((e: Error) => this.o.log(`backups: could not move them into your settings: ${e.message}`))
+      .then(() => this.refresh());
+  }
+
+  /** The backups of this workspace, read again; one new here (added on another computer, or its kind turned on) synced with at once. */
+  refresh(): void {
+    const before = this.targets;
+    this.targets = null;
+    void Promise.all([before?.catch(() => null) ?? null, this.current()])
+      .then(([was, now]) => {
+        // The first read (as the host starts): what was committed while it was away pushed, a while after, as after a save.
+        if (!was) return now.size ? this.changed() : undefined;
+        for (const name of now.keys()) if (!was.has(name)) void this.sync(name).catch(() => undefined);
+      })
+      .catch((e: Error) => this.o.log(`backups: ${e.message}`));
+  }
+
+  private current(): Promise<Map<string, Target>> {
+    return (this.targets ??= this.read().catch((e: Error) => {
+      this.targets = null;
+      throw e;
+    }));
+  }
+
+  /** The backups the settings keep for this workspace, each of a kind offered here, with its remote (made where none is at its address). */
+  private async read(): Promise<Map<string, Target>> {
+    const out = new Map<string, Target>();
+    const store = this.o.store();
+    const id = store && (await this.o.workspaceId());
+    const kept = id ? ((await store!.backups()) ?? []).filter((b) => b.workspace === id) : [];
+    const kinds = new Map((await this.o.kinds()).map((k) => [k.key, k]));
+    const remotes = await this.remotes();
+    const urls = new Set(kept.map((b) => b.url));
+    for (const b of kept) {
+      const kind = kinds.get(b.kind);
+      if (!kind) continue;
+      // A seat's (0382): only those at an https address on the internet; one at SSH or a folder is the person's computers' alone.
+      if (this.o.seat && seatAddressRefused(b.url)) continue;
+      let remote = [...remotes].find(([, url]) => shownUrl(url) === b.url)?.[0];
+      if (!remote) {
+        remote = b.name;
+        for (let i = 2; remotes.has(remote); i++) remote = `${b.name}-${i}`;
+        await this.o.git.addRemote(remote, b.url);
+        await this.o.git.setSetting(`remote.${remote}.kuraaonline`, 'true');
+        remotes.set(remote, b.url);
+      }
+      out.set(b.name, { backup: b, kind, remote });
+    }
+    // Remotes made for a backup the settings no longer keep: taken away, as the backup was (on another computer, say).
+    // One of a kind not offered here now (its feature off for the person) stays, for when it is on again. Only where
+    // the settings were read: a host that cannot read them leaves the remotes as they are.
+    if (id) {
+      // Those the config still names (before they are moved into the settings) stay too.
+      const used = new Set([...out.values()].map((t) => t.remote).concat(await this.o.git.settings('kuraa.online')));
+      for (const [name, url] of remotes) {
+        if (used.has(name) || urls.has(shownUrl(url))) continue;
+        if ((await this.o.git.setting(`remote.${name}.kuraaonline`)) === 'true') await this.o.git.removeRemote(name).catch(() => undefined);
+      }
+    }
+    for (const name of [...this.status.keys()]) if (!out.has(name)) this.status.delete(name);
+    return out;
+  }
+
+  private async remotes(): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    for (const [key, url] of await this.o.git.settingsMatching('^remote\\..*\\.url$')) {
+      const m = /^remote\.(.+)\.url$/.exec(key);
+      if (m) out.set(m[1]!, url.trim());
+    }
+    return out;
+  }
+
+  /**
+   * The backups this workspace's git config named before 0422 (`kuraa.online`), moved into the person's settings once,
+   * the config's entry taken away; the remotes stay. A workspace that does not sync starts to, so that it has an id to
+   * keep them by. Where this host keeps no settings of the person's, they stay in the config, unused.
+   */
+  async moveFromConfig(): Promise<void> {
+    const named = [...new Set(await this.o.git.settings('kuraa.online'))];
+    const store = this.o.store();
+    // The settings not open yet (the hub opens them beside the workspaces): moved once they are (`youChanged`).
+    if (!named.length || !store || (await store.backups()) === null) return;
+    const id = await this.idToKeepBy();
+    if (!id) return this.o.log(`backups: ${named.join(', ')} not moved into your settings: this workspace has no id to keep them by`);
+    const remotes = await this.remotes();
+    const change: BackupChange[] = [];
+    for (const name of named) {
+      const url = remotes.get(name);
+      if (url) change.push({ workspace: id, name: BACKUP_NAME.test(name) ? name : backupName(url), backup: { kind: GIT_KIND, url } });
+    }
+    await store.changeBackups(change, 'Keep your backups in your settings');
+    await this.o.git.unsetSetting('kuraa.online', { all: true });
+    this.o.log(`backups: ${named.join(', ')} moved into your settings, kept for this workspace on each of your computers`);
+    this.refresh();
+  }
+
+  /** The workspace's own id; where it has none, syncing turned on to give it one. */
+  private async idToKeepBy(): Promise<string | null> {
+    const id = await this.o.workspaceId();
+    if (id || !this.o.startSyncing) return id;
+    await this.o.startSyncing();
+    return this.o.workspaceId();
+  }
+
+  /** The kinds a backup may be added as here. */
+  kinds(): Promise<OfferedKind[]> {
+    return this.o.kinds();
+  }
+
+  /** How each backup of this workspace stands. */
+  async list(): Promise<BackupStanding[]> {
+    const targets = await this.current();
+    return Promise.all([...targets.values()].map(async (t) => ({
+      name: t.backup.name,
+      kind: t.kind.key,
+      label: t.kind.kind.label,
+      url: t.backup.url,
+      ...(this.status.get(t.backup.name) ?? { lastSync: null, error: null, busy: false }),
+      pending: await this.pending(t.remote),
+    })));
+  }
+
+  /** The names of this workspace's backups. */
+  async names(): Promise<string[]> {
+    return [...(await this.current()).keys()];
+  }
+
+  /** Commits on this device's branches the backup does not have, as far as its remote-tracking branches say; null if git cannot tell. */
+  private async pending(remote: string): Promise<number | null> {
+    try {
+      return await this.o.git.ahead(remote);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Add a backup of a kind: an address, or the name of a remote that has one. Kept in the person's settings for this
+   * workspace (so each of their computers keeps it), synced with at once. Its name.
+   */
+  async add(kind: string, target: string): Promise<string> {
+    const store = this.o.store();
+    if (!store) throw new Error(NOT_HERE);
+    const offered = (await this.o.kinds()).find((k) => k.key === kind);
+    if (!offered) throw new Error(`There is no kind of backup "${kind}" here: is its component on for you?`);
+    const t = target.trim();
+    if (!t) throw new Error('Give the address of a git repository (or the name of a remote)');
+    const device = 'That is a device of this workspace: devices sync with each other already';
+    if (t.startsWith('kuraa://')) throw new Error(device);
+    const remotes = await this.remotes();
+    const url = remotes.get(t) ?? t;
+    if (url.startsWith('kuraa://')) throw new Error(device);
+    if (shownUrl(url) !== url.trim() && !remotes.has(t)) throw new Error('Leave the password out of the address: it is kept in your settings, which are not secret. Give the site’s token in Settings › Components instead.');
+    // A seat's (0382): an https address on the internet alone, as given: never a remote's name, a folder or the server's network.
+    if (this.o.seat) {
+      const refused = seatAddressRefused(t);
+      if (refused) throw new Error(refused);
+    }
+    const id = await this.idToKeepBy();
+    if (!id) throw new Error('This workspace has no id to keep a backup by: it could not start to sync.');
+    const kept = (await store.backups()) ?? [];
+    const same = kept.find((b) => b.workspace === id && b.url === shownUrl(url));
+    if (same) return same.name;
+    const taken = new Set(kept.filter((b) => b.workspace === id).map((b) => b.name));
+    const base = remotes.has(t) && BACKUP_NAME.test(t) ? t : backupName(url);
+    let name = base;
+    for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+    await store.changeBackups([{ workspace: id, name, backup: { kind, url } }], `Keep a backup of this workspace at ${shownUrl(url)}`);
+    this.targets = null;
+    void this.sync(name).catch(() => undefined);
+    return name;
+  }
+
+  /** No longer a backup, on any of the person's computers. A remote made for it goes too; the repository there is not touched. */
+  async remove(name: string): Promise<void> {
+    const store = this.o.store();
+    if (!store) throw new Error(NOT_HERE);
+    const t = (await this.current()).get(name);
+    const id = await this.o.workspaceId();
+    if (!t || !id) throw new Error(`No backup called ${name}`);
+    await store.changeBackups([{ workspace: id, name, backup: null }], `No longer keep a backup at ${t.backup.url}`);
+    this.targets = null;
+    await this.current();
+    this.status.delete(name);
+  }
+
+  /** Something was committed: push to every backup a while after the last such. */
+  changed(): void {
+    if (this.closed) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      void this.names().then((names) => Promise.all(names.map((n) => this.sync(n, false)))).catch(() => undefined);
+    }, this.o.delayMs);
+    this.timer.unref?.();
+  }
+
+  /** Push to every backup that lacks commits made here, waiting at most `ms`: what is left over is pushed at the next start. */
+  async pushPending(ms: number): Promise<void> {
+    if (this.closed) return;
+    const targets = await this.current().catch(() => new Map<string, Target>());
+    const pushes = [...targets.values()].map(async (t) => ((await this.pending(t.remote)) !== 0 ? this.sync(t.backup.name, false) : null));
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        this.o.log(`backups: not pushed within ${Math.round(ms / 1000)} s while stopping; pushed at the next start`);
+        resolve();
+      }, ms);
+    });
+    try {
+      await Promise.race([Promise.allSettled(pushes), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Sync with every backup: fetch, merge, push. What each brought (or why it did not go through). */
+  async syncAll(): Promise<{ ok: boolean; messages: string[] }> {
+    const names = await this.names();
+    const said = await Promise.all(names.map(async (name) => ({ name, said: await this.sync(name) })));
+    const messages = said.map(({ name, said }) => {
+      const s = this.status.get(name);
+      return s?.error ? `${name}: ${s.error}` : (said ?? `Synced with ${name}`);
+    });
+    return { ok: names.every((n) => !this.status.get(n)?.error), messages };
+  }
+
+  /**
+   * Sync with one backup: fetch it and bring its work in (unless only pushing, after a save), then push every branch.
+   * A push refused because the backup moved is followed by fetch, merge and push again: never forced. What it said,
+   * or null if it did not go through (see list()).
+   */
+  sync(name: string, fetchFirst = true): Promise<string | null> {
+    const before = this.running.get(name) ?? Promise.resolve(null);
+    const run = before.catch(() => null).then(() => this.syncNow(name, fetchFirst));
+    this.running.set(name, run);
+    // Its failure is the caller's to handle (run is returned): not this bookkeeping's, which would leave it unhandled.
+    const forget = () => {
+      if (this.running.get(name) === run) this.running.delete(name);
+    };
+    void run.then(forget, forget);
+    return run;
+  }
+
+  private async syncNow(name: string, fetchFirst: boolean): Promise<string | null> {
+    if (this.closed) return null;
+    const t = (await this.current()).get(name);
+    if (!t) return null;
+    const remote = t.remote;
+    const s = this.status.get(name) ?? { lastSync: null, error: null, busy: false };
+    this.status.set(name, s);
+    s.busy = true;
+    const fail = (why: string) => {
+      s.error = why;
+      this.o.log(`backup ${name}: ${why}`);
+      return null;
+    };
+    try {
+      let said = '';
+      for (let i = 0; i < TRIES; i++) {
+        if (fetchFirst || i > 0) {
+          const f = await this.o.git.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`], this.network());
+          if (!f.ok) return fail(gitSays(f));
+          said = await this.o.bringIn(remote);
+        }
+        // Which commits the branches are at, read in turn with commits and merges; the push itself holds up no saving.
+        const refs = await this.o.serial(() => this.o.git.refs('refs/heads/'));
+        const specs = refs.map((r) => `${r.oid}:${r.name}`);
+        if (!specs.length) return null;
+        const p = await this.o.git.push(remote, specs, this.network());
+        const rejected = p.out.split('\n').filter((l) => l.startsWith('!'));
+        if (p.ok && !rejected.length) {
+          s.lastSync = new Date().toISOString();
+          s.error = null;
+          return `Synced with ${name}${said}`;
+        }
+        // Moved since this device last fetched: fetch, merge and push again.
+        if (!rejected.length || !rejected.every((l) => /\[rejected\]|non-fast-forward|fetch first/.test(l))) return fail(gitSays(p));
+      }
+      return fail('It kept changing while this device synced with it; this device tries again after its next save.');
+    } catch (e) {
+      return fail((e as Error).message);
+    } finally {
+      s.busy = false;
+    }
+  }
+
+  /** How this talks to a git server (the repository turns hooks off): never a prompt for any sign-in, and a time limit. */
+  private network() {
+    return { timeoutMs: NETWORK_MS, env: this.o.nonInteractive };
+  }
+
+  close(): void {
+    this.closed = true;
+    clearTimeout(this.timer);
+  }
+}
+
+/** Git's own answer, shortened, and where credentials come from. */
+function gitSays(r: { said: string }): string {
+  const why = r.said.trim().split('\n').filter((l) => !l.startsWith('To ') && l !== 'Done').slice(-2).join(' ');
+  return `${why || 'It did not go through'}. Over https, Kuraa signs in with the token you gave it for the site; on a computer of yours, your own git sign-in (an SSH key, a credential helper) too.`;
+}

@@ -39,13 +39,14 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     expect(loaded.languages.map((l) => l.pack.locale)).toContain('en');
     // Each feature's client half, and each format's page half, found; the block renderer the page's alone.
     const clients = new Set(loaded.clients.map((c) => c.id));
-    for (const f of standardFeatures) expect(clients.has(f.id), f.id).toBe(true);
+    // (The personal backup's none yet: its panel comes to it in 0422's step 2.)
+    for (const f of standardFeatures.filter((x) => x.id !== 'sync-git')) expect(clients.has(f.id), f.id).toBe(true);
     for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
     expect(loaded.components.filter((c) => c.brings.includes('client')).length).toBe(loaded.clients.length);
   });
 
   it('says Bare for what the phone’s host runs (0403: a phone loads only a host half that says so)', () => {
-    const onPhone = new Set([...standardFeatures.map((f) => `@kuraa/${f.id}`), '@kuraa/render-pandoc', '@kuraa/sync-git']);
+    const onPhone = new Set([...standardFeatures.map((f) => `@kuraa/${f.id}`), '@kuraa/render-pandoc']);
     for (const name of onPhone) if (packageJson(name).kuraa) expect(packageJson(name).kuraa?.runtimes, name).toContain('bare');
   });
 });

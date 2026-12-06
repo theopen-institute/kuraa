@@ -1,6 +1,6 @@
 # 0422 · The personal backup, a person's feature on the core's copying
 
-**Status: decided (2026-12-06); being built.** Builds 0418's worked example (*Personal backup*) and the part of 0418 §9
+**Status: decided (2026-12-06); step 1 built, step 2 to come.** Builds 0418's worked example (*Personal backup*) and the part of 0418 §9
 that is the syncs' (a sync is a destination for the workspace's history, so its kind is the core's point). Changes
 [0115](0115-a-personal-backup.md) (where a backup's address is kept), [0382](0382-a-seat-keeps-its-persons-backup.md)
 and [0383](0383-a-phone-keeps-a-personal-backup.md) (how a seat and a phone get it), and
@@ -61,7 +61,8 @@ in to, not how it is copied. A kind that copies some other way (a bundle in a fo
 the point, and a record of its own.
 
 **`kuraa.run.syncs` leaves**, with run-kit's `Sync`, `SyncContext`, `SyncGit`, `SyncSession` and `syncs` on a run
-component. A manifest naming it is refused by name, saying where it went.
+component. A manifest naming it is refused by name, saying where it went. run-kit's version is not raised for it: the
+kit is not yet published (0417), and no component outside this repository brought a sync.
 
 ### 3. Your settings keep the addresses
 
@@ -80,10 +81,16 @@ The addresses are your settings (0205), one setting each, as your workspaces are
   anyone holding a copy of your settings (a server holding a seat's, your own backup of them) reads which workspaces, by
   id, you keep backups of and at which addresses. An id finds nothing without the workspace's secret, and the
   repositories are private; the tokens stay sealed or the seat's own, as before.
-- **The repository's git config is a cache.** Each backup has a remote (`backup-<owner>-<name>`, made from the
-  address), made and removed as your settings change; `kuraa.online` is read no more.
+- **The repository's git config is a cache.** Each backup has a remote, found by its address or made for it
+  (`online-<owner>-<name>`, from the address) and marked as the backup's (`remote.<name>.kuraaonline`), made and
+  removed as your settings change; a remote that is not marked is never removed. `kuraa.online` is read no more.
 - **Moved once.** As a workspace opens where your settings are kept, each backup its git config names (`kuraa.online`)
-  is written into them, and the config entry taken away. The remote stays, renamed only if its name was the old one.
+  is written into them, and the config entry taken away. The remote stays, under its name.
+- **A seat copies only to an https address** among them (0382's bounds): a path or an ssh address is on your own
+  computer's terms, and on a server it would reach the server's files or its keys.
+- **The tokens travel as they were meant to.** The names your settings seal credentials under left out the backups'
+  (`online/<site>`) and the features' keys (`features.<id>/…`), so neither went to your other computers, whatever their
+  switch said; both are now let through.
 - **Where no settings of yours are kept, there is no backup**: a server's own hub, as since 0115; a computer with no
   identity yet, until it has one. **`kuraa-host backup` goes**: the command line keeps no settings of yours.
 
@@ -108,7 +115,7 @@ is already a fact (`kuraa.sync-state`, 0417 §6): the warning triangle and the c
 1. **The core's copying, the point and your settings** (§1–3): `backups.ts`, `kuraa.backups` in feature-kit,
    `backup:` settings, the move from git config, credentials of the `backups` kind (a seat's its own, 0382), sync-git a
    feature with its contribution; run-kit's syncs and `kuraa-host backup` gone. The client's section reads the new
-   routes.
+   routes (`/api/backups`), in Settings › Components › You. *Built.*
 2. **The panel in the feature** (§4–5): the page service, the panel as `shell.settings`, `SyncsSection` gone, the
    wiki's pages.
 

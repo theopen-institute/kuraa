@@ -134,11 +134,11 @@ apps say as they say it.
 | Package | Role |
 | --- | --- |
 | `packages/kernel` | Document type registry, hook bus and merging (lines, words, blocks). No DOM, no Node, no formats |
-| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request), syncs (the personal backup), reference sources (Zotero), devices (reMarkable) and voices (Kokoro), the policy |
+| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request), reference sources (Zotero), devices (reMarkable) and voices (Kokoro), the policy |
 | `packages/engine-r` | Engine component: R, running `r` chunks through `evaluate`, and rendering R Markdown and Markdown (rmarkdown, pandoc, Typst) |
 | `packages/env-podman` | Environment component: a locked-down Podman container |
 | `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
-| `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
+| `packages/sync-git` | A person's feature, the personal backup: its kind of backup (a git address and a token per site) for the core's `kuraa.backups` point; the host copies to it (`backups.ts`, decision 0422) |
 | `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](../decisions/0181-devices.md)) |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](../decisions/0177-reference-libraries.md)) |
 | `packages/voice-kokoro` | Voice component: Kokoro, natural voices that read aloud on this computer, run by ONNX Runtime in the host, pronounced by misaki-js (no espeak), each word timed by the model's own durations; its model fetched on request ([0254](../decisions/0254-read-aloud-and-voices.md)) |

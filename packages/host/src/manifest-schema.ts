@@ -26,7 +26,6 @@ export const BRINGS = {
   environments: { points: ['kuraa.run.code'], half: 'host', label: 'environments' },
   tools: { points: ['kuraa.run.code'], half: 'host', label: 'tools' },
   renderers: { points: ['kuraa.run.code'], half: 'host', label: 'renderers' },
-  syncs: { points: ['kuraa.run.syncs'], half: 'host', label: 'syncs' },
   references: { points: ['kuraa.run.references'], half: 'host', label: 'reference sources' },
   devices: { points: ['kuraa.run.devices'], half: 'host', label: 'devices' },
   voices: { points: ['kuraa.run.voices'], half: 'host', label: 'voice sources' },
@@ -76,6 +75,10 @@ const points = (field: string, example: string) => {
 const FEATURE_4 = 'kuraa.feature';
 const FEATURE_4_GONE =
   'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "5.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "sidebar.views", …)';
+/** A run component's syncs, gone with 0422: refused by name, saying what took their place. */
+const SYNCS = 'kuraa.run.syncs';
+const SYNCS_GONE =
+  'it brings syncs ("kuraa.run.syncs"), which Kuraa no longer takes (0422): the core does the copying, and a feature describes a kind of personal backup by contributing to "kuraa.backups" from its host module (contribute(BACKUPS, { id, label, … }); "uses": { "kuraa.backups": "1.0" })';
 
 const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
@@ -150,6 +153,7 @@ export const manifestSchema = z
     error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.page": "5.0"), with "brings" saying what it brings (0403)',
   })
   .refine((m) => !(FEATURE_4 in (m.requires ?? {})) && !(FEATURE_4 in (m.uses ?? {})), { error: FEATURE_4_GONE })
+  .refine((m) => !(SYNCS in (m.requires ?? {})) && !(SYNCS in (m.uses ?? {})), { error: SYNCS_GONE })
   .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
     error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
   });
@@ -242,13 +246,13 @@ export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): stri
  */
 export function manifestJsonSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { target: 'draft-2020-12', unrepresentable: 'any' }) as Record<string, unknown> & { properties: Record<string, Record<string, unknown>> };
-  // Feature 4's page half refused by name (FEATURE_4_GONE), in what it requires and uses.
+  // Feature 4's page half (FEATURE_4_GONE) and a run component's syncs (SYNCS_GONE) refused by name, in what it requires and uses.
   schema.properties.requires = {
     ...schema.properties.requires,
-    not: { required: [FEATURE_4] },
+    not: { anyOf: [{ required: [FEATURE_4] }, { required: [SYNCS] }] },
     examples: [Object.fromEntries(Object.entries(OFFERED).slice(0, 1))],
   };
-  schema.properties.uses = { ...schema.properties.uses, not: { required: [FEATURE_4] } };
+  schema.properties.uses = { ...schema.properties.uses, not: { anyOf: [{ required: [FEATURE_4] }, { required: [SYNCS] }] } };
   return {
     title: 'A Kuraa component’s manifest ("kuraa" in its package.json)',
     ...schema,

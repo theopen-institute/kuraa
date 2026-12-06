@@ -66,6 +66,8 @@ export const POINTS = Object.freeze({
   'kuraa.outside-links': '1.0',
   'kuraa.folder-text': '1.0',
   'kuraa.commit-line': '1.0',
+  // Kinds of personal backup (0422): where the core copies a workspace's history, and what it signs in there with.
+  'kuraa.backups': '1.0',
   // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
   'platform.spelling': '1.0',
   'platform.speech': '1.0',

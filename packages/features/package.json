@@ -24,6 +24,7 @@
     "@kuraa/history": "workspace:*",
     "@kuraa/import": "workspace:*",
     "@kuraa/import-notion": "workspace:*",
+    "@kuraa/sync-git": "workspace:*",
     "@kuraa/import-obsidian": "workspace:*",
     "@kuraa/inspector": "workspace:*",
     "@kuraa/library": "workspace:*",

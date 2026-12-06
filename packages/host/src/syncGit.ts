@@ -1,17 +1,50 @@
-// The workspace's repository as a sync component is given it (run-kit's SyncGit;
-// decision 0221, step 2): in Kuraa's terms. Since run contract 2.0 (0242), never the
-// git program itself: `run`, deprecated since 1.5, is gone.
-import type { SyncGit, SyncNetworkResult } from '@kuraa/run-kit';
+// The workspace's repository as personal backups use it (backups.ts, 0422; before it, run-kit's SyncGit, 0221 step 2):
+// in Kuraa's terms, whatever git the device has.
 import { shownSite, siteOf } from './credentialed.js';
 import type { Login, NetworkOptions, Repository } from './repository.js';
+
+/** What asking another computer said (a fetch, a push). */
+export interface SyncNetworkResult {
+  ok: boolean;
+  /** What it wrote as its answer (a push's `--porcelain` lines). */
+  out: string;
+  /** What it said, for people: its errors, else its answer. */
+  said: string;
+}
+
+/** The workspace's repository, as far as a backup needs it. */
+export interface SyncGit {
+  /** The workspace folder. */
+  readonly dir: string;
+  /** A setting's value, or null. */
+  setting(key: string): Promise<string | null>;
+  /** Every value a setting has. */
+  settings(key: string): Promise<string[]>;
+  /** The settings whose names match (a regular expression, as git takes it), with their values. */
+  settingsMatching(pattern: string): Promise<[string, string][]>;
+  setSetting(key: string, value: string): Promise<void>;
+  addSetting(key: string, value: string): Promise<void>;
+  /** A setting taken away: every value, or those matching `value` (a regular expression). */
+  unsetSetting(key: string, o?: { all?: boolean; value?: string }): Promise<void>;
+  addRemote(name: string, url: string): Promise<void>;
+  removeRemote(name: string): Promise<void>;
+  /** The refs under these prefixes (`refs/heads/`), with the commits they point to. */
+  refs(...prefixes: string[]): Promise<{ name: string; oid: string }[]>;
+  /** How many commits the local branches have that a remote's (as last fetched) lack. */
+  ahead(remote: string): Promise<number>;
+  /** Fetch from a remote (hooks off, `env` for its credentials). */
+  fetch(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
+  /** Push to a remote (hooks off, `--porcelain`). */
+  push(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
+}
 
 /** What a site said that means it wants a sign-in: libgit2's words, and git's. */
 const ASKS_SIGN_IN = /authentication|credential|401|403|could not read Username|terminal prompts disabled/i;
 
 /**
- * The workspace's repository as a sync is given it (run-kit's SyncGit; 0221, step 2). `login`: the sign-in the person
- * gave Kuraa for an address's site (0285), given to each fetch and push over https; none where they gave none, or the
- * host keeps no person's. `confined`: a seat's (0382), each fetch and push kept from this computer's own git set-up.
+ * The workspace's repository as a backup uses it. `login`: the sign-in the person gave Kuraa for an address's site
+ * (0285), given to each fetch and push over https; none where they gave none, or the host keeps no person's.
+ * `confined`: a seat's (0382), each fetch and push kept from this computer's own git set-up.
  */
 export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Login | null>, confined = false): SyncGit {
   /** A fetch or push with the sign-in for the remote's site; where a site asks for one and none is kept, it says how. */
@@ -24,8 +57,8 @@ export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Log
     const r = await go(given ? { ...o, login: given } : o);
     if (r.ok || !site || !ASKS_SIGN_IN.test(r.said)) return r;
     const how = given
-      ? `${shownSite(site)} refused the token Kuraa has for it: give a new one (Settings › Components, the online copy).`
-      : `${shownSite(site)} asks for a sign-in: give Kuraa a token for it (Settings › Components, the online copy).`;
+      ? `${shownSite(site)} refused the token Kuraa has for it: give a new one (Settings › Components › You, Personal backup).`
+      : `${shownSite(site)} asks for a sign-in: give Kuraa a token for it (Settings › Components › You, Personal backup).`;
     return { ...r, said: `${r.said}\n${how}` };
   }
   return {

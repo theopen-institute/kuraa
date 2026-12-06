@@ -1,6 +1,6 @@
 // The components that ask the person for a credential (0298, step 3), as the core keeps them: each declares what it
 // asks for (`CredentialDeclaration`); the core keeps it beside the person's key, by a name (`references/zotero`,
-// `devices/remarkable`, `voices/elevenlabs`, `online/github.com` for a sync's token by site), shares it among their
+// `devices/remarkable`, `voices/elevenlabs`, `online/github.com` for a personal backup's token by site, 0422), shares it among their
 // computers where they say so (shared-credentials.ts, by that name alone), and shows one row for it in Settings
 // (credential-routes.ts). What a kind keeps beside a credential, and what it opens with one, is its keeper's
 // (references.ts, devices.ts); the rest keep nothing more (`plainKeeper`).
@@ -20,7 +20,7 @@ import { checkedFetch } from './network.js';
 /** A component asking for a credential. */
 export interface Asker {
   /** The kind of component, as Settings › Components lists it: a feature's under its feature. */
-  kind: 'references' | 'devices' | 'voices' | 'syncs' | 'features';
+  kind: 'references' | 'devices' | 'voices' | 'backups' | 'features';
   /** The folder its credentials are kept in beside the person's key: the first part of their names. */
   folder: string;
   /** The component's id; a feature's credential's, its name among the feature's. */
@@ -44,6 +44,8 @@ export interface Named {
 }
 
 const personDir = () => dirname(personFile());
+/** The folder personal backups' tokens are kept in, by site (`online/github.com`): its name since the online copy's (0285). */
+export const BACKUP_TOKENS = 'online';
 const plain = new Map<string, CredentialKeeper>();
 /** The keeper of a folder that keeps nothing more: one for each, so that what one reads, all do. */
 export function plainAt(folder: string): CredentialKeeper {
@@ -67,7 +69,7 @@ function seatKeeper(dir: string): CredentialKeeper {
  * Elsewhere none: nobody uses its owner's key.
  */
 export const keepsHere = (host: Host, a: Asker): boolean =>
-  !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'syncs') || (!!host.options.seatDevices && a.kind === 'devices');
+  !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'backups') || (!!host.options.seatDevices && a.kind === 'devices');
 
 /** Whether this host is a seat, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
 export const inSeat = (host: Host): boolean => !host.options.managePerson && !!(host.options.seatBackups || host.options.seatDevices);
@@ -93,21 +95,21 @@ function featureAskers(host: Host): Asker[] {
 
 /**
  * Every component here that asks for a credential, in the order Settings lists them, the features' last. In a seat,
- * its devices' (0385) and its syncs' (0382), where it keeps each: no reference library's key, voice's or feature's.
+ * its devices' (0385) and its backups' (0382), where it keeps each: no reference library's key, voice's or feature's.
  */
 export function askers(host: Host): Asker[] {
   const log = (m: string) => host.log(m);
   const devices = (folder: string): Asker[] => [...host.devices.values()].map((d) => ({
     kind: 'devices' as const, folder: 'devices', id: d.id, label: d.label, description: d.description ?? '', declared: d.credential, keeper: personDevices(folder, log, () => host.shown).keeper(d), fetch: platformFetch,
   }));
+  // The kinds of personal backup the features here describe (0422), each by its key, their tokens one for each site
+  // (`online/<site>`, a site's token serving every backup there, whichever kind).
+  const backups = (keeper: CredentialKeeper): Asker[] => (host.features?.backupKinds() ?? []).filter((k) => k.kind.credential).map((k) => ({
+    kind: 'backups' as const, folder: BACKUP_TOKENS, id: k.key, feature: k.feature, label: k.kind.label, description: k.kind.description ?? '', declared: k.kind.credential!, keeper, fetch: platformFetch,
+  }));
   if (inSeat(host)) {
-    const { seatBackups: backups, seatDevices: kept } = host.options;
-    return [
-      ...(kept ? devices(kept.folder) : []),
-      ...(backups ? [...host.syncs.values()].filter(({ sync }) => sync.credential).map(({ sync }) => ({
-        kind: 'syncs' as const, folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential!, keeper: seatKeeper(join(backups.credentials, sync.id)), fetch: platformFetch,
-      })) : []),
-    ];
+    const { seatBackups: kept, seatDevices: paired } = host.options;
+    return [...(paired ? devices(paired.folder) : []), ...(kept ? backups(seatKeeper(join(kept.credentials, BACKUP_TOKENS))) : [])];
   }
   const out: Asker[] = [];
   for (const s of host.referenceSources.values()) {
@@ -117,9 +119,7 @@ export function askers(host: Host): Asker[] {
   for (const v of host.voiceSources.values()) {
     if (v.credential) out.push({ kind: 'voices', folder: 'voices', id: v.id, label: v.label, description: v.description, declared: v.credential, keeper: plainAt('voices'), fetch: platformFetch });
   }
-  for (const { sync } of host.syncs.values()) {
-    if (sync.credential) out.push({ kind: 'syncs', folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential, keeper: plainAt(sync.id), fetch: platformFetch });
-  }
+  out.push(...backups(plainAt(BACKUP_TOKENS)));
   out.push(...featureAskers(host));
   return out;
 }
@@ -181,9 +181,9 @@ export const shownSite = (site: string): string => site.replace(/_(\d+)$/, ':$1'
 /** What a credential is called where it is shown: its component's name, and for one by site, the site. */
 export const labelOf = (n: Named): string => (n.asker.declared.perSite ? `${n.asker.label}: ${shownSite(n.id)}` : n.asker.label);
 
-/** The credential a sync's session signs in to an address's site with (0285): as kept for that site, or null. */
-export async function siteSignIn(host: Host, sync: string, url: string): Promise<{ username: string; password: string } | null> {
-  const a = askers(host).find((x) => x.kind === 'syncs' && x.id === sync && x.declared.perSite);
+/** The credential a personal backup signs in to an address's site with (0285, 0422): as kept for that site, whichever kind, or null. */
+export async function siteSignIn(host: Host, url: string): Promise<{ username: string; password: string } | null> {
+  const a = askers(host).find((x) => x.kind === 'backups' && x.declared.perSite);
   const site = siteOf(url);
   const kept = a && site ? await a.keeper.read(site) : null;
   return kept ? { username: kept.account.name, password: kept.credential } : null;

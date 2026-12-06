@@ -5,19 +5,27 @@
   "type": "module",
   "kuraa": {
     "id": "sync-git",
+    "label": "Personal backup",
+    "description": "Your own copy of each of your workspaces on GitHub, GitLab or any git server, kept by each of your computers: each save goes there, and what is there comes back every few minutes.",
+    "scope": "person",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node", "bare"],
     "brings": {
-      "syncs": ["online"]
+      "features": ["sync-git"]
     },
     "requires": {
-      "kuraa.run.syncs": "1.0"
+      "kuraa.host": "5.0"
+    },
+    "uses": {
+      "kuraa.backups": "1.0"
     }
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
-    "@kuraa/run-kit": "workspace:*"
+    "@kuraa/feature-kit": "workspace:*"
   }
 }

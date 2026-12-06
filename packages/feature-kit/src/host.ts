@@ -864,6 +864,34 @@ export interface CommitLine {
 }
 export const COMMIT_LINE = extensionPoint<CommitLine>('kuraa.commit-line', 1);
 
+/**
+ * A kind of personal backup (0422, 0418's worked example): a place the core copies a workspace's history to and brings
+ * it back from, for one person, at a git address. The core does the copying (each save pushed, fetched and merged every
+ * few minutes and on Sync, never forced) and judges what comes back as that person's own work (0115); the kind says
+ * what people call it, how to get an address, and what it signs in there with. Contributed from the feature's
+ * definition (`HostFeature.contributes`): data, nothing run. Its backups are the person's settings, by workspace, kept
+ * as `<feature>.<id>`; the kind is offered where its feature is on for them (a person's feature, `"scope": "person"`).
+ */
+export interface BackupKind {
+  /** Its id among its feature's kinds (`git`): lowercase words joined by dashes. */
+  id: string;
+  /** What people call it: 'Personal backup'. */
+  label: string;
+  /** A sentence on what it does. */
+  description?: string;
+  /** An example address, for the field it is added by. */
+  placeholder?: string;
+  /** How to get an address, and what anyone who can reach it can do. */
+  help?: string;
+  /**
+   * What it signs in to an address's site with, one for each site (`perSite`): a token for an https address. Kept by
+   * the core for the person (`online/<site>`, shared with their other computers where it `travels`) and given to each
+   * fetch and push there; over SSH, the person's own key, on a computer of theirs.
+   */
+  credential?: CredentialDeclaration;
+}
+export const BACKUPS = extensionPoint<BackupKind>('kuraa.backups', 1);
+
 /** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
 export interface OutsideLinks {
   statuses(): Promise<OutsideLinkView[]>;

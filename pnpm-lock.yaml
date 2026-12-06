@@ -1061,6 +1061,9 @@ importers:
       '@kuraa/subdocuments':
         specifier: workspace:*
         version: link:../subdocuments
+      '@kuraa/sync-git':
+        specifier: workspace:*
+        version: link:../sync-git
       '@kuraa/templates':
         specifier: workspace:*
         version: link:../templates
@@ -2014,9 +2017,6 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
-      '@kuraa/sync-git':
-        specifier: workspace:*
-        version: link:../sync-git
       '@kuraa/tool-tinytex':
         specifier: workspace:*
         version: link:../tool-tinytex
@@ -2237,9 +2237,9 @@ importers:
 
   packages/sync-git:
     dependencies:
-      '@kuraa/run-kit':
+      '@kuraa/feature-kit':
         specifier: workspace:*
-        version: link:../run-kit
+        version: link:../feature-kit
 
   packages/templates:
     dependencies:

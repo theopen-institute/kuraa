@@ -8,8 +8,6 @@
 //                       and Typst for PDFs (decision 0107)
 //   @kuraa/tool-tinytex TeX, for PDFs made with LaTeX, downloaded on request
 //                       (decision 0045)
-//   @kuraa/sync-git     the online copy: a git server the workspace is kept on
-//                       and synced with (decisions 0039, 0059)
 //   @kuraa/references-zotero  Zotero, a reference library people cite from
 //                       with their own API key (decision 0177)
 //   @kuraa/device-remarkable  reMarkable, a device people send documents to,
@@ -29,11 +27,10 @@ import rComponent from '@kuraa/engine-r';
 import pandocComponent from '@kuraa/render-pandoc';
 import podmanComponent from '@kuraa/env-podman';
 import tinytexComponent from '@kuraa/tool-tinytex';
-import syncGitComponent from '@kuraa/sync-git';
 import zoteroComponent from '@kuraa/references-zotero';
 import remarkableComponent from '@kuraa/device-remarkable';
 import officeComponent from '@kuraa/office/component';
 import kokoroComponent from '@kuraa/voice-kokoro';
 import cloudVoicesComponent from '@kuraa/voice-cloud';
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent, remarkableComponent, officeComponent, kokoroComponent, cloudVoicesComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, zoteroComponent, remarkableComponent, officeComponent, kokoroComponent, cloudVoicesComponent];

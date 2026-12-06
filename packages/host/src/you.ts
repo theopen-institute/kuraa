@@ -225,12 +225,14 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
 // Credentials sealed for your own computers (0206, choice B)
 
 /**
- * A credential's name in the store: its kind and its component's id (`references/zotero`, `devices/remarkable`).
- * Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a feature's
- * settings taken away are, so that the later of sealing and taking out wins, whichever computer did it). Never given
- * to a page: read apart from your settings (`readSealed`).
+ * A credential's name in the store: its kind and its component's id (`references/zotero`, `devices/remarkable`), a
+ * backup's token by its site (`online/github.com`, `online/git.example.org_8443`) or a feature's by its name
+ * (`features.cover/unsplash`). Before 0422 the last two were passed over here, so that they never reached your other
+ * computers. Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a
+ * feature's settings taken away are, so that the later of sealing and taking out wins, whichever computer did it).
+ * Never given to a page: read apart from your settings (`readSealed`).
  */
-export const CREDENTIAL_NAME = /^(references|devices|voices)\/[a-z0-9][a-z0-9.-]{0,63}$/;
+export const CREDENTIAL_NAME = /^(references|devices|voices|online|features\.[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9._-]{0,63}$/;
 const CREDENTIAL_PREFIX = 'credential:';
 /** Whether a credential may travel where its component lets it only where you allow it (0206: reMarkable's pairing): `travel:<name>`. */
 const TRAVEL_PREFIX = 'travel:';
@@ -329,5 +331,78 @@ export function changeWorkspaces(textOf: string, change: { workspaces?: Record<s
   };
   for (const [id, v] of Object.entries(change.workspaces ?? {})) if (WORKSPACE_ID.test(id)) set(workspaceSetting(id), v, MOST_WORKSPACE);
   for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && DEVICE_KEY.test(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
+  return stable(e);
+}
+
+// ---------------------------------------------------------------------------
+// Your personal backups (0422)
+
+/**
+ * Each personal backup of a workspace is a setting of its own, `backup:<workspace id>/<name>`: its kind (the feature
+ * that describes it and its kind there, `sync-git.git`) and its address, or null once it was removed. By the
+ * workspace's own id (`kuraa.workspace`), the same on each of your computers, so that each keeps the same backups;
+ * apart, so that two computers adding one at once both keep theirs. Not sealed: a seat reads them (0382, 0384). An
+ * address never carries a password: its site's token is a credential.
+ */
+const BACKUP_PREFIX = 'backup:';
+/** A backup's name, as its address makes it (`online-ada-notes`): its remote's, where one is made for it. */
+export const BACKUP_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+/** A kind of backup: its feature's id, a dot, and the kind's own id there (`sync-git.git`). */
+export const BACKUP_KIND = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
+const MOST_ADDRESS = 2048;
+
+/** One personal backup as your settings keep it. */
+export interface StoredBackup {
+  /** The workspace's own id. */
+  workspace: string;
+  name: string;
+  kind: string;
+  url: string;
+}
+
+/** An address as it may be kept and shown: no user:password@ in it. */
+export function shownUrl(url: string): string {
+  return url.trim().replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1');
+}
+
+const backupOf = (workspace: string, name: string, v: unknown): StoredBackup | null => {
+  if (!isObject(v) || typeof v.kind !== 'string' || typeof v.url !== 'string') return null;
+  if (!BACKUP_KIND.test(v.kind) || !v.url.trim() || v.url.length > MOST_ADDRESS) return null;
+  return { workspace, name, kind: v.kind, url: shownUrl(v.url) };
+};
+
+/** The backups your settings keep, every workspace's (those removed left out), by workspace and then name. */
+export function readBackups(textOf: string): StoredBackup[] {
+  const out: StoredBackup[] = [];
+  for (const [k, x] of Object.entries(entries(textOf))) {
+    if (!k.startsWith(BACKUP_PREFIX)) continue;
+    const [workspace, name, more] = k.slice(BACKUP_PREFIX.length).split('/');
+    if (more !== undefined || !workspace || !name || !WORKSPACE_ID.test(workspace) || !BACKUP_NAME.test(name)) continue;
+    const b = backupOf(workspace, name, x.value);
+    if (b) out.push(b);
+  }
+  return out.sort((a, b) => a.workspace.localeCompare(b.workspace) || a.name.localeCompare(b.name));
+}
+
+/** A backup added or changed (`backup`), or removed (null). */
+export interface BackupChange {
+  workspace: string;
+  name: string;
+  backup: { kind: string; url: string } | null;
+}
+
+/** The file with backups added, changed or removed, at `at`. One it does not have is not removed; one as it is, not dated again. */
+export function changeBackups(textOf: string, change: readonly BackupChange[], at: number): string {
+  const e = entries(textOf);
+  for (const c of change) {
+    if (!WORKSPACE_ID.test(c.workspace) || !BACKUP_NAME.test(c.name)) continue;
+    const k = `${BACKUP_PREFIX}${c.workspace}/${c.name}`;
+    const b = c.backup && backupOf(c.workspace, c.name, c.backup);
+    if (c.backup && !b) continue;
+    if (!b && !e[k]) continue;
+    const value = b ? { kind: b.kind, url: b.url } : null;
+    if (e[k] && stable(e[k].value) === stable(value)) continue;
+    e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  }
   return stable(e);
 }

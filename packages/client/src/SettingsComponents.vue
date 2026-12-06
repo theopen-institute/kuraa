@@ -9,8 +9,8 @@ let lastTier: ComponentsTier | null = null;
 /** The kinds each tier decides about, in order. */
 const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
   host: ['formats', 'blocks', 'features', 'engines', 'environments', 'tools'],
-  workspace: ['features', 'syncs'],
-  you: ['formats', 'features', 'references', 'devices', 'voices'],
+  workspace: ['features'],
+  you: ['formats', 'features', 'syncs', 'references', 'devices', 'voices'],
 };
 </script>
 
@@ -27,11 +27,12 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 //   a tool's Download and Remove (anyone's, where the host allows installs). No
 //   format or feature is turned off for the host (0201): every one it has is on.
 // - Workspace: on or off for everyone in the open workspace, saved in it at once
-//   (a feature, by whoever may change its settings); a sync's settings for it.
+//   (a feature, by whoever may change its settings).
 // - You: on or off for you alone, on this device (a format's editor, a feature
 //   shown or hidden), the host's owner too; and a person's feature (0417 §10),
 //   on or off for you in every workspace and with none open, kept with your
-//   settings. A device's feature is in Settings › This device, not here; and
+//   settings; and your personal backups, each workspace's kept with your settings
+//   (0422). A device's feature is in Settings › This device, not here; and
 //   neither is listed where the workspace decides.
 //
 // A level a kind is not switched at shows a dash. A feature's own settings, for
@@ -105,7 +106,7 @@ const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: st
 const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
-// ── Subpanels: a sync's settings for the workspace, a feature's for the workspace or for you.
+// ── Subpanels: your backups of the open workspace (0422), a feature's settings for the workspace or for you.
 type Sub = { kind: 'sync' | 'references' | 'devices' | 'voices' | 'workspace' | 'you' | 'feature-key'; id: string };
 const sub = ref<Sub | null>(null);
 const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
@@ -303,7 +304,7 @@ const available = computed<ComponentsAvailable | null>(() => {
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
   // Beneath the host: what it has on (every format; the environment in use; every tool and sync, each there when needed).
   const below = c.formats.length + c.engines.filter((e) => e.on).length
-    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (credentials.value?.credentials.filter((x) => x.kind !== 'syncs' && x.kind !== 'features').length ?? 0);
+    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (credentials.value?.credentials.filter((x) => x.kind !== 'backups' && x.kind !== 'features').length ?? 0);
   if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.length, level: 'workspace' };
   return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
 });
@@ -334,7 +335,7 @@ function showTier(t: ComponentsTier) {
 }
 /** Which tier a place names (0183): the one that decides about the kind, a feature's by its settings. */
 function tierOf(kind: Kind, id?: string): ComponentsTier {
-  if (kind === 'syncs') return 'workspace';
+  if (kind === 'syncs') return 'you';
   if (kind === 'references' || kind === 'devices' || kind === 'voices') return 'you';
   if (kind === 'features') {
     const settings = settingsOf(id ? props.featureParts.find((p) => p.feature.id === id) : null);

@@ -1,14 +1,17 @@
 # A personal backup
 
 You can keep your own copy of a workspace on a git server: GitHub, GitLab, any git host, or a
-folder. It is a component (`@kuraa/sync-git`, loaded with the others;
-[decision 0059](../decisions/0059-online-copy-is-a-component.md)). In **Settings › Components**,
-the personal backup's **Settings…**, in its Workspace column (for the open workspace), add the
-address of an empty repository, such as `https://github.com/you/notes-backup.git`, then give the
-token it asks for: a personal access token from the site, kept by Kuraa for that site and, if you
-tick **On all your computers**, shared with your other computers. From the command line:
-`pnpm host backup add <address> --dir <workspace>` (or the name of a remote already there, such as
-`origin`). You can do this:
+folder. It is a feature of yours, **Personal backup** (`@kuraa/sync-git`, on unless you turn it
+off; [decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)). In **Settings ›
+Components › You**, the personal backup's **Settings…** (for the open workspace), add the address
+of an empty repository, such as `https://github.com/you/notes-backup.git`, then give the token it
+asks for: a personal access token from the site, kept by Kuraa for that site and, if you tick **On
+all your computers**, shared with your other computers.
+
+The address is kept with your settings, so your other computers back the workspace up to it too as
+they open it, with nothing to add there. A workspace that does not sync yet starts to as you add a
+backup, so your computers know it as the same one. Your backups are kept only where your settings
+are: not on a computer with no identity yet, and not from the command line. You can add one:
 
 - **On a computer of yours** (the desktop app, `pnpm dev`, `pnpm host`, wherever the host listens
   only on that computer). An SSH address (`git@github.com:you/notes-backup.git`) works here too,
@@ -23,8 +26,8 @@ tick **On all your computers**, shared with your other computers. From the comma
   keeps no backup.
 
 Each save is pushed to it. Every few minutes it is fetched from and its work merged in, so your own
-computers that cannot reach each other directly still meet through it: add the same address on
-each. If one of them pushed first, this one fetches, merges and pushes again; it never force-pushes
+computers that cannot reach each other directly still meet through it. (A seat backs up only to an
+https address among yours: a folder or an SSH address is left to your own computers.) If one of them pushed first, this one fetches, merges and pushes again; it never force-pushes
 ([decision 0039](../decisions/0039-online-copy.md)).
 
 **It is yours alone** ([decision 0115](../decisions/0115-a-personal-backup.md)). What comes in

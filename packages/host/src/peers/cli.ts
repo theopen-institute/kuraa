@@ -11,8 +11,6 @@
 //   kuraa-host remove-device <name> [--dir .]         out of the workspace for good (it keeps its copy)
 //   kuraa-host person [create <name> | export | import <line> | use [--dir .] | revoke <key>]
 //                                                     your identity, and this computer's signing key (person.ts)
-//   kuraa-host backup [add <address|remote> | remove <name>] [--dir .]
-//                                                     your personal backup: a git server synced with (0115; online, as before)
 //   kuraa-host fork     [--dir .]                     make this copy a workspace of its own
 //   kuraa-host signing-key                            the key commits made on this computer are signed with, for GitHub
 //   kuraa-host relay [--bootstrap host:port]          run a relay (relay.ts) on this computer, and print its key, for
@@ -24,12 +22,8 @@
 // and passed on (records.ts), and every other device takes it.
 import { parseArgs } from 'node:util';
 import { join, resolve } from 'node:path';
-import type { RunComponent } from '@kuraa/run-kit';
-import { NON_INTERACTIVE } from '../git.js';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
-import { syncGitOf } from '../syncGit.js';
-import { loadRunComponents } from '../components.js';
 import { ANOTHER_COPY_HERE, Identity } from './identity.js';
 import { decodeLink, type LinkHints } from './invite.js';
 import { branchTips } from './tips.js';
@@ -89,8 +83,8 @@ async function identityAt(dir: string): Promise<{ git: Repository; id: Identity 
   return { git, id: new Identity(git, join(await git.gitDir(), 'kuraa')) };
 }
 
-/** `components`: the run components the command line loads (@kuraa/run-components), for the personal backup (a sync, decisions 0059, 0115). */
-export async function peerCommand(argv: string[], o: { components?: (RunComponent | string)[] } = {}): Promise<void> {
+/** A peer command, as typed. */
+export async function peerCommand(argv: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -354,28 +348,9 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
       }
       throw new Error('Usage: kuraa-host person [create <name> | export | import <line> | recovery [saved] | recover <recovery key> [<key>…] | use | revoke <key>]');
     }
-    case 'online': {
-      const { git } = await identityAt(values.dir!);
-      const sync = (await loadRunComponents(o.components)).syncs.get('online');
-      if (!sync) throw new Error('No personal backup component is loaded (@kuraa/sync-git, in @kuraa/run-components).');
-      // Merging needs the host's document types: a running host brings the backup's work in, at its next sync (no bringIn).
-      const online = sync.open({ git: syncGitOf(git), nonInteractive: NON_INTERACTIVE, delayMs: 0, everyMs: 0, log: () => undefined, serial: (fn) => fn() });
-      if (arg === 'add') {
-        const name = await online.add(more.join(' '));
-        const said = await online.sync(name, false);
-        const c = (await online.list()).find((x) => x.name === name)!;
-        return say(said ? `Added ${name} (${c.url}), and pushed to it. A running host pushes each save to it, and fetches and merges from it on Sync and every few minutes.` : `Added ${name} (${c.url}); the first push did not go through: ${c.error}`);
-      }
-      if (arg === 'remove') {
-        await online.remove(more[0] ?? '');
-        return say(`${more[0]} is no longer your backup; the repository there is as it was.`);
-      }
-      if (arg) throw new Error('Usage: kuraa-host backup [add <address|remote> | remove <name>]');
-      const list = await online.list();
-      if (!list.length) return say('No personal backup. kuraa-host backup add <address> keeps your copy of this workspace on a git server (GitHub, GitLab, any: a private repository), synced with it.');
-      for (const c of list) say(`${c.name} ${c.url}`);
-      return;
-    }
+    case 'online':
+      // Kept in your settings since 0422, which the command line does not keep: each of your computers' apps keeps them.
+      throw new Error('Your personal backups are kept in your settings, the same on each of your computers: add one in the app, in Settings › You › Personal backup.');
     case 'fork': {
       const { git, id } = await identityAt(values.dir!);
       const head = await git.head();

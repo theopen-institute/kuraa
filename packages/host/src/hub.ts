@@ -483,10 +483,7 @@ export class Hub {
       const h = running.host;
       const status = h.peers ? await h.peers.status().catch(() => null) : null;
       const errors: string[] = [];
-      for (const { session } of h.syncs.values()) {
-        const targets = (await session.list().catch(() => [])) as { error?: string | null }[];
-        for (const t of targets) if (t.error) errors.push(t.error);
-      }
+      for (const t of (await h.backups?.list().catch(() => [])) ?? []) if (t.error) errors.push(t.error);
       const told = this.syncWatch.look(id, troubleOf(status, errors));
       if (told) await this.notices.say(id, { kind: 'sync', title: `${names.get(id) ?? 'A workspace'} is not syncing`, body: told.line, tag: `sync:${id}` });
     }
@@ -662,7 +659,11 @@ export class Hub {
         dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes, seat: seatYou,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
-          for (const h of this.hosts.values()) h.host.changes?.youChanged();
+          for (const h of this.hosts.values()) {
+            h.host.changes?.youChanged();
+            // Your backups are kept there (0422): each workspace reads its own again.
+            h.host.backups?.youChanged();
+          }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
         },
@@ -674,7 +675,11 @@ export class Hub {
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
-          for (const h of this.hosts.values()) h.host.changes?.youChanged();
+          for (const h of this.hosts.values()) {
+            h.host.changes?.youChanged();
+            // Your backups are kept there (0422): each workspace reads its own again.
+            h.host.backups?.youChanged();
+          }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
@@ -1091,9 +1096,11 @@ export class Hub {
         managePerson: this.owner && !this.o.server,
         // Opened in their apps only where a program starts (0321: not a phone's, whose page downloads them).
         opensFiles: this.owner && !this.o.server && programsHere(),
-        // Backups: the owner's, with their git sign-in; a seat's person's, with tokens they give it (0382).
-        manageOnline: this.owner || !!this.o.seatBackups,
+        // Backups: the owner's, with their git sign-in; a seat's person's, with tokens they give it (0382). Kept in your
+        // settings (0422), so none where this hub keeps none of yours (a server's own).
+        manageOnline: (this.owner && !this.o.server) || !!this.o.seatBackups,
         ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
+        yourBackups: () => this.you ?? null,
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatDevices ? { seatDevices: this.o.seatDevices } : {}),
         personChanged: () => this.personChanged(),

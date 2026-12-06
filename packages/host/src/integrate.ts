@@ -29,7 +29,7 @@ export interface IntegratorPort {
 
 /** Work brought in, and merges made. */
 export class Integrator {
-  constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'syncs' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
+  constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
 
   /**
    * Merge commits as every device does (see merging.ts), reading files with
@@ -231,7 +231,7 @@ export class Integrator {
   }
 
   /**
-   * Bring a personal backup's branches in, as fetched (SyncContext.bringIn): what
+   * Bring a personal backup's branches in, as fetched (backups.ts, `bringIn`): what
    * the merge into the open branch kept, to say. A backup is its person's (0115):
    * what it holds is judged as work from one of their devices, this one.
    */
@@ -261,13 +261,13 @@ export class Integrator {
     const said: string[] = [];
     let ok = true;
     if (this.host.peers) said.push(await this.host.peers.syncAll());
-    for (const { session } of this.host.syncs.values()) {
-      if (!(await session.names()).length) continue;
-      const r = await session.syncAll();
+    const backups = this.host.backups;
+    if (backups && (await backups.names()).length) {
+      const r = await backups.syncAll();
       ok &&= r.ok;
       said.push(...r.messages);
     }
-    if (!said.length) return { ok: false, message: 'There is no online copy, and no other device to sync with.' };
+    if (!said.length) return { ok: false, message: 'There is no personal backup, and no other device to sync with.' };
     const head = await this.host.git.head();
     let brought = 0;
     if (head && head !== before) {

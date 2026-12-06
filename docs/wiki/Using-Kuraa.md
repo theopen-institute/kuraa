@@ -342,7 +342,7 @@ here where there is more than one; on this computer, or in this browser), **Docu
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, which feature does what where several
 offer to, and removing it from the list; in the workspace) and **Host** (its settings, only its owner changes them; and every component
-it has, the personal backup among them, with its settings for the open workspace). **Settings…** at
+it has; your personal backup is in its You tab, with its settings for the open workspace). **Settings…** at
 the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none open, **Settings…** in the
 menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it
 syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document

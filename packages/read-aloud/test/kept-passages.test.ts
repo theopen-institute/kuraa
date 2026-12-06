@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { SaidPassage, VoicesService } from '@kuraa-writer/run-kit';
+import type { SaidPassage, Speech } from '../src/contract.js';
 import { KeptPassages, sayKept } from '../src/kept-passages.js';
 
 function fakeVoices() {
@@ -13,12 +13,12 @@ function fakeVoices() {
   let version = 'v1';
   const voices = {
     version: () => version,
-    async say(_source: string, _voice: string, text: string): Promise<SaidPassage> {
+    async say(_workspace: string | null, _source: string, _voice: string, text: string): Promise<SaidPassage> {
       said.push(text);
       await new Promise((r) => setTimeout(r, 20));
       return { sampleRate: 24_000, pcm: Int16Array.from([1, -2, 3, -4]), marks: [{ from: 0, to: text.indexOf(' '), at: 0.1, kind: 'word' }] };
     },
-  } as unknown as VoicesService;
+  } as unknown as Speech;
   return { voices, said, update: (v: string) => void (version = v) };
 }
 
@@ -26,7 +26,7 @@ describe('passages kept by read aloud', () => {
   it('are said once, however many ask at once, then given from what was kept; anew for a new version', async () => {
     const f = fakeVoices();
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-voices-'));
-    const say = (text: string) => sayKept(dir, f.voices, 'fake', 'one', text, {}, () => undefined);
+    const say = (text: string) => sayKept(dir, f.voices, 'w1', 'fake', 'one', text, {}, () => undefined);
     const [a, b] = await Promise.all([say('Hello there.'), say('Hello there.')]);
     expect(f.said).toEqual(['Hello there.']);
     expect(Array.from(a.pcm)).toEqual([1, -2, 3, -4]);

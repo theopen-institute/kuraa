@@ -3,25 +3,46 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "voice-kokoro",
+    "label": "Kokoro",
+    "description": "Natural voices that read aloud on this computer, nothing sent away: Kokoro’s model, fetched when you first ask for it.",
+    "scope": "person",
+    "onByDefault": true,
     "host": "./src/index.ts",
-    "runtimes": ["node"],
+    "runtimes": [
+      "node"
+    ],
     "brings": {
-      "voices": ["kokoro", "kokoro-languages"]
+      "features": [
+        "voice-kokoro"
+      ]
     },
     "requires": {
-      "kuraa.run.voices": "1.1"
+      "kuraa.host": "5.0",
+      "read-aloud.voices": "1.0"
     },
-    "may": ["network"]
+    "hosts": [
+      "huggingface.co",
+      "*.hf.co",
+      "github.com",
+      "*.githubusercontent.com"
+    ],
+    "may": [
+      "network"
+    ]
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
-    "@kuraa-writer/run-kit": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/read-aloud": "workspace:*",
     "misaki-js": "0.2.0",
     "onnxruntime-node": "1.31.1"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*"
   }
 }

@@ -101,7 +101,7 @@ export function givenDownload(f: { id: string; downloads?: RendererDownload[] },
     state: async () => {
       const i = await downloadInfo(d);
       // A download is never 'adding' (a tool's, in an environment).
-      return { state: i.state as DownloadState['state'], progress: i.progress, error: i.error, unavailable: i.unavailable };
+      return { state: i.state as DownloadState['state'], progress: i.progress, error: i.error, unavailable: i.unavailable, bytes: d.downloadBytes };
     },
     fetch: async () => {
       const r = await startDownload(d, log).done;

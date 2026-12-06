@@ -4,13 +4,14 @@
 // English (Kokoro's model, where it is on this computer or KURAA_KOKORO says); in French too where Kokoro's other
 // languages are (KURAA_KOKORO_LANGUAGES), pronounced by espeak in a process of its own (under Bare, espeak.bundle).
 import { kokoroLanguages, kokoroVoices } from '../../voice-kokoro/src/index.js';
+import { passageOf } from '../../read-aloud/src/contract.js';
 
 const ENGLISH = 'Dr. Okafor wound the clock at 3:30.\nWe had to wind the rope.';
 const FRENCH = 'Les archives, enfin ouvertes, étaient là.';
 
 async function say(source: typeof kokoroVoices, voice: string, text: string) {
   const began = performance.now();
-  const said = await source.say(voice, text);
+  const said = passageOf(await source.say(voice, text));
   return {
     words: said.marks.map((m) => text.slice(m.from, m.to)),
     seconds: Math.round((said.pcm.length / said.sampleRate) * 10) / 10,

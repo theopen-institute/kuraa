@@ -168,8 +168,11 @@ Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural 
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
 with the tools in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
-fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added under Settings › Components › Voices;
-what is read is sent to the service, so the player asks first, for each workspace, saying what the service says it does with it.
+fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added under Settings › Components ›
+You, in the Cloud voices row (*Your API key for ElevenLabs ›*); what is read is sent to the service, so the player asks
+first, for each workspace, saying what the service says it does with it. Kokoro and Cloud voices are your features,
+switched under Settings › Components › You: read aloud gathers their voices
+([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 A PDF is read from a passage you select in it (**Read
 Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)).

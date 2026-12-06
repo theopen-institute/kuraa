@@ -1,0 +1,94 @@
+/* Read aloud's look (0426 §3): the sentence and the word being said, marked in the text, and the player at the page's
+   foot, with what it asks before a voice sends the text away. Every class starts "read-aloud-". Buttons are named with
+   their element, so that the page's own rules for buttons (their hover) do not win over them. */
+
+/* The sentence being said shaded, the word being said marked in it (0254). */
+.read-aloud-sentence { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.read-aloud-word { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-2); }
+
+.read-aloud-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-4) var(--sp-8);
+  padding: var(--sp-6) var(--sp-8) 0;
+  font-size: var(--fs-12);
+  color: var(--text, inherit);
+}
+.read-aloud-ask p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.read-aloud-privacy {
+  color: var(--muted, #666);
+}
+.read-aloud-player {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-8);
+  font-size: var(--fs-12);
+  color: var(--muted, #666);
+}
+button.read-aloud-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-6);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+button.read-aloud-button:hover {
+  background: var(--selected);
+  color: var(--text, inherit);
+}
+button.read-aloud-play {
+  color: var(--text, inherit);
+}
+.read-aloud-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.read-aloud-play svg path {
+  fill: currentColor;
+}
+button.read-aloud-text {
+  border: none;
+  background: transparent;
+  color: var(--accent, inherit);
+  cursor: pointer;
+  font: inherit;
+}
+.read-aloud-note {
+  padding: 0 var(--sp-4);
+}
+.read-aloud-gap {
+  flex: 1;
+}
+.read-aloud-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-left: 8px;
+}
+.read-aloud-field select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: var(--r-5);
+  padding: var(--sp-1) var(--sp-4);
+}
+.read-aloud-field select.read-aloud-voice {
+  max-width: 220px;
+}

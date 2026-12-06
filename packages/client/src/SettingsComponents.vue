@@ -10,7 +10,7 @@ let lastTier: ComponentsTier | null = null;
 const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
   host: ['formats', 'blocks', 'features', 'engines', 'environments', 'tools'],
   workspace: ['features'],
-  you: ['formats', 'features', 'devices', 'voices'],
+  you: ['formats', 'features', 'devices'],
 };
 </script>
 
@@ -106,7 +106,7 @@ const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 // ── Subpanels: a feature's settings for the workspace or for you, a credential's.
-type Sub = { kind: 'devices' | 'voices' | 'workspace' | 'you' | 'feature-key'; id: string };
+type Sub = { kind: 'devices' | 'workspace' | 'you' | 'feature-key'; id: string };
 const sub = ref<Sub | null>(null);
 const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
 const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
@@ -123,15 +123,15 @@ watch(subPart, (p) => {
 });
 
 
-// ── Credentials (0298): your key, pairing or token for each component that asks for one (a device, a cloud voice;
-// a feature's, under its feature: Zotero's key, 0427), in a subpanel (yours alone), the same row for every kind. A credential added or removed
+// ── Credentials (0298): your key, pairing or token for each component that asks for one (a device; a feature's,
+// under its feature: Zotero's key, a cloud voice's, 0427), in a subpanel (yours alone), the same row for every kind. A credential added or removed
 // there shows in its row.
 const { value: credentials, load: loadCredentials } = useForApi<CredentialsInfo | null>('credentials', () => props.api, (api) => api.credentials(), () => null);
 onMounted(() => window.addEventListener(CREDENTIALS_CHANGED, loadCredentials));
 onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, loadCredentials));
-type CredentialKind = 'devices' | 'voices';
+type CredentialKind = 'devices';
 const credentialsOf = (kind: CredentialKind) => (credentials.value?.credentials ?? []).filter((c) => c.kind === kind);
-const isCredentialKind = (k: string): k is CredentialKind => k === 'devices' || k === 'voices';
+const isCredentialKind = (k: string): k is CredentialKind => k === 'devices';
 /** A feature's credentials (0417's credentials step: Header art's Unsplash key), each opened from its feature's row in You. */
 const featureKeys = (feature: string) => (credentials.value?.credentials ?? []).filter((c) => c.kind === 'features' && c.component === feature);
 const subCredential = computed(() => {
@@ -285,7 +285,6 @@ const kinds = computed(() => {
     ['environments', c?.environments.length ?? 0],
     ['tools', tools.value?.tools.length ?? 0],
     ['devices', credentialsOf('devices').length],
-    ['voices', credentialsOf('voices').length],
   ];
   return all.filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, label: S.components.kinds[id] }));
 });
@@ -327,7 +326,7 @@ function showTier(t: ComponentsTier) {
 }
 /** Which tier a place names (0183): the one that decides about the kind, a feature's by its settings. */
 function tierOf(kind: Kind, id?: string): ComponentsTier {
-  if (kind === 'devices' || kind === 'voices') return 'you';
+  if (kind === 'devices') return 'you';
   if (kind === 'features') {
     const settings = settingsOf(id ? props.featureParts.find((p) => p.feature.id === id) : null);
     return settings.you && !settings.workspace ? 'you' : 'workspace';
@@ -340,8 +339,7 @@ function tierOf(kind: Kind, id?: string): ComponentsTier {
 /** A component's own settings, as its row opens them: a feature's for the workspace, else yours; null if none (yet). */
 function subAt(kind: Kind, id: string): Sub | null {
   switch (kind) {
-    case 'devices':
-    case 'voices': return credentialsOf(kind).some((x) => x.component === id) ? { kind, id } : null;
+    case 'devices': return credentialsOf(kind).some((x) => x.component === id) ? { kind, id } : null;
     case 'features': {
       const settings = settingsOf(props.featureParts.find((p) => p.feature.id === id));
       // A feature with no settings of its own but a credential: the credential's (Header art's picker sends you there).

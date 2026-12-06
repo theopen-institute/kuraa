@@ -77,7 +77,7 @@ test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   const row = (p: string) => page.getByTestId(`file:${p}`);
   const shown = () => page.locator('[data-testid^="one-text:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice('one-text:'.length)));
-  const chosenRows = () => page.locator('.tree .chosen').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path));
+  const chosenRows = () => page.locator('.files-tree .files-chosen').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path));
 
   // One open; ⇧⌘-click (Shift+Ctrl elsewhere) another: both, as one text, the rows marked.
   await row(`${folder}/a.md`).click();

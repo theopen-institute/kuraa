@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "devices",
     "label": "Devices",
@@ -24,14 +23,15 @@
     },
     "uses": {
       "kuraa.outside-links": "1.0",
-      "kuraa.devices": "1.0",
       "shown.view": "1.1",
-      "kuraa.run.devices": "1.1",
+      "kuraa.rendered": "1.0",
       "references.libraries": "1.0",
       "kuraa.linked-documents": "1.0",
       "platform.save": "1.0"
     },
     "provides": {
+      "devices.kinds": "1.0",
+      "devices.connections": "1.0",
       "devices.devices": "1.0",
       "devices.pdf-links": "1.0"
     },
@@ -62,9 +62,7 @@
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/references": "workspace:*",
-    "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   },

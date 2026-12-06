@@ -1,16 +1,17 @@
 <script setup lang="ts">
-// Your devices (decision 0181; the Devices' settings since 0298, the core's before): for each device you paired
-// (Settings › Components › Devices), whether its pages may be written from Kuraa (0252). Yours, kept on this computer
-// beside the pairing. Drawn below a device's pairing (`only`: that device), and as the feature's own panel, every one.
+// Your devices (decision 0181; the Devices' settings since 0298, the core's before): for each device its providers
+// give (0427 §4), whether it is paired, with a link to its provider's row in Settings › Components › You, where its
+// pairing is entered; and for each paired one, whether it may be changed from Kuraa (0252). Yours: kept in your
+// settings (`writes`, so on every computer of yours) and on this computer.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { PageContext } from '@kuraa-writer/feature-kit/client';
+import type { FeatureSettings, Json, PageContext } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 import { settingsChanged } from './device-service.js';
 import { PAIRED, PAIRED_WRITES } from './routes.js';
 
-const props = defineProps<{ ctx: PageContext; only?: string }>();
+const props = defineProps<{ ctx: PageContext }>();
 
-interface Paired { id: string; label: string; account: { name: string } | null; writes: boolean | null }
+interface Paired { id: string; label: string; feature: string; account: { name: string } | null; writes: boolean | null }
 
 const devices = shallowRef<Paired[] | null>(null);
 const failed = ref<string | null>(null);
@@ -33,7 +34,12 @@ onMounted(() => {
 });
 onBeforeUnmount(() => stop?.());
 
-const shown = computed(() => (devices.value ?? []).filter((d) => !props.only || d.id === props.only));
+const shown = computed(() => devices.value ?? []);
+
+/** Its provider's row in Settings › Components › You, where its pairing is entered. */
+function pair(d: Paired) {
+  props.ctx.window.openSettings({ section: 'components', kind: 'features', id: d.feature });
+}
 
 /** Its pages written from Kuraa, or not (0252): what shows them (the Devices view) hears of it. */
 async function writes(id: string, on: boolean) {
@@ -41,6 +47,12 @@ async function writes(id: string, on: boolean) {
   error.value = null;
   try {
     await props.ctx.route(PAIRED_WRITES, { body: { device: id, on } });
+    // In your settings too, so on every computer of yours (your settings win where they say).
+    const mine: FeatureSettings = props.ctx.you.get();
+    const now = { ...((mine.writes && typeof mine.writes === 'object' && !Array.isArray(mine.writes) ? mine.writes : {}) as { [d: string]: Json }) };
+    if (on) now[id] = true;
+    else delete now[id];
+    props.ctx.you.set({ ...mine, writes: now });
   } catch (e) {
     error.value = { id, text: e instanceof Error ? e.message : String(e) };
   } finally {
@@ -55,8 +67,11 @@ async function writes(id: string, on: boolean) {
   <p v-if="failed" class="devices-settings-note" role="alert">{{ failed }}</p>
   <p v-else-if="devices && !devices.length" class="devices-settings-note">{{ S.noDevices }}</p>
   <section v-for="d in shown" :key="d.id" class="devices-settings" :data-testid="`devices:${d.id}`">
-    <h3 v-if="!only">{{ d.label }}</h3>
-    <p v-if="!d.account" class="devices-settings-note">{{ S.pairFirst(d.label) }}</p>
+    <h3>{{ d.label }}</h3>
+    <p v-if="!d.account" class="devices-settings-note">
+      {{ S.pairFirst(d.label) }}
+      <button type="button" class="devices-settings-pair" data-testid="devices-pair" @click="pair(d)">{{ S.pairIt(d.label) }}</button>
+    </p>
     <template v-else>
       <!-- Writing to its pages from Kuraa (0252): off until switched on, here. -->
       <template v-if="d.writes !== null">
@@ -71,10 +86,3 @@ async function writes(id: string, on: boolean) {
     <p v-if="error?.id === d.id" class="devices-settings-problem" role="alert">{{ error.text }}</p>
   </section>
 </template>
-
-<style scoped>
-.devices-settings { margin-bottom: var(--sp-12, 12px); font-size: var(--fs-13, 13px); }
-.devices-settings label { display: inline-flex; gap: var(--sp-6, 6px); align-items: baseline; }
-.devices-settings-note { color: var(--muted, #666); }
-.devices-settings-problem { color: var(--warn); }
-</style>

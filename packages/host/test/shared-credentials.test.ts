@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Device } from '@kuraa-writer/run-kit';
 import type { HostFeature } from '@kuraa-writer/feature-kit/host';
 import type { Host } from '../src/host.js';
 import { changeSealed, readSealed, readYou } from '../src/you.js';
@@ -27,12 +26,9 @@ const voices: HostFeature = {
     },
   }],
 };
-const tablet: Device = {
-  id: 'tablet', label: 'Tablet',
-  credential: { label: 'Code', reach: 'everything', travels: 'if-allowed', check: async ({ secret }) => ({ credential: `token-${secret}`, account: { name: 'ana@tablet' } }) },
-  open: () => ({ close() {} }),
-};
-const kept: Device = { ...tablet, id: 'kept', label: 'Kept', credential: { ...tablet.credential, travels: undefined } };
+/** A pairing that travels only where allowed (a tablet's, as device-remarkable declares one since 0427 §4), and one that stays. */
+const pairing = { name: 'pairing', label: 'Code', reach: 'everything', travels: 'if-allowed' as const, check: async ({ secret }: { secret: string }) => ({ credential: `token-${secret}`, account: { name: 'ana@tablet' } }) };
+const tablet: HostFeature = { id: 'test-tablet', credentials: [pairing, { ...pairing, name: 'kept', travels: undefined }] };
 
 /** One store, as the hub keeps it: its one file's text. */
 function store(): CredentialStore & { text: string } {
@@ -62,8 +58,7 @@ describe('credentials on all your computers (0206)', () => {
   };
   const host = (o: { store?: CredentialStore | null } = {}) => ({
     options: { managePerson: true, youCredentials: () => (o.store === undefined ? shared : o.store) },
-    devices: new Map([[tablet.id, tablet], [kept.id, kept]]),
-    features: { loaded: new Map([[voices.id, voices]]), backupKinds: () => [], networkRule: () => ({ may: true, hosts: [] }) },
+    features: { loaded: new Map([[voices.id, voices], [tablet.id, tablet]]), backupKinds: () => [], networkRule: () => ({ may: true, hosts: [] }) },
     syncs: new Map(),
     log: () => undefined,
   }) as unknown as Host;
@@ -100,8 +95,8 @@ describe('credentials on all your computers (0206)', () => {
   });
 
   it('keeps what is sealed apart from your settings, merged as they are, never given to a page', () => {
-    const text = changeSealed('', { sealed: { 'features.test-voices/refs': 'v1.x.y.z', 'nothing/else': 'no' }, travel: { 'devices/tablet': true } }, 1000);
-    expect(readSealed(text)).toEqual({ sealed: { 'features.test-voices/refs': 'v1.x.y.z' }, travel: { 'devices/tablet': true } });
+    const text = changeSealed('', { sealed: { 'features.test-voices/refs': 'v1.x.y.z', 'nothing/else': 'no' }, travel: { 'features.test-tablet/pairing': true } }, 1000);
+    expect(readSealed(text)).toEqual({ sealed: { 'features.test-voices/refs': 'v1.x.y.z' }, travel: { 'features.test-tablet/pairing': true } });
     expect(readYou(text)).toEqual({});
     // Taken out: kept as such, so that the later of sealing and taking out wins.
     expect(readSealed(changeSealed(text, { sealed: { 'features.test-voices/refs': null } }, 2000)).sealed).toEqual({});
@@ -147,23 +142,23 @@ describe('credentials on all your computers (0206)', () => {
 
   it('takes a pairing that asks to be allowed only once it is, and none whose component keeps it on one computer', async () => {
     on(a);
-    await give('devices/tablet', 'one');
-    await give('devices/kept', 'two');
-    expect(await sharingOf(host(), credentialNamed(host(), 'devices/tablet'))).toMatchObject({ travels: 'if-allowed', allowed: false, shared: false });
-    await expect(setShared(host(), credentialNamed(host(), 'devices/tablet'), true)).rejects.toThrow(/Allow it on all your computers first/);
-    await expect(setShared(host(), credentialNamed(host(), 'devices/kept'), true)).rejects.toThrow(/stays on the computer it was given to/);
-    await setAllowed(host(), credentialNamed(host(), 'devices/tablet'), true);
-    await setShared(host(), credentialNamed(host(), 'devices/tablet'), true);
+    await give('features.test-tablet/pairing', 'one');
+    await give('features.test-tablet/kept', 'two');
+    expect(await sharingOf(host(), credentialNamed(host(), 'features.test-tablet/pairing'))).toMatchObject({ travels: 'if-allowed', allowed: false, shared: false });
+    await expect(setShared(host(), credentialNamed(host(), 'features.test-tablet/pairing'), true)).rejects.toThrow(/Allow it on all your computers first/);
+    await expect(setShared(host(), credentialNamed(host(), 'features.test-tablet/kept'), true)).rejects.toThrow(/stays on the computer it was given to/);
+    await setAllowed(host(), credentialNamed(host(), 'features.test-tablet/pairing'), true);
+    await setShared(host(), credentialNamed(host(), 'features.test-tablet/pairing'), true);
     on(b);
     await takeShared(host());
-    expect(await read('devices/tablet')).toMatchObject({ credential: 'token-one', fromStore: true });
-    expect(await read('devices/kept')).toBeNull();
+    expect(await read('features.test-tablet/pairing')).toMatchObject({ credential: 'token-one', fromStore: true });
+    expect(await read('features.test-tablet/kept')).toBeNull();
     // No longer allowed: taken off your other computers.
     on(a);
-    await setAllowed(host(), credentialNamed(host(), 'devices/tablet'), false);
+    await setAllowed(host(), credentialNamed(host(), 'features.test-tablet/pairing'), false);
     on(b);
     await takeShared(host());
-    expect(await read('devices/tablet')).toBeNull();
+    expect(await read('features.test-tablet/pairing')).toBeNull();
   });
 
   it('offers nothing where your settings are not kept', async () => {

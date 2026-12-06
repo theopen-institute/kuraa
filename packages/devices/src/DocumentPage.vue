@@ -375,31 +375,31 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 </script>
 
 <template>
-  <div ref="root" class="device-doc" data-testid="device-document" @pointerup="highlightSelection">
+  <div ref="root" class="devices-document" data-testid="device-document" @pointerup="highlightSelection">
     <!-- The tools, and at their end how it stands with a library's PDF it is the same file as (0251), in a ⋯ menu. -->
     <InkBar v-if="pdf && editable" :win="ctx.window" highlights :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)">
       <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
     </InkBar>
-    <div v-else-if="pdf && (drawn || pdfLink || match)" class="ink-bar device-pdf-bar">
+    <div v-else-if="pdf && (drawn || pdfLink || match)" class="devices-ink-bar devices-pdf-bar">
       <span v-if="drawn" class="muted" data-testid="ink-off">{{ S.ink.off(label) }}</span>
       <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
     </div>
-    <p v-if="pdf && (linkSaid || linkFailed)" class="device-pdf-link-said" :class="{ 'device-doc-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
-    <p v-if="pdf && added" class="device-doc-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
-    <div v-if="pdf" ref="pdfBox" class="device-pdf" data-testid="device-pdf" />
-    <div v-else-if="doc?.format === 'epub'" class="device-doc-coming">
-      <p class="device-doc-title">{{ doc.name }}</p>
+    <p v-if="pdf && (linkSaid || linkFailed)" class="devices-document-link-said" :class="{ 'devices-document-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
+    <p v-if="pdf && added" class="devices-document-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
+    <div v-if="pdf" ref="pdfBox" class="devices-pdf" data-testid="device-pdf" />
+    <div v-else-if="doc?.format === 'epub'" class="devices-document-coming">
+      <p class="devices-document-title">{{ doc.name }}</p>
       <p class="muted" data-testid="device-epub">{{ S.epub }}</p>
       <button type="button" data-testid="device-save-copy" @click="saveCopy">{{ S.saveCopy }}</button>
     </div>
-    <div v-else-if="doc?.format === 'notebook'" class="device-notebook" data-testid="device-notebook">
-      <div class="device-notebook-top">
-      <header class="device-notebook-head">
-        <span class="device-doc-title">{{ doc.name }}</span>
-        <span class="muted device-notebook-where">{{ S.notInWorkspace(label) }}</span>
-        <span class="device-notebook-actions">
+    <div v-else-if="doc?.format === 'notebook'" class="devices-notebook" data-testid="device-notebook">
+      <div class="devices-notebook-top">
+      <header class="devices-notebook-head">
+        <span class="devices-document-title">{{ doc.name }}</span>
+        <span class="muted devices-notebook-where">{{ S.notInWorkspace(label) }}</span>
+        <span class="devices-notebook-actions">
           <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="device-bring-in" @click="bringIn(false)">{{ bringing === 'take' ? S.bringing : S.bringIn }}</button>
-          <button v-if="linked" type="button" class="device-linked" :title="S.linkedTitle(linked)" data-testid="device-linked" @click="tab.navigation.open(linked)">{{ S.linked }}</button>
+          <button v-if="linked" type="button" class="devices-linked" :title="S.linkedTitle(linked)" data-testid="device-linked" @click="tab.navigation.open(linked)">{{ S.linked }}</button>
           <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label)" data-testid="device-link" @click="bringIn(true)">{{ bringing === 'link' ? S.linking : S.link }}</button>
         </span>
       </header>
@@ -418,16 +418,16 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
         @restyle="askStyle"
       />
       </div>
-      <p v-if="brought" class="device-notebook-said" data-testid="device-brought">
+      <p v-if="brought" class="devices-notebook-said" data-testid="device-brought">
         {{ S.broughtIn(brought) }}
-        <button type="button" class="device-open-brought" data-testid="device-open-brought" @click="tab.navigation.open(brought)">{{ S.open }}</button>
+        <button type="button" class="devices-open-brought" data-testid="device-open-brought" @click="tab.navigation.open(brought)">{{ S.open }}</button>
       </p>
-      <p v-if="bringFailed" class="device-notebook-said device-doc-warn" role="alert">{{ bringFailed }}</p>
-      <p v-if="drawn && !editable" class="device-notebook-said muted" data-testid="ink-off">{{ S.ink.off(label) }}</p>
+      <p v-if="bringFailed" class="devices-notebook-said devices-document-warn" role="alert">{{ bringFailed }}</p>
+      <p v-if="drawn && !editable" class="devices-notebook-said muted" data-testid="ink-off">{{ S.ink.off(label) }}</p>
       <template v-if="drawn">
-        <section v-for="(p, i) in drawn.pages" :key="p.id" class="device-drawn-page" :data-testid="`device-notebook-page:${i + 1}`">
-          <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
-          <p v-if="typing && !typable(p)" class="device-notebook-said muted" data-testid="device-text-fixed">{{ S.ink.textFixed(label) }}</p>
+        <section v-for="(p, i) in drawn.pages" :key="p.id" class="devices-drawn-page" :data-testid="`device-notebook-page:${i + 1}`">
+          <p class="devices-notebook-n muted">{{ S.page(i + 1) }}</p>
+          <p v-if="typing && !typable(p)" class="devices-notebook-said muted" data-testid="device-text-fixed">{{ S.ink.textFixed(label) }}</p>
           <PageInk
             :page="p"
             :width="sizeOf(p).width"
@@ -441,62 +441,26 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
           />
         </section>
       </template>
-      <section v-for="(blocks, i) in drawn ? [] : doc.pages" :key="i" class="device-notebook-page" :data-testid="`device-notebook-page:${i + 1}`">
-        <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
+      <section v-for="(blocks, i) in drawn ? [] : doc.pages" :key="i" class="devices-notebook-page" :data-testid="`device-notebook-page:${i + 1}`">
+        <p class="devices-notebook-n muted">{{ S.page(i + 1) }}</p>
         <p v-if="!blocks.some((b) => b.kind === 'drawing' || b.text.trim())" class="muted">{{ S.blankPage }}</p>
         <template v-for="(b, j) in blocks" :key="j">
-          <img v-if="b.kind === 'drawing'" class="device-notebook-drawing" :src="imageOf(b.svg)" :alt="S.handwriting" :title="S.handwriting" :style="{ width: `${b.share}%` }">
-          <h2 v-else-if="b.style === 'heading' && b.text.trim()" class="device-notebook-heading">{{ b.text }}</h2>
-          <p v-else-if="b.text.trim()" class="device-notebook-text" :class="`style-${b.style}`" :data-number="b.number">
+          <img v-if="b.kind === 'drawing'" class="devices-notebook-drawing" :src="imageOf(b.svg)" :alt="S.handwriting" :title="S.handwriting" :style="{ width: `${b.share}%` }">
+          <h2 v-else-if="b.style === 'heading' && b.text.trim()" class="devices-notebook-heading">{{ b.text }}</h2>
+          <p v-else-if="b.text.trim()" class="devices-notebook-text" :class="`devices-style-${b.style}`" :data-number="b.number">
             <strong v-if="b.style === 'bold'">{{ b.text }}</strong>
             <template v-else>{{ b.text }}</template>
           </p>
         </template>
       </section>
     </div>
-    <div v-else class="device-doc-coming">
-      <p class="device-doc-title">{{ arg.name }}</p>
+    <div v-else class="devices-document-coming">
+      <p class="devices-document-title">{{ arg.name }}</p>
       <template v-if="failed">
-        <p class="device-doc-warn" role="alert">{{ S.readFailed(failed) }}</p>
+        <p class="devices-document-warn" role="alert">{{ S.readFailed(failed) }}</p>
         <button type="button" data-testid="device-retry" @click="read">{{ S.tryAgain }}</button>
       </template>
       <p v-else class="muted" data-testid="device-reading">{{ S.reading(label) }}</p>
     </div>
   </div>
 </template>
-
-<style>
-.device-doc { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-.device-pdf-link-said { margin: 0; padding: var(--sp-4) var(--sp-16); font-size: var(--fs-12); }
-.device-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.device-pdf > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.device-doc-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
-.device-doc-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }
-.device-doc-title { font-weight: 600; }
-.device-doc-warn { color: var(--warn, #b45309); }
-.device-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--panel); padding: 0 var(--sp-16) var(--sp-24); }
-/* The header and the ink bar stick together, above the pages (PageInk is positioned, so it would
-   otherwise paint over them), at whatever height the page's scale gives them. */
-.device-notebook-top { position: sticky; top: 0; z-index: 2; margin: 0 calc(-1 * var(--sp-16)) var(--sp-16); background: var(--bg); }
-.device-notebook-head { display: flex; gap: var(--sp-12); align-items: baseline; padding: var(--sp-6) var(--sp-16); border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
-.device-notebook-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.device-notebook-actions { display: flex; gap: var(--sp-6); flex: none; }
-.device-notebook-actions button { font-size: var(--fs-12); }
-.device-linked { color: var(--accent); }
-.device-notebook-said { max-width: 680px; margin: 0 auto 12px; font-size: var(--fs-12); }
-.device-open-brought { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
-.device-notebook-page { max-width: 680px; margin: 0 auto 16px; padding: var(--sp-24) var(--sp-32) var(--sp-32); background: #fff; color: #1a1a1a; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-.device-notebook-n { margin: 0 0 12px; font-size: var(--fs-11); }
-.device-notebook-heading { font-size: var(--fs-20); margin: 0 0 10px; }
-.device-notebook-text { margin: 0 0 6px; line-height: 1.5; }
-.device-notebook-text.style-bullet, .device-notebook-text.style-bullet2, .device-notebook-text.style-check, .device-notebook-text.style-checked, .device-notebook-text.style-numbered { margin: 0 0 2px; padding-left: var(--sp-22); position: relative; }
-.device-notebook-text.style-bullet2 { margin-left: 22px; }
-.device-notebook-text.style-bullet::before, .device-notebook-text.style-bullet2::before { content: '•'; position: absolute; left: 6px; }
-.device-notebook-text.style-check::before { content: '☐'; position: absolute; left: 2px; }
-.device-notebook-text.style-checked::before { content: '☑'; position: absolute; left: 2px; }
-.device-notebook-text.style-numbered::before { content: attr(data-number) '.'; position: absolute; left: 0; }
-.device-drawn-page { max-width: 680px; margin: 0 auto 16px; }
-.device-drawn-page .page-ink { box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-.device-doc-added { margin: 0; padding: var(--sp-6) var(--sp-12); font-size: var(--fs-12); border-bottom: 1px solid var(--border); background: var(--bg); }
-.device-notebook-drawing { display: block; max-width: 100%; height: auto; margin: 6px 0 10px; }
-</style>

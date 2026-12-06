@@ -50,10 +50,6 @@
       "host": true
     },
     {
-      "name": "@kuraa-writer/run-kit/devices",
-      "host": true
-    },
-    {
       "name": "@kuraa-writer/run-kit/node",
       "host": true
     },
@@ -96,6 +92,7 @@
     },
     {
       "name": "@kuraa-writer/devices/contract",
+      "host": true,
       "page": true
     },
     {

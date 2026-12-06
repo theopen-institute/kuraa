@@ -1,7 +1,8 @@
 // The Devices feature's part for the person (0298, step 1): their PDFs on their devices linked to their libraries'
 // files (0251; pdf-links.ts keeps them), the core's until 0298. The libraries are References' (`references.libraries`,
-// 0427), there once every person part has started: asked for as they are used, never kept. Not a workspace's: kept beside their pairings
-// (`devices.kept('pdf-links')`), run while Kuraa runs for them, whichever workspaces are open. Its routes (./routes.ts):
+// 0427), there once every person part has started: asked for as they are used, never kept; the devices are its own
+// broker's (broker.ts). Not a workspace's: kept beside the person's keys (`kept('pdf-links')`), run while Kuraa runs for
+// them, whichever workspaces are open. Its routes (./routes.ts):
 //
 //   GET    pdf-links          every link, and how it stands
 //   POST   pdf-links/send     { device, source, library, item, file }: the library's PDF sent to the device, linked
@@ -12,8 +13,8 @@
 //   POST   pdf-links/unlink   { id }: the link ended; what was written stays in the library
 import { createHash } from 'node:crypto';
 import type { PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
-import { DEVICES_SERVICE, type DevicesService } from '@kuraa-writer/run-kit';
 import { REFERENCE_LIBRARIES, type ReferenceLibraries } from '@kuraa-writer/references/contract';
+import type { DeviceConnections } from './contract.js';
 import { PdfLinks, type PdfLinkWorld } from './pdf-links.js';
 import { PDF_LINK_COPY, PDF_LINK_KEEP, PDF_LINK_LINK, PDF_LINK_MATCH, PDF_LINK_SEND, PDF_LINK_UNLINK, PDF_LINKS } from './routes.js';
 import { served } from './served.js';
@@ -26,8 +27,8 @@ const PLACE = 'Settings › Components › You › Reference libraries';
 /** What is said where References is not there (off, or not started yet). */
 const NO_LIBRARIES = `No reference library can be reached here: switch on Reference libraries in Settings › Components › You.`;
 
-/** What the keeper reaches: the person's devices, through the core's service; their libraries, through References'; and the PDF format. */
-export function worldOf(ctx: PersonContext, devices: DevicesService, refsNow: () => ReferenceLibraries | null): PdfLinkWorld {
+/** What the keeper reaches: the person's devices, through Devices' own broker; their libraries, through References'; and the PDF format. */
+export function worldOf(ctx: PersonContext, devices: DeviceConnections, refsNow: () => ReferenceLibraries | null): PdfLinkWorld {
   const sourceLabel = (id: string) => refsNow()?.sources().find((s) => s.id === id)?.label ?? id;
   return {
     device: async (id) => (devices.devices().some((d) => d.id === id) ? devices.connection(id) : null),
@@ -64,16 +65,14 @@ export function worldOf(ctx: PersonContext, devices: DevicesService, refsNow: ()
 /** A route whose failure, in words, is said as one (422): `saidAs`. */
 
 /** The part, as the person's Kuraa starts it. */
-export function pdfLinksPart(ctx: PersonContext): PersonPart {
-  const devices = ctx.service<DevicesService>(DEVICES_SERVICE);
-  if (!devices) return {};
+export function pdfLinksPart(ctx: PersonContext, devices: DeviceConnections): PersonPart {
   const refsNow = () => ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES);
   const need = () => {
     const refs = refsNow();
     if (!refs) throw new Error(NO_LIBRARIES);
     return refs;
   };
-  const links = new PdfLinks(devices.kept('pdf-links'), worldOf(ctx, devices, refsNow));
+  const links = new PdfLinks(ctx.kept('pdf-links'), worldOf(ctx, devices, refsNow));
   // Kept in step only where there is something to link: a device and a library's source here, once References has
   // started (told as every person part has).
   let started = false;
@@ -94,7 +93,7 @@ export function pdfLinksPart(ctx: PersonContext): PersonPart {
         const refs = need();
         const world = worldOf(ctx, devices, refsNow);
         const c = await world.device(device);
-        if (!c?.send?.find) throw new Error(`Pair your ${world.label('device', device)} first, in Settings › Components › Devices.`);
+        if (!c?.send?.find) throw new Error(`Pair your ${world.label('device', device)} first, in Settings › Components › You.`);
         const doc = await c.send.find(document);
         if (!doc) throw new Error(`That document is no longer on your ${world.label('device', device)}.`);
         const md5 = createHash('md5').update(await c.send.file(doc)).digest('hex');

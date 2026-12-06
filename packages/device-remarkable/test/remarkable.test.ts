@@ -9,8 +9,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { blocks as rmBlocks, Page } from 'rmapi-js';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import type { DeviceConnection, DeviceContext, DeviceHighlight, DeviceInk, MarkedPage } from '@kuraa-writer/run-kit';
-import { KURAA_AUTHOR, originOf, pageForm, remarkableDevice, TOP } from '../src/index.js';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage } from '@kuraa-writer/devices/contract';
+import { KURAA_AUTHOR, originOf, pageForm, remarkableDevice, TOP, type RemarkableContext } from '../src/index.js';
 import { pdfSummary } from './pdf-summary.js';
 import { COMMENTS, ORIGIN } from './sent-fixture.js';
 import { TestCloud } from './cloud.js';
@@ -23,7 +23,7 @@ const PDF = new TextEncoder().encode('%PDF-1.4\n% a document of the test’s own
 describe('reMarkable, as a device (0181)', () => {
   let cloud: TestCloud;
   let dir: string;
-  let ctx: DeviceContext;
+  let ctx: RemarkableContext;
   const device = (c: TestCloud = cloud) => remarkableDevice({ ...c.options(), limits: { requestMs: 300, retries: 2, concurrency: 8, tries: 3 } });
   const opened: DeviceConnection[] = [];
   const open = async (): Promise<DeviceConnection> => {

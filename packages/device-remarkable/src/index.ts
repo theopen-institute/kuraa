@@ -1,32 +1,31 @@
-// reMarkable, as a device (decision 0181): a person's tablet, reached through
-// reMarkable's cloud with a pairing they make once from a one-time code, by
-// rmapi-js (reMarkable publishes no API; the protocol is worked out by others).
-// The host keeps the pairing with the person's settings on this computer and
-// knows reMarkable only through the Device contract in @kuraa-writer/run-kit; whoever
-// starts the host passes it (with @kuraa-writer/run-components).
+// reMarkable (decision 0181): a person's tablet, reached through reMarkable's cloud with a pairing they make once from
+// a one-time code, by rmapi-js (reMarkable publishes no API; the protocol is worked out by others). A provider of
+// Devices (0427 §4): a person's feature whose person part contributes the tablet as a kind of device (`devices.kinds`),
+// with its own credential (`pairing`, entered in its row in Settings › Components › You, kept in a seat too: `seat:
+// true`), which Devices never holds. Its requests go through the part's `fetch`, at the hosts its pairing declares, paced
+// as one (pace.ts, 0287: the pause shared with every Kuraa on this computer in its own cache folder).
 //
-// Step 1 sends documents: a PDF added to `Kuraa/<folder>/` on the tablet, never
-// replacing anything (folder.ts keeps the component to that folder), and says
-// when the tablet has synced. Step 2 reads the highlights made on what was sent,
-// step 3 its ink (ink.ts), step 5 the notebooks put in the Kuraa folder
-// (notebook.ts). The Devices view lists the whole library, and reads a
-// document of it only when it is opened there: since 0252, its pages as the
-// tablet draws them (pages.ts).
+// Step 1 sends documents: a PDF added to `Kuraa/<folder>/` on the tablet, never replacing anything (folder.ts keeps it to
+// that folder), and says when the tablet has synced. Step 2 reads the highlights made on what was sent, step 3 its ink
+// (ink.ts), step 5 the notebooks put in the Kuraa folder (notebook.ts). The Devices view lists the whole library, and
+// reads a document of it only when it is opened there: since 0252, its pages as the tablet draws them (pages.ts).
 //
-// Since 0242 (run contract 2.0) what is drawn into a PDF sent and read from it is
-// the component's, not the core's: where it came from written in and read back
-// (origin.ts), its comments drawn in as a reMarkable shows them (comments.ts),
-// and ink placed by the words of the page it was made on (place.ts), the PDF's
-// text read by the format the host shows PDFs with (DeviceContext.pdfText).
-import { readFileSync } from 'node:fs';
-import { chmod, readFile, writeFile } from 'node:fs/promises';
+// Since 0242 what is drawn into a PDF sent and read from it is this feature's: where it came from written in and read
+// back (origin.ts), its comments drawn in as a reMarkable shows them (comments.ts), and ink placed by the words of the
+// page it was made on (place.ts), the PDF's text read by the format the host shows PDFs with (`shownType('sent.pdf')`).
+//
+// Sealed (0426 §3): it imports only what the host shares, Devices' contract, and its own files. It runs under Node only
+// (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/run-components).
+import { mkdirSync, readFileSync } from 'node:fs';
+import { chmod, readFile, rm, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';
 import { join } from 'node:path';
 import {
   Client, ConnectCodeError, DeviceToken, OtherDeviceError, ResponseError, SessionToken, SignedOutError, TimedOutError, TokenError, TransportError,
   UnansweredError, UnauthorizedError, type ClientOptions, type FetchFunction, type Platform,
 } from 'rmapi-js/lazy';
-import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa-writer/run-kit';
+import { contribute, defineHost, type FeatureCredential, type PersonContext, type PersonPart } from '@kuraa-writer/feature-kit/host';
+import { DEVICE_KINDS, type DeviceAccount, type DeviceConnection, type DeviceKind, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa-writer/devices/contract';
 import { clientCloud, clientLibraryWriter, clientWriter, sharedRefresh } from './cloud.js';
 import { withComments } from './comments.js';
 import { loadCore } from './core.js';
@@ -60,7 +59,7 @@ export interface DeviceOptions extends RemarkableHosts {
   limits?: Limits;
   /** A stroke's units to the inch (ink.ts): a Paper Pro's, unless said. */
   dpi?: number;
-  /** What requests go through (the global `fetch`, unless a test's cloud). */
+  /** What requests go through (the part's `fetch`, checked against the pairing's hosts, unless a test's cloud). */
   fetch?: FetchFunction;
   /** What opens the socket that tells of syncs (the library's own, unless a test's cloud). */
   connect?: Platform['connect'];
@@ -102,6 +101,31 @@ function accountOf(session: string): DeviceAccount {
   };
 }
 
+/**
+ * Where reMarkable's cloud is: pairing and sessions (`webapp-prod.cloud.remarkable.engineering`), the library
+ * (`eu.tectonic.remarkable.com`) and uploads (`internal.cloud.remarkable.com`), as rmapi-js reaches them. The socket that
+ * tells of syncs is the library's own, not through `fetch`.
+ */
+export const REMARKABLE_HOSTS = ['webapp-prod.cloud.remarkable.engineering', '*.remarkable.com'];
+
+/** What the tablet is given as it opens: its own folder, the log, and the PDF format's reading of a PDF's text. */
+export interface RemarkableContext {
+  cacheDir: string;
+  log(message: string): void;
+  pdfText(pdf: Uint8Array): Promise<PdfPage[]>;
+}
+
+/** The tablet, before it is a feature: what it is called, its pairing, and how it opens with one. */
+export interface RemarkableDevice {
+  id: string;
+  label: string;
+  description: string;
+  credential: FeatureCredential<DeviceAccount>;
+  open(credential: string, ctx: RemarkableContext): DeviceConnection;
+  /** The way to the network its requests take, where its options give none: the feature's part's `fetch`. */
+  through(fetch: FetchFunction): void;
+}
+
 /** How long a fresh listing of the library stands for the calls after it, unless the device says it changed (0287): a round's, not the next round's. */
 const REFRESH_MS = 10_000;
 
@@ -129,11 +153,17 @@ function inWords(e: unknown, what: string, until = 0): Error {
   return e instanceof Error ? e : new Error(m);
 }
 
-export function remarkableDevice(o: DeviceOptions = {}): Device {
+export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
   const { authHost, rawHost, uploadHost } = o;
   const limits = o.limits ?? LIMITS;
-  // Every request of the component, whichever connection or round asks, paced as one (0287): a 429 pauses them all.
-  const pace = new Pace((url, init) => (o.fetch ?? globalThis.fetch)(url, init), o.pace ?? PACE);
+  // The feature's way to the network (its part's `fetch`, or what checks its pairing), where its options give none.
+  let reach: FetchFunction | null = null;
+  // Every request of the tablet, whichever connection or round asks, paced as one (0287): a 429 pauses them all.
+  const pace = new Pace((url, init) => {
+    const f = o.fetch ?? reach;
+    if (!f) return Promise.reject(new Error('reMarkable: no way to the network was given.'));
+    return f(url, init);
+  }, o.pace ?? PACE);
   /** What every client and request of the component is made with. */
   const options = (): ClientOptions => ({
     ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}),
@@ -166,6 +196,10 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
     label: 'reMarkable',
     description: 'A reMarkable paper tablet, through reMarkable’s cloud: documents sent to read and mark up on it.',
     credential: {
+      name: 'pairing',
+      // A tablet paired in a browser seat is kept in the seat's own folder on its server (0385).
+      seat: true,
+      hosts: REMARKABLE_HOSTS,
       label: 'One-time code',
       placeholder: 'abcdefgh',
       help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
@@ -173,10 +207,16 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
       // it travels only where its person allows it first (0206: one computer for now, to be tried).
       travels: 'if-allowed',
       reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on changing it from Kuraa, and then only what you change there: the pages you edit, the folders you make, and what you move to its trash, which is never deleted for good. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
-      check: ({ secret }) => pair(secret),
+      check: ({ secret }, ctx) => {
+        if (!reach && ctx.fetch) reach = ctx.fetch as FetchFunction;
+        return pair(secret);
+      },
+    },
+    through(fetch) {
+      reach = fetch;
     },
 
-    open(credential: string, ctx: DeviceContext): DeviceConnection {
+    open(credential: string, ctx: RemarkableContext): DeviceConnection {
       pace.log = ctx.log;
       // The pause kept beside the copy of the library's list: every Kuraa on this computer holding the pairing waits it out.
       pace.share(filePaceStore(join(ctx.cacheDir, 'pace.json')));
@@ -483,4 +523,55 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
   };
 }
 
-export default defineRunComponent({ name: '@kuraa-writer/device-remarkable', devices: [remarkableDevice()] });
+/** The longest a PDF's text may take to read for the tablet. */
+const PDF_TEXT_MS = 60_000;
+
+/** The person part: the tablet contributed to Devices as a kind of device, opened with this feature's pairing. */
+export function remarkablePart(ctx: PersonContext, device: RemarkableDevice): PersonPart {
+  device.through(ctx.fetch as FetchFunction);
+  const opened = (): RemarkableContext => {
+    const dir = ctx.cacheDir();
+    mkdirSync(dir, { recursive: true });
+    return {
+      cacheDir: dir,
+      log: (m) => ctx.log(m),
+      pdfText: async (pdf) => {
+        const type = ctx.shownType('sent.pdf');
+        if (!type?.layout) throw new Error('No format here reads PDFs: the PDF format is off, or not here.');
+        return type.layout(pdf, { signal: AbortSignal.timeout(PDF_TEXT_MS) });
+      },
+    };
+  };
+  // What was kept of the library and of what was sent (they name the person's documents) let go of with the pairing.
+  const stop = ctx.onCredentialsChange(() => {
+    void ctx.credential('pairing').then(async (c) => {
+      if (c) return;
+      for (const f of ['cloud.json', 'origins.json']) await rm(join(ctx.cacheDir(), f), { force: true });
+    }, () => undefined);
+  });
+  const kind: DeviceKind = {
+    id: device.id,
+    label: device.label,
+    description: device.description,
+    account: async () => {
+      const c = await ctx.credential('pairing');
+      return c ? { ...c.account } : null;
+    },
+    open: async () => {
+      const c = await ctx.credential('pairing');
+      return c ? device.open(c.secret, opened()) : null;
+    },
+    onAccount: (fn) => ctx.onCredentialsChange(fn),
+  };
+  return { contributes: [contribute(DEVICE_KINDS, kind)], close: stop };
+}
+
+/** The feature, over a tablet with these options (a test's cloud; reMarkable's own where none). */
+export function remarkableFeature(o: DeviceOptions = {}) {
+  const device = remarkableDevice(o);
+  return defineHost({ id: 'device-remarkable', credentials: [device.credential], person: (ctx) => remarkablePart(ctx, device) });
+}
+
+export const remarkable = remarkableFeature();
+
+export default remarkable;

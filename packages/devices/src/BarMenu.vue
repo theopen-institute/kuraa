@@ -36,7 +36,7 @@ async function press() {
   const shown = props.win.popover(at, (el) => {
     target.value = el;
     return () => (target.value = null);
-  }, { label: props.label, testid: 'bar-menu-pop', className: 'bar-menu-pop', role: 'menu', owner: () => button.value });
+  }, { label: props.label, testid: 'bar-menu-pop', className: 'devices-bar-menu-pop', role: 'menu', owner: () => button.value });
   pop = shown;
   void shown.closed.then(() => {
     if (pop !== shown) return;
@@ -52,21 +52,11 @@ onBeforeUnmount(() => pop?.close());
 </script>
 
 <template>
-  <span class="bar-menu">
-    <button ref="button" type="button" class="bar-menu-button" :aria-expanded="open" aria-haspopup="menu" :aria-label="label" :title="label" data-testid="bar-menu-button" @click="press">
+  <span class="devices-bar-menu">
+    <button ref="button" type="button" class="devices-bar-menu-button" :aria-expanded="open" aria-haspopup="menu" :aria-label="label" :title="label" data-testid="bar-menu-button" @click="press">
       <slot name="button" />
-      <svg v-if="!bare" class="bar-menu-caret" viewBox="0 0 8 8" width="8" height="8" aria-hidden="true"><path d="M1.5 3l2.5 2.5L6.5 3" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
+      <svg v-if="!bare" class="devices-bar-menu-caret" viewBox="0 0 8 8" width="8" height="8" aria-hidden="true"><path d="M1.5 3l2.5 2.5L6.5 3" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
     </button>
     <Teleport v-if="target" :to="target"><slot :close="close" /></Teleport>
   </span>
 </template>
-
-<style>
-.bar-menu { position: relative; display: inline-flex; }
-.bar-menu-button { display: inline-flex; align-items: center; gap: var(--sp-4); }
-.bar-menu-caret { opacity: 0.6; flex: none; }
-.bar-menu-pop { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); width: max-content; max-width: min(380px, 80vw); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4, 6px); background: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); font-size: var(--fs-12); }
-.bar-menu-pop button[role^='menuitem'] { display: flex; align-items: center; gap: var(--sp-8); text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-6); border-radius: var(--r-2); font-size: var(--fs-12); }
-.bar-menu-pop button[role^='menuitem']:hover:not(:disabled) { background: var(--selected); }
-.bar-menu-pop button[aria-checked='true'] { background: var(--accent-soft); }
-</style>

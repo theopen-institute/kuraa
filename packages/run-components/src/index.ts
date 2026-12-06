@@ -22,13 +22,11 @@
 //                       its model downloaded on request: a provider of read aloud (0254, 0427)
 //   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
 //                       key, the text sent only once they say yes: a provider of read aloud (0254, 0427)
-//
-// And the devices' bridge, until 0427's Devices merge: device-remarkable, a reMarkable people send documents to,
-// paired with their own account (0181), still a run component (`run.components`).
+//   @kuraa-writer/device-remarkable  a reMarkable people send documents to, paired with their
+//                       own account (0181): a provider of Devices (0427 §4), and a seat's too (0385)
 //
 // No environment that runs code on the host's computer itself ships; one can be written against @kuraa-writer/run-kit
 // as a feature and loaded with --component (and, being unsandboxed, used only with --allow-unsandboxed).
-import type { RunComponent } from '@kuraa-writer/run-kit';
 import rFeature from '@kuraa-writer/engine-r';
 import rPackage from '@kuraa-writer/engine-r/package.json' with { type: 'json' };
 import pandocFeature from '@kuraa-writer/render-pandoc';
@@ -39,7 +37,8 @@ import tinytexFeature from '@kuraa-writer/tool-tinytex';
 import tinytexPackage from '@kuraa-writer/tool-tinytex/package.json' with { type: 'json' };
 import zoteroFeature from '@kuraa-writer/references-zotero';
 import zoteroPackage from '@kuraa-writer/references-zotero/package.json' with { type: 'json' };
-import remarkableComponent from '@kuraa-writer/device-remarkable';
+import remarkableFeature from '@kuraa-writer/device-remarkable';
+import remarkablePackage from '@kuraa-writer/device-remarkable/package.json' with { type: 'json' };
 import kokoroFeature from '@kuraa-writer/voice-kokoro';
 import kokoroPackage from '@kuraa-writer/voice-kokoro/package.json' with { type: 'json' };
 import cloudVoicesFeature from '@kuraa-writer/voice-cloud';
@@ -51,11 +50,14 @@ export const codeFeatures = [rFeature, podmanFeature, pandocFeature, tinytexFeat
 /** Their manifests (0403), passed beside @kuraa-writer/features' (`manifests`). */
 export const codeManifests: readonly { readonly id: string }[] = [rPackage.kuraa, podmanPackage.kuraa, pandocPackage.kuraa, tinytexPackage.kuraa];
 
+/** The kinds of device Devices offers (0427 §4), each a provider's: the person's, and a seat's where it keeps their credentials (0385). */
+export const deviceKinds = [remarkableFeature];
+
+/** Their manifests (0403). */
+export const deviceKindManifests: readonly { readonly id: string }[] = [remarkablePackage.kuraa];
+
 /** Every feature that runs under Node alone, those that run code among them, passed beside @kuraa-writer/features' (`features`). */
-export const nodeFeatures = [...codeFeatures, zoteroFeature, kokoroFeature, cloudVoicesFeature];
+export const nodeFeatures = [...codeFeatures, zoteroFeature, kokoroFeature, cloudVoicesFeature, ...deviceKinds];
 
 /** Their manifests (0403), passed beside @kuraa-writer/features' (`manifests`). */
-export const nodeManifests: readonly { readonly id: string }[] = [...codeManifests, zoteroPackage.kuraa, kokoroPackage.kuraa, cloudVoicesPackage.kuraa];
-
-/** The devices' bridge (`run.components`): device-remarkable, until 0427's Devices merge makes it a feature. */
-export const standardDevices: RunComponent[] = [remarkableComponent];
+export const nodeManifests: readonly { readonly id: string }[] = [...codeManifests, zoteroPackage.kuraa, kokoroPackage.kuraa, cloudVoicesPackage.kuraa, ...deviceKindManifests];

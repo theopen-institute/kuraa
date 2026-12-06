@@ -11,11 +11,11 @@
 // yet committed. Where writing is off, the document is read only here, as before.
 //
 // What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
-// step and the notebook's text then, each character with its id) is beside the person's pairings (`devices/links/`:
-// the `devices` service's `kept`), never in the workspace.
+// step and the notebook's text then, each character with its id) is beside the person's keys (`kept('links', { yours:
+// true })`, `features/devices/links/`), never in the workspace.
 import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/feature-kit/host';
 import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
-import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa-writer/run-kit';
+import type { Capture, DeviceCaptures, DeviceConnections, DrawnDocument, PageTextEdit } from './contract.js';
 import { readBody, textEdit, type Base, type Style } from './notebookText.js';
 
 /** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */
@@ -70,9 +70,9 @@ const othersNotebook = (by: Linker, label: string) => [`Kept in step by ${by.nam
 const credited = (by: { name: string; email: string } | undefined): Person | null => (by?.email ? { name: by.name, email: by.email, color: '' } : null);
 
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
-export function notebooks(ctx: WorkspaceContext, devices: () => DevicesService | null) {
+export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnections | null) {
   const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
-  const store = () => devices()?.kept('links', { workspace: true }) ?? null;
+  const store = () => ctx.kept('links', { yours: true });
   const readStore = async (): Promise<Record<string, Kept>> => {
     try {
       const text = await store()?.read();
@@ -95,7 +95,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DevicesService |
   const capturing = async (device: { id: string; label: string }) => {
     const svc = devices();
     const c = svc ? await svc.connection(device.id) : null;
-    if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
+    if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › You.`);
     if (!c.captures) throw new Error(`Nothing can be brought in from a ${device.label}.`);
     return c.captures;
   };
@@ -184,7 +184,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DevicesService |
 
     // Changed here: sent, as edits of the notebook's characters as they were when last in step.
     if (kept?.doc !== undefined && kept.base && docBody !== null && !sameBody(docBody, kept.doc)) {
-      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Change it from Kuraa for your ${d.device.label}, in Settings › Components › Devices.`], name: capture.name });
+      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Change it from Kuraa for your ${d.device.label}, in Settings › Components › You.`], name: capture.name });
       const read = readBody(docBody, files);
       if ('cannot' in read) return said(d.path, { state: 'not-sent', why: read.cannot.map((x) => `It holds ${x}, which a notebook cannot: take it out, and the rest is sent.`), name: capture.name });
       const inDoc = kept.base.filter((b) => b.inDoc);
@@ -257,7 +257,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DevicesService |
         try {
           const there = await list(d.device.id);
           if (!there) {
-            said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer (Settings › Components › Devices) to keep it in step here.`] });
+            said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer (Settings › Components › You) to keep it in step here.`] });
             continue;
           }
           const capture = await captureOf(there.c, d.id, there.found);

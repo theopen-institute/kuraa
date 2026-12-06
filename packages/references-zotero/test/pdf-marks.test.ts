@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import type { DeviceHighlight, DeviceInk } from '@kuraa-writer/run-kit';
+import type { DeviceHighlight, DeviceInk } from '@kuraa-writer/feature-kit';
 import type { ShownGlyphPage } from '@kuraa-writer/references/contract';
 import { highlightAsDrawn, inkAsDrawn } from '../src/pdf-marks.js';
 

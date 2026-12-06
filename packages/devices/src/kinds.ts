@@ -1,30 +1,19 @@
-// Devices (run.devices, 0326): what a person reads, writes or records on away from Kuraa (decision 0181).
-// Its version is POINTS' `kuraa.run.devices`: what is added here is marked `@since run.devices 1.n`. The devices' bridge:
-// it goes, to Devices' contract (`devices.kinds`), in 0427's Devices merge.
-import type { SentComment } from '@kuraa-writer/kernel';
-import type { CredentialDeclaration } from '@kuraa-writer/feature-kit';
+// Devices' provider contract and its service (0427 §4), in its contract (`@kuraa-writer/devices/contract`), shared by
+// the host and the page: what a person reads, writes or records on away from Kuraa (decision 0181).
+//
+// - `devices.kinds` 1.0: a kind of device (a reMarkable), contributed by a provider's person part
+//   (`contribute(DEVICE_KINDS, …)`), opened with the provider's own pairing (its credential, which Devices never holds);
+// - `devices.connections` 1.0: Devices' service, from its person part: each kind's device opened once for the person
+//   and every workspace, what it says of a change fanned out, and the person's switch for changing it from Kuraa.
+//
+// Moved whole from run-kit's `run.devices` 1.1 (0326), its members unchanged, but for `DeviceContext` (a provider's
+// folder and log are its own; a PDF's text is `ctx.shownType(name).layout`) and the core's service (the PDF a document
+// is sent as is the core's `kuraa.rendered`; what is kept beside the pairing is Devices' own). Members added within 1.x
+// say `@since devices.kinds 1.n` or `@since devices.connections 1.n`. The marks made on a page (`DeviceHighlight`,
+// `DeviceInk`, `InkPlace`) are feature-kit's, as References' contract writes a library's PDF with them too (0251).
+import { extensionPoint, type DeviceHighlight, type DeviceInk, type InkPlace, type SentComment } from '@kuraa-writer/feature-kit';
 
-// ---------------------------------------------------------------------------
-// Devices (decision 0181): what a person reads, writes or records on away from
-// Kuraa, reached with their own pairing (kept with their settings on this
-// computer, never in a workspace). One connection, with abilities a component
-// offers or not, each optional: step 1 is being sent a document, and saying when
-// the device changed; the marks made on what was sent, and captures (new material
-// made on the device), are later steps, added as optional members: marks are
-// steps 2 and 3's (highlights, then ink), captures step 5's (notebooks).
-
-/** What the host gives a device's component: a folder of its own for what it remembers, a log, and a reader of PDFs. */
-export interface DeviceContext {
-  /** A folder of its own on this computer (made before it is given), removed with the pairing. Never in a workspace. */
-  cacheDir: string;
-  log(message: string): void;
-  /**
-   * A PDF's text where it lies, page by page (0242): read by the format the host shows PDFs with (its shown type's
-   * `layout`), given the bytes alone, bounded in time. For drawing comments beside their passages and placing ink by
-   * the words under it. Rejects where no format here reads PDFs, or the file is not one it reads.
-   */
-  pdfText(pdf: Uint8Array): Promise<PdfPage[]>;
-}
+export type { DeviceHighlight, DeviceInk, InkPlace };
 
 /** Whose device a pairing reaches, as people know them; and what their plan keeps, in words, where that matters. */
 export interface DeviceAccount {
@@ -84,60 +73,9 @@ export interface DeviceSend {
    * A document of the formats it takes anywhere on the device, by its id (0251: a PDF linked to a reference library's,
    * wherever the person keeps it, sent by Kuraa or put there by hand): its version, name and folders from the
    * library's top; null where it is gone or not such a document. Once found, its `file` and `marks` may be read as an
-   * item sent's are. @since 2.1
+   * item sent's are.
    */
   find?(id: string): Promise<SentItem | null>;
-}
-
-/** A highlight made on a device, on a page of what was sent: its text, as the device read it from the page. */
-export interface DeviceHighlight {
-  kind: 'highlight';
-  /** Its id on the device, which never changes (a reMarkable's: the page's and the CRDT id of its first fragment). */
-  id: string;
-  /** The text highlighted, its fragments (one per line on the device) joined. */
-  text: string;
-  /** Its colour, as people name it ('yellow'). */
-  colour: string;
-  /** Where in the page's text the device says it starts, if it says. */
-  start?: number;
-  /** Its colour as it is shown (hex). @since 2.1 */
-  hex?: string;
-  /**
-   * Where the device drew it: a box for each of its fragments (a line, on a reMarkable), in the file's points, `x`
-   * from the page's middle and `y` from its top, as `DeviceInk.box`. Where to find its text on the page, not its
-   * shape: a PDF reader's highlight follows the glyphs (0251). @since 2.1
-   */
-  rects?: { x: number; y: number; w: number; h: number }[];
-}
-
-/**
- * Ink made on a device (step 3): strokes lying close together (a word written in the margin, a circle, an
- * underline, an arrow), drawn as an SVG of their own.
- */
-export interface DeviceInk {
-  kind: 'ink';
-  /** Its id on the device, which never changes (a reMarkable's: the page's and the CRDT id of its first stroke). */
-  id: string;
-  /** The strokes, drawn: an SVG document of the component's own making, with nothing in it but paths. */
-  svg: string;
-  /**
-   * Where it is on the page, in the file's points: `x` from the page's middle (left of it negative), `y` from its
-   * top; null where the device keeps it relative to something else on the page (a reMarkable's ink on a page with
-   * typed text, anchored to the text).
-   */
-  box: { x: number; y: number; w: number; h: number } | null;
-  /**
-   * Its strokes where they lie, as `box` is (absent where it is null): each one's points ([x, y] in the file's points,
-   * `x` from the page's middle, `y` from its top), its pen's width in points, and its colour (hex), in the order drawn
-   * (0251: written into a PDF reader's ink). @since 2.1
-   */
-  strokes?: { points: [number, number][]; width: number; colour: string }[];
-  /**
-   * What text it is about (0242: placed by the component, by the text of the page it was made on, `DeviceContext.pdfText`):
-   * the words it lies over, the line beside it, or what it was near. Absent where it is about the page alone: on a
-   * page added on the device, anchored to typed text, or a page whose text could not be read.
-   */
-  about?: InkPlace;
 }
 
 /** A page of what was sent, with the marks made on it. */
@@ -184,7 +122,7 @@ export interface DeviceCaptures {
   /**
    * One anywhere on the device, by its id (a library entry's): null where there is none, it is gone, or it is not
    * something to bring in. Its `folder`: the folders it is in from the library's top. Reads no document's content
-   * where the device can say what it is without. @since 1.6
+   * where the device can say what it is without.
    */
   find?(id: string): Promise<Capture | null>;
   /** One `list` or `find` gave, as a document: its Markdown naming its files as `filesDir/<name>`. Throws, in words for people. */
@@ -228,14 +166,14 @@ export interface DeviceLibrary {
   open(id: string): Promise<OpenedDocument>;
   /**
    * A folder made, named `name`, in the folder `parent` ('' at the top) anywhere in the library: it, as listed. Throws,
-   * in words, where `parent` is gone. Absent where the device cannot; the core gives it only while the person allows
-   * changing the device from Kuraa (0390, the switch of 0252). @since run.devices 1.1
+   * in words, where `parent` is gone. Absent where the device cannot; Devices gives it only while the person allows
+   * changing the device from Kuraa (0390, the switch of 0252).
    */
   makeFolder?(name: string, parent: string): Promise<LibraryEntry>;
   /**
    * Folders and documents anywhere in the library moved to the device's trash, a folder with all that is in it, where
    * the person can take them out again on the device: never deleted for good. Those gone already are let be. How many
-   * were moved. Absent where the device cannot; given as `makeFolder` is (0390). @since run.devices 1.1
+   * were moved. Absent where the device cannot; given as `makeFolder` is (0390).
    */
   trash?(ids: string[]): Promise<{ trashed: number }>;
 }
@@ -243,7 +181,7 @@ export interface DeviceLibrary {
 /**
  * A stroke on a device's page, as it is drawn (0252): in the page's units (`DrawnDocument.dpi` to the inch), `x` from
  * the page's middle (left of it negative), `y` from its top; or, in a group anchored to typed text, from the group's
- * anchor (`PageGroup`). @since 2.1
+ * anchor (`PageGroup`).
  */
 export interface PageStroke {
   /** Its id on the device, which never changes. */
@@ -260,7 +198,7 @@ export interface PageStroke {
   points: number[];
 }
 
-/** A highlight on a page's text: its words, and a rectangle for each line of them, in the page's units. @since 2.1 */
+/** A highlight on a page's text: its words, and a rectangle for each line of them, in the page's units. */
 export interface PageHighlight {
   id: string;
   text: string;
@@ -272,7 +210,7 @@ export interface PageHighlight {
  * Strokes kept relative to a character of the page's typed text (a reMarkable's handwriting on a page you have typed
  * on, moving with the text as it is laid out): `paragraph` and `offset` say which character (`offset` past the
  * paragraph's end: its line's end), or `end`, the text's end; its strokes' `x` from `originX`, their `y` from the top
- * of that character's line. @since 2.1
+ * of that character's line.
  */
 export interface PageGroup {
   id: string;
@@ -281,14 +219,14 @@ export interface PageGroup {
   strokes: PageStroke[];
 }
 
-/** A paragraph of a page's typed text, in its style (as `NotebookBlock`'s). @since 2.1 */
+/** A paragraph of a page's typed text, in its style (as `NotebookBlock`'s). */
 export interface PageParagraph {
   style: 'plain' | 'heading' | 'bold' | 'bullet' | 'bullet2' | 'check' | 'checked' | 'numbered';
   text: string;
   number?: number;
 }
 
-/** A page of a device's document, as the device draws it (0252). @since 2.1 */
+/** A page of a device's document, as the device draws it (0252). */
 export interface DrawnPage {
   /** Its id on the device. */
   id: string;
@@ -311,7 +249,7 @@ export interface DrawnPage {
   text: { x: number; y: number; width: number; paragraphs: PageParagraph[]; chars?: string; ids?: string[] } | null;
 }
 
-/** A document of a device's library, its pages as they are drawn (0252). @since 2.1 */
+/** A document of a device's library, its pages as they are drawn (0252). */
 export interface DrawnDocument {
   name: string;
   format: 'pdf' | 'epub' | 'notebook';
@@ -326,7 +264,7 @@ export interface DrawnDocument {
  * An edit of a device's page, made in Kuraa (0252, steps 3 and 4): a stroke drawn (in the page's units, on the page
  * itself: `x` from its middle, `y` from its top; a pen and colour the device has, as `DrawnPage` names them, and how
  * wide); a highlight made on a PDF's page (its words, its colour, a rectangle for each line of them, in the same
- * units); or a mark (a stroke, a highlight) deleted by its id. @since 2.1
+ * units); or a mark (a stroke, a highlight) deleted by its id.
  */
 export type PageEdit =
   | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
@@ -339,7 +277,7 @@ export type PageEdit =
  * written beside whatever the device's person typed meanwhile: words inserted after a character (`after`, or the
  * text's start: null), characters deleted (one gone meanwhile let be), and paragraphs' styles set (a paragraph named by
  * the newline before it: `0:0` for the first; a newline this edit inserts, as `new:<insert>:<character>`, counted from
- * 0). Inserts are written in the order given, and one after another at one place stay in that order. @since 2.1
+ * 0). Inserts are written in the order given, and one after another at one place stay in that order.
  */
 export interface PageTextEdit {
   kind: 'text';
@@ -351,60 +289,36 @@ export interface PageTextEdit {
 
 /**
  * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; and written (step 3).
- * @since 2.1
+ *
  */
-export interface DevicePages {
+export interface DeviceDocumentPages {
   /** One document of the library, by its id. Throws, in words, where it is gone or cannot be read. */
   read(id: string): Promise<DrawnDocument>;
   /**
    * Edits made to a document's pages, written to the device as edits of their own (never a page replaced): to the
    * document as the device has it now, whatever changed there meanwhile, so a mark gone meanwhile is not deleted again.
    * Its new version, and the id each stroke or highlight added has there (in the order given). Throws, in words, where it cannot.
-   * Absent where the device cannot be written; the core gives it only while the person allows it (0252).
+   * Absent where the device cannot be written; Devices gives it only while the person allows it (0252).
    */
   edit?(id: string, edits: PageEdit[]): Promise<{ version: string; added: string[] }>;
 }
 
-/** A device opened with a credential: the abilities it has. */
+/** A device opened with its pairing (`DeviceKind.open`): the abilities it has. */
 export interface DeviceConnection {
   send?: DeviceSend;
   marks?: DeviceMarks;
   captures?: DeviceCaptures;
   library?: DeviceLibrary;
-  /** @since 2.1 */
-  pages?: DevicePages;
+  /** */
+  pages?: DeviceDocumentPages;
   /** Be told when the device may have changed something (a tablet finished syncing). Returns how to stop. */
   changes?(onChange: () => void): () => void;
   close(): void;
 }
 
-export interface Device {
-  /** Its id, which the API names it by and its pairing's file: 'remarkable'. */
-  id: string;
-  /** What people call it: 'reMarkable'. */
-  label: string;
-  /** A sentence on what it is. */
-  description?: string;
-  /**
-   * Its pairing (0298): what is entered to pair ('One-time code'), exchanged for what is kept, and what a pairing lets
-   * Kuraa do there (`reach`), said before pairing.
-   */
-  credential: CredentialDeclaration<DeviceAccount>;
-  /** Open it with a kept credential. */
-  open(credential: string, ctx: DeviceContext): DeviceConnection;
-}
 
-/**
- * The core's `devices` service (0196 §5, step 10): the person's devices, reached with their own pairing, given to a
- * feature that `uses` it (`ctx.service<DevicesService>(DEVICES_SERVICE)`), only on a host that is its person's own
- * (null elsewhere: nobody uses another's pairing). Their pairings stay the core's (Settings), and so does rendering
- * the PDF a document is sent as; what is done with the devices (sending, the marks made on what was sent, their
- * libraries, notebooks brought in and linked) is the feature's, and what is drawn into a PDF sent, or read from one,
- * the device's (2.0, 0242). @since 1.4
- */
-export const DEVICES_SERVICE = 'devices';
 
-/** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). @since 1.4 */
+/** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). */
 export interface PdfOrigin {
   /** The workspace, by its first commit: the same in every copy of it, shared or not. */
   workspace: string;
@@ -418,59 +332,77 @@ export interface PdfOrigin {
   sent: string;
 }
 
-/** A comment, as the annotations feature gives one: drawn into a PDF sent (0181, step 4), or put into a render (0216: `RenderRequest.comments`, @since 1.7). The kernel's, the same as the feature contract's. @since 1.4 */
+/** A comment, as the annotations feature gives one: drawn into a PDF sent (0181, step 4). The kernel's, the same as the feature contract's. */
 export type { SentComment };
 
-/** A PDF's text where it lies (DeviceContext.pdfText; the kernel's ShownPage, as the PDF format reads it): each page's lines, each line's characters where they are, in points from its top left. @since 1.4 */
+/** A PDF's text where it lies (the kernel's ShownPage, as the PDF format's shown type reads it: `layout`): each page's lines, each line's characters where they are, in points from its top left. */
 export interface PdfPage {
   width: number;
   height: number;
   lines: { y0: number; y1: number; chars: { ch: string; x0: number; x1: number }[] }[];
 }
 
-/** What text ink is about (DeviceInk.about): the words it lies over, the line beside it, or what it was near. @since 1.4 */
-export type InkPlace = { how: 'over' | 'beside'; text: string } | { how: 'near'; text: string | null };
 
-/** The core's `devices` service (DEVICES_SERVICE). @since 1.4 */
-export interface DevicesService {
-  /** The devices this host has, by id and name. */
-  devices(): { id: string; label: string }[];
-  /** The account a device's pairing reaches, and what it says of it (`limits`), where it is paired here; null where it is not. */
+/**
+ * A kind of device (0427 §4: `devices.kinds` 1.0), as its provider's person part contributes it: who it is, whose
+ * account its pairing reaches, and the device opened with that pairing. Its pairing is the provider's own credential
+ * (`HostFeature.credentials`, `seat: true` where a seat may keep it), entered in its row in Settings › Components ›
+ * You, read by the provider's own part; Devices never holds it.
+ */
+export interface DeviceKind {
+  /** Its id, which the routes name it by: 'remarkable'. */
+  id: string;
+  /** What people call it: 'reMarkable'. */
+  label: string;
+  /** A sentence on what it is. */
+  description?: string;
+  /** Whose account its pairing reaches, as people know it, and what their plan keeps where that matters; null where it is not paired. */
+  account(): Promise<DeviceAccount | null>;
+  /**
+   * The device opened with its pairing: a new connection each time, which Devices opens once for the person and closes
+   * as the pairing changes (`onAccount`) or Devices stops; null where it is not paired.
+   */
+  open(): Promise<DeviceConnection | null>;
+  /** Be told as its pairing is entered, changed or removed. Returns how to stop. */
+  onAccount(fn: () => void): () => void;
+}
+
+/** The kinds of device, as a provider contributes one: `contribute(DEVICE_KINDS, { id, label, account, open, onAccount })`. */
+export const DEVICE_KINDS = extensionPoint<DeviceKind>('devices.kinds', 1);
+
+/** A device as Devices lists it: its kind's id and name, and the feature that gives it (whose row holds its pairing). */
+export interface DeviceListed {
+  id: string;
+  label: string;
+  /** The provider's feature, by its id: Settings › Components › You has its pairing under its row. */
+  feature: string;
+}
+
+/**
+ * Devices' service for the person (0427 §4: `devices.connections` 1.0), offered by its person part, for any part of a
+ * feature that names it (its own workspace part): the devices its providers give, each opened once for the person and
+ * every workspace, its changes fanned out, and whether the person lets Kuraa change it.
+ */
+export interface DeviceConnections {
+  /** The kinds of device the providers in use give, in their order. */
+  devices(): DeviceListed[];
+  /** Whose account a device's pairing reaches, and what it says of it (`limits`); null where it is not paired. */
   paired(device: string): Promise<{ account: string; limits?: string } | null>;
   /**
-   * Whether a device's pages may be written from Kuraa (0252): the person's switch, kept with the pairing (0298: the
-   * Devices feature's settings), off until switched on; null where its pages cannot be written (not paired, or a
-   * device that cannot). @since 3.0
+   * Whether the device may be changed from Kuraa (0252, 0390): the person's switch, Devices' setting for them, off until
+   * switched on; null where nothing of it can be changed (not paired, or a device that cannot).
    */
   writes(device: string): Promise<boolean | null>;
-  /** That switch set; throws, in words, where it cannot be (not paired). @since 3.0 */
+  /** That switch set; throws, in words, where it cannot be (not paired). */
   setWrites(device: string, on: boolean): Promise<void>;
-  /** A device opened with the person's pairing, once for every workspace; null where it is not paired. */
+  /**
+   * The device opened, once for every workspace; without what changes it (its pages' `edit`, its library's `makeFolder`
+   * and `trash`) while the person's switch is off; null where it is not paired or no provider gives it.
+   */
   connection(device: string): Promise<DeviceConnection | null>;
-  /** Be told when a paired device says it changed (a tablet synced). Returns how to stop. */
+  /** Be told when a paired device says it changed (a tablet synced), or its pairing changed. Returns how to stop. */
   onChange(device: string, fn: () => void): () => void;
-  /**
-   * The PDF a document is sent as (0242): its latest render as a PDF (a folder compiled: its path ending in `/`), as
-   * it was rendered; where it came from, for the device to write into it (`DeviceSendOptions.origin`, `sent` now);
-   * its title, and the workspace's name, for its name and folder on the device. Throws, in words, where there is none
-   * (not rendered as a PDF yet).
-   */
-  rendered(path: string): Promise<{ pdf: Uint8Array; title: string; workspace: string; origin: PdfOrigin }>;
-  /** This workspace as a PDF's origin names it (its first commit); null before anything is committed. */
-  workspace(): Promise<string | null>;
-  /**
-   * A file of the person's own, kept beside their pairings on this computer, never in a workspace (what keeps a linked
-   * notebook in step): by a name of lowercase words, digits and dashes, for this workspace alone where `workspace` is
-   * said.
-   */
-  kept(name: string, o?: { workspace?: boolean }): KeptFile;
 }
 
-/** A file kept beside the person's pairing (DevicesService.kept). @since 1.4 */
-export interface KeptFile {
-  /** Its text, or null where there is none. */
-  read(): Promise<string | null>;
-  /** Written whole, readable by this computer's person alone. */
-  write(text: string): Promise<void>;
-  remove(): Promise<void>;
-}
+/** Devices' service, by name: `ctx.service<DeviceConnections>(DEVICE_CONNECTIONS)`, its manifest naming it. */
+export const DEVICE_CONNECTIONS = 'devices.connections';

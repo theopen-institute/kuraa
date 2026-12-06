@@ -27,7 +27,7 @@ import {
   setLineWidth, setStrokingRgbColor, showText, stroke,
 } from 'pdf-lib';
 import { findQuote, readable } from '@kuraa-writer/feature-kit/workspace';
-import type { PdfPage, SentComment } from '@kuraa-writer/run-kit';
+import type { PdfPage, SentComment } from '@kuraa-writer/devices/contract';
 import { lineText } from './place.js';
 
 /**

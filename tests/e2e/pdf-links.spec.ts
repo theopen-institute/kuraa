@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, type Device, type DeviceHighlight, type DeviceInk, type SentItem } from '../../packages/run-kit/src/index.js';
+import { DEVICE_KINDS, type DeviceConnection, type DeviceHighlight, type DeviceInk, type SentItem } from '../../packages/devices/src/contract.js';
 import { contribute, defineHost, type PersonContext } from '../../packages/feature-kit/src/host.js';
 import { REFERENCE_SOURCES, type PdfMarkWrite, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
@@ -29,11 +29,11 @@ const TITLE = 'A Field Note on Flooded Councils';
 
 /** The tablet: what it was sent, by id, and whether it has been marked on. */
 const DOCS = new Map<string, { item: SentItem; bytes: Uint8Array; marked: boolean }>();
-const device: Device = {
-  id: 'tablet',
-  label: 'Tablet',
-  description: 'A tablet of the test’s own.',
-  credential: {
+/** Its provider (0427 §4): a person's feature contributing the tablet to Devices, with its own pairing. */
+const tabletFeature = defineHost({
+  id: 'test-tablet',
+  credentials: [{
+    name: 'pairing',
     label: 'One-time code',
     placeholder: 'abcdefgh',
     help: 'Any code the test knows.',
@@ -42,8 +42,22 @@ const device: Device = {
       if (secret !== CODE) throw new Error('Tablet did not accept this code.');
       return { credential: 'tablet-pairing', account: { name: 'ana@example.org' } };
     },
-  },
-  open() {
+  }],
+  person: (ctx) => ({
+    contributes: [contribute(DEVICE_KINDS, {
+      id: 'tablet',
+      label: 'Tablet',
+      description: 'A tablet of the test’s own.',
+      account: async () => (await ctx.credential('pairing'))?.account ?? null,
+      open: async () => ((await ctx.credential('pairing')) ? openTablet() : null),
+      onAccount: (fn) => ctx.onCredentialsChange(fn),
+    })],
+  }),
+});
+const TABLET = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '5.0', 'devices.kinds': '1.0' } };
+const PAIRING = 'features.test-tablet/pairing';
+
+function openTablet(): DeviceConnection {
     return {
       send: {
         formats: ['pdf'],
@@ -70,8 +84,7 @@ const device: Device = {
       },
       close() {},
     };
-  },
-};
+}
 
 /** The library's annotations on the PDF, as Zotero keeps them: by a key made from their mark. */
 const ANNOTATIONS = new Map<string, { version: number; a: PdfMarkWrite; colour: string }>();
@@ -159,8 +172,8 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    features: [...standardFeatures, testRefs], manifests: [...standardManifests, TEST_REFS],
-    run: { engines: [], components: [defineRunComponent({ name: 'test-pdf-links', devices: [device] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-pdf-links-data-')) },
+    features: [...standardFeatures, testRefs, tabletFeature], manifests: [...standardManifests, TEST_REFS, TABLET],
+    run: { engines: [], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-pdf-links-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });
@@ -172,7 +185,7 @@ test.afterAll(async () => {
     await fetch(`${host.url}/api/features/devices/pdf-links/unlink`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ id: l.id }) }).catch(() => undefined);
   }
   await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE', headers: auth }).catch(() => undefined);
-  await fetch(`${host.url}/api/credentials?name=devices%2Ftablet`, { method: 'DELETE', headers: auth }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(PAIRING)}`, { method: 'DELETE', headers: auth }).catch(() => undefined);
   await host?.close();
 });
 
@@ -180,7 +193,7 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   await call('/api/credentials', { name: KEY_NAME, secret: KEY });
-  await call('/api/credentials', { name: 'devices/tablet', secret: CODE });
+  await call('/api/credentials', { name: PAIRING, secret: CODE });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
 
   // Writing marks to the library: off until the person says so, in its settings.
@@ -228,12 +241,12 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   // At the end of the tools' bar: a link icon, how it stands said by its look and its name; in full, and what may be
   // done, in the menu it opens.
   const bar = page.getByTestId('device-pdf-link');
-  await expect(page.locator('.ink-bar').getByTestId('device-pdf-link')).toBeVisible();
+  await expect(page.locator('.devices-ink-bar').getByTestId('device-pdf-link')).toBeVisible();
   const icon = bar.getByTestId('bar-menu-button');
   await expect(bar).toHaveAttribute('data-state', 'linked');
   await expect(icon).toHaveAttribute('aria-label', /In step with Refs|Linked to Refs/);
   // Nothing of it in words on the bar itself.
-  await expect(page.locator('.ink-bar')).not.toContainText('Refs');
+  await expect(page.locator('.devices-ink-bar')).not.toContainText('Refs');
   // A popover of the window's (0417), over the page.
   const menu = page.getByTestId('bar-menu-pop');
   await icon.click();

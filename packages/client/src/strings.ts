@@ -1229,13 +1229,11 @@ export const S = {
       formats: 'Document formats',
       blocks: 'Blocks',
       features: 'Features',
-      devices: 'Devices',
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
       blocks: 'Blocks in documents shown as what they describe, a diagram or a chart, by the language their fence names (```mermaid). Drawn in the app from the block’s text, and kept for exports; nothing is added to the document.',
       features: 'What workspaces, people and devices can do beyond writing, each said under where it is switched: a workspace turns on those it uses, keeping what they make in files beside the documents; you, yours; each device, its own, among them the languages code runs in, where it runs, and the tools it downloads when needed, kept once on this computer.',
-      devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',

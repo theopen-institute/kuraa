@@ -119,7 +119,7 @@ export interface Elsewhere {
  * The kinds of component Settings › Components has a part for (0183): `blocks`, block renderers (0196, step 12). What
  * runs code is in its feature's row (0427 §6).
  */
-export type ComponentKind = 'formats' | 'blocks' | 'features' | 'devices';
+export type ComponentKind = 'formats' | 'blocks' | 'features';
 
 /**
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of

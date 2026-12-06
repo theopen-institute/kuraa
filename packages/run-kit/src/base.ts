@@ -1,13 +1,10 @@
 // The kit for running programs (0427 §6): its points, ids, the extension points the core reads its providers' features
 // by, and the helpers every provider may use. Engines, environments, tools and renderers are features (`defineHost`)
-// contributing to these points, with the core their broker; devices are the one kind still brought by a run component,
-// until 0427's Devices merge (below).
+// contributing to these points, with the core their broker. Devices are the Devices feature's (`devices.kinds`, 0427 §4).
 import { extensionPoint, type ExtensionPoint } from '@kuraa-writer/feature-kit';
-import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
-import type { Device } from './devices.js';
 
-export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel';
+export type { Acknowledgment, AcknowledgmentGroup, SentComment } from '@kuraa-writer/kernel';
 
 /** A point's version, as people and manifests write it: '1.1'. */
 export type PointVersion = `${number}.${number}`;
@@ -16,16 +13,14 @@ export type PointVersion = `${number}.${number}`;
  * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
  * What each minor adds is marked where it is added (`@since run.engines 1.1`, …). The four code points (0427 §6) share
  * their processes, policies and packages: a change to what they share raises all four, a change to one alone only it.
- * `kuraa.run.devices` is the devices' bridge, until they move to Devices' `devices.kinds` (0427 §4); syncs moved to the
- * core's `kuraa.backups` (0422), reference sources to `references.sources`, voices to `read-aloud.voices` (0427), and
- * format services to their formats (0428).
+ * Syncs moved to the core's `kuraa.backups` (0422), reference sources to `references.sources`, voices to
+ * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428).
  */
 export const POINTS = Object.freeze({
   'kuraa.run.engines': '1.0',
   'kuraa.run.environments': '1.0',
   'kuraa.run.tools': '1.0',
   'kuraa.run.renderers': '1.0',
-  'kuraa.run.devices': '1.1',
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
@@ -58,33 +53,11 @@ export const CODE_POINTS = [
 ] as const;
 
 /**
- * The id of an engine, an environment, a tool, a renderer or a device: it names folders, files and the API's paths.
+ * The id of an engine, an environment, a tool or a renderer: it names folders, files and the API's paths.
  * One of Kuraa's own is lower-case letters, digits and dashes ('podman'); one from elsewhere is its publisher's, a dot,
  * and its own (0196: 'acme.docker'), so that components nobody coordinated do not take each other's ids.
  */
 export const RUN_ID = /^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/;
-
-// ---------------------------------------------------------------------------
-// The devices' bridge (0427 §7), until 0427's Devices merge, which waits for 0423 step 4. device-remarkable is the one
-// run component left: it brings devices, its manifest requiring `kuraa.run.devices`. The Devices merge takes away
-// `RunComponent`, `defineRunComponent`, `./devices` (to `devices.kinds`), the point, and the host's loader of them.
-
-/**
- * A run component, as device-remarkable is until 0427's Devices merge: its devices, and the projects it rests on. Its
- * manifest says the version (`requires` `kuraa.run.devices`). Going in the Devices merge.
- */
-export interface RunComponent {
-  name: string;
-  /** Devices people send documents to, by their own pairing (decision 0181). */
-  devices?: Device[];
-  /** The open-source projects it rests on, for Settings › Acknowledgments (0267), shown while it is loaded. */
-  acknowledges?: Acknowledgment[];
-}
-
-/** A run component, its type checked (device-remarkable's, until 0427's Devices merge). */
-export function defineRunComponent(component: RunComponent): RunComponent {
-  return component;
-}
 
 // ---------------------------------------------------------------------------
 // Helpers for providers

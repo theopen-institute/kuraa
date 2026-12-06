@@ -66,4 +66,9 @@ describe('class names, each a component’s own (0426 §3)', () => {
     expect(stylesProblems('@keyframes a-in { from { opacity: 0 } } @media (hover: none) { .a-x, .a-x > li { color: red } }', ['a-'])).toEqual([]);
     expect(stylesProblems('.a-x:has(.b), :is(.a-x) span {}', ['a-'])).toEqual([expect.stringMatching(/":is\(\.a-x\) span" names none/)]);
   });
+
+  it('reads a nested rule as under the rule it is nested in (CSS nesting: pdf.js’s viewer stylesheet), not alone', () => {
+    expect(stylesProblems('.a-x { color: red; :is(span, br) { color: blue } > p { margin: 0 } @media (hover: none) { li { color: green } } }', ['a-'])).toEqual([]);
+    expect(stylesProblems('.b-x { span { color: blue } }', ['a-'])).toEqual([expect.stringMatching(/"\.b-x" names none/)]);
+  });
 });

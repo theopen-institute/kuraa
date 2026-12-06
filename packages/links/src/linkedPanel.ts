@@ -23,14 +23,14 @@ export const linkedFromSurface = (ctx: PageContext): Surface => ({
   mount(element, frame) {
     const doc = frame.document;
     const box = document.createElement('div');
-    box.className = 'kuraa-linked-from';
+    box.className = 'links-linked-from';
     box.dataset.testid = 'linked-from';
     element.append(box);
     let shown: string | null = null;
     let asked = 0;
     const say = (text: string) => {
       const p = document.createElement('p');
-      p.className = 'kuraa-linked-note';
+      p.className = 'links-linked-note';
       p.textContent = text;
       box.replaceChildren(p);
     };
@@ -50,18 +50,18 @@ export const linkedFromSurface = (ctx: PageContext): Surface => ({
       if (n !== asked) return;
       if (!documents.length) return say(S.noneLinks);
       const list = document.createElement('ul');
-      list.className = 'kuraa-linked-list';
+      list.className = 'links-linked-list';
       for (const d of documents) {
         const li = document.createElement('li');
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'kuraa-linked-item';
+        b.className = 'links-linked-item';
         b.dataset.testid = `linked-from:${d.path}`;
         const title = document.createElement('span');
-        title.className = 'kuraa-linked-title';
+        title.className = 'links-linked-title';
         title.textContent = d.title || d.path.slice(d.path.lastIndexOf('/') + 1);
         const where = document.createElement('span');
-        where.className = 'kuraa-linked-path';
+        where.className = 'links-linked-path';
         where.textContent = d.path;
         b.append(title, where);
         b.addEventListener('click', (e) => ctx.files.open(d.path, undefined, { in: openIn(e) }));

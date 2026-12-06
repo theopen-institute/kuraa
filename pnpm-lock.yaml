@@ -1080,15 +1080,16 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@use-gesture/vanilla':
         specifier: 10.3.1
         version: 10.3.1
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/format-kit:
     devDependencies:
@@ -1104,6 +1105,19 @@ importers:
       prosemirror-view:
         specifier: ^1.42.9
         version: 1.42.9
+
+  packages/format-office:
+    dependencies:
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/format-pandoc:
     dependencies:
@@ -1125,15 +1139,18 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/library':
         specifier: workspace:*
         version: link:../library
+      '@lezer/common':
+        specifier: ^1.5.5
+        version: 1.5.5
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@lezer/lr':
+        specifier: ^1.4.12
+        version: 1.4.12
       '@types/mdast':
         specifier: ^4.0.4
         version: 4.0.4
@@ -1197,6 +1214,9 @@ importers:
       prosemirror-tables:
         specifier: 1.8.5
         version: 1.8.5
+      prosemirror-transform:
+        specifier: ^1.12.5
+        version: 1.12.5
       prosemirror-view:
         specifier: ^1.42.9
         version: 1.42.9
@@ -1207,18 +1227,15 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
     devDependencies:
-      prosemirror-transform:
-        specifier: ^1.12.5
-        version: 1.12.5
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/format-pdf:
     dependencies:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@pdf-lib/standard-fonts':
         specifier: 1.0.0
         version: 1.0.0
@@ -1234,6 +1251,20 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      postcss:
+        specifier: ^8.5.33
+        version: 8.5.33
+      postcss-selector-parser:
+        specifier: ^7.2.1
+        version: 7.2.1
+    optionalDependencies:
+      '@napi-rs/canvas':
+        specifier: ^1.0.13
+        version: 1.2.1
 
   packages/format-rmarkdown:
     dependencies:
@@ -1255,9 +1286,6 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -1271,6 +1299,9 @@ importers:
       '@kuraa-writer/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/formats:
     dependencies:
@@ -1280,6 +1311,9 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
+      '@kuraa-writer/format-office':
+        specifier: workspace:*
+        version: link:../format-office
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
@@ -1295,9 +1329,6 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@kuraa-writer/office':
-        specifier: workspace:*
-        version: link:../office
 
   packages/git-native: {}
 
@@ -1763,18 +1794,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-
-  packages/office:
-    dependencies:
-      '@kuraa-writer/format-kit':
-        specifier: workspace:*
-        version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-      vue:
-        specifier: ^3.5.45
-        version: 3.5.45(typescript@6.0.3)
 
   packages/onetext:
     dependencies:

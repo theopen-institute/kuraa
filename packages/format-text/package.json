@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "format-text",
+    "label": "Text files",
     "host": "./src/component.ts",
     "page": "./src/editor/component.ts",
     "runtimes": ["node", "bare"],
@@ -24,11 +24,11 @@
   "types": "./src/index.ts",
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13"
   },
   "devDependencies": {
+    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/format-rmarkdown": "workspace:*"
   }

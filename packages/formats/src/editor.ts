@@ -7,6 +7,6 @@ import rmarkdownPage from '@kuraa-writer/format-rmarkdown/page-half';
 import textPage from '@kuraa-writer/format-text/page-half';
 import pdfPage from '@kuraa-writer/format-pdf/page-half';
 import imagePage from '@kuraa-writer/format-image/page-half';
-import officePage from '@kuraa-writer/office/page-half';
+import officePage from '@kuraa-writer/format-office/page-half';
 
 export const standardPages: EditorFormat[] = [pandocPage, rmarkdownPage, textPage, pdfPage, imagePage, officePage];

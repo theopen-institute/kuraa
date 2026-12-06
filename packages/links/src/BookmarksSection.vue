@@ -130,16 +130,16 @@ const kindOf = (b: string) => bookmarkKind(b);
 </script>
 
 <template>
-  <div class="bookmarks" :data-testid="here ? 'bookmarks' : 'project-bookmarks'">
-    <ul v-if="shown.length" class="bookmarks-list">
-      <li v-for="s in shown" :key="s.b" :class="{ missing: s.missing }" data-testid="bookmark">
-        <span :class="['bookmarks-kind', kindOf(s.b) === 'web' ? 'web' : 'doc']" aria-hidden="true" />
-        <button type="button" class="bookmarks-open" :title="s.href ?? s.path ?? s.b" @click="open(s, $event)">{{ s.text }}</button>
-        <button type="button" class="bookmarks-remove" :aria-label="S.removeBookmark(s.text)" :title="S.removeBookmark(s.text)" @click="remove(s.b)">×</button>
+  <div class="links-bookmarks" :data-testid="here ? 'bookmarks' : 'project-bookmarks'">
+    <ul v-if="shown.length" class="links-bookmarks-list">
+      <li v-for="s in shown" :key="s.b" :class="{ 'links-bookmarks-missing': s.missing }" data-testid="bookmark">
+        <span :class="['links-bookmarks-kind', kindOf(s.b) === 'web' ? 'links-bookmarks-web' : 'links-bookmarks-doc']" aria-hidden="true" />
+        <button type="button" class="links-bookmarks-open" :title="s.href ?? s.path ?? s.b" @click="open(s, $event)">{{ s.text }}</button>
+        <button type="button" class="links-bookmarks-remove" :aria-label="S.removeBookmark(s.text)" :title="S.removeBookmark(s.text)" @click="remove(s.b)">×</button>
       </li>
     </ul>
-    <p v-else class="inspector-quiet">{{ here ? S.noBookmarks : S.noProjectBookmarks }}</p>
-    <div class="bookmarks-add">
+    <p v-else class="links-quiet">{{ here ? S.noBookmarks : S.noProjectBookmarks }}</p>
+    <div class="links-bookmarks-add">
       <input
         v-model="typed"
         type="text"
@@ -151,35 +151,11 @@ const kindOf = (b: string) => bookmarkKind(b);
         @keydown.enter.prevent="enter"
         @keydown="key"
       />
-      <ul v-if="options.length" class="bookmarks-options" role="listbox">
-        <li v-for="(f, i) in options" :key="f.path" role="option" :aria-selected="i === choice" :class="{ active: i === choice }" :data-testid="`bookmarks-option:${f.path}`" @mousedown.prevent="choose(f)">
-          <span>{{ titleOf(f) }}</span><span class="bookmarks-option-path">{{ f.path }}</span>
+      <ul v-if="options.length" class="links-bookmarks-options" role="listbox">
+        <li v-for="(f, i) in options" :key="f.path" role="option" :aria-selected="i === choice" :class="{ 'links-bookmarks-option-active': i === choice }" :data-testid="`bookmarks-option:${f.path}`" @mousedown.prevent="choose(f)">
+          <span>{{ titleOf(f) }}</span><span class="links-bookmarks-option-path">{{ f.path }}</span>
         </li>
       </ul>
     </div>
   </div>
 </template>
-
-<style>
-.bookmarks { display: grid; gap: var(--sp-6); }
-.bookmarks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
-.bookmarks-list li { display: flex; align-items: center; gap: var(--sp-6); border-radius: var(--r-5); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); }
-.bookmarks-list li:hover { background: var(--selected); }
-.bookmarks-list li.missing .bookmarks-open { color: var(--muted); text-decoration: line-through; }
-.bookmarks-kind { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--accent); }
-.bookmarks-kind.web { background: none; border: 1px solid var(--muted); }
-.bookmarks-open { flex: 1; min-width: 0; border: 0; background: none; padding: var(--sp-2) 0; font: inherit; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.bookmarks-remove { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); visibility: hidden; }
-.bookmarks-list li:hover .bookmarks-remove, .bookmarks-remove:focus-visible { visibility: visible; }
-/* A touch screen points at nothing (0345): always there. */
-@media (hover: none) { .bookmarks-remove { visibility: visible; } }
-.bookmarks-add { position: relative; }
-.bookmarks-add input { width: 100%; box-sizing: border-box; font: inherit; }
-.bookmarks-options {
-  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: var(--sp-3); list-style: none;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
-}
-.bookmarks-options li { display: grid; padding: var(--sp-3) var(--sp-6); border-radius: var(--r-4); cursor: pointer; }
-.bookmarks-options li.active { background: var(--selected); }
-.bookmarks-option-path { color: var(--muted); font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-</style>

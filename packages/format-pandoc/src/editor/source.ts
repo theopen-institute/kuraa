@@ -12,14 +12,14 @@ import { tags as t, tagHighlighter } from '@lezer/highlight';
 
 /** Markdown's own characters (`#`, `*`, `` ` ``, `[`, `](`, `>`, `-`), a code block's language and a link's label, a rule: dimmed. */
 const markupHighlighter = tagHighlighter([
-  { tag: [t.processingInstruction, t.labelName, t.contentSeparator], class: 'tok-mark' },
-  { tag: t.url, class: 'tok-url' },
-  { tag: t.monospace, class: 'tok-code' },
+  { tag: [t.processingInstruction, t.labelName, t.contentSeparator], class: 'format-pandoc-tok-mark' },
+  { tag: t.url, class: 'format-pandoc-tok-url' },
+  { tag: t.monospace, class: 'format-pandoc-tok-code' },
 ]);
 
 /** The markers hung in the margin: each a line's first, after its indentation. */
 const HUNG = new Set(['HeaderMark', 'ListMark', 'QuoteMark']);
-const hung = Decoration.mark({ class: 'cm-hung' });
+const hung = Decoration.mark({ class: 'format-pandoc-hung' });
 
 /** The markers that begin a line in the part of the document shown, each with the space after it. */
 function hungMarkers(view: EditorView): DecorationSet {

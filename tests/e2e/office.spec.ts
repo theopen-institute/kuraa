@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
-import { tinyDocx, tinyOdp, tinyXlsx } from '../../packages/office/test/files.js';
+import { tinyDocx, tinyOdp, tinyXlsx } from '../../packages/format-office/test/files.js';
 
 const status = async (page: Page) => {
   const r = await page.request.get(`${E2E.url}/api/formats/office/status`, { headers: { authorization: `Bearer ${E2E.token}` } });
@@ -58,11 +58,11 @@ test('an office document is drawn by LibreOffice, typed in, and saved back as Wo
   const path = await openDocx(page, 'The harbour at low tide');
   const doc = page.getByTestId('shown-file').getByTestId('office-document');
   // Its pages, in tiles painted by LibreOffice.
-  await expect(doc.locator('img.office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(doc.locator('img.format-office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
   await expect(doc.getByTestId('office-status')).toHaveText('Saved');
 
   // Typed at the start, then saved at once.
-  await doc.locator('.office-sizer').click({ position: { x: 120, y: 100 } });
+  await doc.locator('.format-office-sizer').click({ position: { x: 120, y: 100 } });
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
   await page.keyboard.type('Field notes: ');
   await expect(doc.getByTestId('office-status')).toHaveText('Edited', { timeout: 15_000 });
@@ -89,15 +89,15 @@ test('a spreadsheet: its headers, sheets and cells; a cell typed in and saved ba
   const sheets = [{ name: 'Tides', rows: [['Harbour', 3], ['Pier', 5]] }, { name: 'Notes', rows: [['Low tide']] }];
   const path = await openFile(page, `office/tides-${Date.now().toString(36)}.xlsx`, tinyXlsx(sheets), 5);
   const doc = page.getByTestId('shown-file').getByTestId('office-document');
-  await expect(doc.locator('img.office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(doc.locator('img.format-office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
 
   // Its columns and rows named beside the grid, its sheets as tabs, the cell and what is in it above.
-  await expect(doc.locator('.office-cols .office-head').first()).toHaveText('A');
-  await expect(doc.locator('.office-rows .office-head').first()).toHaveText('1');
+  await expect(doc.locator('.format-office-cols .format-office-head').first()).toHaveText('A');
+  await expect(doc.locator('.format-office-rows .format-office-head').first()).toHaveText('1');
   await expect(doc.getByTestId('office-sheets').getByRole('button')).toHaveText(['Tides', 'Notes']);
   await expect(doc.getByTestId('office-cell')).toHaveText('A1');
   await expect(doc.getByTestId('office-formula')).toHaveValue('Harbour');
-  await expect(doc.locator('.office-cell-cursor')).toHaveCount(1);
+  await expect(doc.locator('.format-office-cell-cursor')).toHaveCount(1);
 
   // Down to A3, typed in; then B3 from the bar above.
   await doc.getByTestId('office-input').focus();
@@ -137,7 +137,7 @@ test('a presentation: its slides drawn small beside the one shown; a slide added
   const slides = [{ name: 'Harbour', text: 'The harbour at low tide' }, { name: 'Boats', text: 'Boats on the mud' }];
   const path = await openFile(page, `office/talk-${Date.now().toString(36)}.odp`, tinyOdp(slides), 5);
   const doc = page.getByTestId('shown-file').getByTestId('office-document');
-  await expect(doc.locator('img.office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(doc.locator('img.format-office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
 
   // Each slide drawn small; the first the one shown.
   const list = doc.getByTestId('office-slides');

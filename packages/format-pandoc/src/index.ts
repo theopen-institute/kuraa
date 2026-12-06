@@ -1,5 +1,5 @@
 import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model';
-import type { DocumentSemantics, DocumentType, FileIcon, HeaderField } from '@kuraa-writer/kernel';
+import type { DocumentSemantics, DocumentType, FileIcon, HeaderField } from '@kuraa-writer/format-kit';
 import { pandocMarks, pandocNodes } from './schema.js';
 import { createParser, type ParseHooks } from './parse.js';
 import { createSerializer, type SerializeHooks } from './serialize.js';
@@ -9,7 +9,7 @@ import { pandocHeaderOf } from './header.js';
 import { markdownProse } from './prose.js';
 import { pandocSemantics } from './semantics.js';
 
-export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR, pandocMarks, pandocNodes, safeUrl } from './schema.js';
+export { DOC_SCHEME, documentIdOf, documentLinkOf, pandocMarks, pandocNodes, safeUrl } from './schema.js';
 export { parseFragment, type MdNode, type ParseContext, type ParseHooks } from './parse.js';
 export { pandocTitle } from './title.js';
 export { pandocReferences } from './references.js';

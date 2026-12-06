@@ -387,11 +387,12 @@ export type {
 
 /**
  * The kernel's functions a format needs, by name (0423 Q9, 0428 §7): merging by words and lines, a document's
- * conflicts' markers, widths, word counts, the bibliography's paths, documents' ids and links, images' kinds.
+ * conflicts' markers, widths, word counts, the bibliography's paths, documents' ids and links, images' kinds, and a
+ * path in the workspace from a document's link and back (`workspacePath`, `relativeTarget`: @since 4.0, 0426 step 6).
  */
 export {
   bibliographyPaths, charWidth, countWords, diff3, displayWidth, DOC_SCHEME, documentIdOf, documentLinkOf, formerFieldName, hunksBy, IMAGE_MIME, matches, matchesBy,
-  MAX_IMAGE_BYTES, mergeWords, ORIGINAL, WORKSPACE_BIBLIOGRAPHY,
+  MAX_IMAGE_BYTES, mergeWords, ORIGINAL, relativeTarget, WORKSPACE_BIBLIOGRAPHY, workspacePath,
 } from '@kuraa-writer/kernel';
 
 /**

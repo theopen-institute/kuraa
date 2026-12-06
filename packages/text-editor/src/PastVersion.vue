@@ -29,7 +29,7 @@ const outside = version.outside ?? undefined;
 const path = commit?.path || version.path;
 const formats = ctx.service('kuraa.formats');
 const formatEditor = formats.editor(type.id) ?? undefined;
-const formatPage = formats.format(type.id);
+const sourceLook = formats.source(type.id);
 const blocks = ctx.service('kuraa.blocks');
 const questions = questionsOf(ctx.window);
 /** Goes up as what components contribute changes: what they show on it is made again. */
@@ -109,7 +109,7 @@ onMounted(() => {
           <div v-else :class="['editor-compare-block', `editor-compare-${b.kind}`]" :data-testid="`compare-${b.kind}`">{{ b.text }}</div>
         </template>
       </div>
-      <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="formatPage?.source?.()" />
+      <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="sourceLook" />
       <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :extend="extend" :questions="questions" />
     </div>
   </div>

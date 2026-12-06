@@ -13,16 +13,17 @@
       "formats": ["text"]
     },
     "requires": {
-      "kuraa.format": "3.4"
+      "kuraa.format": "4.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
-    "./editor": "./src/editor/index.ts"
+    "./editor": "./src/editor/index.ts",
+    "./page-half": "./src/editor/component.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13"

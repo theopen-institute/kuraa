@@ -10,7 +10,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '../../..');
-const PACKED = ['editor-kit', 'feature-kit', 'run-kit', 'text-type', 'component-test'];
+// format-pandoc's contracts too: the host's standard types take R Markdown's from them (0428 §7), so the kit leaves them
+// out, as it does the kits.
+const PACKED = ['format-kit', 'feature-kit', 'run-kit', 'text-type', 'format-pandoc', 'component-test'];
 /** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and Vite (with Vue's plugin) to build. */
 const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'vite', '@vitejs/plugin-vue', 'vue', 'typescript', 'zod'];
 

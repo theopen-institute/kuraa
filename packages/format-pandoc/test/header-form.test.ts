@@ -1,13 +1,11 @@
 // The Header dialog's model: fields read from the YAML header, and changes
 // written back without disturbing the rest of it.
 import { describe, expect, it } from 'vitest';
-import { EditorState } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import { pandocMarkdown as md } from '../src/index.js';
-import { pandocEditor } from '../src/editor/index.js';
-import { entryFor, headerText, mergeHeader, readEntries, writeHeader, type Entry } from '../src/editor/header-form/fields.js';
+import { entryFor, mergeHeader, readEntries, type Entry, type FieldsSpec } from '../src/editor/header-form/fields.js';
 
-const spec = pandocEditor.header!;
+// What the form is given: the type's header's fields and those every document has (0428 §2).
+const spec: FieldsSpec = { fields: md.header!.fields!, required: md.header!.required };
 const field = (key: string) => spec.fields.find((f) => f.key === key);
 const entries = (text: string) => {
   const r = readEntries(text, spec);
@@ -90,7 +88,7 @@ describe('writing the header back', () => {
   });
 
   it('writes a value edited as YAML, and refuses one that does not parse', () => {
-    const list = [entryFor('params', undefined, { key: 'params', label: 'Parameters', group: 'R Markdown', kind: 'yaml' })];
+    const list = [entryFor('params', undefined, { key: 'params', label: 'Parameters', group: 'R Markdown', kind: 'structured' })];
     list[0]!.value = 'n: 10\nregion: west';
     expect(mergeHeader(null, list, [])).toBe('params:\n  n: 10\n  region: west');
     list[0]!.value = 'n: [';
@@ -101,39 +99,6 @@ describe('writing the header back', () => {
     const list = [entryFor('title', undefined, field('title'))];
     list[0]!.value = 'Fresh';
     expect(mergeHeader(null, list, [])).toBe('title: Fresh');
-  });
-});
-
-describe('the header in the document', () => {
-  function viewOf(src: string) {
-    let state = EditorState.create({ doc: md.parse(src).doc });
-    const view = {
-      get state() { return state; },
-      dispatch(tr: Parameters<EditorState['apply']>[0]) { state = state.apply(tr); },
-    } as unknown as EditorView;
-    return { view, text: () => md.serialize(state.doc) };
-  }
-
-  it('reads the header block', () => {
-    expect(headerText(md.parse('---\ntitle: A\n---\n\nText.\n').doc, spec)).toBe('title: A');
-    expect(headerText(md.parse('Text.\n').doc, spec)).toBe(null);
-  });
-
-  it('adds, replaces and removes it', () => {
-    const { view, text } = viewOf('Text.\n');
-    writeHeader(view, spec, 'title: A');
-    expect(text()).toBe('---\ntitle: A\n---\n\nText.\n');
-    writeHeader(view, spec, 'title: B\nlang: fr');
-    expect(text()).toBe('---\ntitle: B\nlang: fr\n---\n\nText.\n');
-    writeHeader(view, spec, null);
-    expect(text()).toBe('Text.\n');
-  });
-
-  it('leaves an empty paragraph when a document that was only a header loses it', () => {
-    const { view } = viewOf('---\ntitle: A\n---\n');
-    writeHeader(view, spec, null);
-    expect(view.state.doc.childCount).toBe(1);
-    expect(view.state.doc.firstChild!.type.name).toBe('paragraph');
   });
 });
 

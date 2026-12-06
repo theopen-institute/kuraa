@@ -124,7 +124,7 @@ export function relativeTarget(docPath: string, path: string): string {
 
 /**
  * A target written again for a new path: its place in the file (`#…`, `?…`) kept, spaces and the like made safe as
- * Markdown writes them. For a reference whose format does not write it (`Reference.write`, format 3.4), until 4.0.
+ * Markdown writes them. For a reference whose format does not write it (`Reference.write`, optional: 0428 F2).
  */
 function writeTarget(old: Reference, text: string, path: string): string {
   const tail = /[?#].*$/.exec(old.target)?.[0] ?? '';

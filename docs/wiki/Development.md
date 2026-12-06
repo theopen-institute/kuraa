@@ -150,13 +150,13 @@ apps say as they say it.
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries, as References offers them (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](../decisions/0177-reference-libraries.md), step 2) |
 | `packages/inspector` | Feature: the inspector, a column beside the document of sections other components give (`inspector.sections`), and its own: notes, history, the workspace's notes ([0210](../decisions/0210-the-inspector.md)) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
-| `packages/editor-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
-| `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |
-| `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's extension points; `/editor`: chunk fences |
+| `packages/format-kit` | The format contract (`kuraa.format` 4.0, [0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)): the type and a format's page half (`.`), its editor module (`/prosemirror`), a shown type's service in the host (`/host`) |
+| `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes; its header's form; `/contract` and `/editor-contract`: its extension points, published and shared |
+| `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's contract; `/editor`: chunk fences |
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
 | `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
 | `packages/format-image` | Images, a shown type: images listed and opened, never edited; `/view`: whole, at their own size and zoomed ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
-| `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their editor and view modules |
+| `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their page halves (`standardPages`); `/host`: their services in the host (`standardFormatServices`: office's LibreOffice) |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |
 | `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person ([decision 0099](../decisions/0099-servers.md)); its web side, where people sign in from a browser to seats of their own (`web.ts`, `seats.ts`, `tls.ts`: [decision 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |

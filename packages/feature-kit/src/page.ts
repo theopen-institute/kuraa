@@ -21,7 +21,7 @@
 // Its manifest requires `kuraa.page` (`"requires": { "kuraa.page": "5.0" }`); members added within the major are marked
 // `@since page 5.n`.
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { Budget } from './budget.js';
 import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Person } from './index.js';
@@ -134,7 +134,7 @@ export interface PageFiles {
    */
   dropTarget(element: HTMLElement, target: FileDropTarget): () => void;
   /**
-   * The workspace's files as a document reaches them (0423 §4: editor-kit's `WorkspaceFiles`, which an editor gives its
+   * The workspace's files as a document reaches them (0423 §4: format-kit's `WorkspaceFiles`, which an editor gives its
    * format and the parts over its title): its bibliography's text, its images shown, images pasted or dropped into it
    * kept beside it (as this person), who made a commit. Through the host, the token never in an address; images shown
    * from addresses made for this page, let go of as it is closed (`close`), or as the part stops.

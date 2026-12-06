@@ -10,8 +10,6 @@
 //                       (decision 0045)
 //   @kuraa-writer/device-remarkable  reMarkable, a device people send documents to,
 //                       paired with their own account (decision 0181)
-//   @kuraa-writer/office       office documents (.docx, .odt) edited by LibreOffice's
-//                       own WebAssembly build, run in the host (decision 0219)
 //   @kuraa-writer/voice-kokoro Kokoro, natural voices that read aloud on this computer,
 //                       its model downloaded on request (decision 0254)
 //   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
@@ -35,11 +33,10 @@ import tinytexComponent from '@kuraa-writer/tool-tinytex';
 import zoteroFeature from '@kuraa-writer/references-zotero';
 import zoteroPackage from '@kuraa-writer/references-zotero/package.json' with { type: 'json' };
 import remarkableComponent from '@kuraa-writer/device-remarkable';
-import officeComponent from '@kuraa-writer/office/component';
 import kokoroComponent from '@kuraa-writer/voice-kokoro';
 import cloudVoicesComponent from '@kuraa-writer/voice-cloud';
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, remarkableComponent, officeComponent, kokoroComponent, cloudVoicesComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, remarkableComponent, kokoroComponent, cloudVoicesComponent];
 
 /** The features that run under Node alone, passed beside @kuraa-writer/features' (`features`). */
 export const nodeFeatures = [zoteroFeature];

@@ -2,7 +2,7 @@
 // it, the format's own rules first; what the file then holds.
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import type { EditorContext } from '@kuraa-writer/editor-kit';
+import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
 import { pandocMarkdown as md } from '../src/index.js';
 import { pandocEditor } from '../src/editor/index.js';
 import { inMarkup, quoteFor, quotesFor } from '../src/editor/smartPunctuation.js';
@@ -13,6 +13,7 @@ const ctx: EditorContext = {
   history: { undo: () => false, redo: () => false },
   isRemote: () => false,
   ui: { askText: async () => null, askConfirm: async () => false },
+  service: () => null,
 };
 
 /** Text typed into an empty document, in a language, smart punctuation on or off: the document's text after. */

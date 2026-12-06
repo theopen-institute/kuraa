@@ -1,15 +1,18 @@
 // What every view of a document builds the same way, live or past: the context
 // a format's editor module is handed (decision 0012), the node views (the
-// client's, from the type's hints, with the module's over them), and the keys
-// for the session's undo and redo. A live one asks its questions through the
-// window its context gives (0423 step 2: `ctx.window.ask`, `confirm`).
+// editor's, for the looks the module gives its nodes, with the module's own over
+// them, and the header's title), and the keys for the session's undo and redo. A
+// live one asks its questions through the window its context gives (0423 step 2:
+// `ctx.window.ask`, `confirm`).
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { EditorContext, EditorUi, FormatEditor } from '@kuraa-writer/editor-kit';
+import type { EditorUi } from '@kuraa-writer/format-kit';
+import type { EditorContext, FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 import { Plugin } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { askConfirm, askText } from './ask.js';
 import { buildNodeViews, type NodeViewContext } from './nodeviews.js';
+import { headerViews, type TitleRows } from './docHeader.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
 
 type History = EditorContext['history'];
@@ -20,20 +23,31 @@ const nothing = () => false;
 /** The context for a live document (its room's undo and remote check), or a read-only one for a past version. */
 export function editorContext(
   type: DocumentType,
-  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; references?: EditorContext['references']; ask?: Pick<EditorUi, 'askText' | 'askConfirm'>; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile']; underTitle?: HTMLElement; overTitle?: HTMLElement },
+  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; services?: { [name: string]: unknown }; ask?: Pick<EditorUi, 'askText' | 'askConfirm'>; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile'] },
 ): EditorContext {
+  // What the editor hands an editor module by name (0428 §1: citing, the Library's `library.citing`): none for a past version.
+  const services = live?.services ?? {};
+  const service = <T,>(name: string) => (services[name] ?? null) as T | null;
   return live
-    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...(live.ask ?? ui), notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, references: live.references, ...(live.language ? { language: live.language } : {}), ...(live.underTitle ? { underTitle: live.underTitle } : {}), ...(live.overTitle ? { overTitle: live.overTitle } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
-    : { schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui };
+    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...(live.ask ?? ui), notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, service, ...(live.language ? { language: live.language } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
+    : { schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui, service };
 }
 
 /**
- * The type's node views: the client's from its hints (their look), which blocks run as its `semantics.code` says (0428
- * §3), then the editor module's, which win.
+ * The service by which the editor hands an editor module the citing the workspace has chosen (0177: the provider of the
+ * shell's `citing` slot, the Library's): the Library's contract's `CITING_SERVICE`, named here as the editor knows no
+ * component's contract.
  */
-export function nodeViewsFor(type: DocumentType, ctx: EditorContext, formatEditor?: FormatEditor, nodeCtx?: NodeViewContext): Record<string, NodeViewConstructor> {
+export const CITING_SERVICE = 'library.citing';
+
+/**
+ * The type's node views: the editor's for the looks its editor module gives (`views`), which blocks run as its
+ * `semantics.code` says (0428 §3), then the editor module's own, which win; and the header's block drawn as its title
+ * (docHeader.ts), with the rows around it where given.
+ */
+export function nodeViewsFor(type: DocumentType, ctx: EditorContext, formatEditor?: FormatEditor, nodeCtx?: NodeViewContext, rows?: TitleRows): Record<string, NodeViewConstructor> {
   const code = type.semantics?.code;
-  return { ...buildNodeViews(type.editor?.nodeViews ?? {}, { ...nodeCtx, ...(code ? { code } : {}) }), ...(formatEditor?.nodeViews?.(ctx) ?? {}) };
+  return { ...buildNodeViews(formatEditor?.views ?? {}, { ...nodeCtx, ...(code ? { code } : {}) }), ...(formatEditor?.nodeViews?.(ctx) ?? {}), ...headerViews(type, ctx, rows) };
 }
 
 /**

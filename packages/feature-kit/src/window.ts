@@ -3,7 +3,7 @@
 // it closes, closes it on Escape, keeps one at a time, and draws it in its narrow form on a small screen; a menu and a
 // choice are the System's pop-up menus where the device offers them (0369), the page's own menu otherwise. What is
 // inside a popover or a dialog is the feature's, drawn into the element it is given, as any `mount` is.
-import type { ImageToAdd } from '@kuraa-writer/editor-kit';
+import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { Json } from './index.js';
 

@@ -10,26 +10,24 @@
     "page": "./src/view/component.ts",
     "runtimes": ["node", "bare"],
     "brings": {
-      "formats": ["office"],
-      "formatServices": ["office"]
+      "formats": ["office"]
     },
     "requires": {
-      "kuraa.format": "3.0",
-      "kuraa.run.formats": "1.0"
+      "kuraa.format": "4.0"
     },
-    "may": ["network"]
+    "may": ["workspace.edit", "network"]
   },
   "exports": {
     ".": "./src/index.ts",
-    "./component": "./src/component.ts",
+    "./service": "./src/service.ts",
     "./engine": "./src/engine/protocol.ts",
     "./view": "./src/view/index.ts",
-    "./sources.json": "./src/sources.json"
+    "./sources.json": "./src/sources.json",
+    "./page-half": "./src/view/component.ts"
   },
   "dependencies": {
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
-    "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45"
   }
 }

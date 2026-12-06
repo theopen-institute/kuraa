@@ -8,7 +8,7 @@
 // tab with what it shows, a search with its field. It does not take its feature's context: it closes over
 // `definePage`'s.
 import type { DocumentType, FileIcon } from '@kuraa-writer/kernel';
-import type { EditorReferences, HelpItem } from '@kuraa-writer/editor-kit';
+import type { HelpItem } from '@kuraa-writer/format-kit/prosemirror';
 import type { EditorView } from 'prosemirror-view';
 import { extensionPoint } from './extensions.js';
 import type { Json } from './index.js';
@@ -456,7 +456,9 @@ export interface ShellSearch {
  *
  * - `popupMenus`: the page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`:
  *   not this one (the page draws it).
- * - `citing`: what an editor's @ searches and puts in the bibliography (0177).
+ * - `citing`: what an editor's @ searches and puts in the bibliography (0177): the Library's contract's
+ *   `EditorReferences` (0428 §1: citing's types are its provider's), which the editor hands to a format's editor module
+ *   that cites as the service it names (the Library's `CITING_SERVICE`).
  * - `search`: the workspace's search (0156).
  * - `openLink`: a link followed in a document, asked before the core opens it; true: taken.
  * - `folderText`: which file in a folder is its text (0147), by its name among `names`; null: none.
@@ -467,7 +469,7 @@ export interface ShellSearch {
  */
 export interface ShellProviders {
   popupMenus?: { draw(menu: PopupMenu): Promise<string | null> | null };
-  citing?(): EditorReferences;
+  citing?(): object;
   search?: ShellSearch;
   openLink?(href: string, from: string | null): boolean;
   folderText?(folder: string, names: readonly string[]): string | null;

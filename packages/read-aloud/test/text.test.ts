@@ -40,7 +40,7 @@ describe('speechText', () => {
       image: (n) => (n.type.name === 'image' ? { src: '', alt: String(n.attrs.alt) } : null),
       lineBreak: (n) => n.type.name === 'hard_break',
     },
-    header: { read: () => null, write: (text) => text, block: { is: (n) => n.type.name === 'front_matter', read: () => null, write: () => null, make: () => schema.node('front_matter') } },
+    header: { read: () => null, write: (text) => text, body: (text) => text, withBody: (_text, body) => body, block: { is: (n) => n.type.name === 'front_matter', read: () => null, write: () => null, make: () => schema.node('front_matter') } },
   };
   const st = speechText(doc, type);
 

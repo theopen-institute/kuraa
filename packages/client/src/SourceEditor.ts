@@ -22,7 +22,7 @@
 // reaches the document just after (not inside y-prosemirror's handling of the
 // incoming change, which would ignore it).
 import type { DocumentType, ParsedDocument } from '@kuraa-writer/kernel';
-import { DELIBERATE_EDIT } from '@kuraa-writer/editor-kit';
+import { DELIBERATE_EDIT } from '@kuraa-writer/format-kit/prosemirror';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Transaction as PMTransaction } from 'prosemirror-state';
 import { StepMap } from 'prosemirror-transform';
@@ -111,7 +111,7 @@ export class SourceEditor {
           // ⌘F: find and replace in the source, with CodeMirror's own bar; replacing is ordinary editing.
           search({ top: true }),
           keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
-          // The format's language and look (FormatEditor.source: Markdown's markup dimmed, its line markers hung, 0274
+          // The format's language and look (its page half's `source`: Markdown's markup dimmed, its line markers hung, 0274
           // step 6), then the tokens' colours as everywhere; each line's direction its own (0274, step 3), so a line
           // in Hebrew runs right to left beside one in English.
           (look ?? []) as Extension,

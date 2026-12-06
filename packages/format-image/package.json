@@ -13,15 +13,16 @@
       "formats": ["image"]
     },
     "requires": {
-      "kuraa.format": "3.0"
+      "kuraa.format": "4.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
-    "./view": "./src/view/index.ts"
+    "./view": "./src/view/index.ts",
+    "./page-half": "./src/view/component.ts"
   },
   "dependencies": {
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "@use-gesture/vanilla": "10.3.1",
     "vue": "^3.5.45"

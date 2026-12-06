@@ -13,15 +13,20 @@
       "formats": ["rmarkdown"]
     },
     "requires": {
-      "kuraa.format": "3.4"
+      "kuraa.format": "4.0"
+    },
+    "uses": {
+      "format-pandoc.extension": "1.0",
+      "library.citing": "1.0"
     }
   },
   "exports": {
     ".": "./src/index.ts",
-    "./editor": "./src/editor/index.ts"
+    "./editor": "./src/editor/index.ts",
+    "./page-half": "./src/editor/component.ts"
   },
   "dependencies": {
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13"

@@ -4,7 +4,6 @@
 // may use (what was dropped from the computer, a file dragged within the page). Framework free, as editor modules are
 // (0016). A page part is `definePage`'s (page.ts); this entry gives it all, with what both halves share (./index).
 import type { FileIcon, PackageResult, SentComment } from '@kuraa-writer/kernel';
-import type { EditorReferences } from '@kuraa-writer/editor-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
 import type { Anchor, Json } from './index.js';
@@ -19,7 +18,7 @@ export type Moment = 'menu' | 'dropped' | 'done' | 'refused';
 
 export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticsService, HapticWeight, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PopupMenu, PopupMenuItem, PopupMenuService, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for a `shown.places` contribution. */
-export type { FilePlaces, FileSelection, ImageToAdd, PassageMark, Quotation } from '@kuraa-writer/editor-kit';
+export type { FilePlaces, FileSelection, ImageToAdd, PassageMark } from '@kuraa-writer/format-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
 export { definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, surfaceIdOf, type NavigationRegion, type Surface, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
@@ -146,8 +145,12 @@ export interface TextEditorOptions {
   type: string;
   text: string;
   readOnly?: boolean;
-  /** Citing from reference libraries, as a document's editor does (`@`), where the text cites. */
-  references?: EditorReferences;
+  /**
+   * Citing from reference libraries, as a document's editor does (`@`), where the text cites: the Library's contract's
+   * `EditorReferences` (0428 §1: citing's types are its provider's), handed to the type's editor module as its
+   * `CITING_SERVICE`.
+   */
+  references?: object;
   /** The text, as the type writes it, after each change. */
   onChange(text: string): void;
 }

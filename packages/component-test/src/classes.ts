@@ -23,6 +23,7 @@ import selectorParser from 'postcss-selector-parser';
 import ts from 'typescript';
 import * as kit from '@kuraa-writer/feature-kit';
 import * as kitClient from '@kuraa-writer/feature-kit/client';
+import { isFormat } from '@kuraa-writer/format-kit';
 import { fakePageContext } from '@kuraa-writer/component-fakes';
 // The page's common classes (0426 H1), which any component may draw and use without its prefix: feature-ui's list, as
 // the page's stylesheet has them.
@@ -248,8 +249,8 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
 /**
  * What is wrong with the class names a built component's page half draws and styles (`dir`, its folder; `m`, its
  * manifest), each in words: a class it draws that is neither its own nor a common one, and a selector of its `styles`
- * that names none of its own. Its page part is started with the fakes for its `styles`; a page module whose export is
- * no part made with `definePage` (a format's editor or view module) has no `styles` to read.
+ * that names none of its own. Its page part is started with the fakes for its `styles`; a format's page half
+ * (format-kit's `defineFormat`, 0428 §5) gives its `styles` as a member, read as they are.
  */
 export async function classProblems(dir: string, m: { id: string; page?: string; brings?: { features?: readonly string[] } }): Promise<string[]> {
   if (!m.page) return [];
@@ -299,6 +300,10 @@ export async function classProblems(dir: string, m: { id: string; page?: string;
       } catch { /* its close is its own */ }
     }
     if (typeof styles === 'string') problems.push(...stylesProblems(styles, prefixes));
+  }
+  // A format's page half: its look a member (0428 §5), each selector under one of its own classes as a part's.
+  for (const format of (Array.isArray(mod.default) ? mod.default : [mod.default]).filter(isFormat)) {
+    if (typeof format.styles === 'string') problems.push(...stylesProblems(format.styles, prefixes));
   }
   return problems;
 }

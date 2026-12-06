@@ -39,9 +39,10 @@
     "udx-native": "1.22.1"
   },
   "peerDependencies": {
-    "@kuraa-writer/editor-kit": "^3.0.0",
+    "@kuraa-writer/format-kit": "^4.0.0",
     "@kuraa-writer/feature-kit": "^5.0.0",
-    "@kuraa-writer/run-kit": "^4.0.0",
+    "@kuraa-writer/format-pandoc": "^0.1.0",
+    "@kuraa-writer/run-kit": "^5.0.0",
     "@kuraa-writer/text-type": "^1.0.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
@@ -51,7 +52,8 @@
   "devDependencies": {
     "@kuraa-writer/component-fakes": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
+    "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/host": "workspace:*",

@@ -96,7 +96,7 @@ describe('text: format tests', () => {
 
 describe('text: matching', () => {
   const id = (path: string, head = '') => registry.resolve(path, head)?.id ?? null;
-  const layout = textFile.editor!.layout!;
+  const layout = textFile.lines!;
   const language = (path: string, head = '') => layout.languageOf!(path, head) ?? null;
 
   it('is one type for all text files, below the markdown types', () => {
@@ -131,17 +131,14 @@ describe('text: matching', () => {
     expect(language('tool.txt', '#!/usr/bin/env python3')).toBe(null);
   });
 
-  it('declares the lines layout, and .txt for new files', () => {
-    expect(layout).toMatchObject({ kind: 'lines', line: 'line', eolAttr: 'eol' });
+  it('declares its documents lines, and .txt for new files', () => {
+    expect(layout).toMatchObject({ line: 'line', eolAttr: 'eol' });
     expect(textFile.extensions).toEqual(['.txt']);
     expect(textFile.label).toBe('Text file');
   });
 
-  it('says its documents are lines, as its layout does (format 3.4, 0428 §1)', () => {
+  it('says its documents are lines (0428 §1)', () => {
     expect(textFile.lines).toMatchObject({ line: 'line', eolAttr: 'eol' });
-    for (const f of [...files, { name: 'run', text: '#!/usr/bin/env Rscript\n' }, { name: 'notes.md', text: '' }]) {
-      expect(textFile.lines!.languageOf!(f.name, f.text), f.name).toBe(layout.languageOf!(f.name, f.text));
-    }
     // A type of lines has no prose, no header and nothing for Pandoc.
     expect(textFile.toPandoc).toBeUndefined();
     expect(textFile.semantics).toBeUndefined();

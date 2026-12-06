@@ -5,7 +5,7 @@
 // description; then, for them all, what they add to the workspace beside how
 // large its history is now, and that what is added stays in it for good.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue';
-import type { ImageToAdd } from '@kuraa-writer/editor-kit';
+import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import { LARGE_FILE_BYTES } from '@kuraa-writer/kernel';
 import { candidate, chosenChoice, MAX_SOURCE_BYTES, prepare, type ImageCandidate, type SizeChoice } from './imagePrep.js';
 import { S } from './strings.js';

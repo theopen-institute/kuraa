@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/run-kit",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "description": "The contract a Kuraa run component is written against: engines, environments, tools, renderers, reference sources and devices.",
   "private": true,
   "type": "module",
@@ -9,7 +9,6 @@
     "./code": "./src/code.ts",
     "./devices": "./src/devices.ts",
     "./voices": "./src/voices.ts",
-    "./formats": "./src/formats.ts",
     "./node": "./src/node.ts"
   },
   "files": [
@@ -33,10 +32,6 @@
       "./voices": {
         "types": "./dist/voices.d.ts",
         "import": "./dist/voices.js"
-      },
-      "./formats": {
-        "types": "./dist/formats.d.ts",
-        "import": "./dist/formats.js"
       },
       "./node": {
         "types": "./dist/node.d.ts",

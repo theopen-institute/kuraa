@@ -3,7 +3,6 @@
 import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 import type { Device } from './devices.js';
-import type { FormatService } from './formats.js';
 import type { VoiceSource } from './voices.js';
 
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel';
@@ -22,7 +21,6 @@ export const POINTS = Object.freeze({
   'kuraa.run.code': '1.1',
   'kuraa.run.devices': '1.1',
   'kuraa.run.voices': '1.1',
-  'kuraa.run.formats': '1.0',
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
@@ -59,7 +57,6 @@ export const RUN_KINDS = {
   code: versionParts(POINTS['kuraa.run.code']),
   devices: versionParts(POINTS['kuraa.run.devices']),
   voices: versionParts(POINTS['kuraa.run.voices']),
-  formats: versionParts(POINTS['kuraa.run.formats']),
 } as const;
 
 /** A kind of run component (RUN_KINDS). */
@@ -73,7 +70,6 @@ export const RUN_KIND_OF = {
   renderers: 'code',
   devices: 'devices',
   voices: 'voices',
-  formats: 'formats',
 } as const satisfies Record<string, RunKind>;
 
 /**
@@ -120,8 +116,6 @@ export interface RunComponent {
   renderers?: Renderer[];
   /** Devices people send documents to, by their own pairing (decision 0181). */
   devices?: Device[];
-  /** What the host does for shown types beyond serving their bytes (decision 0219: office documents). @since 1.2 */
-  formats?: FormatService[];
   /** Voices that read aloud (decision 0254). @since 2.2 */
   voices?: VoiceSource[];
   /**

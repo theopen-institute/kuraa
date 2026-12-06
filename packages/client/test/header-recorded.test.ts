@@ -1,16 +1,15 @@
-// The header's bytes recorded (0428 §8): for every corpus file and a set of changes, what a header's writes give today,
-// in the text (`withHeaderFields`, the title's `write`) and in the document's header block (the editor's: the fields a
-// feature sets through it, `documentFields`, and the title typed, `writeTitle`), kept in a file; and the type's one
-// header (format 3.4: `header.write`, `header.title`, `header.block.write`, `header.block.title`) writing the same,
-// character for character. When the editor's header code moves (0428 step 3), the new paths are held to the file.
+// The header's bytes recorded (0428 §8): for every corpus file and a set of changes, what a header's writes give, in the
+// text (`withHeaderFields`, the title's `write`) and in the document's header block (the editor's: the fields a feature
+// sets through the open document's header, `openHeader`, and the title typed, `writeTitle`), kept in a file; and the
+// type's one header (`header.write`, `header.title`, `header.block.write`, `header.block.title`) writing the same,
+// character for character. Recorded while format-pandoc's editor module wrote them (step 1); since step 3 the editor's
+// own code (docHeader.ts) is held to the same file, unchanged.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { EditorState, type Transaction } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
-import { pandocMarkdown as md, pandocTitle, withHeaderFields } from '../src/index.js';
-import { documentFields } from '../src/editor/header-form/fields.js';
-import { headerSpec, writeTitle } from '../src/editor/header.js';
+import { pandocMarkdown as md, pandocTitle, withHeaderFields } from '@kuraa-writer/format-pandoc';
+import { openHeader, writeTitle } from '../src/docHeader.js';
 import { corpusFiles } from '../../../tests/format-helpers.js';
 
 const files = [
@@ -77,7 +76,7 @@ describe('the header’s bytes, recorded (0428 §8)', () => {
 
         // In the document: the fields a feature sets through the editor, and the type's block.
         const view = viewOf(doc);
-        documentFields(view as unknown as EditorView, headerSpec()).set(fields);
+        openHeader(md, view)!.set(fields);
         const wrote = view.state.doc === doc ? 'unchanged' : blockText(view.state.doc);
         const now = attempt(() => block.write(first, fields));
         // Where the editor wrote nothing, the block refused or wrote what was there.
@@ -94,7 +93,7 @@ describe('the header’s bytes, recorded (0428 §8)', () => {
 
         // Typed in the page: the editor's, and the type's block.
         const view = viewOf(doc);
-        writeTitle(view, front, typed);
+        writeTitle(view, block, typed);
         const wrote = view.state.doc === doc ? 'unchanged' : blockText(view.state.doc);
         const trimmed = typed.replace(/\s+/g, ' ').trim();
         const now = !first && !trimmed ? 'unchanged' : attempt(() => block.title!(first, typed));

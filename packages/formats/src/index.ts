@@ -4,7 +4,7 @@
 // version is part of the room key), so both take this list; a shell or host may pass
 // its own instead.
 import type { FormatType } from '@kuraa-writer/kernel';
-import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc/contract';
 import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { textTypes } from '@kuraa-writer/format-text';
 import { pdfFile } from '@kuraa-writer/format-pdf';

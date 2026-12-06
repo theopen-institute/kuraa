@@ -31,71 +31,10 @@ export interface ParsedDocument {
 }
 
 /**
- * How the client should present a node. Format packages stay headless, so they
- * describe views as data and the client supplies the implementation.
- * See docs/decisions/0002-declarative-node-views.md.
- */
-export type NodeViewHint =
-  | {
-      kind: 'code'; language?: string; languageAttr?: string; header?: { attr: string; prefix?: string; suffix?: string };
-      /** Wrap long lines (the default), or keep each line on one line and scroll sideways. */
-      wrap?: boolean;
-      /**
-       * The block can be run, like a knitr chunk. Its engine is the first word of
-       * `header.attr` if there is one, else `engineAttr`; whether that engine can
-       * run is up to the host. `parseHeader` reads the header as the format does
-       * (knitr's `r label, echo = FALSE`: R Markdown's), for its engine and the
-       * label its runs are matched by; without it, the first word is the engine
-       * and there is no label. `parseHeader` @since 2.3 (the format contract)
-       */
-      run?: { engineAttr: string; parseHeader?(header: string): { engine: string; label: string | null } };
-    }
-  | {
-      kind: 'atom'; attr: string; className?: string; display?: 'inline' | 'block';
-      /** Shown around the value, e.g. `$` … `$` for inline math. */
-      prefix?: string;
-      suffix?: string;
-    };
-
-/**
- * How the client lays out a whole document. Without one, a document is rich
- * text. `lines` is a source file: the document is a sequence of `line` nodes,
- * one per line of the file, whose `eolAttr` attribute holds the line's
- * terminator; the client shows it monospaced with line numbers and highlights
- * it as `language`, or as whatever `languageOf` says for the file's path and
- * first line. Language names are those the client's registry knows.
- */
-export type LayoutHint = {
-  kind: 'lines';
-  line: string;
-  eolAttr: string;
-  language?: string;
-  languageOf?(path: string, head: string): string | undefined;
-};
-
-/**
- * What the client needs to know to show a type, as data. What the type *does*
- * in the editor (cues, keys, behaviour, its own views) lives in its editor
- * module; see @kuraa-writer/editor-kit.
- */
-export interface EditorContribution {
-  nodeViews?: Record<string, NodeViewHint>;
-  layout?: LayoutHint;
-}
-
-/** What a type's blocks are, by its own nodes (`DocumentType.outline`). @since 2.3 (the format contract) */
-export interface DocumentOutline {
-  /** A heading's level, 1 for the highest; null for a node that is not a heading. */
-  heading(node: Node): number | null;
-  /** Whether a top-level node is the document's header (its fields), named so in a commit message. */
-  header?(node: Node): boolean;
-}
-
-/**
  * What a type's documents are as lines (0428 §1: `DocumentType.lines`), where they are: a sequence of `line` nodes, one
  * per line of the file, whose `eolAttr` attribute holds the line's terminator, in `language`, or whatever `languageOf`
  * says for the file's path and first line (language names as the page's highlighter knows them). How lines look
- * (monospaced, numbered) is the editor's. @since 3.4 (the format contract)
+ * (monospaced, numbered) is the editor's.
  */
 export interface DocumentLines {
   line: string;
@@ -109,7 +48,7 @@ export interface DocumentLines {
  * workspace's index, commit messages, the outline, links, subdocuments, annotations, read aloud, words, sets, code's
  * chunks, renders, the host's offers. Readers are functions over `prosemirror-model` nodes, pure and headless, null
  * (or false) where a node is not one; makers build nodes in the type's schema, null where it has no such node. A reader
- * a type lacks is read as "not one". Grown by minors. @since 3.4 (the format contract)
+ * a type lacks is read as "not one". Grown by minors.
  */
 export interface DocumentSemantics {
   /** A heading's level, 1 the highest. */
@@ -146,7 +85,7 @@ export interface DocumentType {
   /**
    * The version its merge is at, where that is not `version` (0428 §8): devices tell each other a type's merge as
    * `id@mergeVersion` (the host's merging.ts), so a type whose merge changes and its schema not bumps this alone.
-   * Absent: `version`. @since 3.4 (the format contract)
+   * Absent: `version`.
    */
   mergeVersion?: number;
   label: string;
@@ -165,37 +104,24 @@ export interface DocumentType {
   /**
    * New file makes a document of this type, and it leads the types offered for a new file (0298: Pandoc's Markdown
    * named in the client until then). Of several, the one of highest `priority`, then the first by id; of none, the
-   * first titled type. Needs `extensions`. @since 2.3 (the format contract)
+   * first titled type. Needs `extensions`.
    */
   defaultNew?: boolean;
   /**
-   * What its documents' blocks are, for what reads documents of any type without knowing its nodes (the workspace's
-   * index, commit messages naming the parts changed): a node that is a heading, and the block that is its header.
-   * Without it, its documents have no headings there. @since 2.3 (the format contract)
-   */
-  outline?: DocumentOutline;
-  /**
-   * What a node links to, as written (`doc:k7f3q2`, `notes/other.md`, `https://…`): by itself or by its marks. For
-   * the workspace's index (links out, and in). Without it, its documents link nowhere there. @since 2.3 (the format
-   * contract)
-   */
-  links?(node: Node): string[];
-  /**
    * What its nodes mean (0428 §3), for what reads documents of any type without knowing its nodes. Without it, its
-   * documents have no headings, links, notes, images or code to anything that reads them so. @since 3.4 (the format
-   * contract)
+   * documents have no headings, links, notes, images or code to anything that reads them so.
    */
   semantics?: DocumentSemantics;
   /**
    * Its documents are lines (0428 §1, in place of `editor.layout`): its line node, its end-of-line attribute and its
-   * language. Without it, its documents are prose. @since 3.4 (the format contract)
+   * language. Without it, its documents are prose.
    */
   lines?: DocumentLines;
   /**
    * A document's text as Pandoc's Markdown, with its YAML header, as Pandoc reads it (`-f markdown`): the interchange
    * form (0428 §4, in place of `markdown`), which compiles, renders and publishes it. For Pandoc's Markdown, the text
    * itself. Must not throw. Without it, a file of this type is not joined into a book, rendered by Pandoc or published.
-   * @since 3.4 (the format contract)
+   *
    */
   toPandoc?(text: string): string;
   schema: Schema;
@@ -207,12 +133,6 @@ export interface DocumentType {
    */
   serialize(doc: Node, previous?: ParsedDocument): string;
   /**
-   * Documents have a title, shown for them instead of their filename (in the
-   * sidebar, say) and asked for when one is made. Types without (text and
-   * source files) are known by their filename.
-   */
-  title?: DocumentTitle;
-  /**
    * A document of prose: the words a reader reads in a text (not its header,
    * code, markup, addresses or keys), for counting words the same way
    * everywhere (`proseWords`, `wordChange`: 0094). Without it, a file of this
@@ -222,16 +142,12 @@ export interface DocumentType {
   prose?(text: string): string;
   /**
    * Its header (0096, 0123; 0428 §2: one object for every reader of a header): its fields in the text, read and
-   * written by name (a document's details, its target, what the corkboard edits), and from 3.4 its title, the block
-   * that holds it in the document, and what its fields mean. Without it, a file of this type has no fields to show or
-   * set.
+   * written by name (a document's details, its target, what the corkboard edits), its title (shown for its documents
+   * in place of their file's name, and asked for when one is made; a type without one, text and source files, is known
+   * by its files' names), the block that holds it in the document, and what its fields mean. Without it, a file of this
+   * type has no fields to show or set.
    */
   header?: DocumentHeader;
-  /**
-   * Its text is pandoc's Markdown with a YAML header (0123), so that documents
-   * of it can be joined into one (a folder compiled into a book: 0093).
-   */
-  markdown?: boolean;
   /** The small icon a file of this type is shown with (in the sidebar); none: a plain mark. */
   icon?(path: string): FileIcon | undefined;
   /**
@@ -264,8 +180,6 @@ export interface DocumentType {
    * this type names nothing, and nothing in it is rewritten.
    */
   references?(text: string): Reference[];
-  /** Client only. */
-  editor?: EditorContribution;
 }
 
 /**
@@ -283,7 +197,7 @@ export interface FileIcon {
  * given its id in the file list and opened in a tab. But nothing in it is text
  * to the app: no schema, no room, no merging (git keeps its bytes as they
  * are), no words, no title. The client shows it with the format's view module
- * (editor-kit's `FormatView`), given the file's bytes.
+ * (format-kit's `FormatView`), given the file's bytes.
  *
  * A document type that claims a file wins over a shown type.
  */
@@ -318,7 +232,7 @@ export interface ShownType {
    * each character where it lies, in points from the page's top left. What places marks made on a printout (ink on
    * a tablet) by the words under them, and comments drawn beside their passages. Given the file's bytes; reads
    * nothing else and evaluates nothing in them. Rejects where the file cannot be read, or once `signal` is aborted.
-   * The host runs it; the client never does. @since 1.4 (the format contract)
+   * The host runs it; the client never does.
    */
   layout?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownPage[]>;
   /**
@@ -326,7 +240,7 @@ export interface ShownType {
    * tablet's highlight drawn on the PDF as a reader draws one made in it). `layout` places characters closely enough
    * to say what a mark is near; this places them as they are drawn, read from the page's own drawing. Given the file's
    * bytes; reads nothing else and evaluates nothing in them. Rejects where the file cannot be read, or once `signal`
-   * is aborted. The host runs it; the client never does. @since 2.1 (the format contract)
+   * is aborted. The host runs it; the client never does.
    */
   glyphs?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownGlyphPage[]>;
 }
@@ -432,14 +346,14 @@ export interface DocumentHeaderFields {
   /**
    * The text after its header: the header, and the blank lines after it, taken away; the whole text where it has
    * none. Never throws. For what keeps a document's body in step with something outside it (a note in a reference
-   * library, a notebook on a device) and leaves its header alone. @since 1.3 (the format contract)
+   * library, a notebook on a device) and leaves its header alone.
    */
-  body?(text: string): string;
+  body(text: string): string;
   /**
    * The text with this body after its header, the header kept as it was, a blank line between; the body alone where
-   * there is no header. Never throws. @since 1.3 (the format contract)
+   * there is no header. Never throws.
    */
-  withBody?(text: string, body: string): string;
+  withBody(text: string, body: string): string;
 }
 
 /**
@@ -449,19 +363,18 @@ export interface DocumentHeaderFields {
 export interface DocumentHeader extends DocumentHeaderFields {
   /**
    * The title: one of its fields (`field`), read from a file's text without reading the rest (the host lists every
-   * file's), written alone. @since 3.4 (the format contract)
+   * file's), written alone.
    */
   title?: DocumentTitle & { field: string };
   /**
    * In the document model: the top-level block that holds it, and its fields there. Absent: the header is not a block.
-   * @since 3.4 (the format contract)
+   *
    */
   block?: DocumentHeaderBlock;
-  /** What its fields mean: offered when one is added, shown by any form or panel. @since 3.4 (the format contract) */
+  /** What its fields mean: offered when one is added, shown by any form or panel. */
   fields?: HeaderField[];
   /**
-   * Fields every document has: always shown, first if missing, and never left empty or removed ('title'). @since 3.4
-   * (the format contract)
+   * Fields every document has: always shown, first if missing, and never left empty or removed ('title').
    */
   required?: string[];
 }
@@ -469,7 +382,7 @@ export interface DocumentHeader extends DocumentHeaderFields {
 /**
  * The block that holds a header in a document (`DocumentHeader.block`): what tells it, and its fields read and written
  * as the block's text, so that whoever shows the document writes only the characters that changed, and someone else's
- * edit elsewhere in the header merges with it. @since 3.4 (the format contract)
+ * edit elsewhere in the header merges with it.
  */
 export interface DocumentHeaderBlock {
   /** Whether a top-level block is the header. */
@@ -505,10 +418,10 @@ export interface HeaderField {
   /**
    * How its value is edited. text: a line; paragraph: several lines; date: a line, with today's date a click away;
    * list: several lines of text; boolean: on or off; number; structured: a value with structure (a list of authors
-   * with affiliations), edited as the format writes it (YAML, Pandoc's: @since 3.4, the format contract); yaml: the
-   * same, its name before 3.4. A value that does not fit is edited as a structured one.
+   * with affiliations), edited as the format writes it (YAML, Pandoc's). A value that does not fit is edited as a
+   * structured one.
    */
-  kind: 'text' | 'paragraph' | 'date' | 'list' | 'boolean' | 'number' | 'structured' | 'yaml';
+  kind: 'text' | 'paragraph' | 'date' | 'list' | 'boolean' | 'number' | 'structured';
   /** Usual values, suggested as people type (others are allowed). */
   choices?: string[];
   /** Its value when added. Without one: empty, or true for a boolean. */

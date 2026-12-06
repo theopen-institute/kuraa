@@ -1,6 +1,7 @@
 // Types shared by the client's components.
 import type { FormatType } from '@kuraa-writer/kernel';
-import type { BlockRenderer, FormatEditor, FormatView } from '@kuraa-writer/editor-kit';
+import type { BlockRenderer } from '@kuraa-writer/format-kit';
+import type { EditorFormat } from '@kuraa-writer/format-kit/prosemirror';
 import type { Page } from '@kuraa-writer/feature-kit/client';
 import type { SyncState } from '@kuraa-writer/feature-kit';
 import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';
@@ -21,10 +22,12 @@ export interface AppProps {
   defaults?: Partial<Settings>;
   /** The program the client runs in; a plain web page if omitted. */
   shell?: Shell;
-  /** Each type's editor module, by type id: what the type does in the editor. */
-  editors?: Record<string, FormatEditor>;
-  /** Each shown type's view module, by type id (0198): how its files are drawn. A shown type without one is not opened. */
-  views?: Record<string, FormatView>;
+  /**
+   * Each format's page half (0428 §1, as a format's component gives it): what its type does in the page, its editor
+   * module, its view module (0198: a shown type without one is not opened), its header's form, its languages, its
+   * Source view's look and its styles, by its type's id.
+   */
+  formats?: EditorFormat[];
   /** Features' page parts (definePage), by id (0082, 0417 §3): used where the host has the feature on for the workspace. */
   features?: Record<string, Page>;
   /**

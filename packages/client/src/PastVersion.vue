@@ -7,7 +7,8 @@
 // way, to read, compare with now, or take.
 import { computed, onMounted, ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
+import type { FormatPage } from '@kuraa-writer/format-kit';
 import type { BlocksService } from '@kuraa-writer/feature-kit/client';
 import type { CommitInfo } from './api.js';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
@@ -30,6 +31,8 @@ const props = defineProps<{
   /** The file's path in that commit. */
   path: string;
   formatEditor?: FormatEditor;
+  /** Its format's page half (0428 §1): the Source view's look. */
+  formatPage?: FormatPage | null;
   /** Block renderers (`kuraa.blocks`), as the live editor draws its blocks. */
   blocks?: BlocksService | null;
   /** The document's text as it is now, in the live editor (null if it is not open). */
@@ -107,7 +110,7 @@ onMounted(() => {
           <div v-else :class="['compare-block', `compare-${b.kind}`]" :data-testid="`compare-${b.kind}`">{{ b.text }}</div>
         </template>
       </div>
-      <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="formatEditor?.source?.()" />
+      <ReadOnlyCode v-else-if="mode === 'source' && !type.lines" :text="text" :look="formatPage?.source?.()" />
       <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :blocks="blocks" :extend="extend" />
     </div>
   </div>

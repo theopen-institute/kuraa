@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { standardFeatures } from '@kuraa-writer/features';
 import { standardTypes } from '@kuraa-writer/formats';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { nodeFeatures, standardRunComponents } from '@kuraa-writer/run-components';
 import type { RunComponent } from '@kuraa-writer/run-kit';
 import { loadComponents } from '../src/component-packages.js';
 
@@ -20,7 +20,7 @@ const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/pa
 const LISTS = ['@kuraa-writer/features', '@kuraa-writer/run-components', '@kuraa-writer/formats'];
 const named = [...new Set([...LISTS.flatMap((l) => Object.keys(packageJson(l).dependencies ?? {})), '@kuraa-writer/blocks-mermaid', '@kuraa-writer/language-en'])].filter((n) => n.startsWith('@kuraa-writer/'));
 /** Contracts and the kernel, which the lists' packages depend on and which are no components. */
-const KITS = ['@kuraa-writer/editor-kit', '@kuraa-writer/feature-kit', '@kuraa-writer/feature-ui', '@kuraa-writer/kernel', '@kuraa-writer/run-kit'];
+const KITS = ['@kuraa-writer/format-kit', '@kuraa-writer/feature-kit', '@kuraa-writer/feature-ui', '@kuraa-writer/kernel', '@kuraa-writer/run-kit'];
 
 describe('Kuraa’s own components, as components from elsewhere (0333)', () => {
   it('each has a manifest, but the contracts and the kernel', () => {
@@ -32,7 +32,8 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     // Not tolerant: one that is not what its manifest says stops it, saying which and why.
     const loaded = await loadComponents(components);
     expect(loaded.components.filter((c) => c.problem)).toEqual([]);
-    expect(loaded.features.map((f) => f.id).sort()).toEqual(standardFeatures.map((f) => f.id).sort());
+    // The features that run under Node alone come with the run components (references-zotero, 0427), beside the rest.
+    expect(loaded.features.map((f) => f.id).sort()).toEqual([...standardFeatures, ...nodeFeatures].map((f) => f.id).sort());
     const run = loaded.run.filter((r): r is RunComponent => typeof r !== 'string');
     expect(run.map((r) => r.name).sort()).toEqual(standardRunComponents.map((r) => r.name).sort());
     expect(loaded.formats.map((t) => t.id).sort()).toEqual(standardTypes.map((t) => t.id).sort());

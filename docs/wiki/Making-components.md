@@ -63,11 +63,11 @@ component that names it.
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
 | `@kuraa-writer/devices/contract` | The services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library) | page |
-| `@kuraa-writer/format-pandoc/contract` | A citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back; the Pandoc type itself is asked of the core (`kuraa.formats`) | host |
+| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
-| `@kuraa-writer/library/contract` | The service `library.references`: the person's reference libraries, items, notes and citations | page |
+| `@kuraa-writer/library/contract` | The services `library.references` (the person's reference libraries, items, notes and citations) and `library.citing` (an editor's @, as an editor module asks its editor for it), and citing's types | page |
 | `@kuraa-writer/links/contract` | How a link names a heading (`pandocIdentifier`), and where each document id is (`IdLookup`) | page and host |
 | `@kuraa-writer/onetext/contract` | `onetext.seams`: what may be done between two documents in the Text view | page |
 | `@kuraa-writer/references/contract` | `references.sources` (a source of reference libraries, contributed from a provider's person part) and the service `references.libraries` (the person's libraries, as they switched them) | host |
@@ -136,17 +136,34 @@ functions over data, so a test runs them as they are, with no fake:
 | Text merged | `mergeLines`, `diff3`, `hunksBy`, `countMarkers` |
 | Images | `IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage` |
 
-A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/editor-kit`.
+A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.0,
+[decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)), in three entries:
 
-A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes
-(`kuraa.format` 3.4, [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)): its
+| Entry | Holds | Imported by |
+|---|---|---|
+| `@kuraa-writer/format-kit` | the type and what it is made of (`DocumentType`, `ShownType`, `DocumentHeader`, `DocumentSemantics`, `HeaderField`, …), `defineFormat`, the page half's neutral members (`headerForm` and its `HeaderFormContext`, `languages`, `source`, `styles`), a shown type's `view`, the block renderer (`kuraa.block`), and the kernel's functions a format needs | host and page halves (it imports `prosemirror-model` alone) |
+| `@kuraa-writer/format-kit/prosemirror` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
+| `@kuraa-writer/format-kit/host` | a shown type's service in the host (`FormatService`: routes under `/api/formats/<type>/…`, downloads, what it acknowledges) | host halves |
+
+A format is a component of two halves, each made with `defineFormat`: its host half gives the type (and, for a shown
+type the host does more for, its `service`); its page half gives the type and what it does in the page: its editor
+module (`editor`) or a shown type's `view`, its header's form (`headerForm`, drawn into an element, reading and writing
+the open document's header that the editor gives it, `ctx.header()`), the languages it highlights in (`languages`),
+the Source view's look (`source`) and its `styles`, which are on the page while the format is in use. The title, the
+header kept out of the page and the open document's header are the editor's, made from the type's `header`: a format
+draws none of them. A format built on Pandoc's Markdown builds on format-pandoc's contract
+(`@kuraa-writer/format-pandoc/contract`, its type: `createPandocType`; `/editor-contract`, its editor module:
+`createPandocEditor`), naming `format-pandoc.extension` in `uses`, as R Markdown does. Since format 4.0 a format's
+manifest requires `kuraa.format` 4.0 and its peer is `@kuraa-writer/format-kit` `^4.0.0`.
+
+A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes: its
 `semantics` (which nodes are headings, links, links to documents, images, footnotes, code and its runs, line breaks,
 and how to make a heading, a paragraph or a link to a document in its schema), one `header` (its fields in the text,
 its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
 are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
 its merge changes and its schema does not. Kuraa's own components read these, not Pandoc's node names: a type without
 them has no outline, links, notes or chunks to them, and is not compiled into a book, rendered by Pandoc or published.
-Give them beside `outline`, `links`, `title`, `markdown` and the editor's hints, which go in `kuraa.format` 4.0. A
+(`outline`, `links`, `title`, `markdown` and the editor's hints on the type went in 4.0.) A
 renderer says what it reads besides its file extensions (`reads: ['pandoc']`, `kuraa.run.code` 1.1): any document whose
 type gives `toPandoc` and runs no code. Where the host runs no WebAssembly itself (an iPhone's), a renderer's programs
 run in the app's render page, handed each render's files: its `page` (1.1) says which programs it has for the page and
@@ -197,8 +214,9 @@ ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: it
 `may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.
 
 An editor of yours has the rest of what Kuraa's own editor uses the same way. `kuraa.formats` gives a document type's
-editor module (`editor(type)`: its keys, cues, header; none where the person turned it off), the languages formats give
-to highlight in, and `onChange` as either changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
+editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off), a
+format's page half (`format(type)`, 1.1: its header's form, languages, Source view's look and styles, whether or not
+its editing is on), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
 which renderer `claims` a fenced block, the block drawn as the person sees it (checked before you have it), one `keep`
 for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s `runner(room)` (1.1) gives a document's
 runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each

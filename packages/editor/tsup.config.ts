@@ -10,6 +10,6 @@ export default defineConfig({
   platform: 'neutral',
   tsconfig: '../../tsconfig.contracts.json',
   noExternal: [/^@kuraa-writer\/kernel(\/|$)/],
-  external: [/^prosemirror-/, /^@kuraa-writer\/(feature-kit|editor-kit)(\/|$)/],
+  external: [/^prosemirror-/, /^@kuraa-writer\/(feature-kit|format-kit)(\/|$)/],
   clean: true,
 });

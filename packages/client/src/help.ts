@@ -2,7 +2,7 @@
 // says its cues and keys do (FormatEditor.help, built beside its key bindings),
 // then the client's own keys (APP_KEYS, which its handlers use). Nothing here is
 // written twice, so the sheet says what the keys do.
-import type { FormatEditor, HelpItem } from '@kuraa-writer/editor-kit';
+import type { FormatEditor, HelpItem } from '@kuraa-writer/format-kit/prosemirror';
 import { APP_KEYS } from './keys.js';
 import { S } from './strings.js';
 

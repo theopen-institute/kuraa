@@ -1,10 +1,10 @@
-// What the host does for shown types beyond serving their bytes (decision 0219): each run component's format
-// service (run-kit's FormatService: LibreOffice, for office documents), opened for this workspace the first time
+// What the host does for shown types beyond serving their bytes (decision 0219): each format's service (0428 §6: its
+// host half's, format-kit's FormatService: LibreOffice, for office documents), opened for this workspace the first time
 // its routes are asked here, where the host has its type, and closed when the host stops. Its routes are under
 // /api/formats/<type>/<path>; what it reads and writes is only ever files of its own type in the workspace, never
 // through a link, and what it writes is committed as the host commits anything, in the file's space.
 import { lstat, readFile } from 'node:fs/promises';
-import type { FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa-writer/run-kit';
+import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import type { Host } from './host.js';
 import { HttpError } from './errors.js';
@@ -19,6 +19,11 @@ export class FormatServices {
   private closed = false;
 
   constructor(private readonly host: Host, private readonly services: Map<string, FormatService>) {}
+
+  /** What the services fetch when first needed (LibreOffice), listed with the tools. */
+  downloads(): FormatDownload[] {
+    return [...this.services.values()].flatMap((s) => s.downloads ?? []);
+  }
 
   /** The service for a type the host has, or a 404. */
   private serviceFor(type: string): FormatService {

@@ -39,6 +39,7 @@ import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { HostFeatures, knownFeatures } from './features.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
 import { DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
@@ -1656,6 +1657,10 @@ export class Hub {
    */
   async acknowledgments(): Promise<Acknowledgment[]> {
     const out = [...((await this.loadComponents())?.acknowledgments ?? [])];
+    // And its shown types' services' (0428 §6: LibreOffice's).
+    for (const [, s] of this.o.hosts?.formatServices ?? standardFormatServices) {
+      for (const a of acknowledgmentsOf(s.acknowledges, (why) => this.log(`the service ${s.label}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
+    }
     for (const f of this.o.hosts?.features ?? []) {
       for (const a of acknowledgmentsOf(f.acknowledges, (why) => this.log(`the feature ${f.id}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
     }

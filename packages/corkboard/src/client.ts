@@ -7,7 +7,7 @@
 // edges, `onDrag` to show what is dragged), never a copy of Pragmatic drag and drop of its own.
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_TABS, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_TABS_2, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
 import CorkboardView from './CorkboardView.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
@@ -21,8 +21,8 @@ const mountAs = (page: PageContext, mode: 'cards' | 'rows') => (element: HTMLEle
 export const corkboardPage = definePage('corkboard', (ctx) => ({
   // Editing a document's synopsis, label, status or target in place: its header, open or not.
   contributes: [
-    contribute(SHELL_TABS, { shows: 'folder', id: 'corkboard', label: S.corkboard, mount: mountAs(ctx, 'cards') }),
-    contribute(SHELL_TABS, { shows: 'folder', id: 'outline', label: S.outline, mount: mountAs(ctx, 'rows') }),
+    contribute(SHELL_TABS_2, { shows: 'folder', id: 'corkboard', label: S.corkboard, mount: mountAs(ctx, 'cards') }),
+    contribute(SHELL_TABS_2, { shows: 'folder', id: 'outline', label: S.outline, mount: mountAs(ctx, 'rows') }),
   ],
   styles: STYLES,
 }));

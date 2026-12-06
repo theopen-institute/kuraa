@@ -13,7 +13,7 @@
 // kit, sets' contract (a set's columns, as search reads them) and its own libraries. packages/component-test/test/sealed.test.ts
 // builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SEARCH, SHELL_TABS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS, SHELL_SEARCH, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
 import SavedPage from './SavedPage.vue';
 import SearchResults from './SearchResults.vue';
 import { KEYS, S } from './strings.js';
@@ -36,7 +36,7 @@ export const searchClient = definePage('search', (ctx) => ({
       },
     }),
     // A saved search as a list (0220): `{ query, title }`, its name the tab's.
-    contribute(SHELL_TABS, {
+    contribute(SHELL_TABS_2, {
       shows: 'page',
       id: 'saved',
       label: S.savedPage,

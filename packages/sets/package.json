@@ -21,7 +21,7 @@
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "shell.menus": "1.0",
-      "shell.tabs": "1.0"
+      "shell.tabs": "2.0"
     },
     "uses": {
       "kuraa.commit-line": "1.0",

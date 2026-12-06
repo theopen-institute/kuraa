@@ -21,7 +21,7 @@
       "kuraa.page.window": "1.0",
       "shell.menus": "1.0",
       "shell.search": "1.0",
-      "shell.tabs": "1.0"
+      "shell.tabs": "2.0"
     },
     "provides": {
       "search.properties": "1.0"

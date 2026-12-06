@@ -67,7 +67,7 @@ type Status = Pick<OutsideLinkView, 'state' | 'why' | 'at'> & { name?: string };
 const linkedTo = (device: string) => `Linked to your ${device}`;
 const notebookAbout = (device: string, name: string | null) => `${name ? `The notebook ${name}` : 'A notebook'} on your ${device}`;
 const othersNotebook = (by: Linker, label: string) => [`Kept in step by ${by.name}’s Kuraa: what changes in the notebook on their ${label} comes in when theirs next looks.`];
-const credited = (by: { name: string; email: string } | undefined): Person | null => (by?.email ? { name: by.name, email: by.email, color: '' } : null);
+const credited = (by: { name: string; email: string } | undefined): Person | null => (by && (by.name || by.email) ? { name: by.name, email: by.email, color: '' } : null);
 
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
 export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnections | null) {
@@ -298,7 +298,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
     // Where they cannot be read now, the first round reads them.
     const base = pages ? await pages.read(id).then(baseOf, () => undefined) : undefined;
     const links = await readStore();
-    links[`${device}:${id}`] = { version: made.capture.version, ...(by?.email ? { by: { name: by.name, email: by.email } } : {}), doc: made.body, ...(base ? { base } : {}) };
+    links[`${device}:${id}`] = { version: made.capture.version, ...(by && (by.name || by.email) ? { by: { name: by.name, email: by.email } } : {}), doc: made.body, ...(base ? { base } : {}) };
     await writeStore(links);
     said(made.path, { state: 'in-step', name: made.capture.name });
     return { path: made.path };

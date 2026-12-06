@@ -20,6 +20,7 @@ import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { MERGE_AUTHOR, movedTrailer } from './merging.js';
+import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver, unportablePath } from './files.js';
@@ -418,7 +419,7 @@ const fileRoutes: Route[] = [
     const commit = await host.serial(async () => {
       await host.requireWritable();
       if (!(await host.setHeader(path, fields))) return null;
-      return host.commitPaths([path], `Change ${Object.keys(fields).join(', ')} of ${path}`, by && by.email ? [by] : []);
+      return host.commitPaths([path], `Change ${Object.keys(fields).join(', ')} of ${path}`, creditFor(by));
     });
     send(res, 200, { path, commit });
   }),

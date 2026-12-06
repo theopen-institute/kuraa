@@ -84,7 +84,7 @@ const points = (field: string, example: string) => {
 /** Feature 4's page half (defineClientFeature), gone with feature 5.0 (0417 step 4): refused by name, saying what took its place. */
 const FEATURE_4 = 'kuraa.feature';
 const FEATURE_4_GONE =
-  'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "5.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "shell.views", …)';
+  'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "6.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "shell.views", …)';
 /** The sidebar's views, the shell's point since 0424: refused by name, saying what it is now. */
 const SIDEBAR_VIEWS = 'sidebar.views';
 const SIDEBAR_VIEWS_GONE =
@@ -159,7 +159,7 @@ export const manifestSchema = z
         })
         .optional()
         .describe('What its code brings, by kind, each a list of ids: { "features": ["acme.cloud"] }.'),
-      requires: points('requires', '"kuraa.page": "5.0"').describe('Points it is nothing without, each major.minor: off where one is missing or too old.'),
+      requires: points('requires', '"kuraa.page": "6.0"').describe('Points it is nothing without, each major.minor: off where one is missing or too old.'),
       uses: points('uses', '"files.rows": "1.0"').describe('Points it uses where they are there, each major.minor: still on where one is missing.'),
       provides: points('provides', '"acme.cloud.shapes": "1.0"').describe('Its own points (extension points and services), each major.minor.'),
       may: z
@@ -184,7 +184,7 @@ export const manifestSchema = z
     { error: 'its "kuraa" field in package.json is not an object' },
   )
   .refine((m) => !('client' in m) && !('contracts' in m), {
-    error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.page": "5.0"), with "brings" saying what it brings (0403)',
+    error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.page": "6.0"), with "brings" saying what it brings (0403)',
   })
   .refine((m) => !(FEATURE_4 in (m.requires ?? {})) && !(FEATURE_4 in (m.uses ?? {})), { error: FEATURE_4_GONE })
   .refine((m) => ![m.requires, m.uses, m.provides].some((p) => SIDEBAR_VIEWS in (p ?? {})), { error: SIDEBAR_VIEWS_GONE })

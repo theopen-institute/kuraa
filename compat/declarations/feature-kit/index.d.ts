@@ -425,6 +425,14 @@ interface PointTranslation<New = unknown, Old = unknown> {
     readonly from: number;
     readonly given?: (newer: New) => Old;
     readonly contributed?: (older: Old) => New;
+    /**
+     * Where the next major left members to points of their own (a point split, 0434 §5: `kuraa.page` 6 without `ctx.drag`,
+     * now `kuraa.drag`'s): those points, each at its version, which a component naming the older major is taken to name
+     * as well, so that the host and the page give it those members as before (namedAs).
+     */
+    readonly names?: {
+        readonly [point: string]: PointVersion;
+    };
 }
 /** Any step, whatever its types: what a kit's list (`TRANSLATIONS`) holds. */
 type AnyTranslation = {
@@ -432,6 +440,9 @@ type AnyTranslation = {
     readonly from: number;
     readonly given?: (newer: never) => unknown;
     readonly contributed?: (older: never) => unknown;
+    readonly names?: {
+        readonly [point: string]: PointVersion;
+    };
 };
 /**
  * A step of a point's translation, its types checked against its two majors' declarations:
@@ -440,6 +451,9 @@ type AnyTranslation = {
 declare function translation<New, Old>(point: string, from: number, o: {
     given?: (newer: New) => Old;
     contributed?: (older: Old) => New;
+    names?: {
+        readonly [point: string]: PointVersion;
+    };
 }): PointTranslation<New, Old>;
 /** What the host and the page serve of the kits' points: their newest versions, the older majors, the translations. */
 interface PointsServed {
@@ -468,6 +482,17 @@ declare function servedBy(offered: PointVersion | undefined, served: readonly Po
  * else through each step's `given`, from the newest down (0434 §4).
  */
 declare function givenAs<T = unknown>(ps: PointsServed, point: string, asked: string | undefined, value: unknown): T;
+/**
+ * The points a manifest names as the newest reads them (0434 §5, a point split): those it names, and, for each point it
+ * names in an older major, the points each step from that major up to the newest says its members left for (`names`),
+ * at the versions the steps say, where it does not name them itself. What the host and the page gate a member by, so
+ * that a component built against the older major is given what it was given then.
+ */
+declare function namedAs(ps: PointsServed, named: {
+    readonly [point: string]: string;
+}): {
+    [point: string]: string;
+};
 /**
  * A component's contribution as the broker reads it (0434 §4): one written for an older major of a point served here
  * is wrapped into the newest's contract, its token the newest's (one made from its component's context, `opened`, made
@@ -734,5 +759,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, noticeKindOn, noticeOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, slotChoicesOf, translation, versionParts, versionText };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, slotChoicesOf, translation, versionParts, versionText };
 export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, Shape, SlotChoices, Spend, WorkspaceSlot };

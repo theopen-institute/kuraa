@@ -2,7 +2,7 @@
 // asked for, the steps composed in each direction, a contribution wrapped into the newest's contract, and what is wrong
 // with a kit's tables. Over a test point, `test.example`, at three majors.
 import { describe, expect, it } from 'vitest';
-import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, pointsServed, servedBy, servedProblems, translation, type PointsServed } from '../src/index.js';
+import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, namedAs, pointsServed, servedBy, servedProblems, translation, type PointsServed } from '../src/index.js';
 
 // What the host gives at each major (a service), and what a provider gives (its contract).
 interface Given1 { greet(name: string): string }
@@ -83,6 +83,32 @@ describe('what a component gives, wrapped into the newest’s contract (0434 §4
     const onlyTwo: PointsServed = { ...served, served: { 'test.example': ['2.4'] } };
     expect(contributionsAsNewest(served, [newest, own])).toEqual([newest, own]);
     expect(contributionAsNewest(onlyTwo, unserved)).toBe(unserved);
+  });
+});
+
+describe('what a manifest names, as the newest reads it (0434 §5, a point split)', () => {
+  // test.page 3 left members to test.drag (at 2 → 3) and test.files (at 1 → 2): a component naming test.page 1 is taken
+  // to name both, one naming 2 test.drag alone, one naming 3 neither.
+  const split: PointsServed = pointsServed([{
+    POINTS: { 'test.page': '3.0', 'test.drag': '1.2', 'test.files': '1.0' },
+    SERVED: { 'test.page': ['2.1', '1.0'] },
+    TRANSLATIONS: [
+      translation<object, object>('test.page', 1, { given: (x) => x, names: { 'test.files': '1.0' } }),
+      translation<object, object>('test.page', 2, { given: (x) => x, names: { 'test.drag': '1.0' } }),
+    ],
+  }]);
+
+  it('adds the points each step from the major named up says its members left for, where it does not name them', () => {
+    expect(namedAs(split, { 'test.page': '1.0', 'acme.other': '1.0' })).toEqual({ 'test.page': '1.0', 'acme.other': '1.0', 'test.files': '1.0', 'test.drag': '1.0' });
+    expect(namedAs(split, { 'test.page': '2.1' })).toEqual({ 'test.page': '2.1', 'test.drag': '1.0' });
+    expect(namedAs(split, { 'test.page': '3.0' })).toEqual({ 'test.page': '3.0' });
+    expect(namedAs(split, { 'test.page': '2.0', 'test.drag': '1.2' })).toEqual({ 'test.page': '2.0', 'test.drag': '1.2' });
+  });
+
+  it('is a problem where a step names a point no kit offers', () => {
+    expect(servedProblems(split)).toEqual([]);
+    const gone = pointsServed([{ POINTS: { 'test.page': '2.0' }, SERVED: { 'test.page': ['1.0'] }, TRANSLATIONS: [translation<object, object>('test.page', 1, { given: (x) => x, names: { 'test.gone': '1.0' } })] }]);
+    expect(servedProblems(gone)).toEqual(['a translation of test.page (from 1) names test.gone, which no kit offers (POINTS)']);
   });
 });
 

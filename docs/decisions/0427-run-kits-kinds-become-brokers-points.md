@@ -1,6 +1,6 @@
 # 0427 · Run-kit's kinds become their brokers' points
 
-**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3); read aloud built ("Read aloud, as built", in §4).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
+**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3); read aloud built ("Read aloud, as built", in §4); the end of run components built ("The end of run components, as built", in §6).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
 of its own, which decides their members". It builds [0418](0418-the-core-the-shell-and-surfaces.md) §9 (brokers,
 providers and consumers) and 0418's "What follows", 5. It changes:
 
@@ -454,6 +454,79 @@ with data alone. The core is their broker and calls them with the contexts it ma
 
 **Format services** stay `kuraa.run.formats`, the core's, until Format 4.0 says whether a format's host half joins
 `kuraa.format` in editor-kit (Q9). Office already brings both a format and a format service.
+
+### The end of run components, as built
+
+§7's fifth merge, on branch `worktree-427-end`, after References and read aloud and before Devices. What it holds:
+
+- **The four code providers are features.** engine-r, env-podman, tool-tinytex and render-pandoc each export
+  `defineHost({ id, contributes: [contribute(ENGINES, r)], acknowledges })`, its manifest `"scope": "device"`,
+  `"onByDefault": true`, `"brings": { "features": [its id] }`, requiring `kuraa.host` 5.0 and its point at 1.0, with a
+  `label` and a `description` now that it brings a feature (0426 let them have none); feature-kit a peer, as for every
+  feature. The lint's FEATURES list has them, so they are held to a feature's imports.
+- **run-kit's `POINTS`** are `kuraa.run.engines`, `.environments`, `.tools` and `.renderers` 1.0, each an
+  `extensionPoint` (`ENGINES`, `ENVIRONMENTS`, `TOOLS`, `RENDERERS`), and `kuraa.run.devices` 1.1 (below).
+  `kuraa.run.code` is gone: a manifest that names it in `requires` or `uses`, or brings `engines` … `renderers`, is
+  refused saying where they went. `RUN_KINDS`, `RUN_KIND_OF`, `RunKind`, `RUN_API_VERSION`, `RUN_API_MINOR`, the
+  credentials' re-export and `RendererDownload` (feature-kit's `Download` in its place everywhere) went. The code
+  module's `@since` tags name the four points.
+- **The core is their broker** (`packages/host/src/run-providers.ts`, in place of `components.ts`): `runProviders`
+  reads the four points from the features loaded, only where the feature's manifest names the point (requires or
+  uses) at a major this host serves; a contribution to a point it does not name is passed over, said in the log. Two
+  features giving the same id (the engine `r`) stop the host, saying which; each is checked as a run component's was.
+  It keeps which feature gave each (`featureOf`), for Settings.
+- **What may run code stays the operator's.** The programs that start a host pass them as features
+  (`@kuraa-writer/run-components`' `codeFeatures`, and `nodeFeatures` with Zotero and the voices: the CLI, the desktop
+  app, the server; `standardRunComponents` is gone), and which languages are on is still `--engine` and `--env` (a
+  server's `runCode` options; a seat none). A seat is given `codeFeatures` with no engine on, for its renderers
+  (Pandoc), as its run components gave them before; a phone (host-bare) render-pandoc alone, the others needing Node.
+- **`brings`** names `features`, `formats`, `blocks`, and `devices` (the bridge), themes, styles and languages being
+  data by their own fields; `engines` … `renderers` went from the manifest's schema. What a feature contributes to running code is claimed as
+  its own (an id loaded once, a renderer's described formats its publisher's), not named in `brings`.
+- **Settings › Components**: the Languages, Environments and Tools parts went (`ComponentKind` is `formats`,
+  `blocks`, `features`, `devices`). The Host tab lists every feature by where it is switched (*For a workspace*, *For
+  each person*, *For each device*), each saying what it contributes: its languages (on or not on this host), its
+  environments (in use, not sandboxed, not available), its renderers, what it adds to (0146), and its tools and
+  downloads with their state and Download or Remove (`ComponentTool.vue`). A format's download (LibreOffice) is in the
+  format's row. The owner's *Run code in documents* switch and the choice of environment are above the features
+  where any gives a language. The catalog says each engine's, environment's and renderer's feature, and each tool its
+  component (`ToolInfo.component`).
+- **"Run component" went as a word** from the code and the wiki but where it names the devices' bridge: *feature* for
+  the component, *provider* for the relation, *device* where a credential's or an acknowledgment's owner was "a run
+  component". The wiki's *Making components* (a section, *Running code: a device's feature*), *Running a host*
+  (`--component`), *Running R code*, *Development*'s table (render-pandoc's row added) and *Using Kuraa* (Kokoro's
+  download in its row) changed; the component template's README too.
+
+**Where the code differed from this record:**
+
+- **Office was already its format's own.** 0428 step 3 made office's service a member of its format and removed
+  `kuraa.run.formats` (run-kit 5.0.0), so §6's row for it, "office's host half" becoming a feature, and *Format
+  services* above are out of date: office was not touched here.
+- **run-kit was 5.0.0 already**, set by hand in 0428 step 3. `node scripts/kit-versions.mjs` says it stays 5.0.0
+  (since v0.23.2: the four points added, `kuraa.run.code` and the services' points gone, `kuraa.run.devices` 1.1).
+- **A device's feature had no host part** (0417 §10: `scopeProblem` refused one). It may now have one that only
+  contributes (`contributes`) and says what it rests on (`acknowledges`); anything more is refused, saying so.
+- **The device's switch is honoured.** Each provider is a device's feature, so it is read only where it is on for the
+  device (Settings › This device, the hub's settings; a host started alone, by `onByDefault`), and turning one on or
+  off there reconfigures every open workspace (the hub's `setDeviceFeature`). The record said nothing of it.
+- **`run.components` stays**, for what is named by path or package (`--component`: loaded with its manifest, so a
+  feature that runs code from elsewhere arrives as a feature) and for the devices' bridge.
+
+**Left for the Devices merge** (0427 §7, 4), the smallest bridge that keeps device-remarkable a run component, each
+marked in the code as going then:
+
+- run-kit: `RunComponent` (now `name`, `devices`, `acknowledges` alone) and `defineRunComponent`, `./devices` and
+  `kuraa.run.devices` 1.1;
+- `@kuraa-writer/run-components`' `standardDevices`, passed in `run.components` by the CLI, the desktop app, the server
+  and the seats (only with seat credentials);
+- the host's `loadDevices` (refusing a run component that brings anything but devices, saying where it went),
+  `RunProviders.devices` and `.acknowledgments`;
+- the loader's run components (`LoadedComponents.run`, `isRun`, `RUN_KINDS = ['devices']`, a run component's claims),
+  `BRINGS.devices` in the manifest's schema, `ComponentInfo.brings`' `device`;
+- the credentials' `devices` kind (credentialed.ts) and Settings › Components › You's Devices part.
+
+**Tests**: see the branch's report; the host's, the four providers' and the e2e listed in the brief were run through
+the gate one at a time.
 
 ## 7. The order
 

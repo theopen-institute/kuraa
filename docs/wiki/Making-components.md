@@ -1,7 +1,8 @@
 # Making components
 
 Kuraa is built of components, and anyone may write one: a feature (something you switch on), a format (a kind of
-document), a theme, a language pack, or the run components (engines, environments, tools, devices). This page
+document), a theme, a language pack, or a device (a reMarkable). What runs code (a language, where it runs, a tool, a
+renderer) is a feature's too, a device's ([below](#running-code-a-devices-feature)). This page
 is the map for a feature's author; the [component template](../../templates/component/README.md) is where to start,
 and how it builds, tests and is added to Kuraa is in its README. Why it is shaped so is in decisions
 [0196](../decisions/0196-components-from-elsewhere.md), [0403](../decisions/0403-one-manifest-versioned-points.md),
@@ -165,9 +166,9 @@ are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering a
 its merge changes and its schema does not. Kuraa's own components read these, not Pandoc's node names: a type without
 them has no outline, links, notes or chunks to them, and is not compiled into a book, rendered by Pandoc or published.
 (`outline`, `links`, `title`, `markdown` and the editor's hints on the type went in 4.0.) A
-renderer says what it reads besides its file extensions (`reads: ['pandoc']`, `kuraa.run.code` 1.1): any document whose
+renderer says what it reads besides its file extensions (`reads: ['pandoc']`, `kuraa.run.renderers` 1.0): any document whose
 type gives `toPandoc` and runs no code. Where the host runs no WebAssembly itself (an iPhone's), a renderer's programs
-run in the app's render page, handed each render's files: its `page` (1.1) says which programs it has for the page and
+run in the app's render page, handed each render's files: its `page` says which programs it has for the page and
 gives the files the page loads them from, which the hub serves it.
 
 ## The page part's context
@@ -269,7 +270,8 @@ A broker and its providers are features, and what they share is the person's, so
   never seen by the broker. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
   the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.
 - **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
-  downloadBytes, present, fetch, remove }]` on `defineHost`: listed with the tools in Settings › Components, fetched
+  downloadBytes, present, fetch, remove }]` on `defineHost`: listed in its feature's row in Settings › Components ›
+  Host, fetched
   once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`).
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
@@ -280,6 +282,28 @@ A broker and its providers are features, and what they share is the person's, so
 - **What the core renders** is the core's service `kuraa.rendered` (`ctx.service(RENDERED_SERVICE)`): a document's
   latest PDF with its title and where it came from (`pdf(path)`), and the workspace as a PDF's origin names it
   (`workspace()`).
+
+## Running code: a device's feature
+
+What documents' code runs in, and what renders them, is given by features, each contributing to the core's point for
+it, the core their broker ([decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md) §6): a language
+(`ENGINES`, `kuraa.run.engines`), a place code runs (`ENVIRONMENTS`, `kuraa.run.environments`), a toolchain downloaded
+when needed (`TOOLS`, `kuraa.run.tools`), a renderer (`RENDERERS`, `kuraa.run.renderers`), each 1.0, the types and
+points from `@kuraa-writer/run-kit`:
+
+```js
+import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { ENGINES } from '@kuraa-writer/run-kit';
+
+export default defineHost({ id: 'acme-julia', contributes: [contribute(ENGINES, julia)] });
+```
+
+Its manifest says `"scope": "device"` (what runs code is the computer's: each turns it on or off in Settings › This
+device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "5.0",
+"kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
+nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
+code runs at all, and which languages, stays the host's operator's (Settings › Components › Host, and the flags
+`--engine` and `--env`). Settings › Components › Host lists it under *For each device*, saying what it gives.
 
 ## Slots: one at a time, chosen in Settings
 
@@ -363,7 +387,9 @@ A feature's `scope` says who switches it on, and where it runs:
 - `"workspace"` (the default): on or off for everyone in a workspace, in Settings › Workspace.
 - `"person"`: on for you in every workspace, and with none open, in Settings › You. Its host part, if any, is a
   `person` part alone.
-- `"device"`: on for this device, in Settings › This device (a menu bar, haptics). It has no host part.
+- `"device"`: on for this device, in Settings › This device (a menu bar, haptics, a language code runs in). Its host
+  part, if any, only contributes to the core's points for running code (`contributes`) and says what it rests on
+  (`acknowledges`).
 
 `onByDefault` is the default in each.
 

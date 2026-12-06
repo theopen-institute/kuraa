@@ -129,7 +129,13 @@ export const manifestSchema = z
         .describe('Where its host half can run: "node" (computers and servers), "bare" (phones). Unsaid, Node alone.'),
       brings: z
         .strictObject(Object.fromEntries(Object.keys(BRINGS).map((k) => [k, ids(k)])) as { [K in BringsKind]: ReturnType<typeof ids> }, {
-          error: `its "brings" names what it brings, by kind (${Object.keys(BRINGS).join(', ')}), each a list of ids`,
+          // What runs code, or a format's service, brought as a run component's was: said where it went (0427 §6, 0428 §6).
+          error: (iss: { code?: string; keys?: string[] }) => {
+            const keys = iss.code === 'unrecognized_keys' ? (iss.keys ?? []) : [];
+            if (keys.some((k) => (CODE_KINDS as readonly string[]).includes(k))) return CODE_GONE;
+            if (keys.includes('formatServices')) return FORMAT_SERVICES_GONE;
+            return `its "brings" names what it brings, by kind (${Object.keys(BRINGS).join(', ')}), each a list of ids`;
+          },
         })
         .optional()
         .describe('What its code brings, by kind, each a list of ids: { "features": ["acme.cloud"] }.'),

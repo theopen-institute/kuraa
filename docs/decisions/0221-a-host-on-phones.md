@@ -322,7 +322,7 @@ itself).
   ([0257](0257-libgit2-fetches-and-pushes.md)). Until then a phone pushes one only where its address carries a token.
 - **Not on a phone at first:** finding devices on the local network (Apple grants multicast only on
   request: asked for, then turned on). Asked for, with the device's name, in [0324](0324-what-apple-grants-on-request.md):
-  in the app once granted.
+  in the app once granted. Granted, and on, 2026-12-06.
 
 ### Step 9 · What a server does for a phone
 
@@ -361,7 +361,7 @@ paths are to be one.
 - Push a personal backup over SSH, serve `/git`, update itself (the store does), install components
   from elsewhere whose host half is code (App Store rule 2.5.2: such components come with the app; page
   halves in WebKit to be checked against the rules).
-- Find devices on the local network, until Apple grants it.
+- Find devices on the local network, until Apple grants it (granted 2026-12-06: on, 0324).
 
 ## Not decided
 

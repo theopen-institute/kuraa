@@ -12,10 +12,13 @@ asked, by the team's Account Holder, with a reason it accepts:
   [0332](0332-a-device-named-by-its-person.md) has the person name the device in Kuraa as it first starts there, on
   every device.
 
-**Status: built; multicast asked of Apple by the owner (2026-12-04).** The owner (2026-12-04): *"Let's get started on
+**Status: built; multicast granted by Apple and on in the app (2026-12-06).** The owner (2026-12-04): *"Let's get started on
 multicast and device id permissions."* Then, the same day, the device's name given up for 0332: *"Instead of
 Requesting a Device Name, can we ask users to input their device name on registration, and allow them to edit it from
-settings? … This seems like a better privacy model anyway."*; and *"I have requested multi-casting from apple."*
+settings? … This seems like a better privacy model anyway."*; and *"I have requested multi-casting from apple."* Then (2026-12-06): *"apple has approved multicasting for ios. activate
+it"*: `GRANTED.multicast` set in `apps/ios/build.mjs`. The *Kuraa iOS App Store* profile, made before the grant, lacks
+the entitlement, so an archive signed with it fails until it is made again and put in `IOS_APP_STORE_PROFILE` (the
+Account Holder's: the API key here is of the Developer role, which makes no App Store profiles).
 
 ## In the app, once granted
 
@@ -78,4 +81,4 @@ Kept for the record. At developer.apple.com/contact/request/user-assigned-device
 
 `bare.test.ts`: the host under Bare finds a computer's workspace on the local network with no DHT to reach, joins it
 by an invite link, and the two sync both ways. `node apps/ios/build.mjs --check` with both named in
-`KURAA_IOS_GRANTED` (before 0332): the app builds with them. Not tried on an iPhone: it cannot be, until Apple grants them.
+`KURAA_IOS_GRANTED` (before 0332): the app builds with them. Not tried on an iPhone: it could not be, until Apple granted multicast (2026-12-06); next with a `--device` build.

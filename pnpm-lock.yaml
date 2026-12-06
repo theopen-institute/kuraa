@@ -629,6 +629,9 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
+      '@kuraa-writer/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../host

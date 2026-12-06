@@ -49,7 +49,7 @@ export const sharedExternal = {
 export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.mjs`;
 
 /** run-kit's kind modules (0326), each shared, and re-exported by its entry. */
-const RUN_KINDS = ['code', 'references', 'devices', 'voices', 'formats'];
+const RUN_KINDS = ['code', 'references', 'devices', 'voices'];
 
 /** The source files that are themselves shared modules: imported from within their package, still the shared one. */
 const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa-writer/')).map((n) => [sourceOf(n), n]));

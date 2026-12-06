@@ -296,7 +296,7 @@ test('marks made on the device shown as your own layer: a highlight kept as your
   await page.getByTestId('settings-close').click();
   const editor = page.getByTestId('editor');
   // Each mark underlined (a mark over an italic word is drawn in pieces: counted once).
-  const underlined = () => editor.locator('.kuraa-device-mark').evaluateAll((els) => new Set(els.map((e) => e.getAttribute('data-device-mark'))).size);
+  const underlined = () => editor.locator('.comments-device-mark').evaluateAll((els) => new Set(els.map((e) => e.getAttribute('data-device-mark'))).size);
   await expect.poll(underlined).toBe(2);
 
   // The Comments panel: from your Tablet, yours alone until kept.

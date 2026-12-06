@@ -55,7 +55,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.keyboard.type('Which council: the old one or the new?');
   await page.keyboard.press('Enter');
   await expect(box).toHaveCount(0);
-  await expect(editor.locator('.kuraa-commented')).toHaveText('After the flood, I never trusted the council.');
+  await expect(editor.locator('.comments-commented')).toHaveText('After the flood, I never trusted the council.');
   // Its mark: a speech bubble drawn as line art (0129), in the commenter's colour.
   await expect(page.getByTestId('feature-mark').locator('svg path')).toHaveCount(1);
   await expect(page.getByTestId('feature-mark')).toHaveText('');
@@ -149,7 +149,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   expect((await saved).status()).toBe(200);
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
-  await expect(editor.locator('.kuraa-commented')).toHaveCount(0);
+  await expect(editor.locator('.comments-commented')).toHaveCount(0);
   await expect(top.getByTestId('document-thread')).toHaveCount(0);
   await expect(editor.getByTestId('document-comment-add')).toBeHidden();
   await editor.locator('p', { hasText: 'council' }).selectText();
@@ -305,7 +305,7 @@ test('comments exported to Word (0216): the document as Word, each comment Wordâ
   await page.getByTestId('annotations-comment').click();
   await page.keyboard.type('Which dawn?');
   await page.keyboard.press('Enter');
-  await expect(editor.locator('.kuraa-commented')).toHaveText('The sea came in at dawn.');
+  await expect(editor.locator('.comments-commented')).toHaveText('The sea came in at dawn.');
 
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);

@@ -41,7 +41,8 @@ const ownBy = (prefixes: readonly string[]) => (name: string) => prefixes.some((
 /**
  * What is wrong with a component's `styles`, each in words: a selector that names none of its own classes (classes in a
  * pseudo-class's argument, as `:not(.x)` or `:has(.x)`, do not count: they do not keep the rule to its own elements).
- * Keyframes' steps are not selectors.
+ * Keyframes' steps are not selectors. A rule nested in another (CSS nesting) is read as under it, as the page reads it:
+ * its selector is relative to its parent's, which is read itself.
  */
 export function stylesProblems(css: string, prefixes: readonly string[]): string[] {
   const own = ownBy(prefixes);
@@ -53,7 +54,7 @@ export function stylesProblems(css: string, prefixes: readonly string[]): string
     return [`its styles are not CSS that can be read: ${(e as Error).message}`];
   }
   root.walkRules((rule) => {
-    for (let at = rule.parent as postcss.Node | undefined; at; at = at.parent as postcss.Node | undefined) if (at.type === 'atrule' && /keyframes$/i.test((at as postcss.AtRule).name)) return;
+    for (let at = rule.parent as postcss.Node | undefined; at; at = at.parent as postcss.Node | undefined) if ((at.type === 'atrule' && /keyframes$/i.test((at as postcss.AtRule).name)) || at.type === 'rule') return;
     let parsed: selectorParser.Root;
     try {
       parsed = selectorParser().astSync(rule.selector);

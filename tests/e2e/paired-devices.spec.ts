@@ -573,17 +573,17 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   const doc = page.getByTestId('device-document');
   await expect(doc.getByTestId('device-added-pages')).toHaveText('A page added on your Tablet, not shown here yet.');
   const first = doc.getByTestId('pdf-page:1');
-  await expect(first.locator('.pdf-overlay rect.devices-page-ink-highlight')).toHaveCount(5);
-  await expect(first.locator('.pdf-overlay path')).toHaveCount(14);
+  await expect(first.locator('.format-pdf-overlay rect.devices-page-ink-highlight')).toHaveCount(5);
+  await expect(first.locator('.format-pdf-overlay path')).toHaveCount(14);
   // A highlight where its words are: the line of the text holding them runs through it.
-  const mark = (await first.locator('.pdf-overlay rect.devices-page-ink-highlight').filter({ hasText: 'I never trusted the council' }).boundingBox())!;
+  const mark = (await first.locator('.format-pdf-overlay rect.devices-page-ink-highlight').filter({ hasText: 'I never trusted the council' }).boundingBox())!;
   const words = (await first.locator('.textLayer span:not(.markedContent)').filter({ hasText: 'I never trusted the c' }).first().boundingBox())!;
   expect(mark.y + mark.height / 2).toBeGreaterThan(words.y);
   expect(mark.y + mark.height / 2).toBeLessThan(words.y + words.height);
   expect(mark.x).toBeGreaterThan(words.x);
   await doc.getByTestId('pdf-page:2').scrollIntoViewIfNeeded();
   await expect(doc.getByTestId('pdf-page:2').locator('canvas')).toBeVisible();
-  await expect(doc.getByTestId('pdf-page:2').locator('.pdf-overlay *')).toHaveCount(0);
+  await expect(doc.getByTestId('pdf-page:2').locator('.format-pdf-overlay *')).toHaveCount(0);
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
 });
 
@@ -669,18 +669,18 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   const pdfBar = doc.getByTestId('ink-bar');
   await expect(pdfBar).toBeVisible();
   const first = doc.getByTestId('pdf-page:1');
-  await expect(first.locator('.pdf-overlay path')).toHaveCount(14);
+  await expect(first.locator('.format-pdf-overlay path')).toHaveCount(14);
   await pdfBar.getByTestId('ink-pen').click();
   const pbox = (await first.boundingBox())!;
   await page.mouse.move(pbox.x + pbox.width * 0.2, pbox.y + pbox.height * 0.3);
   await page.mouse.down();
   await page.mouse.move(pbox.x + pbox.width * 0.5, pbox.y + pbox.height * 0.3, { steps: 12 });
   await page.mouse.up();
-  await expect(first.locator('.pdf-overlay path')).toHaveCount(15);
+  await expect(first.locator('.format-pdf-overlay path')).toHaveCount(15);
   await expect.poll(async () => (await real('drawn-pdf')).pages.find((x) => x.pdfPage === 0)!.strokes.length).toBe(15);
   // Reading again (no tool in hand): the text is selected over the marks, as before.
   await pdfBar.getByTestId('ink-look').click();
-  await expect(first.locator('.pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/devices-page-ink-editing/);
+  await expect(first.locator('.format-pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/devices-page-ink-editing/);
 
   // Switched off: no pen again.
   await openComponents(page, 'features', 'you');
@@ -707,7 +707,7 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
     const doc = page.getByTestId('device-document');
     const bar = doc.getByTestId('ink-bar');
     const first = doc.getByTestId('pdf-page:1');
-    const marks = first.locator('.pdf-overlay rect.devices-page-ink-highlight');
+    const marks = first.locator('.format-pdf-overlay rect.devices-page-ink-highlight');
     await expect(marks).toHaveCount(5);
     const real = async () => (await remarkableOpened.pages!.read(DRAWN.get('drawn-pdf')!)).pages.find((x) => x.pdfPage === 0)!.highlights;
 

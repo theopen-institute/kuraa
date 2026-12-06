@@ -67,6 +67,13 @@ describe('imports read as the page and the host load them (0426)', () => {
     expect(importProblems(at, { host: './dist/host.js' }, {})).toEqual([expect.stringMatching(/its host half \(dist\/host\.js\) imports left-pad, neither shared nor among its "dependencies"/)]);
     expect(importProblems(at, { host: './dist/host.js' }, { dependencies: { 'left-pad': '1.3.0' } })).toEqual([]);
   });
+
+  it('takes a host half’s require of one of its optional dependencies, as a bundled library asks for one where it is there', () => {
+    // pdf.js in Node: `createRequire(import.meta.url)("@napi-rs/canvas")`, in a try where it is not there (format-pdf, 0426 step 6).
+    const host = `import { createRequire } from "node:module";\nvar __require = createRequire(import.meta.url);\nvar canvas = __require("@napi-rs/canvas");\nexport default {};`;
+    const at = folder('host-optional', { 'dist/host.js': host });
+    expect(importProblems(at, { host: './dist/host.js' }, { optionalDependencies: { '@napi-rs/canvas': '^1.0.13' } })).toEqual([]);
+  });
 });
 
 describe('classes read from Vue’s compiled templates alone (0426)', () => {

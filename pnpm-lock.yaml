@@ -1223,9 +1223,6 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@pdf-lib/standard-fonts':
         specifier: 1.0.0
         version: 1.0.0
@@ -1241,6 +1238,20 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      postcss:
+        specifier: ^8.5.33
+        version: 8.5.33
+      postcss-selector-parser:
+        specifier: ^7.2.1
+        version: 7.2.1
+    optionalDependencies:
+      '@napi-rs/canvas':
+        specifier: ^1.0.13
+        version: 1.2.1
 
   packages/format-rmarkdown:
     dependencies:

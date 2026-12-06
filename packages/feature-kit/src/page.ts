@@ -27,13 +27,17 @@ import type { PlatformServiceName, PlatformServices } from './platform.js';
 import type { InputOptional, RouteDef, RouteInput, RouteReply } from './routes.js';
 import type { FeatureWindow } from './window.js';
 import type { FileMark } from './marks.js';
+import type { SyncStateService } from './sync.js';
 import type { CoreHost, CoreService, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, PaletteCommand, SettingsPlace } from './client.js';
 
 /** A feature's settings for the workspace (its manifest's own), committed for everyone in it. */
 export interface PageSettings {
   /** As the host says they stand now. */
   get(): FeatureSettings;
-  /** Changed for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */
+  /**
+   * Changed for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not, or where
+   * they are not as its host part's schema says (`HostFeature.settings`, 0417 §4).
+   */
   save(settings: FeatureSettings): Promise<void>;
   /** Be told when they change, here or by anyone in the workspace. Returns how to stop. */
   onChanged(fn: (settings: FeatureSettings) => void): () => void;
@@ -178,8 +182,9 @@ export interface PageContext {
    * `kuraa.tools`, `kuraa.code`, `kuraa.publications`); the editor's (`editor.embed`: an editor inside a contribution)
    * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa/editor/contract`;
    * another feature's page part's (`PagePart.services`), or its own (null where that feature is not in use here); the
-   * device's (`platform.speech`). Ask each time it is wanted.
+   * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6). Ask each time it is wanted.
    */
+  service(name: 'kuraa.sync-state'): SyncStateService;
   service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
   service<T extends object = object>(name: FeatureServiceName): T | null;
   /** What the device may spend now (0389): whether to save its battery, its data, whether it is online. */

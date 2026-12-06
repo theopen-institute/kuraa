@@ -56,7 +56,7 @@ import type { PresenceUser } from '@kuraa/session/server';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { FEATURE_ID, NOTIFICATIONS_FEATURE, type FeatureStatus, type Notice } from '@kuraa/feature-kit';
+import { FEATURE_ID, NOTIFICATIONS_FEATURE, isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa/feature-kit';
 import { Notices } from './notices.js';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
@@ -663,6 +663,8 @@ export class Hub {
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
           for (const h of this.hosts.values()) h.host.changes?.youChanged();
+          // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
+          [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
         },
       });
       void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
@@ -673,6 +675,8 @@ export class Hub {
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) h.host.changes?.youChanged();
+          // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
+          [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
           // Your name, changed here or on another computer of yours: your identity's too (0292).
@@ -930,6 +934,23 @@ export class Hub {
     return this.o.settings ? { ...this.o.settings.current.deviceFeatures } : null;
   }
 
+  /** What the device chose for its slots here (0417 §7: Settings › This device); null where the hub keeps no settings of its own. */
+  deviceSlots(): Record<string, string> | null {
+    return this.o.settings ? { ...this.o.settings.current.deviceSlots } : null;
+  }
+
+  /** Choose what one of the device's slots takes here (0417 §7), or (null) Kuraa's own again: kept at once. */
+  async setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
+    const store = this.o.settings;
+    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
+    if (!isDeviceSlot(slot)) throw new HttpError(400, `"${slot}" is not one of a device's slots`);
+    const next = { ...store.saved.deviceSlots };
+    if (chosen === null) delete next[slot];
+    else next[slot] = chosen;
+    await this.serial(() => store.save({ ...store.saved, deviceSlots: next }));
+    return this.deviceSlots() ?? {};
+  }
+
   /** Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one not here. */
   deviceFeatureOn(id: string): boolean {
     const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');
@@ -1081,6 +1102,8 @@ export class Hub {
         youJoin: async (src) => this.you?.join(src),
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         youCredentials: () => (this.o.you?.seat ? null : this.you),
+        // Your settings, for the features' parts for you (0417 §4).
+        yourSettings: async () => (this.you ? ((await this.you.read()) ?? null) : null),
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
@@ -1703,9 +1726,10 @@ export class Hub {
       const store = this.o.settings;
       if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
       // This device's name is PUT /hub/api/device's alone (0332), what it saves PUT /hub/api/saving's (0389), and its
-      // features PUT /hub/api/device-features' (0417 §10): a page's settings, loaded before a change of one, never undo it.
-      const { deviceName, saveBattery, saveData, deviceFeatures } = store.saved;
-      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures })) {
+      // features and slots PUT /hub/api/device-features' and device-slots' (0417 §10, §7): a page's settings, loaded before
+      // a change of one, never undo it.
+      const { deviceName, saveBattery, saveData, deviceFeatures, deviceSlots } = store.saved;
+      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, deviceSlots })) {
         // Before the workspaces open again: each one's repository is made anew, with the program or without.
         useGitProgram(store.current.gitProgram);
         await this.reconfigure();
@@ -2019,7 +2043,7 @@ export class Hub {
       return send(res, 200, { ok: true });
     }
     // The owner's routes (0047): someone else refused before what they send is read (up to its limit, 64 MB).
-    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving' || route === 'PUT /hub/api/device-features') this.mayOwn();
+    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving' || route === 'PUT /hub/api/device-features' || route === 'PUT /hub/api/device-slots') this.mayOwn();
     // This device's name (0332): what it is called in every workspace, the owner's to give.
     if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
     // The people on this device (0402): who is kept here, and switching to another, or signing out (folder null).
@@ -2076,6 +2100,15 @@ export class Hub {
     if (route === 'PUT /hub/api/device-features') {
       const b = await readChecked(req, z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
       return send(res, 200, { features: await this.setDeviceFeature(b.id, b.on) });
+    }
+    // What this device chose for its slots (0417 §7: which navigation, which pop-up menus).
+    if (route === 'GET /hub/api/device-slots') {
+      const chosen = this.deviceSlots();
+      return chosen ? send(res, 200, { slots: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
+    }
+    if (route === 'PUT /hub/api/device-slots') {
+      const b = await readChecked(req, z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
+      return send(res, 200, { slots: await this.setDeviceSlot(b.slot, b.chosen) });
     }
     if (route === 'PUT /hub/api/saving') return send(res, 200, await this.setSaveChoices(await readChecked(req, z.unknown())));
     if (route === 'PUT /hub/api/device') return send(res, 200, await this.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name));

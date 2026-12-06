@@ -1,6 +1,6 @@
 // What the fakes share (0417 §12): who the test is, what a manifest may say, the device's budget, and the clock and
 // queues a host part's rounds run on, driven by the test rather than by time.
-import { roundDue, SPEND, type Budget, type Person } from '@kuraa/feature-kit';
+import { issuesSaid, roundDue, SPEND, type Budget, type FeatureSettings, type Person, type StandardSchemaV1 } from '@kuraa/feature-kit';
 import type { Round, RoundOptions, Serial } from '@kuraa/feature-kit/host';
 
 /** Who a fake's person is, as the app knows them. */
@@ -15,6 +15,19 @@ export const EVERY_MAY = ['workspace.edit', 'workspace.header', 'workspace.creat
 /** The refusal a member makes without its manifest's entry, in the words the host and the page use. */
 export function refusal(feature: string, entry: string, doing: string): Error {
   return new Error(`The feature ${feature} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
+}
+
+/**
+ * Settings as a feature's schema makes them (`HostFeature.settings`, 0417 §4): the value it gives, or, where they do
+ * not match, a refusal in the host's words. None: them as they are. A schema that answers later (a promise) is not one
+ * a fake reads.
+ */
+export function settingsBySchema(feature: string, schema: StandardSchemaV1<unknown, unknown> | undefined, settings: FeatureSettings): FeatureSettings {
+  if (!schema) return settings;
+  const r = schema['~standard'].validate(settings);
+  if (r instanceof Promise) throw new Error(`${feature}'s settings schema answers later (a promise): a fake reads only one that answers at once`);
+  if (r.issues) throw new Error(`These are not settings ${feature} takes (${issuesSaid(r.issues)})`);
+  return r.value as FeatureSettings;
 }
 
 /** The device's budget, as the test sets it: each part told as it changes. */

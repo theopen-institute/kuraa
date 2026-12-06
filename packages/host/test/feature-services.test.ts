@@ -224,6 +224,43 @@ describe('a feature’s part for the person (0298, step 1)', () => {
     }
   });
 
+  it('reads its feature’s settings for the person, and is told as they change, not as another’s do (0205 part 4)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-person-part-settings-'));
+    let yours: { features: Record<string, unknown> } = { features: { mine: { colour: 'red' } } };
+    const heard: unknown[] = [];
+    const mine = defineHost({
+      id: 'mine',
+      person: (ctx) => {
+        heard.push(ctx.settings());
+        ctx.onSettings((s) => void heard.push(s));
+        return {};
+      },
+    });
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      const running = await startHost({ dir, managePerson: true, features: [mine], manifests: [manifestOf('mine')], run: { engines: [], components: [] }, yourSettings: async () => yours });
+      try {
+        expect(heard).toEqual([{ colour: 'red' }]);
+        yours = { features: { mine: { colour: 'blue' }, other: { x: 1 } } };
+        running.host.yourSettingsChanged?.();
+        await expect.poll(() => heard.length).toBe(2);
+        expect(heard[1]).toEqual({ colour: 'blue' });
+        // Another feature's changed: this one is not told.
+        yours = { features: { mine: { colour: 'blue' }, other: { x: 2 } } };
+        running.host.yourSettingsChanged?.();
+        // Then its own taken away: none.
+        yours = { features: {} };
+        running.host.yourSettingsChanged?.();
+        await expect.poll(() => heard.length).toBe(3);
+        expect(heard[2]).toEqual({});
+      } finally {
+        await running.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('is refused a service it does not say it uses', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-person-part-uses-'));
     let refused: string | null = null;

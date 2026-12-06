@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BYTES, defineRoute, RouteError } from '@kuraa/feature-kit';
-import { route } from '@kuraa/feature-kit/host';
+import { defineHost, route } from '@kuraa/feature-kit/host';
 import { definePage, SHELL_MENUS, type PageContext } from '@kuraa/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
 import { TextSelection } from 'prosemirror-state';
-import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, FAKE_ME } from '../src/fakes.js';
+import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakePersonContext, fakePlatform, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME } from '../src/fakes.js';
 
 describe('a host part’s fake context', () => {
   it('keeps the workspace’s files, and captures each commit, notice and message', async () => {
@@ -43,6 +43,28 @@ describe('a host part’s fake context', () => {
     await host.emit('rename', { from: 'a.md', to: 'b.md', folder: false });
     await host.setSettings({ on: 1 });
     expect(seen).toEqual(['a.md → b.md', '{"on":1}']);
+  });
+
+  it('gives its settings as its feature’s schema makes them, and refuses those it does not take (0417 §8)', async () => {
+    const feature = defineHost({ id: 'acme.count', settings: z.object({ words: z.number().int().positive().default(500) }) });
+    const host = fakeHostContext({ feature });
+    expect(host.settings()).toEqual({ words: 500 });
+    const seen: unknown[] = [];
+    host.onSettings((s) => void seen.push(s));
+    await host.setSettings({ words: 800 });
+    await expect(host.setSettings({ words: -1 })).rejects.toThrow(/These are not settings acme.count takes \(words: /);
+    expect(seen).toEqual([{ words: 800 }]);
+    expect(() => fakeHostContext({ feature, settings: { words: 'many' } })).toThrow(/not settings acme.count takes/);
+  });
+
+  it('gives a person part its settings for the person, and tells it as they change (0205 part 4)', async () => {
+    const ctx = fakePersonContext({ id: 'acme.mine', settings: { colour: 'red' } });
+    const seen: unknown[] = [];
+    ctx.onSettings((s) => void seen.push(s));
+    expect(ctx.settings()).toEqual({ colour: 'red' });
+    await ctx.setSettings({ colour: 'blue' });
+    expect(ctx.settings()).toEqual({ colour: 'blue' });
+    expect(seen).toEqual([{ colour: 'blue' }]);
   });
 
   it('runs its rounds on the test’s clock: paced by the budget, a nudge soon, none once closed', async () => {
@@ -181,6 +203,29 @@ describe('a page part’s fake context', () => {
     expect(() => ctx.service('acme.unnamed')).toThrow(/manifest/);
     expect(ctx.platform('haptics')).toBeNull();
     expect(ctx.platform('share')?.can({ text: 'x' })).toBe(true);
+  });
+
+  it('refuses settings saved that its host part’s schema does not take, as the host does (0417 §8)', async () => {
+    const ctx = fakePageContext({ settings: { label: 'A' }, settingsSchema: z.object({ label: z.string().max(3) }) });
+    await expect(ctx.settings.save({ label: 'Too long' })).rejects.toThrow(/These are not settings .* takes \(label: /);
+    expect(ctx.settings.get()).toEqual({ label: 'A' });
+    await ctx.settings.save({ label: 'B' });
+    expect(ctx.settings.get()).toEqual({ label: 'B' });
+  });
+
+  it('gives how the workspace syncs (kuraa.sync-state), and tells as it changes', () => {
+    const ctx = fakePageContext({ syncState: null });
+    const sync = ctx.service('kuraa.sync-state');
+    expect(sync.now()).toBeNull();
+    const seen: unknown[] = [];
+    const stop = sync.onChange((s) => void seen.push(s?.standings.map((x) => x.level) ?? null));
+    ctx.setSyncState(fakeSyncState([{ kind: 'device', id: 'd', name: 'desk', level: 'behind', why: { reason: 'away' } }]));
+    expect(sync.now()?.standings[0]?.name).toBe('desk');
+    stop();
+    ctx.setSyncState(null);
+    expect(seen).toEqual([['behind']]);
+    // Not given: not here, as any service its manifest does not name.
+    expect(() => fakePageContext().service('kuraa.sync-state')).toThrow(/manifest/);
   });
 });
 

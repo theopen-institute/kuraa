@@ -5,7 +5,7 @@
 import { documentOf, hostListed, ownFile, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa/feature-kit';
 import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa/feature-kit/host';
 import { KEPT_NAME } from '@kuraa/feature-kit/host';
-import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal } from './base.js';
+import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal, settingsBySchema } from './base.js';
 
 type DocumentType = NonNullable<ReturnType<WorkspaceContext['typeOf']>>;
 type ShownText = NonNullable<Awaited<ReturnType<WorkspaceContext['shownText']>>>;
@@ -157,6 +157,7 @@ export interface FakeHostOptions extends FakeBaseOptions {
   files?: { [path: string]: string };
   /** Documents open in rooms here, as their rooms have them now (`live`). */
   live?: { [path: string]: string };
+  /** Its settings for the workspace, as the workspace keeps them: given as its schema makes them, where it has one. */
   settings?: FeatureSettings;
   /** You: this host's person's identity ID (FAKE_ME where unsaid; null: none yet). */
   me?: string | null;
@@ -187,7 +188,10 @@ export interface FakeHostContext extends WorkspaceContext, FakeBase {
   readonly commits: FakeCommit[];
   /** Something happened: each handler the part has for it told, and awaited. */
   emit<E extends keyof FeatureEvents>(event: E, payload: FeatureEvents[E]): Promise<void>;
-  /** Its settings changed (here or in a merge): the part told. */
+  /**
+   * Its settings changed (saved here, or in a merge): the part told what its schema makes of them (0417 §4). Rejects,
+   * in the host's words, settings its schema does not take, as the host refuses them saved; the part not told.
+   */
   setSettings(settings: FeatureSettings): Promise<void>;
 }
 
@@ -204,7 +208,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   const commits: FakeCommit[] = [];
   const on = new Map<string, Set<(p: never) => void | Promise<void>>>();
   const settingsTold = new Set<(s: FeatureSettings) => void | Promise<void>>();
-  let settings = o.settings ?? {};
+  let settings = settingsBySchema(id, f?.settings, o.settings ?? {});
   const commit = (paths: string[], message: string, by?: Person | null) => void commits.push({ paths, message, by: by ?? null });
   const me = o.me === undefined ? FAKE_ME : o.me;
   const ctx: WorkspaceContext = {
@@ -298,8 +302,8 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       }
     },
     async setSettings(s: FeatureSettings) {
-      settings = s;
-      for (const fn of [...settingsTold]) await fn(s);
+      settings = settingsBySchema(id, f?.settings, s);
+      for (const fn of [...settingsTold]) await fn(settings);
     },
   });
 }
@@ -309,14 +313,34 @@ export interface FakePersonOptions extends FakeBaseOptions {
   feature?: HostFeature;
   /** The shown type a file of that name is (none where unsaid). */
   shownType?(name: string): ShownType | undefined;
+  /** Its settings for the person (0205, part 4): none where unsaid. */
+  settings?: FeatureSettings;
 }
 
 /** A fake person context, and what the test reads of it and does to it. */
-export interface FakePersonContext extends PersonContext, FakeBase {}
+export interface FakePersonContext extends PersonContext, FakeBase {
+  /** Its settings for the person changed (here, or on another computer of theirs): the part told. */
+  setSettings(settings: FeatureSettings): Promise<void>;
+}
 
-/** A host part's context for its person (0417 §4, §12): the base alone, faked as the workspace's is, and their formats. */
+/**
+ * A host part's context for its person (0417 §4, §12): the base, faked as the workspace's is, their formats, and its
+ * settings for them.
+ */
 export function fakePersonContext(o: FakePersonOptions = {}): FakePersonContext {
   const { base, fake } = fakeBase({ ...o, id: o.id ?? o.feature?.id });
-  const ctx: PersonContext = { ...base, shownType: (name) => o.shownType?.(name) };
-  return Object.assign(ctx, fake);
+  let settings = o.settings ?? {};
+  const settingsTold = new Set<(s: FeatureSettings) => void | Promise<void>>();
+  const ctx: PersonContext = {
+    ...base,
+    shownType: (name) => o.shownType?.(name),
+    settings: () => settings,
+    onSettings: (fn) => (settingsTold.add(fn), () => void settingsTold.delete(fn)),
+  };
+  return Object.assign(ctx, fake, {
+    async setSettings(s: FeatureSettings) {
+      settings = s;
+      for (const fn of [...settingsTold]) await fn(s);
+    },
+  });
 }

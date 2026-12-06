@@ -7,15 +7,28 @@
 //   its routes   GET documents (./routes.ts)
 //   it writes    nothing: details are set in the open document, as any edit
 //   its settings statuses: the statuses offered (a draft's usual stages, where none)
-import { defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
+import { z } from 'zod';
+import { defineHost, route } from '@kuraa/feature-kit/host';
 import { detailsOfText, hasDetails, isEmpty, type Details } from './details.js';
 import { DOCUMENTS } from './routes.js';
 
 export { detailsOfText, type Details } from './details.js';
 
+/**
+ * The workspace's settings for details (0417 §8: checked as saved, a save that does not match refused, saying why): the
+ * statuses offered, keywords' colours, and its own fields (0210), each null or left out for none. What each holds is read
+ * again, leniently, where it is used (store.ts).
+ */
+export const DetailsSettings = z.object({
+  statuses: z.array(z.string()).nullish(),
+  keywordColours: z.record(z.string(), z.string().regex(/^\s*#[0-9a-f]{3,8}\s*$/i, 'a keyword’s colour is written as #rrggbb')).nullish(),
+  fields: z.array(z.looseObject({ key: z.string() })).nullish(),
+});
+
 export const detailsFeature = defineHost({
   id: 'details',
-  workspace(ctx: WorkspaceContext) {
+  settings: DetailsSettings,
+  workspace(ctx) {
     /** What is known of each document's details, by path: only those with any. */
     let known: Map<string, Details> | null = null;
     const readAll = async () => {

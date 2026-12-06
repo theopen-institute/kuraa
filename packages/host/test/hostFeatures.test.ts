@@ -2,10 +2,11 @@
 // in the order they are listed, an `open()` that answers later or fails, a name
 // that would reach another's files, what each is told, closing, and refreshing.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineRoute } from '@kuraa/feature-kit';
+import { z } from 'zod';
 import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa/feature-kit/host';
 
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value: value as string }) } } });
@@ -27,6 +28,7 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
   dirs.push(dir);
   mkdirSync(join(dir, '.kuraa'));
   const logs: string[] = [];
+  const commits: string[] = [];
   const port = {
     log: (m: string) => void logs.push(m),
     serial: <T>(fn: () => Promise<T>) => fn(),
@@ -34,7 +36,10 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
     ensureFormat: async () => undefined,
     resolvePath: (p: string) => join(dir, p),
     writeAtomic: async (abs: string, text: string) => writeFileSync(abs, text),
-    commitPaths: async () => null,
+    commitPaths: async (_paths: string[], message: string) => {
+      commits.push(message);
+      return null;
+    },
     commitIntoSpace: async () => null,
     spaceOf: () => null,
     canWrite: async () => true,
@@ -57,10 +62,89 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
     writeFileSync(join(dir, '.kuraa/features.json'), JSON.stringify(entries));
     await host.refresh();
   };
-  return { dir, host, logs, say };
+  /** What .kuraa/features.json says now. */
+  const kept = () => JSON.parse(readFileSync(join(dir, '.kuraa/features.json'), 'utf8')) as Record<string, unknown>;
+  return { dir, host, logs, say, commits, kept };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe('the workspace’s slots (0417 §7)', () => {
+  const ADA = { name: 'Ada', email: 'ada@example.org', color: '#000' };
+  const giving = (id: string) => defineHost({ id, workspace: () => ({ contributes: [contribute(NEW_DOCUMENT, { fields: () => ({ [id]: true }) }), contribute(COMPILE_FOLDER, { compile: async () => id })] }) });
+  const uses = { 'kuraa.new-document': '1.0', 'kuraa.compile-folder': '1.0' };
+  const two = () => setUp([giving('kuraa'), giving('acme')], [manifestOf('kuraa', { uses, onByDefault: true, label: 'Kuraa' }), manifestOf('acme', { uses, onByDefault: true, label: 'Acme' })]);
+
+  it('take the feature the workspace chose, else the first in use (Kuraa’s own, listed first); what asks all asks all', async () => {
+    const { host, say } = two();
+    await say({});
+    expect(await host.compileFolder('', null, 'html')).toBe('kuraa');
+    await say({ $slots: { compileFolder: 'acme' } });
+    expect(await host.compileFolder('', null, 'html')).toBe('acme');
+    expect(host.slotChoices()).toEqual({ compileFolder: 'acme' });
+    // A new document's fields are asked of every feature in use, as before: not a slot.
+    expect(host.newDocumentFields('new.md', '')).toEqual({ kuraa: true, acme: true });
+    // The one chosen not in use: Kuraa's own.
+    await say({ acme: { on: false }, $slots: { compileFolder: 'acme' } });
+    expect(await host.compileFolder('', null, 'html')).toBe('kuraa');
+    // One that is no slot, or names no feature, is passed over.
+    await say({ $slots: { compileFolder: 7, nowhere: 'acme' } });
+    expect(host.slotChoices()).toEqual({});
+    expect(await host.compileFolder('', null, 'html')).toBe('kuraa');
+  });
+
+  it('are chosen for the workspace beside its features’ entries, committed, and kept as features are switched', async () => {
+    const { host, say, commits, kept } = two();
+    await say({ acme: { note: 'x' } });
+    expect(await host.setSlot('compileFolder', 'acme', ADA)).toEqual({ compileFolder: 'acme' });
+    expect(kept()).toEqual({ $slots: { compileFolder: 'acme' }, acme: { note: 'x' } });
+    expect(commits).toEqual(['Choose Acme for compiling folders']);
+    expect(await host.compileFolder('', null, 'html')).toBe('acme');
+    // A feature switched writes its entry, and leaves the slots as they were.
+    await host.setWorkspace('kuraa', { on: false }, ADA);
+    expect(kept()).toEqual({ $slots: { compileFolder: 'acme' }, acme: { note: 'x' }, kuraa: { on: false } });
+    // Kuraa's own again: nothing kept of it.
+    await host.setWorkspace('kuraa', { on: true }, ADA);
+    expect(await host.setSlot('compileFolder', null, ADA)).toEqual({});
+    expect(kept()).toEqual({ acme: { note: 'x' } });
+    expect(commits.at(-1)).toBe('Choose Kuraa’s own for compiling folders');
+    await expect(host.setSlot('navigation', 'acme', ADA)).rejects.toThrow(/not one of a workspace's slots/);
+    await expect(host.setSlot('search', '../x', ADA)).rejects.toThrow(/not a feature's id/);
+  });
+});
+
+describe('a feature’s settings, by its schema (0417 §8)', () => {
+  const Shaped = z.object({ words: z.number().int().positive().default(500), note: z.string().optional() });
+  const shapedFeature = (heard: unknown[]) => defineHost({
+    id: 'shaped',
+    settings: Shaped,
+    workspace: (ctx) => {
+      heard.push(ctx.settings());
+      ctx.onSettings((s) => void heard.push(s));
+      return {};
+    },
+  });
+
+  it('refuses a save that does not match, saying why; its parts get them parsed, defaults filled in', async () => {
+    const heard: unknown[] = [];
+    const { host, say, logs, kept } = setUp([shapedFeature(heard)], [manifestOf('shaped', { onByDefault: true, label: 'Shaped' })]);
+    await say({});
+    expect(heard).toEqual([{ words: 500 }]);
+    await expect(host.setWorkspace('shaped', { settings: { words: -3 } }, null)).rejects.toThrow(/These are not settings Shaped takes \(words: .+\)/);
+    expect(kept()).toEqual({});
+    await host.setWorkspace('shaped', { settings: { words: 800, note: 'draft' } }, null);
+    expect(kept()).toEqual({ shaped: { words: 800, note: 'draft' } });
+    await vi.waitFor(() => expect(heard).toHaveLength(2), { timeout: 5000, interval: 10 });
+    expect(heard[1]).toEqual({ words: 800, note: 'draft' });
+    expect(host.settings('shaped')).toEqual({ words: 800, note: 'draft' });
+    // Kept as the workspace says them (a hand edit, another device's older Kuraa) and not matching: said once, and its
+    // parts get the defaults rather than what does not match.
+    await say({ shaped: { words: 'many' } });
+    await say({ shaped: { words: 'many' } });
+    expect(host.settings('shaped')).toEqual({ words: 500 });
+    expect(logs.filter((l) => /the settings of Shaped are not as it says \(words: /.test(l))).toHaveLength(1);
+  });
+});
 
 describe('the host’s features', () => {
   it('ask the features in use in the order they are listed, however they were turned off and on', async () => {

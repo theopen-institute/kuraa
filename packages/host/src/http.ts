@@ -1230,6 +1230,16 @@ const FEATURE_IN_PATH = '([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)';
 const FEATURE_ROUTE = new RegExp(`^/api/features/${FEATURE_IN_PATH}/(.+)$`);
 const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status(), missing: host.features.missing() })),
+  // What the workspace chose for its slots (0417 §7: by slot, a feature's id), and choosing one, or (null) Kuraa's own.
+  route('GET', '/api/slots', async ({ host, res }) => send(res, 200, { slots: host.features.slotChoices() })),
+  route('PATCH', '/api/slots', async ({ host, req, res }) => {
+    const b = await readChecked(req, body({
+      slot: z.string({ error: 'The slot (slot) is its name' }),
+      feature: z.string({ error: 'The feature (feature) is its id, or null for Kuraa’s own' }).nullable(),
+      by: opaque,
+    }));
+    send(res, 200, { slots: await host.features.setSlot(b.slot, b.feature, personOf(b.by)) });
+  }),
   // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
   route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: (host.options.themes ?? []).map(({ id, theme }) => ({ id, theme })) })),
   // The styles the host's owner added (0212, step 4): CSS, full access, shown only to those who choose one.

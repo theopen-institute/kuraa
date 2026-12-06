@@ -2,10 +2,10 @@
 // recorded, its settings in memory, its routes answered by the handlers the test gives (checked by their definitions,
 // as the host checks them), any `may` refused on request, and services given or absent. Started with `start(page)`,
 // its contributions read with `contributionsOf`.
-import { isBytes, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef } from '@kuraa/feature-kit';
+import { isBytes, KURAA_SYNC_STATE, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1, type SyncState, type SyncStateService } from '@kuraa/feature-kit';
 import { callRoute, type PartRoute } from '@kuraa/feature-kit/host';
 import type { DialogOptions, Elsewhere, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, SettingsPlace, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa/feature-kit/client';
-import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal } from './base.js';
+import { budgetOf, EVERY_MAY, FAKE_ME, FAKE_PERSON, listeners, refusal, settingsBySchema } from './base.js';
 
 type DocumentType = NonNullable<ReturnType<PageContext['files']['typeOf']>>;
 
@@ -18,7 +18,17 @@ export interface FakePageOptions {
   /** How the host says the feature stands, beside what the fake says (on, its settings, its `may`). */
   status?: Partial<FeatureStatus>;
   settings?: FeatureSettings;
+  /**
+   * Its host part's settings schema (`HostFeature.settings`, 0417 §4): settings saved that it does not take are refused,
+   * in the host's words, as the host refuses them.
+   */
+  settingsSchema?: StandardSchemaV1<unknown, unknown>;
   you?: FeatureSettings;
+  /**
+   * How the workspace syncs (`kuraa.sync-state`, 0417 §6), for a part whose manifest names it: given as the service's
+   * `now()` (null: not read yet), changed with `setSyncState`. Unsaid: the service is not here.
+   */
+  syncState?: SyncState | null;
   /** What its manifest's `may` says: every entry where unsaid. A member needing one not here refuses, as the page's does. */
   may?: readonly string[];
   /** Its host part's routes (`route(def, handler)`, or the part's own `routes`): what `ctx.route` asks. */
@@ -80,6 +90,8 @@ export interface FakePageContext extends PageContext {
   tell(message: Json, path?: string | null): void;
   /** Its settings for the workspace changed (here or by anyone in it). */
   setSettings(settings: FeatureSettings): void;
+  /** How the workspace syncs changed (`kuraa.sync-state`): those listening told. */
+  setSyncState(state: SyncState | null): void;
   setBudget(budget: Budget): void;
   /** The workspace's files changed. */
   setFiles(files: NavigationFile[]): void;
@@ -98,6 +110,11 @@ export function contributionsOf<T>(part: PagePart | { contributes?: readonly Con
   return (part?.contributes ?? []).filter((c) => c.point.id === point.id && c.point.version === point.version).map((c) => c.contribution as T);
 }
 
+/** How a workspace syncs (`kuraa.sync-state`), as a test says it: its devices' and online copies' standings, the rest as all is well. */
+export function fakeSyncState(standings: SyncState['standings'] = [], more: Partial<Omit<SyncState, 'standings'>> = {}): SyncState {
+  return { removed: false, offline: false, noContactSince: null, standings, ...more };
+}
+
 /** An element for a popover or a dialog: the page's, where the test has one; else a bare stand-in. */
 const element = (): HTMLElement => (globalThis.document?.createElement('div') ?? { dataset: {} }) as HTMLElement;
 
@@ -113,6 +130,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
   const b = budgetOf(o.budget ?? SPEND);
   let settings = o.settings ?? {};
   let you = o.you ?? {};
+  let syncState = o.syncState ?? null;
   let files = [...(o.files ?? [])];
   const order = { ...o.order };
   let alone = false;
@@ -124,7 +142,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     subs.add(once);
     return once;
   };
-  const told = { settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>() };
+  const told = { sync: listeners<[SyncState | null]>(), settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>() };
   const check = (entry: string, doing: string) => {
     if (!may.includes(entry)) throw refusal(id, entry, doing);
   };
@@ -168,6 +186,8 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     mounted.stop = mount(t.element, t);
     return t;
   };
+  // How the workspace syncs (`kuraa.sync-state`): as the test says, those listening told as it changes.
+  const syncService: SyncStateService = { now: () => syncState, onChange: (fn) => sub(told.sync.add(fn)) };
   const ctx: PageContext = {
     person: () => person,
     people: async () => o.people ?? {},
@@ -179,7 +199,11 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     },
     settings: {
       get: () => settings,
-      save: async (s) => told.settings.tell((settings = s)),
+      // Refused, as the host refuses them, where its schema does not take them.
+      save: async (s) => {
+        settingsBySchema(id, o.settingsSchema, s);
+        told.settings.tell((settings = s));
+      },
       onChanged: (fn) => sub(told.settings.add(fn)),
     },
     // Asked as the host would ask its part's route: what is sent checked by the definition, then the reply.
@@ -200,6 +224,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     },
     platform: (name) => o.platform?.get(name) ?? null,
     service: ((name: string) => {
+      if (name === KURAA_SYNC_STATE && o.syncState !== undefined) return syncService;
       if (!o.services || !(name in o.services)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so`);
       return o.services[name] ?? null;
     }) as PageContext['service'],
@@ -283,6 +308,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
   return Object.assign(ctx, rec, {
     tell: (message: Json, path: string | null = null) => told.message.tell(message, path),
     setSettings: (s: FeatureSettings) => told.settings.tell((settings = s)),
+    setSyncState: (s: SyncState | null) => told.sync.tell((syncState = s)),
     setBudget: b.setBudget,
     setFiles: (f: NavigationFile[]) => {
       files = [...f];

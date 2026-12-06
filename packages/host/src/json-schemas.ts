@@ -9,7 +9,7 @@
 //   would then carry (the second core review's §4). A file a schema passes may still be refused; one it refuses
 //   always is.
 // - A workspace's .kuraa/features.json: each feature's `on` and its settings, by its id, as the host reads it.
-import { FEATURE_ID } from '@kuraa/feature-kit';
+import { FEATURE_ID, SLOTS_KEY, WORKSPACE_SLOTS } from '@kuraa/feature-kit';
 import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa/feature-kit/theme';
 import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa/feature-kit/language';
 import { manifestJsonSchema } from './manifest-schema.js';
@@ -105,19 +105,32 @@ export function languagePackJsonSchema(): Record<string, unknown> {
   };
 }
 
-/** A workspace's .kuraa/features.json: by feature id, whether it is on and its settings for the workspace. */
+/**
+ * A workspace's .kuraa/features.json: by feature id, whether it is on and its settings for the workspace; and what the
+ * workspace chose for its slots (0417 §7, `$slots`).
+ */
 export function workspaceFeaturesJsonSchema(): Record<string, unknown> {
   return {
     $schema: DRAFT,
     title: 'A Kuraa workspace’s features (.kuraa/features.json)',
-    description: 'By feature id: whether it is on in the workspace, and its settings there. An entry whose id is not a feature’s, or that is not an object, is passed over.',
+    description: 'By feature id: whether it is on in the workspace, and its settings there; and, under "$slots", the feature chosen for each of the workspace’s slots. An entry whose id is not a feature’s, or that is not an object, is passed over.',
     type: 'object',
-    propertyNames: { pattern: FEATURE_ID.source },
-    additionalProperties: {
-      type: 'object',
-      properties: { on: { type: 'boolean', description: 'Whether it is on in the workspace; as the feature says where not given.' } },
-      additionalProperties: { description: 'One of its settings, as the feature declares it.' },
+    properties: {
+      [SLOTS_KEY]: {
+        type: 'object',
+        description: 'By slot (one contribution at a time: which search, which compiles folders), the id of the feature chosen for it; Kuraa’s own where a slot is not named, or the one named is not in use.',
+        propertyNames: { enum: [...WORKSPACE_SLOTS] },
+        additionalProperties: { type: 'string', pattern: FEATURE_ID.source },
+      },
     },
+    patternProperties: {
+      [FEATURE_ID.source]: {
+        type: 'object',
+        properties: { on: { type: 'boolean', description: 'Whether it is on in the workspace; as the feature says where not given.' } },
+        additionalProperties: { description: 'One of its settings, as the feature declares it (its schema, where it has one).' },
+      },
+    },
+    additionalProperties: false,
   };
 }
 

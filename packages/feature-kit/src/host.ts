@@ -6,7 +6,7 @@ import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
 import type { Budget } from './budget.js';
 import type { Notice } from './notices.js';
-import { RouteError, checked, isBytes, queryObject, queryString, type BytesReply, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply } from './routes.js';
+import { RouteError, checked, isBytes, queryObject, queryString, type BytesReply, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from './routes.js';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
 import { extensionPoint, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
@@ -21,10 +21,20 @@ export type MemoryLevel = 'low' | 'critical';
  * on, and `person`, made once for its person. Its name, its description and whether it is on by default are its
  * manifest's (`label`, `description`, `onByDefault`); a feature with no work in the background has no host part. The
  * version of the contract it was written for is its manifest's (`requires` `kuraa.host`, 0403): nothing in it says one.
+ *
+ * `Settings` is what its workspace parts are given of its settings: what its `settings` schema makes of them, where it
+ * declares one (`defineHost` works it out).
  */
-export interface HostFeature {
+export interface HostFeature<Settings = FeatureSettings> {
   /** Its id (FEATURE_ID): 'annotations', one its manifest brings. */
   id: string;
+  /**
+   * What its settings for a workspace are (0417 §4), as a schema any validator that speaks Standard Schema makes (zod,
+   * valibot, arktype), as a route's body is: settings saved that do not match it are refused, saying why, and its parts
+   * are given what it makes of them (`settings()`, `onSettings`, `files`). Settings in the workspace's file that do not
+   * match (edited by hand, an older version's) are said in the log, and its parts given what it makes of none.
+   */
+  settings?: StandardSchemaV1<unknown, Settings>;
   /** The open-source projects it rests on, for Settings › Acknowledgments (0267). */
   acknowledges?: Acknowledgment[];
   /**
@@ -53,7 +63,7 @@ export interface HostFeature {
    */
   companions?: string[];
   /** Files of its own besides companions (a codebook), by the workspace's settings: the only others it may write. */
-  files?(settings: FeatureSettings): string[];
+  files?(settings: Settings): string[];
   /**
    * Names of files it may write wherever they are in the workspace (0088: a
    * manuscript's `_quarto.yml`), besides those `files` declares; `*` stands for
@@ -80,7 +90,7 @@ export interface HostFeature {
    * (`ctx.kept(name).remove()`), to be made again. Its part is made once this has finished; one that throws is logged,
    * and the part is not made.
    */
-  migrate?(from: number, ctx: WorkspaceContext): void | Promise<void>;
+  migrate?(from: number, ctx: WorkspaceContext<Settings>): void | Promise<void>;
   /**
    * What it brings to points (0146), whatever the workspace: `contribute(point, …)`, or, where what it gives reads the
    * workspace as it does, `contributeOpened(point, (ctx) => …)`, made from its context for each workspace it is open
@@ -89,7 +99,7 @@ export interface HostFeature {
    */
   contributes?: Contribution[];
   /** Its part for one workspace: made where it is on; closed when it goes off, or the host stops. */
-  workspace?(ctx: WorkspaceContext): WorkspacePart;
+  workspace?(ctx: WorkspaceContext<Settings>): WorkspacePart;
   /**
    * Its part that is the person's, not a workspace's (0298, step 1): made once for the person while a host that
    * manages its person runs (the desktop app, the command line's own host; never a server's, nor a host open to the
@@ -486,12 +496,15 @@ export interface Round {
 /** A queue (BaseContext.serial): `fn` once what was given before has finished. */
 export type Serial = <T>(fn: () => T | Promise<T>) => Promise<T>;
 
-/** What the host gives a feature's part for one workspace: the base, and the workspace's own. */
-export interface WorkspaceContext extends BaseContext {
-  /** Its settings for the workspace, as they are now. */
-  settings(): FeatureSettings;
+/**
+ * What the host gives a feature's part for one workspace: the base, and the workspace's own. `Settings`: what its
+ * settings schema makes of its settings (`HostFeature.settings`), else them as the workspace keeps them.
+ */
+export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
+  /** Its settings for the workspace, as they are now: what its schema makes of them, where it declares one. */
+  settings(): Settings;
   /** Told when its settings for the workspace change (here or in a merge). Returns how to stop. */
-  onSettings(fn: (settings: FeatureSettings) => void | Promise<void>): () => void;
+  onSettings(fn: (settings: Settings) => void | Promise<void>): () => void;
   /** Tell its page halves: those with `path` open; without one, every page of the workspace, a document open or not (0305). */
   tell(message: Json, path?: string): void;
   /**
@@ -719,6 +732,13 @@ export type ResolvedLinks = { [href: string]: { to: string | null; text: string 
 export interface PersonContext extends BaseContext {
   /** The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is. */
   shownType(name: string): ShownType | undefined;
+  /**
+   * Its settings for the person (0205, part 4: what its page part has from `ctx.you`), as their settings keep them, on
+   * every computer of theirs where the hub keeps their settings; none where it keeps none.
+   */
+  settings(): FeatureSettings;
+  /** Told when its settings for the person change, here or on another computer of theirs. Returns how to stop. */
+  onSettings(fn: (settings: FeatureSettings) => void | Promise<void>): () => void;
 }
 
 /** A feature's person part, as made (0298, step 1). */
@@ -753,14 +773,17 @@ export interface WorkspacePart {
  * The core's own points (0417 §5, 0418 §2): what the core asks of the features in use, each a point a feature
  * contributes to as to any other, its manifest naming it (`"uses": { "kuraa.compile-folder": "1.0" }`). A workspace
  * part's contributions are made for its workspace (`WorkspacePart.contributes`); `FOLDER_TEXT` and `COMMIT_LINE`, which
- * read nothing of one, are the feature's own (`HostFeature.contributes`). Where the core takes one answer, it takes
- * the first feature in use's, in the order components are listed; where it asks all, each in turn.
+ * read nothing of one, are the feature's own (`HostFeature.contributes`). Where the core takes one answer (compiling a
+ * folder, sending back, a draft's text, links in a render, a folder's text), the point is a slot (0417 §7): it asks the
+ * feature chosen for it in Settings › Workspace, kept in the workspace (`.kuraa/features.json`'s `$slots`, the same for
+ * everyone in it), or, none chosen or the chosen not in use, the first in use in the order components are listed (Kuraa's
+ * own first). Where it asks all, each in turn.
  */
 
 /**
  * A folder ('' the top level) joined into one document, to render it in a format (`html`, `docx`, `pdf`, `epub`), as
  * `request` asks (what that holds is the feature's to say: 0126). The core renders a folder (a path ending in `/`) by
- * asking the first feature in use that contributes this, and keeps its outputs as for a document. A string says why
+ * asking the one that fills the slot (`compileFolder`), and keeps its outputs as for a document. A string says why
  * there is nothing to render.
  */
 export interface CompileFolder {
@@ -784,8 +807,8 @@ export const NEW_DOCUMENT = extensionPoint<NewDocument>('kuraa.new-document', 1)
 /**
  * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy), as
  * it goes back to the document there: the text for their own file beside it there (null: none), or undefined to leave
- * that as it is. Asked of the feature whose companion it is, in the workspace the document is in; quick, and never
- * throwing.
+ * that as it is. Asked of the feature whose companion it is (the slot's, `sendBack`, where more than one has it), in
+ * the workspace the document is in; quick, and never throwing.
  */
 export interface SendBackTo {
   send(o: SendBack): string | null | undefined;
@@ -794,8 +817,8 @@ export const SEND_BACK = extensionPoint<SendBackTo>('kuraa.send-back', 1);
 
 /**
  * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New
- * document, ＋), by its path, the file not made yet. Asked of the features in use in turn as its room opens; the first
- * to give text has it, null for none. The host begins the draft with that text, the fields features give a new document
+ * document, ＋), by its path, the file not made yet. Asked of the one that fills the slot (`draftText`) as its room
+ * opens; null for none. The host begins the draft with that text, the fields features give a new document
  * (`NEW_DOCUMENT`) set in its header; it is still written only once something is typed in it. Never throwing (one that
  * throws or rejects is logged and taken as giving none).
  */
@@ -806,8 +829,8 @@ export const DRAFT_TEXT = extensionPoint<DraftText>('kuraa.draft-text', 1);
 
 /**
  * Links of its own in what is about to be rendered (0182: `doc:` links), resolved: each by its address as written, to
- * a section of the book (`#` and its anchor) or to its words alone, and the text an autolink reads as. Asked of every
- * feature in use; the first to resolve an address has it.
+ * a section of the book (`#` and its anchor) or to its words alone, and the text an autolink reads as. Asked of the
+ * one that fills the slot (`renderLinks`).
  */
 export interface RenderLinks {
   resolve(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
@@ -822,8 +845,8 @@ export const OUTSIDE_LINKS = extensionPoint<OutsideLinks>('kuraa.outside-links',
 
 /**
  * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
- * its name among `names` (what is directly in the folder); null for none. The core asks the features in use in turn
- * and takes the first answer, and gives it to every view and every host half (`folderText`), so a folder with text is
+ * its name among `names` (what is directly in the folder); null for none. The core asks the one that fills the slot
+ * (`folderText`, the same choice as the page's `shell.providers` `folderText`), and gives it to every view and every host half (`folderText`), so a folder with text is
  * the same thing in the file tree, the corkboard and Compile.
  */
 export interface FolderText {
@@ -951,7 +974,10 @@ export interface WorkspaceIndexService {
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the page's contract has it). */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
-/** A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. */
-export function defineHost(feature: HostFeature): HostFeature {
-  return feature;
+/**
+ * A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. Where it
+ * declares a `settings` schema, its parts' settings are typed from it.
+ */
+export function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature {
+  return feature as unknown as HostFeature;
 }

@@ -31,6 +31,8 @@ export const S = {
   made: (name: string) => `${name} is a document set: click it in the files to see its list.`,
   // The list.
   summary: (all: number, shown: number) => (shown === all ? items(all) : `${n(shown)} of ${items(all)}`),
+  loading: 'Loading the documents…',
+  tryAgain: 'Try again',
   notASet: 'This folder is not a document set any more.',
   makeAgain: 'Make it one again',
   empty: 'No documents in this set yet: add one below.',

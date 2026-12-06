@@ -78,7 +78,26 @@ pnpm test:unit                    # the unit tests without the host's network on
 pnpm test:integration             # those: hosts, servers, real network connections
 pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
 pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
+pnpm compat                       # the kits against the last release's: what would break an old component
+pnpm compat --write               # compat/declarations/ written from the kits now (commit it with any kit change)
 ```
+
+**The kits' compatibility** ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7).
+`compat/declarations/` holds each kit's bundled declarations and its points (`kits.json`: `POINTS`, `SERVED`), as
+committed with the kits: a change to a kit's declarations or points runs `pnpm compat --write` and commits the folder,
+and a conflict in it is resolved by running it again. `pnpm compat` refuses where the folder is not the kits' own, then
+compares it with the folder at the last release (the newest tag `v*` that has one; until then the first commit that
+has one), by tsc: what the host gives must still fit an old consumer, what components give must still satisfy the new
+contract, every point offered must still be served, no type or run-time export may go
+([Making components](Making-components.md#what-a-release-refuses) says what it refuses). A kit not yet published only
+has its breaks told (`--strict` refuses them too). CI's Check workflow runs it on every push, and `pnpm release` asks it
+of the commit it releases against the last release (`--release <last> <commit>`, both as git has them).
+
+**The frozen test components** (§7). `packages/component-test/frozen/<kit>-<major>/` holds, for each kit with points, a
+small component built against its current major, its build in `built/` committed and never made again; the test
+`packages/component-test/test/frozen.test.ts` runs each against today's host and page. At a point's new major, a new one
+is built beside the old (`node packages/component-test/frozen/build.mjs <folder>`, which refuses one built already), and
+the old one is kept: it then runs through the translation, and the test says whether it still works.
 
 While working and before a merge, the tests a change reaches (`vitest related`, `pnpm test:integration`
 for the host, the server and the peers, and the specs `pnpm e2e-for` names); the whole suite, every

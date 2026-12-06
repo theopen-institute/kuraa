@@ -2440,6 +2440,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      lucide:
+        specifier: ^1.87.0
+        version: 1.87.0
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

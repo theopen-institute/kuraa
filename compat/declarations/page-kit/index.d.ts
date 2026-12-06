@@ -1163,7 +1163,7 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "5.0";
-    readonly 'shell.surfaces': "1.1";
+    readonly 'shell.surfaces': "1.2";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.1";
@@ -2073,6 +2073,11 @@ interface NavigationRegion {
      */
     o?: {
         chosen?(id: string): void;
+        /**
+         * The workspaces alone, to choose among: none to add, no Settings, not `more` (0429: *Into ▾* above a view of yours).
+         * @since shell.surfaces 1.2
+         */
+        workspacesOnly?: boolean;
     }): void;
     /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
     settings(): void;

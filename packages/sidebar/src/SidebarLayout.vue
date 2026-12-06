@@ -161,9 +161,9 @@ function openPlaces(e: MouseEvent) {
     : [];
   nav.workspaceMenu(e.currentTarget as HTMLElement, [...folder, ...more], { chosen: leaveYours });
 }
-/** *Into ▾* above one of yours (0429): the workspaces alone; one chosen is opened, and yours stays shown. */
+/** *Into ▾* above one of yours (0429): the workspaces alone, nothing to add, no Settings; one chosen is opened, and yours stays shown. */
 function openInto(e: MouseEvent) {
-  nav.workspaceMenu(e.currentTarget as HTMLElement);
+  nav.workspaceMenu(e.currentTarget as HTMLElement, [], { workspacesOnly: true });
 }
 /** The header's name: the place shown, the workspace or one of yours. */
 const placeName = computed(() => yoursShown.value?.label ?? workspace.value.name);

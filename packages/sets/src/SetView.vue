@@ -186,8 +186,8 @@ const rows = computed(() => {
 const properties = computed(() => set.value?.properties ?? []);
 /** How many columns come before the title (more than there are: it comes last). */
 const titleAt = computed(() => Math.min(set.value?.list.titleAt ?? 0, properties.value.length));
-/** The columns in the list's order: each property, and the title (null) where the set puts it. */
-const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0, titleAt.value), null, ...properties.value.slice(titleAt.value)]);
+/** The columns in the list's order: each property not hidden (0437), and the title (null) where the set puts it. */
+const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0, titleAt.value), null, ...properties.value.slice(titleAt.value)].filter((p) => !p?.hidden));
 /**
  * One grid for the whole list, its rows sharing its columns (subgrid), so each column lines up from the heading down:
  * each property's as wide as its heading or its widest value (0278; a long text's no wider than 20em), the title
@@ -569,7 +569,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
       </div>
       <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" @close="showFilters = false" />
       <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" @close="showSort = false" />
-      <SetColumns v-if="showColumns" :set="set" :items="items" @update="updateColumns" @close="showColumns = false" />
+      <SetColumns v-if="showColumns" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" @close="showColumns = false" />
 
       <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
         <div class="sets-row sets-rows-head" role="row" data-testid="set-head">

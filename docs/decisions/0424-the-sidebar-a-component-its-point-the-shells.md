@@ -78,4 +78,3 @@ kernel that feature-kit gives.
   `sidebar-…` or names no stylesheet of the page uses; nothing yet keeps a component's names apart (a prefix the check
   asks for, or a shadow root, would), which is a question for the guidelines.
 - **The light's colours** (connected, connecting, off) are the sidebar's own: the theme has no values for them.
-- **0423 names this record 0422**, the number it expected; another worktree's record took 0422 first.

@@ -831,17 +831,21 @@ function applyStart() {
 }
 watch(view, applyStart, { flush: 'post' });
 const documentActions = {
-  /** Show a match, a range of its text (offsets in its text), its first conflict or the start of its text, once it is open. */
+  /**
+   * Show a match, a range of its text (offsets in its text), its first conflict or the start of its text, once it is
+   * open. Given as it opens (the shell held it), after the page has drawn what the view brings (the bands over and under
+   * the title), as the scroll to it is measured against them.
+   */
   reveal(at: Reveal) {
     if (at.kind === 'match') {
       pendingReveal = at.match;
-      applyReveal();
+      void nextTick(applyReveal);
     } else if (at.kind === 'range') {
       pendingRange = { from: at.from, to: at.to };
-      applyRange();
+      void nextTick(applyRange);
     } else if (at.kind === 'conflict') {
       pendingConflict = true;
-      applyConflict();
+      void nextTick(applyConflict);
     } else {
       pendingStart = true;
       applyStart();

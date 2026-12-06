@@ -478,7 +478,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         return rooms ? ({ open: (path, options) => {
           may('workspace.live', 'opens a document live');
           return rooms.open(path, options);
-        } } satisfies RoomsService) : null;
+        }, opens: (path) => rooms.opens(path) } satisfies RoomsService) : null;
       }
       // The device's, by the same name (0369): 'platform.speech'.
       if (name.startsWith('platform.')) return platform(name.slice('platform.'.length));

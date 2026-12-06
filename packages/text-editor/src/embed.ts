@@ -20,7 +20,9 @@ import Editor from './Editor.vue';
 export function editorEmbed(ctx: PageContext): EditorEmbed {
   return {
     document(element, path, o): EmbeddedEditor {
-      const type = ctx.files.typeOf(path);
+      // Refused until the workspace lists the file (one just made may not be yet), as its room would not open: the
+      // caller tries again.
+      const type = ctx.service('kuraa.rooms').opens(path) ? ctx.files.typeOf(path) : undefined;
       if (!type) throw new Error(S.editor.cannotEmbed(path));
       let opened: OpenDocument | null = null;
       const frame: DocumentTabFrame = {

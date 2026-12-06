@@ -966,6 +966,7 @@ const blocks = blocksService((d) => api.value.keepDrawing(d));
 // drawn in (its standing, its access, its edits on their way, as the pane shows them), any other by none.
 const roomsService: RoomsService = {
   open: (p, o) => rooms.serviceFor(o?.tab ? docs.groupOf(o.tab) : null).open(p, { draft: !!o?.draft }),
+  opens: (p) => rooms.serviceFor(null).opens(p),
 };
 /** What a pane's past version is drawn with (`shell.tabs`' DocumentVersionFrame): what was fetched, and what is done with it. */
 function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {

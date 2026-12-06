@@ -223,7 +223,7 @@ and so may any surface of yours.
 `kuraa.rooms` opens a document live: its room, as every editor of it edits it (`open(path)`, `ready`, `standing()`,
 who is here, a component's `state(feature)`, `fileText()`, whether the person may change it (`mayChange()`, and
 `onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`);
-opened with `{ tab }`, the document tab it is drawn in, it is held by that tab's pane, whose bars say how it stands. What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
+opened with `{ tab }`, the document tab it is drawn in, it is held by that tab's pane, whose bars say how it stands. `opens(path)` says whether a document's room opens now (a file just made may not be listed yet). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
 `snapshot`), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
 `may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.

@@ -420,7 +420,7 @@ export function useRooms(ctx: RoomsContext) {
     serviceFor(holder: string | null): RoomsService {
       let s = services.get(holder);
       if (!s) {
-        s = { open: (path, options) => openRoom(path, !!options?.draft, holder) };
+        s = { open: (path, options) => openRoom(path, !!options?.draft, holder), opens: (path) => !!ctx.typeOf(path) };
         services.set(holder, s);
       }
       return s;

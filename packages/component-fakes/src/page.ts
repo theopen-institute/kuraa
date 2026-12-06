@@ -256,6 +256,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
           check('workspace.live', 'opens a document live');
           return o.rooms!.open(path, options);
         },
+        opens: (path) => o.rooms!.opens(path),
       }
     : null;
   // Its drags (0426 H4: `ctx.drag`), drags.ts: items, targets, lists scrolled, listeners, a drag played by the test.

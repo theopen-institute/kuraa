@@ -32,6 +32,12 @@ export interface RoomsService {
    * @since kuraa.rooms 1.0
    */
   open(path: string, options?: { draft?: boolean; tab?: DocumentTabFrame }): Room;
+  /**
+   * Whether a document's room opens here now: the workspace lists its file, as a type the page opens. A file just made
+   * may not be listed yet (its room would not open): an editor embedded for it waits until it is.
+   * @since kuraa.rooms 1.0
+   */
+  opens(path: string): boolean;
 }
 
 /** Someone in the room: a person on a device, or this page itself (`self`, its other editors of it too). @since kuraa.rooms 1.0 */

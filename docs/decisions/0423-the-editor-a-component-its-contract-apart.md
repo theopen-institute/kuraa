@@ -351,7 +351,10 @@ Step 4 reads §1, §2, §5 and §7 so:
   opened with its features once the host has said (0341's wait, the editor's).
 - **A room held by its tab's pane**: `kuraa.rooms`' `open(path, { tab })` (1.0, unreleased, so no `@since`), the
   document tab the editor is drawn in; the core holds the room by that tab's pane (its standing, access, edits on
-  their way, as the pane's bars show them), and by none without one (an embedded editor's).
+  their way, as the pane's bars show them), and by none without one (an embedded editor's). And `opens(path)`:
+  whether a document's room opens now, the workspace listing its file, so that `editor.embed`'s `document` refuses a
+  file just made until it is listed, as the client's did (the inspector's notes try again), where `files.typeOf`
+  would say a type by the name alone.
 - **Past versions are the editor's** (§5's "read-only views stay the editor's"): `DocumentTab.version(element,
   version)` (`shell.tabs` 1.0), given a `DocumentVersionFrame`: the version's text and commit
   (`DocumentVersionCommit`) or the outside edit's copy, compared at once or not, the document's text now, whether it

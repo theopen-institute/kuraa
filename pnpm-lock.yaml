@@ -1258,9 +1258,6 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -1274,6 +1271,9 @@ importers:
       '@kuraa-writer/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/formats:
     dependencies:

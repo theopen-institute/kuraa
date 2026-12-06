@@ -2,7 +2,7 @@
 //
 // The general text format, as format-pandoc is the general markdown format, built on the type of lines
 // (@kuraa-writer/text-type: `createTextType`, 0245).
-import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/format-kit';
 import { createTextType, textIcons, type FileRule } from '@kuraa-writer/text-type';
 
 export { dominantEol, parseText, serializeText, textIcons, textSchema, type FileRule } from '@kuraa-writer/text-type';

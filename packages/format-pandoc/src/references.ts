@@ -47,12 +47,30 @@ export function pandocReferences(source: string): Reference[] {
     for (const c of node.children ?? []) visit(c);
   };
   visit(root);
-  return out.sort((a, b) => a.from - b.from).map((r) => ({
-    ...r,
-    from: lines.at(r.from),
-    to: lines.at(r.to),
-    ...(r.column ? { column: r.column.map((end) => ({ ...end, at: lines.at(end.at) })) } : {}),
-  }));
+  return out.sort((a, b) => a.from - b.from).map((r) => {
+    const from = lines.at(r.from);
+    const angled = source[from] === '<';
+    return {
+      ...r,
+      from,
+      to: lines.at(r.to),
+      ...(r.column ? { column: r.column.map((end) => ({ ...end, at: lines.at(end.at) })) } : {}),
+      write: (path: string) => markdownTarget(r.target, angled, path),
+    };
+  });
+}
+
+/**
+ * A target written again for a new path, as Pandoc's Markdown writes one (0428, F2: `Reference.write`): its place in
+ * the file (`#…`, `?…`) kept; in angle brackets where it was, or where the path has spaces or brackets; percent-escaped
+ * where it was. What the kernel's `rewriteReferences` writes for every type until it asks the reference (0428 step 2).
+ */
+export function markdownTarget(target: string, angled: boolean, path: string): string {
+  const tail = /[?#].*$/.exec(target)?.[0] ?? '';
+  let p = path;
+  if (/%[0-9A-Fa-f]{2}/.test(target)) p = encodeURI(p);
+  else if (!angled && /[\s()<>]/.test(p)) return `<${p}${tail}>`;
+  return angled ? `<${p}${tail}>` : `${p}${tail}`;
 }
 
 /** An inline image's or link's target: the `](…)` that ends where the node does (the last such: an image's description may hold brackets). */

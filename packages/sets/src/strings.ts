@@ -73,6 +73,9 @@ export const S = {
   and: 'and',
   addFilter: '＋ Add a filter',
   removeFilter: 'Remove this filter',
+  closeFilters: 'Close filters',
+  closeSort: 'Close sort',
+  closeColumns: 'Close columns',
   filterValue: 'Value',
   ops: {
     checked: 'is checked',

@@ -199,6 +199,10 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect.poll(rowsIn(page)).toBe('call-the-plumber.md milk.md report.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('sort:');
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
+  // Closed by the × in its upper right, as its toolbar button closes it.
+  await page.getByTestId('set-sort-close').click();
+  await expect(page.getByTestId('set-sort')).toHaveCount(0);
+  await expect(page.getByTestId('set-sort-toggle')).toHaveAttribute('aria-expanded', 'false');
 
   // Due taken away: the column gone, every document's field as it was.
   await page.getByTestId('set-column-open:due').click();
@@ -208,6 +212,9 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   expect(readIn(`${folder}/milk.md`)).toContain('due: 2026-12-02');
   // Done still before the title.
   expect(readIn(`${folder}/.kuraa-set.yml`)).toContain('    titleAt: 1\n');
+  // Columns closed by its ×, as Sort's is.
+  await page.getByTestId('set-columns-close').click();
+  await expect(page.getByTestId('set-columns')).toHaveCount(0);
 
   // A document opened from its row; the folder clicked again shows its list, not the corkboard.
   await page.getByTestId(`set-open:${folder}/milk.md`).click();

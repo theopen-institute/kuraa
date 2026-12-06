@@ -268,7 +268,8 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 (its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
-every condition holds for, and a column's heading sorts by it. The set is kept in the folder's
+every condition holds for, and a column's heading sorts by it. Each of these boxes closes from its
+button again or from the × in its upper right. The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 

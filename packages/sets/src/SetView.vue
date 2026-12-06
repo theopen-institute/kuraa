@@ -516,9 +516,9 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button type="button" :aria-expanded="showColumns" data-testid="set-columns-toggle" @click="showColumns = !showColumns">{{ S.columns }}</button>
         <button type="button" :aria-expanded="showSort" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="showSort = !showSort">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
       </div>
-      <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" />
-      <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" />
-      <SetColumns v-if="showColumns" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" />
+      <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" @close="showFilters = false" />
+      <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" @close="showSort = false" />
+      <SetColumns v-if="showColumns" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" @close="showColumns = false" />
 
       <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
         <div class="sets-row sets-rows-head" role="row" data-testid="set-head">

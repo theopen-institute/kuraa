@@ -162,7 +162,14 @@ export interface NavigationRegion {
      * then shows it, leaving a person's view).
      * @since shell.surfaces 1.1
      */
-    o?: { chosen?(id: string): void },
+    o?: {
+      chosen?(id: string): void;
+      /**
+       * The workspaces alone, to choose among: none to add, no Settings, not `more` (0429: *Into ▾* above a view of yours).
+       * @since shell.surfaces 1.2
+       */
+      workspacesOnly?: boolean;
+    },
   ): void;
   /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
   settings(): void;

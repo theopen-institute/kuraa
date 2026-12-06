@@ -9,7 +9,7 @@ import type { FilterKind } from './values.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ set: DocumentSet }>();
-const emit = defineEmits<{ update: [sort: Sort | null] }>();
+const emit = defineEmits<{ update: [sort: Sort | null]; close: [] }>();
 
 /** What a sort can be on: the document's own title, then each column. */
 const fields = computed(() => [{ key: 'title', name: S.title, kind: 'title' as FilterKind }, ...props.set.properties.map((p) => ({ key: p.key, name: p.name, kind: p.type as FilterKind }))]);
@@ -26,6 +26,7 @@ function changeOrder(descending: boolean) {
 
 <template>
   <div class="sets-sort" data-testid="set-sort">
+    <button type="button" class="sets-x sets-close" :title="S.closeSort" :aria-label="S.closeSort" data-testid="set-sort-close" @click="emit('close')">×</button>
     <div class="sets-filter">
       <span class="sets-filter-word">{{ S.sortWord }}</span>
       <select :value="sort?.key ?? ''" :aria-label="S.sortField" data-testid="set-sort-key" @change="changeKey(($event.target as HTMLSelectElement).value)">

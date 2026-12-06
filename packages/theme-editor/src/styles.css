@@ -1,0 +1,47 @@
+/* The theme editor (0212), in Settings › You › Theme: every class it draws starts "theme-editor-" (0426 §3), beside
+   feature-ui's common ones (`pref-group`, `menu-facts`, `menu-actions`). */
+.theme-editor-panel { display: grid; gap: var(--sp-10); min-width: 0; }
+.theme-editor-names { display: grid; gap: var(--sp-8); }
+.theme-editor-field { display: grid; gap: var(--sp-3); font-size: var(--fs-13); }
+.theme-editor-field input { width: 100%; }
+.theme-editor-scheme { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
+/* The scheme being edited, its button pressed, as the page's `button.active` drew it. */
+button.theme-editor-active { background: var(--accent-soft); border-color: var(--accent); }
+.theme-editor-scheme-label { font-weight: 600; margin-right: 4px; }
+.theme-editor-group { gap: var(--sp-4); }
+.theme-editor-colour { display: grid; grid-template-columns: minmax(0, 1fr) 34px 11ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
+.theme-editor-colour-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-editor-colour input[type='color'] { width: 34px; height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-5); background: var(--surface); cursor: pointer; }
+.theme-editor-hex { font: 12.5px var(--mono); width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-5); }
+.theme-editor-hex:not(.theme-editor-given) { color: var(--muted); }
+.theme-editor-hex.theme-editor-bad { outline: 2px solid var(--warn); outline-offset: -1px; }
+.theme-editor-reset { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-7); }
+.theme-editor-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: center; font-size: var(--fs-13); }
+.theme-editor-font-pick { display: grid; gap: var(--sp-2); min-width: 0; }
+.theme-editor-font-pick select { width: 100%; min-width: 0; }
+.theme-editor-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
+.theme-editor-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
+.theme-editor-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
+.theme-editor-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
+.theme-editor-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.theme-editor-size output.theme-editor-given { color: var(--text); }
+.theme-editor-brought { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: start; margin-top: var(--sp-4); padding: var(--sp-6) 0; font-size: var(--fs-13); border-radius: var(--r-5); }
+.theme-editor-brought.theme-editor-over { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
+.theme-editor-brought-list { display: grid; gap: var(--sp-6); min-width: 0; }
+.theme-editor-families { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.theme-editor-family { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; gap: var(--sp-8); align-items: baseline; }
+.theme-editor-family-name { font-size: var(--fs-15); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-editor-family-styles { font-size: var(--fs-12_5); color: var(--muted); }
+.theme-editor-family-unused { color: var(--warn); }
+.theme-editor-brought-add { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); align-items: center; }
+.theme-editor-brought-add .menu-facts { margin: 0; }
+.theme-editor-sample { grid-column: 2; font-size: var(--fs-15); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-editor-kept { margin: 0; }
+.theme-editor-gap { flex: 1; }
+.theme-editor-warn { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
+.theme-editor-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
+.theme-editor-pair { display: inline-grid; place-items: center; width: 2.2em; border: 1px solid var(--border); border-radius: var(--r-4); font-weight: 600; margin-right: 6px; }
+@media (max-width: 420px) {
+  .theme-editor-colour { grid-template-columns: minmax(0, 1fr) 34px 11ch; }
+  .theme-editor-reset { display: none; }
+}

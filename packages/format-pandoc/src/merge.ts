@@ -30,7 +30,7 @@
 // changed on the other: its line breaks count as spaces. The header (YAML)
 // cannot hold a div: there, the second version of a line both changed is kept
 // beside the first as a comment, and what both started from as another.
-import { diff3, hunksBy, matchesBy, mergeWords, ORIGINAL, type MergeResult, type MergeSide, type ParsedDocument } from '@kuraa-writer/kernel';
+import { diff3, hunksBy, matchesBy, mergeWords, ORIGINAL, type MergeResult, type MergeSide, type ParsedDocument } from '@kuraa-writer/format-kit';
 
 interface Block {
   /** Its source, with the blank lines after it. */

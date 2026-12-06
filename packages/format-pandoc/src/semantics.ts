@@ -3,7 +3,7 @@
 // line breaks, and the nodes made in its schema (0428 §3: what the type's `outline`, `links` and 0002's hints said
 // before format 4.0, which took them away).
 import type { Node as PMNode, Schema } from 'prosemirror-model';
-import type { DocumentSemantics } from '@kuraa-writer/kernel';
+import type { DocumentSemantics } from '@kuraa-writer/format-kit';
 
 /**
  * A fenced block's language, as Pandoc reads its info string: its first word (```python, ```python title="x"), or the

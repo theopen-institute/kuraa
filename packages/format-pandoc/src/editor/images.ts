@@ -9,7 +9,7 @@
 // put one there to find out), and anything else (file:, javascript:) does not.
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
-import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/kernel';
+import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';

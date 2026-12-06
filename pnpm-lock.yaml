@@ -1125,15 +1125,18 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@kuraa-writer/library':
         specifier: workspace:*
         version: link:../library
+      '@lezer/common':
+        specifier: ^1.5.5
+        version: 1.5.5
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@lezer/lr':
+        specifier: ^1.4.12
+        version: 1.4.12
       '@types/mdast':
         specifier: ^4.0.4
         version: 4.0.4
@@ -1197,6 +1200,9 @@ importers:
       prosemirror-tables:
         specifier: 1.8.5
         version: 1.8.5
+      prosemirror-transform:
+        specifier: ^1.12.5
+        version: 1.12.5
       prosemirror-view:
         specifier: ^1.42.9
         version: 1.42.9
@@ -1207,9 +1213,9 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
     devDependencies:
-      prosemirror-transform:
-        specifier: ^1.12.5
-        version: 1.12.5
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/format-pdf:
     dependencies:

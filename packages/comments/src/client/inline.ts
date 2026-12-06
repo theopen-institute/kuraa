@@ -146,7 +146,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?
   if (testid) e.dataset.testid = testid;
   return e;
 };
-const link = (label: string, run: () => void, testid: string, cls = 'kuraa-card-link') => {
+const link = (label: string, run: () => void, testid: string, cls = 'comments-card-link') => {
   const b = make('button', cls, label, testid);
   b.type = 'button';
   b.addEventListener('click', run);
@@ -157,7 +157,7 @@ const link = (label: string, run: () => void, testid: string, cls = 'kuraa-card-
 export function threadView(o: ThreadOptions): ThreadView {
   const begun = o.begun ?? o.id === 'new';
   const tid = o.testid ?? 'inline';
-  const root = make('aside', 'kuraa-inline', undefined, begun ? `${tid}-new` : `${tid}-thread`);
+  const root = make('aside', 'comments-inline', undefined, begun ? `${tid}-new` : `${tid}-thread`);
   root.contentEditable = 'false';
   root.dataset.annotation = o.id;
   root.setAttribute('role', 'group');
@@ -205,59 +205,59 @@ export function threadView(o: ThreadOptions): ThreadView {
       e.style.setProperty('--who-color', colour(person));
       e.style.setProperty('--who-ink', inkOn(own.get(person)));
     };
-    root.classList.toggle('kuraa-inline-folded', folded);
+    root.classList.toggle('comments-inline-folded', folded);
     root.setAttribute('aria-label', begun ? (o.newTitle ?? 'A new inline comment') : `A discussion of ${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`);
 
     // Its head: what it is, who is in it, and folding it away.
-    const head = make('div', 'kuraa-inline-head');
-    head.append(lineIcon(COMMENT_ICON, 'kuraa-inline-icon'));
-    if (begun) head.append(make('span', 'kuraa-inline-title', o.newTitle ?? 'New inline comment'));
+    const head = make('div', 'comments-inline-head');
+    head.append(lineIcon(COMMENT_ICON, 'comments-inline-icon'));
+    if (begun) head.append(make('span', 'comments-inline-title', o.newTitle ?? 'New inline comment'));
     else {
-      head.append(make('span', 'kuraa-inline-title', `${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`));
-      const faces = make('span', 'kuraa-inline-faces');
+      head.append(make('span', 'comments-inline-title', `${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`));
+      const faces = make('span', 'comments-inline-faces');
       for (const m of people.slice(0, 6)) {
-        const f = make('span', 'kuraa-inline-face', initial(m.who));
+        const f = make('span', 'comments-inline-face', initial(m.who));
         paint(f, m.person);
         f.title = m.who;
         faces.append(f);
       }
       head.append(faces);
-      if (folded) head.append(make('span', 'kuraa-inline-who', people.map((m) => m.who).join(', ')));
+      if (folded) head.append(make('span', 'comments-inline-who', people.map((m) => m.who).join(', ')));
       const fold = link(folded ? 'Show' : 'Fold', () => {
         const ids = loadFolded();
         if (ids.has(o.id)) ids.delete(o.id);
         else ids.add(o.id);
         saveFolded(ids);
         draw();
-      }, 'inline-fold', 'kuraa-card-link kuraa-inline-fold');
+      }, 'inline-fold', 'comments-card-link comments-inline-fold');
       fold.setAttribute('aria-expanded', String(!folded));
       head.append(fold);
     }
     root.append(head);
     if (folded) return;
 
-    if (t.quote) root.append(make('div', 'kuraa-inline-quote', `“${t.quote.length > 160 ? `${t.quote.slice(0, 160)}…` : t.quote}”`));
+    if (t.quote) root.append(make('div', 'comments-inline-quote', `“${t.quote.length > 160 ? `${t.quote.slice(0, 160)}…` : t.quote}”`));
 
-    const list = make('ol', 'kuraa-inline-messages');
+    const list = make('ol', 'comments-inline-messages');
     for (const m of t.messages) {
-      const row = make('li', 'kuraa-inline-message', undefined, m === t.messages[0] ? 'inline-comment' : 'inline-reply');
+      const row = make('li', 'comments-inline-message', undefined, m === t.messages[0] ? 'inline-comment' : 'inline-reply');
       paint(row, m.person);
-      const face = make('span', 'kuraa-inline-face', initial(m.who));
+      const face = make('span', 'comments-inline-face', initial(m.who));
       face.setAttribute('aria-hidden', 'true');
-      const body = make('div', 'kuraa-inline-body');
-      const meta = make('div', 'kuraa-inline-meta');
-      const name = make('span', 'kuraa-inline-name', m.who);
+      const body = make('div', 'comments-inline-body');
+      const meta = make('div', 'comments-inline-meta');
+      const name = make('span', 'comments-inline-name', m.who);
       if (m.named) name.title = m.named;
       meta.append(name, make('span', 'annotations-meta', ` · ${m.when}${m.edited ? ' · edited' : ''}`));
       body.append(meta);
       // Yours to edit or delete: beside who and when, shown as the message is pointed at.
       if (m.mine && t.canWrite && editing !== m.id) {
-        const tools = make('span', 'kuraa-inline-tools');
+        const tools = make('span', 'comments-inline-tools');
         tools.append(link('Edit', () => {
           editing = m.id;
           draw();
           root.querySelector<HTMLTextAreaElement>('textarea[data-testid="inline-edit"]')?.focus();
-        }, 'inline-edit-button'), link(m === t.messages[0] && t.messages.length > 1 ? 'Delete (its replies stay)' : 'Delete', () => o.remove(m.id), 'inline-delete', 'kuraa-card-link danger'));
+        }, 'inline-edit-button'), link(m === t.messages[0] && t.messages.length > 1 ? 'Delete (its replies stay)' : 'Delete', () => o.remove(m.id), 'inline-delete', 'comments-card-link danger'));
         meta.append(tools);
       }
       if (editing === m.id && m.mine && t.canWrite) {
@@ -281,7 +281,7 @@ export function threadView(o: ThreadOptions): ThreadView {
             draw();
           },
         }));
-      } else body.append(make('div', 'kuraa-inline-text', m.text));
+      } else body.append(make('div', 'comments-inline-text', m.text));
       row.append(face, body);
       list.append(row);
     }
@@ -331,34 +331,3 @@ export function threadView(o: ThreadOptions): ThreadView {
     },
   };
 }
-
-/** Its styles, in the app's colours: set apart from the text it sits in. */
-export const INLINE_CSS = `
-.kuraa-inline { --rail: var(--accent, #2f6f5e); position: relative; margin: 0.2em 0 1.1em; padding: 8px 12px 10px 14px; border: 1px solid color-mix(in srgb, var(--rail) 22%, var(--border, #ddd)); border-left: 3px solid var(--rail); border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); color: var(--text, inherit); font: 13.5px/1.45 var(--font, system-ui); font-variant-ligatures: normal; cursor: default; user-select: text; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
-.kuraa-inline.kuraa-inline-folded { padding-bottom: 8px; background: transparent; }
-.kuraa-inline-head { display: flex; align-items: center; gap: 8px; color: var(--muted, #666); font-size: 12px; min-width: 0; }
-.kuraa-inline-icon { width: 15px; height: 15px; }
-.kuraa-inline-title { font-weight: 600; letter-spacing: 0.01em; }
-.kuraa-inline-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.kuraa-inline-fold { margin-left: auto; }
-.kuraa-inline-faces { display: inline-flex; }
-.kuraa-inline-faces .kuraa-inline-face { width: 18px; height: 18px; font-size: 10px; margin-left: -4px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); }
-.kuraa-inline-faces .kuraa-inline-face:first-child { margin-left: 0; }
-.kuraa-inline-face { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--who-color, var(--accent, #2f6f5e)); color: var(--who-ink, #fff); font: 600 11.5px/1 var(--font, system-ui); }
-.kuraa-inline-quote { color: var(--muted, #666); font-size: 12.5px; font-style: italic; border-left: 2px solid color-mix(in srgb, var(--rail) 40%, transparent); padding-left: 8px; overflow-wrap: anywhere; }
-.kuraa-inline .kuraa-inline-messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.kuraa-inline .kuraa-inline-message { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 0; }
-.kuraa-inline-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.kuraa-inline-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 4px; font-size: 12px; }
-.kuraa-inline-meta .annotations-meta { white-space: pre; }
-.kuraa-inline-name { font-weight: 600; color: color-mix(in srgb, var(--who-color, var(--accent, #2f6f5e)) 72%, var(--text, #000)); }
-.kuraa-inline-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.kuraa-inline-tools { display: inline-flex; gap: 10px; margin-left: auto; opacity: 0; transition: opacity 120ms; }
-.kuraa-inline-message:hover .kuraa-inline-tools, .kuraa-inline-message:focus-within .kuraa-inline-tools { opacity: 1; }
-.kuraa-inline .kuraa-card-composer textarea { background: var(--surface, #fff); }
-.kuraa-inline .kuraa-card-composer:not(:focus-within) .kuraa-card-hint { visibility: hidden; }
-/* A reply box not in use: the box alone, its button once something is typed or it is written in. */
-.kuraa-inline .kuraa-card-composer:not(:focus-within):has(textarea:placeholder-shown) .kuraa-card-actions { display: none; }
-.kuraa-inline-passage { background: color-mix(in srgb, var(--accent, #2f6f5e) 16%, transparent); border-radius: 2px; }
-@media (prefers-reduced-motion: reduce) { .kuraa-inline-tools { transition: none; } }
-`;

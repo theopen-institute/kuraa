@@ -28,12 +28,13 @@ import type { Node } from 'prosemirror-model';
 import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa-writer/devices/contract';
-import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
+import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
+import STYLES from '../styles.css?inline';
 import { RECENT } from '../routes.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
-import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
-import { SHOWN_CSS, mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
+import { threadView, type Thread, type ThreadView } from './inline.js';
+import { mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
 
 const COMMENT_KEYS = 'Mod-Alt-m';
 const INLINE_KEYS = 'Mod-Alt-Shift-m';
@@ -186,7 +187,7 @@ function drawingEl(item: Item): HTMLElement | null {
   const src = imageOf(item);
   if (!src) return null;
   const img = document.createElement('img');
-  img.className = 'kuraa-drawing';
+  img.className = 'comments-drawing';
   img.src = src;
   img.alt = shownText(item);
   img.dataset.testid = 'annotations-drawing';
@@ -226,7 +227,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
     at: () => screenAt(view, ...where()),
     holding: () => typed.trim() !== '',
     draw: (card) => card.append(
-      el('div', { cls: 'kuraa-card-head', text: `Comment as ${ctx.person().name || 'you'}` }),
+      el('div', { cls: 'comments-card-head', text: `Comment as ${ctx.person().name || 'you'}` }),
       cardComposer({
         testid: 'comment-box-text',
         placeholder: 'Your comment',
@@ -308,9 +309,9 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
       if (!t) return;
       const state = ctx.state;
       const quote = t.c.about?.kind === 'passage' ? t.c.about.exact : '';
-      if (quote) box.append(el('div', { cls: 'kuraa-card-quote', text: `“${quote.length > 140 ? `${quote.slice(0, 140)}…` : quote}”` }));
+      if (quote) box.append(el('div', { cls: 'comments-card-quote', text: `“${quote.length > 140 ? `${quote.slice(0, 140)}…` : quote}”` }));
       for (const a of [t.c, ...t.replies]) {
-        const row = el('div', { cls: a === t.c ? 'kuraa-card-entry' : 'kuraa-card-entry kuraa-card-reply', testid: a === t.c ? 'thread-comment' : 'thread-reply' });
+        const row = el('div', { cls: a === t.c ? 'comments-card-entry' : 'comments-card-entry comments-card-reply', testid: a === t.c ? 'thread-comment' : 'thread-reply' });
         const who = whoMade(ctx, a);
         row.append(el('div', { cls: 'annotations-meta', text: `${a.mine ? 'You' : who.name} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}`, title: a.mine ? undefined : who.title }));
         if (editing === a.id && a.mine && state) {
@@ -338,14 +339,14 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
         } else {
           row.append(el('div', { cls: 'annotations-text', text: shownText(a.item) }), ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x));
           if (a.mine && state) {
-            row.append(el('div', { cls: 'kuraa-card-tools' }, button('Edit', () => {
+            row.append(el('div', { cls: 'comments-card-tools' }, button('Edit', () => {
               editing = a.id;
               card.redraw();
               card.element.querySelector<HTMLTextAreaElement>('textarea[data-testid="thread-edit"]')?.focus();
-            }, 'thread-edit-button', 'kuraa-card-link'), button('Delete', () => {
+            }, 'thread-edit-button', 'comments-card-link'), button('Delete', () => {
               state.update({ remove: [a.id] });
               store.base.tell();
-            }, 'thread-delete', 'kuraa-card-link danger')));
+            }, 'thread-delete', 'comments-card-link danger')));
           }
         }
         box.append(row);
@@ -367,12 +368,12 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
           },
         }));
       }
-      box.append(el('div', { cls: 'kuraa-card-foot' }, button('All comments in the panel', () => {
+      box.append(el('div', { cls: 'comments-card-foot' }, button('All comments in the panel', () => {
         card.close('done');
         store.focus = id;
         ownCtx?.window.open(COMMENTS);
         store.base.tell();
-      }, 'thread-panel', 'kuraa-card-link')));
+      }, 'thread-panel', 'comments-card-link')));
     },
     closed: (how) => {
       store.base.listeners.delete(follow);
@@ -397,7 +398,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
 
 /**
  * Where a thread is drawn for a passage: just after the block its end is in (a paragraph, a heading, an item's
- * paragraph), or after the table it is in (never in a cell). Null where it is not in a block.
+ * paragraph), or after the table it is in (never in a cell: a table as prosemirror-tables knows one, by its `tableRole`). Null where it is not in a block.
  */
 function afterBlock(doc: Node, from: number, to: number): number | null {
   // A passage ending at the very start of a block (all of the one before selected, say) is the one before's.
@@ -405,7 +406,7 @@ function afterBlock(doc: Node, from: number, to: number): number | null {
   const $p = doc.resolve(Math.min(end, doc.content.size));
   for (let d = 1; d <= $p.depth; d++) {
     const n = $p.node(d);
-    if (n.type.spec.tableRole === 'table' || n.type.name === 'table') return $p.after(d);
+    if (n.type.spec.tableRole === 'table') return $p.after(d);
   }
   let d = $p.depth;
   while (d > 0 && !$p.node(d).isTextblock) d--;
@@ -709,11 +710,11 @@ function editor(base: Store): KindEditor {
       const size = doc.content.size;
       const shown = base.collect(doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
       const decos = shown.filter((s) => threaded(s.kind) && !isInline(s.item)).map((s) =>
-        Decoration.inline(s.from!, s.to!, { class: s.id === store.focus ? 'kuraa-commented kuraa-commented-focus' : 'kuraa-commented', 'data-annotation': s.id }));
+        Decoration.inline(s.from!, s.to!, { class: s.id === store.focus ? 'comments-commented comments-commented-focus' : 'comments-commented', 'data-annotation': s.id }));
       // Marks made on a device, not kept: underlined in their colour, yours alone (0181).
       for (const p of placedMarks(store, doc)) {
         const ink = p.mark.kind === 'ink';
-        decos.push(Decoration.inline(p.from, p.to, { class: 'kuraa-device-mark', 'data-device-mark': p.mark.id, style: `--kuraa-mark: ${ink ? '#555555' : (MARK_COLOURS[p.mark.colour] ?? MARK_COLOURS.yellow)}`, title: `${ink ? 'Written on' : 'Highlighted on'} ${p.mark.device.label}: keep it from the Comments panel` }));
+        decos.push(Decoration.inline(p.from, p.to, { class: 'comments-device-mark', 'data-device-mark': p.mark.id, style: `--kuraa-mark: ${ink ? '#555555' : (MARK_COLOURS[p.mark.colour] ?? MARK_COLOURS.yellow)}`, title: `${ink ? 'Written on' : 'Highlighted on'} ${p.mark.device.label}: keep it from the Comments panel` }));
       }
       // Inline comments: each thread after its passage's block, in the order of the text; its passage shown while it is pointed at.
       if (base.view) {
@@ -738,7 +739,7 @@ function editor(base: Store): KindEditor {
         for (const t of threads) {
           store.kept.add(t.id);
           decos.push(Decoration.widget(t.at, () => base.safely('draw a thread', null, () => threadFor(store, view, t.id).element) ?? document.createElement('span'), { side: 1, key: `inline:${t.id}`, ignoreSelection: true, stopEvent: () => true }));
-          if (store.inlineHover === t.id && t.to > t.from) decos.push(Decoration.inline(t.from, t.to, { class: 'kuraa-inline-passage' }));
+          if (store.inlineHover === t.id && t.to > t.from) decos.push(Decoration.inline(t.from, t.to, { class: 'comments-inline-passage' }));
         }
       }
       // What is being commented on, while its box is open (the selection is not shown while the box has the focus).
@@ -770,7 +771,7 @@ function editor(base: Store): KindEditor {
     top: {
       order: 20,
       make: () => {
-        section = el('div', { cls: 'kuraa-top-threads' });
+        section = el('div', { cls: 'comments-top-threads' });
         return { action: topAction(COMMENT_ICON, 'Comment', 'Comment on the document', 'document-comment-add', live((view) => void beginDocumentComment(store, view))), section };
       },
       // What begins one: where yours can be written (the document need not be one you may change).
@@ -826,7 +827,6 @@ function newItem(ctx: PeopleContext, me: string, motivation: 'commenting' | 'rep
  * view of them lists them (shown.ts), each opened at its passage. Which, as what is open changes.
  */
 function mountCommentsPanel(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame): () => void {
-  injectStyle();
   // Beside the document, its frame has the open one.
   const opened = surface.document!;
   let showing: string | null = null;
@@ -849,7 +849,6 @@ function mountCommentsPanel(root: HTMLElement, ctx: PageContext, surface: Surfac
 }
 
 function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<SurfaceFrame['document']>): () => void {
-  injectStyle();
   const body = el('div', { cls: 'annotations-panel', testid: 'annotations-panel' });
   root.append(viewLink('Recent comments in every document →', 'annotations-to-recent', () => ctx.window.open(RECENT_SURFACE)), body);
   let store: Doc | null = null;
@@ -1027,13 +1026,13 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     if (all.some((a) => threaded(a.kind))) {
       const b = button('Export to Word with comments', () => void exportToWord(), 'annotations-export-word');
       b.title = 'Render the document as a Word document with the comments shown here as Word’s own, each on its words, and save it';
-      body.append(el('div', { cls: 'annotations-bar kuraa-send' }, b));
+      body.append(el('div', { cls: 'annotations-bar comments-send' }, b));
       if (exporting) body.append(el('p', { cls: 'annotations-note', text: exporting, testid: 'annotations-export-status' }));
     }
 
     // Send the document to a device with its comments (step 4).
     if (sendable.length && state) {
-      const row = el('div', { cls: 'annotations-bar kuraa-send', testid: 'annotations-send' });
+      const row = el('div', { cls: 'annotations-bar comments-send', testid: 'annotations-send' });
       for (const d of sendable) {
         const b = button(`Send to ${d.label} with comments`, () => void sendWithComments(d), `annotations-send-to-${d.id}`);
         b.title = `Render the document as a PDF and send it to your ${d.label}, with the comments shown here drawn in: highlights on their passages, the comments beside them`;
@@ -1048,7 +1047,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     const fromDevice = s.marks.filter((m) => !keptIds.has(m.id));
     if (fromDevice.length || s.marksNote) {
       const labels = [...new Set(fromDevice.map((m) => m.device.label))];
-      const box = el('div', { cls: 'kuraa-device-marks', testid: 'annotations-device-marks' });
+      const box = el('div', { cls: 'comments-device-marks', testid: 'annotations-device-marks' });
       box.append(el('h4', { text: `From your ${labels.join(' and ') || 'devices'}` }));
       box.append(el('p', { cls: 'annotations-note', text: 'Only you see these, until you keep them: kept, each is a highlight of yours, which everyone who reads the document sees.' }));
       const placed = new Map(placedMarks(s, doc).map((p) => [p.mark.id, p]));
@@ -1064,7 +1063,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
       if (s.marksNote) box.append(el('p', { cls: 'annotations-note warn', text: s.marksNote, testid: 'annotations-marks-note' }));
       for (const m of fromDevice) {
         const at = placed.get(m.id);
-        const row = el('div', { cls: 'kuraa-device-mark-row', testid: 'annotations-device-mark' });
+        const row = el('div', { cls: 'comments-device-mark-row', testid: 'annotations-device-mark' });
         row.dataset.mark = m.id;
         row.dataset.kind = m.kind;
         const shown = m.kind === 'ink' ? (at && m.passage ? `${m.placed === 'beside' ? 'Beside' : 'On'} “${m.passage.exact}”` : whereOn(m)) : `“${m.text ?? ''}”`;
@@ -1077,7 +1076,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
         row.append(quote);
         const drawing = drawingOf(m);
         if (drawing) {
-          const img = el('img', { cls: 'kuraa-drawing', testid: 'annotations-device-drawing' }) as HTMLImageElement;
+          const img = el('img', { cls: 'comments-drawing', testid: 'annotations-device-drawing' }) as HTMLImageElement;
           img.src = drawing;
           img.alt = `Written on ${m.device.label}`;
           row.append(img);
@@ -1103,7 +1102,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     const shownIds = new Set(comments.map((c) => c.id));
 
     const entry = (a: Shown, isReply: boolean) => {
-      const wrap = el('div', { cls: isReply ? 'kuraa-reply' : 'kuraa-comment', testid: isReply ? 'annotations-reply' : 'annotations-comment-row' });
+      const wrap = el('div', { cls: isReply ? 'comments-reply' : 'comments-comment', testid: isReply ? 'annotations-reply' : 'annotations-comment-row' });
       const who = whoMade(ctx, a);
       wrap.append(el('div', { cls: 'annotations-meta', text: `${who.name} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}`, title: a.mine ? undefined : who.title }));
       if (s.editing === a.id && a.mine && state) {
@@ -1136,9 +1135,9 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
       return wrap;
     };
 
-    const list = el('div', { cls: 'kuraa-threads' });
+    const list = el('div', { cls: 'comments-threads' });
     for (const c of comments) {
-      const thread = el('div', { cls: c.id === s.focus ? 'kuraa-thread kuraa-focus' : 'kuraa-thread', testid: 'annotations-thread' });
+      const thread = el('div', { cls: c.id === s.focus ? 'comments-thread comments-focus' : 'comments-thread', testid: 'annotations-thread' });
       thread.dataset.annotation = c.id;
       if (c.about?.kind === 'passage') {
         const q = button(`“${c.about.exact}”`, () => {
@@ -1172,10 +1171,10 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     // No longer found: comments whose passages are gone, and replies whose comments are gone. Kept, never dropped.
     const lost = all.filter((a) => (threaded(a.kind) && a.lost) || (a.kind === 'reply' && a.about?.kind === 'annotation' && !shownIds.has(a.about.id) && !all.some((x) => x.id === (a.about as { id: string }).id && threaded(x.kind))));
     if (lost.length) {
-      const box = el('details', { cls: 'kuraa-lost', testid: 'annotations-lost' });
+      const box = el('details', { cls: 'comments-lost', testid: 'annotations-lost' });
       box.append(el('summary', { text: `No longer found (${lost.length})` }));
       for (const a of lost) {
-        const row = el('div', { cls: 'kuraa-comment' });
+        const row = el('div', { cls: 'comments-comment' });
         if (a.about?.kind === 'passage') row.append(el('blockquote', { text: a.about.exact }));
         const who = whoMade(ctx, a);
         row.append(el('div', { cls: 'annotations-meta', text: `${who.name} · ${when(String(a.item.created ?? ''))}`, title: a.mine ? undefined : who.title }), el('div', { cls: 'annotations-text', text: shownText(a.item) }));
@@ -1199,7 +1198,6 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
 
 /** The workspace's newest comments, everyone's, each opening at its passage. */
 function mountRecent(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame): () => void {
-  injectStyle();
   const body = el('div', { cls: 'annotations-panel', testid: 'annotations-recent' });
   root.append(viewLink('← Comments in this document', 'annotations-to-comments', () => ctx.window.open(COMMENTS), surface.document), body);
   let live = true;
@@ -1244,11 +1242,6 @@ function mountRecent(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame)
   };
 }
 
-/** Its styles, once: what the types share, then its own. */
-function injectStyle() {
-  useStyle('comments', COMMENTS_CSS);
-}
-
 /** Its own editor half: its commands, and what it offers beside a selection, done in the base's document (by its view). */
 function ownEditor(): EditorParts {
   return {
@@ -1269,13 +1262,10 @@ function ownEditor(): EditorParts {
 
 /** What it contributes to the base: its drawing in each open document, and on a file shown as it is. */
 export const commentsKind: ClientKind = {
-  editor: (base) => {
-    injectStyle();
-    return editor(base);
-  },
+  editor: (base) => editor(base),
   // A file shown as it is (0202: a PDF), with the base's context (whose route writes the files there): its passages
   // highlighted and commented on.
-  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, openPanel: (id) => ownCtx?.window.open(id) }),
+  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, openPanel: (id) => ownCtx?.window.open(id) }),
 };
 
 // Its page part (0417 §3). Marks made on a device (0181), shown as the person's own layer and kept as highlights; the
@@ -1316,44 +1306,9 @@ export const commentsPage = definePage('comments', (ctx) => {
         mount: (element, surface) => mountRecent(element, ctx, surface),
       }),
     ],
+    styles: STYLES,
     close() {
       if (ownCtx === ctx) ownCtx = null;
     },
   };
 });
-
-const COMMENTS_CSS = `
-.kuraa-device-mark { text-decoration: underline 2px dashed var(--kuraa-mark, #e8c200); text-underline-offset: 3px; }
-.kuraa-device-marks { margin: 8px 0 12px; padding: 8px 10px; border: 1px dashed var(--border, #ccc); border-radius: 6px; }
-.kuraa-device-marks h4 { margin: 0 0 4px; font-size: 13px; }
-.kuraa-device-mark-row { margin: 8px 0; }
-.kuraa-device-mark-row .annotations-quote { border-left: 3px solid var(--kuraa-mark, #e8c200); padding-left: 6px; }
-.kuraa-drawing { display: block; max-width: 100%; max-height: 160px; margin: 4px 0; background: #fff; border: 1px solid var(--border, #ddd); border-radius: 4px; }
-.kuraa-commented { background: color-mix(in srgb, var(--accent, #c08a00) 16%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--accent, #c08a00) 45%, transparent); }
-.kuraa-commented-focus { background: color-mix(in srgb, var(--accent, #c08a00) 30%, transparent); }
-.kuraa-thread { border: 1px solid var(--border, #ddd); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-.kuraa-focus { border-color: var(--accent, #c08a00); box-shadow: 0 0 0 1px var(--accent, #c08a00); }
-.kuraa-reply { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--border, #ddd); }
-.kuraa-lost summary { cursor: pointer; color: var(--muted, #666); }
-.kuraa-card { width: 320px; min-width: 0; max-width: calc(100vw - 16px); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
-.kuraa-card-head { color: var(--muted, #666); font-size: 12px; }
-.kuraa-card-quote { color: var(--muted, #666); font-size: 12px; font-style: italic; border-left: 2px solid var(--accent, #c08a00); padding-left: 6px; overflow-wrap: anywhere; }
-.kuraa-card-entry { display: flex; flex-direction: column; gap: 2px; }
-.kuraa-card-reply { margin-left: 8px; padding-left: 8px; border-left: 2px solid var(--border, #ddd); }
-.kuraa-card-tools { display: flex; gap: 10px; }
-.kuraa-card-link { all: unset; cursor: pointer; color: var(--muted, #666); font-size: 12px; }
-.kuraa-card-link:hover, .kuraa-card-link:focus-visible { color: var(--text, inherit); text-decoration: underline; }
-.kuraa-card-link.danger:hover { color: var(--warn); }
-.kuraa-card-composer { display: flex; flex-direction: column; gap: 4px; }
-.kuraa-card-composer textarea { resize: none; font: inherit; line-height: 1.4; padding: 5px 8px; border: 1px solid var(--border, #ddd); border-radius: 6px; background: var(--bg, #fff); color: inherit; outline: none; }
-.kuraa-card-composer textarea:focus { border-color: var(--accent, #c08a00); }
-.kuraa-card-actions { display: flex; align-items: center; gap: 10px; }
-.kuraa-card-hint { margin-right: auto; color: var(--muted, #666); font-size: 11.5px; }
-.kuraa-card-send { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 5px; border: 1px solid var(--accent, #c08a00); background: var(--accent, #c08a00); color: var(--bg, #fff); cursor: pointer; }
-.kuraa-card-send:disabled { opacity: 0.45; cursor: default; }
-.kuraa-card-foot { border-top: 1px solid var(--border, #ddd); padding-top: 6px; }
-` + INLINE_CSS + SHOWN_CSS + `
-.kuraa-top-threads { display: flex; flex-direction: column; gap: 8px; }
-.kuraa-top-threads:empty { display: none; }
-.annotations-top .kuraa-inline { margin: 0; }
-`;

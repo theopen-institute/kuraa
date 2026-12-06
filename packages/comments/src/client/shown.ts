@@ -23,7 +23,6 @@ export interface ShownHelpers {
   /** When, as shown. */
   when(iso: string): string;
   /** The half's styles, once. */
-  injectStyle(): void;
   /** Open one of the component's panels (Comments), by its own context: the context given here is the base's. */
   openPanel(id: string): void;
 }
@@ -65,7 +64,6 @@ export interface Held {
 }
 
 export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNullable<ClientKind['shown']>> {
-  h.injectStyle();
   const places = ctx.places;
   const me = () => ctx.status().me;
   let held: Held[] = [];
@@ -122,12 +120,12 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     if (!chip) {
       chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'kuraa-shown-chip';
+      chip.className = 'comments-shown-chip';
       chip.dataset.testid = 'pdf-comments-open';
       chip.addEventListener('click', () => h.openPanel('comments'));
       ctx.layer.append(chip);
     }
-    chip.replaceChildren(lineIcon(COMMENT_ICON, 'kuraa-shown-chip-icon'), T.comments(n));
+    chip.replaceChildren(lineIcon(COMMENT_ICON, 'comments-shown-chip-icon'), T.comments(n));
     chip.title = T.commentsTitle;
     chip.setAttribute('aria-label', n ? `${T.commentsTitle}: ${n}` : T.commentsTitle);
   }
@@ -270,13 +268,13 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
         holding: () => false,
         draw: (el) => {
           const line = document.createElement('p');
-          line.className = 'kuraa-shown-said';
+          line.className = 'comments-shown-said';
           line.textContent = T.highlighted(whoOf(a).name, h.when(String(a.item.created ?? '')));
           el.append(line);
           if (a.person === me()) {
             const remove = document.createElement('button');
             remove.type = 'button';
-            remove.className = 'kuraa-card-link';
+            remove.className = 'comments-card-link';
             remove.textContent = T.remove;
             remove.dataset.testid = 'pdf-highlight-remove';
             remove.addEventListener('click', () => {
@@ -396,13 +394,13 @@ export function onShownComments(fn: () => void): () => void {
 /** The panel's list for a PDF: its comments in the order of their passages, then its highlights; those no longer found last. */
 export function mountShownComments(root: HTMLElement, e: ShownComments): () => void {
   const body = document.createElement('div');
-  body.className = 'annotations-panel kuraa-shown-comments';
+  body.className = 'annotations-panel comments-shown-comments';
   body.dataset.testid = 'pdf-comments-panel';
   root.append(body);
   const byPlace = (a: ListedAnnotation, b: ListedAnnotation) => (a.at?.from ?? Infinity) - (b.at?.from ?? Infinity) || a.when.localeCompare(b.when);
   const row = (a: ListedAnnotation, replies: number) => {
     const r = document.createElement('div');
-    r.className = 'kuraa-shown-row';
+    r.className = 'comments-shown-row';
     r.dataset.testid = `pdf-comments-row:${String(a.item.id)}`;
     r.style.setProperty('--kuraa-mark', a.color);
     const about = aboutOf(a.item);
@@ -414,12 +412,12 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     quote.disabled = !a.at;
     quote.addEventListener('click', () => e.open(String(a.item.id)));
     const meta = document.createElement('div');
-    meta.className = 'kuraa-shown-meta';
+    meta.className = 'comments-shown-meta';
     meta.textContent = [a.who, a.when, replies ? T.replies(replies) : ''].filter(Boolean).join(' · ');
     r.append(quote, meta);
     if (a.kind === 'comment') {
       const text = document.createElement('div');
-      text.className = 'kuraa-shown-text';
+      text.className = 'comments-shown-text';
       text.textContent = textOf(a.item);
       r.append(text);
     }
@@ -439,7 +437,7 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     body.replaceChildren();
     if (!comments.length && !highlights.length) {
       const none = document.createElement('p');
-      none.className = 'muted kuraa-shown-none';
+      none.className = 'muted comments-shown-none';
       none.textContent = T.none;
       body.append(none);
       return;
@@ -447,7 +445,7 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     const section = (title: string, items: ListedAnnotation[]) => {
       if (!items.length) return;
       const h = document.createElement('h4');
-      h.className = 'kuraa-shown-heading';
+      h.className = 'comments-shown-heading';
       h.textContent = title;
       body.append(h, ...items.map((a) => row(a, replies(String(a.item.id)))));
     };
@@ -461,17 +459,3 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     body.remove();
   };
 }
-
-/** Its styles (the bar by the selection is the core's, the card the inline comments' own). */
-export const SHOWN_CSS = `
-.kuraa-shown-said { margin: 0 0 6px; font-size: 12px; color: var(--muted, #666); }
-.kuraa-shown-chip { position: absolute; right: 20px; bottom: 14px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
-.kuraa-shown-chip-icon { width: 14px; height: 14px; }
-.kuraa-shown-chip:hover, .kuraa-shown-chip:focus-visible { color: inherit; border-color: var(--muted, #888); }
-.kuraa-shown-comments { padding: 4px 12px 12px; }
-.kuraa-shown-heading { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted, #666); }
-.kuraa-shown-row { margin: 6px 0; padding: 6px 8px; border-left: 3px solid var(--kuraa-mark, #e0b000); border-radius: 4px; background: var(--panel, transparent); }
-.kuraa-shown-meta { margin-top: 2px; font-size: 11px; color: var(--muted, #666); }
-.kuraa-shown-text { margin-top: 4px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.kuraa-shown-none { padding: 8px 0; font-size: 12px; }
-`;

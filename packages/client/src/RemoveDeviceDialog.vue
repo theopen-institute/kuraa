@@ -2,8 +2,8 @@
 // Removing one of your devices (decision 0433): the one dialog for it, from Settings › You › Your devices and from
 // your own device in a workspace's People. It names the device and when it was last seen, says what follows (it stops
 // syncing all your workspaces, keeps its copies, and comes back by signing in again on it), asks plainly where it was
-// in use within the hour, and offers "It may be in someone else's hands", which gives each workspace a new secret and
-// points to recovering your identity, the device holding it. The button says the device's name.
+// in use within the hour, and offers, in red, "This device is lost or stolen…", which gives each workspace a new secret,
+// warning that only recovering your identity shuts it out for good, the device holding it. The button says its name.
 import { computed, ref } from 'vue';
 import { ago } from './labels.js';
 import { S } from './strings.js';
@@ -51,11 +51,11 @@ function cancel() {
       <h2 id="remove-device-title">{{ S.account.removeAsk(name, seenAgo) }}</h2>
       <p>{{ S.account.removeWhat }}</p>
       <p v-if="recent && seenAgo" role="alert" data-testid="remove-device-recent">{{ S.account.recentlySeen(seenAgo) }}</p>
-      <label class="check">
+      <label class="check remove-device-lost">
         <input v-model="elsewhere" type="checkbox" :disabled="busy" data-testid="remove-device-elsewhere">
         <span>{{ S.account.elsewhere }}</span>
       </label>
-      <p v-if="elsewhere" class="menu-facts remove-device-warning" role="alert" data-testid="remove-device-elsewhere-what">{{ S.account.elsewhereWhat }}</p>
+      <p v-if="elsewhere" class="menu-facts remove-device-warning" role="alert" data-testid="remove-device-elsewhere-what"><strong>{{ S.account.elsewhereWarning }}</strong> {{ S.account.elsewhereWhat }}</p>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="remove-device-error">{{ error }}</p>
       <div class="modal-actions">
         <button type="button" :disabled="busy" @click="cancel">{{ S.common.cancel }}</button>
@@ -66,5 +66,8 @@ function cancel() {
 </template>
 
 <style scoped>
-.remove-device-warning { border-left: 3px solid var(--warn); padding-left: 0.75rem; margin: 0.25rem 0 0.75rem; }
+/* Lost or stolen, in red: the theme's red (the one for deleted text), not --warn's orange, which every Remove button wears. */
+.remove-device-lost { color: var(--tok-deleted); font-weight: 600; }
+.remove-device-warning { border-left: 3px solid var(--tok-deleted); padding-left: 0.75rem; margin: 0.25rem 0 0.75rem; color: var(--text); }
+.remove-device-warning strong { color: var(--tok-deleted); }
 </style>

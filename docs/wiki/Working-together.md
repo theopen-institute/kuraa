@@ -132,9 +132,9 @@ shows it as three words, for another computer or phone; **Remove…** beside one
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (the words another device of yours shows, your identity, or
-your recovery key) gives it a new key and brings its workspaces back. Ticking **It may be in someone else's
-hands** also gives each workspace it is in a new secret, so it can come back only by joining each again;
-as it still holds your identity, recovering your identity is what shuts it out for good. Your identity is a
+your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
+red, also gives each workspace it is in a new secret, so it can come back only by joining each again; a
+warning says that, as it still holds your identity, recovering your identity is what shuts it out for good. Your identity is a
 stable ID whose key can change: You shows that its **recovery key** is on this device only, with
 **Save it…**, until you say it is saved somewhere safe (then it is removed from the computer), and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key

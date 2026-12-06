@@ -10,7 +10,7 @@
 // (`GET ids`), again whenever it says they changed. The header fields it owns, and those a past version restored
 // keeps, are its manifest's (`header`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
 import { documentHref, documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
@@ -332,7 +332,7 @@ export const linksClient = definePage('links', (ctx) => {
       contribute(SHELL_SURFACES, linkedFromSurface(ctx)),
       // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
       contribute(SHELL_SETTINGS, { place: 'workspace', label: S.outside, inline: true, mount: (root) => mountOutside(root, ctx) }),
-      contribute(SHELL_PROVIDERS, { openLink: (href, from) => followed(ctx, href, from) }),
+      contribute(SHELL_OPEN_LINK, { openLink: (href, from) => followed(ctx, href, from) }),
     ],
     styles: STYLES,
     close() {

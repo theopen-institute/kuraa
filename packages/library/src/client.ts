@@ -1,7 +1,7 @@
 // The Library's page part (0177, step 2; 0417 §3): a navigation view (`shell.views`), drawn where navigation puts
 // views (the sidebar: beside the workspaces, the person's, 0429; its icon for a navigation that offers views as icons). It offers
 // the person's reference libraries (References', 0427: each source's reached with the person's own key), to other
-// features' page parts as a service (0298: `library.references`, its contract's), uses it itself, and gives the editors their citing (`shell.providers`: what @
+// features' page parts as a service (0298: `library.references`, its contract's), uses it itself, and gives the editors their citing (`shell.citing`: what @
 // searches, where a cited item goes). Its view is drawn by navigation, so it is started before the host has said how
 // features stand (`navigation: true`).
 //
@@ -10,7 +10,7 @@
 // common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
 // built in). packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_CITING, SHELL_MENUS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';
@@ -43,7 +43,7 @@ export const libraryClient = definePage('library', (ctx) => {
     styles: STYLES,
     contributes: [
       // The editors' citing (0177): what @ searches, where a cited item goes.
-      contribute(SHELL_PROVIDERS, { citing: () => citing(ctx) }),
+      contribute(SHELL_CITING, { citing: () => citing(ctx) }),
       // The view's icon is read by a navigation that offers views as icons (0176); the sidebar offers them by name (0190).
       // The person's (0429): the same libraries whichever workspace is open, offered beside the workspaces.
       contribute(SHELL_VIEWS, { id: 'library', label: S.title, icon: ICON, scope: 'person', mount: (element, nav) => drawn(LibraryView, { ctx, nav })(element) }),

@@ -1,13 +1,13 @@
 // The theme editor's page part (0212; 0417 §3): a theme made or changed, in Settings › You › Theme. The core keeps the
 // themes and shows the page in one; this only edits it, through the themes' context (ThemeEditorContext), a provider's
-// (`shell.providers`' `themeEditor`). A person's feature (0417 §10): on for you in every workspace and with none open,
+// (`shell.theme-editor`). A person's feature (0417 §10): on for you in every workspace and with none open,
 // so its part runs wherever you are, and the core reads its editor from the running part.
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files and dependencies (fflate and
 // fontkit); fonts dropped on it come through the page's drags (`ctx.drag`, 0426 H4); its look is its own (`styles`, from styles.css, every class it draws starting "theme-editor-").
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_PROVIDERS, type PickedFile, type PlatformFile } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_THEME_EDITOR, type PickedFile, type PlatformFile } from '@kuraa-writer/page-kit';
 import ThemeEditor from './ThemeEditor.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
@@ -24,14 +24,12 @@ export const themeEditorClient = definePage('theme-editor', (ctx) => {
   };
   return {
     contributes: [
-      contribute(SHELL_PROVIDERS, {
-        themeEditor: {
-          label: S.label,
-          mount(element, themes) {
-            const app = createApp(ThemeEditor, { ctx: themes, drag: ctx.drag, saveFile: save, pickFiles: pick, pickFolder: folderPick() });
-            app.mount(element);
-            return () => app.unmount();
-          },
+      contribute(SHELL_THEME_EDITOR, {
+        label: S.label,
+        mount(element, themes) {
+          const app = createApp(ThemeEditor, { ctx: themes, drag: ctx.drag, saveFile: save, pickFiles: pick, pickFolder: folderPick() });
+          app.mount(element);
+          return () => app.unmount();
         },
       }),
     ],

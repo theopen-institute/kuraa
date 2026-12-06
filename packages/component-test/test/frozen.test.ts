@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EditorState } from 'prosemirror-state';
 import type { Page } from '@kuraa-writer/page-kit';
-import { SHELL_MENUS } from '@kuraa-writer/page-kit';
+import { SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import type { EditorFormat } from '@kuraa-writer/prosemirror-kit';
 import { loadComponents } from '@kuraa-writer/host';
@@ -32,14 +32,14 @@ afterAll(async () => host?.close());
 
 describe('the frozen components (0434 §7)', () => {
   it('are one for each kit with points, at its current major', () => {
-    expect(DIRS.map((d) => d.slice(FROZEN.length + 1))).toEqual(['format-kit-5', 'host-kit-1', 'language-kit-1', 'page-kit-1', 'platform-kit-1', 'prosemirror-kit-1', 'run-kit-1', 'theme-kit-1']);
+    expect(DIRS.map((d) => d.slice(FROZEN.length + 1))).toEqual(['format-kit-5', 'host-kit-1', 'language-kit-1', 'page-kit-1', 'page-kit-1-providers', 'platform-kit-1', 'prosemirror-kit-1', 'run-kit-1', 'theme-kit-1']);
   });
 
   it('are each loaded by today’s host, as they were built', async () => {
     // Each given the host as one: none refused (the host started with them all), each by its id.
     const loaded = await loadComponents(DIRS, { tolerant: true, from: 'folder' });
     expect(loaded.components.map((c) => [c.id, c.problem]).sort()).toEqual(
-      ['frozen.edited', 'frozen.format', 'frozen.host', 'frozen.language', 'frozen.page', 'frozen.platform', 'frozen.run', 'frozen.theme'].map((id) => [id, null]),
+      ['frozen.edited', 'frozen.format', 'frozen.host', 'frozen.language', 'frozen.page', 'frozen.platform', 'frozen.providers', 'frozen.run', 'frozen.theme'].map((id) => [id, null]),
     );
   });
 
@@ -81,6 +81,7 @@ describe('page-kit 1 and platform-kit 1: page halves', () => {
       ['frozen.edited', manifest('prosemirror-kit-1').requires],
       ['frozen.page', manifest('page-kit-1').requires],
       ['frozen.platform', manifest('platform-kit-1').requires],
+      ['frozen.providers', manifest('page-kit-1-providers').requires],
     ]);
   });
 
@@ -91,6 +92,20 @@ describe('page-kit 1 and platform-kit 1: page halves', () => {
     menus!.commands!.find((c) => c.id === 'frozen-say')!.run!();
     expect(ctx.notified).toEqual([{ text: 'From a frozen page half.', kind: 'info', document: false }]);
     expect(menus!.documentMenu!(fakeFooterDocument({ path: 'a.md' }))).toEqual([{ note: 'Frozen, at a.md', testid: 'frozen-page' }]);
+  });
+
+  it('give the page’s slots through shell.providers 1, retired, as contributions to each provider’s point (0434 §5)', async () => {
+    const page = pageAsServed(await built<Page>('page-kit-1-providers', 'client.js'), manifest('page-kit-1-providers'));
+    const ctx = fakePageContext({ id: 'frozen.providers', may: manifest('page-kit-1-providers').may });
+    const part = ctx.start(page);
+    expect((part?.contributes ?? []).map((c) => c.point.id)).toEqual(['shell.open-link', 'shell.folder-text']);
+    const [text] = contributionsOf(part, SHELL_FOLDER_TEXT);
+    expect(text!.folderText('ch', ['a.md', 'frozen.md'])).toBe('frozen.md');
+    expect(text!.folderText('ch', ['a.md'])).toBeNull();
+    const [links] = contributionsOf(part, SHELL_OPEN_LINK);
+    expect(links!.openLink('https://example.org', null)).toBe(false);
+    expect(links!.openLink('frozen:here', 'a.md')).toBe(true);
+    expect(ctx.notified).toEqual([{ text: 'Opened frozen:here', kind: 'info', document: false }]);
   });
 
   it('ask the device’s service in the version they name', async () => {

@@ -361,8 +361,8 @@ declare function queryObject(q: URLSearchParams): Record<string, string | string
 declare const ASKED_BY = "x-kuraa-by";
 
 /**
- * A workspace's slots, by name: the page's providers (`shell.providers`' `citing`, `search`, `openLink`, and
- * `folderText`) and the host's one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`,
+ * A workspace's slots, by name: the page's providers (`citing`, `search`, `openLink` and `folderText`: `shell.citing`,
+ * `shell.search`, `shell.open-link`, `shell.folder-text`, 0434 §5) and the host's one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`,
  * `kuraa.render-links`; `folderText` is `kuraa.folder-text` too, one choice for both halves, as one feature says which
  * file is a folder's text on both).
  */
@@ -433,6 +433,8 @@ interface PointTranslation<New = unknown, Old = unknown> {
     readonly names?: {
         readonly [point: string]: PointVersion;
     };
+    /** A retired point's last step (`retirement`): a contribution to its last major made into contributions to the points it went into (`names`). */
+    readonly split?: (older: Old) => readonly Contribution[];
 }
 /** Any step, whatever its types: what a kit's list (`TRANSLATIONS`) holds. */
 type AnyTranslation = {
@@ -443,6 +445,7 @@ type AnyTranslation = {
     readonly names?: {
         readonly [point: string]: PointVersion;
     };
+    readonly split?: (older: never) => readonly Contribution[];
 };
 /**
  * A step of a point's translation, its types checked against its two majors' declarations:
@@ -455,6 +458,16 @@ declare function translation<New, Old>(point: string, from: number, o: {
         readonly [point: string]: PointVersion;
     };
 }): PointTranslation<New, Old>;
+/**
+ * The last step of a retired point (0434 §5): a point split into points of its own, which no kit offers any more, its
+ * last major (`from`) still served. `into`, the points its members went into (the step's `names`, each at its token's
+ * major, `.0`: a manifest naming the retired point is taken to name them, namedAs); `split`, an old provider's
+ * contribution made into contributions to them, each written for the major of its token (the newest's now; wrapped up through their
+ * own steps once they have newer ones), none for what it does not give:
+ * `retirement<ShellProviders>('shell.providers', 1, [SHELL_CITING, …], (old) => old.citing ? [contribute(SHELL_CITING, …)] : [])`.
+ * A provider contract alone: a retired point gives nothing (a context, a service) to translate down to.
+ */
+declare function retirement<Old>(point: string, from: number, into: readonly ExtensionPoint[], split: (older: Old) => readonly Contribution[]): PointTranslation<never, Old>;
 /** What the host and the page serve of the kits' points: their newest versions, the older majors, the translations. */
 interface PointsServed {
     readonly offered: {
@@ -486,7 +499,8 @@ declare function givenAs<T = unknown>(ps: PointsServed, point: string, asked: st
  * The points a manifest names as the newest reads them (0434 §5, a point split): those it names, and, for each point it
  * names in an older major, the points each step from that major up to the newest says its members left for (`names`),
  * at the versions the steps say, where it does not name them itself. What the host and the page gate a member by, so
- * that a component built against the older major is given what it was given then.
+ * that a component built against the older major is given what it was given then. A retired point's manifest names, the same way, the
+ * points its retirement names (0434 §5: `shell.providers` 1.0 names `shell.citing`, …).
  */
 declare function namedAs(ps: PointsServed, named: {
     readonly [point: string]: string;
@@ -494,13 +508,21 @@ declare function namedAs(ps: PointsServed, named: {
     [point: string]: string;
 };
 /**
+ * The points a retired point went into (0434 §5), or null where it is not one: a manifest naming it (`shell.providers`
+ * 1.0) names these too, so that its contributions, read as theirs, are used.
+ */
+declare function retiredInto(ps: PointsServed, point: string): readonly string[] | null;
+/**
  * A component's contribution as the broker reads it (0434 §4): one written for an older major of a point served here
  * is wrapped into the newest's contract, its token the newest's (one made from its component's context, `opened`, made
  * so and then wrapped); any other as it is (the newest's, a component's own point's, or a major not served, which its
  * reader passes over as before). The same object for the same contribution, so that what is made from it is made once.
  */
 declare function contributionAsNewest<T = unknown>(ps: PointsServed, c: Contribution<T>): Contribution<T>;
-/** A half's contributions as the broker reads them (contributionAsNewest, each). */
+/**
+ * A half's contributions as the brokers read them: each as contributionAsNewest makes it, and one to a retired point
+ * (0434 §5) as the contributions to the points it went into.
+ */
 declare const contributionsAsNewest: (ps: PointsServed, list: readonly Contribution[] | undefined) => Contribution[];
 /**
  * What is wrong with what is served (0434 §2, §4), each in words; none where every older major served is one below its
@@ -759,5 +781,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, slotChoicesOf, translation, versionParts, versionText };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, slotChoicesOf, translation, versionParts, versionText };
 export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, Shape, SlotChoices, Spend, WorkspaceSlot };

@@ -1,0 +1,25 @@
+{
+  "name": "@frozen/page-kit-1-providers",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a page half built against page-kit 1 giving the shell's providers (kuraa.page 5.0, shell.providers 1.0, before its split into a point per provider), its build committed, run against today's page.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.providers",
+    "label": "Frozen: the shell's providers",
+    "description": "Built against page-kit 1, and never built again.",
+    "onByDefault": true,
+    "page": "./built/client.js",
+    "brings": {
+      "features": ["frozen.providers"]
+    },
+    "requires": {
+      "kuraa.page": "5.0",
+      "shell.providers": "1.0"
+    },
+    "may": ["notify"]
+  },
+  "peerDependencies": {
+    "@kuraa-writer/page-kit": ">=1.0.0"
+  }
+}

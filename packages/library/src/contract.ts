@@ -1,7 +1,7 @@
 // The Library's contract (0146): what other components may rely on. Its page part offers the person's reference
 // libraries (0177, `CoreHost.references` until 0298) as a service in the page (`PagePart.services`): a feature that
 // says it uses it (`uses: [REFERENCE_SERVICE]`) has it, while the Library is in use, from
-// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`shell.providers`' `citing`), whose types are
+// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`shell.citing`), whose types are
 // its own (0428 §1: citing's types left the format contract for the contract of whoever offers citing): an editor module
 // that cites (format-pandoc's) has it from its editor, `ctx.service(CITING_SERVICE)`, naming it in its manifest's `uses`.
 
@@ -16,7 +16,7 @@ export const REFERENCE_SERVICE = 'library.references';
  */
 export const CITING_SERVICE = 'library.citing';
 
-// ── Citing (0177, 0215): the editors' @, given by the Library (shell.providers' citing) ──────────────────────────────
+// ── Citing (0177, 0215): the editors' @, given by the Library (shell.citing) ──────────────────────────────
 
 /**
  * What an item of a reference library dragged from a panel carries (0177, step 2): its address, under this type.

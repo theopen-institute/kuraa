@@ -2,10 +2,10 @@
 
 **Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the
 end); the point splits proposed in §5 and §6 are merges of their own, `kuraa.drag` the first built ("§5 split:
-`kuraa.drag`, as built").** The owner decided on 6
-December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language and
-platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that once
-the kits are published an old major keeps working through a translation. This record says how. It changes:
+`kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built").** The owner decided
+on 6 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language
+and platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that
+once the kits are published an old major keeps working through a translation. This record says how. It changes:
 
 - [0403](0403-one-manifest-versioned-points.md): one package for each family of points (now eight kits, not three);
   `shared-modules.json` leaves feature-kit; a peer range no longer decides whether a component runs;
@@ -56,7 +56,7 @@ Each kit has its own table (`POINTS`, in its `points.ts`), the versions moved fr
 |---|---|
 | feature-kit | none: what every point's kit builds on. Versioned by hand, like text-type; a member added to it is marked with the point that first needs it |
 | host-kit | `kuraa.host` 5.0; the host's services `kuraa.linked-documents`, `kuraa.workspace-index`, `kuraa.runs`, `kuraa.rendered` (1.0), `kuraa.document-types` 1.0 (new: §5); the core's host points `kuraa.compile-folder`, `.new-document`, `.send-back`, `.draft-text`, `.render-links`, `.outside-links`, `.folder-text`, `.commit-line`, `kuraa.backup-kinds` (1.0, new: §5) |
-| page-kit | `kuraa.page` 5.0; `shell.surfaces` 1.1, `shell.menus`, `shell.settings`, `shell.tabs` 1.0, `shell.views` 1.1, `shell.providers` 1.0; `editor.footer`, `shown.places` 1.0, `shown.view` 1.1; `kuraa.file-marks` 1.0; the page's services `kuraa.documents`, `.renders`, `.tools`, `.publications`, `.sync-state`, `.rooms`, `.blocks` (1.0), `kuraa.code` 1.1, `kuraa.formats` 1.1, `kuraa.backups` 1.0 (§5) |
+| page-kit | `kuraa.page` 5.0; `shell.surfaces` 1.1, `shell.menus`, `shell.settings`, `shell.tabs` 1.0, `shell.views` 1.1, `shell.providers` 1.0 (split into a point per provider, its 1.0 retired: "§5 split: `shell.providers`", at the end); `editor.footer`, `shown.places` 1.0, `shown.view` 1.1; `kuraa.file-marks` 1.0; the page's services `kuraa.documents`, `.renders`, `.tools`, `.publications`, `.sync-state`, `.rooms`, `.blocks` (1.0), `kuraa.code` 1.1, `kuraa.formats` 1.1, `kuraa.backups` 1.0 (§5) |
 | theme-kit | `kuraa.theme` 1.7, `kuraa.style` 1.0 |
 | language-kit | `kuraa.language` 1.0 |
 | platform-kit | `platform.*`, each as it was (`popupMenus` and `notify` 1.1, the rest 1.0) |
@@ -222,7 +222,7 @@ own, best before the first publish):
 |---|---|---|
 | `kuraa.page` | the base context (settings, you, routes, services), `files` (tree, drops, file drags), `window` (dialogs, popovers), `styles`, `drag` (Pragmatic's shapes), the budget | `kuraa.page` for the base; `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag` (a third-party library's shape: the likeliest to break) |
 | `kuraa.host` | the base context (settings, storage, routes, edit), kept files, person parts, credentials, downloads, rounds | `kuraa.host` for the base; `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` |
-| `shell.providers` | citing, search, opening a link, popup menus, a folder's text, the theme editor: one answer each, unrelated | a point per provider (`shell.citing`, `shell.search`, …), each a slot already |
+| `shell.providers` | citing, search, opening a link, popup menus, a folder's text, the theme editor: one answer each, unrelated | a point per provider (`shell.citing`, `shell.search`, …), each a slot already (built: "§5 split: `shell.providers`") |
 | `shell.tabs` | a folder's tab, a page's, a document's surface with its frame and version commits | `shell.tabs` for folder and page tabs; `shell.document-surface` for what draws a document |
 | `kuraa.code` | a document's code and its runner (the room's) | apart only if the runner changes on its own |
 
@@ -454,3 +454,52 @@ of `kuraa.page`, `kuraa.host`), with these particulars:
 - **`pnpm compat`**: the declarations written again (page-kit's tags and `PageContext5`, feature-kit's `names` and
   `namedAs`, `kits.json`'s `kuraa.page` 6.0, `kuraa.drag` 1.0 and `SERVED`); page-kit's `POINTS` changing is told, not
   refused, as page-kit is not yet published.
+
+## §5 split: `shell.providers`, as built
+
+Built on `worktree-split-providers`, the second of the owner's ordered splits (after `kuraa.drag`, merged into it
+before it was finished), as §5 proposed:
+
+- **A point per provider, each 1.0 in page-kit**, named by what each does, each a slot as before (0417 §7):
+  `shell.popup-menus` (the page's menus drawn another way, a device's slot), `shell.citing` (the editors' @),
+  `shell.search` (the workspace's search), `shell.open-link` (a link followed in a document), `shell.folder-text` (a
+  folder's text, one choice with the host's `kuraa.folder-text`) and `shell.theme-editor` (no slot: each in use is
+  offered in Settings › You). The list in §5 matched the code: six members, nothing missed.
+- **Each contract an object**, so a later member can be optional rather than a major (§7's direction rule): the search
+  and the theme editor are what they were (`ShellSearch`, `ThemeEditorPanel`), the pop-up menus `{ draw }`, and the
+  three functions keep their names inside one (`{ citing }`, `{ openLink }`, `{ folderText }`), so an old contribution
+  maps across member for member. Tokens and interfaces tagged `@since shell.<point> 1.0`. `SearchField` and the theme
+  editor's context stay untagged as they were: navigation (the sidebar) gives the first, and tagging it would ask the
+  sidebar to name `shell.search`.
+- **The page gates by point**: it reads each slot from its point (`SLOT_POINTS`, `packages/client/src/pointsInUse.ts`),
+  a contribution used only where its manifest names that point, else refused and said in Settings › Components, as for
+  the shell's other points. Library, links, popup-menus, search, subdocuments and the theme editor name theirs.
+- **`shell.providers` is retired, not majored.** All six members left, so a 2.0 would be a point with nothing in it,
+  offered in the schema and Settings for no use and inviting new code to name it. Instead it leaves `POINTS` and stays
+  in `SERVED` at 1.0. 0434's machinery had nothing for a point served but no longer offered (`servedProblems` called it
+  a fault; a translation went from a point's major to its next; the drag split's `names` says the points a major's
+  members left for, but of a point still offered, and moves no contribution), so it gained one, in feature-kit's
+  `translate.ts` beside the rest: **a retirement** (`retirement(point, from, into, split)`), a retired point's last
+  step. Its `names` are the points its members went into, read by `namedAs` as the drag split's are (so the page's
+  `namesPoint` takes a manifest naming `shell.providers` 1.0 to name `shell.citing` and the rest, with no gate of its
+  own); its `split` makes an old contribution into contributions to them. `contributionsAsNewest` reads a contribution
+  to a retired point as those (each then as `contributionAsNewest` makes it), `retiredInto` lists the points, and
+  `servedProblems` checks a retirement.
+  page-kit's is `src/translate/shell-providers-1.ts`. It is a provider contract alone: a retired point gives nothing to
+  translate down to. A contribution to it made from a context (`contributeOpened`) is passed over, as the page takes
+  none.
+- **Where it is read**: the page's harness (`pageAsServed`) wraps a page half naming `shell.providers` 1.0, and its
+  refusal reads the points a retired one went into as named (`namesPoint`, through `namedAs`); the host's `manifestProblem` takes
+  `shell.providers` 1.0 and refuses another major, saying what it was split into; `check` reads `@since shell.providers
+  1.0` as the retired major's members, says a manifest naming it should build against the new points, and wants
+  page-kit among its peers.
+- **The old declarations stay** (`SHELL_PROVIDERS`, `ShellProviders`, `ProviderSlot`, tagged `@since shell.providers
+  1.0`), until a planned major of page-kit (§2). `ctx.provider(slot)`, a member of `kuraa.page`, keeps its type over
+  `ShellProviders`: retyped now, the page's context would no longer fit an old component's view of it (`pnpm compat`
+  said so of `Page` and `definePage`), so it is retyped at that major.
+- **Tested** by a frozen page half built against page-kit 1 before the split (`frozen/page-kit-1-providers`: a
+  folder's text and links it opens, through `shell.providers` 1.0), run through today's page harness; feature-kit's
+  translate tests (a retired test point, stepped up and split); the page's slot tests; the host's manifest test.
+- **One major per release**: `shell.providers` had no major since v0.24.0, so this split made none; a later split in
+  this round has nothing of it to amend. `pnpm compat` tells (page-kit is unpublished) that page-kit's `POINTS` lost
+  `shell.providers`; once published, such a change is let through only with the kit's major and the point served.

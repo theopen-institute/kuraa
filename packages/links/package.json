@@ -19,7 +19,7 @@
       "kuraa.page": "6.0",
       "editor.plugins": "1.0",
       "shell.menus": "1.0",
-      "shell.providers": "1.0",
+      "shell.open-link": "1.0",
       "shell.settings": "1.0",
       "shell.surfaces": "1.0"
     },

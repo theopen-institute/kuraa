@@ -57,6 +57,12 @@ describe('a manifest naming an older major (0434 §2)', () => {
     // The kits' own tables: no older major served yet.
     expect(manifestProblem(manifestOf('acme.old', { requires: { 'kuraa.host': '4.0' } }), null)).toMatch(/^it requires kuraa\.host 4\.0; this Kuraa offers kuraa\.host 5\.\d+$/);
   });
+
+  it('is taken for a retired point at the major it is served at, and refused at another (0434 §5: shell.providers)', () => {
+    const naming = (version: string) => manifestOf('acme.old', { requires: { 'shell.providers': version } });
+    expect(manifestProblem(naming('1.0'), null)).toBeNull();
+    expect(manifestProblem(naming('2.0'), null)).toBe('it requires shell.providers 2.0; this Kuraa serves shell.providers 1.0 alone (it was split into shell.popup-menus, shell.citing, shell.search, shell.open-link, shell.folder-text, shell.theme-editor)');
+  });
 });
 
 describe('components in an older major, on the host (0434 §4)', () => {

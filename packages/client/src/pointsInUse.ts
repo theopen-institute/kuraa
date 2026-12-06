@@ -1,13 +1,18 @@
 // What the features in use contribute to the page's points that the core reads (0417 §1, §6, §7; step 4): the shell's
-// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.views`, `shell.providers`; its surfaces are surfaces.ts's, read
+// (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.views`, and its providers, a point each since 0434 §5:
+// `shell.popup-menus`, `shell.citing`, `shell.search`, `shell.open-link`, `shell.folder-text`, `shell.theme-editor`; its
+// surfaces are surfaces.ts's, read
 // through `refusal` here too), the editor's, the views of shown files' and file marks. Each consumer reads
 // a point here: a feature's own contributions (`contributes`, what its page part gave while it runs), where its
 // manifest names the point and in the point's major. One written for another major, or not named by its manifest
 // (where the host has said its manifest), is refused, said in the console and in Settings › Components.
 //
 // The providers are slots (§7, step 5b): one contribution at a time, the feature chosen in Settings (the workspace's, or
-// this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first).
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, chosenOf, pointKey, type DocumentTab, type ExtensionPoint, type FolderTab, type PageTab, type ProviderSlot, type SettingsPanel, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
+// this device's for its pop-up menus), else the first in use that provides it (Kuraa's own, listed first). A component
+// built against `shell.providers` 1 (retired, 0434 §5) has its contribution read as one to each point it gives to
+// (pointsServed.ts), and its manifest naming `shell.providers` names those points (namesPoint, through its retirement's
+// `names`).
+import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentTab, type ExtensionPoint, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
@@ -18,8 +23,27 @@ export interface InUse<T> {
   value: T;
 }
 
+/** The page's slots (0417 §7), each by its name (as Settings keeps a choice of it), and its point (0434 §5). */
+export const SLOT_POINTS = Object.freeze({
+  popupMenus: SHELL_POPUP_MENUS,
+  citing: SHELL_CITING,
+  search: SHELL_SEARCH,
+  openLink: SHELL_OPEN_LINK,
+  folderText: SHELL_FOLDER_TEXT,
+  themeEditor: SHELL_THEME_EDITOR,
+});
+
+/** A page slot, by its name. */
+export type Slot = keyof typeof SLOT_POINTS;
+
+/** What a slot gives the part that asks for it (`ctx.provider(slot)`), as kuraa.page says it: the theme editor is offered, not asked for. */
+export type SlotProvided = { [K in Exclude<ProviderSlot, 'themeEditor'>]: NonNullable<ShellProviders[K]> };
+
+/** What a slot's provider contributes: its point's contract. */
+export type SlotContribution<K extends Slot> = NonNullable<(typeof SLOT_POINTS)[K]['contribution']>;
+
 /** The points read here, for what is refused of them (the editor's own its component reads: 0423 step 4). */
-export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, SHELL_PROVIDERS, EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
+export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS, ...Object.values(SLOT_POINTS), EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
 
 /**
  * Why a feature's own contributions to a point are not used, in words, or null: its manifest does not name the point
@@ -59,22 +83,32 @@ export function pointRefusals(features: readonly ActiveFeature[]): Refusal[] {
   }));
 }
 
-/** A provider of a slot: the feature in use whose it is, and its contribution, which fills the slot. */
-export type Provider<K extends ProviderSlot> = { active: ActiveFeature; given: ShellProviders & Required<Pick<ShellProviders, K>> };
+/** A provider of a slot: the feature in use whose it is, and its contribution to the slot's point, which fills the slot. */
+export type Provider<K extends Slot> = { active: ActiveFeature; given: SlotContribution<K> };
 
-/** The features in use that fill a slot (0417 §7), in their order: its candidates. */
-export function providersFor<K extends ProviderSlot>(inUse: readonly ActiveFeature[], slot: K): Provider<K>[] {
-  return contributedTo(inUse, SHELL_PROVIDERS)
-    .filter((x): x is InUse<ShellProviders & Required<Pick<ShellProviders, K>>> => x.value[slot] !== undefined)
-    .map(({ active, value }) => ({ active, given: value }));
+/** The features in use that fill a slot (0417 §7), in their order: its candidates, each by its contribution to its point. */
+export function providersFor<K extends Slot>(inUse: readonly ActiveFeature[], slot: K): Provider<K>[] {
+  return contributedTo(inUse, SLOT_POINTS[slot] as ExtensionPoint<SlotContribution<K>>).map(({ active, value }) => ({ active, given: value }));
 }
 
 /**
  * The one provider a slot uses (0417 §7): the feature chosen (by its id), where it is in use and fills it; else the
  * first that does (Kuraa's own, listed first); none where none does.
  */
-export function providerFor<K extends ProviderSlot>(inUse: readonly ActiveFeature[], slot: K, chosen?: string): Provider<K> | null {
+export function providerFor<K extends Slot>(inUse: readonly ActiveFeature[], slot: K, chosen?: string): Provider<K> | null {
   return chosenOf(providersFor(inUse, slot), chosen, (p) => p.active.feature.id) ?? null;
+}
+
+/**
+ * What a part asking for a slot is given (`ctx.provider(slot)`, SlotProvided) from its provider's contribution: the
+ * function itself where the point's contract is one (`citing`, `openLink`, `folderText`), asked as its member; else the
+ * contribution.
+ */
+export function slotProvided<K extends keyof SlotProvided>(slot: K, given: SlotContribution<K> | null): SlotProvided[K] | null {
+  if (!given) return null;
+  const fn = (given as unknown as { [name: string]: unknown })[slot];
+  if (slot === 'citing' || slot === 'openLink' || slot === 'folderText') return typeof fn === 'function' ? ((...args: unknown[]) => (fn as (...a: unknown[]) => unknown).apply(given, args)) as SlotProvided[K] : null;
+  return given as SlotProvided[K];
 }
 
 /** A feature's settings panels, the first for each place it draws one. */

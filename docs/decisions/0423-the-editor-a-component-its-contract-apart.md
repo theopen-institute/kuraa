@@ -1,0 +1,408 @@
+# 0423 · The editor a component of its own, its contract apart
+
+**Status: proposed.** For the owner to decide: the questions at the end.
+
+It builds [0418](0418-the-core-the-shell-and-surfaces.md) §3 and §7, the third of its "What follows" (the editor's code
+moved out of the client into a component of its own, behind the points it already offers), on
+[0417](0417-feature-5-shell-and-surfaces.md)'s contract, which named the editor's points and left its code in the
+client. It does for the editor what 0422 does for the sidebar (being built: `sidebar.views` becomes the shell's
+`shell.views`, the sidebar a plain navigation surface, sealed by a test that bundles it as a third party would). It
+revises:
+
+- 0417 §1 and its reading "After the build, …": `editor.footer`, `shown.places` and `shown.view` leave
+  `@kuraa/editor/contract`, and the editor's points leave feature-kit's table;
+- [0148](0148-a-folder-as-one-text.md) and [0177](0177-reference-libraries.md): `editor.embed` becomes the
+  editor component's service.
+
+It decides no member of the editor's own contract beyond what is said here; the steps that build it do.
+
+The owner, 6 December, deciding that the sidebar becomes a clean, separated unit reaching the app only through hooks:
+
+> "We will then do the same for the editor, defining the contract and the component separately, encapsulated with
+> contact only via points."
+
+## Why
+
+0418 §3 lets an element of the core be built in, offering its hooks under its own name, and move out "when a second
+one is wanted, or when someone must be able to replace it". The editor was named the first case. 0417 gave it points
+(`editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.footer`) and services (`editor.embed`), declared in
+`@kuraa/editor/contract` and now published and shared. Its code stayed in the client, and so did everything it
+touches.
+
+**The editor is the client's, in some 4,800 lines.** `Editor.vue` (1,338 lines: the ProseMirror view, its room,
+keymaps, held keys, the chunks run, the drop target, the margin, the selection's bar, what is at the cursor), with
+`editing.ts`, `lines.ts`, `runs.ts`, `carry.ts`, `heldKeys.ts`, `nodeviews.ts`, `placeholder.ts`, `docLanguage.ts`,
+`guardPlugin.ts`, `roomFeatures.ts`; the bands over and under the title (`OverTitle.vue` with the icon row,
+`IconPicker.vue`, `randomIcon.ts`; `UnderTitle.vue`); the formatting bar (`FormatBar.vue`); the Source view
+(`SourceEditor.ts`) and the highlighting it shares with code blocks and source files (`languages.ts`); the read-only
+views (`ReadOnlyDoc.vue`, `ReadOnlyCode.vue`), past versions (`PastVersion.vue`, `compare.ts`); the editors inside a
+component (`embedEditor.ts`, `EmbeddedEditor.vue`, `textEditor.ts`); what other parts do to the live document
+(`docActions.ts`). Some 260 lines of the client's style.css style it, and its words are the client's `S.editor`.
+
+**What it reaches, directly.** None of it through a hook:
+
+| It reaches | How, today |
+|---|---|
+| The host | `HostApi` itself: `room`, `fileText`, `companions`, `storage`, `keepDrawing`, the runs' routes (`ChunkRunner`), images and bibliographies (`workspaceFiles`) |
+| Live sync | `connectRoom` from `@kuraa/session/client`, with the person's token, name and colour from the client's `Settings`, and the browser's cache (`browserStorage`) |
+| Formats | its type and its format's editor module as props, from `formats.ts` (`editorFor`, which leaves out the modules this person turned off); block renderers from `blockDrawings.ts`, checked there |
+| The features | `ActiveFeature[]` as a prop, read through `pointsInUse.ts`; citing from the slot's provider (`providersFor`); the features' `editor` commands and menu items from `featureHost.ts` |
+| The shell | `ask.ts`, `chooseImages.ts`, `focus.ts` (`dialogOpen`), `keys.ts`, `strings.ts`, `editorLayer.ts`; the pane's DOM (`.centre-stack > .format-bar-place`, `.pane-body`) for the formatting bar |
+| The device | the spell checker, as a prop from the shell's platform; Pragmatic drag-and-drop's `FILE_DRAG` for a file dropped with ⌥ |
+
+**What reaches into it.** It is a Vue component with 23 props, 17 events and 14 members exposed (`view`, `tick`,
+`docVersion`, `featureState`, `command`, `runFeatureCommand`, `reveal`, `revealText`, `replaceText`, `text`,
+`savePaused`, `reconnect`, …). `PaneGroup.vue` draws it; `App.vue` reads it in some fifteen places: the surfaces about
+the document (their `frame.document`, built from `editor.view` and `featureState`), Document settings' header form
+(`SettingsDocument.vue`, given the live view), versions shown and restored (`versions.ts`, through `replaceText`), a
+search match or a range opened (`reveal`, `revealText`), the page alone and navigation's column (focus given back to
+its view), the over-editor layer (`documentView`), an `editor` command pressed outside it (`runEditorCommand`), the
+open document's code session (`status.runner`), the ⋯ menu's document (its view and header), and *Try again* while
+offline (`reconnect`). `featureHost.ts` reads `editor.plugins` again for past versions (`pastEditors`), and
+`editor.footer` for the ⋯ menu.
+
+**It is the room's owner too.** Every open document's room is connected by the editor, and what comes through it is
+passed on by the editor's events: the connection and its peers, edits not yet sent, when the file was written and
+committed (`status`); a commit, the file renamed or deleted (`gone`), the room replaced (`reseeded`), an outside edit
+merged or kept beside it, saving paused, a component's word about the document, tools changed. What was typed in a
+room the host never had is carried by the editor to the room that replaced it (`carry.ts`) and, across a rename,
+handed through `App.vue` to the next editor (`carry`, `carried`, `carryTaken`). So the core's own view of a
+document's live state, a fundamental (0418 §1: live editing over Yjs), is held by the editor.
+
+**Its contract holds what is not its, and lacks what is.**
+
+- `editor.footer` is the foot of the ⋯ menu, which is the core's (`DocumentMenu.vue`): the core reads it, and the
+  editor never does.
+- `shown.places` and `shown.view` are the views of shown files', which the core draws (`shownFiles.ts`); they were put
+  beside the editor's for want of a home (0417's reading of step 4c).
+- The types of `editor.embed` (`EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`, `TextEditorHandle`) and of
+  `editor.plugins` (`MarginItem`, `FeatureAtCursor`) are feature-kit's.
+- The open document as other surfaces see it (`SurfaceDocument`, `SurfaceFrame.editor`, `DocumentMenuContext`) is the
+  shell's, in feature-kit, already: it hands out ProseMirror's `EditorView`, so feature-kit's surfaces import
+  `prosemirror-view`.
+
+So the editor's contract and its component are not apart: the contract is a package of the editor's points, the
+component is the client, and the core reads both.
+
+## The proposal
+
+### 1. The contract and the component apart
+
+Three homes, by who reads what:
+
+| What | Who reads it | Its home |
+|---|---|---|
+| What components give the editor and ask of it: `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.embed`, their types | the editor, and the components contributing | **`@kuraa/editor/contract`**, as now: a package of types and tokens alone, published and shared |
+| What the shell gives a surface that opens documents, and what that surface gives the shell back: the document tab, the open document | the core, and any editor | **feature-kit**, the shell's (§3) |
+| The editor's code | nobody but itself | **a package of its own**, `@kuraa/text-editor` (Q10): a component as any other, Kuraa's own built in |
+
+- **The contract keeps its own package.** A second editor (0418 §5: a point may be offered by any surface that keeps
+  to it) provides the same points without depending on Kuraa's editor, and a component contributing to them names
+  `@kuraa/editor` among its peers, as `check` asks today. It is never the component: `@kuraa/editor` stays "nothing
+  else", as 0417's reading has it.
+- **What the core reads moves to the shell**, as 0422 moves `sidebar.views` there: the core then imports nothing of
+  the editor's, and `editor` leaves the lint's `CORE_USES_CONTRACT`. Unlike the sidebar, the editor keeps a contract of
+  its own: its points are what is drawn in a document's text, which a format's own view or a folder's view does not
+  take, so they are not the shell's.
+- **Out of the editor's contract**: `editor.footer` becomes the shell's menus' (`shell.menus` 1.1, `documentFoot`
+  beside `documentMenu`, given the `DocumentMenuContext` it already has); `shown.places` and `shown.view` become the
+  core's, in feature-kit, at their versions.
+- **Into it**, from feature-kit: `EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`, `TextEditorHandle`,
+  `MarginItem`, `FeatureAtCursor`. What every point uses stays feature-kit's (`FeatureState`, a room's state, the
+  core's; `FeatureMenuEntry`; `DocumentHeader`).
+- **The editor's points leave feature-kit's `POINTS`.** The editor component's manifest `provides` them, their
+  versions read from it, as a component's own points are (`inspector.sections`); the host no longer takes `editor.`
+  points as the core's.
+
+### 2. The editor is a surface in a tab
+
+The editor is a **permanent surface** (0418 §5) that opens text documents in a tab: a contribution to `shell.tabs`,
+whose `shows` gains `document` (`shell.tabs` 1.1), beside `folder` and `page`.
+
+```ts
+contribute(SHELL_TABS, {
+  shows: 'document',
+  // which documents it opens; absent, every document type
+  opens: (type) => true,
+  mount(el, tab) { /* tab: DocumentTabFrame (§3) */ return stop; },
+});
+```
+
+- It offers its points as the inspector offers its sections: it reads them itself (`ctx.contributions(EDITOR_PLUGINS)`,
+  `ctx.onContributions`), and the core knows nothing of them. It is not read by the core as `shell.views` is.
+- **Which surface opens a document is a slot** (0418 §7), as navigation is: Kuraa's own editor the default, chosen in
+  Settings › This device once there is a second (Q7). Format 4.0 may say it by type.
+- **Its part starts before the host has said**, as navigation's does (`definePage`'s `navigation: true`, given a
+  name that says either): a document restored over a reload is drawn at once, and still opened once with its
+  features (0341's wait stays the editor's).
+- **Without an editor in use**, a document's tab says so, with *Open elsewhere* (0301's button) and the way to
+  Settings › Components; the editor's feature is on by default and cannot be switched off while it is the only one.
+
+### 3. What the shell gives a document's surface, and takes back
+
+**The document tab's frame** (`DocumentTabFrame`, `shell.tabs` 1.1), in place of `Editor.vue`'s props and events:
+
+| Member | In place of |
+|---|---|
+| `path`, `type`, `draft`, `tab` | the props of the same names |
+| `place`, `keep(place)`: where the person was, JSON the surface's own, kept with the tab (0178, 0192) | `place`, the `place` event, `tabPlaces.ts`'s `Place` (as a shown file's view has it: `FormatViewContext.place`, `keep`) |
+| `active()`, `onActive(fn)` | `active` |
+| `opened(document \| null)`: the open document, once it is ready (§3's handle), and none as it goes | the exposed members `App.vue` reads |
+| `said({ title, icon, conflicts })`: what the file list and the tab show ahead of the host | the `title`, `icon` and `conflicts` events |
+| `top`, `foot`: the band over the text, and the pane's foot (above a phone's keyboard) | the formatting bar's reach into `.format-bar-place` and `.pane-body` |
+
+**What the shell keeps around it**, the same for any surface showing a document: the crumbs (0167), the ⋯ button and
+its menu, the access bar (0066), the link bar (0191), the conflicts bar (0192), the `over` layer (the Outline) and the
+`foot` region. A request the core makes before the document is open (a search match, a range, its first conflict, the
+cursor at the start of its text) is held by the shell and given once the surface says `opened`; the editor's
+`jumpToConflict` and `focusText` props and their answering events go.
+
+**The open document** (`OpenDocument`, feature-kit's), which the editor gives the shell: the one object behind
+`SurfaceDocument`, the ⋯ menu's `DocumentMenuContext`, Document settings, versions and the core's commands.
+
+```ts
+interface OpenDocument {
+  readonly path: string;
+  readonly type: DocumentType;
+  view(): EditorView | null;            // ProseMirror's, while it is ready (§7)
+  source(): boolean;                    // the Source view shown
+  header(): DocumentHeader | null;
+  state(feature: string): FeatureState | null;
+  onChange(fn: () => void): () => void; // edited, the selection moved, a state changed, opened again
+  reveal(at: Reveal): void;             // a match, a range of its text, its first conflict, the start of its text
+  command(name: string): boolean;       // the format's, by name (F8: the next conflict)
+  run(feature: string, id: string): boolean; // a component's `editor` command pressed outside the editor
+  text(): string | null;
+  replaceText(text: string): boolean;   // a version restored, as an edit
+  showVersion(version: ShownVersion | null): void; // a past one in its place, compared, read only
+  focus(): void;
+}
+```
+
+- `SurfaceDocument` is made from it by the shell, with `sync()` from the core's rooms (§4) and `showVersion` through
+  `versions.ts`, which still fetches a version's text and restores it.
+- Document settings draws the format's `headerForm` against `view()`, as now against the editor's exposed view.
+- **The over-editor layer stays the shell's frame** (0417 §2: one open at a time, Escape, focus given and taken back),
+  but its element is the editor's: `ctx.window.overEditor(element, view)`, called by the editor for each view it
+  draws (an editor inside a composition has its own, for find), returning how to stop. `editorLayer.ts` keeps the
+  frame and loses the element.
+
+### 4. The core's services an editor uses
+
+Each named and versioned, a page part's (0417 §3), in the editor's manifest's `uses`:
+
+- **`kuraa.rooms` 1.0, new: a document's live state, over the session.**
+  ```ts
+  const room = ctx.service('kuraa.rooms').open(path, { schema: type.schema, draft });
+  await room.ready;              // the host's content, with what was typed and never had carried in (0136)
+  room.plugins();                // the binding, the others' cursors, undo: y-prosemirror's, the core's one copy
+  room.undo; room.redo; room.isRemote(tr); room.snapshot();
+  room.state(feature);           // a component's state in the room (0082), or null; room.onSeeded(fn)
+  room.mayChange(); room.onMayChange(fn);   // who may change it (0066), as the gate says
+  room.fileText(); room.companions(suffix); // the file as on disk (the preview, the Source view's base); 0082's
+  room.onReplaced(fn);           // replaced (another device's room, a branch switched): open again where you were
+  room.close();
+  ```
+  - **What moves into the core with it**: connecting (the token, the cache, the person's name and colour), the
+    room's messages (a commit, the file gone or moved and followed, an outside edit's notice, saving paused, a
+    component's word about the document, tools changed), carrying what was typed into a room replaced or across a
+    rename (`carry.ts`, `renames.ts`'s `CarriedEdits`), *Try again*.
+  - **The core keeps each room's standing** (connected, its peers, edits not sent, written, committed, saving), which
+    the shell shows (the connection's sign, the offline banner, the ⋯ menu's *Saved*), which `SurfaceDocument.sync()`
+    gives, and which the editor never reads. The editor's `status` event goes.
+  - **Gated by a new `may` entry, `workspace.live`**: whoever opens a room sees the document live and every
+    component's state in it, and changes it as the person may (Q4).
+- **`kuraa.formats` 1.0, new: what a document's format does in the editor.** `editor(typeId)`, its editor module
+  (editor-kit's `FormatEditor`), none where this person turned it off (Settings › Components keeps that choice, the
+  core's); `languages()`, the languages formats give to highlight in; `onChange(fn)`, an editor module turned on or
+  off, or a format's page half come (the editor opens its documents again where the person was, as now). A file's
+  type is `ctx.files.typeOf(path)` already.
+- **`kuraa.blocks` 1.0, new: block renderers** (0196 §8, 0242): `claims(language)`, `draw(language, text, theme)`,
+  which checks what is drawn (`@kuraa/drawing-check`, the core's) and keeps a render's drawing at the host, and
+  `onChange(fn)`. The registry and the check stay the core's (`blockDrawings.ts`); the node view that draws a block is
+  the editor's.
+- **`kuraa.code` 1.1: a document's runner.** `open(path)` gives the runner for it: what the host runs and where (0368),
+  the runs it reports, which run is which chunk's (`ChunkRunner`, moved behind the service), `setChunks(chunks)`,
+  `state(pos)`, `run(chunk)`, `onChange`. The editor finds the chunks (`collectChunks`, by the type's hints) and draws
+  them, each through the component that draws chunks' controls (0322: `drawChunks`, as now). `session()` is the open
+  document's runner's, as `status.runner` gave it.
+- **`platform.spelling` 1.0**, as it is (0369): the format's own menus (a table's) ask it.
+- **On the page's base context** (`kuraa.page` 5.1):
+  - `ctx.files.of(path)`: the workspace's files as a document reaches them (editor-kit's `WorkspaceFiles`: its
+    images, its bibliography, images pasted or dropped, who made a commit), today's `workspaceFiles.ts`, which the
+    editor gives its format and the parts over its title (`OverTitleDocument.documentFiles`);
+  - `ctx.files.dropTarget(el, fn)`, 0422's, for a file dropped with ⌥ (0209);
+  - `ctx.window.overEditor(element, view)` (§3);
+  - `ctx.window.openLink(href, from)`: a link followed, by the `openLink` slot's provider, else the core's (a web
+    address, a file), as ⌘-click does;
+  - `ctx.window.editorCommands()` and its change: the `editor` commands with keys (0091), the feature and the id of
+    each, which the editor binds while it has the focus (`PaletteCommand` says neither);
+  - `ctx.provider(slot)`: a slot's chosen provider, for a part that uses one (the editor, `citing`: 0177, 0417 §7),
+    in place of the `citing` prop.
+- What the editor uses already, and keeps: `ctx.window.ask`, `confirm`, `chooseImages` (the format's `EditorUi`),
+  `notify`, `ctx.you` (the formatting bar shown, smart punctuation), `ctx.budget` (an editor in a composition while
+  the battery is saved), `keyLabel`, `onContributions`, `styles`.
+
+### 5. The editor's own hooks, for others
+
+| Hook | Kind | Version | Change |
+|---|---|---|---|
+| `editor.plugins` | point | 1.0 | read by the editor alone, past versions among them (`pastEditors` moves in) |
+| `editor.overTitle`, `editor.underTitle` | points | 1.0 | read by the editor alone |
+| `editor.embed` | service | 1.0 | offered by the editor component (a part's `services`), its types in its contract; `document` and `text` as now |
+| `OpenDocument` and its `onChange` | the shell's, filled by the editor | `shell.tabs` 1.1 | what other surfaces read of the editor's state: its view (the cursor, the selection, what is in view), its header, a component's state, each change |
+
+- **The editor's state other surfaces read is ProseMirror's view**, as now (§7): find binds prosemirror-search to it,
+  the outline reads its headings and scrolls it, read aloud reads its text and follows the cursor, words counts it,
+  comments decorate it, the inspector and composition read it. They reach it through `frame.document`, the ⋯ menu's
+  document and `frame.editor` over an editor, all the shell's; none imports the editor.
+- **No new events.** `onChange` (each transaction: edits, the selection, a state) and `OpenDocument` given and taken
+  away (`opened`) are what readers follow today through the shell's tick.
+- **Its own commands are the shell's menus'**: *Source* and *Formatting bar* (the View menu and the ⋯ menu), *Next
+  conflict* (F8), and its lines on the shortcuts sheet (the editor modules' help). The keys the format's editor
+  modules take stay never a feature's (`takenKeys`), read by the shell from `kuraa.formats`.
+- **Read-only views stay the editor's**: the preview while a room connects, a past version, its Source. A component
+  that wants a document shown, not edited, asks `editor.embed` for it (a minor of it, when one wants it); none does
+  today.
+
+### 6. What stays the core's
+
+By 0418 §1's test, what two devices or two components must agree on:
+
+- **The room and everything live about a document** (§4): how a document is held in Yjs is y-prosemirror's mapping,
+  which every device must share; edits never lost when a room is replaced, a rename made or the page reloaded (0136)
+  are the same promise on every device; who may change it is the gate's (0066), the editor's guard (`readOnly.ts`)
+  only keeping the page from trying.
+- **Formats and their editor modules' registry**, block renderers and the check of what they draw, a person's choice
+  of editor modules: formats are the workspace's file types (0418 §7).
+- **Runs**: what the host runs, where, and its outputs kept with the document (0092, 0322, 0368).
+- **The shell's frame around a document** (§3): the pane, its tabs and what each keeps, the bars about the file, the
+  ⋯ menu, the layers, the one keyboard map, Settings › Document's window, versions fetched and restored.
+
+What leaves the core: the text's look and behaviour, the Source view, past versions drawn and compared, the bands over
+and under the title with the icon row (0413), the margin, the selection's bar and what is at the cursor, the formatting
+bar, held keys (0307), the document's language shown (0274), highlighting.
+
+### 7. ProseMirror, one copy
+
+**The editor of text documents is a ProseMirror editor** (Q3). The room's binding is y-prosemirror's, the formats'
+editor modules are ProseMirror plugins and node views (editor-kit), and seven components read the view. A second editor
+would be another ProseMirror editor (a screenplay's, a typewriter's), not another engine.
+
+- **One copy**, as now: `prosemirror-*`, `yjs`, `y-prosemirror` and CodeMirror's core are shared modules
+  (`shared-modules.json`), so a component's build leaves them out and the page gives its own. Kuraa's own editor is
+  built into the app, with one copy by construction; the seal's test (§8) keeps a third party's build so.
+- **The editor imports no Yjs**: the room's plugins are made by the session (the lint's `noYjs` stays).
+- **What it bundles**: CodeMirror's commands, search and language data (`@codemirror/commands`, `search`,
+  `language-data`), which nothing else of the page uses once highlighting moves with it; built on the shared core.
+- **The kernel's functions it needs come through editor-kit** (Q9), which re-exports its types already: `sourceMapOf`,
+  `documentIcon`, `iconValue` and `ICON_FIELD`, `matches` and `wordTokens` (comparing a version). Merging carried edits
+  (`mergeLines`) and a chunk's hash (`hashText`) move into the core with the room and the runner.
+
+### 8. The seal and its test
+
+As 0422's for the sidebar:
+
+- **The editor's page module bundled as a third party's build is** (the template's `build.mjs` rule:
+  `shared-modules.json`'s page modules left out), its imports only shared modules and its own dependencies, and
+  `checkComponent` passing on it: its manifest's `requires` (`kuraa.page`, `shell.tabs`, `shell.menus`), `uses` (the
+  services of §4), `provides` (`editor.*`) and `may` (`workspace.live`) as its code says.
+- **The lint keeps it so**: `packages/text-editor/src/**` with a feature's page rules, CodeMirror's shared modules
+  allowed (as a format's Source look is), and no `@kuraa/client`, `@kuraa/session`, `@kuraa/kernel` or Yjs.
+- **The client imports nothing of it**: it comes to the page among the features (`@kuraa/features`), as the sidebar.
+- **Its look is its own** (a page part's `styles`, with the theme's variables): the client's style.css styles none of
+  its classes. **Its words are its own** (`messages('editor', …)`, 0269), in the language packs.
+- **Its test ids stay**: 63 of the 80 browser specs read `editor`, and none needs to change.
+
+## How it would be built
+
+After 0422 (its drag hooks and its sealing test are used here). Each step a merge; the first three inside the client,
+so that the move itself is mechanical. Nothing is published between them.
+
+1. **The room the core's** (§4: `kuraa.rooms` 1.0). The core's room registry, its standings read by the shell; the
+   room's messages handled there; carrying across replaced rooms and renames moved out of the editor and `App.vue`;
+   `workspace.live` in `may`. `Editor.vue` opens its room through the service; its `status`, `committed`, `gone`,
+   `carry`, `carryTaken`, `filesChanged`, `toolsChanged`, `outsideConflict` and `featureMessage` events go. The largest
+   step, and the one with the most to lose (0136's cases, which the rooms' browser specs try), so it goes first and
+   alone.
+2. **The editor's other services.** `kuraa.formats` 1.0, `kuraa.blocks` 1.0, `kuraa.code` 1.1 (the runner behind
+   it), `platform.spelling` asked, `ctx.files.of`, `ctx.window.overEditor`, `openLink`, `editorCommands`,
+   `ctx.provider`. `Editor.vue` and its modules reach the host, the client's modules and its features only through
+   them, as a page part's context would give them (made for it by the client, until step 4).
+3. **The shell's side** (§3). `shell.tabs` 1.1 with `shows: 'document'`, `DocumentTabFrame` and `OpenDocument` in
+   feature-kit; `PaneGroup.vue` draws a document's tab by its contribution, the built-in editor the first; the
+   surfaces' document, Document settings, versions, matches, the page alone and the ⋯ menu read `OpenDocument`;
+   `shell.menus` 1.1 with `documentFoot` (`editor.footer` gone); `shown.places` and `shown.view` to feature-kit. The
+   core stops importing `@kuraa/editor/contract`.
+4. **The code moves.** `packages/text-editor`, a `definePage` part started before the host has said, contributing its
+   tab, its commands, its styles and `editor.embed`, reading its points itself; the editor's points out of
+   feature-kit's table, provided by its manifest; the embed types into `@kuraa/editor/contract`; editor-kit's
+   re-exports. Its unit tests move with it (`lines`, `compare`, `docLanguage`, `guardPlugin`, `readOnly`; `runs` split
+   with the runner, its chunks' half the editor's).
+5. **The seal** (§8): the bundle's test, the lint, its look and words its own, `checkComponent` on it; the wiki's
+   *Making components* and the template's README.
+
+## What it costs
+
+- **Some 4,800 lines move**, with 260 of style.css and the editor's words; `App.vue` and `PaneGroup.vue` lose 23
+  props, 17 events and the exposed members, and gain one contribution read.
+- **Steps 1 and 3 touch what everyone uses**: the rooms and the document's pane. Other chats working on the editor
+  meanwhile meet the new shapes part way, as 0417's steps had it.
+- **New hooks, all the core's or the shell's**: `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks`, minors of
+  `kuraa.code`, `kuraa.page`, `shell.tabs` and `shell.menus`, and one `may` entry. The editor's own contract shrinks.
+- **The release after step 4 is a whole-app update.**
+
+## Risks
+
+- **The editor is the hot path.** A keystroke goes from ProseMirror to the room's plugins and the components' plugins,
+  as now: no hook sits between them, the room's plugins are the same objects, the components' still guarded (0189).
+  The services are asked at opening, closing and on their events. Watch: the reopen on a change (features, an editor
+  module, who may change it) now comes by events in place of Vue's props, and must stay one reopen, where the person
+  was (0136, 0307).
+- **One copy of ProseMirror, Yjs and y-prosemirror.** Two copies break plugin keys and the room silently. Kuraa's own
+  editor is built in, so there is one; a component from elsewhere gets the page's through the import map, and the
+  seal's test fails a build that bundles one.
+- **Starting order.** The editor must be drawn before the host answers, and its document opened once with its
+  features (0341). Its part starts as navigation's does; the wait stays its own.
+- **The phone.** The same code; the formatting bar at the pane's foot over the keyboard (0314, 0342) comes through the
+  frame's `foot` in place of the pane's DOM. Each mounted editor is a Vue app of its own: no more than the panes and
+  compositions drawn.
+- **A powerful component.** Whatever is the editor sees every document opened and every component's state in it, and
+  changes them as the person may. `workspace.live` says so, and a second editor is offered only by a choice in
+  Settings.
+
+## Questions for the owner
+
+1. **The contract's home** (§1): `@kuraa/editor` stays the editor's contract, types and tokens alone, and the
+   component goes to a package of its own; what the core reads (the document tab, the open document) goes to the
+   shell, in feature-kit. Or the points move to a kit (feature-kit, as `sidebar.views` goes), or contract and
+   component share one package with two entries (as the sidebar had). *Recommended: the contract apart, what the
+   core reads the shell's. A second editor provides the points without Kuraa's editor, and the core imports nothing
+   of either.*
+2. **The editor's shape** (§2): a surface opening documents in a tab, a contribution to `shell.tabs` (`shows:
+   'document'`), reading its own points, as the inspector reads its sections. *Recommended: it is what 0418 §7's "a
+   tab shows a surface" says.*
+3. **ProseMirror in the contract** (§7): every editor of text documents is a ProseMirror editor, and the open document
+   is its view; or an editor interface of Kuraa's own, which the seven readers would be rewritten against. *Recommended:
+   ProseMirror. The room's binding, the formats' modules and the readers are ProseMirror's already, and an interface
+   over it would buy an engine nobody has asked for.*
+4. **The room the core's** (§4, §6), carrying what was typed, rooms replaced and renames, its standings the shell's,
+   opened through `kuraa.rooms`, gated by `workspace.live`. *Recommended: it is a fundamental, and the editor holding
+   it is why the core's view of a document's live state depends on an editor today.*
+5. **The runner the core's** (`kuraa.code` 1.1), the chunks found and drawn by the editor. *Recommended: what runs and
+   where is the host's (0368), and outputs are kept with the document for everyone.*
+6. **The Source view and past versions the editor's**, inside the component, not components of their own.
+   *Recommended: both are the same document bound to the same room and view; apart, each would need the editor's view
+   as a service, and nothing else wants them.*
+7. **Which editor opens a document, a slot** (§2): the device's, chosen in Settings › This device once there is a
+   second, Kuraa's own the default; or the workspace's. *Recommended: the device's. How one edits is the person's way of
+   seeing, and every editor keeps to the same room.*
+8. **`editor.footer` to the shell's menus, `shown.places` and `shown.view` to the core** (§1). *Recommended: the ⋯ menu
+   and shown files' views are the core's.*
+9. **The kernel's functions the editor needs, through editor-kit** (§7), or the kernel a shared module. *Recommended:
+   editor-kit. It re-exports the kernel's types for formats already, and the kernel is not published.*
+10. **Names**: the component `@kuraa/text-editor`, its feature `editor` (Settings › Components: *Editor*), so its
+    services (`editor.embed`) are under its own id by 0417's rule; a second editor offering them waits for a rule that a
+    part may offer the services of a point it provides. *Recommended.*
+11. **The order of the steps**, after 0422, the room first and the move last. *Recommended: steps 1–3 inside the
+    client leave the move mechanical, and each step is worth having alone.*

@@ -386,8 +386,8 @@ The editor's track runs alongside: 0423 step 1 is already being built (`worktree
   as Node finds it, and a stand-in for a `.vue` file or what Node cannot load), starts each part made with
   `definePage` with `fakePageContext`, and parses its `styles` with PostCSS and `postcss-selector-parser`: each
   selector must name one of its own classes outside a pseudo-class's argument. Keyframes' steps are not selectors.
-  The common classes are `dot` and `sr-only` (`COMMON_CLASSES` in that file) until H1 gives feature-ui's list, which
-  then replaces it. Fixtures: `acme-styled` passes, `acme-unprefixed` fails six ways (`classes.test.ts`).
+  The common classes are feature-ui's `COMMON_CLASSES` (H1, merged before this step), built into the published
+  component-test. Fixtures: `acme-styled` passes, `acme-unprefixed` fails six ways (`classes.test.ts`).
 - **The other way** (`packages/client/test/component-classes.test.ts`): the client's `style.css` names no class with
   the prefix of any component's id (read from the manifests), but 14 still the client's, each listed with its
   component: code (`code-drawing`, `code-node`, `code-node-attr`, `code-node-header`, `code-node-tools`), composition

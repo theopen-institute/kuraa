@@ -75,8 +75,9 @@ names are one namespace, shared with the app and every other component, so:
 - **every selector in its styles names one of its own classes**: `.acme-wordcount-panel button` is its own, a bare
   `button {}` or `.ProseMirror p` would restyle what others draw. A class only inside `:not()`, `:has()` or `:is()` does
   not count;
-- the theme's CSS variables (`--text`, `--muted`, `--accent`, `--sp-8`, …) and feature-ui's common classes (`dot`,
-  `sr-only`) are free to use.
+- the theme's CSS variables (`--text`, `--muted`, `--accent`, `--sp-8`, …) and the page's common classes, which
+  `@kuraa-writer/feature-ui` lists (`COMMON_CLASSES`: `muted`, `primary`, `banner`, `field`, `dot`, `sr-only`, …), are free
+  to draw and to use under a class of its own.
 
 `checkComponent` checks both: it reads the classes your built page half draws (Vue's compiled templates: a `class`
 attribute's names, and the static names in a `:class`), and it starts your page part with the fakes to read its

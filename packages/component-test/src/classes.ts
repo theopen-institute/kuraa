@@ -2,7 +2,7 @@
 // every class a component draws starts with its id and `-` (`sidebar-header`; `acme-wordcloud-cloud` for
 // `acme.wordcloud`), and every selector in its `styles` names one of its own, so that its look reaches nothing but what
 // it draws (a bare `button {}`, or `.ProseMirror p` not under a class of its own, would restyle the app). The theme's
-// variables and feature-ui's common classes are free to use.
+// variables and feature-ui's common classes (COMMON_CLASSES, 0426 H1) are free to use.
 //
 // Read from what it built: its page part is started with the fakes (fakePageContext), as the page starts it, and its
 // `styles` parsed with PostCSS's selector parser; the class names its bundle draws are read from Vue's compiled
@@ -18,13 +18,10 @@ import ts from 'typescript';
 import * as kit from '@kuraa-writer/feature-kit';
 import * as kitClient from '@kuraa-writer/feature-kit/client';
 import { fakePageContext } from '@kuraa-writer/component-fakes';
+// The page's common classes (0426 H1), which any component may draw and use without its prefix: feature-ui's list, as
+// the page's stylesheet has them.
+import { COMMON_CLASSES } from '@kuraa-writer/feature-ui';
 
-/**
- * The classes feature-ui gives every component, which it may draw and name without its prefix (feature-ui's index: a
- * small round light, text only screen readers read). Until H1 publishes the page's common classes as feature-ui's
- * `COMMON_CLASSES` (0426 §2), these two; then that list, imported from feature-ui, replaces this one.
- */
-export const COMMON_CLASSES: readonly string[] = ['dot', 'sr-only'];
 
 /** A component's prefixes: its id's and those of the features it brings, each with `.` as `-`, and `-` after it. */
 export function classPrefixes(m: { id: string; brings?: { features?: readonly string[] } }): string[] {

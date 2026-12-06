@@ -53,6 +53,7 @@
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/editor-kit": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*",
     "@kuraa-writer/text-type": "workspace:*",

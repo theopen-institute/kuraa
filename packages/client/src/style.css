@@ -269,10 +269,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .panes.nav-drawer:has(.pane-body > [role="toolbar"]) .nav-show { display: none; }
 
 
-.atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
-
-
-
 /* The menu. */
 .menu-section { padding: var(--sp-14) 0; border-bottom: 1px solid var(--border); display: grid; gap: var(--sp-8); }
 .menu-section h3 { margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; }
@@ -450,23 +446,6 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 }
 
 
-
-
-/* Notes. References are superscript labels; inline notes are small chips with their text;
-   note definitions sit in a block with their label in the margin. */
-.footnote-ref { vertical-align: super; font-size: 0.66em; line-height: 0; padding: 0.05em 0.3em; cursor: pointer; }
-.inline-note { font: 0.78em var(--font); color: var(--muted); background: var(--selected); vertical-align: 0.15em; cursor: pointer; white-space: nowrap; }
-.inline-note::before { content: 'note · '; }
-.note-label {
-  font: 0.82em var(--mono); color: var(--accent); background: none; border: 0; padding: 0.35em 0 0;
-  text-align: right; align-self: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis;
-}
-.note-label:hover { text-decoration: underline; }
-.note-body > :last-child { margin-bottom: 0; }
-.inline-note .note-number { font: 0.85em var(--mono); color: var(--accent); margin-right: 0.35em; }
-.inline-note::before { content: none; }
-.note-label.unused { color: var(--muted); }
-
 /* The Packages dialog and the code session's line in the menu are Running code's (@kuraa-writer/code, 0092). */
 
 /* Components: one row per component, a box to turn it on, what it is beneath its name. */
@@ -482,8 +461,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .components-note { margin: 0; font-size: var(--fs-12_5); }
 .components-error { margin: 0; color: var(--warn); font-size: var(--fs-13); }
 
-/* The right-click menu (Reka UI's, placed by it: 0160); the table's (format-pandoc's, plain DOM) places itself. */
-.table-menu { position: fixed; }
+/* The right-click menu (Reka UI's, placed by it: 0160); the table's is format-pandoc's own (its styles.css). */
 .context-menu:focus { outline: none; }
 .context-menu {
   /* No taller than the room it has where it opens, scrolling within (0345: a finger's items, 0309, are tall). */
@@ -635,22 +613,6 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .naming-link { border: 0; padding: 0 var(--sp-2); color: var(--accent); font-size: var(--fs-12); background: none; }
 .naming-error { margin: 0; font-size: var(--fs-12_5); color: var(--warn); }
 
-/* Conflict blocks: two versions of a passage a merge kept, side by side in the flow. */
-.conflict-block { margin: 12px 0; border: 1px solid var(--warn); border-radius: var(--r-6); background: var(--warn-soft); }
-.conflict-bar, .conflict-version-bar { display: flex; align-items: center; gap: var(--sp-8); font: 12px var(--font); color: var(--warn); user-select: none; }
-.conflict-bar { padding: var(--sp-4) var(--sp-10); }
-.conflict-title { font-weight: 600; }
-.conflict-versions { padding: 0 var(--sp-8) var(--sp-8); }
-.conflict-version { margin-top: 6px; border-radius: var(--r-4); background: var(--surface); border: 1px solid var(--border); }
-.conflict-version-bar { padding: var(--sp-3) var(--sp-8); border-bottom: 1px solid var(--border); color: var(--muted); }
-.conflict-version-body { padding: var(--sp-2) var(--sp-10); }
-.conflict-button { margin-left: auto; font: 12px var(--font); padding: var(--sp-1) var(--sp-8); border: 1px solid transparent; background: none; color: var(--accent); cursor: pointer; border-radius: var(--r-4); }
-.conflict-version-bar .conflict-button { margin-left: auto; }
-.conflict-button:hover { background: var(--accent-soft); }
-.conflict-version-body > :first-child { margin-top: 6px; }
-.conflict-version-body > :last-child { margin-bottom: 6px; }
-.conflict-original { background: none; border-style: dashed; }
-.conflict-original .conflict-version-body { color: var(--muted); }
 /* Devices: who is in the workspace, and whether each is connected. */
 .menu-devices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
 .menu-devices li { display: flex; align-items: center; gap: var(--sp-6); }
@@ -723,55 +685,10 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .person-recovery { display: grid; gap: var(--sp-6); padding: var(--sp-8) var(--sp-10); border-radius: var(--r-6); background: var(--accent-soft); }
 .person-recovery .menu-facts { margin: 0; }
 
-/* Writing (0040): citations, images, tables, find and the outline. */
+/* Writing (0040): find and the outline (citations, images, columns and notes are format-pandoc's look, 0426 H5). */
 /* The document's surface (0423 §3): the editor, or a component's, drawn in its tab's element; features' panels over it (the Outline) placed against it. */
 .document-surface { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .document-mount { display: contents; }
-.atom.citation { font: inherit; font-size: 0.92em; background: var(--accent-soft); color: var(--text); padding: 0 0.35em; }
-.atom.citation-unknown { background: var(--warn-soft); color: var(--warn); text-decoration: underline dotted; }
-.citation-picker {
-  position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 260px; overflow: auto; padding: var(--sp-4);
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
-  font: 13px var(--font);
-}
-.citation-option { display: flex; gap: var(--sp-10); justify-content: space-between; padding: var(--sp-5) var(--sp-8); border-radius: var(--r-5); cursor: pointer; }
-.citation-option.active, .citation-option:hover { background: var(--selected); }
-.citation-option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.citation-option-key { color: var(--muted); font-family: var(--mono); font-size: var(--fs-12); flex: none; }
-.image-node { display: inline-block; max-width: 100%; position: relative; vertical-align: bottom; }
-.image-node img { max-width: 100%; vertical-align: bottom; }
-.image-node.image-sized img { width: 100%; }
-.image-node.ProseMirror-selectednode img { outline: 2px solid var(--accent); }
-/* Its handles, at the middle of each side, and its bar above it: while it is selected. */
-.image-handle { display: none; position: absolute; top: 50%; width: 8px; height: 40px; max-height: 70%; transform: translateY(-50%); border-radius: var(--r-4); background: var(--accent); border: 1px solid var(--surface); cursor: ew-resize; touch-action: none; z-index: 2; }
-.image-handle-left { left: -4px; }
-.image-handle-right { right: -4px; }
-.ProseMirror-focused .image-node.ProseMirror-selectednode .image-handle, .image-node.image-resizing .image-handle { display: block; }
-.image-bar { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3; align-items: center; gap: var(--sp-2); padding: var(--sp-3); white-space: nowrap; text-indent: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-7); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); font: 12px var(--font); line-height: 1; }
-.ProseMirror-focused .image-node.ProseMirror-selectednode:not(.image-resizing) .image-bar { display: flex; }
-.image-bar-button { display: inline-flex; align-items: center; gap: var(--sp-4); height: 24px; padding: 0 var(--sp-7); border: 0; border-radius: var(--r-5); background: none; color: var(--text); font: inherit; cursor: pointer; }
-.image-bar-button:hover { background: var(--panel); }
-.image-bar-button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-.image-bar-button svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }
-.image-bar-gap { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
-.image-badge { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
-/* Columns (0130): side by side, each its share of the line; the gap between two dragged to share it otherwise. */
-.columns-block { display: flex; gap: var(--sp-28); align-items: flex-start; margin: 0 0 0.9em; }
-.column-block { position: relative; min-width: 0; }
-.column-body > :last-child { margin-bottom: 0; }
-.column-gutter { position: absolute; top: 0; bottom: 0; left: -22px; width: 16px; cursor: col-resize; touch-action: none; }
-.column-gutter::after { content: ""; position: absolute; top: 0; bottom: 0; left: 7px; width: 2px; border-radius: var(--r-1); background: var(--border); opacity: 0; transition: opacity 120ms; }
-.columns-block:hover > .column-block > .column-gutter::after { opacity: 1; }
-.column-gutter:hover::after, .columns-resizing .column-gutter::after { opacity: 1; background: var(--accent); }
-.column-block:first-child > .column-gutter { display: none; }
-.column-gutter[data-widths]::before { content: attr(data-widths); position: absolute; top: -22px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); white-space: nowrap; }
-.column-drop { position: fixed; width: 4px; border-radius: var(--r-2); background: var(--accent); pointer-events: none; z-index: 50; }
-@media (max-width: 600px) { .columns-block { gap: var(--sp-16); } .column-gutter { left: -14px; } .column-gutter::after { left: 7px; } }
-.image-node.image-missing::after { content: attr(data-missing); font: 12px var(--mono); color: var(--warn); background: var(--warn-soft); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
-.image-node.image-missing img { display: none; }
-.image-node.image-remote img { display: none; }
-.image-node .image-load { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
-.image-uploading { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 
 /* A panel beside the document (FeaturePanel.vue): its heading the client's, its body the component's (0089). */
 .side-panel, .edge-panel { display: flex; flex-direction: column; overflow: hidden; }

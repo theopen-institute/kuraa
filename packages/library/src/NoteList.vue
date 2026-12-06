@@ -13,8 +13,8 @@ import type { ReferenceLinkView, ReferenceNoteView, ReferenceService } from './c
 
 const props = defineProps<{
   ctx: PageContext;
-  /** Navigation's: the document open, where a copy or a linked document goes. */
-  nav: { selected(): string | null };
+  /** Navigation's: the document open, where a copy or a linked document goes, and the workspace it is in (0429). */
+  nav: { selected(): string | null; workspaceName(): string };
   refs: ReferenceService;
   notes: ReferenceNoteView[];
   links: ReferenceLinkView[];
@@ -104,7 +104,7 @@ async function unlink(path: string) {
       <span class="library-note-name" :title="n.title || S.untitledNote">{{ n.title || S.untitledNote }}</span>
       <span class="library-note-do">
         <!-- The note itself edited, in Zotero: in a window over the page. -->
-        <button type="button" class="library-link" :title="S.editTitle" data-testid="library-note-edit" @click="editInPlace(n.id)">{{ S.editInPlace }}</button>
+        <button type="button" class="library-link" :title="S.editTitle(nav.workspaceName())" data-testid="library-note-edit" @click="editInPlace(n.id)">{{ S.editInPlace }}</button>
         <template v-if="linkOf(n.id)">
           <button type="button" class="library-link" :title="S.openLinkedTitle(linkOf(n.id)!.path)" data-testid="library-linked-open" @click="ctx.files.open(linkOf(n.id)!.path)">{{ S.openLinked }}</button>
           <button type="button" class="library-link" :disabled="syncing" data-testid="library-sync" @click="syncNow">{{ syncing ? S.syncing : S.syncNow }}</button>
@@ -112,8 +112,8 @@ async function unlink(path: string) {
           <button type="button" class="library-link" data-testid="library-unlink" @click="unlink(linkOf(n.id)!.path)">{{ S.unlink }}</button>
         </template>
         <template v-else>
-          <button type="button" class="library-link" :disabled="busy === n.id" :title="S.linkTitle" data-testid="library-note-link" @click="linkNote(n.id)">{{ S.linkNote }}</button>
-          <button type="button" class="library-link" :disabled="busy === n.id" :title="S.copyTitle" data-testid="library-note-copy" @click="copyNote(n.id)">{{ S.copyNote }}</button>
+          <button type="button" class="library-link" :disabled="busy === n.id" :title="S.linkTitle(nav.workspaceName())" data-testid="library-note-link" @click="linkNote(n.id)">{{ S.linkNote }}</button>
+          <button type="button" class="library-link" :disabled="busy === n.id" :title="S.copyTitle(nav.workspaceName())" data-testid="library-note-copy" @click="copyNote(n.id)">{{ S.copyNote }}</button>
         </template>
       </span>
       <!-- Linked to a document of the workspace: which, and how the two stand. -->

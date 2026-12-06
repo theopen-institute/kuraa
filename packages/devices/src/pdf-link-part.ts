@@ -1,5 +1,6 @@
 // The Devices feature's part for the person (0298, step 1): their PDFs on their devices linked to their libraries'
-// files (0251; pdf-links.ts keeps them), the core's until 0298. Not a workspace's: kept beside their pairings
+// files (0251; pdf-links.ts keeps them), the core's until 0298. The libraries are References' (`references.libraries`,
+// 0427), there once every person part has started: asked for as they are used, never kept. Not a workspace's: kept beside their pairings
 // (`devices.kept('pdf-links')`), run while Kuraa runs for them, whichever workspaces are open. Its routes (./routes.ts):
 //
 //   GET    pdf-links          every link, and how it stands
@@ -11,7 +12,8 @@
 //   POST   pdf-links/unlink   { id }: the link ended; what was written stays in the library
 import { createHash } from 'node:crypto';
 import type { PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, type DevicesService, type ReferencesService } from '@kuraa-writer/run-kit';
+import { DEVICES_SERVICE, type DevicesService } from '@kuraa-writer/run-kit';
+import { REFERENCE_LIBRARIES, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import { PdfLinks, type PdfLinkWorld } from './pdf-links.js';
 import { PDF_LINK_COPY, PDF_LINK_KEEP, PDF_LINK_LINK, PDF_LINK_MATCH, PDF_LINK_SEND, PDF_LINK_UNLINK, PDF_LINKS } from './routes.js';
 import { served } from './served.js';
@@ -19,18 +21,25 @@ import { served } from './served.js';
 /** The longest a PDF's glyphs may take to read. */
 const GLYPHS_MS = 60_000;
 
-/** What the keeper reaches: the person's devices and libraries, through the core's services, and the PDF format. */
-export function worldOf(ctx: PersonContext, devices: DevicesService, refs: ReferencesService): PdfLinkWorld {
-  const sourceLabel = (id: string) => refs.sources().find((s) => s.id === id)?.label ?? id;
+/** Where the person's libraries are switched (References' panel), as what is said names it. */
+const PLACE = 'Settings › Components › You › Reference libraries';
+/** What is said where References is not there (off, or not started yet). */
+const NO_LIBRARIES = `No reference library can be reached here: switch on Reference libraries in Settings › Components › You.`;
+
+/** What the keeper reaches: the person's devices, through the core's service; their libraries, through References'; and the PDF format. */
+export function worldOf(ctx: PersonContext, devices: DevicesService, refsNow: () => ReferenceLibraries | null): PdfLinkWorld {
+  const sourceLabel = (id: string) => refsNow()?.sources().find((s) => s.id === id)?.label ?? id;
   return {
     device: async (id) => (devices.devices().some((d) => d.id === id) ? devices.connection(id) : null),
-    library: async (source, library) => (await refs.library(source, library))?.library ?? null,
+    library: async (source, library) => (await refsNow()?.library(source, library))?.library ?? null,
     mayWrite: async (source, library) => {
+      const refs = refsNow();
+      if (!refs) return NO_LIBRARIES;
       const label = sourceLabel(source);
       const l = await refs.library(source, library);
-      if (!l) return `Your ${label} key does not reach that library: add one that does, in Settings › Components › Reference libraries.`;
+      if (!l) return `Your ${label} key does not reach that library: add one that does, in ${PLACE}.`;
       if (!l.info.write) return `Your ${label} key may not write to ${l.info.name}: give it write access in ${label}’s settings.`;
-      if (!(await refs.marksOn(l))) return `Writing your devices’ marks to ${l.info.name} is off: switch it on in Settings › Components › Reference libraries.`;
+      if (!(await refs.marksOn(l))) return `Writing your devices’ marks to ${l.info.name} is off: switch it on in ${PLACE}.`;
       return null;
     },
     glyphs: async (pdf) => {
@@ -41,7 +50,8 @@ export function worldOf(ctx: PersonContext, devices: DevicesService, refs: Refer
     label: (kind, id) => (kind === 'device' ? devices.devices().find((d) => d.id === id)?.label ?? id : sourceLabel(id)),
     watch: (onChange) => {
       const stops = devices.devices().map((d) => devices.onChange(d.id, onChange));
-      stops.push(refs.watch(onChange));
+      const refs = refsNow();
+      if (refs) stops.push(refs.watch(onChange));
       return () => {
         for (const stop of stops) stop();
       };
@@ -56,11 +66,22 @@ export function worldOf(ctx: PersonContext, devices: DevicesService, refs: Refer
 /** The part, as the person's Kuraa starts it. */
 export function pdfLinksPart(ctx: PersonContext): PersonPart {
   const devices = ctx.service<DevicesService>(DEVICES_SERVICE);
-  const refs = ctx.service<ReferencesService>(REFERENCES_SERVICE);
-  if (!devices || !refs) return {};
-  const links = new PdfLinks(devices.kept('pdf-links'), worldOf(ctx, devices, refs));
-  // Kept in step only where there is something to link: a device and a library's source here.
-  if (devices.devices().length && refs.sources().length) links.start();
+  if (!devices) return {};
+  const refsNow = () => ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES);
+  const need = () => {
+    const refs = refsNow();
+    if (!refs) throw new Error(NO_LIBRARIES);
+    return refs;
+  };
+  const links = new PdfLinks(devices.kept('pdf-links'), worldOf(ctx, devices, refsNow));
+  // Kept in step only where there is something to link: a device and a library's source here, once References has
+  // started (told as every person part has).
+  let started = false;
+  ctx.onContributions(() => {
+    if (started || !devices.devices().length || !refsNow()?.sources().length) return;
+    started = true;
+    links.start();
+  });
 
   return {
     routes: [
@@ -70,7 +91,8 @@ export function pdfLinksPart(ctx: PersonContext): PersonPart {
       served(PDF_LINK_COPY, async ({ body }) => links.copy(body)),
 
       served(PDF_LINK_MATCH, async ({ query: { device, document } }) => {
-        const world = worldOf(ctx, devices, refs);
+        const refs = need();
+        const world = worldOf(ctx, devices, refsNow);
         const c = await world.device(device);
         if (!c?.send?.find) throw new Error(`Pair your ${world.label('device', device)} first, in Settings › Components › Devices.`);
         const doc = await c.send.find(document);

@@ -2,7 +2,7 @@
 // 0196 step 10): an item's entry and the key it is cited by, written so that two people citing different works merge.
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
 import { slugify } from '@kuraa-writer/feature-kit/workspace';
-import type { CslItem, ReferenceItem } from '@kuraa-writer/run-kit';
+import type { CslItem, ReferenceItem } from '@kuraa-writer/references/contract';
 
 /** What a style can use is written; these are not (they are read by everyone in the workspace, and cite nothing). */
 const LEFT_OUT = new Set(['id', 'custom', 'citation-key', 'abstract', 'note', 'annotation', 'keyword']);

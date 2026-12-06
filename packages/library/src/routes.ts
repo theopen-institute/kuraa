@@ -1,6 +1,5 @@
-// The Library's routes (0417 §8), defined once: its host parts serve them (the workspace's: ./index.ts,
-// ./references.ts, ./links.ts; the person's: ./person-part.ts) and its page asks them (./reference-service.ts,
-// ./citing.ts, ./quote.ts, ./LibrarySettings.vue). What they answer is what the page's service gives (./contract.ts).
+// The Library's routes (0417 §8), defined once: its workspace part serves them (./index.ts, ./references.ts,
+// ./links.ts) and its page asks them (./reference-service.ts, ./citing.ts, ./quote.ts). What they answer is what the page's service gives (./contract.ts).
 import { BYTES, defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
@@ -30,9 +29,9 @@ const SourceLink = z.object({ key: z.string().optional(), id: z.string().optiona
 /** A string a request must give, saying so in words where it does not. */
 const said = (words: string) => z.string(words).min(1, words);
 
-// ── The person's libraries (its person part: person-part.ts; refused, saying why, by a workspace part elsewhere)
+// ── The person's libraries (References', 0427: refused, saying why, on a host that is not theirs)
 
-/** Each source, whose account the key reaches (never the key), its libraries as switched, each switched on's copy. */
+/** Each source, whose account its key reaches (never the key), its libraries as switched, each switched on's copy. */
 export const YOUR_SOURCES = defineRoute({
   method: 'GET',
   path: 'sources',
@@ -54,20 +53,8 @@ export const YOUR_SOURCES = defineRoute({
   }),
 });
 
-/** A library switched: searched (`on`), its notes edited from Kuraa (`edits`), devices' marks written to it (`marks`). */
-export const SWITCH_LIBRARY = defineRoute({
-  method: 'POST',
-  path: 'sources/library',
-  body: z.object({ source: said('Missing source or library'), library: said('Missing source or library'), on: z.boolean().optional(), edits: z.boolean().optional(), marks: z.boolean().optional() }),
-});
-
-/** The libraries switched on (of one source, or all) brought up to date now. */
-export const UPDATE_SOURCES = defineRoute({
-  method: 'POST',
-  path: 'sources/update',
-  body: z.object({ source: z.string().optional() }),
-  reply: z.object({ libraries: z.array(z.object({ source: z.string(), library: z.string(), updated: z.string().nullable(), size: z.number() })) }),
-});
+/** What its person part tells its pages as the libraries switched on change (a library switched, a key added). */
+export const LIBRARIES_CHANGED = { libraries: 'changed' } as const;
 
 // ── A PDF's reference (0215: Quote), the workspace's
 

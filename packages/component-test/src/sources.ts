@@ -329,9 +329,10 @@ export function versionProblems(m: NamedPoints, used: PointsUsed): string[] {
 
 /**
  * The core's services a host half asks for by name (`ctx.service`), so a manifest naming one its code never asks for
- * is told. Not the page's (`ctx.host`, CoreHost), which a page half reaches by a property, not a name.
+ * is told. Not the page's (`ctx.host`, CoreHost), which a page half reaches by a property, not a name. `kuraa.formats`
+ * is the host's too (0426 H6), among the page's below.
  */
-const HOST_SERVICES = new Set(['kuraa.references', 'kuraa.devices', 'kuraa.voices', 'kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered']);
+const HOST_SERVICES = new Set(['kuraa.devices', 'kuraa.voices', 'kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered']);
 
 /**
  * The core's services a page half asks for by name (`ctx.service`), so a manifest naming one its code never asks for is

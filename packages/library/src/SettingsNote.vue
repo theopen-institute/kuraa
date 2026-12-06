@@ -1,19 +1,19 @@
 <script setup lang="ts">
 // A note that says where in Settings something is set (0183: your key, a library switched on): that place a link
-// opening Settings there (Components › Reference libraries, and one source's own settings where it names one), where
-// the core can (`openSettings`); in words alone in a core from before it.
+// opening Settings there (Components › You › Reference libraries: References' panel, 0427, which leads on to each
+// source's key).
 import { computed } from 'vue';
 import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: PageContext; text: string; source?: string | null }>();
+const props = defineProps<{ ctx: PageContext; text: string }>();
 
 const parts = computed(() => {
   const i = props.text.indexOf(S.settingsPlace);
   return i < 0 ? null : { before: props.text.slice(0, i), after: props.text.slice(i + S.settingsPlace.length) };
 });
 function go() {
-  props.ctx.window.openSettings({ section: 'components', kind: 'references', ...(props.source ? { id: props.source } : {}) });
+  props.ctx.window.openSettings({ section: 'components', kind: 'features', id: 'references' });
 }
 </script>
 

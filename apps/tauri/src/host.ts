@@ -46,7 +46,7 @@ import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
 import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { nodeFeatures, nodeManifests, standardRunComponents } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { hubAddress, keepPort } from './address.js';
@@ -198,8 +198,8 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
     you: { dir: youDir(personFile()) },
     // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
     hosts: {
-      features: standardFeatures,
-      manifests: standardManifests,
+      features: [...standardFeatures, ...nodeFeatures],
+      manifests: [...standardManifests, ...nodeManifests],
       languages: standardLanguages,
       run: {
         ...(engines ? { engines } : {}),

@@ -1,32 +1,19 @@
 // The person's reference libraries in the page (0177; `CoreHost.references` until 0298): the service the Library's
 // page part offers (`library.references`, ./contract), made from its own context and asking its own routes (its
-// workspace part's, references.ts and links.ts; its part for the person's, person-part.ts).
+// workspace part's, references.ts and links.ts), told by its part for the person (person-part.ts) as the libraries
+// switched on change.
 import type { PageContext } from '@kuraa-writer/feature-kit/client';
 import { citeInOpenDocument, quoteInOpenDocument } from './citing.js';
 import type { ReferenceService } from './contract.js';
-import { CITED, COLLECTIONS, COPY_NOTE, EDIT_NOTE, FILE, ITEM, ITEMS, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE, NOTE_KEY, NOTES, SAVE_NOTE, SEARCH, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK, UPDATE_CITED, YOUR_SOURCES } from './routes.js';
+import { CITED, COLLECTIONS, COPY_NOTE, EDIT_NOTE, FILE, ITEM, ITEMS, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE, NOTE_KEY, NOTES, SAVE_NOTE, SEARCH, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK, UPDATE_CITED, YOUR_SOURCES, LIBRARIES_CHANGED } from './routes.js';
 
-/** Told when the person's settings kept with a credential change here (its settings panel): one set for the page. */
-const settingsListeners = new Set<() => void>();
-
-/** Its settings changed (a switch in its panel): whatever its service told of changes looks again. */
-export function settingsChanged(): void {
-  for (const fn of [...settingsListeners]) {
-    try {
-      fn();
-    } catch (e) {
-      console.error('[kuraa] a view failed on a change of settings', e);
-    }
-  }
-}
-
-/** Told of a credential's change, or of its settings'. Returns how to stop. */
+/** Told of a credential's change, or that the libraries switched on changed (its person part's word). Returns how to stop. */
 function onChanged(ctx: PageContext, fn: () => void): () => void {
-  settingsListeners.add(fn);
-  const stop = ctx.onCredentialsChange(fn);
+  const stops = [ctx.onCredentialsChange(fn), ctx.onMessage((m) => {
+    if ((m as { libraries?: unknown } | null)?.libraries === LIBRARIES_CHANGED.libraries) fn();
+  })];
   return () => {
-    settingsListeners.delete(fn);
-    stop();
+    for (const stop of stops) stop();
   };
 }
 

@@ -1,7 +1,7 @@
 // The Library's reference routes (0177; moved from the host's core, 0196 step 10): searching and citing from the
-// person's libraries, browsing them, what the workspace cites from them, and reading notes. The libraries are the
-// core's `references` service (the person's own, with their own key, only on a host that is theirs); what is done
-// with them is the Library's. Each file changed through `ctx.edit` (`workspace.edit`): the person's right to change it
+// person's libraries, browsing them, what the workspace cites from them, and reading notes. The libraries are
+// References' (`references.libraries`, 0427: the person's own, each source's with its own key, only on a host that is
+// theirs); what is done with them is the Library's. Each file changed through `ctx.edit` (`workspace.edit`): the person's right to change it
 // checked, through its room where it is open, committed and credited.
 //
 //   (each defined in ./routes.ts)
@@ -18,7 +18,7 @@
 //   GET  notes       ?item= (or ?source=&library=): its notes
 //   GET  note        ?id=: one read: as Markdown, as safe HTML, what it cites, what a document cannot hold the same
 import { route, routeError, RouteError, WORKSPACE_BIBLIOGRAPHY, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
-import { REFERENCES_SERVICE, type CslItem, type OpenedLibrary, type ReferenceItem, type ReferencesService } from '@kuraa-writer/run-kit';
+import { REFERENCE_LIBRARIES, type CslItem, type OpenedLibrary, type ReferenceItem, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import { citedEntry, citedFrom, entriesText, readEntries, summary, withItem } from './cite.js';
 import { CITE, CITED, COLLECTIONS, FILE, ITEM, ITEMS, NOTE, NOTES, SEARCH, UPDATE_CITED } from './routes.js';
 
@@ -71,11 +71,11 @@ export type LibraryAccess = ReturnType<typeof libraryAccess>;
 /** The person's libraries and what the workspace cites from them, for one workspace. */
 export function libraryAccess(ctx: WorkspaceContext) {
   /** The person's libraries service; null on a host that is not theirs. */
-  const service = () => ctx.service<ReferencesService>(REFERENCES_SERVICE);
+  const service = () => ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES);
   /** Their libraries switched on, opened: none on a host that is not theirs. */
   const opened = async (): Promise<OpenedLibrary[]> => (await service()?.opened()) ?? [];
   /** Their libraries switched on, for a route only they may use: refused on a host that is not theirs. */
-  const personal = async (): Promise<{ refs: ReferencesService; libs: OpenedLibrary[] }> => {
+  const personal = async (): Promise<{ refs: ReferenceLibraries; libs: OpenedLibrary[] }> => {
     const refs = service();
     if (!refs) throw routeError('not-found', NOT_HERE);
     return { refs, libs: await refs.opened() };
@@ -120,6 +120,27 @@ export function libraryAccess(ctx: WorkspaceContext) {
   };
 
   return { service, opened, personal, whyNone, findItem, citedIn };
+}
+
+/**
+ * Each source, whose account its key reaches (never the key), its libraries as the person switched them, and each
+ * switched on's copy on this computer: refused, saying why, on a host that is not theirs.
+ */
+export async function yourSources(a: LibraryAccess) {
+  const { refs, libs: opened } = await a.personal();
+  const sources = await Promise.all(refs.sources().map(async (s) => {
+    const account = await refs.account(s.id);
+    if (!account) return { id: s.id, label: s.label, account: null };
+    const libraries = account.libraries.map((l) => {
+      const o = l.on ? opened.find((x) => x.source.id === s.id && x.info.id === l.id) : undefined;
+      // Looked at: brought up to date in the background, if it has never been or is stale.
+      if (o) void refs.refresh(o);
+      const copy = o ? { updated: o.library.updated(), size: o.library.size(), problem: refs.problem(o) } : null;
+      return { ...l, copy };
+    });
+    return { id: s.id, label: s.label, account: { name: account.name, libraries } };
+  }));
+  return { sources };
 }
 
 /** The routes for searching, citing, browsing and reading notes. */

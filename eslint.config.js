@@ -17,12 +17,16 @@ const merge = (...rules) => {
 };
 const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
 // The features (decisions 0082, 0091): the standard list's (what @kuraa-writer/features depends on) and the
-// example. Every package that depends on the feature contract is one of these or the core: a new feature
-// not in the list is said here, so the rules below never miss one.
+// example, and the features passed only where the host runs under Node (@kuraa-writer/run-components' nodeFeatures,
+// 0427: Zotero) or by tests (references-file, a provider of References from a file). Every package that depends on
+// the feature contract is one of these or the core: a new feature not in the list is said here, so the rules below
+// never miss one.
 const pkg = (dir) => JSON.parse(readFileSync(new URL(`./packages/${dir}/package.json`, import.meta.url), 'utf8'));
 const FEATURES = [
   ...Object.keys(pkg('features').dependencies).filter((n) => n.startsWith('@kuraa-writer/') && n !== '@kuraa-writer/feature-kit').map((n) => n.slice('@kuraa-writer/'.length)),
   'feature-example',
+  'references-zotero',
+  'references-file',
 ];
 // The editor's contract (0417 §1, 0418 §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are.
 const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'features', 'editor'];

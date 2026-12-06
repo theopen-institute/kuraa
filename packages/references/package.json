@@ -1,0 +1,62 @@
+{
+  "name": "@kuraa-writer/references",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "references",
+    "label": "Reference libraries",
+    "description": "Your reference libraries (Zotero), for citing with @ and browsing in the Library: which of them are searched, and what is written back to them.",
+    "scope": "person",
+    "onByDefault": true,
+    "host": "./src/index.ts",
+    "page": "./src/client.ts",
+    "runtimes": [
+      "node",
+      "bare"
+    ],
+    "brings": {
+      "features": [
+        "references"
+      ]
+    },
+    "requires": {
+      "kuraa.host": "5.0",
+      "kuraa.page": "5.0",
+      "shell.settings": "1.0"
+    },
+    "provides": {
+      "references.sources": "1.0",
+      "references.libraries": "1.0"
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "import": "./dist/contract.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs references"
+  },
+  "dependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*"
+  }
+}

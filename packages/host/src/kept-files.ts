@@ -1,5 +1,5 @@
-// A file a feature keeps beside the person's keys or pairings (0196, step 10; `kept` of the core's references and
-// devices services): `<their folder>/<beside>/<name>.json`, or for one workspace `<beside>/<name>/<the workspace's
+// A file a feature keeps beside the person's keys or pairings (0196, step 10; `kept` of the core's devices service,
+// and a feature's own, 0427 §5): `<their folder>/<beside>/<name>.json`, or for one workspace `<beside>/<name>/<the workspace's
 // folder, hashed>.json`. Where the core kept these things before the features did, so that what was kept stays;
 // private to the person (writePrivate), never in a workspace.
 import { hashing } from './crypto.js';
@@ -24,7 +24,7 @@ export function personFolderOf(host: Host): string | null {
 const KEPT_NAME = /^[a-z0-9][a-z0-9-]{0,80}(?:\/[a-z0-9][a-z0-9-]{0,80}){0,2}$/;
 
 /**
- * `folder`: the person's (personFolderOf); `beside`: the folder of what it is kept with ('references', 'devices');
+ * `folder`: the person's (personFolderOf); `beside`: the folder of what it is kept with ('devices', `features/<id>`);
  * `withWhat`, what that is, said where the name is refused ('your key'); `workspace`: the folder of the workspace it is
  * kept for, if one.
  */

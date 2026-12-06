@@ -25,7 +25,7 @@ import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { nodeFeatures, nodeManifests, standardRunComponents } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
@@ -229,8 +229,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // server has no person, so the hub keeps none here (manageOnline). (A seat is a person's, and keeps theirs: 0382,
     // seats.ts.)
     hosts: {
-      features: standardFeatures,
-      manifests: standardManifests,
+      features: [...standardFeatures, ...nodeFeatures],
+      manifests: [...standardManifests, ...nodeManifests],
       languages: standardLanguages,
       run: {
         engines: o.runCode?.engines ?? [],

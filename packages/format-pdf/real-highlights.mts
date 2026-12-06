@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { ShownGlyph } from '@kuraa-writer/kernel';
 import { pdfGlyphs } from './src/glyphs.ts';
 
-const key = (JSON.parse(readFileSync(join(homedir(), '.kuraa/references/zotero.json'), 'utf8')) as { credential: string }).credential;
+const key = (JSON.parse(readFileSync(join(homedir(), '.kuraa/features.references-zotero/key.json'), 'utf8')) as { credential: string }).credential;
 const H = { 'Zotero-API-Key': key, 'Zotero-API-Version': '3' };
 const LIB = '/users/5536518';
 const PARENTS = Number(process.argv[2] ?? 8);

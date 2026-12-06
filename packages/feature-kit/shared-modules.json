@@ -50,10 +50,6 @@
       "host": true
     },
     {
-      "name": "@kuraa-writer/run-kit/references",
-      "host": true
-    },
-    {
       "name": "@kuraa-writer/run-kit/devices",
       "host": true
     },
@@ -107,6 +103,10 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/format-pandoc/contract",
+      "host": true
+    },
+    {
       "name": "@kuraa-writer/import/contract",
       "host": true,
       "page": true
@@ -127,6 +127,10 @@
     {
       "name": "@kuraa-writer/onetext/contract",
       "page": true
+    },
+    {
+      "name": "@kuraa-writer/references/contract",
+      "host": true
     },
     {
       "name": "@kuraa-writer/search/contract",

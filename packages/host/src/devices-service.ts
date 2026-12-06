@@ -9,7 +9,6 @@ import type { Host } from './host.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { personDevices } from './devices.js';
 import { HttpError } from './errors.js';
-import { notAWorkspace } from './references-service.js';
 import { renderedService } from './rendered-service.js';
 
 /** The person folder of a host given the service: its person's own, or its seat's (0385). */
@@ -18,6 +17,9 @@ function folderOf(host: Host): string {
   if (folder === null) throw new HttpError(404, 'This host keeps nobody’s devices.');
   return folder;
 }
+
+/** A workspace's member, asked of the service as a person part has it (0298): no workspace is its. */
+const notAWorkspace = (what: string) => new Error(`${what} is a workspace's, and a person part has none.`);
 
 const devicesOf = (host: Host) => personDevices(folderOf(host), (m) => host.log(m), () => host.shown);
 

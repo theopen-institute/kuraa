@@ -4,7 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/src/index.js';
-import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { nodeFeatures, nodeManifests, standardRunComponents } from '../../packages/run-components/src/index.js';
 import { markLengthsFeature, marksFeature } from '../../packages/feature-example/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { standardLanguages } from '../../packages/language-en/src/index.js';
@@ -34,11 +34,12 @@ const running = await startHost({
   token: E2E.token,
   run: { engines: ['r'], components: standardRunComponents, allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
   // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on for the workspace.
-  features: [...standardFeatures, marksFeature, markLengthsFeature],
+  features: [...standardFeatures, ...nodeFeatures, marksFeature, markLengthsFeature],
   // Their manifests (0403), the example's as its author would write them: their names, its point, and the other's
   // contribution to it.
   manifests: [
     ...standardManifests,
+    ...nodeManifests,
     { id: 'marks', label: 'Marks (example)', description: 'Mark passages in a document, kept beside it in a file of their own.', host: './host.js', page: './page.js', brings: { features: ['marks'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'shell.menus': '1.0', 'shell.settings': '1.0', 'shell.surfaces': '1.0', 'shell.views': '1.0' }, uses: { 'kuraa.commit-line': '1.0', 'editor.plugins': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] },
     { id: 'mark-lengths', label: 'Mark lengths (example)', description: 'Adds how long each mark is to the marks example.', host: './host.js', brings: { features: ['mark-lengths'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'marks.notes': '1.0' } },
   ],

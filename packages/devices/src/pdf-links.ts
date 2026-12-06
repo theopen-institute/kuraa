@@ -18,7 +18,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { ShownGlyphPage } from '@kuraa-writer/kernel';
 import { roundDue, SPEND, type Budget } from '@kuraa-writer/feature-kit';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa-writer/run-kit';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, SentItem } from '@kuraa-writer/run-kit';
+import type { PdfMarkWrite, ReferenceLibrary } from '@kuraa-writer/references/contract';
 
 /** What the keeper reaches: the person's devices and libraries, a PDF's glyphs, and news of change. */
 export interface PdfLinkWorld {

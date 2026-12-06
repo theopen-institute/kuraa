@@ -3,15 +3,18 @@
 // second reference source, after Zotero's: the proof that searching, citing and the workspace's bibliography are the
 // Library's, written against a source, not against Zotero.
 //
-// - Its "credential" is the file's path on this computer (absolute), kept as any key is, the person's alone: a file
-//   of theirs, never one in a workspace. Its one library is the file, read only: it has no notes and takes none.
+// - A provider of References (0427 §3): a person's feature whose person part contributes the file as a source. Its
+//   "credential" is the file's path on this computer (absolute), kept as any key is, the person's alone: a file of
+//   theirs, never one in a workspace. Its one library is the file, read only: it has no notes and takes none.
+// - Not shipped: the tests' second source (packages/host/test/references.test.ts), passed with its manifest (`MANIFEST`).
 // - Its items are the file's entries, each by an address the same in no other library (the file's URL, and the
 //   entry's id after `#`), its citation key the entry's id. The file is read again as the library is brought up to
 //   date (Settings' Update, or as it is searched once stale).
 import { readFile } from 'node:fs/promises';
 import { basename, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceLibrary, type ReferenceQuery, type ReferenceSource } from '@kuraa-writer/run-kit';
+import { contribute, defineHost, type PersonContext } from '@kuraa-writer/feature-kit/host';
+import { REFERENCE_SOURCES, type CslItem, type ReferenceItem, type ReferenceLibrary, type ReferenceQuery, type ReferenceSource } from '@kuraa-writer/references/contract';
 
 /** The most a file is read at. */
 const MOST = 32 * 1024 * 1024;
@@ -93,22 +96,57 @@ function library(path: string): ReferenceLibrary {
   };
 }
 
-export const fileSource: ReferenceSource = {
-  id: 'csl-file',
-  label: 'CSL JSON file',
-  description: 'A CSL JSON file on this computer: what a reference manager exports (Zotero with Better BibTeX, EndNote, Mendeley), cited from as a library is.',
-  credential: {
-    label: 'File',
-    placeholder: '/Users/you/Documents/library.json',
-    help: 'The whole path of a CSL JSON file on this computer. It is read again when you update it, and never changed.',
-    async check({ secret }) {
-      const path = secret.trim();
-      const entries = await entriesOf(path);
-      const name = basename(path);
-      return { credential: path, account: { name, libraries: [{ id: 'file', name: `${name} (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'})`, read: true, notes: false, write: false }] } };
+/** Its one library, as the account names it. */
+const libraryOf = (path: string, n: number) => ({ id: 'file', name: `${basename(path)} (${n} ${n === 1 ? 'entry' : 'entries'})`, read: true, notes: false, write: false });
+
+/** The file as a source, for one person part: its path read with `ctx.credential`. */
+export function fileSource(ctx: PersonContext): ReferenceSource {
+  const path = async () => (await ctx.credential('file'))?.secret.trim() ?? null;
+  return {
+    id: 'csl-file',
+    label: 'CSL JSON file',
+    description: 'A CSL JSON file on this computer: what a reference manager exports (Zotero with Better BibTeX, EndNote, Mendeley), cited from as a library is.',
+    account: async () => {
+      const p = await path();
+      if (!p) return null;
+      const n = await entriesOf(p).then((e) => e.length, () => 0);
+      return { name: basename(p), libraries: [libraryOf(p, n)] };
     },
-  },
-  open: (credential) => library(credential.trim()),
+    open: async (id) => {
+      const p = await path();
+      return p && id === 'file' ? library(p) : null;
+    },
+    onAccount: (fn) => ctx.onCredentialsChange(fn),
+  };
+}
+
+export const fileFeature = defineHost({
+  id: 'references-file',
+  credentials: [
+    {
+      name: 'file',
+      label: 'File',
+      placeholder: '/Users/you/Documents/library.json',
+      help: 'The whole path of a CSL JSON file on this computer. It is read again when you update it, and never changed.',
+      async check({ secret }) {
+        const p = secret.trim();
+        await entriesOf(p);
+        return { credential: p, account: { name: basename(p) } };
+      },
+    },
+  ],
+  person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, fileSource(ctx))] }),
+});
+
+/** Its manifest (0403), as a host is given it beside the feature. */
+export const MANIFEST = {
+  id: 'references-file',
+  label: 'CSL JSON file',
+  scope: 'person',
+  onByDefault: true,
+  host: './src/index.ts',
+  brings: { features: ['references-file'] },
+  requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' },
 };
 
-export default defineRunComponent({ name: 'references-file', references: [fileSource] });
+export default fileFeature;

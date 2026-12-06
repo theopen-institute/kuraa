@@ -63,6 +63,7 @@
     "@kuraa-writer/format-text": "workspace:*",
     "@kuraa-writer/import": "workspace:*",
     "@kuraa-writer/library": "workspace:*",
+    "@kuraa-writer/references": "workspace:*",
     "@kuraa-writer/links": "workspace:*",
     "@kuraa-writer/read-aloud": "workspace:*",
     "@kuraa-writer/cover": "workspace:*",

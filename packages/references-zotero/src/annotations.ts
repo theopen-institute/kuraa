@@ -5,7 +5,7 @@
 // it exists, so each annotation's key is made from the mark it is made from: written twice, from anywhere, it is made
 // once. 0251's spike tried each of these against Zotero itself.
 import { createHash } from 'node:crypto';
-import type { PdfAnnotation } from '@kuraa-writer/run-kit';
+import type { PdfAnnotation } from '@kuraa-writer/references/contract';
 import type { DrawnMark } from './pdf-marks.js';
 
 /** The characters Zotero makes keys of: no 0, 1 or O. */

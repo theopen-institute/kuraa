@@ -45,7 +45,7 @@ export { POINTS, serves, versionParts, type PointVersion } from './points.js';
  */
 export type {
   Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, LayoutHint, MergeResult, MergeSide,
-  NodeViewHint, ParsedDocument, Reference, ShownText, SourceMap,
+  NodeViewHint, ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownText, SourceMap,
 } from '@kuraa-writer/kernel';
 
 /** A contract's version as people read it: '2.3'. */

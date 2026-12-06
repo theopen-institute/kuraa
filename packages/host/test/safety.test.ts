@@ -16,7 +16,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
 import { isHiddenPath } from '../src/host.js';
-import syncGit from '@kuraa-writer/sync-git';
+import { giveWorkspaceId, withBackups } from './backupStore.js';
 import { GitProgram } from '../src/gitProgram.js';
 import type { Repository } from '../src/repository.js';
 
@@ -108,8 +108,9 @@ describe('host safety', () => {
   /** The host's record of a room (private): to save it now, or to see that an edit reached it. */
   const record = (path = 'notes.md') => (running.host as unknown as { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> }).records.get(`main:${path}`)!;
   const start = async (timings: Partial<HostTimings> = FAST) => {
-    // With the online copy, a component (decision 0059), as every program that starts a host gives it.
-    running = await startHost({ dir, timings, run: { engines: [], components: [syncGit] } });
+    // With personal backups (0422), kept in the person's settings by the workspace's id, as a computer of theirs keeps them.
+    giveWorkspaceId(dir, 'ab'.repeat(16));
+    running = await startHost({ dir, timings, ...withBackups() });
   };
 
   beforeEach(async () => {
@@ -380,7 +381,7 @@ describe('host safety', () => {
     await gitAsync(dir, 'branch', '-D', 'feature');
     // A clean room on it: nothing to commit, and every sync goes on.
     await running.host.serial(() => running.host.commitAll());
-    expect((await running.host.syncNow()).message).toMatch(/no online copy/);
+    expect((await running.host.syncNow()).message).toMatch(/no personal backup/);
     // Typed in it since: kept on main beside where the file was, the room closed and its people sent there.
     a.write(insertAt(a.read(), 'Edited', 'Late: '));
     await until(() => !!feature()?.dirty, 15_000, 'the late edit at the host');
@@ -678,7 +679,7 @@ describe('host safety', () => {
     await running.host.commitRoom(record());
     expect(Date.now() - t0).toBeLessThan(2000);
     expect(git(dir, 'show', 'HEAD:notes.md')).toContain('While syncing: ');
-    // Not synced: said, not thrown (the online copy, @kuraa-writer/sync-git).
+    // Not synced: said, not thrown (the personal backup).
     expect((await syncing).status).toBe(409);
   });
 

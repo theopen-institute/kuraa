@@ -139,7 +139,8 @@ email and colour, formatting as you type and the features you hid are kept in a 
 workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
 host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
 `KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
-browser, as before.
+browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
+where it is kept.
 
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with

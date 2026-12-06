@@ -267,7 +267,7 @@ export interface CredentialSharing {
 export interface CredentialView {
   /** What it is kept and named by: `references/zotero`, `online/github.com`. */
   name: string;
-  kind: 'references' | 'devices' | 'voices' | 'syncs' | 'features';
+  kind: 'references' | 'devices' | 'voices' | 'backups' | 'features';
   /** Its component's id and name, and what it is called here (for one by site, with the site). */
   component: string;
   componentLabel: string;
@@ -290,7 +290,10 @@ export interface CredentialsInfo {
   forUrl?: string[];
 }
 
-/** A place this workspace keeps a copy on and syncs with: an online copy's git server (a sync's target, decision 0059). */
+/** Your personal backups of this workspace (0422, `/api/backups`): the kinds offered, and how each backup stands. */
+export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/feature-kit/client';
+
+/** How a personal backup of this workspace stands (0422; an online copy's git server before it, 0059): what the warning reads. */
 export interface SyncTargetInfo {
   name: string;
   /** Where, with any password left out. */
@@ -301,17 +304,6 @@ export interface SyncTargetInfo {
   /** Saves here it does not have yet (as far as this device knows); null if unknown. */
   pending?: number | null;
 }
-/** A sync the host's components bring (the online copy, @kuraa-writer/sync-git), and its targets. */
-export interface SyncInfo {
-  id: string;
-  label: string;
-  description: string;
-  /** For the form that adds a target: an example address, and how to get one. */
-  placeholder: string;
-  help: string;
-  targets: SyncTargetInfo[];
-}
-
 /** An invite link this device made. */
 export interface InviteLinkInfo {
   id: string;

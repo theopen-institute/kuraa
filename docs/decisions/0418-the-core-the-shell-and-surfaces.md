@@ -199,7 +199,7 @@ of 4 December.
   a device (on for this device).
 - **Credentials and settings follow the same three.** They are a person's or a device's, never a workspace's data.
 
-### 9. The run components' kinds
+### 9. The run components' kinds: brokers and providers
 
 The run components' kinds (syncs, voices, devices, references, engines) become **points of whoever uses them**.
 
@@ -207,6 +207,23 @@ The run components' kinds (syncs, voices, devices, references, engines) become *
 - **A feature's**, where the user is a feature: voices are read-aloud's, devices are the Devices feature's.
 
 This is the owner's answer of 5 December (services as consumer features' points), with the core as one consumer.
+
+**Brokers, providers and consumers** (the owner's words, 6 December). Such a point is a **provider contract**, and these
+are the names for the three sides of it:
+
+- **A provider** is a component that does one job interchangeably with others, by contributing to a provider contract.
+  Zotero is a references provider.
+- **A broker** owns the provider contract. It gathers the providers, holds what they share (merging, choosing, caching,
+  citation styles), and offers one **service** for the rest. References is a broker, and so is read aloud for voices.
+- **A consumer** calls the broker's service and never sees a provider. The Library view and the editor's @ are
+  consumers of references. The sidebar is not one: it draws the Library view, as it draws every view the shell gives it.
+- **The core can be a broker**, where the job is a fundamental: syncs, as a sync is a destination for the workspace's
+  history.
+
+A broker is a component like any other: it reaches files, the network and settings through the core's hooks, as its
+providers do. **Whether a job has a broker is decided case by case**: one where several components could do it
+interchangeably, and those who use it should not care which is on; the core called directly where there is one way of
+doing it, or the job is the core's.
 
 ## Worked examples
 

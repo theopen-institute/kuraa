@@ -27,7 +27,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa-writer/feature-kit/host';
 import { CREDENTIAL_NAME, HOST_PATTERN, SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/feature-kit/host';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -639,6 +639,22 @@ export class HostFeatures {
       this.port.log(`${one.from}: the text the new document ${path} begins with: ${(e as Error).message}`);
       return null;
     }
+  }
+
+  /**
+   * The kinds of personal backup the features loaded here describe (0422, `kuraa.backups`), each by its key
+   * (`<feature>.<id>`), with the feature's id and whether it is on by default: whether it is on for the person is
+   * theirs to say (a person's feature), which the caller reads. A kind whose id is not one, or given twice, is passed over.
+   */
+  backupKinds(): { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] {
+    const out: { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] = [];
+    for (const { from, value } of this.toCore(BACKUPS)) {
+      if (!value || typeof value.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(value.id) || typeof value.label !== 'string') continue;
+      const key = `${from}.${value.id}`;
+      if (out.some((k) => k.key === key)) continue;
+      out.push({ key, feature: from, onByDefault: this.loaded.get(from)?.onByDefault === true, kind: value });
+    }
+    return out;
   }
 
   /**

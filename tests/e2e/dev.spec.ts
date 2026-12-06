@@ -108,20 +108,15 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     await expect(key.getByTestId('you-here')).toBeVisible();
     await page.getByTestId('settings-close').click();
 
-    // An online copy, added from its component in Settings › Components (decisions 0059, 0084): a plain git repository each save is pushed to.
-    const bare = mkdtempSync(join(tmpdir(), 'kuraa-dev-online-'));
-    execFileSync('git', ['init', '-q', '--bare'], { cwd: bare });
+    // A personal backup is kept in your settings (0422), which pnpm dev keeps only with KURAA_YOU=on: its panel says
+    // where to add one, and offers no address (backup.spec adds one where they are kept).
     await openSettings(page);
     await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('tier:workspace').click();
-    await expect(page.getByTestId('component-sync:online')).toContainText('not set up');
-    await page.getByTestId('sync-settings:online').click();
+    await page.getByTestId('tier:you').click();
+    await page.getByTestId('open-feature-you-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
-    const online = page.getByTestId('subpanel-sync:online').getByTestId('sync:online');
-    await online.getByTestId('sync-address').fill(bare);
-    await online.getByTestId('sync-add').click();
-    await expect(online).toContainText('up to date', { timeout: 15_000 });
-    expect(execFileSync('git', ['log', '--all', '--format=%s'], { cwd: bare, encoding: 'utf8' })).toContain('Initialise workspace');
+    await expect(page.getByTestId('feature-you-sync-git')).toContainText('which this host doesn’t keep');
+    await expect(page.getByTestId('feature-you-sync-git').getByTestId('sync-address')).toBeHidden();
   } finally {
     process.kill(-dev.pid!, 'SIGINT');
     await exited;

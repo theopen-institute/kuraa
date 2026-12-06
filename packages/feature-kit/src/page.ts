@@ -216,7 +216,7 @@ export interface PageContext {
   platform<K extends PlatformServiceName>(name: K): PlatformServices[K] | null;
   /**
    * A service by name, only one its manifest names (0403), else it throws: the core's (`kuraa.documents`, `kuraa.renders`,
-   * `kuraa.tools`, `kuraa.code`, `kuraa.publications`); the editor's (`editor.embed`: an editor inside a contribution)
+   * `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`); the editor's (`editor.embed`: an editor inside a contribution)
    * and the views of shown files' (`shown.view`: a file shown by its format), typed in `@kuraa-writer/editor/contract`;
    * another feature's page part's (`PagePart.services`), or its own (null where that feature is not in use here); the
    * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6). Ask each time it is wanted.

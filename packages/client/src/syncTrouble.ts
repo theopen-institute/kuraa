@@ -28,19 +28,19 @@ function deviceStanding(d: Device): SyncStanding {
 }
 
 /** How an online copy stands. */
-function onlineStanding(sync: string, t: SyncTargetInfo): SyncStanding {
-  const base = { kind: 'online' as const, id: `${sync}:${t.name}`, name: t.name, ...(t.pending ? { pending: t.pending } : {}) };
+function onlineStanding(t: SyncTargetInfo & { kind: string }): SyncStanding {
+  const base = { kind: 'online' as const, id: `${t.kind}:${t.name}`, name: t.name, ...(t.pending ? { pending: t.pending } : {}) };
   if (t.error) return { ...base, level: 'failing', why: { reason: 'error', detail: firstLine(t.error) } };
   if (t.busy || t.pending) return { ...base, level: 'behind', why: { reason: 'sending' } };
   return { ...base, level: 'up-to-date' };
 }
 
 /**
- * How a workspace syncs, as facts (0417 §6), from how its host says its devices and online copies stand (`syncs`: each
- * sync's id and its targets).
+ * How a workspace syncs, as facts (0417 §6), from how its host says its devices and personal backups (each of its kind,
+ * 0422) stand.
  */
-export function syncStateOf(peers: PeersInfo | null, syncs: { id: string; targets: SyncTargetInfo[] }[]): SyncState {
-  const online = syncs.flatMap((s) => s.targets.map((t) => onlineStanding(s.id, t)));
+export function syncStateOf(peers: PeersInfo | null, backups: (SyncTargetInfo & { kind: string })[]): SyncState {
+  const online = backups.map(onlineStanding);
   if (!peers?.enabled) return { removed: false, offline: false, noContactSince: null, standings: online };
   const i: Info = peers;
   const devices = i.devices.filter((d) => !d.related).map(deviceStanding);
@@ -77,6 +77,6 @@ export function troubleOf(state: SyncState | null, now = Date.now()): string[] {
 }
 
 /** What keeps it from syncing, from how its devices and online copies stand: none where nothing does. */
-export function syncTrouble(peers: PeersInfo | null, targets: SyncTargetInfo[], now = Date.now()): string[] {
-  return troubleOf(syncStateOf(peers, [{ id: 'online', targets }]), now);
+export function syncTrouble(peers: PeersInfo | null, backups: (SyncTargetInfo & { kind: string })[], now = Date.now()): string[] {
+  return troubleOf(syncStateOf(peers, backups), now);
 }

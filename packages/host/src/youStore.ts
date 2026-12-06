@@ -20,7 +20,7 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
-import { changeBackups, changeSealed, changeWorkspaces, changeYou, mergeYouFile, readBackups, readSealed, readWorkspaces, readYou, YOU_FILE, type BackupChange, type StoredBackup, type YouSettings } from './you.js';
+import { changeBackups, changeSealed, changeServers, changeWorkspaces, changeYou, mergeYouFile, readBackups, readSealed, readServers, readWorkspaces, readYou, YOU_FILE, type BackupChange, type StoredBackup, type YouSettings } from './you.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -387,6 +387,26 @@ export class YouKeeper {
       if (after === before) return;
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], 'Change which workspaces your computers know of');
+    });
+  }
+
+  /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. */
+  async servers(): Promise<Record<string, string> | null> {
+    if (!this.running || this.o.seat) return null;
+    return readServers(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+  }
+
+  /** Servers sealed (added, or changed) or removed (null) in your store (0442), committed at once. */
+  async changeServers(change: Record<string, string | null>): Promise<void> {
+    const r = this.running;
+    if (!r || this.o.seat) throw new HttpError(404, NOT_KEPT);
+    await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const after = changeServers(before, change, Date.now());
+      if (after === before) return;
+      await writeAtomic(file, after);
+      await r.host.commitPaths([YOU_FILE], 'Change which servers your computers know of');
     });
   }
 

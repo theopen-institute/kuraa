@@ -55,7 +55,7 @@ export async function carryGitNative(host, platforms, say = () => {}) {
   const carried = [];
   if (env.KURAA_GIT_NATIVE_LOCAL === '1') {
     const p = `${platform}-${arch}`;
-    const module = join(PKG, 'prebuilds', p, 'kuraa__git-native.node');
+    const module = join(PKG, 'prebuilds', p, 'kuraa-writer__git-native.node');
     const licences = join(PKG, 'native', `es-git.${p}.LICENSES.txt`);
     if (!platforms.includes(p) || !existsSync(module)) throw new Error(`KURAA_GIT_NATIVE_LOCAL=1, but there is no build of es-git here for ${p} (build-es-git.mjs)`);
     mkdirSync(join(host, 'native', p), { recursive: true });

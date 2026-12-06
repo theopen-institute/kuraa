@@ -13,7 +13,15 @@ The address and the token are kept with your settings, so your other computers b
 to it too as they open it, with nothing to add there: a workspace you copy onto another computer
 from your list of workspaces backs up from the start. Where a computer has no token for the site (you
 unticked it, or it cannot open what your other computers sealed: Copy identity again), the backup
-says so, and is tried again as soon as you give one. A workspace that does not sync yet starts to as you add a
+says so, and is tried again as soon as you give one.
+
+**A workspace comes back from its backup** ([decision 0445](../decisions/0445-a-workspace-copied-from-its-backup.md)).
+Copying one of your workspaces onto a computer (the workspace menu's *Open … here…*, or the welcome on a
+new computer) tries your computers that hold it first; where none answers within 15 seconds, or none
+holds it any longer (a lost laptop), it is copied from its backup instead, and the menu and the notice
+say so (*in your backup at github.com/you/notes-backup*). What makes it that workspace (its id,
+secret and who is in it) comes from your settings, and its history from the backup; files only some
+people may read (spaces) are not in a backup, and arrive once a device of the workspace is met. A workspace that does not sync yet starts to as you add a
 backup, so your computers know it as the same one. Your backups are kept only where your settings
 are: not on a computer with no identity yet, not in `pnpm dev` (unless `KURAA_YOU=on`), and not from the
 command line; there the panel says so and offers no address. You can add one:

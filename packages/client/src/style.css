@@ -531,6 +531,11 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 /* Settings › You › Workspace keys (0394): each workspace's name, and its key's chooser. */
 .workspace-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */
+.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.your-server-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.your-servers .check { display: flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
+.your-servers-pair { display: grid; gap: var(--sp-8); }
 /* An item's keys (0394: a workspace's), at the right of its row. */
 .context-menu .context-keys { float: right; margin-left: var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
 /* An item with icons at the right of its row (a workspace's sync). */
@@ -624,6 +629,10 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .naming-hint p + p { margin-top: 4px; }
 .add-workspace textarea { font: 12px var(--mono); resize: vertical; }
 .add-workspace .segmented { justify-self: start; }
+/* Your servers (0442): a box for each, under the name. */
+.add-workspace-servers { display: grid; gap: var(--sp-4); margin: 0; padding: 0; border: 0; }
+.add-workspace-servers .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
+.add-workspace-servers .naming-hint { margin: 0; }
 /* With no workspace open: what to do. */
 .no-workspace { display: grid; gap: var(--sp-12); justify-items: center; text-align: center; max-width: 380px; }
 .no-workspace p { margin: 0; color: var(--muted); }

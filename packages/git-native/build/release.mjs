@@ -78,7 +78,7 @@ if (argv.includes('--collect')) {
   const into = resolve(option('--collect') ?? join(HERE, 'collected'));
   const p = `${platform}-${arch}`;
   // Its build for this computer, as build-es-git.mjs names it (prebuilds/: the name without the ABI).
-  const module = join(PKG, 'prebuilds', p, 'kuraa__git-native.node');
+  const module = join(PKG, 'prebuilds', p, 'kuraa-writer__git-native.node');
   const licences = join(PKG, 'native', `es-git.${p}.LICENSES.txt`);
   for (const f of [module, licences]) if (!existsSync(f)) throw new Error(`No ${f}: build es-git here first (build-es-git.mjs)`);
   mkdirSync(join(into, p), { recursive: true });

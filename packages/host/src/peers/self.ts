@@ -22,6 +22,8 @@ export interface SelfContext {
   name(): string;
   /** NodeOptions: the person, a vouch from another computer, the signing key, where revoked keys are, held by a server, the present key. */
   person(): Person | null | undefined;
+  /** An identity made here (ensurePerson), said to whoever waits on one (NodeOptions.personMade). */
+  personMade(): void;
   vouched(): Vouched | undefined;
   signing(): KeyPair | undefined;
   revokedFile(): string | undefined;
@@ -71,11 +73,15 @@ export class Self {
   async ensurePerson(): Promise<void> {
     if (this.ctx.person() !== undefined || this.ctx.vouched() || (await this.person())) return;
     const name = (await this.ctx.git().setting('user.name')) || this.ctx.name();
+    let made = false;
     try {
       await createPerson(name);
+      made = true;
       this.ctx.log(`peers: made an identity for whoever runs this, as ${name} (${personFile()})`);
     } catch { /* made meanwhile, by another workspace's host */ }
     this.personRead = null;
+    // Said only by the one that made it: nothing else learns of it (the hub's settings store waited on it, 0205).
+    if (made) this.ctx.personMade();
   }
 
   /** Write the workspace's policy down if it has none (Identity.ensureGenesis). */

@@ -20,6 +20,9 @@ import { PeerNode } from './node.js';
 import type { PeerOptions } from './peers.js';
 import { createOnly, keyJson, type KeyPair } from '../keys.js';
 import { gate } from './gate.js';
+import { Identity } from './identity.js';
+import { syncGitOf } from '../syncGit.js';
+import type { Login } from '../repository.js';
 
 export interface JoinOptions {
   /** Where the workspace goes: a folder that is empty or does not exist. */
@@ -60,6 +63,7 @@ export interface JoinOptions {
   deviceKey?: KeyPair;
   /** Who joins, and this computer's signing key for them: the ones this computer keeps, unless given (tests). */
   person?: PeerOptions['person'];
+  personMade?: PeerOptions['personMade'];
   signing?: PeerOptions['signing'];
   /** A seat's (0170): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
   vouched?: PeerOptions['vouched'];
@@ -112,7 +116,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = l.topic ? { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] } : undefined;
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, vouched: o.vouched, heldByServer: o.heldByServer, present: o.present, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, ...(o.personMade ? { personMade: o.personMade } : {}), vouched: o.vouched, heldByServer: o.heldByServer, present: o.present, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -314,7 +318,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   try {
     const waiting = new Set(candidates.map((d) => d.key));
     const accepted = new Promise<{ remote: string; name: string }>((resolveAccepted, reject) => {
-      const timer = setTimeout(() => reject(new Error(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? 120_000);
+      const timer = setTimeout(() => reject(new Unreached(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? 120_000);
       node.events.accepted = (link) => {
         if (!waiting.has(link.key) || !link.remote) return;
         clearTimeout(timer);
@@ -346,4 +350,75 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   } finally {
     if (!kept) await node.close();
   }
+}
+
+/** None of the devices a copy could come from answered in time (copyFromDevice): not one that refused. */
+export class Unreached extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'Unreached';
+  }
+}
+
+export interface BackupCopyOptions {
+  /** Where the workspace goes: a folder that is empty or does not exist. */
+  dir: string;
+  /** The workspace, as your settings list it (0376): its id, secret, genesis, branch and records. */
+  workspace: CopyOptions['workspace'];
+  /** Its personal backups, as your settings keep them (0422): each tried in turn until one has its branch. */
+  backups: { name: string; url: string }[];
+  /** The sign-in for an address's site (0285, 0440): the token you gave Kuraa for it, here or on another computer of yours. */
+  login?: (url: string) => Promise<Login | null>;
+  /** Environment for git talking to the site: never a prompt (git.ts, NON_INTERACTIVE). */
+  env?: Record<string, string>;
+  /** What this device is called. */
+  name?: string;
+  deviceKey?: KeyPair;
+  /** How long one fetch may take. Default 30 minutes: a first copy may be large. */
+  timeoutMs?: number;
+  log?: (m: string) => void;
+}
+
+/**
+ * A copy of a workspace from one of your personal backups (0445), where no computer of yours that holds it answers:
+ * the workspace made from its entry in your settings (its id, secret, genesis and records, as copyFromDevice makes it),
+ * its history fetched from the backup and its branch checked out. The backup's remote is kept, marked as the backup's,
+ * so the workspace's host goes on syncing with it. What only some may read (its spaces, 0066) is in no backup: it comes
+ * from the first device of the workspace met. Taken as it comes, as a backup's work is taken as your own device's (0115).
+ */
+export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: string; branch: string; from: string }> {
+  const dir = resolve(o.dir);
+  const log = o.log ?? (() => undefined);
+  if (!o.backups.length) throw new Error('This workspace has no backup to copy it from');
+  await mkdir(dir, { recursive: true });
+  if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
+  const git = repositoryAt(dir);
+  await git.init();
+  await git.setSetting('core.symlinks', 'false');
+  const stateDir = join(await git.gitDir(), 'kuraa');
+  if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  const identity = new Identity(git, stateDir);
+  const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
+  await identity.adopt({ id, secret, forkedFrom });
+  if (genesis) await identity.setPin(genesis);
+  if (o.name) await identity.setDeviceName(o.name);
+  await identity.takeRecords(records);
+  const sync = syncGitOf(git, o.login);
+  const why: string[] = [];
+  for (const b of o.backups) {
+    const remote = b.name;
+    await git.addRemote(remote, b.url);
+    // The backup's (backups.ts): its host syncs with it, and takes the remote away with it.
+    await git.setSetting(`remote.${remote}.kuraaonline`, 'true');
+    const f = await sync.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`], { timeoutMs: o.timeoutMs ?? 30 * 60_000, ...(o.env ? { env: o.env } : {}) });
+    const tip = f.ok ? (await git.refs(`refs/remotes/${remote}/`)).find((r) => r.name === `refs/remotes/${remote}/${branch}`) : undefined;
+    if (tip) {
+      await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
+      log(`copied: ${dir} on ${branch}, from the backup ${remote}`);
+      return { dir, branch, from: b.url };
+    }
+    why.push(f.ok ? `${b.url} has no ${branch} branch` : `${b.url}: ${f.said.trim().split('\n').slice(-2).join(' ')}`);
+    log(`not copied from the backup ${remote}: ${why.at(-1)}`);
+  }
+  throw new Error(`Could not copy the workspace from its backup: ${why.join('; ')}`);
 }

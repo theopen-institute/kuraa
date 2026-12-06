@@ -24,9 +24,10 @@ const PLACE: { readonly [id: string]: string } = {
 
 /**
  * Keys a menu has that the page does not (a browser keeps them for itself): New Document's ⌘N, as a computer's apps
- * have it, the page's own ⌥⌘N listed on the shortcuts sheet.
+ * have it, the page's own ⌥⌘N listed on the shortcuts sheet; Close's ⌘W, the tab's, as editors and browsers have it
+ * (the app's Close Window takes ⇧⌘W meanwhile, and ⌘W again once no tab is open).
  */
-const MENU_KEYS: { readonly [id: string]: string } = { 'core:new-document': 'Mod-n' };
+const MENU_KEYS: { readonly [id: string]: string } = { 'core:new-document': 'Mod-n', 'core:close-tab': 'Mod-w' };
 
 /** The order of the menus Kuraa's items are in: the app's own where it has them, else Kuraa's own, before Window. */
 const ORDER = ['app', 'file', 'edit', 'view', 'go', 'document', 'tools', 'window', 'help'];

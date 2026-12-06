@@ -254,7 +254,8 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
       const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
       execFileSync('git', ['init', '-q', '--bare', '-b', 'main', backup]);
-      const backups = (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] };
+      // Kept in your settings (0422), whose store opens once the workspace's peers have made the phone an identity.
+      const backups = await until(async () => (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] }, (b) => b.canManage, 30_000, 'backups to be kept in your settings');
       expect(backups).toMatchObject({ canManage: true, kinds: [{ key: 'sync-git.git' }] });
       expect((await api(w, '/api/backups', { method: 'POST', body: JSON.stringify({ target: backup }) })).status).toBe(201);
       expect((await make(w, 'notes.md', '# Notes\n\nWritten on the phone.\n')).status).toBe(201);

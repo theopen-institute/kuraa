@@ -23,7 +23,7 @@
 // Seats and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { credentialChanged, everyNamed, keptOf, labelOf, named, type Named } from './credentialed.js';
+import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
 import { ensureSealKey, readSealKey, seal, sealedBefore, unseal } from './sealing.js';
 
 /** What your settings' store holds of credentials. */
@@ -229,4 +229,21 @@ function sealGivenHere(host: Host, store: CredentialStore, held: Held): Promise<
   });
   sealing = run.catch(() => undefined);
   return run;
+}
+
+/**
+ * The sign-in for a personal backup's site (0285) where no workspace is open yet to take it (0445: a workspace copied
+ * from its backup): the token kept on this computer, else the one your other computers share in your settings (0440),
+ * opened with this computer's sealing key. Null where neither is there: git's own sign-in, on a computer of yours.
+ */
+export async function backupSignIn(store: CredentialStore | null, url: string): Promise<{ username: string; password: string } | null> {
+  const site = siteOf(url);
+  if (!site) return null;
+  const kept = await plainAt(BACKUP_TOKENS).read(site).catch(() => null);
+  if (kept) return { username: kept.account.name, password: kept.credential };
+  const name = `${BACKUP_TOKENS}/${site}`;
+  const sealed = (await store?.sealed().catch(() => null))?.sealed[name];
+  const key = sealed && !sealedBefore(sealed) ? await readSealKey() : null;
+  const v = key ? unseal(key, sealed!, name) : null;
+  return isTravelled(v) ? { username: v.account.name, password: v.credential } : null;
 }

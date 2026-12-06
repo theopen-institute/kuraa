@@ -59,6 +59,19 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
   return () => versionNews.off('newer', fn);
 }
 
+/** A server's side of your servers (0442): its line, the key it listens on, the listener (loaded only when called). */
+export function serverAdds() {
+  return import('./peers/serverAdd.js');
+}
+export type { AddAnswer, AddRequest, ServerLine } from './peers/serverAdd.js';
+
+/** Pairing words (0171): a line offered as three words, or fetched by them (loaded only when called). */
+export function pairingWords() {
+  return import('./peers/pairing.js');
+}
+export type { OfferEnd, PairOffer } from './peers/pairing.js';
+export { sameSecret } from './crypto.js';
+
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */
 export function personKeys() {
   return import('./peers/person.js');

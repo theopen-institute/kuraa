@@ -344,6 +344,46 @@ export function changeWorkspaces(textOf: string, change: { workspaces?: Record<s
 }
 
 // ---------------------------------------------------------------------------
+// Your servers (0442)
+
+/**
+ * Each server paired with you is a setting of its own, `server:<its key>`, its value sealed (yourServers.ts: its name,
+ * where to reach it, the pairing, and whether new workspaces go to it), or null where it was removed: the later of
+ * adding and removing wins on every computer, as every setting does. Never given to a page: read apart from your
+ * settings (`readServers`).
+ */
+const SERVER_PREFIX = 'server:';
+/** A server's key (0099): 32 bytes, as hex. */
+export const SERVER_KEY = /^[0-9a-f]{64}$/;
+const MOST_SERVER = 8 * 1024;
+
+/** The setting name a server's entry is kept as: what it is sealed bound to. */
+export const serverSetting = (key: string) => `${SERVER_PREFIX}${key}`;
+
+/** The servers your store lists, by key, sealed (none removed). */
+export function readServers(textOf: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, x] of Object.entries(entries(textOf))) {
+    if (!k.startsWith(SERVER_PREFIX)) continue;
+    const key = k.slice(SERVER_PREFIX.length);
+    if (SERVER_KEY.test(key) && typeof x.value === 'string' && x.value.length <= MOST_SERVER) out[key] = x.value;
+  }
+  return out;
+}
+
+/** The file with servers sealed (a value) or removed (null), at `at`. A null for one it does not have is passed over. */
+export function changeServers(textOf: string, change: Record<string, string | null>, at: number): string {
+  const e = entries(textOf);
+  for (const [key, v] of Object.entries(change)) {
+    if (!SERVER_KEY.test(key) || (v !== null && (typeof v !== 'string' || v.length > MOST_SERVER))) continue;
+    const k = serverSetting(key);
+    if (v === null && !e[k]) continue;
+    e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  }
+  return stable(e);
+}
+
+// ---------------------------------------------------------------------------
 // Your personal backups (0422)
 
 /**

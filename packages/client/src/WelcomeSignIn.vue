@@ -135,7 +135,7 @@ function start() {
         <p class="menu-facts">{{ S.settings.yoursAbout }}</p>
         <label v-for="w in yours" :key="w.id" class="check">
           <input v-model="ticked" type="checkbox" :value="w.id" :data-testid="`welcome-yours:${w.id}`">
-          <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on) }}</span></span>
+          <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on, w.backups) }}</span></span>
         </label>
       </fieldset>
       <div class="modal-actions">

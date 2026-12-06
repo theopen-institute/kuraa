@@ -243,7 +243,8 @@ The main area is **one page**: a click (in the file tree, on a card, a search's 
 place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
 **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
 or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
-closes the pane beside. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
+closes the pane beside. In the desktop app ⌘W (Ctrl+W) closes the tab you are in, as **File › Close this tab** does, and the
+window only once no tab is left; ⇧⌘W closes the window meanwhile. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
 beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
 panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),

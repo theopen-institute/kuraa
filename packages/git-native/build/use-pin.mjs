@@ -1,5 +1,5 @@
 // The pinned libgit2 for this computer, put where a build of this checkout's goes (build-es-git.mjs): native/
-// es-git.<platform>-<arch>.node with its licences beside it, and prebuilds/<platform>-<arch>/kuraa__git-native.node, the
+// es-git.<platform>-<arch>.node with its licences beside it, and prebuilds/<platform>-<arch>/kuraa-writer__git-native.node, the
 // same bytes, where Bare finds the package's addon. For CI (check.yml, 0337): the tests try the bytes a release carries
 // (carry.mjs), fetched and checked against sources.json, with no Rust build. Where no pin is this checkout's (pinned.mjs
 // says why: none pinned, another es-git or es-git.patch, none for this platform), it fails: build es-git instead.
@@ -36,6 +36,6 @@ async function usePin() {
   writeFileSync(join(PKG, 'native', `es-git.${p}.node`), module);
   writeFileSync(join(PKG, 'native', `es-git.${p}.LICENSES.txt`), licences);
   mkdirSync(join(PKG, 'prebuilds', p), { recursive: true });
-  writeFileSync(join(PKG, 'prebuilds', p, 'kuraa__git-native.node'), module);
+  writeFileSync(join(PKG, 'prebuilds', p, 'kuraa-writer__git-native.node'), module);
   stdout.write(`use-pin: ${release.tag} for ${p} → native/ and prebuilds/\n`);
 }

@@ -1565,6 +1565,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :can-add-workspace="canAdd"
+      :hub-workspace="chosen"
       :editors="allEditors"
       :editors-off="editorsOff"
       :tools-key="toolsKey"

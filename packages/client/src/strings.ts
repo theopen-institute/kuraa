@@ -482,10 +482,10 @@ export const S = {
     broughtAbout: 'Your name, email and colour are the ones from your other devices, and change there too when you change them here.',
     /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
     yoursLegend: 'Your workspaces',
-    yoursAbout: 'Tick those to copy to this device. Each is copied from a device of yours that holds it, which must be on, and syncs here from then on.',
-    yoursOn: (on: string[]) => `on ${list(on)}`,
+    yoursAbout: 'Tick those to copy to this device. Each is copied from a device of yours that holds it, or where none is on, from your backup of it, and syncs here from then on.',
+    yoursOn: (on: string[], backups: string[] = []) => (on.length ? `on ${list(on)}` : `in your backup at ${backups[0] ?? ''}`),
     /** The same list in Settings › You, each with its own Copy here… (0376). */
-    yoursHereAbout: 'Workspaces you are in that your other devices hold and this one does not. Copy one here and it is copied from a device of yours that holds it, which must be on, and syncs here from then on.',
+    yoursHereAbout: 'Workspaces you are in that your other devices or your backups hold and this one does not. Copy one here and it is copied from a device of yours that holds it, or where none is on, from your backup of it, and syncs here from then on.',
     yoursNone: 'Every workspace your devices hold is on this one too.',
     yoursCopy: 'Copy here…',
   },
@@ -702,6 +702,35 @@ export const S = {
     create: 'Create',
     joinButton: 'Join',
     chooseFolder: 'Choose a folder…',
+    /** Your servers, each a box under the name, ticked where new workspaces go to it (0442). */
+    addServer: (name: string) => `Add “${name}”`,
+    addServerAbout: 'A server of yours keeps the workspace while your devices are off, and your browsers signed in to it see it there. It reads everything in it.',
+    /** Made, but a server ticked was not reached or refused (0442): said before the workspace opens. */
+    serversFailed: 'The workspace is made, but not every server took it:',
+    serverFailed: (name: string, why: string) => `${name}: ${why}`,
+    serversRetry: 'Try again later from Workspace settings › People › Servers.',
+    open: 'Open the workspace',
+  },
+
+  /** Your servers (0442): paired once, they take your new workspaces with nothing typed on them. */
+  yourServers: {
+    legend: 'Your servers',
+    about: 'Servers paired with you. Any device of yours can hand them a workspace, ticked under its name as you make it, or from Workspace settings › People. A server reads everything in each workspace it holds.',
+    none: 'No servers yet.',
+    newWorkspaces: 'New workspaces',
+    newWorkspacesAbout: (name: string) => `Tick “Add ${name}” when you make a workspace`,
+    remove: 'Remove…',
+    removeAsk: (name: string) => `Remove ${name} from your servers? Your devices can no longer hand it workspaces. The workspaces it holds stay there: take it out of each under Workspace settings › People.`,
+    removed: (name: string, told: boolean) => (told ? `${name} is no longer paired with you.` : `${name} is off your list, but was not reached to end its pairing there: run kuraa-host server unpair on it to end that too.`),
+    pair: 'Pair a server…',
+    pairAbout: 'On the server, run kuraa-host server pair. Type the three words it shows.',
+    words: 'Three words',
+    wordsPlaceholder: 'maple guitar sunset',
+    pairing: 'Pairing…',
+    pairButton: 'Pair',
+    paired: (name: string) => `Paired with ${name}.`,
+    /** Handed a workspace from its People, not in the list yet. */
+    joining: (name: string) => `${name} is joining. It shows here once it has.`,
   },
 
   invite: {
@@ -1654,14 +1683,19 @@ export const S = {
     add: 'Add a workspace…',
     allSettings: 'Settings…',
     /** A workspace of yours on another computer and not here (0376): chosen, it is copied here (asked first). */
-    elsewhere: (name: string, on: string[]) => `Open ${quote(name)} here… (on ${list(on)})`,
-    openHereAsk: (name: string, on: string[]) => {
+    elsewhere: (name: string, on: string[], backups: string[] = []) => `Open ${quote(name)} here… (${on.length ? `on ${list(on)}` : `in your backup at ${backups[0] ?? ''}`})`,
+    /** Where none of your computers holding it answers, or none holds it, it comes from its backup (0445). */
+    openHereAsk: (name: string, on: string[], backups: string[] = []) => {
+      if (!on.length) return `Copy ${quote(name)} to this computer from your backup at ${backups[0] ?? ''}? It syncs here from then on, and with your other computers whenever one is on.`;
       const from = on.length < 2 ? on.join('') : `${on.slice(0, -1).join(', ')} or ${on.at(-1)}`;
+      if (backups.length) return `Copy ${quote(name)} to this computer? It is copied from ${from}, or if ${on.length > 1 ? 'none of them is' : 'it is not'} on, from your backup at ${backups[0]}, and syncs here from then on.`;
       return `Copy ${quote(name)} to this computer? It is copied from ${from}${on.length > 1 ? ', one of which' : ', which'} must be on, and syncs here from then on.`;
     },
     openHere: 'Copy here',
     copying: (name: string, from: string) => `Copying ${quote(name)} from ${from}…`,
-    copied: (name: string) => `${quote(name)} is on this computer now, and syncs here.`,
+    copied: (name: string, backup?: string) => (backup
+      ? `${quote(name)} is on this computer now, copied from your backup at ${backup}: it syncs here, and with your other computers whenever one is on.`
+      : `${quote(name)} is on this computer now, and syncs here.`),
   },
 
   /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */

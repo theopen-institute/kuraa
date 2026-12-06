@@ -17,8 +17,13 @@
 // itself (the record never leaves it), and each computer that connects is a client
 // logging in. A try is spent when the server answers a login, since the client can
 // tell from that answer alone whether its words were right.
+//
+// @serenity-kit/opaque is WebAssembly, which an iPhone's host has none of (Bare, V8 without a JIT): there OPAQUE's
+// steps run in the app's render page (0300), whose WebKit compiles it, by the `opaque` option. The steps are the same
+// either way, so the two sides need not run them alike.
 import { hkdf, keyedHashing, openWith, randomBytes, sameSecret, sealWith } from '../crypto.js';
-import * as opaque from '@serenity-kit/opaque';
+import type * as Opaque from '@serenity-kit/opaque';
+import type { OpaqueStep } from '@kuraa-writer/kernel/render-wire';
 import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
@@ -49,6 +54,34 @@ const PEERS_TRIED = 4;
 /** OPAQUE's key stretching: the record never leaves memory, so stretching guards little; the light setting. */
 const STRETCH = 'memory-constrained' as const;
 const USER = 'kuraa-pair';
+
+/** Runs one of OPAQUE's steps, as `side.function` of @serenity-kit/opaque: here, or where WebAssembly runs. */
+export type OpaqueRunner = (step: OpaqueStep, input: unknown) => Promise<unknown>;
+
+/** OPAQUE's steps run here: the module loaded only when first asked for, so a host without WebAssembly never loads it. */
+export const localOpaque: OpaqueRunner = async (step, input) => {
+  const lib = await import('@serenity-kit/opaque');
+  await lib.ready;
+  const [side, fn] = step.split('.') as ['server' | 'client', string];
+  return (lib[side] as unknown as Record<string, (i: unknown) => unknown>)[fn]!(input);
+};
+
+/** OPAQUE's steps as the exchange uses them, typed, run by `run`. */
+function stepsOf(run: OpaqueRunner = localOpaque) {
+  type S = typeof Opaque.server;
+  type C = typeof Opaque.client;
+  const step = <F extends (input: never) => unknown>(name: OpaqueStep) => (input: Parameters<F>[0]) => run(name, input) as Promise<ReturnType<F>>;
+  return {
+    createSetup: () => run('server.createSetup', undefined) as Promise<string>,
+    createRegistrationResponse: step<S['createRegistrationResponse']>('server.createRegistrationResponse'),
+    serverStartLogin: step<S['startLogin']>('server.startLogin'),
+    serverFinishLogin: step<S['finishLogin']>('server.finishLogin'),
+    startRegistration: step<C['startRegistration']>('client.startRegistration'),
+    finishRegistration: step<C['finishRegistration']>('client.finishRegistration'),
+    clientStartLogin: step<C['startLogin']>('client.startLogin'),
+    clientFinishLogin: step<C['finishLogin']>('client.finishLogin'),
+  };
+}
 
 /** A code: its nameplate (the first word, where the two meet) and its secret words. */
 export interface PairCode { nameplate: string; words: string[] }
@@ -109,6 +142,8 @@ function channelOn(conn: SwarmConnection, onmessage: (m: Message) => void, onclo
 export interface PairOptions {
   /** DHT bootstrap servers, as `host:port` or nodes (none: the public network); the process's DHT node for them. */
   bootstrap?: unknown[];
+  /** Where OPAQUE's steps run (none: here; a host without WebAssembly, its render page's). */
+  opaque?: OpaqueRunner;
 }
 
 /** How an offer ended: the line taken, no one in time, too many wrong tries, or called off. */
@@ -148,14 +183,14 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
   const timer = setTimeout(() => void end('expired'), o.ms ?? OFFER_MS);
   timer.unref?.();
 
+  const opaque = stepsOf(o.opaque);
   const ready = (async () => {
-    await opaque.ready;
     const password = passwordOf(code);
     // The record, made here and kept here: the server's own registration of the password.
-    const serverSetup = opaque.server.createSetup();
-    const reg = opaque.client.startRegistration({ password });
-    const { registrationResponse } = opaque.server.createRegistrationResponse({ serverSetup, userIdentifier: USER, registrationRequest: reg.registrationRequest });
-    const { registrationRecord } = opaque.client.finishRegistration({ password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: STRETCH });
+    const serverSetup = await opaque.createSetup();
+    const reg = await opaque.startRegistration({ password });
+    const { registrationResponse } = await opaque.createRegistrationResponse({ serverSetup, userIdentifier: USER, registrationRequest: reg.registrationRequest });
+    const { registrationRecord } = await opaque.finishRegistration({ password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: STRETCH });
     const dht = await useDht(o.bootstrap?.map(bootstrapNode));
     if (ended) return void (await dht.destroy());
     swarm = new Hyperswarm({ dht });
@@ -168,17 +203,21 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       giveUp.unref?.();
       let state: string | null = null;
       let keys: ReturnType<typeof keysOf> | null = null;
-      const ch = channelOn(conn, (m) => {
+      // A step running (OPAQUE's, which may be in the render page): the next message waits for it, in order.
+      let busy = false;
+      const ch = channelOn(conn, (m) => void (async () => {
+        if (busy) return void conn.destroy();
+        busy = true;
         try {
           if (m?.t === 'start' && state === null && !keys && typeof m.request === 'string') {
             if (answered >= ATTEMPTS) return void conn.destroy();
             // The try is spent here: the answer alone tells the client whether its words were right.
             answered++;
-            const r = opaque.server.startLogin({ serverSetup, registrationRecord, startLoginRequest: m.request, userIdentifier: USER });
+            const r = await opaque.serverStartLogin({ serverSetup, registrationRecord, startLoginRequest: m.request, userIdentifier: USER });
             state = r.serverLoginState;
             ch.send({ t: 'response', response: r.loginResponse });
           } else if (m?.t === 'finish' && state && typeof m.request === 'string') {
-            const { sessionKey } = opaque.server.finishLogin({ serverLoginState: state, finishLoginRequest: m.request });
+            const { sessionKey } = await opaque.serverFinishLogin({ serverLoginState: state, finishLoginRequest: m.request });
             state = null;
             keys = keysOf(sessionKey);
             ch.send({ t: 'line', kind, ...seal(keys.box, kind, line) });
@@ -190,8 +229,10 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
           } else conn.destroy();
         } catch {
           conn.destroy();
+        } finally {
+          busy = false;
         }
-      }, () => {
+      })(), () => {
         clearTimeout(giveUp);
         conn.destroy();
         // The last try answered, and its exchange over without the line taken.
@@ -220,8 +261,10 @@ export class PairError extends Error {
 export async function redeemPairing(typed: string, o: PairOptions & { ms?: number } = {}): Promise<{ kind: PairKind; line: string }> {
   const code = parseCode(typed);
   if (!code) throw new PairError(`Not a pairing code: ${WORDS + 1} words, as maple guitar sunset`, 'code');
-  await opaque.ready;
+  const opaque = stepsOf(o.opaque);
   const password = passwordOf(code);
+  // The first offer's login begun before looking for it: where OPAQUE cannot run (no render page), said now.
+  let first: Awaited<ReturnType<typeof opaque.clientStartLogin>> | null = await opaque.clientStartLogin({ password });
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   const swarm = new Hyperswarm({ dht });
   try {
@@ -271,12 +314,13 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
         };
         const giveUp = setTimeout(() => done(false), EXCHANGE_MS);
         giveUp.unref?.();
-        const start = opaque.client.startLogin({ password });
         let keys: ReturnType<typeof keysOf> | null = null;
-        const ch = channelOn(conn, (m) => {
+        let start: Awaited<ReturnType<typeof opaque.clientStartLogin>> | null = null;
+        const ch = channelOn(conn, (m) => void (async () => {
           try {
-            if (m?.t === 'response' && !keys && typeof m.response === 'string') {
-              const r = opaque.client.finishLogin({ clientLoginState: start.clientLoginState, loginResponse: m.response, password, keyStretching: STRETCH });
+            if (m?.t === 'response' && start && !keys && typeof m.response === 'string') {
+              const r = await opaque.clientFinishLogin({ clientLoginState: start.clientLoginState, loginResponse: m.response, password, keyStretching: STRETCH });
+              if (settled) return;
               if (!r) {
                 wrong++;
                 return done(false);
@@ -298,8 +342,14 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
           } catch {
             done(false);
           }
+        })(), () => done(false));
+        const begun = first ? Promise.resolve(first) : opaque.clientStartLogin({ password });
+        first = null;
+        void begun.then((s) => {
+          if (settled) return;
+          start = s;
+          ch.send({ t: 'start', request: s.startLoginRequest });
         }, () => done(false));
-        ch.send({ t: 'start', request: start.startLoginRequest });
       };
 
       // Each offer tried once: Hyperswarm dials a device again when its connection closes, and each login an offer

@@ -16,7 +16,7 @@ import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clos
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
 import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
-import { droppedItems, FILE_DRAG, type DragHitbox, type DragItem, type DragTarget, type Dragged, type DroppedItem, type DropPlace, type PageDrag } from '@kuraa-writer/feature-kit/client';
+import { droppedItems, FILE_DRAG, type DragHitbox, type DragItem, type DragTarget, type Dragged, type DroppedItem, type DropPlace, type PageDrag } from '@kuraa-writer/page-kit';
 
 /** Where an item's component and its own data are kept in a drag's data (in the page). */
 const ITEM = Symbol('kuraa-item');

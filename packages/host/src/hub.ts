@@ -56,7 +56,7 @@ import { body, checked, opaque, personOf } from './input.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
-import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
+import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { FEATURE_ID, NOTIFICATIONS_FEATURE, isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa-writer/feature-kit';
 import { Notices } from './notices.js';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';

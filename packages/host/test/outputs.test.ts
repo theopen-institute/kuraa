@@ -12,7 +12,7 @@ import crypto from 'hypercore-crypto';
 import type { RunRecord } from '@kuraa-writer/session/model';
 import { commitSigner } from '../src/signing.js';
 import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '@kuraa-writer/code';
-import type { Json } from '@kuraa-writer/feature-kit/host';
+import type { Json } from '@kuraa-writer/host-kit';
 import { DATA, DeviceData, dataRefspec, fetchedFrom, type DeviceDataDeps, type LiveFrame } from '../src/peers/deviceData.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { partScheduler } from '../src/scheduler.js';

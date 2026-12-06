@@ -10,7 +10,7 @@
 // at, it says what; pressed, the core syncs again and opens Settings where it is
 // seen to (`trouble`). The words are the core's (ConnectionInfo); this draws them.
 import { computed } from 'vue';
-import type { ConnectionInfo } from '@kuraa-writer/feature-kit/client';
+import type { ConnectionInfo } from '@kuraa-writer/page-kit';
 
 const props = defineProps<{ info: ConnectionInfo }>();
 const emit = defineEmits<{ trouble: [] }>();

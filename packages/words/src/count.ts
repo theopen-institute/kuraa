@@ -1,6 +1,6 @@
 // The words of a document as it is open, and a target as a header has it: the kernel's (0094), counted one way
 // everywhere (Composition's count too: 0120).
-import type { OpenDocument } from '@kuraa-writer/feature-kit/client';
+import type { OpenDocument } from '@kuraa-writer/page-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { liveWords, proseWords } from '@kuraa-writer/feature-kit/workspace';
 

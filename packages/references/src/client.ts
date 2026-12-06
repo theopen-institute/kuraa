@@ -6,7 +6,7 @@
 //
 // Sealed (0426): it imports only the page's kit and its own files; its look is its own (`styles`, from styles.css, every
 // class it draws starting "references-", beside feature-ui's common `muted` and `error-line`).
-import { contribute, definePage, SHELL_SETTINGS, type FeatureSettings, type Json, type PageContext, type RouteReply } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_SETTINGS, type FeatureSettings, type Json, type PageContext, type RouteReply } from '@kuraa-writer/page-kit';
 import { CHOOSE, SOURCES, UPDATE } from './routes.js';
 import { S, when } from './strings.js';
 import STYLES from './styles.css?inline';

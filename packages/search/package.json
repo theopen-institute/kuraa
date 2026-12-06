@@ -49,6 +49,8 @@
   },
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "@kuraa-writer/sets": "workspace:*",
     "@orama/stemmers": "^3.1.18",
     "franc": "^6.2.0",

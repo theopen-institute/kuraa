@@ -189,7 +189,7 @@ export interface PermissionsInfo {
 }
 
 /** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
-export type { Publications as PublicationsInfo } from '@kuraa-writer/feature-kit/client';
+export type { Publications as PublicationsInfo } from '@kuraa-writer/page-kit';
 
 /** The workspace's write rules and groups (0066). */
 export interface RulesInfo {
@@ -296,7 +296,7 @@ export interface CredentialsInfo {
 }
 
 /** Your personal backups of this workspace (0422, `/api/backups`): the kinds offered, and how each backup stands. */
-export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/feature-kit/client';
+export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/page-kit';
 
 /** How a personal backup of this workspace stands (0422; an online copy's git server before it, 0059): what the warning reads. */
 export interface SyncTargetInfo {

@@ -11,7 +11,7 @@
 //   its routes   GET folders, files, contents; POST include, settings, heading, titles, target: ./routes.ts
 //   it writes    files named .kuraa-compile.yml (`names`), in their folders
 import { routeError } from '@kuraa-writer/feature-kit';
-import { COMMIT_LINE, COMPILE_FOLDER, contribute, defineHost, route, type WorkspaceContext, type Json, type PartRoute, type Person } from '@kuraa-writer/feature-kit/host';
+import { COMMIT_LINE, COMPILE_FOLDER, contribute, defineHost, route, type WorkspaceContext, type Json, type PartRoute, type Person } from '@kuraa-writer/host-kit';
 import { bookContents, compileFolder as compileFolderBook } from './compiling.js';
 import { CONTENTS, FILES, FOLDERS, HEADING, INCLUDE, SETTINGS, TARGET, TITLES } from './routes.js';
 import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, withIncluded, writeCompile, type FolderCompile } from './settings.js';

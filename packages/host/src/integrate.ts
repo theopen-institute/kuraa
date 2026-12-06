@@ -6,7 +6,7 @@ import { existsSync, lstatSync } from 'node:fs';
 import { mkdir, rm, rmdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
-import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/feature-kit/host';
+import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { needed } from './committer.js';
 import { readNoFollow, readText, renameOver, TREE_READ_MOST, writeAtomic } from './files.js';
 import type { Host } from './host.js';

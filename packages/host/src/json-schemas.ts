@@ -10,8 +10,8 @@
 //   always is.
 // - A workspace's .kuraa/features.json: each feature's `on` and its settings, by its id, as the host reads it.
 import { FEATURE_ID, SLOTS_KEY, WORKSPACE_SLOTS } from '@kuraa-writer/feature-kit';
-import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa-writer/feature-kit/theme';
-import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa-writer/feature-kit/language';
+import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa-writer/theme-kit';
+import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa-writer/language-kit';
 import { manifestJsonSchema } from './manifest-schema.js';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';

@@ -7,7 +7,7 @@
 // edges, `onDrag` to show what is dragged), never a copy of Pragmatic drag and drop of its own.
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_TABS, type FolderTabFrame, type PageContext } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_TABS, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
 import CorkboardView from './CorkboardView.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';

@@ -4,8 +4,8 @@
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/feature-kit/client';
-import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
+import { type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { BUDGET, useDeviceBudget } from './budget.js';

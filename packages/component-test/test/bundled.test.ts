@@ -43,9 +43,9 @@ afterAll(() => {
 
 describe('imports read as the page and the host load them (0426)', () => {
   it('reads a module’s ES imports, static and dynamic by a literal string, and in a host half its requires by name', () => {
-    const text = `import { a } from "vue";\nexport * from "@kuraa-writer/feature-kit/client";\nconst b = await import("./chunk.js");\nconst c = await import(name);\nconsole.log(import.meta.url);\n${LIBRARY}\nvar d = __require("left-pad");`;
-    expect(importsOf(text)).toEqual(['vue', '@kuraa-writer/feature-kit/client', './chunk.js']);
-    expect(importsOf(text, { require: true })).toEqual(['vue', '@kuraa-writer/feature-kit/client', './chunk.js', 'util', 'web-worker', './elk-worker.min.js', 'left-pad']);
+    const text = `import { a } from "vue";\nexport * from "@kuraa-writer/page-kit";\nconst b = await import("./chunk.js");\nconst c = await import(name);\nconsole.log(import.meta.url);\n${LIBRARY}\nvar d = __require("left-pad");`;
+    expect(importsOf(text)).toEqual(['vue', '@kuraa-writer/page-kit', './chunk.js']);
+    expect(importsOf(text, { require: true })).toEqual(['vue', '@kuraa-writer/page-kit', './chunk.js', 'util', 'web-worker', './elk-worker.min.js', 'left-pad']);
   });
 
   it('passes a page half whose bundled library has guarded requires and an AMD wrapper', () => {

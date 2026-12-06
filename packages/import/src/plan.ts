@@ -11,7 +11,7 @@
 import { stringify } from 'yaml';
 import { filesFolderOf, folderName, pathForTitle, slugify } from '@kuraa-writer/feature-kit/workspace';
 import { emptyCompile, writeCompile } from '@kuraa-writer/compile/contract';
-import type { NewFile } from '@kuraa-writer/feature-kit/host';
+import type { NewFile } from '@kuraa-writer/host-kit';
 import { EXTENSION, SUFFIX, writePage, type Item } from '@kuraa-writer/annotations/contract';
 import type { Details, ImportedComment, PlannedDocument, PlannedFolder } from './contract.js';
 

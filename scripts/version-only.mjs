@@ -13,7 +13,7 @@ import process from 'node:process';
 const APP = 'apps/tauri/package.json';
 /** What a release commit may change, each its "version" alone: the app's, which it always sets, and the kits' (KITS in
  * scripts/kit-versions.mjs, written out here: CI runs this before installing anything). */
-const VERSIONED = new Set([APP, 'packages/feature-kit/package.json', 'packages/format-kit/package.json', 'packages/run-kit/package.json']);
+const VERSIONED = new Set([APP, ...['format-kit', 'run-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit'].map((k) => `packages/${k}/package.json`)]);
 const git = (...args) => execFileSync('git', args, { cwd: process.argv[2] ?? process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 /** A file at rev, as data, without its version. */
 const rest = (rev, file) => {

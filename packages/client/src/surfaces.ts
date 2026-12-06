@@ -2,7 +2,7 @@
 // each change in what is in use, each checked as its feature comes into use. A surface refused (its id not its
 // feature's, or taken; its place not one there is; its command one of its feature's own) is said in the console and
 // in Settings › Components, as keys refused are. Pure, but for the narrow forms' media queries.
-import { SHELL_MENUS, SHELL_SURFACES, pointKey, surfaceIdOf, type DocumentHeader, type DocumentVersion, type FeatureState, type OpenDocument, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa-writer/feature-kit/client';
+import { SHELL_MENUS, SHELL_SURFACES, pointKey, surfaceIdOf, type DocumentHeader, type DocumentVersion, type FeatureState, type OpenDocument, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa-writer/page-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { providesPoint } from './features.js';

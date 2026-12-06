@@ -16,7 +16,7 @@
 // document made here), which also draws the pane's access bar; a room held by none asks the host itself, now and then.
 import { computed, markRaw, shallowReactive, watch } from 'vue';
 import type { Node as PMNode } from 'prosemirror-model';
-import { browserStorage, type FeatureState, type Json, type ProseMirrorRoom, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/feature-kit/client';
+import { browserStorage, type FeatureState, type Json, type ProseMirrorRoom, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/page-kit';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import type { HostApi, RunInfo } from './api.js';

@@ -2,9 +2,9 @@
 // merge), someone else's comment on a document of yours, or their reply to a comment of yours. A document is yours
 // where you have worked on it on this device (its edits saved here, remembered) or have comments on it yourself; a
 // comment is yours where it is in your own file (0136), never by the name written in it.
-import type { WorkspaceContext, Notice } from '@kuraa-writer/feature-kit/host';
+import type { WorkspaceContext, Notice } from '@kuraa-writer/host-kit';
 import { aboutOf, annotationsDocOf, creatorOf, EXTENSION, kindOf, readPage, SUFFIX, textOf, type Item } from '@kuraa-writer/annotations/contract';
-import { ownerOf } from '@kuraa-writer/feature-kit/host';
+import { ownerOf } from '@kuraa-writer/host-kit';
 
 /** Documents worked on here, remembered for this (the feature's store): the newest last, at most this many. */
 const MINE_MOST = 500;

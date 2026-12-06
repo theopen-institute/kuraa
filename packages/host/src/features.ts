@@ -26,9 +26,10 @@ import {
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
   type Contribution, type Extending,
-} from '@kuraa-writer/feature-kit/host';
-import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN, SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/feature-kit/host';
+} from '@kuraa-writer/host-kit';
+import { SLOTS_KEY, SPEND, chosenOf, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -681,7 +682,7 @@ export class HostFeatures {
   }
 
   /**
-   * The kinds of personal backup the features loaded here describe (0422, `kuraa.backups`), each by its key
+   * The kinds of personal backup the features loaded here describe (0422, `kuraa.backup-kinds`), each by its key
    * (`<feature>.<id>`), with the feature's id and whether it is on by default: whether it is on for the person is
    * theirs to say (a person's feature), which the caller reads. A kind whose id is not one, or given twice, is passed over.
    */

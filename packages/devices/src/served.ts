@@ -1,7 +1,7 @@
 // How the Devices feature's host parts serve their routes (./routes.ts): each failure said as feature 4's routes said
 // theirs, so that what people saw stays what they see.
 import { codeOfStatus, routeError, RouteError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
-import { route, type HostRoute, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import { route, type HostRoute, type RouteCall } from '@kuraa-writer/host-kit';
 
 /**
  * A handler's failure as a route says it: one already a route's as it is; one carrying a status (the host's refusals:

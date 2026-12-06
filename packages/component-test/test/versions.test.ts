@@ -103,9 +103,9 @@ describe('what its built halves import', () => {
 
   it('takes what is shared, its own files and dependencies, and Node’s modules', () => {
     const dir = built({
-      'dist/host.js': "import { defineHost } from '@kuraa-writer/feature-kit/host';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
+      'dist/host.js': "import { defineHost } from '@kuraa-writer/host-kit';\nimport { readFile } from 'node:fs/promises';\nimport './chunk.js';\nimport left from 'left-pad';\n",
       'dist/chunk.js': "import { EditorState } from 'prosemirror-state';\n",
-      'dist/client.js': "import { ref } from 'vue';\nimport { definePage } from '@kuraa-writer/feature-kit/client';\n",
+      'dist/client.js': "import { ref } from 'vue';\nimport { definePage } from '@kuraa-writer/page-kit';\n",
     });
     const pkg = { dependencies: { 'left-pad': '1.0.0' }, peerDependencies: { '@kuraa-writer/feature-kit': '^5.0.0', 'prosemirror-state': '^1.4.0', vue: '^3.5.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['node', 'bare'] }, pkg)).toEqual([]);
@@ -114,7 +114,7 @@ describe('what its built halves import', () => {
   it('says what a page would not have, what Bare would not give, and peers missing or of other versions', () => {
     const dir = built({
       'dist/host.js': "import vm from 'node:vm';\nimport { x } from 'prosemirror-state/dist/x.js';\nimport y from 'not-mine';\n",
-      'dist/client.js': "import lodash from 'lodash';\nimport { defineHost } from '@kuraa-writer/feature-kit/host';\nconst later = () => import('prosemirror-model');\n",
+      'dist/client.js': "import lodash from 'lodash';\nimport { defineHost } from '@kuraa-writer/host-kit';\nconst later = () => import('prosemirror-model');\n",
     });
     const pkg = { peerDependencies: { 'prosemirror-model': '^2.0.0' } };
     expect(importProblems(dir, { host: './dist/host.js', page: './dist/client.js', runtimes: ['bare'] }, pkg)).toEqual([

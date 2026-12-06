@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICE_KINDS, type DeviceConnection, type DeviceHighlight, type DeviceInk, type SentItem } from '../../packages/devices/src/contract.js';
-import { contribute, defineHost, type PersonContext } from '../../packages/feature-kit/src/host.js';
+import { contribute, defineHost, type PersonContext } from '../../packages/host-kit/src/index.js';
 import { REFERENCE_SOURCES, type PdfMarkWrite, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';

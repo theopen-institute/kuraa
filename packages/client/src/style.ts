@@ -4,7 +4,7 @@
 // date once the host has said what it offers, and let go where it no longer offers it. Drawn after the page's own
 // stylesheet, as a <style> of its own (the page's style-src allows those; a host elsewhere is not 'self').
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { STYLE_LIMIT, type NamedStyle } from '@kuraa-writer/feature-kit/theme';
+import { STYLE_LIMIT, type NamedStyle } from '@kuraa-writer/theme-kit';
 import { COMMON_STYLES } from '@kuraa-writer/feature-ui';
 
 const COMMON_ID = 'kuraa-common-styles';

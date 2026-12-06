@@ -5,7 +5,7 @@
 // them itself. Its view is drawn by navigation, so it is started before the host has said how features stand
 // (`navigation: true`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_SETTINGS, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import DevicesView from './DevicesView.vue';
 import DocumentPage from './DocumentPage.vue';
 import DevicesSettings from './DevicesSettings.vue';

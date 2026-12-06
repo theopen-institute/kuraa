@@ -1,7 +1,7 @@
 // The editor's node views for the looks a format's editor module gives its nodes (format-kit's `NodeLook`, 0428 §1:
 // 0002's hints, moved from the type to the editor module): code blocks and chips. Which blocks run, and with what, is
 // the type's `semantics.code` (0428 §3).
-import type { NodeLook } from '@kuraa-writer/format-kit/prosemirror';
+import type { NodeLook } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { Compartment } from '@codemirror/state';
@@ -10,7 +10,7 @@ import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, t
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
-import { CODE_RUN_KEYS, type BlockClaim, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/feature-kit/client';
+import { CODE_RUN_KEYS, type BlockClaim, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/page-kit';
 import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
 import { S } from './strings.js';

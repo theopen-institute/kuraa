@@ -1,12 +1,12 @@
-// The table of what the host and the page share with components (packages/feature-kit/shared-modules.json, 0403 step
-// 1) against what it stands for. A module of the contracts left out of the host's side works from source (the host
+// The table of what the host and the page share with components (packages/host/shared-modules.json, 0403 step
+// 1; the host's since 0434) against what it stands for. A module of the contracts left out of the host's side works from source (the host
 // resolves it through the workspace) and fails in a shipped app, whose host half has no copy of its own; a range
 // apart from the app's own dependency says a version the app does not give; a list made from the table and not
 // remade says what the table no longer does.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { HOST_SHARED } from '../src/host-shared.js';
 
 type Module = { name: string; host?: boolean; page?: boolean; range?: string; published?: boolean };
@@ -21,7 +21,7 @@ const { kits, sourceOf } = (await import(join(ROOT, 'scripts/shared-table.mjs'))
 };
 const { drift } = (await import(join(ROOT, 'scripts/shared-lists.mjs'))) as { drift: () => string[] };
 
-/** A kit's module as the table names it, from its package's subpath: '.' → the package, './host' → '@kuraa-writer/feature-kit/host'. */
+/** A kit's module as the table names it, from its package's subpath: '.' → the package, './storage' → '@kuraa-writer/feature-kit/storage'. */
 const nameOf = (pkg: string, sub: string) => (sub === '.' ? pkg : `${pkg}/${sub.slice(2)}`);
 /** What a kit publishes that is no module: its look's styles, the table itself. */
 const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
@@ -32,8 +32,8 @@ const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
  * editor module.
  */
 const PAGE_ONLY = new Set([
-  '@kuraa-writer/feature-kit/client',
-  '@kuraa-writer/format-kit/prosemirror',
+  '@kuraa-writer/page-kit',
+  '@kuraa-writer/prosemirror-kit',
   '@kuraa-writer/format-pandoc/editor-contract',
   '@kuraa-writer/editor/contract',
   ...['files', 'inspector', 'library', 'onetext'].map((c) => `@kuraa-writer/${c}/contract`),
@@ -75,14 +75,16 @@ describe('the table of what is shared', () => {
     }
   });
 
-  it('is what the lists made from it say (typedoc.json, build:contracts)', () => {
+  it('is what the lists made from it say (typedoc.json, build:contracts, component-test’s copy)', () => {
     expect(drift()).toEqual([]);
   });
 
   it('carries every package component-test asks a contract’s version of', () => {
-    const text = readFileSync(join(ROOT, 'packages/component-test/src/index.ts'), 'utf8');
-    const block = /const KIT_OF[\s\S]*?\)\);/.exec(text)?.[0] ?? '';
-    const named = [...block.matchAll(/'(@kuraa-writer\/[^']+)'/g)].map((m) => m[1]!);
+    // Its kits (src/kits.ts, 0434), and the packages a point's kit may be besides (KIT_OF in src/index.ts).
+    const kitsText = readFileSync(join(ROOT, 'packages/component-test/src/kits.ts'), 'utf8');
+    const indexText = readFileSync(join(ROOT, 'packages/component-test/src/index.ts'), 'utf8');
+    const block = (/export const KIT_POINTS[\s\S]*?\};/.exec(kitsText)?.[0] ?? '') + (/const KIT_OF[\s\S]*?\n\);/.exec(indexText)?.[0] ?? '');
+    const named = [...new Set([...block.matchAll(/'(@kuraa-writer\/[^']+)'/g)].map((m) => m[1]!))];
     expect(named.length).toBeGreaterThan(0);
     for (const n of named) expect(kits().has(n), n).toBe(true);
   });

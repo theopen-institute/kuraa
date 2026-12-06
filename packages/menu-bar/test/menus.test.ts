@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { PaletteCommand } from '@kuraa-writer/feature-kit/client';
+import type { PaletteCommand } from '@kuraa-writer/page-kit';
 import { menusOf } from '../src/menus.js';
 
 const run = () => undefined;

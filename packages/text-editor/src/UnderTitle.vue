@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, watch } from 'vue';
 import { type TitleDocument, type UnderTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
-import type { Contributed } from '@kuraa-writer/feature-kit/client';
+import type { Contributed } from '@kuraa-writer/page-kit';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 
 const props = defineProps<{

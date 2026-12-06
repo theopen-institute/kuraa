@@ -13,7 +13,8 @@
       "formats": ["pandoc-markdown"]
     },
     "requires": {
-      "kuraa.format": "4.0"
+      "kuraa.format": "4.0",
+      "kuraa.prosemirror": "1.0"
     },
     "uses": {
       "library.citing": "1.0"
@@ -62,6 +63,7 @@
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/library": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "@types/mdast": "^4.0.4",
     "mdast-util-from-markdown": "^2.1.0",

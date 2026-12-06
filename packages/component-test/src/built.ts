@@ -1,12 +1,12 @@
 // What a built component imports (0403, step 6), against what the host and the page give it: the table of what is
-// shared (feature-kit's shared-modules.json), Node's modules (Bare's, where its `runtimes` names bare), and its own
+// shared (the host's shared-modules.json), Node's modules (Bare's, where its `runtimes` names bare), and its own
 // files and dependencies. A host half is given the host's copy of each shared module and finds anything else in its
 // own folder; a page half has the page's import map and nothing else, so what it does not bundle must be shared.
 import { existsSync, readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import semver from 'semver';
-import table from '@kuraa-writer/feature-kit/shared-modules.json' with { type: 'json' };
+import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { importsOf } from './imports.js';
 
 interface SharedModule {

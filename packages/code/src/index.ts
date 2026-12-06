@@ -7,7 +7,7 @@
 // Its host half shares the runs with the workspace's other devices (0058, 0062;
 // 0319: on its shelf of each device's data, through the core's `runs`
 // service): outputs.ts.
-import { defineHost } from '@kuraa-writer/feature-kit/host';
+import { defineHost } from '@kuraa-writer/host-kit';
 import { RUNS_SERVICE, type RunsService } from '@kuraa-writer/run-kit';
 import { MAX_OUTPUTS_BYTES, SharedOutputs } from './outputs.js';
 

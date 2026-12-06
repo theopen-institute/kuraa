@@ -2,7 +2,7 @@
 // that no feature keeps its own loop or queue: rounds paced by the device's budget (0389), never two at once, stopped
 // as the part closes; queues that refuse work once it has.
 import { roundDue, type Budget } from '@kuraa-writer/feature-kit';
-import type { Round, RoundOptions, Serial } from '@kuraa-writer/feature-kit/host';
+import type { Round, RoundOptions, Serial } from '@kuraa-writer/host-kit';
 
 /** A part's clocks and queues. */
 export interface PartScheduler {

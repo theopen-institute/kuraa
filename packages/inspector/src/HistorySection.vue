@@ -3,7 +3,7 @@
 // whom, and how many versions it has, from the workspace's history; asked again
 // as the document is saved.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { DocumentVersion, PageContext, SurfaceDocument } from '@kuraa-writer/feature-kit/client';
+import type { DocumentVersion, PageContext, SurfaceDocument } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from './contract.js';
 import { S } from './strings.js';
 

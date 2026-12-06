@@ -27,7 +27,7 @@ import {
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunResult,
   type Tool, type ToolUse,
 } from '@kuraa-writer/run-kit';
-import type { Download } from '@kuraa-writer/feature-kit';
+import type { Download } from '@kuraa-writer/host-kit';
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/server';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';

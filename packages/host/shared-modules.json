@@ -1,0 +1,267 @@
+{
+  "//": "What the host and the page share with components (0196, step 6; 0403, step 1; the host's since 0434, where it was feature-kit's): one copy of each, theirs, which a component's build leaves out and imports by name. The contracts, each module of them a component may import (the kits, the editor's, and Kuraa's components' own, 0426 H3: each its component's points and services and the pure functions over its data, on the page or the host by what it holds, so that one copy, its provider's, reads and writes that data); and the modules whose copies must be the same: ProseMirror's (nodes and plugin keys compared by identity), Yjs (which breaks with two), Vue (one runtime: the owner, 2026-12-05, Vue a required peer), CodeMirror's core and the syntax trees its languages are made of. `host`: given to components' host halves (Node's resolve hook, Bare's table); `page`: in the page's import map. `range`: the versions shared, as the app depends on them; a component's peers should accept them. `published: false`: shared, but not published for components from elsewhere (`why`). Every list of these is made from this one: the host's, the page's import map, the component template's build (through component-test's copy, packages/component-test/shared-modules.json, made by scripts/shared-lists.mjs), the kits' declarations, the reference, build:contracts, and the packages component-test checks peers against (packages/host/test/shared-modules.test.ts keeps them so).",
+  "bare//": "Node's modules a host half may import under Bare (0364, 0403 step 6), by either name (`fs`, `node:fs`): what Bare's host gives it as Bare has them (packages/host-bare/build.mjs, each one bare-node-runtime maps); any other of Node's is not there. A component whose `runtimes` names bare imports no other (kuraa-component check).",
+  "bare": ["assert", "buffer", "child_process", "crypto", "dgram", "dns", "events", "fs", "fs/promises", "http", "https", "module", "net", "os", "path", "process", "querystring", "stream", "stream/promises", "string_decoder", "timers", "tls", "tty", "url", "util", "worker_threads", "zlib"],
+  "modules": [
+    {
+      "name": "@kuraa-writer/feature-kit",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-kit/storage",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-kit/workspace",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/host-kit",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/page-kit",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/theme-kit",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/language-kit",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/platform-kit",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/run-kit",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/run-kit/code",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/run-kit/node",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/format-kit",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-kit/host",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/prosemirror-kit",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/text-type",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/editor/contract",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/annotations/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/compile/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/details/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/devices/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/files/contract",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-pandoc/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/format-pandoc/editor-contract",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/import/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/inspector/contract",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/library/contract",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/links/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/onetext/contract",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/read-aloud/contract",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/references/contract",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/search/contract",
+      "host": true
+    },
+    {
+      "name": "@kuraa-writer/sets/contract",
+      "host": true,
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/FileIcon.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/FieldInput.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/DocIcon.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/ErrorBanner.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/FeatureMount.vue",
+      "page": true
+    },
+    {
+      "name": "@kuraa-writer/feature-ui/icons",
+      "page": true
+    },
+    {
+      "name": "vue",
+      "page": true,
+      "range": "^3.5.45"
+    },
+    {
+      "name": "prosemirror-model",
+      "host": true,
+      "page": true,
+      "range": "^1.25.13"
+    },
+    {
+      "name": "prosemirror-state",
+      "host": true,
+      "page": true,
+      "range": "^1.4.4"
+    },
+    {
+      "name": "prosemirror-transform",
+      "host": true,
+      "page": true,
+      "range": "^1.12.5"
+    },
+    {
+      "name": "prosemirror-view",
+      "page": true,
+      "range": "^1.42.9"
+    },
+    {
+      "name": "prosemirror-commands",
+      "page": true,
+      "range": "^1.7.2"
+    },
+    {
+      "name": "prosemirror-keymap",
+      "page": true,
+      "range": "^1.2.3"
+    },
+    {
+      "name": "prosemirror-history",
+      "page": true,
+      "range": "^1.5.1"
+    },
+    {
+      "name": "prosemirror-inputrules",
+      "page": true,
+      "range": "^1.6.0"
+    },
+    {
+      "name": "yjs",
+      "page": true,
+      "range": "^13.6.33"
+    },
+    {
+      "name": "y-prosemirror",
+      "page": true,
+      "range": "1.3.7"
+    },
+    {
+      "name": "@codemirror/state",
+      "page": true,
+      "range": "^6.7.6"
+    },
+    {
+      "name": "@codemirror/view",
+      "page": true,
+      "range": "^6.43.15"
+    },
+    {
+      "name": "@codemirror/language",
+      "page": true,
+      "range": "^6.13.1"
+    },
+    {
+      "name": "@lezer/common",
+      "page": true,
+      "range": "^1.5.5"
+    },
+    {
+      "name": "@lezer/lr",
+      "page": true,
+      "range": "^1.4.12"
+    },
+    {
+      "name": "@lezer/highlight",
+      "page": true,
+      "range": "^1.2.5"
+    }
+  ]
+}

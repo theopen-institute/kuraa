@@ -2,7 +2,7 @@
 // elsewhere.md, step 6), for the desktop app's build (apps/tauri/scripts/stage.mjs) and the server's
 // (scripts/build-server.mjs):
 //
-//   shared/<module>.mjs   each module the host shares (packages/feature-kit/shared-modules.json, 0403), its own file, the
+//   shared/<module>.mjs   each module the host shares (packages/host/shared-modules.json, 0403), its own file, the
 //                         others left out of it, so that each is in one file only
 //   shared-hook.mjs       Node's resolve hook that gives each by its name (packages/host/src/shared-hook.mjs)
 //   <entry>.mjs           the entry: the hook registered, then the bundle, which leaves them out too (HOST_SHARED
@@ -33,7 +33,7 @@ export { HOST_SHARED };
 
 /**
  * The shared modules left out of a host's bundle, each by its exact name: an esbuild plugin, in place of `external`,
- * which leaves out every path under a name too (`@kuraa-writer/feature-kit/theme` with `@kuraa-writer/feature-kit`), a module
+ * which leaves out every path under a name too (`@kuraa-writer/feature-kit/storage` with `@kuraa-writer/feature-kit`), a module
  * shared-hook.mjs does not give, so the host could not start ("Cannot find package"). A module of a shared package
  * that is not itself shared is bundled, as any other.
  */
@@ -65,7 +65,7 @@ const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa-write
  * re-export of a module it leaves out only there (deeper, it puts the names in an object at run time, out of reach of
  * an `import { … }`).
  */
-const REEXPORTS = { '@kuraa-writer/feature-kit/host': ['@kuraa-writer/feature-kit'], '@kuraa-writer/run-kit': RUN_MODULES.map((m) => `@kuraa-writer/run-kit/${m}`) };
+const REEXPORTS = { '@kuraa-writer/host-kit': ['@kuraa-writer/feature-kit'], '@kuraa-writer/run-kit': RUN_MODULES.map((m) => `@kuraa-writer/run-kit/${m}`) };
 
 /** Each shared module built as its own file in `<dir>/shared/`, every other shared one left out of it. */
 export async function buildHostShared(dir) {

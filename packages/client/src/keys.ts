@@ -3,7 +3,7 @@
 // 'Shift-F10'), so one spelling serves the key bindings, the handlers here and
 // the Markdown and shortcuts sheet (HelpSheet.vue): what the sheet lists is
 // what the keys do.
-import { CODE_RUN_KEYS } from '@kuraa-writer/feature-kit/client';
+import { CODE_RUN_KEYS } from '@kuraa-writer/page-kit';
 
 /** Whether this is a Mac (⌘ rather than Ctrl). */
 export const isMac = (): boolean =>

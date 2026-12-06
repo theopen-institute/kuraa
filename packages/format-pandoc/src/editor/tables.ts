@@ -20,7 +20,7 @@
 // always the header, the alignment keeps one letter per column, and a grid
 // table's widths one per column.
 import type { Spelling } from '@kuraa-writer/format-kit';
-import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
+import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import type { Fragment, Node as PMNode, NodeType, Schema } from 'prosemirror-model';
 import { Plugin, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

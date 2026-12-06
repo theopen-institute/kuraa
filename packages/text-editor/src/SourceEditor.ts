@@ -22,7 +22,7 @@
 // reaches the document just after (not inside y-prosemirror's handling of the
 // incoming change, which would ignore it).
 import type { DocumentType, ParsedDocument } from '@kuraa-writer/format-kit';
-import { DELIBERATE_EDIT } from '@kuraa-writer/format-kit/prosemirror';
+import { DELIBERATE_EDIT } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Transaction as PMTransaction } from 'prosemirror-state';
 import { StepMap } from 'prosemirror-transform';

@@ -30,7 +30,7 @@ import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
 import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
-import type { ThemeEditorPanel } from '@kuraa-writer/feature-kit/client';
+import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
 

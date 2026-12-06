@@ -2,7 +2,7 @@
 // `ctx.drag`, pageDrags.ts), the page's one copy of Pragmatic drag and drop (0161): a handle is an item carrying a file
 // alone, a target one taking files alone. What is dragged is a file's drag as the file tree's rows make one
 // (`{ kind: FILE_DRAG, path }`), so the main area's panes take it (0178), and the editor's ⌥-drop (0182).
-import type { Dragged, FileDrag, FileDropTarget, PageDrag } from '@kuraa-writer/feature-kit/client';
+import type { Dragged, FileDrag, FileDropTarget, PageDrag } from '@kuraa-writer/page-kit';
 
 /** The file a drag carries, as a file target is told of it; else null. */
 const fileDragOf = (d: Dragged): FileDrag | null => (d.file === null ? null : { path: d.file, altKey: d.altKey, x: d.x, y: d.y });

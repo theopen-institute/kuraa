@@ -5,7 +5,7 @@
 // pages are told, and the component's client half shows it through the page's own. Said and forgotten.
 import { randomBytes } from './crypto.js';
 import { NOTIFICATIONS_FEATURE, noticeKindOn, noticeOf, type Notice } from '@kuraa-writer/feature-kit';
-import type { Platform, SystemNotification } from '@kuraa-writer/feature-kit/platform';
+import type { Platform, SystemNotification } from '@kuraa-writer/platform-kit';
 import type { YouSettings } from './you.js';
 
 export interface NoticesOptions {

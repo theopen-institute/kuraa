@@ -9,7 +9,7 @@
 import { createApp } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import type { DocumentTabFrame, OpenDocument, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { DocumentTabFrame, OpenDocument, PageContext } from '@kuraa-writer/page-kit';
 import type { EditorEmbed, EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { questionsOf } from './editing.js';
 import { mountTextEditor } from './textEditor.js';

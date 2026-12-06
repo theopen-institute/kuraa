@@ -2,7 +2,7 @@
 // bar, again whenever it changes; an item chosen, its command done, as from Go to file's list (0192). Started only where
 // the device has a menu bar (its manifest requires it). Sealed (0426): it imports only the page's kit and its own
 // files, and draws nothing in the page; packages/component-test/test/sealed.test.ts checks it so.
-import { definePage } from '@kuraa-writer/feature-kit/client';
+import { definePage } from '@kuraa-writer/page-kit';
 import { menusOf } from './menus.js';
 
 export const menuBarPage = definePage('menu-bar', (ctx) => {

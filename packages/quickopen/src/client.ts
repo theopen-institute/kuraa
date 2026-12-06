@@ -7,7 +7,7 @@
 // (`styles`, from styles.css, every class it draws starting "quickopen-"). packages/component-test/test/sealed.test.ts
 // builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
 import QuickOpen from './QuickOpen.vue';
 import { KEYS, S } from './strings.js';
 import STYLES from './styles.css?inline';

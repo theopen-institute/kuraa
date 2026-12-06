@@ -22,7 +22,7 @@ import postcss from 'postcss';
 import selectorParser from 'postcss-selector-parser';
 import ts from 'typescript';
 import * as kit from '@kuraa-writer/feature-kit';
-import * as kitClient from '@kuraa-writer/feature-kit/client';
+import * as kitClient from '@kuraa-writer/page-kit';
 import { isFormat } from '@kuraa-writer/format-kit';
 import { fakeBlocks, fakeCode, fakeFormats, fakePageContext } from '@kuraa-writer/component-fakes';
 // The page's common classes (0426 H1), which any component may draw and use without its prefix: feature-ui's list, as
@@ -214,7 +214,7 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
   }
   const modules = new Map<string, unknown>([
     ['@kuraa-writer/feature-kit', { __esModule: true, ...kit }],
-    ['@kuraa-writer/feature-kit/client', { __esModule: true, ...kitClient }],
+    ['@kuraa-writer/page-kit', { __esModule: true, ...kitClient }],
   ]);
   for (const spec of bare) {
     if (modules.has(spec)) continue;

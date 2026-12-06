@@ -29,7 +29,7 @@
 // for a device that was not connected, or did not have the document open.
 import { createHash } from 'node:crypto';
 import { checkMadeFrom, type ChunkOutput, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
-import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, Kept, PublishedData as Published, Serial } from '@kuraa-writer/feature-kit/host';
+import type { DataMessage as LiveFrame, DeviceDataShelf as Shelf, Kept, PublishedData as Published, Serial } from '@kuraa-writer/host-kit';
 
 /** The shelf run outputs are kept on: the code component's. */
 export const OUTPUTS_SHELF = 'code';

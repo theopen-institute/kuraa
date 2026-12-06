@@ -6,7 +6,7 @@
 //   desktop app's WebKit it sees only the lesser voices (the spike), so it is used only where nothing better is.
 // - The host's (step 2: Kokoro, on this computer), through the reader's host half: rendered there, played here as
 //   the system's are; listed first.
-import type { PageContext, SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa-writer/page-kit';
 import { SAY, VOICES } from './routes.js';
 
 export interface Voice {

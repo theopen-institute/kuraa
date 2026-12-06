@@ -23,7 +23,7 @@
       "references.sources": "1.0"
     },
     "uses": {
-      "kuraa.formats": "1.0"
+      "kuraa.document-types": "1.0"
     },
     "hosts": ["stream.zotero.org", "*.amazonaws.com"],
     "may": ["network"]
@@ -36,6 +36,7 @@
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/references": "workspace:*",
     "linkedom": "^0.18.15",
     "prosemirror-model": "^1.25.13"

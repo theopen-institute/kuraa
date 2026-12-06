@@ -3,7 +3,7 @@
 // document, where to split it; then sent, a part at a time, and made into a
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { RouteReply } from '@kuraa-writer/feature-kit';
 import { fromDrop, fromPickedFile, fromPickedFolder, type Choice, type Chosen, type Sources } from './choose.js';
 import { SOURCES } from './contract.js';

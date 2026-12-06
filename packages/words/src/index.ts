@@ -7,7 +7,7 @@
 //
 //   its routes   GET days?since=YYYY-MM-DD (./routes.ts)
 //   it writes    nothing; it keeps its counts in its store
-import { defineHost, route } from '@kuraa-writer/feature-kit/host';
+import { defineHost, route } from '@kuraa-writer/host-kit';
 import { WordLog } from './wordlog.js';
 import { DAYS_WRITTEN } from './routes.js';
 

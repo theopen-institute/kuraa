@@ -18,7 +18,7 @@ Everything here is free to break until the first publish ("merit over compatibil
 | Kit | Version | What it holds | Who uses it |
 |---|---|---|---|
 | `@kuraa-writer/feature-kit` (the base) | 6.0.0 | the manifest's words (`FEATURE_ID`, `FeatureStatus`, scopes), points (`extensionPoint`, `contribute`, `serves`, `versionParts`), routes (`defineRoute`, shared by a component's two halves), slots, the device's budget, notices, the marks a tablet makes on a PDF, browser storage (`/storage`), the workspace's conventions (`/workspace`) | every component |
-| `@kuraa-writer/host-kit` | 1.0.0 | the host part's context (`defineHost`, `kuraa.host`), person parts, credentials, downloads, kept files, the core's host points (`kuraa.compile-folder` … `kuraa.backups`) and the host's services | host halves, including host-only providers (engines, environments, tools, renderers, sync-git, voices, Zotero's host half) |
+| `@kuraa-writer/host-kit` | 1.0.0 | the host part's context (`defineHost`, `kuraa.host`), person parts, credentials, downloads, kept files, the core's host points (`kuraa.compile-folder` … `kuraa.backup-kinds`) and the host's services | host halves, including host-only providers (engines, environments, tools, renderers, sync-git, voices, Zotero's host half) |
 | `@kuraa-writer/page-kit` | 1.0.0 | the page context (`definePage`, `kuraa.page`), the shell (surfaces, tabs, menus, settings, views, providers), the page's services, `ctx.drag`, the window | page halves |
 | `@kuraa-writer/theme-kit` | 1.0.0 | a theme's file (`kuraa.theme`), a style (`kuraa.style`), the bundled faces | theme authors, the theme editor |
 | `@kuraa-writer/language-kit` | 1.0.0 | a language pack's file (`kuraa.language`), messages and their checks | translators |
@@ -53,8 +53,8 @@ Each kit has its own table (`POINTS`, in its `points.ts`), the versions moved fr
 | Kit | Points |
 |---|---|
 | feature-kit | none: what every point's kit builds on. Versioned by hand, like text-type; a member added to it is marked with the point that first needs it |
-| host-kit | `kuraa.host` 5.0; the host's services `kuraa.linked-documents`, `kuraa.workspace-index`, `kuraa.runs`, `kuraa.rendered` (1.0), `kuraa.document-types` 1.0 (new: §5); the core's host points `kuraa.compile-folder`, `.new-document`, `.send-back`, `.draft-text`, `.render-links`, `.outside-links`, `.folder-text`, `.commit-line`, `.backups` (1.0) |
-| page-kit | `kuraa.page` 5.0; `shell.surfaces` 1.1, `shell.menus`, `shell.settings`, `shell.tabs` 1.0, `shell.views` 1.1, `shell.providers` 1.0; `editor.footer`, `shown.places` 1.0, `shown.view` 1.1; `kuraa.file-marks` 1.0; the page's services `kuraa.documents`, `.renders`, `.tools`, `.publications`, `.sync-state`, `.rooms`, `.blocks` (1.0), `kuraa.code` 1.1, `kuraa.formats` 1.1, `kuraa.personal-backups` 1.0 (new: §5) |
+| host-kit | `kuraa.host` 5.0; the host's services `kuraa.linked-documents`, `kuraa.workspace-index`, `kuraa.runs`, `kuraa.rendered` (1.0), `kuraa.document-types` 1.0 (new: §5); the core's host points `kuraa.compile-folder`, `.new-document`, `.send-back`, `.draft-text`, `.render-links`, `.outside-links`, `.folder-text`, `.commit-line`, `kuraa.backup-kinds` (1.0, new: §5) |
+| page-kit | `kuraa.page` 5.0; `shell.surfaces` 1.1, `shell.menus`, `shell.settings`, `shell.tabs` 1.0, `shell.views` 1.1, `shell.providers` 1.0; `editor.footer`, `shown.places` 1.0, `shown.view` 1.1; `kuraa.file-marks` 1.0; the page's services `kuraa.documents`, `.renders`, `.tools`, `.publications`, `.sync-state`, `.rooms`, `.blocks` (1.0), `kuraa.code` 1.1, `kuraa.formats` 1.1, `kuraa.backups` 1.0 (§5) |
 | theme-kit | `kuraa.theme` 1.7, `kuraa.style` 1.0 |
 | language-kit | `kuraa.language` 1.0 |
 | platform-kit | `platform.*`, each as it was (`popupMenus` and `notify` 1.1, the rest 1.0) |
@@ -208,9 +208,10 @@ and what is done:
 - **`kuraa.formats`** was one service on both halves (0426 H6). The host's half, a document type by its id, is now
   **`kuraa.document-types`** 1.0 (host-kit; `DOCUMENT_TYPES_SERVICE`, `ctx.service('document-types')`); the page's
   keeps `kuraa.formats` 1.1 (page-kit). references-zotero's manifest names the new point.
-- **`kuraa.backups`** was the host's point for kinds of backup and the page's service of your backups. The host's point
-  keeps `kuraa.backups` 1.0 (host-kit, `BACKUPS`); the page's service is **`kuraa.personal-backups`** 1.0 (page-kit,
-  `ctx.service('kuraa.personal-backups')`). sync-git's manifest names both.
+- **`kuraa.backups`** was the host's point for kinds of backup and the page's service of your backups. The page's
+  service keeps `kuraa.backups` 1.0 (page-kit; `ctx.service('kuraa.backups')`, `CoreHost.backups`, as the page names a
+  core service by its member); the host's point is **`kuraa.backup-kinds`** 1.0 (host-kit, `BACKUPS`). sync-git's
+  manifest names both.
 
 **Proposed, not split here** (each changes many manifests and the host's and page's gating, so each is a merge of its
 own, best before the first publish):

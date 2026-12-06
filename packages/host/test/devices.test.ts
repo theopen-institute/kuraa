@@ -14,7 +14,7 @@ import { PDFDocument } from 'pdf-lib';
 import type { Renderer } from '@kuraa-writer/run-kit';
 import { placeInk } from '@kuraa-writer/device-remarkable';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceConnection, type PdfOrigin, type PdfPage, type SentItem } from '@kuraa-writer/devices/contract';
 import { startHost, type RunningHost } from '../src/index.js';
 import { codeFeature, withCode } from './code-features.js';

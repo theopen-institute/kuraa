@@ -1,0 +1,25 @@
+{
+  "name": "@kuraa-writer/theme-kit",
+  "version": "1.0.0",
+  "description": "The kit a Kuraa theme is written against: a theme's file (kuraa.theme), a style (kuraa.style), the bundled faces. Depends on no other kit.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs theme-kit"
+  }
+}

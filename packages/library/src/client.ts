@@ -10,7 +10,7 @@
 // common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
 // built in). packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/feature-kit/client';
+import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';

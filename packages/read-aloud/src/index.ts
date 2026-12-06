@@ -20,7 +20,7 @@
 // Sealed (0426 §3): it imports only what the host and the page share, and its own files and dependencies.
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { codeOfStatus, routeError, RouteError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
-import { defineHost, RENDERED_SERVICE, route, type RenderedService, type RouteCall } from '@kuraa-writer/feature-kit/host';
+import { defineHost, RENDERED_SERVICE, route, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
 import { SPEECH, type Speech } from './contract.js';
 import { sayKept } from './kept-passages.js';
 import { readAloudPart } from './part.js';

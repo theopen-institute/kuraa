@@ -38,8 +38,8 @@ import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
 import { forSeat } from './youStore.js';
 import type { BytesReply } from '@kuraa-writer/feature-kit';
-import { ownerOf } from '@kuraa-writer/feature-kit/host';
-import { fontType } from '@kuraa-writer/feature-kit/theme';
+import { ownerOf } from '@kuraa-writer/host-kit';
+import { fontType } from '@kuraa-writer/theme-kit';
 import { filesFolderOf } from '@kuraa-writer/kernel';
 import { ORDER_FILE, followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, ordersAfterRestore, readOrders, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
@@ -934,7 +934,7 @@ const personRoutes: Route[] = [
 // Personal backups (0422; the online copy before it, 0059, 0115): the person's copies of this workspace, kept in their
 // settings and copied to by the core. Everyone sees how they stand (Sync syncs with them); adding and removing them is
 // for the host's own person (manageOnline): the one running it, with their git sign-in, or a seat's person, with tokens
-// they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backups`).
+// they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backup-kinds`).
 const backupsOf = (host: Host) => {
   if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your seat on a server');
   return host.backups;

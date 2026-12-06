@@ -39,7 +39,7 @@ import type { JoinProgress } from '../src/peers/join.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ThreadedRepository } from '../src/repositoryThreaded.js';
 import { libgit } from '@kuraa-writer/git-native';
-import type { HostFeature } from '@kuraa-writer/feature-kit/host';
+import type { HostFeature } from '@kuraa-writer/host-kit';
 import { marksFeature, readMarks } from '@kuraa-writer/feature-example';
 import { withBackups } from './backupStore.js';
 import { GitProgram } from '../src/gitProgram.js';

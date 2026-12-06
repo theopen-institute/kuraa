@@ -10,7 +10,7 @@
 // Both reach Unsplash through their `fetch` (0417 §9): api.unsplash.com, the key's host, and images.unsplash.com, the
 // manifest's. Its routes: ./routes.ts.
 import { routeError } from '@kuraa-writer/feature-kit';
-import { defineHost, route, type PersonContext } from '@kuraa-writer/feature-kit/host';
+import { defineHost, route, type PersonContext } from '@kuraa-writer/host-kit';
 import { CoverCache } from './cache.js';
 import { KEY, PICTURE, RANDOM, SEARCH, USED } from './routes.js';
 import { check, random, search, used, UnsplashError } from './unsplash.js';

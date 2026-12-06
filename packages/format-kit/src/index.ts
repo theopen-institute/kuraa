@@ -7,8 +7,9 @@
 //                                         (its header's form, languages, its source's look, `styles`, a shown type's
 //                                         view), the block renderer (`kuraa.block`), the points, and the kernel's
 //                                         functions a format needs
-//   @kuraa-writer/format-kit/prosemirror  ProseMirror's editor module (`FormatEditor`, `EditorContext`, its views'
-//                                         look, `DELIBERATE_EDIT`): the page's, for the one editor of text documents
+//   @kuraa-writer/prosemirror-kit         ProseMirror's editor module (`FormatEditor`, `EditorContext`, its views'
+//                                         look, `DELIBERATE_EDIT`): the page's, for the one editor of text documents;
+//                                         this kit's `/prosemirror` entry until it became a kit of its own (0434 §6)
 //   @kuraa-writer/format-kit/host         a shown type's service in the host (`FormatService`: office's LibreOffice)
 //
 // A format is what a kind of file is (0418 §7): its meaning (the document type, the same on every device, in the host
@@ -292,7 +293,7 @@ export interface PassageMark {
 //
 // A format from a package is its type and, in its host half, the host's service for a shown type (`/host`); in its page
 // half, what any surface showing its files may use (its header's form, languages, its source's look, `styles`) and, for
-// a document type, ProseMirror's editor module (`/prosemirror`), for a shown type its view. Each is made with
+// a document type, ProseMirror's editor module (@kuraa-writer/prosemirror-kit, 0434), for a shown type its view. Each is made with
 // defineFormat: the same type on both sides, as a type's version is part of the room's key. Its id is its publisher's
 // (`acme.asciidoc`), as any component's (0196, step 2).
 
@@ -351,12 +352,12 @@ export interface FormatPage {
 /**
  * A format, as a component gives it. The version of the contract it was written for is its manifest's (`requires`
  * `kuraa.format`, 0403). The host half gives the type (and a shown type's `service`, `/host`'s `defineFormat`); the page
- * half the type, what every surface may use (`FormatPage`) and its `editor` (`/prosemirror`'s `defineFormat`) or `view`.
+ * half the type, what every surface may use (`FormatPage`) and its `editor` (prosemirror-kit's `defineFormat`) or `view`.
  */
 export interface Format extends FormatPage {
   /** Its type: a document type (parsed, edited, merged) or a shown type (shown as it is). */
   type: FormatType;
-  /** ProseMirror's editor module, for a document type, given in the page's half: `/prosemirror`'s `FormatEditor`. */
+  /** ProseMirror's editor module, for a document type, given in the page's half: prosemirror-kit's `FormatEditor`. */
   editor?: object;
   /** How it is shown, for a shown type: given in the page's half. */
   view?: FormatView;

@@ -1,6 +1,6 @@
 // Citing from a reference library into a CSL JSON bibliography (0177; moved from the host's core into the Library,
 // 0196 step 10): an item's entry and the key it is cited by, written so that two people citing different works merge.
-import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/feature-kit/host';
+import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/host-kit';
 import { isFormerLibraryChoice, slugify } from '@kuraa-writer/feature-kit/workspace';
 import type { CslItem, ReferenceItem } from '@kuraa-writer/references/contract';
 

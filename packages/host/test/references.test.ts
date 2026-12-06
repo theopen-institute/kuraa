@@ -14,7 +14,7 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
-import { contribute, defineHost, type PersonContext } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, type PersonContext } from '@kuraa-writer/host-kit';
 import { REFERENCE_SOURCES, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa-writer/references/contract';
 import referencesFeature from '@kuraa-writer/references';
 import referencesPackage from '@kuraa-writer/references/package.json' with { type: 'json' };

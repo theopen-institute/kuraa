@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
-import { BUNDLED_FONTS } from '../../packages/feature-kit/src/theme.js';
+import { BUNDLED_FONTS } from '../../packages/theme-kit/src/index.js';
 import { openSettings } from './settings.js';
 import { chooseFiles } from './choose.js';
 

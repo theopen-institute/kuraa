@@ -4,7 +4,7 @@
 // PDF's link: how it stands, in words, and what may be done). The shell keeps it: closed by a choice in it (`close`,
 // given to the slot), a press outside it, Escape, or the button pressed again, focus given back.
 import { nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue';
-import type { FeatureWindow, WindowMenuItem, WindowTransient } from '@kuraa-writer/feature-kit/client';
+import type { FeatureWindow, WindowMenuItem, WindowTransient } from '@kuraa-writer/page-kit';
 
 const props = defineProps<{
   /** What the button is called (its tooltip too). */

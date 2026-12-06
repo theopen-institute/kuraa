@@ -37,7 +37,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/read-aloud": "workspace:*",
     "misaki-js": "0.2.0",
     "onnxruntime-node": "1.31.1"

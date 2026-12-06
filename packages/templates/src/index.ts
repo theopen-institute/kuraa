@@ -17,7 +17,7 @@
 //                POST save {path}                       a document copied into a templates folder (one made if none)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext, type Person } from '@kuraa-writer/feature-kit/host';
+import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
 import { inOrder } from '@kuraa-writer/feature-kit/workspace';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';

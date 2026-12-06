@@ -27,6 +27,7 @@
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-search": "1.1.1",
     "prosemirror-state": "^1.4.4",

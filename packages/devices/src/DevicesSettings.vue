@@ -4,7 +4,7 @@
 // pairing is entered; and for each paired one, whether it may be changed from Kuraa (0252). Yours: kept in your
 // settings (`writes`, so on every computer of yours) and on this computer.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeatureSettings, Json, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { FeatureSettings, Json, PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import { settingsChanged } from './device-service.js';
 import { PAIRED, PAIRED_WRITES } from './routes.js';

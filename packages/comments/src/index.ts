@@ -3,7 +3,7 @@
 // person's kept in their own file beside the document, never in it. Its host half is here: the workspace's newest
 // comments, what a search can be narrowed by of a document's comments, and which annotations the base keeps for it on a
 // file shown as it is (0202). Its client half is ./client.
-import { contribute, contributeOpened, defineHost, ownerOf, route, type WorkspaceContext } from '@kuraa-writer/feature-kit/host';
+import { contribute, contributeOpened, defineHost, ownerOf, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
 import { watchComments } from './notices.js';
 import { RECENT } from './routes.js';

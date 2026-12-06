@@ -4,7 +4,7 @@
 // against a day's target (yours, in this browser), everyone's today, and your
 // last seven days, from the workspace's history.
 import { computed, ref, watch } from 'vue';
-import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { targetOf, wordsOf } from './count.js';
 import { useLiveWords } from './live.js';
 import { DAYS, day, days, dayTarget, isYou, load, setDayTarget, yours } from './session.js';

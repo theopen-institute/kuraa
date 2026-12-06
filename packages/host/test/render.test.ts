@@ -1,4 +1,4 @@
-// Rendering documents through run components: the host knows no renderer, so
+// Rendering documents through features that run code (0427 §6): the host knows no renderer, so
 // these use one from outside the packages (fixtures/render-engine) and the
 // test environments, which start no real process. Rendering in Podman, with
 // R and pandoc, is in render-podman.test.ts.
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import pandocComponent, { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
+import { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { writeFile, readFile } from 'node:fs/promises';
 import type { Renderer, RendererContext, RenderRequest, RenderResult } from '@kuraa-writer/run-kit';
@@ -17,6 +17,7 @@ import type { MadeFrom } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
 import type { Runner } from '../src/runner.js';
+import { PANDOC, withCode } from './code-features.js';
 
 const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
 const ENVS = join(import.meta.dirname, 'fixtures/environments');
@@ -27,7 +28,7 @@ let dir = '';
 let running: RunningHost | null = null;
 const clients: HeadlessClient[] = [];
 
-async function host(run: RunOptions | undefined): Promise<RunningHost> {
+async function host(run: RunOptions | undefined, more: { pandoc?: boolean } = {}): Promise<RunningHost> {
   dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'user.name', 'T');
@@ -39,7 +40,7 @@ async function host(run: RunOptions | undefined): Promise<RunningHost> {
   writeFileSync(join(dir, 'code.R'), 'x <- 1\n');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'Initial');
-  running = await startHost({ dir, port: 0, run, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 } });
+  running = await startHost({ dir, port: 0, run, ...(more.pandoc ? withCode([PANDOC]) : {}), timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 } });
   return running;
 }
 
@@ -187,7 +188,7 @@ describe('rendering documents', () => {
 
 describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', () => {
   it('renders Markdown with running code off, reading the workspace only as the host lets it; leaves R Markdown to where code runs', async () => {
-    await host({ engines: [], components: [pandocComponent] });
+    await host({ engines: [] }, { pandoc: true });
     mkdirSync(join(dir, 'art'));
     writeFileSync(join(dir, 'art', 'pixel.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
     writeFileSync(join(dir, 'pictures.md'), '# Pictures\n\n![A pixel](art/pixel.png)\n\n![Git](.git/config)\n\n![Linked](linked.png)\n');
@@ -208,7 +209,7 @@ describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', 
 
   it('renders where code runs instead when the host’s Settings say so, or when the renderer would rather (LaTeX) and an engine can', async () => {
     const ran = (r: { state: RenderState }) => r.state.message;
-    await host({ ...PAPER_ON, components: [PAPER, ENVS, pandocComponent] });
+    await host(PAPER_ON, { pandoc: true });
     // Both could: the built-in pandoc does.
     expect(ran(await render('notes.md'))).toBe('Rendered to HTML.');
     // A PDF asking for LaTeX: the engine would, but Paper makes no PDFs, so the built-in pandoc does, saying so.
@@ -216,7 +217,7 @@ describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', 
     if (typstParts()) expect(ran(await render('latex.md', 'pdf'))).toMatch(/^Rendered to PDF\. The header asks for xelatex/);
     await running!.close();
     rmSync(dir, { recursive: true, force: true });
-    await host({ ...PAPER_ON, components: [PAPER, ENVS, pandocComponent], renderWhereCodeRuns: true });
+    await host({ ...PAPER_ON, renderWhereCodeRuns: true }, { pandoc: true });
     expect(ran(await render('notes.md'))).toBe('Rendered to html.');
     // Where the engine cannot make a format, the built-in pandoc still does.
     expect(ran(await render('notes.md', 'epub'))).toBe('Rendered to EPUB.');

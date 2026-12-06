@@ -1,8 +1,9 @@
 // Markdown rendered without Podman (decisions 0107, 0113): pandoc's WebAssembly
 // build, which sees only a folder the host fills for each render, and Typst's
 // (typst.ts) for PDFs, sealed in a context with nothing of Node's, given only
-// copies of what it may read. A renderer, in the run component
-// API's terms: it runs no code of the document's, so it needs no environment.
+// copies of what it may read. A renderer, in run-kit's terms: it runs no code of
+// the document's, so it needs no environment. A device's feature (0427 §6): its
+// host half contributes the renderer to the core's `kuraa.run.renderers`.
 // R Markdown, whose chunks are code, is still the R engine's, as is a PDF a
 // header asks LaTeX for, where code runs.
 //
@@ -16,11 +17,13 @@
 // (0135, fetch.ts): a render answers with what it needs downloaded, which people
 // are offered, and rendered again once it is here.
 //
-// Sealed (0426): its host half imports only run-kit, which the host shares, feature-kit's /workspace (a quoted
-// passage found as the workspace finds it), its own dependencies and Node's own modules; what the host's render page
-// runs for it is its renderer's `page` (page-tools.ts, run.code 1.1, H7), so the host imports it no more.
+// Sealed (0426): its host half imports only run-kit, which the host shares, feature-kit's /host (its host half) and
+// /workspace (a quoted passage found as the workspace finds it), its own dependencies and Node's own modules; what the
+// host's render page runs for it is its renderer's `page` (page-tools.ts, H7), so the host imports it no more.
 // packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it.
-import { defineRunComponent, type Renderer, type RendererDownload, type RenderFormat, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import type { Download } from '@kuraa-writer/feature-kit';
+import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { RENDERERS, type Renderer, type RenderFormat, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { convertToMarkdown, READERS } from './convert.js';
 import { fetched, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';
 import { pandocPage } from './page-tools.js';
@@ -52,7 +55,7 @@ async function presence(folders: string[], here: boolean): Promise<{ size: numbe
 }
 
 /** What it fetches when first needed (0135). */
-export const pandocDownloads: RendererDownload[] = [
+export const pandocDownloads: Download[] = [
   {
     id: 'pandoc',
     label: 'pandoc',
@@ -85,7 +88,7 @@ const fails = (message: string) => ({ ok: false as const, message, log: '' });
 export const pandocRenderer: Renderer = {
   id: 'pandoc',
   label: 'pandoc and Typst',
-  // Any document whose type gives Pandoc's Markdown (0428 §4, run.code 1.1); by its extensions too, as devices offer
+  // Any document whose type gives Pandoc's Markdown (0428 §4); by its extensions too, as devices offer
   // renders to each other by them.
   reads: ['pandoc'],
   extensions: ['.md', '.markdown'],
@@ -129,9 +132,9 @@ export const pandocRenderer: Renderer = {
   page: pandocPage,
 };
 
-export default defineRunComponent({
-  name: '@kuraa-writer/render-pandoc',
-  renderers: [pandocRenderer],
+export default defineHost({
+  id: 'render-pandoc',
+  contributes: [contribute(RENDERERS, pandocRenderer)],
   acknowledges: [
     { name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Reading and writing documents in other formats, and exporting them; its WebAssembly build runs inside Kuraa.', group: 'documents' },
     { name: 'Typst', licence: 'Apache-2.0', url: 'https://github.com/typst/typst', about: 'Typesetting PDFs and their previews, through typst.ts.', group: 'documents' },

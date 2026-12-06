@@ -22,7 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createBrotliDecompress } from 'node:zlib';
-import type { Download as RendererDownload } from '@kuraa-writer/feature-kit';
+import type { Download } from '@kuraa-writer/feature-kit';
 import sources from './sources.json' with { type: 'json' };
 
 /** Each file: where it is, its sha256 and size as fetched; Brotli-compressed where its address ends in .br, unpacked as it comes. */
@@ -50,7 +50,7 @@ async function sizeOf(dir: string): Promise<number> {
 }
 
 /** A set of pinned files, fetched into a folder of its own: where it is, and it as a download. */
-function pinnedFolder(o: { id: string; label: string; description: string; version: string; folder: string; files: Pinned; own: string }): { dir(): string | null; download: RendererDownload } {
+function pinnedFolder(o: { id: string; label: string; description: string; version: string; folder: string; files: Pinned; own: string }): { dir(): string | null; download: Download } {
   const folder = () => join(cacheDir(), o.folder);
   const dir = (): string | null => {
     const own = process.env[o.own];
@@ -99,7 +99,7 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
     }
   }
 
-  const download: RendererDownload = {
+  const download: Download = {
     id: o.id,
     label: o.label,
     description: o.description,
@@ -190,7 +190,7 @@ const runtime = runtimePinned
 /** Where ONNX Runtime fetched for Kokoro is on this computer (or KURAA_ONNXRUNTIME's), or null. */
 export const runtimeDir = (): string | null => runtime?.dir() ?? (process.env.KURAA_ONNXRUNTIME ? resolve(process.env.KURAA_ONNXRUNTIME) : null);
 /** ONNX Runtime as a download, where this host fetches it and there is one for this platform; else none. */
-export const runtimeDownloads = (): RendererDownload[] => (runtimeFetched() && runtime ? [runtime.download] : []);
+export const runtimeDownloads = (): Download[] => (runtimeFetched() && runtime ? [runtime.download] : []);
 
 /** Where what Kokoro needs is on this computer, or null. */
 export const kokoroDir = kokoro.dir;

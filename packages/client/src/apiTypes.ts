@@ -52,9 +52,12 @@ export interface YouSettings {
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {
-  engines: { id: string; label: string; description: string; on: boolean }[];
+  /** The languages code runs in, each with the feature that gives it (0427 §6). */
+  engines: { id: string; label: string; description: string; on: boolean; feature: string | null }[];
   /** Places code can run; the one in use is on. */
-  environments: { id: string; label: string; description: string; sandboxed: boolean; on: boolean; available: boolean; message: string }[];
+  environments: { id: string; label: string; description: string; sandboxed: boolean; on: boolean; available: boolean; message: string; feature: string | null }[];
+  /** What renders documents, each with the feature that gives it. */
+  renderers?: { id: string; label: string; feature: string | null }[];
   /** Every format the host has, each on (0201). */
   formats: { id: string; label: string; description: string; extensions: string[] }[];
   /** What the host lets code do (0201): its operator's, shown to everyone using it. */
@@ -89,6 +92,8 @@ export interface ToolInfo {
   parts: { label: string; added: number } | null;
   /** Fetched by the host itself (pandoc, Typst: 0135): downloadable whether or not code runs there. */
   always?: boolean;
+  /** The feature it comes with, or the format (0427 §6): Settings lists it in that one's row. */
+  component?: string | null;
 }
 export interface ToolsInfo {
   /** People here may download tools and remove them. */

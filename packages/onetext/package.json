@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "onetext",
     "label": "One text",
@@ -49,7 +48,6 @@
   "dependencies": {
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
-    "@kuraa-writer/files": "workspace:*",
     "vue": "^3.5.45"
   }
 }

@@ -229,7 +229,7 @@ export const FeatureShape = z.looseObject({
   // What its settings are (0417 §4): a schema that speaks Standard Schema, as a route's body is.
   settings: z.custom((v) => isStandardSchema(v), { error: ': its settings (settings) are a schema that speaks Standard Schema (zod, valibot, arktype).' }).optional(),
   deviceData: z.object({ maxBytes: z.number(deviceDataIs).int(deviceDataIs).positive(deviceDataIs) }, deviceDataIs).optional(),
-  // What it asks the person for (0417's credentials step), declared as a run component declares one.
+  // What it asks the person for (0417's credentials step), declared as a device declares one.
   credentials: z.array(z.looseObject({
     name: z.string(credentialIs).regex(CREDENTIAL_NAME, credentialIs),
     label: z.string(credentialIs).min(1, credentialIs),
@@ -298,7 +298,7 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
   return [...out, ...[...halves.values()].filter((f) => !named.has(f.id))];
 }
 
-/** Check features handed to the host against the contract: refused, saying why, as run components are. */
+/** Check features handed to the host against the contract: refused, saying why. */
 export function checkFeatures(list: unknown[]): HostFeature[] {
   const seen = new Set<string>();
   const suffixes = new Map<string, string>();

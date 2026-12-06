@@ -12,7 +12,7 @@ import { connectHeadless } from '@kuraa-writer/session/testing';
 import type { ChunkOutput, RunRecord } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost } from '../src/index.js';
 import { podmanWorks } from '@kuraa-writer/env-podman';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { STANDARD_CODE, withCode } from './code-features.js';
 
 // Not on CI (GitHub's machines have Podman, but no R image yet: pulling it outlasts any test) unless KURAA_TEST_PODMAN=1.
 const PODMAN_OK = !(process.env.CI && process.env.KURAA_TEST_PODMAN !== '1') && podmanWorks();
@@ -68,7 +68,7 @@ describe.skipIf(!PODMAN_OK)('running R chunks', () => {
   beforeEach(async () => {
     dir = makeRepo();
     index = 0;
-    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents }, timings: { flushMs: 150, idleCommitMs: 600, maxCommitMs: 5000, dropMs: 400 } });
+    running = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'] }, timings: { flushMs: 150, idleCommitMs: 600, maxCommitMs: 5000, dropMs: 400 } });
   });
 
   afterEach(async () => {
@@ -154,7 +154,7 @@ describe.skipIf(!PODMAN_OK)('running R chunks', () => {
       expect(c.messages.some((m) => m.type === 'run-session' && m.session.state === 'ready' && m.session.engine === 'r' && m.session.environment === 'podman')).toBe(true);
 
       await running.close();
-      running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents } });
+      running = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'] } });
       const { runs } = (await (await api(`/api/runs?path=${encodeURIComponent(DOC)}`)).json()) as { runs: RunRecord[] };
       expect(runs.map((r) => r.id)).toEqual([second.id]); // the same label replaced the earlier run
       expect(git(dir, 'status', '--porcelain')).toBe(''); // nothing written into the workspace
@@ -176,7 +176,7 @@ describe.skipIf(!PODMAN_OK)('running R chunks', () => {
 describe.skipIf(!PODMAN_OK)('the sandbox', () => {
   it('runs R where it cannot see your files, write the workspace, see .git, or reach the network', async () => {
     const dir = makeRepo();
-    const running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents } });
+    const running = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'] } });
     try {
       const api = (path: string, init: RequestInit = {}) =>
         fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
@@ -208,7 +208,7 @@ describe.skipIf(!PODMAN_OK)('the sandbox', () => {
 describe.skipIf(!PODMAN_OK)('limits', () => {
   it('stops R when it writes more than the host allows, and uses only images the host allows', async () => {
     const dir = makeRepo();
-    const running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, disk: '20m' } });
+    const running = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'], disk: '20m' } });
     // Runs as they finish, as people with the document open hear of them: one that never reached its session (an image
     // the host does not allow) is not kept as the chunk's output (0136), so it is not among the runs asked for after.
     const finished = new Map<string, RunRecord>();
@@ -247,7 +247,7 @@ describe.skipIf(!PODMAN_OK)('R packages in Podman', () => {
   it('installs through a separate container, and sessions see the library read-only', async () => {
     const dir = makeRepo();
     const dataDir = mkdtempSync(join(tmpdir(), 'kuraa-poddata-'));
-    const running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, allowInstalls: true, dataDir } });
+    const running = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'], allowInstalls: true, dataDir } });
     try {
       const api = (path: string, body?: object) => fetch(running.url + path, {
         method: body ? 'POST' : 'GET',

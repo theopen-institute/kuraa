@@ -33,7 +33,11 @@
 //
 // Operator options: { "podman": "/path/to/podman", "buildTimeoutMs": 3600000 }.
 //
-// Sealed (0426): its host half imports only run-kit (and run-kit/node), which the host shares, and Node's own modules;
+// A device's feature (0427 §6): its host half contributes the environment to the core's `kuraa.run.environments`, and
+// the core, their broker, calls it with the contexts it makes.
+//
+// Sealed (0426): its host half imports only run-kit (and run-kit/node) and feature-kit's /host, which the host shares,
+// and Node's own modules;
 // packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it so.
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -42,7 +46,8 @@ import { lstat, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { defineRunComponent, parseSize, type Environment, type ImageRecipe, type Mount, type Policy, type SandboxProcess, type StartRequest } from '@kuraa-writer/run-kit';
+import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { ENVIRONMENTS, parseSize, type Environment, type ImageRecipe, type Mount, type Policy, type SandboxProcess, type StartRequest } from '@kuraa-writer/run-kit';
 import { findExecutable, mappedView } from '@kuraa-writer/run-kit/node';
 
 const run = promisify(execFile);
@@ -431,9 +436,9 @@ export const podmanEnvironment: Environment = {
   },
 };
 
-export default defineRunComponent({
-  name: '@kuraa-writer/env-podman',
-  environments: [podmanEnvironment],
+export default defineHost({
+  id: 'env-podman',
+  contributes: [contribute(ENVIRONMENTS, podmanEnvironment)],
   acknowledges: [{ name: 'Podman', licence: 'Apache-2.0', url: 'https://podman.io', about: 'Running code in a container, apart from the rest of the computer.', group: 'programs' }],
 });
 

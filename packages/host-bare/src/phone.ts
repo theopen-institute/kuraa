@@ -24,7 +24,8 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import pandocComponent from '@kuraa-writer/render-pandoc';
+import pandocFeature from '@kuraa-writer/render-pandoc';
+import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
 import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
@@ -221,14 +222,14 @@ async function main(): Promise<void> {
       // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
       renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
       you: { dir: youDir(personFile()) },
+      // Of the features that run code (0427 §6), the one a phone can use: Markdown rendered, and documents imported
+      // (0300), by render-pandoc. Your personal backup (0383) is a feature now (0422), among Kuraa's own: over https,
+      // with a token you give it or one your other computers share with it (0206); libgit2 signs in with it, and a phone
+      // has no SSH key.
       hosts: {
-        features: standardFeatures,
-        manifests: standardManifests,
+        features: [...standardFeatures, pandocFeature],
+        manifests: [...standardManifests, pandocPackage.kuraa],
         languages: standardLanguages,
-        // Of the run components that ship, those a phone can use: Markdown rendered, and documents imported (0300). Your
-        // personal backup (0383) is a feature now (0422), among Kuraa's own: over https, with a token you give it or one your
-        // other computers share with it (0206); libgit2 signs in with it, and a phone has no SSH key.
-        run: { components: [pandocComponent] },
         ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
       },
       log: say,

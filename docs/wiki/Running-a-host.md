@@ -61,7 +61,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
 | `--podman` | found on the `PATH` or where the installers put it | The Podman program to run containers with; or set `KURAA_PODMAN` | Command line only: it names a program run with your rights |
-| `--component` | none | Load a component by path or package name: a package (or a folder laid out as one) whose `package.json` has a `kuraa` manifest: a feature, a format, run components, a theme, a language pack, or several | Command line only: code run with your rights |
+| `--component` | none | Load a component by path or package name: a package (or a folder laid out as one) whose `package.json` has a `kuraa` manifest: a feature (among them one giving a language, an environment, a tool or a renderer), a format, a theme, a language pack, or several | Command line only: code run with your rights |
 | `--without-components` | off | Start without components from elsewhere: neither those named with `--component` nor those in the Components folder (`components/` beside the settings, or in the desktop app's data), whose components are otherwise loaded as it starts, one that fails listed in Settings › Components rather than stopping it | Command line only |
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 

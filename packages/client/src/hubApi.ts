@@ -24,6 +24,22 @@ export interface HubWorkspace {
 }
 
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
+/** A server paired with you (0442), as the hub shows it: never its pairing. */
+export interface YourServer {
+  /** Its key (0099), as hex: how its workspaces' devices know it. */
+  key: string;
+  name: string;
+  /** A new workspace is handed to it as it is made (ticked in Add workspace). */
+  newWorkspaces: boolean;
+}
+
+/** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
+export interface ServerGiven {
+  key: string;
+  name: string;
+  error?: string;
+}
+
 export interface YourWorkspace {
   /** The workspace's own id (not a hub's id for it: it has none here). */
   id: string;
@@ -224,9 +240,10 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** A new workspace: a folder made a git repository. */
-  async create(name: string): Promise<HubWorkspace> {
-    return (await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) })).workspace;
+  /** A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not. */
+  async create(name: string, servers: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[] }> {
+    const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}) }) });
+    return r.servers ? { ...r.workspace, servers: r.servers } : r.workspace;
   }
 
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
@@ -297,6 +314,36 @@ export class HubApi extends HostApi {
   /** One of them copied to this computer (0376), from a computer of yours that holds it: answers once it is here. */
   async openYours(id: string): Promise<HubWorkspace> {
     return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' })).workspace;
+  }
+
+  /** The servers paired with you (0442); null where this host keeps no settings of yours. */
+  async yourServers(): Promise<YourServer[] | null> {
+    try {
+      return (await this.json<{ servers: YourServer[] }>('/hub/api/servers')).servers;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** A server paired by the words it shows (kuraa-host server pair). */
+  async pairYourServer(code: string): Promise<YourServer> {
+    return (await this.json<{ server: YourServer }>('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code }) })).server;
+  }
+
+  /** Whether new workspaces are handed to it. */
+  async setYourServer(key: string, change: { newWorkspaces: boolean }): Promise<YourServer> {
+    return (await this.json<{ server: YourServer }>(`/hub/api/servers/${key}`, { method: 'PATCH', body: JSON.stringify(change) })).server;
+  }
+
+  /** Removed from your servers, its pairing ended on it where it was reached (`unpaired`). */
+  removeYourServer(key: string): Promise<{ unpaired: boolean }> {
+    return this.json<{ unpaired: boolean }>(`/hub/api/servers/${key}`, { method: 'DELETE' });
+  }
+
+  /** One of the hub's workspaces (its id here) handed to a server of yours, which joins it. */
+  async giveToYourServer(key: string, workspace: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/add/${encodeURIComponent(workspace)}`, { method: 'POST' });
   }
   /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
   changeYou(change: YouSettings, fill = false) {

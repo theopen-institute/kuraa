@@ -60,7 +60,15 @@ export class ServerPart implements ServerRole {
       res.end(await this.metrics());
       return true;
     }
+    // Its pairings (0442): offered by words, listed, ended.
+    if (this.more && (await this.more(req, res, url))) return true;
     return false;
+  }
+
+  /** More routes of its own, once what answers them has started (0442: its pairings). */
+  private more: ServerRole['api'] | null = null;
+  use(api: ServerRole['api']): void {
+    this.more = api;
   }
 
   /**

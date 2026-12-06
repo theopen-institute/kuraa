@@ -96,7 +96,7 @@ declare module 'hyperdht' {
   import type { Duplex } from 'node:stream';
   import type { EventEmitter } from 'node:events';
   export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
-  export interface NoiseSocket extends Duplex { remotePublicKey: Buffer; publicKey: Buffer }
+  export interface NoiseSocket extends Duplex { remotePublicKey: Buffer; publicKey: Buffer; rawStream?: { remoteHost?: string } }
   export interface DhtServer extends EventEmitter {
     listen(keyPair: KeyPair): Promise<void>;
     close(): Promise<void>;
@@ -115,6 +115,8 @@ declare module 'hyperdht' {
     toArray(opts?: { limit?: number }): { host: string; port: number }[];
     createServer(opts: { firewall?(remotePublicKey: Buffer): boolean } | undefined, onconnection: (socket: NoiseSocket) => void): DhtServer;
     createRawStream(opts?: unknown): unknown;
+    /** A Noise connection to whoever listens under `publicKey`. */
+    connect(publicKey: Buffer, opts?: { keyPair?: KeyPair }): NoiseSocket;
     destroy(opts?: { force?: boolean }): Promise<void>;
   }
 }

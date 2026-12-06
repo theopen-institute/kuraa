@@ -21,13 +21,14 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
-import { homedir, uptime } from 'node:os';
+import { homedir, hostname, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
+import { Paired, type PairingShown } from './paired.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
 export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
@@ -252,6 +253,18 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     await unlock();
     throw e;
   }
+  // Its pairings (0442): people who hand it workspaces from their own computers. Not started (no DHT): said, and the
+  // server goes on, taking workspaces by `server join` as before.
+  const paired = new Paired({
+    data,
+    signing,
+    name: o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, ''),
+    ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
+    join: (link) => hub.hub.join(link),
+    log: o.log,
+  });
+  part.use((req, res, url) => paired.api(req, res, url));
+  await paired.start().catch((e: Error) => o.log?.(`pairings: not listening for workspaces handed over (${e.message}); server join still works`));
   // The web side (0170): seats, certificates, then the listener. Not started: the server stops, saying why.
   let web: RunningServer['web'];
   let certs: Certificates | null = null;
@@ -294,6 +307,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       await apns?.close().catch(() => undefined);
       await certs?.close().catch(() => undefined);
       await seats?.close().catch(() => undefined);
+      await paired.close().catch(() => undefined);
       await hub.close().catch(() => undefined);
       await unlock();
       throw e;
@@ -319,6 +333,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         await apns?.close().catch(() => undefined);
         await certs?.close().catch(() => undefined);
         await seats?.close().catch(() => undefined);
+        await paired.close().catch(() => undefined);
         await hub.close();
       } finally {
         // Only its own: another started since in the same folder keeps its.
@@ -578,6 +593,35 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
   } finally {
     await unlock();
   }
+}
+
+/**
+ * Pair the running server with a person (0442): three words to type in the app (Settings › You › Your servers), for
+ * ten minutes. `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
+ */
+export async function pairServer(data = defaultServerData()): Promise<{ code: string; expires: number; until: Promise<string> }> {
+  const a = await readAddress(data, { waitMs: STARTING_MS });
+  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: {} });
+  const until = (async () => {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const { state } = await ask<{ state: string }>(a, `/hub/api/server/pair/${id}`);
+      if (state !== 'waiting') return state;
+    }
+  })();
+  return { code, expires, until };
+}
+
+/** The running server's pairings (0442): each by id, when made, and when last used and by which computer. */
+export async function pairedServer(data = defaultServerData()): Promise<PairingShown[]> {
+  const a = await readAddress(data, { waitMs: STARTING_MS });
+  return (await ask<{ pairings: PairingShown[] }>(a, '/hub/api/server/paired')).pairings;
+}
+
+/** A pairing of the running server ended (0442): `id` as `paired` says it. */
+export async function unpairServer(id: string, data = defaultServerData()): Promise<void> {
+  const a = await readAddress(data, { waitMs: STARTING_MS });
+  await ask(a, `/hub/api/server/paired/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** The workspaces the running server holds. */

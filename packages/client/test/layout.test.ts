@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192): a tree of splits and groups of tabs, each tab with its way back; what the app
 // offers of it, one page or two side by side.
 import { describe, expect, it } from 'vitest';
-import { beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, move, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, join, move, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, unjoin, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -408,5 +408,64 @@ describe('the rest', () => {
     // Beside, as the app offers it: into the pane after the active one, else the one before; no fourth.
     expect(groupOrder(beside(l, file('d.md')))).toEqual(['g1', 'g2', 'g3']);
     expect(paths(beside(l, file('d.md')), 'g2')).toEqual(['d.md']);
+  });
+});
+
+describe('one pane where there is room for one (0443)', () => {
+  it('joins the other pane\'s tabs into the active one, what it shows still shown; puts them beside again, as they were', () => {
+    let l = single(file('a.md'));
+    l = open(l, file('b.md'), { tab: true });
+    const left = l.active;
+    l = split(l, left, 'right', file('c.md'));
+    const right = l.active;
+    l = open(l, file('a.md'), { tab: true });
+    l = open(l, file('d.md'));
+    l = open(l, file('e.md'), { tab: true });
+    l = activate(l, right, l.groups[right]!.tabs[1]!.id);
+    l = activate(l, left);
+    const backOfD = l.groups[right]!.tabs[1]!.back;
+    expect(backOfD?.map(nameOf)).toEqual(['a.md']);
+
+    const { layout: one, joined } = join(l);
+    expect(groupOrder(one)).toEqual([left]);
+    expect(paths(one)).toEqual(['a.md', 'b.md', 'c.md', 'd.md', 'e.md']);
+    expect(shownPath(one)).toBe('b.md');
+
+    let back = unjoin(one, joined);
+    expect(groupOrder(back)).toHaveLength(2);
+    const made = groupOrder(back)[1]!;
+    expect(groupOrder(back)[0]).toBe(left);
+    expect(paths(back, left)).toEqual(['a.md', 'b.md']);
+    expect(paths(back, made)).toEqual(['c.md', 'd.md', 'e.md']);
+    // Each tab as it was, its way back too; what was shown still shown, and the pane beside showing what it showed.
+    expect(back.groups[made]!.tabs[1]!.back).toEqual(backOfD);
+    expect(back.active).toBe(left);
+    expect(shownPath(back, left)).toBe('b.md');
+    expect(shownPath(back, made)).toBe('d.md');
+
+    // A tab from beside shown while narrow: shown still, in its pane again, that pane the active one.
+    const d = one.groups[left]!.tabs.find((t) => nameOf(t) === 'd.md')!.id;
+    back = unjoin(activate(one, left, d), joined);
+    expect(back.active).not.toBe(left);
+    expect(shownPath(back)).toBe('d.md');
+  });
+
+  it('puts nothing back that was closed meanwhile, nor leaves the pane with none of its own', () => {
+    let l = single(file('a.md'));
+    l = split(l, l.active, 'left', file('b.md'));
+    l = activate(l, groupOrder(l)[1]!);
+    const { layout: one, joined } = join(l);
+    expect(joined[0]!.side).toBe('left');
+    expect(paths(one)).toEqual(['a.md', 'b.md']);
+    // b.md closed: nothing to put back.
+    const closed = close(one, one.active, one.groups[one.active]!.tabs[1]!.id);
+    expect(groupOrder(unjoin(closed, joined))).toHaveLength(1);
+    // a.md closed: b.md is all there is, kept in the one pane.
+    const only = close(one, one.active, one.groups[one.active]!.tabs[0]!.id);
+    expect(groupOrder(unjoin(only, joined))).toHaveLength(1);
+    // Both open: b.md at the left again.
+    const back = unjoin(one, joined);
+    expect(paths(back, groupOrder(back)[0])).toEqual(['b.md']);
+    expect(paths(back, groupOrder(back)[1])).toEqual(['a.md']);
   });
 });

@@ -4,7 +4,7 @@
 // moves among these, to the other pane's, or to a new pane beside (paneDrops.ts). On reka-ui's tabs (0353): ← and →,
 // Home and End go between them, showing each; Delete closes one, Shift+F10 opens its menu. At the
 // right, while there is one pane, the button that opens one beside. Where one pane is seen at a time (0343: a phone,
-// a narrow window), none beside: ＋, a file opened in a new tab, and, with two panes, the other one shown.
+// a narrow window), the only one (0443), none beside: ＋, a file opened in a new tab.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FileIcon as Icon } from '@kuraa-writer/kernel';
@@ -32,10 +32,8 @@ const props = defineProps<{
   drops: PaneDrops;
   /** Whether a pane may be opened beside (there is one pane). */
   beside: boolean;
-  /** One pane seen at a time (0343): ＋ for a new tab, and the other pane, where there is one, instead of beside. */
+  /** One pane seen at a time (0343), the only one (0443): ＋ for a new tab instead of beside. */
   narrow?: boolean;
-  /** There is another pane (not seen, while narrow). */
-  others?: boolean;
 }>();
 const emit = defineEmits<{
   show: [tab: string];
@@ -46,7 +44,6 @@ const emit = defineEmits<{
   add: [];
   /** ＋ held (or right-clicked): a document chosen to open in a new tab. */
   pick: [];
-  other: [];
 }>();
 
 const strip = useTemplateRef<HTMLElement>('strip');
@@ -130,15 +127,6 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
       </div>
     </TabsList>
     <template v-if="narrow">
-      <button
-        v-if="others"
-        type="button"
-        class="tab-strip-split"
-        :title="S.panes.otherPane"
-        :aria-label="S.panes.otherPane"
-        data-testid="pane-other"
-        @click="emit('other')"
-      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2.75" width="12" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75v10.5" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75h4.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H8z" fill="currentColor" opacity="0.35" /></svg></button>
       <button
         type="button"
         class="tab-strip-split"

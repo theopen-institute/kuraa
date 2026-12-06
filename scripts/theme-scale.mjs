@@ -17,7 +17,7 @@ import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
-// postcss from the drawing checker's package, where it is a dependency (0331 moved it out of editor-kit).
+// postcss from the drawing checker's package, where it is a dependency (0331 moved it out of format-kit).
 const postcss = createRequire(join(ROOT, 'packages/drawing-check/package.json'))('postcss');
 const STYLE = join(ROOT, 'packages/client/src/style.css');
 // The page's common classes (0426 H1): feature-ui's COMMON_STYLES, CSS in a TypeScript string.

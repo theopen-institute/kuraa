@@ -3,7 +3,6 @@
 import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 import type { Device } from './devices.js';
-import type { FormatService } from './formats.js';
 
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel';
 
@@ -21,7 +20,6 @@ export type PointVersion = `${number}.${number}`;
 export const POINTS = Object.freeze({
   'kuraa.run.code': '1.1',
   'kuraa.run.devices': '1.1',
-  'kuraa.run.formats': '1.0',
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
@@ -57,20 +55,18 @@ export const RUN_API_MINOR = 0;
 export const RUN_KINDS = {
   code: versionParts(POINTS['kuraa.run.code']),
   devices: versionParts(POINTS['kuraa.run.devices']),
-  formats: versionParts(POINTS['kuraa.run.formats']),
 } as const;
 
 /** A kind of run component (RUN_KINDS). */
 export type RunKind = keyof typeof RUN_KINDS;
 
-/** Which kind each of a component's lists is (RunComponent's `engines` … `formats`). */
+/** Which kind each of a component's lists is (RunComponent's `engines` … `devices`). */
 export const RUN_KIND_OF = {
   engines: 'code',
   environments: 'code',
   tools: 'code',
   renderers: 'code',
   devices: 'devices',
-  formats: 'formats',
 } as const satisfies Record<string, RunKind>;
 
 /**
@@ -117,8 +113,6 @@ export interface RunComponent {
   renderers?: Renderer[];
   /** Devices people send documents to, by their own pairing (decision 0181). */
   devices?: Device[];
-  /** What the host does for shown types beyond serving their bytes (decision 0219: office documents). @since 1.2 */
-  formats?: FormatService[];
   /**
    * The open-source projects it rests on, for Settings › Acknowledgments (0267): a library it brings, or a program it
    * runs where it is installed (`group: 'programs'`). Shown while it is loaded. @since 3.0

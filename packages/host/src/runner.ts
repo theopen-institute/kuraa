@@ -284,6 +284,8 @@ export class Runner {
     madeFrom?: (path: string) => Promise<MadeFrom>;
     /** What the features loaded here declare they fetch when first needed (0427 §5: `HostFeature.downloads`). */
     featureDownloads?: () => RendererDownload[];
+    /** What shown types' services declare they fetch when first needed (0428 §6: `FormatService.downloads`). */
+    formatDownloads?: () => RendererDownload[];
   }) {
     for (const id of o.options?.engines ?? []) if (!o.components.engines.has(id)) throw new Error(`Unknown engine "${id}". Known: ${[...o.components.engines.keys()].join(', ') || 'none'}.`);
     this.on = [...(o.options?.engines ?? [])];
@@ -617,13 +619,13 @@ export class Runner {
   }
 
   /**
-   * What renderers that need no environment (0135: pandoc, Typst) and format services (0219: LibreOffice) fetch
-   * when first needed, whether or not code runs here; and features' (0427 §5: Kokoro's model).
+   * What renderers that need no environment (0135: pandoc, Typst) and shown types' services (0219, 0428 §6:
+   * LibreOffice) fetch when first needed, whether or not code runs here; and features' (0427 §5: Kokoro's model).
    */
   renderDownloads(): RendererDownload[] {
     const all = [
       ...[...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []),
-      ...[...(this.o.components.formats?.values() ?? [])].flatMap((f) => f.downloads ?? []),
+      ...(this.o.formatDownloads?.() ?? []),
       ...(this.o.featureDownloads?.() ?? []),
     ];
     // Once each: components may declare the same one (its id is one download for the computer).

@@ -35,7 +35,7 @@ const AREAS = {
   'format-pandoc': ['cues', 'notes', 'tables', 'source', 'click', 'find'],
   'format-text': ['text', 'source'],
   'format-rmarkdown': ['run', 'source'],
-  'editor-kit': ['cues', 'click', 'find', 'notes', 'tables'],
+  'format-kit': ['cues', 'click', 'find', 'notes', 'tables'],
   'render-pandoc': ['render-builtin', 'export'],
   'run-kit': ['run', 'render', 'tools', 'components'],
   'run-components': ['run', 'render', 'tools', 'components'],

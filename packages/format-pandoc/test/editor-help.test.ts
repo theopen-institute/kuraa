@@ -2,7 +2,7 @@
 // modifier that a Pandoc document binds is named in the editor's help, and
 // the help names no key that is not bound.
 import { describe, expect, it } from 'vitest';
-import type { EditorContext } from '@kuraa-writer/editor-kit';
+import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
 import { pandocMarkdown as md } from '../src/index.js';
 import { pandocEditor, pandocKeys } from '../src/editor/index.js';
 
@@ -12,6 +12,7 @@ const ctx: EditorContext = {
   history: { undo: () => false, redo: () => false },
   isRemote: () => false,
   ui: { askText: async () => null, askConfirm: async () => false },
+  service: () => null,
 };
 
 /** Keys someone has to be told about: with ⌘/Ctrl or ⌥/Alt, or a function key. */

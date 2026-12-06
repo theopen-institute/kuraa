@@ -1,15 +1,14 @@
 // The Pandoc markdown editor: what the format does in the editor. Typing the
 // markdown for a construct turns it into that construct (Backspace straight
 // afterwards turns it back); key bindings for marks, headings and lists;
-// footnotes as a word processor has them (./notes.ts); the YAML header kept out
-// of the page, for the header in the client's Document settings (./header.ts).
+// footnotes as a word processor has them (./notes.ts). The title, the YAML header kept out of the page and the open
+// document's header are the editor's, made from the type's header (0428 §2); the header's form (./header-form) and the
+// Source view's look (./source.ts) are the format's page half's (./component.ts), for any surface.
 //
 // `createPandocEditor` is the extension point, as `createPandocType` is for the
-// format: R Markdown adds its chunks through it.
-import type { EditorContext, FormatEditor, HeaderField, HeaderSpec, HelpItem } from '@kuraa-writer/editor-kit';
-import { markdownSource } from './source.js';
+// format: R Markdown adds its chunks through it (format-pandoc's contract, `format-pandoc.extension`).
+import type { EditorContext, FormatEditor, HelpItem, NodeLook } from '@kuraa-writer/format-kit/prosemirror';
 import { smartPunctuation } from './smartPunctuation.js';
-import { documentFields, mountHeaderForm } from './header-form/index.js';
 import type { Attrs, Mark, MarkType, NodeType, Schema } from 'prosemirror-model';
 import { TextSelection, type Command, type EditorState, type Plugin } from 'prosemirror-state';
 import { chainCommands, createParagraphNear, exitCode, lift, liftEmptyBlock, newlineInCode, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands';
@@ -17,7 +16,6 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules';
 import { keymap } from 'prosemirror-keymap';
 import { footnotes } from './notes.js';
-import { headerBehaviour, headerSpec } from './header.js';
 import { nextConflict } from './conflicts.js';
 import { columnBackspace, columnDelete, columnsOnEnter, columnsPlugin, divViews } from './columns.js';
 import { citationPlugins, citationRules, citationViews } from './citations.js';
@@ -28,7 +26,7 @@ import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.j
 import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
 
 export { arrangeNotes } from './notes.js';
-export { pandocHeaderFields } from './header.js';
+export { pandocHeaderFields } from '../header.js';
 export { conflictPositions, nextConflict, versionDateLabel, versionLabel } from './conflicts.js';
 export { Bibliography, citationLabel, describeEntry } from './citations.js';
 export { addColumn, addRow, buildTable, cellAt, deleteColumn, deleteRow, deleteTable, goToCell, headerCells, insertTable, spanAt, wordAt } from './tables.js';
@@ -48,8 +46,11 @@ export interface PandocEditorExtension {
   keys?(schema: Schema, ctx: EditorContext): Record<string, Command>;
   /** More typing cues, tried before Pandoc's. */
   rules?(schema: Schema): InputRule[];
-  /** More header fields to offer, after Pandoc's (one with the same key replaces Pandoc's). */
-  headerFields?: HeaderField[];
+  /**
+   * How the editor draws its own nodes (its code blocks and chips), after Pandoc's (one with the same name replaces
+   * Pandoc's): the look of 0002's hints, its type's `semantics` saying what they mean.
+   */
+  views?: Record<string, NodeLook>;
   /** What its cues and keys do, for the Markdown and shortcuts sheet (each of its keys should be here). */
   help?: HelpItem[];
 }
@@ -327,17 +328,27 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: EDITING, does: 'Next conflict', keys: ['F8'] },
 ];
 
+/**
+ * How the editor draws Pandoc's code blocks and chips (0002's hints' look, 0428 §1): what they mean, a block's language
+ * and its run, is the type's `semantics.code`. Footnotes, inline notes and their references are drawn by the editor
+ * module (./notes.ts); the header's block is kept out of the page by the editor (0428 §2).
+ */
+export const pandocViews: Record<string, NodeLook> = {
+  code_block: { kind: 'code', languageAttr: 'info' },
+  raw_block: { kind: 'code', language: 'markdown', header: { attr: '', prefix: 'raw' } },
+  math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' } },
+  raw_inline: { kind: 'atom', attr: 'text', className: 'raw-inline' },
+  citation: { kind: 'atom', attr: 'text', className: 'citation' },
+  math_inline: { kind: 'atom', attr: 'tex', className: 'math-inline', prefix: '$', suffix: '$' },
+};
+
 /** A Pandoc markdown editor, optionally extended (R Markdown adds its chunks). */
 export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEditor {
-  const spec: HeaderSpec = headerSpec(ext.headerFields);
-  spec.fieldsOf = (view) => documentFields(view, spec);
   return {
-    // The Source view: Markdown, its header YAML, its markup dimmed and line markers hung (0274, step 6).
-    source: markdownSource,
+    views: { ...pandocViews, ...(ext.views ?? {}) },
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);
-      const header = headerBehaviour(schema, ctx);
       if (ctx.readOnly) return [...notes.plugins, taskPlugin(true), imagePlacement()];
       const keys = pandocKeys(schema, ctx, ext, notes);
       return [
@@ -349,7 +360,6 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         imagePlacement(),
         columnsPlugin(ctx),
         ...notes.plugins,
-        ...header.plugins,
         taskPlugin(false),
         // Quotation marks by the document's language, dashes and the ellipsis as typed (0274, step 4), where the person wants them.
         ...smartPunctuation({ language: () => ctx.language?.() ?? null, on: () => ctx.typing?.().smartPunctuation ?? true }),
@@ -357,14 +367,10 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     },
     nodeViews: (ctx) => ({
       ...footnotes(ctx.schema, ctx).nodeViews,
-      ...headerBehaviour(ctx.schema, ctx).nodeViews,
       ...divViews(!!ctx.readOnly, ctx),
       ...citationViews(ctx),
       ...imageViews(ctx),
     }),
-    header: spec,
-    // The header in Document settings (0064): as fields, or as YAML.
-    headerForm: (element, ctx) => mountHeaderForm(spec, element, ctx),
     commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path), editLink: editLink(ctx.schema, ctx) }),
     // The formatting bar on a touch screen (0315): its buttons do what the keys do.
     bar: (ctx) => (ctx.readOnly ? [] : pandocBar(ctx.schema, pandocKeys(ctx.schema, ctx, ext))),
@@ -375,5 +381,5 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
 export const pandocEditor: FormatEditor = {
   ...createPandocEditor(),
   label: 'Markdown editing',
-  description: 'Formatting as you type markdown, its keys (⌘B, ⌘I, …), footnotes numbered as the reader sees them, new ones put in order, citations from the bibliography, images pasted into the workspace, tables, the header (title, authors, …) edited in its own dialog, and conflict blocks shown with a way to choose.',
+  description: 'Formatting as you type markdown, its keys (⌘B, ⌘I, …), footnotes numbered as the reader sees them, new ones put in order, citations from the bibliography, images pasted into the workspace, tables, and conflict blocks shown with a way to choose.',
 };

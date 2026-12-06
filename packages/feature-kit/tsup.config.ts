@@ -1,6 +1,6 @@
 // The feature contract built to be published (0196, step 6): JavaScript and declarations in dist/, each entry its own.
 // What it takes from packages that are not published (the kernel's types) is
-// built into it; ProseMirror, and editor-kit (published too), are the page's and the host's, never copied.
+// built into it; ProseMirror, and format-kit (published too), are the page's and the host's, never copied.
 import { defineConfig, type Options } from 'tsup';
 
 const unpublished = /^@kuraa-writer\/(kernel|session)(\/|$)/;
@@ -11,7 +11,7 @@ const kit: Options = {
   platform: 'neutral',
   tsconfig: '../../tsconfig.contracts.json',
   noExternal: [unpublished],
-  external: [/^prosemirror-/, '@kuraa-writer/editor-kit', 'intl-messageformat'],
+  external: [/^prosemirror-/, '@kuraa-writer/format-kit', 'intl-messageformat'],
   // Declarations: scripts/contract-types.mjs, after (tsup's own cannot follow the kernel's imports).
 };
 

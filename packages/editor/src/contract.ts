@@ -26,7 +26,8 @@
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
 import { extensionPoint } from '@kuraa-writer/feature-kit';
 import type { DocumentHeader, EmbeddedEditor, EmbedOptions, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem, TextEditorHandle, TextEditorOptions } from '@kuraa-writer/feature-kit/client';
-import type { FilePlaces, FileSelection, FormatCommands, WorkspaceFiles } from '@kuraa-writer/editor-kit';
+import type { FilePlaces, FileSelection, WorkspaceFiles } from '@kuraa-writer/format-kit';
+import type { FormatCommands } from '@kuraa-writer/format-kit/prosemirror';
 import type { DocumentType, SourceMap } from '@kuraa-writer/kernel';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';

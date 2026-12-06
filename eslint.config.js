@@ -15,6 +15,9 @@ const merge = (...rules) => {
   const patterns = rules.flatMap((r) => r['no-restricted-imports'][1].patterns);
   return { 'no-restricted-imports': ['error', { patterns }] };
 };
+// A format's package (0428: format-kit, the format contract, is no format: `@kuraa-writer/format-*` but format-kit).
+const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
+const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
 const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
 // The features (decisions 0082, 0091): the standard list's (what @kuraa-writer/features depends on) and the
 // example, and the features passed only where the host runs under Node (@kuraa-writer/run-components' nodeFeatures,
@@ -45,7 +48,7 @@ for (const dir of readdirSync(new URL('./packages', import.meta.url))) {
 const contractOnly = (f) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa-writer/(${FEATURES.filter((x) => x !== f).join('|')})(?!/contract$)(/.*)?$`, message: 'A component imports another only through its contract (@kuraa-writer/<component>/contract, decision 0146).' }] }] });
 // A feature's host half may use run-kit's services and their types (0196 §5, step 10: the person's reference libraries
 // and devices, as the run contract defines them), reached through ctx.service, never the core's own modules.
-const featureCore = restrict(['@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@codemirror/*'], 'Features reach the core only through @kuraa-writer/feature-kit (and the kernel, editor-kit, feature-ui and formats; run-kit for the services it defines).');
+const featureCore = restrict(['@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@codemirror/*'], 'Features reach the core only through @kuraa-writer/feature-kit (and the kernel, format-kit, feature-ui and formats; run-kit for the services it defines).');
 const featureClient = restrict(['@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa-writer/feature-kit/client.');
 // Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
 const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.ts'] };
@@ -62,7 +65,7 @@ const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^
 const SHARED = JSON.parse(readFileSync(new URL('./packages/feature-kit/shared-modules.json', import.meta.url), 'utf8')).modules.filter((m) => m.published !== false);
 const sealedTo = (side) => {
   const allowed = SHARED.filter((m) => m[side] && m.name.startsWith('@kuraa-writer/')).map((m) => m.name.slice('@kuraa-writer/'.length).replace(/\./g, '\\.'));
-  const where = side === 'page' ? 'a page half imports only what the page shares with every component (@kuraa-writer/feature-kit’s page modules, @kuraa-writer/feature-ui, the editor’s and the components’ contracts the page shares)' : 'a host half imports only what the host shares with every component (@kuraa-writer/feature-kit’s host modules, run-kit, editor-kit, text-type, the components’ contracts the host shares)';
+  const where = side === 'page' ? 'a page half imports only what the page shares with every component (@kuraa-writer/feature-kit’s page modules, @kuraa-writer/feature-ui, the editor’s and the components’ contracts the page shares)' : 'a host half imports only what the host shares with every component (@kuraa-writer/feature-kit’s host modules, run-kit, format-kit, text-type, the components’ contracts the host shares)';
   return { 'no-restricted-imports': ['error', { patterns: [
     { regex: `^@kuraa-writer/(?!(${allowed.join('|')})$)`, message: `This component is sealed (0426): of Kuraa, ${where}, and reaches the rest through its frame and ctx. Not yet sealed? Its package.json says "unsealed": "0426".` },
   ] }] };
@@ -92,7 +95,7 @@ const noPrograms = restrict(['node:child_process', 'child_process'], 'The host s
 const hostCore = [
   restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
   restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/render-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no run component (a renderer gives its render page\'s programs as its `page`, 0426 H7); the program that starts it passes them.'),
-  restrict(['@kuraa-writer/format-*'], 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa-writer/formats.'),
+  restrictRegex(FORMAT_PACKAGE, 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa-writer/formats.'),
   noFeatures,
   noYjs,
 ];
@@ -127,20 +130,29 @@ export default tseslint.config(
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
     files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/formats/src/**'],
-    ignores: ['packages/format-*/src/component.ts'],
+    ignores: ['packages/format-*/src/component.ts', 'packages/format-pandoc/src/editor-contract.ts', 'packages/formats/src/host.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'Format packages use prosemirror-model only and run headless.'),
-      restrict(['./editor', './editor/*', '../editor/*', '@kuraa-writer/*/editor', './view', './view/*', '../view/*', '@kuraa-writer/*/view', '@kuraa-writer/editor-kit'], "A format's core must not load its editor or view module: the host loads the core."),
+      restrict(['./editor', './editor/*', '../editor/*', '@kuraa-writer/*/editor', './view', './view/*', '../view/*', '@kuraa-writer/*/view', '@kuraa-writer/format-kit'], "A format's core must not load its editor or view module: the host loads the core."),
       noYjs,
     ),
   },
   {
-    // A format as a component (0333): its host half, the type made with editor-kit's defineFormat, as a format from
+    // The standard formats' services in the host (0428 §6): each format's host half's member, by format-kit's /host.
+    files: ['packages/formats/src/host.ts'],
+    rules: merge(
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'The formats list imports format packages and format-kit only.'),
+      restrict(['prosemirror-state', 'prosemirror-view', '@codemirror/*', 'vue'], 'Format services run in the host.'),
+      noYjs,
+    ),
+  },
+  {
+    // A format as a component (0333): its host half, the type made with format-kit's defineFormat, as a format from
     // elsewhere gives it. Still headless: no editor or view module, nothing of the browser's or Node's.
     files: ['packages/format-*/src/component.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Format packages import kernel, editor-kit and other format packages only.'),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Format packages import kernel, format-kit and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'A format’s host half runs headless.'),
       restrict(['./editor', './editor/*', '../editor/*', '@kuraa-writer/*/editor', './view', './view/*', '../view/*', '@kuraa-writer/*/view'], "A format's host half must not load its editor or view module."),
       noYjs,
@@ -149,10 +161,11 @@ export default tseslint.config(
   {
     // A format's editor module (and the list of them): what the format does in the
     // browser editor. ProseMirror's editing code is allowed; the session, host and
-    // client are not, and the module talks to the client only through editor-kit.
-    files: ['packages/format-*/src/editor/**', 'packages/formats/src/editor.ts'],
+    // client are not, and the module talks to the client only through format-kit.
+    // format-pandoc's editor contract (0428 §7) is its editor module's extension point.
+    files: ['packages/format-*/src/editor/**', 'packages/formats/src/editor.ts', 'packages/format-pandoc/src/editor-contract.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Editor modules reach the client only through @kuraa-writer/editor-kit.'),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Editor modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['@codemirror/*', 'vue', 'node:*'], 'Editor modules use ProseMirror only.'),
       noYjs,
     ),
@@ -162,27 +175,27 @@ export default tseslint.config(
     // view module draws, and the Source view's look, with the page's CodeMirror.
     files: ['packages/format-*/src/editor/header-form/**', 'packages/format-*/src/editor/source.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Editor modules reach the client only through @kuraa-writer/editor-kit.'),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*'], 'Editor modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['node:*'], 'Editor modules run in the page.'),
       noYjs,
     ),
   },
   {
     // A shown type's view module (0198): how its files are drawn in the browser. It may draw
-    // with Vue and @kuraa-writer/feature-ui; it reaches the client only through editor-kit's FormatView.
+    // with Vue and @kuraa-writer/feature-ui; it reaches the client only through format-kit's FormatView.
     files: ['packages/format-*/src/view/**'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/feature-kit*'], 'View modules reach the client only through @kuraa-writer/editor-kit.'),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/feature-kit*'], 'View modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['@codemirror/*', 'prosemirror-*', 'node:*'], 'View modules draw a file; they do not edit one.'),
       noYjs,
     ),
   },
   {
     // Office documents (0219): a shown type (its core and its engine's shapes, loaded by the host and the client:
-    // headless), its view module (the browser), and its format service in the host (a run component, Node).
+    // headless), its view module (the browser), and its format service in the host (its host half's, 0428 §6, Node).
     files: ['packages/office/src/index.ts', 'packages/office/src/engine/protocol.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/run-kit', '@kuraa-writer/editor-kit'], "The office format's core and its engine's shapes import kernel only."),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/run-kit', '@kuraa-writer/format-kit'], "The office format's core and its engine's shapes import kernel only."),
       restrict(['vue', 'node:*', '@codemirror/*', 'prosemirror-*'], "The office format's core runs on the host and in the page."),
       restrict(['./view', './view/*', '../view/*', './service', './service.js', './download', './download.js'], "The office format's core loads neither its view nor its service."),
       noYjs,
@@ -191,15 +204,16 @@ export default tseslint.config(
   {
     files: ['packages/office/src/view/**'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/feature-kit*', '@kuraa-writer/run-kit'], 'View modules reach the client only through @kuraa-writer/editor-kit.'),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/feature-kit*', '@kuraa-writer/run-kit'], 'View modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['@codemirror/*', 'prosemirror-*', 'node:*'], 'View modules draw a file; they do not edit one as text.'),
       noYjs,
     ),
   },
   {
-    files: ['packages/office/src/service.ts', 'packages/office/src/download.ts', 'packages/office/src/png.ts', 'packages/office/src/component.ts', 'packages/office/src/engine/host-engine.ts', 'packages/office/src/engine/worker-script.ts'],
+    files: ['packages/office/src/service.ts', 'packages/office/src/download.ts', 'packages/office/src/png.ts', 'packages/office/src/format-component.ts', 'packages/office/src/engine/host-engine.ts', 'packages/office/src/engine/worker-script.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/editor-kit', '@kuraa-writer/format-*', 'vue', '@codemirror/*', 'prosemirror-*'], 'A format service depends on @kuraa-writer/run-kit only.'),
+      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/run-kit*', 'vue', '@codemirror/*', 'prosemirror-*'], "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),
+      restrictRegex('^@kuraa-writer/format-(?!kit(/host)?$)', "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),
       noYjs,
     ),
   },
@@ -210,7 +224,7 @@ export default tseslint.config(
     // none imports another.
     files: ['packages/run-kit/src/**', 'packages/engine-*/src/**', 'packages/env-*/src/**', 'packages/tool-*/src/**', 'packages/sync-*/src/**'],
     rules: merge(
-      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/editor-kit', '@kuraa-writer/format-*', 'vue', '@codemirror/*', 'prosemirror-*'], 'Run components depend on @kuraa-writer/run-kit only.'),
+      restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/format-kit', '@kuraa-writer/format-*', 'vue', '@codemirror/*', 'prosemirror-*'], 'Run components depend on @kuraa-writer/run-kit only.'),
       restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'Engines, environments, tools and syncs meet only through @kuraa-writer/run-kit.'),
       noYjs,
     ),
@@ -267,10 +281,21 @@ export default tseslint.config(
   {
     // The format contract (0196, step 7): its types, and the kernel's it gives (built into it). Since 0245 it gives no
     // format's: the type of lines is @kuraa-writer/text-type's.
-    files: ['packages/editor-kit/src/**'],
+    files: ['packages/format-kit/src/**'],
     rules: merge(
-      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'editor-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
-      restrict(['vue', 'node:*', '@codemirror/*'], 'editor-kit is the format contract: it takes from the kernel alone (0245).'),
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'format-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      restrict(['vue', 'node:*', '@codemirror/*'], 'format-kit is the format contract: it takes from the kernel alone (0245).'),
+      noYjs,
+    ),
+  },
+  {
+    // Its main entry and /host import no ProseMirror editor package (0428 §7): a host half on Bare and a feature reading
+    // a type's `semantics` load nothing of an editor. ProseMirror's editor module is /prosemirror's.
+    files: ['packages/format-kit/src/index.ts', 'packages/format-kit/src/points.ts', 'packages/format-kit/src/blocks.ts', 'packages/format-kit/src/host.ts'],
+    rules: merge(
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'format-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      restrict(['vue', 'node:*', '@codemirror/*'], 'format-kit is the format contract: it takes from the kernel alone (0245).'),
+      restrict(['prosemirror-state', 'prosemirror-view', './prosemirror', './prosemirror.js'], "format-kit's main entry and /host import no ProseMirror editor package (0428 §7): the editor module is /prosemirror's."),
       noYjs,
     ),
   },
@@ -308,7 +333,8 @@ export default tseslint.config(
     files: ['packages/client/src/**'],
     rules: merge(
       restrict(['@kuraa-writer/host*', 'node:*'], 'client never imports host; they meet over HTTP and WebSocket.'),
-      restrict(['@kuraa-writer/format-*', '@kuraa-writer/formats*', '@kuraa-writer/blocks-*'], 'The client is given its formats and block renderers by its shell (AppProps: types, editors, views, blocks), as it is given features: decision 0242.'),
+      restrict(['@kuraa-writer/formats*', '@kuraa-writer/blocks-*'], 'The client is given its formats and block renderers by its shell (AppProps: types, formats, blocks), as it is given features: decision 0242.'),
+      restrictRegex(FORMAT_PACKAGE, 'The client is given its formats and block renderers by its shell (AppProps: types, formats, blocks), as it is given features: decision 0242.'),
       noFeatures,
       noYjs,
     ),

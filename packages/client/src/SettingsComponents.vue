@@ -46,7 +46,7 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 // in use beneath the host; to anyone else, those on for them.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
 import { POINTS, type FeatureStatus } from '@kuraa-writer/feature-kit/client';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
@@ -216,8 +216,8 @@ const stopBlocks = onBlockRenderers(() => {
 });
 onBeforeUnmount(stopBlocks);
 
-/** An editor module that does something in the editor, to be turned off: not one that only names languages (format-text's). */
-const edits = (e: FormatEditor) => !!(e.plugins || e.nodeViews || e.commands || e.header || e.help);
+/** An editor module that does something in the editor, to be turned off (one with only node looks still draws them). */
+const edits = (e: FormatEditor) => !!(e.plugins || e.nodeViews || e.views || e.commands || e.help);
 function toggleEditor(id: string, on: boolean) {
   emit('editorsOff', on ? props.editorsOff.filter((x) => x !== id) : [...props.editorsOff, id]);
 }

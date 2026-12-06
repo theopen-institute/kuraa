@@ -8,7 +8,7 @@
 // Zotero has taken it, and found again here on opening (Not yet in Zotero).
 // Keep in the workspace too… links a document to it (both ways).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import type { EditorReferences } from '@kuraa-writer/editor-kit';
+import type { EditorReferences } from './contract.js';
 import type { PageContext, SurfaceFrame, TextEditorHandle } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
 import { editing } from './store.js';

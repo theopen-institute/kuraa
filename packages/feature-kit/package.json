@@ -61,7 +61,7 @@
     "build": "tsup && node ../../scripts/contract-types.mjs feature-kit"
   },
   "dependencies": {
-    "@kuraa-writer/editor-kit": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*",
     "@formatjs/icu-messageformat-parser": "3.5.23",
     "intl-messageformat": "12.1.5"
   },

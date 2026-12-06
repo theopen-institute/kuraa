@@ -5,7 +5,7 @@
 //
 // Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
 // through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
-import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa-writer/editor-kit';
+import { POINTS as EDITOR_POINTS, isBlockRenderer, isFormat, type Format } from '@kuraa-writer/format-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
@@ -13,7 +13,7 @@ import { NO_PLATFORM, type Platform } from '@kuraa-writer/feature-kit/platform';
 import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, contributionsTo, isPage, type Page, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type TextEditorHandle, type TextEditorOptions, type WindowClosing, type DocumentMenuContext, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type PageContext, type Room } from '@kuraa-writer/feature-kit/client';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type SyncStateService, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { FilePlaces, FileSelection } from '@kuraa-writer/editor-kit';
+import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

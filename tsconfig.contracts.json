@@ -10,7 +10,7 @@
   "include": [
     "packages/feature-kit/src",
     "packages/run-kit/src",
-    "packages/editor-kit/src",
+    "packages/format-kit/src",
     "packages/editor/src/contract.ts",
     // Kuraa's components' contracts, published as the editor's is (0426, H3): the table's (shared-modules.json).
     "packages/annotations/src/contract.ts",
@@ -28,6 +28,8 @@
     "packages/references/src/contract.ts",
     "packages/search/src/contract.ts",
     "packages/sets/src/contract.ts",
+    "packages/format-pandoc/src/contract.ts",
+    "packages/format-pandoc/src/editor-contract.ts",
     "packages/feature-ui/src",
     "packages/feature-ui/src/**/*.vue",
     "packages/component-test/src",

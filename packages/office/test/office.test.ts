@@ -7,7 +7,7 @@ import { officeFile, officeFormatOf, officeIcon, sheetIcon, slidesIcon } from '.
 import { KEY, headersOf, keyInput, rectangle, rectangles } from '../src/engine/protocol.js';
 import { encodePng } from '../src/png.js';
 import { copyPath } from '../src/service.js';
-import component from '../src/component.js';
+import hostHalf from '../src/format-component.js';
 import sources from '../src/sources.json' with { type: 'json' };
 
 const press = (key: string, code: string, o: Partial<{ shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean; isComposing: boolean }> = {}) =>
@@ -41,9 +41,11 @@ describe('the office format', () => {
     for (const d of officeFile.icon!('a.docx')!.paths) expect(d).toMatch(/^M[\d\s.,MmLlHhVvCcSsQqTtAaZz-]+$/);
   });
 
-  it('is served in the host by a run component of its own, which downloads LibreOffice', () => {
-    expect(component.formats?.map((f) => f.type)).toEqual(['office']);
-    expect(component.formats![0]!.downloads?.map((d) => [d.id, d.version])).toEqual([['libreoffice', sources.libreoffice.version]]);
+  it('is served in the host by its host half’s service (0428 §6), which downloads LibreOffice', () => {
+    expect(hostHalf.type).toBe(officeFile);
+    expect(hostHalf.service.label).toBe('LibreOffice');
+    expect(hostHalf.service.downloads?.map((d) => [d.id, d.version])).toEqual([['libreoffice', sources.libreoffice.version]]);
+    expect(hostHalf.service.acknowledges?.length).toBeGreaterThan(0);
   });
 
   it('pins the LibreOffice it builds by the commit its tag names', () => {

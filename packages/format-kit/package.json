@@ -1,0 +1,55 @@
+{
+  "name": "@kuraa-writer/format-kit",
+  "version": "4.0.0",
+  "description": "The contract a Kuraa format is written against: its type (its meaning, for every engine), its page half's neutral members, ProseMirror's editor module (/prosemirror) and a shown type's service in the host (/host).",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./prosemirror": "./src/prosemirror.ts",
+    "./host": "./src/host.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./prosemirror": {
+        "types": "./dist/prosemirror.d.ts",
+        "import": "./dist/prosemirror.js"
+      },
+      "./host": {
+        "types": "./dist/host.d.ts",
+        "import": "./dist/host.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs format-kit"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  },
+  "devDependencies": {
+    "@kuraa-writer/kernel": "workspace:*",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  },
+  "peerDependenciesMeta": {
+    "prosemirror-state": {
+      "optional": true
+    },
+    "prosemirror-view": {
+      "optional": true
+    }
+  }
+}

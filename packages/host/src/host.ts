@@ -6,6 +6,8 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
+import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
 import type { Budget, Notice } from '@kuraa-writer/feature-kit';
 import { FORMATS_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/feature-kit/host';
@@ -174,6 +176,12 @@ export interface HostOptions {
    * @kuraa-writer/formats.
    */
   types?: FormatType[];
+  /**
+   * Shown types' services (0428 §6: a format's host half's `service`), by the type each serves: what the host does for
+   * their files beyond serving their bytes. Default: `standardFormatServices` from @kuraa-writer/formats/host (office's
+   * LibreOffice), with those of the formats components bring.
+   */
+  formatServices?: [type: string, service: FormatService][];
   /**
    * Running code chunks: the run components (engines and environments), which
    * engines are on, and where code runs (see runner.ts). Off by default.
@@ -598,8 +606,9 @@ export class Host {
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
     for (const [id, device] of components.devices) this.devices.set(id, device);
-    // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents).
-    this.formatServices = new FormatServices(this, components.formats);
+    // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
+    // format's own service (0428 §6): the standard formats', and those of the formats components bring.
+    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? standardFormatServices));
     // Its person's backups (0422): the core copies the workspace to those their settings keep for it, of the kinds the
     // features on for them describe. Each takes what was committed, a while after; and, at start, whatever was committed
     // while the host was away.
@@ -667,6 +676,8 @@ export class Host {
       madeFrom: (path) => this.madeFrom(path),
       // What the features loaded here fetch when first needed (0427 §5), on or off, listed with the tools.
       featureDownloads: () => [...this.features.loaded.values()].flatMap((f) => f.downloads ?? []),
+      // And what shown types' services fetch (0428 §6: LibreOffice).
+      formatDownloads: () => this.formatServices.downloads(),
     });
     this.runs.attach(this.runner);
     // A run that took long enough to leave, done or failed, told while Kuraa is not in front (0391); one run on

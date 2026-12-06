@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { RouteError } from '@kuraa-writer/feature-kit';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
 import type { OverTitleDocument } from '@kuraa-writer/editor/contract';
-import type { ImageToAdd } from '@kuraa-writer/editor-kit';
+import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import { relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, IMAGE, UNSPLASH_PAGE } from './cover.js';
 import { KEY, SEARCH, USED } from './routes.js';

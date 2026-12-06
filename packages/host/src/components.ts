@@ -2,7 +2,6 @@
 // tools (toolchains processes may use, downloaded on request: tools.ts),
 // renderers (documents rendered with no environment: decision 0107) and
 // devices (what people send documents to, by their own pairing: decision 0181) and
-// format services (what the host does for a shown type beyond serving its bytes: 0219),
 // separate components that meet only through @kuraa-writer/run-kit. The host imports
 // none: whoever starts it passes them (the command line, the desktop app and
 // `pnpm dev` pass @kuraa-writer/run-components, plus any named with --component). A component
@@ -12,7 +11,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { acknowledgmentProblem, type Acknowledgment } from '@kuraa-writer/kernel';
-import { RUN_ID, type Engine, type Environment, type Device, type FormatService, type Renderer, type RunComponent, type Tool } from '@kuraa-writer/run-kit';
+import { RUN_ID, type Engine, type Environment, type Device, type Renderer, type RunComponent, type Tool } from '@kuraa-writer/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
@@ -20,8 +19,6 @@ export interface RunComponents {
   tools: Map<string, Tool>;
   renderers: Map<string, Renderer>;
   devices: Map<string, Device>;
-  /** By the shown type each serves. */
-  formats: Map<string, FormatService>;
   /** The open-source projects they rest on (0267), in the order they were loaded: one said by two, once. */
   acknowledgments: Acknowledgment[];
 }
@@ -60,11 +57,6 @@ function check(component: unknown, from: string): RunComponent {
     if (typeof d?.id !== 'string' || !RUN_ID.test(d.id)) throw new Error(`${from}: a device needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (typeof d.label !== 'string' || !declares(d.credential) || typeof d.credential.reach !== 'string' || typeof d.open !== 'function') throw new Error(`${from}: the device "${d.id}" needs a label, its pairing (a label, what pairing reaches and check()) and open().`);
   }
-  for (const f of p.formats ?? []) {
-    // Its type names it in the API's paths.
-    if (typeof f?.type !== 'string' || !RUN_ID.test(f.type)) throw new Error(`${from}: a format service needs the id of the shown type it serves, of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
-    if (typeof f.label !== 'string' || typeof f.open !== 'function') throw new Error(`${from}: the format service for "${f.type}" needs a label and open().`);
-  }
   // A personal backup is no run component's since 0422: the core copies, and a feature describes a kind (kuraa.backups).
   if ('syncs' in p) throw new Error(`${from}: it brings syncs, which Kuraa no longer takes (0422): a feature describes a kind of personal backup by contributing to "kuraa.backups".`);
   if (p.acknowledges !== undefined && !Array.isArray(p.acknowledges)) throw new Error(`${from}: its acknowledges is a list.`);
@@ -97,7 +89,7 @@ async function importComponent(spec: string): Promise<unknown> {
 
 /** Components given as modules already loaded, or as a path or package name to load. */
 export async function loadRunComponents(components: (RunComponent | string)[] = []): Promise<RunComponents> {
-  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), renderers: new Map(), devices: new Map(), formats: new Map(), acknowledgments: [] };
+  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), renderers: new Map(), devices: new Map(), acknowledgments: [] };
   for (const entry of components) {
     const from = typeof entry === 'string' ? entry : (entry as Partial<RunComponent>)?.name ?? 'a run component';
     const component = check(typeof entry === 'string' ? await importComponent(entry) : entry, from);
@@ -120,10 +112,6 @@ export async function loadRunComponents(components: (RunComponent | string)[] = 
     for (const d of component.devices ?? []) {
       if (out.devices.has(d.id)) throw new Error(`Two run components define the device "${d.id}" (the second is ${from}).`);
       out.devices.set(d.id, d);
-    }
-    for (const f of component.formats ?? []) {
-      if (out.formats.has(f.type)) throw new Error(`Two run components serve the format "${f.type}" (the second is ${from}).`);
-      out.formats.set(f.type, f);
     }
     for (const a of component.acknowledges ?? []) if (!out.acknowledgments.some((b) => b.name === a.name)) out.acknowledgments.push(a);
   }

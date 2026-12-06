@@ -10,8 +10,6 @@
 //                       (decision 0045)
 //   @kuraa-writer/device-remarkable  reMarkable, a device people send documents to,
 //                       paired with their own account (decision 0181)
-//   @kuraa-writer/office       office documents (.docx, .odt) edited by LibreOffice's
-//                       own WebAssembly build, run in the host (decision 0219)
 //
 // And the features whose host half runs under Node alone (`runtimes`), so not among
 // @kuraa-writer/features (which the phone's host, under Bare, has too): passed beside
@@ -35,13 +33,13 @@ import tinytexComponent from '@kuraa-writer/tool-tinytex';
 import zoteroFeature from '@kuraa-writer/references-zotero';
 import zoteroPackage from '@kuraa-writer/references-zotero/package.json' with { type: 'json' };
 import remarkableComponent from '@kuraa-writer/device-remarkable';
-import officeComponent from '@kuraa-writer/office/component';
 import kokoroFeature from '@kuraa-writer/voice-kokoro';
 import kokoroPackage from '@kuraa-writer/voice-kokoro/package.json' with { type: 'json' };
 import cloudVoicesFeature from '@kuraa-writer/voice-cloud';
 import cloudVoicesPackage from '@kuraa-writer/voice-cloud/package.json' with { type: 'json' };
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, remarkableComponent, officeComponent];
+
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, remarkableComponent];
 
 /** The features that run under Node alone, passed beside @kuraa-writer/features' (`features`). */
 export const nodeFeatures = [zoteroFeature, kokoroFeature, cloudVoicesFeature];

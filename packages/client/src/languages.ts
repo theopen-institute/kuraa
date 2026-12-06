@@ -4,13 +4,13 @@
 // coloured in style.css for light and dark themes.
 //
 // The languages are CodeMirror's own list (@codemirror/language-data: some 140, each
-// loaded as it is first wanted, 0336), and those the formats give (FormatEditor.languages:
+// loaded as it is first wanted, 0336), and those the formats give (their page halves' `languages`, 0428 §1:
 // BibTeX, format-text's). One not loaded yet is null from languageSupport, and loaded by
 // loadLanguage: what highlights with it asks for it, and highlights again once it comes.
 import { LanguageDescription, LanguageSupport, StreamLanguage, type Language, type StreamParser } from '@codemirror/language';
 import { languages as KNOWN } from '@codemirror/language-data';
 import { tags as t, tagHighlighter } from '@lezer/highlight';
-import type { HighlightLanguage } from '@kuraa-writer/editor-kit';
+import type { HighlightLanguage } from '@kuraa-writer/format-kit';
 
 export const highlighter = tagHighlighter([
   { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], class: 'tok-comment' },
@@ -47,7 +47,7 @@ const describe = (n: string): LanguageDescription | null => (n ? LanguageDescrip
 
 const loaded = new Map<string, LanguageSupport>();
 
-/** Languages the formats give (FormatEditor.languages, 0298: BibTeX, format-text's), by name; after the client's own. */
+/** Languages the formats give (their page halves' `languages`, 0298: BibTeX, format-text's), by name; after the client's own. */
 const given = new Map<string, () => LanguageSupport>();
 /** Their other names, each to its name. */
 const givenAliases = new Map<string, string>();
@@ -56,7 +56,7 @@ const givenAliases = new Map<string, string>();
 let lastGiven: { readonly [name: string]: HighlightLanguage } | null = null;
 
 /**
- * The formats' languages, as the page has them now (`kuraa.formats`' `languages`: their editor modules', whether or not
+ * The formats' languages, as the page has them now (`kuraa.formats`' `languages`: their page halves', whether or not
  * their editing is on), set by the editor as it opens a document and as they change.
  */
 export function setFormatLanguages(languages: { readonly [name: string]: HighlightLanguage }): void {

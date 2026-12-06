@@ -1,11 +1,82 @@
 // The Library's contract (0146): what other components may rely on. Its page part offers the person's reference
 // libraries (0177, `CoreHost.references` until 0298) as a service in the page (`PagePart.services`): a feature that
 // says it uses it (`uses: [REFERENCE_SERVICE]`) has it, while the Library is in use, from
-// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`shell.providers`' `citing`).
-import type { Quotation } from '@kuraa-writer/editor-kit';
+// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`shell.providers`' `citing`), whose types are
+// its own (0428 §1: citing's types left the format contract for the contract of whoever offers citing): an editor module
+// that cites (format-pandoc's) has it from its editor, `ctx.service(CITING_SERVICE)`, naming it in its manifest's `uses`.
 
 /** The person's reference libraries, by name, as a feature asks for them (`ctx.service<ReferenceService>(REFERENCE_SERVICE)`). */
 export const REFERENCE_SERVICE = 'library.references';
+
+/**
+ * Citing, by name, as an editor module that cites asks its editor for it (`ctx.service<EditorReferences>(CITING_SERVICE)`,
+ * format-kit's `EditorContext.service`, 0428 §1): what @ searches and puts in the bibliography, the provider of the
+ * shell's `citing` slot the workspace has chosen (the Library's, 0177), handed on by the editor. Absent where nothing
+ * cites. @since library.citing 1.0
+ */
+export const CITING_SERVICE = 'library.citing';
+
+// ── Citing (0177, 0215): the editors' @, given by the Library (shell.providers' citing) ──────────────────────────────
+
+/**
+ * What an item of a reference library dragged from a panel carries (0177, step 2): its address, under this type.
+ * An editor that cites takes the drop where it lands, as `EditorReferences.onInsert` does at the cursor.
+ */
+export const REFERENCE_DRAG_TYPE = 'application/x-kuraa-reference';
+
+/** An item of a reference library, as a picker shows it. */
+export interface ReferenceMatch {
+  /** Its address in the library, which never changes. */
+  id: string;
+  /** The citation key it says it has, if any (the key it gets may differ: see `cite`). */
+  key: string | null;
+  /** Family names, in order. */
+  authors: string[];
+  year: string;
+  title: string;
+  /** The library it is in, given where matches come from more than one. */
+  library?: string;
+}
+
+/**
+ * The reference libraries of the person typing (0177: Zotero), through the host, with their own key: every
+ * library it reaches that they have not switched off. `file` is a CSL JSON bibliography, from the workspace's
+ * top; null for the workspace's own (0195: `.kuraa/references.json`, read with every document, named in no header),
+ * where the core's editor cites into.
+ */
+export interface EditorReferences {
+  /** Items matching what was typed, less those `file` already holds; the source's name; why none, if none can be. */
+  search(text: string, file: string | null): Promise<{ label: string; items: ReferenceMatch[]; reason?: string }>;
+  /** Put an item in the bibliography: the key it has there (kept if it was there already), and that file. Rejects with words to show. */
+  cite(id: string, file: string | null): Promise<{ key: string; file: string }>;
+  /**
+   * Be asked to cite an item where the cursor is (from a panel browsing a library, 0177 step 2): `insert` does it,
+   * saying whether it did (rejecting with words to show if citing failed); `lastFocused` is when the editor last
+   * had focus (ms; 0 never), so the one last written in is asked; `where`, its document and its cursor's place, kept
+   * as it closes, so a citation asked for once it is open again (0179: from an item's page) goes where the cursor was
+   * (`at`; `insert` says false where the document is not yet there to put it). `quote`, where the editor writes
+   * quotations (0215), puts one there as `insert` puts a citation. Returns how to stop. Absent where
+   * nothing will ask (a component's own editor for a note).
+   */
+  onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }, quote?: (q: Quotation, at?: number) => Promise<boolean>): () => void;
+}
+
+/**
+ * Words quoted from a source, with what to cite them by (0215: a passage of a PDF, Quote): put where the cursor is,
+ * as an editor that cites writes a quotation (Pandoc's Markdown: a short one in quotation marks, a long one a block
+ * quote, each with its citation and locator). Cited by an item of a library (`id`, its entry put in the bibliography
+ * as citing it from the Library does) or by an entry the workspace's bibliography has (`key`).
+ */
+export interface Quotation {
+  /** The words, as read from the source: lines ended where the source's lines ended, paragraphs by a blank line. */
+  text: string;
+  /** Where in the source, as a citation's locator says it: 'p. 12'. */
+  locator?: string;
+  /** An item of a library, cited as `cite` cites it. */
+  id?: string;
+  /** An entry's key in the workspace's bibliography. */
+  key?: string;
+}
 
 /** A reference source (Zotero) as the person has it: whose key is added, and the libraries switched on. */
 export interface ReferenceSourceView {

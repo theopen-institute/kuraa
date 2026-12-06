@@ -467,7 +467,7 @@ export interface RenderDrawing {
   file: string;
 }
 
-/** A block's text as drawings are matched by it: its lines' ends `\n`, without what is blank at its end (the kernel's `drawingText`, as editor-kit gives it). */
+/** A block's text as drawings are matched by it: its lines' ends `\n`, without what is blank at its end (the kernel's `drawingText`, as format-kit gives it). */
 export const renderDrawingText: (text: string) => string = drawingText;
 
 export interface RenderRequest {

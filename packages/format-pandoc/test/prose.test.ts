@@ -37,8 +37,8 @@ describe('a Markdown document’s prose', () => {
     expect(wordChange(markdownProse(before), markdownProse(after))).toEqual({ net: 2, added: 2 });
   });
 
-  it('is a type with header fields, whose text is Markdown a book is made of', () => {
+  it('is a type with header fields, whose text is what Pandoc reads (toPandoc), a book made of it', () => {
     expect(pandocMarkdown.header).toBeDefined();
-    expect(pandocMarkdown.markdown).toBe(true);
+    expect(pandocMarkdown.toPandoc?.('x')).toBe('x');
   });
 });

@@ -26,8 +26,10 @@ import { publisherOf, type HostFeature } from '@kuraa-writer/feature-kit/host';
 import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa-writer/feature-kit/theme';
 import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/feature-kit/language';
 import type { RunComponent } from '@kuraa-writer/run-kit';
-import { isFormat, type Format } from '@kuraa-writer/editor-kit';
+import { isFormat, type Format } from '@kuraa-writer/format-kit';
+import { isFormatService, type FormatService } from '@kuraa-writer/format-kit/host';
 import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
 import { broughtBy, manifestProblem, manifestSchema, scopeProblem, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
@@ -88,6 +90,8 @@ export interface LoadedComponents {
   clients: ComponentClient[];
   /** Formats' types (0196, step 7), for the host's types after its own. */
   formats: FormatType[];
+  /** Shown types' services (0428 §6: a format's host half's `service`), by the type each serves. */
+  formatServices: [type: string, service: FormatService][];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
   components: ComponentInfo[];
   /** The manifests of those loaded (0403), for the host to give each feature what its manifest names. */
@@ -210,8 +214,6 @@ function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
   if (isRun(item)) {
     const out: [string, string][] = [];
     for (const k of RUN_KINDS) for (const x of listOf(item[k])) if (isObject(x) && typeof x.id === 'string') out.push([RUN_KIND_NAMES[k], x.id]);
-    // A format service is known by the shown type it serves (components.ts).
-    for (const x of listOf(item.formats)) if (isObject(x) && typeof x.type === 'string') out.push(['format service', x.type]);
     return out;
   }
   if (typeof item.id !== 'string') return [];
@@ -222,7 +224,7 @@ function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
 /** A claim's kind (claimsOf) as a manifest's `brings` names it. */
 const BRINGS_OF: { [claim: string]: BringsKind } = {
   feature: 'features', format: 'formats', engine: 'engines', environment: 'environments', tool: 'tools', renderer: 'renderers',
-  device: 'devices', 'format service': 'formatServices',
+  device: 'devices',
 };
 
 function claim(ids: LoadedIds, kind: string, id: string, by: string): void {
@@ -392,7 +394,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
   };
 }
 
-const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], components: [], manifests: [] });
+const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], formatServices: [], components: [], manifests: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
 async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
@@ -470,6 +472,11 @@ function take(item: unknown, from: string, out: LoadedComponents): void {
   }
   if (isFormat(item)) {
     out.formats.push(checkedFormat(item, from));
+    // Its service in the host (0428 §6), a shown type's.
+    if (item.service !== undefined) {
+      if (!isShownType(item.type) || !isFormatService(item.service)) throw new Error(`${from}: its format "${item.type.id}" gives a service, which is a shown type's, with a label and open().`);
+      out.formatServices.push([item.type.id, item.service]);
+    }
     return;
   }
   if (isObject(item) && typeof item.id === 'string') {
@@ -516,7 +523,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       continue;
     }
     for (const [kind, of] of mine) for (const [id, by] of of) claim(ids, kind, id, by);
-    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
+    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats', 'formatServices', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
     out.components.push(info);
   }
   return out;
@@ -560,6 +567,8 @@ export interface ComponentOptions {
   languages?: HostLanguage[];
   clients?: ComponentClient[];
   types?: FormatType[];
+  /** Shown types' services (0428 §6), by the type each serves: the standard formats' (@kuraa-writer/formats/host) where not given. */
+  formatServices?: [type: string, service: FormatService][];
   /** Each package named, as Settings shows it (0196, step 8). */
   components?: ComponentInfo[];
   run?: { components?: (RunComponent | string)[] };
@@ -576,6 +585,7 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
     languages: [...(o.languages ?? []), ...loaded.languages],
     clients: [...(o.clients ?? []), ...loaded.clients],
     ...(loaded.formats.length ? { types: [...(o.types ?? standardTypes), ...loaded.formats] } : {}),
+    ...(loaded.formatServices.length ? { formatServices: [...(o.formatServices ?? standardFormatServices), ...loaded.formatServices] } : {}),
     components: [...(o.components ?? []), ...loaded.components],
     run: { ...o.run, components: run },
   };
@@ -596,7 +606,7 @@ export async function withComponents<T extends ComponentOptions>(o: T, from: { f
   const named = await loadComponents(given, { loaded: loadedIds(o) });
   const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named, named.run)) });
   const both = empty();
-  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
+  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'formatServices', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
   return withLoaded(o, both, [...named.run, ...folder.run]);
 }
 

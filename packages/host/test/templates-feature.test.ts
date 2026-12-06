@@ -152,7 +152,7 @@ describe('Templates', () => {
     expect((await get('templates')).body.defaults).toEqual({ novel: 'Templates/scene.md' });
     const c = await draft('novel/untitled-ab12c.md');
     const begun = pandocMarkdown.serialize(c.read());
-    expect(pandocMarkdown.title!.read(begun)).toBeNull();
+    expect(pandocMarkdown.header!.title!.read(begun)).toBeNull();
     expect(begun).toContain('status: To do');
     expect(begun).toContain('## Where\n\n## Who');
     expect(begun).not.toContain('tmpl01');
@@ -161,7 +161,7 @@ describe('Templates', () => {
     await new Promise((r) => setTimeout(r, 600));
     expect(existsSync(join(dir, 'novel/untitled-ab12c.md'))).toBe(false);
     // Its title typed: made.
-    c.write(pandocMarkdown.parse(pandocMarkdown.title!.write(begun, 'Harbour')).doc);
+    c.write(pandocMarkdown.parse(pandocMarkdown.header!.title!.write(begun, 'Harbour')).doc);
     await until(async () => (existsSync(join(dir, 'novel/untitled-ab12c.md')) ? read('novel/untitled-ab12c.md') : ''), (t) => t.includes('title: Harbour'), 'the file made');
     expect(read('novel/untitled-ab12c.md')).toContain('## Where');
     // Another folder's draft, and the top level's, are blank, until the top level names one.

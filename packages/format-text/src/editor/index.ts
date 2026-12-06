@@ -1,6 +1,7 @@
 // What the text type does in the page: the languages it highlights files in that the client has none of (0298: the
-// client's own until then). Its files are laid out and highlighted by the client (the type's `lines` layout).
-import type { FormatEditor, HighlightLanguage } from '@kuraa-writer/editor-kit';
+// client's own until then), its page half's `languages` (0428 §1), for any surface. Its files are laid out and
+// highlighted by the editor (the type's `lines`); it has no editor module.
+import type { HighlightLanguage } from '@kuraa-writer/format-kit';
 
 // BibTeX has no CodeMirror mode. Entries are `@type{key, field = {value} # "value", …}`;
 // text outside entries is ignored by BibTeX, so it shows as a comment.
@@ -64,6 +65,5 @@ const bibtex: HighlightLanguage<BibState> = {
   },
 };
 
-export const textEditor: FormatEditor = {
-  languages: { bibtex: bibtex as HighlightLanguage },
-};
+/** The languages it gives, by name. */
+export const textLanguages: { [name: string]: HighlightLanguage } = { bibtex: bibtex as HighlightLanguage };

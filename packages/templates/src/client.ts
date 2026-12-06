@@ -97,7 +97,7 @@ export const templatesClient = definePage('templates', (ctx) => {
             ];
           }
           // A document, not a template already: copied into the templates folder.
-          if (!ctx.files.typeOf(path)?.title || inTemplates(path, folders.value) !== null) return [];
+          if (!ctx.files.typeOf(path)?.header?.title || inTemplates(path, folders.value) !== null) return [];
           return [{ label: S.saveAsTemplate, testid: 'context:save-as-template', run: () => void saveAsTemplate(ctx, path) }];
         },
       }),

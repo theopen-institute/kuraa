@@ -12,25 +12,24 @@
 // YAML writes the whole header (asking first if that would undo someone
 // else's change).
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
-import type { HeaderField, HeaderFormContext, HeaderSpec } from '@kuraa-writer/editor-kit';
-import type { EditorView } from 'prosemirror-view';
-import { emptyRequired, entryFor, headerText, mergeHeader, readEntries, today, withRequired, writeHeader, yamlError, type Entry } from './fields.js';
+import type { HeaderField, HeaderFormContext, OpenDocumentHeader } from '@kuraa-writer/format-kit';
+import { emptyRequired, entryFor, mergeHeader, readEntries, today, withRequired, yamlError, type Entry, type FieldsSpec } from './fields.js';
 import { BACK, S } from './strings.js';
 import HeaderList from './HeaderList.vue';
 
-const props = defineProps<{ ctx: HeaderFormContext; spec: HeaderSpec }>();
+const props = defineProps<{ ctx: HeaderFormContext; spec: FieldsSpec }>();
 
 /** Goes up whenever the document changes, or its view is opened again: the form tells the header changed meanwhile. */
 const version = ref(0);
 const stopChanges = props.ctx.onChange(() => version.value++);
 onBeforeUnmount(stopChanges);
 /**
- * The document's live view, asked each time: none for a moment while the editor opens it again (a feature turned on,
+ * The open document's header, asked each time: none for a moment while the editor opens it again (a feature turned on,
  * its format's editing changed), when the form stays as it is, and what was changed here is not lost.
  */
-const liveView = (): EditorView | null => {
+const liveHeader = (): OpenDocumentHeader | null => {
   void version.value;
-  return props.ctx.view();
+  return props.ctx.header();
 };
 const askConfirm = (message: string, ok?: string, danger?: boolean) => props.ctx.ui.askConfirm(message, ok, danger);
 /** Focus an element as it is put on the page (the search, a field added). */
@@ -46,8 +45,8 @@ const name = computed(() => props.ctx.path.slice(props.ctx.path.lastIndexOf('/')
 /** The header as it is now: as it was last seen while the view is being opened again. */
 let seen: string | null = null;
 const live = () => {
-  const v = liveView();
-  if (v && !v.isDestroyed) seen = headerText(v.state.doc, props.spec);
+  const h = liveHeader();
+  if (h) seen = h.text();
   return seen;
 };
 
@@ -205,26 +204,26 @@ async function commit(): Promise<boolean> {
     problem.value = (e as Error).message;
     return false;
   }
-  // The view being opened again as the window closes: written once it is back.
-  const view = await viewBack();
-  if (!view) return false;
+  // The document being opened again as the window closes: written once it is back.
+  const header = await headerBack();
+  if (!header) return false;
   if (p.whole && live() !== opened && !(await askConfirm(S.overwriteAsk, S.saveMine))) return true;
-  if (p.text !== live()) writeHeader(view, props.spec, p.text);
+  if (p.text !== live()) header.write(p.text);
   return true;
 }
-/** The live view, now or once the editor has opened the document again (none, after a while: not written yet). */
-function viewBack(ms = 10_000): Promise<EditorView | null> {
-  const now = liveView();
-  if (now && !now.isDestroyed) return Promise.resolve(now);
+/** The open header, now or once the editor has opened the document again (none, after a while: not written yet). */
+function headerBack(ms = 10_000): Promise<OpenDocumentHeader | null> {
+  const now = liveHeader();
+  if (now) return Promise.resolve(now);
   return new Promise((resolve) => {
-    const done = (v: EditorView | null) => {
+    const done = (v: OpenDocumentHeader | null) => {
       clearTimeout(timer);
       stop();
       resolve(v);
     };
     const timer = setTimeout(() => done(null), ms);
-    const stop = watch(liveView, (v) => {
-      if (v && !v.isDestroyed) done(v);
+    const stop = watch(liveHeader, (v) => {
+      if (v) done(v);
     });
   });
 }
@@ -325,7 +324,7 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
           </template>
           <p v-if="e.error" class="header-error">{{ e.error }}</p>
           <p v-else-if="missing.includes(e.key)" class="header-error" data-testid="header-required">{{ needs([e.key]) }}</p>
-          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'yaml' && e.field.kind !== 'structured'" class="header-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
+          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'structured'" class="header-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
           <p v-else-if="e.field?.description" class="header-help">{{ e.field.description }}</p>
           <p v-else-if="!e.field" class="header-help">{{ S.own }}</p>
         </div>

@@ -7,7 +7,7 @@
 // are never moved after that, since moving one (a delete and an insert, to
 // Yjs) would lose what someone else is typing in it at the time. In a note,
 // Enter goes back to the text and Shift+Enter starts a new paragraph.
-import type { EditorContext } from '@kuraa-writer/editor-kit';
+import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';

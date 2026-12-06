@@ -42,6 +42,12 @@ export const sharedExternal = {
   setup(b) {
     const exact = new RegExp(`^(${HOST_SHARED.map((n) => n.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})$`);
     b.onResolve({ filter: exact }, (args) => ({ path: args.path, external: true }));
+    // A shared module imported from within its own package (format-pandoc's page and host halves, its contracts: 0428
+    // §7): the shared one too, by its name, as the page's build has it; else the bundle carried a copy of its own.
+    b.onResolve({ filter: /^\./ }, (args) => {
+      const name = args.importer && ENTRY_FILES.get(resolve(dirname(args.importer), args.path).replace(/\.js$/, '.ts'));
+      return name ? { path: name, external: true } : undefined;
+    });
   },
 };
 
@@ -49,7 +55,7 @@ export const sharedExternal = {
 export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.mjs`;
 
 /** run-kit's kind modules (0326), each shared, and re-exported by its entry. */
-const RUN_KINDS = ['code', 'devices', 'formats'];
+const RUN_KINDS = ['code', 'devices'];
 
 /** The source files that are themselves shared modules: imported from within their package, still the shared one. */
 const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa-writer/')).map((n) => [sourceOf(n), n]));

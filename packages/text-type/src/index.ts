@@ -157,9 +157,8 @@ export function createTextType(opts: TextTypeOptions): DocumentType {
     schema: textSchema,
     parse: (text) => parseText(text),
     serialize: (doc) => serializeText(doc),
-    // Its documents are lines (format 3.4, 0428 §1), as the editor's layout below says until 4.0.
+    // Its documents are lines (0428 §1): the editor lays them out and highlights them so.
     lines: { line: 'line', eolAttr: 'eol', languageOf },
-    editor: { layout: { kind: 'lines', line: 'line', eolAttr: 'eol', languageOf } },
   };
 }
 

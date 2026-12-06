@@ -415,7 +415,7 @@ export class WorkspaceIndex {
         const path = this.paths.get(h.id)!;
         const f = fact(path);
         const values = shownValues(f, conditions, setOf(path, f));
-        files.push({ path, type: f.type, ...(this.ctx.typeOf(path)?.title ? { title: f.title } : {}), live: false, lines: [], more: false, ...(values.length ? { values } : {}) });
+        files.push({ path, type: f.type, ...(this.ctx.typeOf(path)?.header?.title ? { title: f.title } : {}), live: false, lines: [], more: false, ...(values.length ? { values } : {}) });
       }
       return { mode: 'words', files, truncated: hits.length > page, total, ...(conditions.length ? { conditions } : {}) };
     }

@@ -6,7 +6,8 @@
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
 import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
-import type { FormatEditor } from '@kuraa-writer/editor-kit';
+import type { FormatEditor } from '@kuraa-writer/format-kit/prosemirror';
+import type { FormatPage } from '@kuraa-writer/format-kit';
 import type { BlocksService, OpenDocument, OpenIn } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import type { Json } from '@kuraa-writer/feature-kit';
@@ -102,6 +103,8 @@ export interface PaneGroupApp {
   showPage: (feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }) => boolean;
   fileAt: (p: string | null) => TreeFile | null;
   editorFor: (typeId: string) => FormatEditor | undefined;
+  /** A format's page half (0428 §1: its Source view's look), whether or not its editing is on. */
+  formatPage: (typeId: string) => FormatPage | null;
   /** A pane's open document (0423 §3: `OpenDocument`), once its surface has said it is open. */
   documentOf: (group: string) => OpenDocument | null;
   /** Goes up as a pane's document changes: what follows it is told. */
@@ -282,6 +285,7 @@ defineProps<{
           :type="v.type"
           :path="v.pane.viewing.commit?.path || v.path"
           :format-editor="app.editorFor(v.type.id)"
+          :format-page="app.formatPage(v.type.id)"
           :now="() => app.paneText(v.id)"
           :can-restore="!app.readOnlyIn(v.id)"
           :blocks="app.blocks"

@@ -41,6 +41,6 @@ describe('a past version restored', () => {
     const broken = '---\ntitle: [unclosed\n---\n\nRain.\n';
     expect(keepingFields(md, broken, NOW, keep)).toBe(broken);
     // Its other fields as the version had them: its title, here.
-    expect(md.title!.read(keepingFields(md, '---\ntitle: Storm\n---\n', NOW, keep))).toBe('Storm');
+    expect(md.header!.title!.read(keepingFields(md, '---\ntitle: Storm\n---\n', NOW, keep))).toBe('Storm');
   });
 });

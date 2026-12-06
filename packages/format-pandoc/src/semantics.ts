@@ -1,14 +1,14 @@
 // What a Pandoc document's nodes mean (0428 §3, format 3.4: `DocumentType.semantics`), for what reads documents of
 // any type without knowing Pandoc's node names: its headings, links, links to documents, images, footnotes, code and
-// line breaks, and the nodes made in its schema. Read from the same nodes as `pandocOutline`, `pandocLinks` and the
-// hints (`pandocNodeViews`), which no reader outside the format asks for meaning since 0428 step 2.
+// line breaks, and the nodes made in its schema (0428 §3: what the type's `outline`, `links` and 0002's hints said
+// before format 4.0, which took them away).
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { DocumentSemantics } from '@kuraa-writer/kernel';
 
 /**
  * A fenced block's language, as Pandoc reads its info string: its first word (```python, ```python title="x"), or the
  * first class of its attributes (```{.python}, ```{#d1 .python}), or written as a chunk (```{r}, ```{r label}); lowercase,
- * null where it names none. As a block renderer's language is read (editor-kit's `blockLanguage`), so the two agree.
+ * null where it names none. As a block renderer's language is read (format-kit's `blockLanguage`), so the two agree.
  */
 export function fenceLanguage(info: string): string | null {
   const s = info.trim();

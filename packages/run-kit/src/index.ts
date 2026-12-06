@@ -24,8 +24,6 @@
 //
 // Each feature's manifest requires the point it contributes to at the version it was written for (0403), and the host
 // passes over a contribution to one it does not serve. What runs on Node alone (finding a program, the workspace's
-// files) is `@kuraa-writer/run-kit/node`'s. Devices are still a run component's (`defineRunComponent`, `./devices`)
-// until 0427's Devices merge.
+// files) is `@kuraa-writer/run-kit/node`'s.
 export * from './base.js';
 export * from './code.js';
-export * from './devices.js';

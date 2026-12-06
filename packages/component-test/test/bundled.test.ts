@@ -89,4 +89,11 @@ function render(_ctx) {
     const other = folder('classes-other', { 'dist/client.js': page('panel') });
     expect(await classProblems(other, { id: 'acme.x', page: './dist/client.js' })).toEqual([expect.stringMatching(/draws the class "panel", which does not start with "acme-x-"/)]);
   });
+
+  it('reads the styles of a page half whose bundled library asks the page’s document for something as it loads', async () => {
+    const at = folder('classes-document', {
+      'dist/client.js': `import { definePage } from "@kuraa-writer/feature-kit/client";\nvar element = document.createElement("i");\nexport default definePage("acme.x", () => ({ styles: ".acme-x-panel { color: red } .panel { color: blue }" }));`,
+    });
+    expect(await classProblems(at, { id: 'acme.x', page: './dist/client.js' })).toEqual([expect.stringMatching(/selector "\.panel" names none of its own classes/)]);
+  });
 });

@@ -1,6 +1,6 @@
 # 0427 · Run-kit's kinds become their brokers' points
 
-**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3); read aloud built ("Read aloud, as built", in §4); the end of run components built ("The end of run components, as built", in §6).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
+**Status: decided (2026-12-06); H8a built ("H8a, as built", in §5); References built ("References, as built", in §3); read aloud built ("Read aloud, as built", in §4); the end of run components built ("The end of run components, as built", in §6); Devices built ("Devices, as built", in §4).** The owner took every recommendation (the questions at the end). This is the record that [0426](0426-every-component-sealed.md)'s H8 leaves "to a record
 of its own, which decides their members". It builds [0418](0418-the-core-the-shell-and-surfaces.md) §9 (brokers,
 providers and consumers) and 0418's "What follows", 5. It changes:
 
@@ -261,6 +261,63 @@ write switch (its settings).
 - **The pairing** declares `seat: true` (§5), so a seat keeps it as 0385 does. It is moved once from
   `devices/remarkable` to `features.device-remarkable/pairing`, in a seat's folder too. Without that move, the person
   pairs again with a new one-time code.
+
+*Devices, as built (6 December).* Devices the broker, device-remarkable its provider, both sealed (0426 §3, with H9:
+0426's "H9, as built"), and the last run kind gone. Checked against the code, and where it differs from the above:
+
+- **The contract** is `packages/devices/src/kinds.ts`, given by `@kuraa-writer/devices/contract`, which the host now
+  shares as the page does (`shared-modules.json`): `DEVICE_KINDS` (`devices.kinds` 1.0), `DeviceConnections` and
+  `DEVICE_CONNECTIONS` (`devices.connections` 1.0), and `run.devices` 1.1's types moved whole (`@since` tags
+  dropped, all 1.0 now). Four differences:
+  - `open()` returns a promise: the provider reads its pairing with `ctx.credential`, which is asynchronous, as
+    References' `open` does.
+  - There is no `credential` member: the pairing is the provider's own credential, which Devices never names, as in
+    References and read aloud. Devices lists each device with the feature that gives it (`DeviceListed.feature`), and
+    its panel links there (Settings › Components › You, the provider's row, where the pairing is entered).
+  - run-kit's pages ability, `DevicePages`, is `DeviceDocumentPages`: Devices' contract already has a `DevicePages`
+    (a document's pages as the page reads them).
+  - The marks made on a page (`DeviceHighlight`, `DeviceInk`, `InkPlace`) and `SentComment` are feature-kit's
+    (`pdf-marks.ts`, in `kuraa.host` 5.0, which no release has carried), given again by Devices' contract: References'
+    contract writes a library's PDF with them too (`PdfMarkWrite`), and the two contracts cannot take them from each
+    other (Devices depends on References, and each is shared on one side the other is not).
+- **The broker** (`broker.ts`, in Devices' person part) reads the kinds contributed, opens each device once for the
+  person and every workspace, forgets a connection as its provider says its account changed, fans each change out,
+  and gives a device without `pages.edit`, `library.makeFolder` and `library.trash` while changing it from Kuraa is off.
+  The switch is kept on this computer (`kept('writes')`, where the move puts the old one) and carried to every computer
+  of the person's by Devices' setting for them (`writes`, `{ <device>: true | false }`): Devices' panel writes both,
+  and where the setting says of a device, what is kept follows it as the part starts and as the setting changes. (A
+  setting that won outright, as first built, left a switch made by the route alone, on this computer, overruled.)
+- **What the core kept** is Devices' own: `kept('pdf-links')`, the notebooks linked `kept('links', { yours: true })`,
+  and `kept('writes')`. The PDF a document is sent as, and the workspace an origin names, are `kuraa.rendered`'s.
+- **device-remarkable** is a person's feature (`scope: "person"`, `runtimes` node, `onByDefault`), requiring
+  `kuraa.host` 5.0 and `devices.kinds` 1.0, `may` network. Its person part contributes the kind; `remarkableDevice`
+  stays for its tests and the browser tests. The cloud's hosts (`webapp-prod.cloud.remarkable.engineering`,
+  `*.remarkable.com`) are its pairing's `hosts`, not the manifest's: a credential's hosts are the feature's too
+  (network.ts), so one list says both. Its requests go through `ctx.fetch` (what checks the pairing, the credential
+  context's), paced as one; the socket that tells of syncs is rmapi-js's own, which no `fetch` sees. `pace.json`,
+  `cloud.json` and `origins.json` are in `ctx.cacheDir()`: the computer's cache (`features/device-remarkable`), shared
+  by every Kuraa on it, or a seat's own; the last two are deleted as the pairing is. The pairing says `seat: true`.
+- **The account keeps what it says of itself**: `CredentialAccount.limits` (feature-kit, unreleased 5.0), kept beside a
+  credential (`plainKeeper`), so a reMarkable account not on Connect is still said in its row and in Devices.
+- **The move** (`packages/host/src/devices-moved.ts`), as the person's parts start, beside their key and in a seat's
+  folder: the pairing to `features.device-remarkable/pairing` (sealed again under its new name where the person's
+  other computers had it), its `writes` to `features/devices/writes.json`, `devices/links/` and `devices/pdf-links.json`
+  (or the older `pdf-links.json`) to `features/devices/`, and `devices/cache/remarkable/` to the provider's cache.
+  Never over what is there; what could not be moved stays, said in the log.
+- **Gone**: run-kit's `./devices`, `RunComponent`, `defineRunComponent` and `kuraa.run.devices` (refused by name in a
+  manifest, saying where devices went); the core's `kuraa.devices` service; the host's `devices.ts`, `devices-service.ts`,
+  `loadDevices`, `RunProviders.devices` and `.acknowledgments` (a feature says its own); the loader's run components
+  (`LoadedComponents.run`, `isRun`, `RUN_KINDS`; `run.components` is the names given with `--component` alone);
+  `BRINGS.devices` and `ComponentInfo.brings` `'device'`; the `devices` credential kind; and Settings › Components'
+  Devices section, with `ComponentKind` `'devices'` (feature-kit's client, `kuraa.page` 5.0, unreleased). `shell.settings`'
+  `beside` is left in its point, which nothing now uses. run-components gives `deviceKinds` (in `nodeFeatures`), and a
+  server's seats have them where they keep their people's credentials.
+- **Sealed**: both lose their `"unsealed"` mark. Devices' classes start with `devices-` (`device-doc…` is
+  `devices-document…`, `device-…` `devices-…`, the bar menu, ink, page ink, page text and PDF link classes prefixed, the
+  view's root `devices-view`), its eight `<style>` blocks are `styles.css`, returned as its page part's `styles`, and
+  it imports only shared modules. `component-classes.test.ts` listed no exception for either.
+- **The tablet trial is the owner's**: the browser tests run a provider of their own and rmapi-js's test cloud; no
+  real tablet has been paired, moved or written to from this build.
 
 ### Read aloud
 

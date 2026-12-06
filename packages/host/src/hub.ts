@@ -67,8 +67,9 @@ import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
-import { loadDevices, runProviders, type RunProviders } from './run-providers.js';
+import { runProviders, type RunProviders } from './run-providers.js';
 import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
+import type { OpaqueRunner } from './peers/pairing.js';
 import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
@@ -88,7 +89,6 @@ import { readEveryKept } from './credentialed.js';
 import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
 import { FIRST } from './devicePeople.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
-import { letGoOfDevices } from './devices.js';
 import { errorBody } from './error-kinds.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 
@@ -409,6 +409,14 @@ export class Hub {
   private readonly gate: RequestGate;
   /** Where its renders' programs run, where they run in the app's render page (0300). */
   readonly renderPage: RenderPage | null;
+  /**
+   * Where pairing words' OPAQUE steps run (0171): in the render page for a host with no WebAssembly (an iPhone's, where
+   * @serenity-kit/opaque cannot run); here otherwise.
+   */
+  private get opaque(): OpaqueRunner | undefined {
+    const page = this.renderPage;
+    return page && typeof WebAssembly === 'undefined' ? (step, input) => page.opaque(step, input) : undefined;
+  }
 
   constructor(readonly o: HubOptions) {
     if (o.root && o.folder) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder), not both');
@@ -998,7 +1006,7 @@ export class Hub {
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
-    const base = { ...this.o.hosts, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
+    const base = { ...this.o.hosts, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1010,13 +1018,12 @@ export class Hub {
   private renderPages: RendererPage[] = [];
 
   /**
-   * What runs code here (0427 §6: what the features on for the device contribute), and the devices' run components (the
-   * bridge, until 0427's Devices merge); null, saying why in the log, where they cannot be read.
+   * What runs code here (0427 §6: what the features on for the device contribute); null, saying why in the log, where
+   * it cannot be read.
    */
   private async loadComponents(): Promise<RunProviders | null> {
     try {
       const c = runProviders(this.o.hosts?.features, this.o.hosts?.manifests, { on: (id) => this.runsHere(id) });
-      loadDevices(this.o.hosts?.run?.components ?? [], c);
       this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
       this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
       return c;
@@ -1284,7 +1291,7 @@ export class Hub {
     if (isPairCode(invitation)) {
       tell({ step: 'pairing', slowNetwork: false });
       try {
-        invitation = await redeemed({ bootstrap: this.peerOptions().bootstrap }, invitation, 'invite');
+        invitation = await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, invitation, 'invite');
       } catch (e) {
         if (progress) this.joins.delete(progress);
         throw e;
@@ -1674,10 +1681,10 @@ export class Hub {
 
   /**
    * The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments, beside the core's:
-   * its features', its formats' services' and its devices'. Anyone's to see, as the app's own list is.
+   * its features' (a tablet's among them) and its formats' services'. Anyone's to see, as the app's own list is.
    */
   async acknowledgments(): Promise<Acknowledgment[]> {
-    const out = [...((await this.loadComponents())?.acknowledgments ?? [])];
+    const out: Acknowledgment[] = [];
     // And its shown types' services' (0428 §6: LibreOffice's).
     for (const [, s] of this.o.hosts?.formatServices ?? standardFormatServices) {
       for (const a of acknowledgmentsOf(s.acknowledges, (why) => this.log(`the service ${s.label}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
@@ -1727,7 +1734,7 @@ export class Hub {
         throw new HttpError(400, info?.problem ?? `${from} could not be loaded`);
       }
       const hosts = this.o.hosts ?? {};
-      this.o.hosts = withLoaded(hosts, loaded, [...(hosts.run?.components ?? []), ...loaded.run]);
+      this.o.hosts = withLoaded(hosts, loaded);
       this.log(`added the component ${info.label} (${id}) from ${from}`);
       await this.reconfigure();
       return this.settingsView();
@@ -2486,11 +2493,10 @@ export class Hub {
       const without = {
         ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), languages: less(hosts.languages, before?.languages), clients: less(hosts.clients, before?.clients),
         components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
-        run: { ...hosts.run, components: less(hosts.run?.components, before?.run) },
       };
       // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
       const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });
-      this.o.hosts = withLoaded(without, loaded, [...without.run.components, ...loaded.run]);
+      this.o.hosts = withLoaded(without, loaded);
       this.dev.set(dir, loaded);
       const problem = loaded.components[0]?.problem;
       this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
@@ -2592,7 +2598,7 @@ export class Hub {
         const gone = new Set(away.revoked.map((r) => r.key));
         await recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
       } else {
-        const line = isPairCode(typed) ? await redeemed({ bootstrap: this.peerOptions().bootstrap }, typed, 'identity') : typed;
+        const line = isPairCode(typed) ? await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'identity') : typed;
         theirs(readIdentityLine(line));
         await importPerson(line);
         const you = youOfLine(line);
@@ -2646,10 +2652,6 @@ export class Hub {
     void Promise.all(saves).then(() => o.saved?.());
     await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
     this.hosts.clear();
-    // A seat's person's devices (0385): not heard or held open while nobody uses the seat. On a device several people
-    // use (0402), its person's, as another may be signed in next.
-    if (this.o.seatCredentials) letGoOfDevices(this.o.seatCredentials.folder);
-    if (this.personDir) letGoOfDevices(this.personDir);
   }
 }
 
@@ -2673,7 +2675,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
     const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag', loaded: loadedIds(hosts ?? {}) });
     dev.set(resolve(dir), loaded);
-    hosts = withLoaded(hosts ?? {}, loaded, [...(hosts?.run?.components ?? []), ...loaded.run]);
+    hosts = withLoaded(hosts ?? {}, loaded);
   }
   const hub = new Hub(hosts ? { ...options, hosts } : options);
   hub.watchComponents(dev);

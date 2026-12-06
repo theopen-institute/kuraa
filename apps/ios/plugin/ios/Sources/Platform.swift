@@ -349,7 +349,7 @@ enum SystemSearch {
 
 /**
  * The system's key store (0391, step 4: `keyStore`): the Keychain's generic passwords of the app's own, each by its
- * name (`devices/remarkable`), readable after the phone is first unlocked (the background rounds sync while it is
+ * name (`features.device-remarkable/pairing`), readable after the phone is first unlocked (the background rounds sync while it is
  * locked), and on this phone only: neither in its backups nor in iCloud's Keychain (the person's computers have their
  * credentials by 0206's sealed copies).
  */

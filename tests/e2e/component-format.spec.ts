@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEYS } from './env.js';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
-import { codeFeatures, codeManifests, standardDevices } from '../../packages/run-components/src/index.js';
+import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -22,7 +22,7 @@ test('a format from a package: its documents opened and edited, its type the hos
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests], timings: TIMINGS, run: { components: [...standardDevices, LINES] } },
+    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests], timings: TIMINGS, run: { components: [LINES] } },
   });
   const w = await hub.hub.create('Notes');
   writeFileSync(join(w.path, 'todo.lines'), 'bread\nmilk\n');

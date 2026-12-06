@@ -63,7 +63,7 @@ test('an image dragged narrower by its handle, and placed by its bar', async ({ 
   const image = editor.getByTestId('image');
   await expect(image.locator('img')).toHaveAttribute('src', /^blob:/);
   // Alone on its line: centred, as it says nothing.
-  await expect(editor.locator('p.image-alone')).toHaveAttribute('data-align', 'center');
+  await expect(editor.locator('p.format-pandoc-image-alone')).toHaveAttribute('data-align', 'center');
 
   await image.locator('img').click();
   const bar = image.getByTestId('image-bar');
@@ -74,7 +74,7 @@ test('an image dragged narrower by its handle, and placed by its bar', async ({ 
   // The right handle dragged in: centred, both sides move, so the image loses twice the distance.
   const handle = image.getByTestId('image-handle-right');
   await expect(handle).toBeVisible();
-  const line = (await editor.locator('p.image-alone').evaluate((p) => {
+  const line = (await editor.locator('p.format-pandoc-image-alone').evaluate((p) => {
     const s = getComputedStyle(p);
     return p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
   }));
@@ -94,7 +94,7 @@ test('an image dragged narrower by its handle, and placed by its bar', async ({ 
   await expect(bar).toBeVisible();
   await bar.getByTestId('image-align-right').click();
   await expect.poll(saved(file)).toContain(`{width=${width}% fig-align=right}`);
-  await expect(editor.locator('p.image-alone')).toHaveAttribute('data-align', 'right');
+  await expect(editor.locator('p.format-pandoc-image-alone')).toHaveAttribute('data-align', 'right');
   await bar.getByTestId('image-own-size').click();
   await expect.poll(saved(file)).toContain('![The coast](report.md.files/blue.png){fig-align=right}');
 });
@@ -113,7 +113,7 @@ test('an image dragged to the edge of a paragraph: the two in columns; their gap
   await image.locator('img').evaluate((img, at) => {
     const data = new DataTransfer();
     const opts = { bubbles: true, cancelable: true, dataTransfer: data };
-    img.closest('.image-node')!.dispatchEvent(new DragEvent('dragstart', opts));
+    img.closest('.format-pandoc-image')!.dispatchEvent(new DragEvent('dragstart', opts));
     const over = document.elementFromPoint(at.x, at.y)!;
     over.dispatchEvent(new DragEvent('dragover', { ...opts, clientX: at.x, clientY: at.y }));
   }, at);

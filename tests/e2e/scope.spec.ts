@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHost, startHub } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { openSettings } from './settings.js';
+import { openYourSettings } from './sidebar.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
@@ -28,12 +29,12 @@ async function ownHub(o: { workspace?: boolean } = {}) {
   return hub;
 }
 
-/** Settings, with a workspace open or none: ⚙ in the sidebar, else the menu drawn where no navigation is. */
+/** Settings, with a workspace open or none: at the foot of the sidebar's header menu (0429), else the menu drawn where no navigation is. */
 async function openSettingsAnyhow(page: Page): Promise<void> {
-  const sidebar = page.getByTestId('sidebar-settings');
+  const sidebar = page.getByTestId('workspace-switcher');
   const fallback = page.getByTestId('fallback-menu');
   await expect(sidebar.or(fallback).first()).toBeVisible();
-  if (await sidebar.isVisible()) await sidebar.click();
+  if (await sidebar.isVisible()) await openYourSettings(page);
   else {
     await fallback.click();
     await page.getByTestId('fallback-settings').click();

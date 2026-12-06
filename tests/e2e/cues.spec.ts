@@ -42,7 +42,7 @@ test('typing markdown formats the text, and the file keeps that markdown', async
   await expect(editor.locator('s')).toHaveText('gone');
   await expect(editor.locator('sub')).toHaveText('2');
   await expect(editor.locator('a[href="https://example.org"]')).toHaveText('site');
-  await expect(editor.locator('.math-inline')).toHaveCount(1);
+  await expect(editor.locator('.format-pandoc-math-inline')).toHaveCount(1);
 
   // Backspace straight after a cue undoes it, leaving the typed markdown.
   await type(' **raw**');

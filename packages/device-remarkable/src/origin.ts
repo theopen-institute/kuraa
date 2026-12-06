@@ -2,7 +2,7 @@
 // document information says it (`KuraaOrigin`), so any of the person's computers paired with the device can tell,
 // and the workspace keeps no record of what was sent.
 import { PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import type { PdfOrigin } from '@kuraa-writer/run-kit';
+import type { PdfOrigin } from '@kuraa-writer/devices/contract';
 
 /** The key in a PDF's document information that says where Kuraa made it from. */
 export const ORIGIN_KEY = 'KuraaOrigin';

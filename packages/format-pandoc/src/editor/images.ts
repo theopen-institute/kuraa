@@ -9,7 +9,7 @@
 // put one there to find out), and anything else (file:, javascript:) does not.
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import type { EditorContext } from '@kuraa-writer/format-kit/prosemirror';
-import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/kernel';
+import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
@@ -114,7 +114,7 @@ class ImageView implements NodeView {
 
   constructor(private node: PMNode, private readonly view: EditorView, private readonly getPos: () => number | undefined, private readonly ctx: EditorContext) {
     this.dom = document.createElement('span');
-    this.dom.className = 'image-node';
+    this.dom.className = 'format-pandoc-image';
     this.dom.dataset.testid = 'image';
     this.img = document.createElement('img');
     this.img.draggable = false;
@@ -169,7 +169,7 @@ class ImageView implements NodeView {
   private addControls() {
     for (const side of ['left', 'right'] as const) {
       const handle = document.createElement('span');
-      handle.className = `image-handle image-handle-${side}`;
+      handle.className = `format-pandoc-image-handle image-handle-${side}`;
       handle.dataset.testid = `image-handle-${side}`;
       handle.contentEditable = 'false';
       handle.title = 'Drag to resize';
@@ -178,7 +178,7 @@ class ImageView implements NodeView {
       this.dom.append(handle);
     }
     const bar = document.createElement('span');
-    bar.className = 'image-bar';
+    bar.className = 'format-pandoc-image-bar';
     bar.dataset.testid = 'image-bar';
     bar.contentEditable = 'false';
     bar.setAttribute('role', 'toolbar');
@@ -197,7 +197,7 @@ class ImageView implements NodeView {
     const button = (label: string, title: string, testid: string, act: () => void, content?: Node) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'image-bar-button';
+      b.className = 'format-pandoc-image-bar-button';
       b.title = title;
       b.dataset.testid = testid;
       if (content) {
@@ -218,7 +218,7 @@ class ImageView implements NodeView {
         const b = button(ALIGN_LABEL[align], `${ALIGN_LABEL[align]}`, `image-align-${align}`, () => this.setAttrs(withImageAlign(raw, align)), alignIcon(align));
         b.setAttribute('aria-pressed', String(now === align));
       }
-      bar.append(Object.assign(document.createElement('span'), { className: 'image-bar-gap' }));
+      bar.append(Object.assign(document.createElement('span'), { className: 'format-pandoc-image-bar-gap' }));
     }
     if (attrValue(raw, 'width') !== null || attrValue(raw, 'height') !== null) {
       button('Own size', 'Show it at its own size again', 'image-own-size', () => this.setAttrs(withAttr(withAttr(raw, 'width', null), 'height', null)));
@@ -255,9 +255,9 @@ class ImageView implements NodeView {
     const raw = String(this.node.attrs.attrs ?? '');
     let pct = Math.round((startW / whole) * 100);
     handle.setPointerCapture(e.pointerId);
-    this.dom.classList.add('image-resizing');
+    this.dom.classList.add('format-pandoc-image-resizing');
     const badge = document.createElement('span');
-    badge.className = 'image-badge';
+    badge.className = 'format-pandoc-image-badge';
     badge.contentEditable = 'false';
     this.badge = badge;
     this.dom.append(badge);
@@ -273,7 +273,7 @@ class ImageView implements NodeView {
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', done);
       handle.removeEventListener('pointercancel', done);
-      this.dom.classList.remove('image-resizing');
+      this.dom.classList.remove('format-pandoc-image-resizing');
       badge.remove();
       this.badge = null;
       // Its height goes with its width: a height kept would stretch it.
@@ -292,7 +292,7 @@ class ImageView implements NodeView {
     const width = cssLength(attrValue(raw, 'width'));
     const height = cssLength(attrValue(raw, 'height'));
     this.dom.style.width = width ?? '';
-    this.dom.classList.toggle('image-sized', !!width);
+    this.dom.classList.toggle('format-pandoc-image-sized', !!width);
     this.img.style.height = height ?? '';
     if (this.dom.classList.contains('ProseMirror-selectednode')) this.fillBar();
   }
@@ -313,7 +313,7 @@ class ImageView implements NodeView {
     if (!this.badge) this.layout();
     if (src === this.shown) return;
     this.shown = src;
-    this.dom.classList.remove('image-missing', 'image-remote');
+    this.dom.classList.remove('format-pandoc-image-missing', 'image-remote');
     this.ask?.remove();
     this.ask = null;
     this.img.removeAttribute('src');
@@ -334,10 +334,10 @@ class ImageView implements NodeView {
 
   /** In the image's place: where it is, and a button to load it. */
   private askToLoad(url: string) {
-    this.dom.classList.add('image-remote');
+    this.dom.classList.add('format-pandoc-image-remote');
     const ask = document.createElement('button');
     ask.type = 'button';
-    ask.className = 'image-load';
+    ask.className = 'format-pandoc-image-load';
     ask.dataset.testid = 'image-load';
     let where = url;
     try {
@@ -348,7 +348,7 @@ class ImageView implements NodeView {
     ask.addEventListener('click', (e) => {
       e.preventDefault();
       loadedRemote.add(url);
-      this.dom.classList.remove('image-remote');
+      this.dom.classList.remove('format-pandoc-image-remote');
       ask.remove();
       this.ask = null;
       if (this.shown === String(this.node.attrs.src)) this.img.src = url;
@@ -358,7 +358,7 @@ class ImageView implements NodeView {
   }
 
   private missing() {
-    this.dom.classList.add('image-missing');
+    this.dom.classList.add('format-pandoc-image-missing');
     this.dom.dataset.missing = `Image not found: ${String(this.node.attrs.src)}`;
   }
 
@@ -384,7 +384,7 @@ function placements(doc: PMNode): DecorationSet {
   doc.descendants((node, pos) => {
     if (node.type.name !== 'paragraph') return !node.isTextblock;
     const image = aloneImage(node);
-    if (image) found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'image-alone', 'data-align': imageAlign(String(image.attrs.attrs ?? '')) }));
+    if (image) found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'format-pandoc-image-alone', 'data-align': imageAlign(String(image.attrs.attrs ?? '')) }));
     return false;
   });
   return DecorationSet.create(doc, found);
@@ -517,7 +517,7 @@ export function imagePlugins(ctx: EditorContext): Plugin[] {
           const meta = tr.getMeta(uploadsKey) as { add?: { id: object; pos: number }; remove?: { id: object } } | undefined;
           if (meta?.add) {
             const widget = document.createElement('span');
-            widget.className = 'image-uploading';
+            widget.className = 'format-pandoc-image-uploading';
             widget.textContent = 'Adding image…';
             // Its side: images put at its place go before it, so the next goes after them.
             set = set.add(tr.doc, [Decoration.widget(meta.add.pos, widget, { id: meta.add.id, side: 1 })]);

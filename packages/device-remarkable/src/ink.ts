@@ -12,7 +12,7 @@
 // are in the same units. Another model may have another resolution (`dpi`).
 // Strokes in a group anchored to typed text are relative to a character of it:
 // drawn, but not placed (`box` null).
-import type { DeviceInk } from '@kuraa-writer/run-kit';
+import type { DeviceInk } from '@kuraa-writer/devices/contract';
 import { colourName, key, penName, pointsOf, type Block, type BlockOf } from './scene.js';
 
 /** A stroke's units to the inch, where nothing says otherwise: a Paper Pro's. */

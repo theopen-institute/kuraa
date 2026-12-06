@@ -1634,9 +1634,6 @@ importers:
       '@kuraa-writer/import':
         specifier: workspace:*
         version: link:../import
-      '@kuraa-writer/links':
-        specifier: workspace:*
-        version: link:../links
       fflate:
         specifier: ^0.8.3
         version: 0.8.3

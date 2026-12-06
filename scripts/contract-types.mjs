@@ -25,8 +25,11 @@ const KITS = {
   ...Object.fromEntries([...TABLE].map(([pkg, entries]) => [pkg.replace(/^@kuraa-writer\//, ''), entries])),
   'component-test': ['index'],
 };
-/** What a kit may import in its declarations: what is published, and what its users have. */
-const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/, /^typescript$/];
+/**
+ * What a kit may import in its declarations: what is published, and what its users have. zod: the schemas of the routes
+ * a component's contract defines (annotations' `SHOWN`, 0417 §8), among that component's dependencies.
+ */
+const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/, /^typescript$/, /^zod$/];
 /** What is not published: its declarations taken in, from its package's source. */
 const UNPUBLISHED = { '@kuraa-writer/kernel': 'kernel/src/index.d.ts' };
 

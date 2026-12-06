@@ -17,7 +17,8 @@
 //
 // A link to a note or file the vault does not have keeps its words. Nothing in
 // fenced code, code spans or math is changed.
-import { docHref, pandocIdentifier } from '@kuraa-writer/links/contract';
+import { documentHref } from '@kuraa-writer/feature-kit/workspace';
+import { pandocIdentifier } from '@kuraa-writer/links/contract';
 import { baseName } from './vault.js';
 
 /** What a link names: a note (its id and title), a file (its name among the note's files), or nothing in the vault. */
@@ -122,7 +123,7 @@ export function convertNote(text: string, r: Resolver): Converted {
     const hit = r.resolve(name!.trim());
     if (hit?.kind === 'note') {
       if (embed) embedded++;
-      const href = `${docHref(hit.id)}${heading ? `#${pandocIdentifier(heading)}` : ''}`;
+      const href = `${documentHref(hit.id)}${heading ? `#${pandocIdentifier(heading)}` : ''}`;
       const words = alias || (heading ? `${hit.title} > ${heading}` : null);
       return words ? `[${escapeText(words)}](${href})` : `[${href}](${href})`;
     }
@@ -145,7 +146,7 @@ export function convertNote(text: string, r: Resolver): Converted {
     const path = decode(hash >= 0 ? to.slice(0, hash) : to);
     const anchor = hash >= 0 ? decode(to.slice(hash + 1)) : '';
     const hit = r.resolve(path);
-    if (hit?.kind === 'note') return `${docHref(hit.id)}${anchor && !anchor.startsWith('^') ? `#${pandocIdentifier(anchor)}` : ''}`;
+    if (hit?.kind === 'note') return `${documentHref(hit.id)}${anchor && !anchor.startsWith('^') ? `#${pandocIdentifier(anchor)}` : ''}`;
     return hit?.kind === 'file' ? hit.name : null;
   };
 

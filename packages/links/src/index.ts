@@ -17,8 +17,8 @@
 //                each defined once in ./routes.ts, for the host part and its pages
 import { routeError } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa-writer/feature-kit/host';
-import { importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa-writer/feature-kit/workspace';
-import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
+import { documentIdFields, documentIdIn, importOf, isImportPath, IMPORTED_FROM, newDocumentId, type Imported } from '@kuraa-writer/feature-kit/workspace';
+import type { IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';
 import { LinksCache, linksTo } from './linked.js';
@@ -30,7 +30,7 @@ import { BOOKMARKS, HEADINGS, ID, IDS, LINKING_DOCUMENTS, SET_BOOKMARKS } from '
 export { DocumentIds, type Carried } from './ids.js';
 export { LinksCache, linksOut, linksTo, type LinksOut } from './linked.js';
 export { anchorNow, HeadingBook, headingsOf, pandocIdentifier, reworded, type Heading } from './headings.js';
-export { docHref, DOC_SCHEME, DOCUMENT_ID, ID_FIELD, idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
+export type { IdLookup } from './contract.js';
 
 /** A header is at a document's start: a file larger than this is not read for one (a book's worth of text). */
 const MAX_BYTES = 4_000_000;
@@ -44,7 +44,7 @@ async function carriedBy(ctx: WorkspaceContext, path: string, text?: string): Pr
   const type = ctx.typeOf(path);
   if (!type?.header || ctx.belongsTo(path) !== null) return null;
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
-  const id = t === null ? null : idInHeader(type.header.read(t));
+  const id = t === null ? null : documentIdIn(type.header.read(t));
   return id === null ? null : { id, title: type.title?.read(t!) ?? null };
 }
 
@@ -54,7 +54,7 @@ async function readDoc(ctx: WorkspaceContext, path: string, text?: string): Prom
   if (!type?.header || ctx.belongsTo(path) !== null) return { carried: null, headings: null };
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
   const fields = t === null ? null : type.header.read(t);
-  const id = idInHeader(fields);
+  const id = documentIdIn(fields);
   if (t === null || id === null) return { carried: null, headings: null };
   const imported = isImportPath(path) ? importOf(fields) : null;
   return { carried: { id, title: type.title?.read(t) ?? null }, headings: headingsOf(type.parse(t).doc, t), imported };
@@ -192,7 +192,7 @@ export const linksFeature = defineHost({
           const of = (l.twice[id] ?? (l.ids[id] ? [l.ids[id]] : [])).find((p) => p !== path);
           if (!of) continue;
           try {
-            await ctx.setHeader(path, idFields(newDocumentId()), { message: S.copyGiven(path, of) });
+            await ctx.setHeader(path, documentIdFields(newDocumentId()), { message: S.copyGiven(path, of) });
           } catch (e) {
             ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
           }
@@ -229,7 +229,7 @@ export const linksFeature = defineHost({
       }).then(async () => {
         for (const { path, of } of copies) {
           try {
-            await ctx.setHeader(path, idFields(newDocumentId()), { message: S.copyGiven(path, of) });
+            await ctx.setHeader(path, documentIdFields(newDocumentId()), { message: S.copyGiven(path, of) });
           } catch (e) {
             ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
           }
@@ -281,14 +281,14 @@ export const linksFeature = defineHost({
           fields(path, text) {
             const type = ctx.typeOf(path);
             if (!type?.header || ctx.belongsTo(path) !== null) return null;
-            const own = idInHeader(type.header.read(text));
+            const own = documentIdIn(type.header.read(text));
             // Its own kept, unless a document here has it already; not known yet as the host starts: looked at once it is.
             if (own && !allRead) {
               unsure.push({ path, id: own });
               return null;
             }
             if (own && !(own in ids.lookup().ids)) return null;
-            return idFields(newDocumentId());
+            return documentIdFields(newDocumentId());
           },
         }),
         // Links to documents in a render (Preview, Export, Compile): to their sections of a book, else words alone.

@@ -289,6 +289,55 @@ sets, subdocuments and templates. `check` learns where a component's point is de
 `inspector.sections` is declared in `@kuraa-writer/inspector/contract`, named among the peers. What a contract holds
 that is the workspace's goes to H2 first.
 
+*H3, as built (6 December).* Twelve contracts are published and shared, each as the editor's is: its package's
+`publishConfig.exports` gives `./contract` alone from `dist/`, `files: ["dist"]`, its `build` is tsup and
+`contract-types.mjs`, and it is in `tsconfig.contracts.json`, the reference's entries and `build:contracts` (both
+written from the table by `shared-lists.mjs`). Each package's `tsup.config.ts` is `scripts/contract-build.mjs`, which
+leaves out the table's modules by exact name and builds in the rest (the kernel's code; yaml, for compile's and sets'
+files; zod, for annotations' route), so the published module imports nothing its peers do not give. Its declarations
+may import zod (the schema of annotations' `SHOWN`), which annotations depends on. Checked against the code:
+
+- **On the page alone**, as their points and services are the page's: devices (`devices.devices`,
+  `devices.pdf-links`), files (`files.rows`; it imports the page's `FILE_DRAG`), inspector (`inspector.sections`),
+  library (`library.references`), onetext (`onetext.seams`).
+- **On the host alone**: search (`search.properties`, the host's point, 0218).
+- **On both**, as both halves of other components read them: annotations (`annotations.kinds`, the files' format,
+  `findPassage`, the kinds' drawing kit), compile (a folder's compile settings, which import's plans write), details
+  (`detailsOfText`, the corkboard's two halves), import (`import.sources`, `import.plans`), links, sets (`readSet`,
+  `coerce`, the history as columns: search's host half and details' page half).
+- **Dropped**: subdocuments and templates. Neither offers a point or a service, and no other component imports either
+  (their rows in the survey are their own imports of `files`, `onetext` and the order). Each stays its component's own
+  until another wants it. format-pandoc's contract, which H6 reads `readCitation` from, is not here: there is no such
+  module yet, and H6 makes it (with what references-zotero needs) and publishes it the same way.
+- **Nothing 0427 moves**: run-kit's references, devices and voices stay run-kit's modules, unpublished as contracts.
+  `devices/contract` gains `devices.kinds` there, and with it the host's side of the table.
+- **Moved to `/workspace`**: a document's id, which the core's index (`workspace-index.ts`'s own `ID_FIELD`) and
+  imports (`imports.ts`' own `idIn`) read too, each with a copy of Links'. Links' `ID_FIELD`, `idInHeader`,
+  `idFields`, `newDocumentId` and `docHref` are the kernel's (`doc-links.ts`), given as `DOCUMENT_ID_FIELD`,
+  `documentIdIn`, `documentIdFields`, `newDocumentId` and `documentHref`; the host's copies went, and import-notion no
+  longer depends on Links. Links' contract keeps what is its own: how a link names a heading (`pandocIdentifier`) and
+  the ids' lookup (`IdLookup`). engine-r's copy of `pandocIdentifier` waits for its step (Links' contract is now the
+  host's to give it). Kept where they were, as their components' own: annotations' drawing kit (a comment kind's),
+  the inspector's `notesOf`, sets' `historiesFrom`.
+- **One copy.** The page's import map and the host's resolve hook give each by name. In the app's build a component's
+  own import of its `contract.ts` is the shared module too (`apps/web/shared-modules.ts`, as for format-pdf's
+  `PdfView`), and the shared modules are found from the features' list (`features/src/client.ts`), which depends on
+  every component. A module a contract re-exports, imported by its own component directly (annotations' `./kinds.js`),
+  is bundled with that component as well: tokens are compared by their ids, and the functions are pure, so the two
+  agree.
+- **`check` finds a point's contract by its id** (`declaredIn`, component-test): a point `<owner>.<name>` whose owner
+  has a published contract in the table is declared there, and `@kuraa-writer/<owner>` is asked for among the peers
+  (`inspector.sections`, `files.rows`, and the editor's `editor.*` by the same rule, which was a special case); else the
+  kit whose `POINTS` describe it. One special case stays: `shown.*`, the views of shown files, in the editor's contract,
+  whose id they do not start with. A point of a component from elsewhere asks nothing, as its id does not say its
+  package.
+- **The lint** holds a sealed component's `contract.ts` to the sides the table shares it on (a page-only contract may
+  import `feature-kit/client`); one not in the table, to both. A sealed half may import the contracts its side shares,
+  as it may the kits.
+- **Left for the kits' release to npm**: a component's `package.json` lists what its halves need (Vue, the kernel at
+  `workspace:*`), which a contract-only package would not; packing one to publish will need its dependencies pruned
+  to its peers. Each is published at its package's version (0.1.0); its points keep their own versions in its manifest.
+
 **H4. `ctx.drag`**, built on the page's one copy, as `fileDrags.ts` builds `dragFile` and `dropTarget`:
 
 ```ts

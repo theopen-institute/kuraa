@@ -5,9 +5,8 @@
 // imported into this one, and the link made to the import. A popover of the window's (0417): the shell places it at the
 // cursor, gives its field focus and the text it back, and closes it on Escape, a press elsewhere or another opened.
 import type { Elsewhere, NavigationFile, WindowTransient } from '@kuraa-writer/feature-kit/client';
-import { relativeTarget } from '@kuraa-writer/feature-kit/workspace';
+import { documentHref, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import type { EditorView } from 'prosemirror-view';
-import { docHref } from './contract.js';
 import { idFor, keep, kept, optionElement, optionsFor, titleOf, type LinkEditor, type Option, type PickerDeps } from './picker.js';
 import { S } from './strings.js';
 
@@ -141,7 +140,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
     const state = view.state;
     const { doc_link: docLink } = state.schema.nodes;
     const { link } = state.schema.marks;
-    const href = (id ? docHref(id) : relativeTarget(ctx.path, file.path)) + (anchor ? `#${anchor}` : '');
+    const href = (id ? documentHref(id) : relativeTarget(ctx.path, file.path)) + (anchor ? `#${anchor}` : '');
     if (a === b) {
       // Nothing selected: a link at the cursor, showing the document's title.
       const node = id && docLink ? docLink.create({ id, anchor }) : state.schema.text(titleOf(file), link ? [link.create({ href })] : []);

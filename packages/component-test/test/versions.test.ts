@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
-import { checkSources, importProblems, pointsUsed, sourceFiles, versionProblems } from '../src/index.js';
+import { checkComponent, checkSources, importProblems, pointsUsed, sourceFiles, versionProblems } from '../src/index.js';
 import { vueAwareHost, vueScript } from '../src/sources.js';
 
 const ROOT = join(import.meta.dirname, '../../..');
@@ -114,6 +114,41 @@ describe('what its built halves import', () => {
       expect.stringMatching(/imports @kuraa-writer\/feature-kit\/host, which the host shares but the page does not/),
       expect.stringMatching(/its "peerDependencies" name prosemirror-model "\^2\.0\.0", and this Kuraa shares prosemirror-model \^1\./),
     ]);
+  });
+});
+
+describe('the packages its points are declared in (0426, H3)', () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+  const kuraa = {
+    id: 'acme.sections',
+    label: 'Sections',
+    page: './dist/client.js',
+    brings: { features: ['acme.sections'] },
+    requires: { 'kuraa.page': '5.0', 'inspector.sections': '1.0', 'editor.plugins': '1.0' },
+    uses: { 'files.rows': '1.0', 'shown.places': '1.0', 'acme.marks': '1.0' },
+  };
+  async function check(peerDependencies: { [name: string]: string }): Promise<string[]> {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-declared-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@acme/kuraa-sections', version: '0.1.0', type: 'module', kuraa, peerDependencies }));
+    return (await checkComponent(dir, { sources: false })).filter((p) => p.includes('peerDependencies'));
+  }
+
+  it('asks for a point’s contract by its id, a published one’s package among the peers, and a kit’s by its points', async () => {
+    expect((await check({})).sort()).toEqual([
+      'it names files.rows 1.0, but no "@kuraa-writer/files" in its peerDependencies',
+      'it names inspector.sections 1.0, but no "@kuraa-writer/inspector" in its peerDependencies',
+      'it names kuraa.page 5.0, but no "@kuraa-writer/feature-kit" in its peerDependencies ("^5.0.0")',
+      // The views of shown files' points, declared in the editor's contract: named once for both.
+      'it names shown.places 1.0, but no "@kuraa-writer/editor" in its peerDependencies',
+    ]);
+  });
+
+  it('is content with those packages among its peers, and asks nothing for a point of a component from elsewhere', async () => {
+    expect(await check({ '@kuraa-writer/feature-kit': '^5.0.0', '@kuraa-writer/inspector': '^0.1.0', '@kuraa-writer/editor': '^1.0.0', '@kuraa-writer/files': '^0.1.0' })).toEqual([]);
   });
 });
 

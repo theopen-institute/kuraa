@@ -6,8 +6,7 @@
 // own files (0109), copied to each note that does; every other file where it
 // was. No conversion by pandoc is needed: a note is Markdown already.
 import { parse } from 'yaml';
-import { formerFieldName, slugify } from '@kuraa-writer/feature-kit/workspace';
-import { ID_FIELD, newDocumentId } from '@kuraa-writer/links/contract';
+import { DOCUMENT_ID_FIELD, formerFieldName, newDocumentId, slugify } from '@kuraa-writer/feature-kit/workspace';
 import type { Planned, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { convertNote, type Named } from './markdown.js';
 import { IMAGE, Vault, baseName, dirName, extName, isHidden, isNote, stemOf } from './vault.js';
@@ -96,12 +95,12 @@ export async function planVault(input: PlanInput, newId: () => string = newDocum
     for (const p of paths.filter((x) => dirName(x) === dir).sort(byName)) {
       if (isNote(p)) {
         // An id the note had (by the field's name now, or before 0207) is given way to the one it is given here.
-        const { title: _title, [ID_FIELD]: _id, [formerFieldName(ID_FIELD) ?? ID_FIELD]: _former, ...fields } = read.get(p)!.fields;
+        const { title: _title, [DOCUMENT_ID_FIELD]: _id, [formerFieldName(DOCUMENT_ID_FIELD) ?? DOCUMENT_ID_FIELD]: _former, ...fields } = read.get(p)!.fields;
         const mine = media.get(p);
         out.push({
           kind: 'document',
           title: titleOf.get(p)!,
-          header: { [ID_FIELD]: ids.get(p), ...fields },
+          header: { [DOCUMENT_ID_FIELD]: ids.get(p), ...fields },
           body: bodies.get(p)!,
           media: mine ? [...mine].map(([path, name]) => ({ name, bytes: files.get(path)! })) : [],
         });

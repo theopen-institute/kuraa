@@ -16,7 +16,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
   const tokens = keep(view, [from, to]);
   const field = document.createElement('input');
   field.type = 'text';
-  field.className = 'kuraa-link-field';
+  field.className = 'links-field';
   field.placeholder = S.chooserPlaceholder;
   field.setAttribute('aria-label', S.chooserPlaceholder);
   field.dataset.testid = 'link-chooser-field';
@@ -31,7 +31,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
   let which: HTMLSelectElement | null = null;
   if (elsewhere?.workspaces.length) {
     which = document.createElement('select');
-    which.className = 'kuraa-link-workspace';
+    which.className = 'links-workspace';
     which.setAttribute('aria-label', S.chooseWorkspace);
     which.dataset.testid = 'link-chooser-workspace';
     const choice = (label: string, value: string) => Object.assign(document.createElement('option'), { textContent: label, value });
@@ -45,7 +45,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
   const at = view.coordsAtPos(from);
   const pop: WindowTransient = ctx.window.popover({ left: at.left, top: at.top, bottom: at.bottom }, (box) => {
     box.append(...(which ? [which] : []), field, list);
-  }, { label: S.chooserPlaceholder, testid: 'link-chooser', className: 'kuraa-link-picker kuraa-link-chooser' });
+  }, { label: S.chooserPlaceholder, testid: 'link-chooser', className: 'links-picker links-chooser' });
   /** Where the link goes, once chosen (the selection, as typed around since); the place let go of however it closed. */
   let place: { from: number; to: number } | null | undefined;
   void pop.closed.then(() => {
@@ -68,7 +68,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
   const highlight = (i: number) => {
     active = i;
     [...list.children].forEach((el, j) => {
-      el.classList.toggle('active', j === i);
+      el.classList.toggle('links-option-active', j === i);
       el.setAttribute('aria-selected', String(j === i));
     });
   };
@@ -77,7 +77,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
     list.replaceChildren();
     if (!items.length) {
       const el = document.createElement('div');
-      el.className = 'kuraa-link-none';
+      el.className = 'links-none';
       el.textContent = none;
       list.append(el);
     } else {
@@ -138,14 +138,14 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
     if (!place || view.isDestroyed) return;
     const { from: a, to: b } = place;
     const state = view.state;
-    const { link } = state.schema.marks;
     const href = (id ? documentHref(id) : relativeTarget(ctx.path, file.path)) + (anchor ? `#${anchor}` : '');
     if (a === b) {
       // Nothing selected: a link at the cursor, showing the document's title (made as its type makes one, 0428 §3).
-      const node = (id ? ctx.docLink(id, anchor) : null) ?? state.schema.text(titleOf(file), link ? [link.create({ href })] : []);
+      const node = (id ? ctx.docLink(id, anchor) : null) ?? ctx.pathLink(href, titleOf(file)) ?? state.schema.text(titleOf(file));
       view.dispatch(state.tr.insert(a, node).scrollIntoView());
-    } else if (link) {
-      view.dispatch(state.tr.removeMark(a, b, link).addMark(a, b, link.create({ href })).scrollIntoView());
+    } else {
+      const mark = ctx.linkMark(href);
+      if (mark) view.dispatch(state.tr.removeMark(a, b, mark.type).addMark(a, b, mark).scrollIntoView());
     }
   };
   field.addEventListener('input', fill);

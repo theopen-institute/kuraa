@@ -67,6 +67,13 @@ describe('imports read as the page and the host load them (0426)', () => {
     expect(importProblems(at, { host: './dist/host.js' }, {})).toEqual([expect.stringMatching(/its host half \(dist\/host\.js\) imports left-pad, neither shared nor among its "dependencies"/)]);
     expect(importProblems(at, { host: './dist/host.js' }, { dependencies: { 'left-pad': '1.3.0' } })).toEqual([]);
   });
+
+  it('takes a host half’s require of one of its optional dependencies, as a bundled library asks for one where it is there', () => {
+    // pdf.js in Node: `createRequire(import.meta.url)("@napi-rs/canvas")`, in a try where it is not there (format-pdf, 0426 step 6).
+    const host = `import { createRequire } from "node:module";\nvar __require = createRequire(import.meta.url);\nvar canvas = __require("@napi-rs/canvas");\nexport default {};`;
+    const at = folder('host-optional', { 'dist/host.js': host });
+    expect(importProblems(at, { host: './dist/host.js' }, { optionalDependencies: { '@napi-rs/canvas': '^1.0.13' } })).toEqual([]);
+  });
 });
 
 describe('classes read from Vue’s compiled templates alone (0426)', () => {
@@ -88,5 +95,12 @@ function render(_ctx) {
     expect(await classProblems(own, { id: 'acme.x', page: './dist/client.js' })).toEqual([]);
     const other = folder('classes-other', { 'dist/client.js': page('panel') });
     expect(await classProblems(other, { id: 'acme.x', page: './dist/client.js' })).toEqual([expect.stringMatching(/draws the class "panel", which does not start with "acme-x-"/)]);
+  });
+
+  it('reads the styles of a page half whose bundled library asks the page’s document for something as it loads', async () => {
+    const at = folder('classes-document', {
+      'dist/client.js': `import { definePage } from "@kuraa-writer/page-kit";\nvar element = document.createElement("i");\nexport default definePage("acme.x", () => ({ styles: ".acme-x-panel { color: red } .panel { color: blue }" }));`,
+    });
+    expect(await classProblems(at, { id: 'acme.x', page: './dist/client.js' })).toEqual([expect.stringMatching(/selector "\.panel" names none of its own classes/)]);
   });
 });

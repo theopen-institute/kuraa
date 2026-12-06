@@ -27,7 +27,7 @@ test('a PDF of the workspace opens from the file list and is shown, not edited',
   const shown = page.getByTestId('shown-file');
   const pdf = shown.getByTestId('pdf-view');
   await expect(pdf.getByTestId('pdf-pages')).toHaveText('1 page');
-  await expect(pdf.locator('.pdf-title')).toHaveText(path.slice(path.lastIndexOf('/') + 1));
+  await expect(pdf.locator('.format-pdf-title')).toHaveText(path.slice(path.lastIndexOf('/') + 1));
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Tidal flats in winter');
   // Shown, not edited: no editor, no document menu, no word of a kind of file it does not know.
@@ -74,14 +74,14 @@ test('a long PDF lets go of the pictures of pages far out of view, and draws the
 
   // Read through to the end: each page drawn as it comes into view; the first page's picture let go once more than the
   // viewer keeps have been drawn since (pdf.js keeps the last ten or so: 0357), its canvas taken away.
-  const box = pdf.locator('.pdf-pages');
+  const box = pdf.locator('.format-pdf-pages');
   for (let n = 4; n <= 40; n += 4) {
     await pdf.getByTestId(`pdf-page:${n}`).scrollIntoViewIfNeeded();
     await expect.poll(() => width(n)).toBeGreaterThan(0);
   }
   await expect.poll(() => width(1)).toBeLessThanOrEqual(0);
   // At most a few screens of pictures kept, however much was scrolled through.
-  const kept = await pdf.locator('.pdf-page canvas').evaluateAll((cs) => cs.filter((c) => (c as HTMLCanvasElement).width > 0).length);
+  const kept = await pdf.locator('.format-pdf-page canvas').evaluateAll((cs) => cs.filter((c) => (c as HTMLCanvasElement).width > 0).length);
   expect(kept).toBeLessThanOrEqual(15);
 
   // Back to the start: drawn again.
@@ -201,13 +201,13 @@ test('found in a PDF (0359): ⌘F with the focus in it, each match highlighted, 
         return [];
       }
     }).toEqual(['tide came']);
-    await expect(first.locator('.pdf-mark')).not.toHaveCount(0);
+    await expect(first.locator('.format-pdf-mark')).not.toHaveCount(0);
 
     // Esc: the bar closed, nothing left highlighted, the focus back in the pages.
     await bar.getByTestId('pdf-find-input').press('Escape');
     await expect(bar).toHaveCount(0);
     await expect(pdf.locator('.textLayer .highlight')).toHaveCount(0);
-    await expect(pdf.locator('.pdf-pages')).toBeFocused();
+    await expect(pdf.locator('.format-pdf-pages')).toBeFocused();
     expect(errors).toEqual([]);
   } finally {
     await api('/api/features/annotations', { on: false, by: { name: 'Ada', email: 'ada@example.org' } });

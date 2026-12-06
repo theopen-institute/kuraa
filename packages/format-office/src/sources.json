@@ -1,5 +1,5 @@
 {
-  "$comment": "The LibreOffice @kuraa-writer/office fetches when it is first needed: built from LibreOffice's own source (the commit its tag names) by build/build-libreoffice.mjs and published by the LibreOffice workflow as a release of its own. files: each published file's sha256 and size, pinned once the workflow has published them.",
+  "$comment": "The LibreOffice @kuraa-writer/format-office fetches when it is first needed: built from LibreOffice's own source (the commit its tag names) by build/build-libreoffice.mjs and published by the LibreOffice workflow as a release of its own. files: each published file's sha256 and size, pinned once the workflow has published them.",
   "libreoffice": {
     "version": "26.8.3.1",
     "tag": "libreoffice-26.8.3.1",

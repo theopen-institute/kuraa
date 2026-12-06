@@ -403,9 +403,9 @@ async function spellingItems(view: EditorView, spelling: Spelling | undefined, a
 }
 
 function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[] = []): void {
-  document.querySelector('.table-menu')?.remove();
+  document.querySelector('.format-pandoc-table-menu')?.remove();
   const menu = document.createElement('div');
-  menu.className = 'context-menu table-menu';
+  menu.className = 'format-pandoc-table-menu';
   menu.setAttribute('role', 'menu');
   menu.dataset.testid = 'table-menu';
   const close = () => {
@@ -430,7 +430,7 @@ function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[
   for (const item of items) {
     if (item.divided) {
       const line = document.createElement('div');
-      line.className = 'context-divider';
+      line.className = 'format-pandoc-table-menu-divider';
       line.setAttribute('role', 'separator');
       menu.append(line);
     }
@@ -439,7 +439,7 @@ function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[
     b.setAttribute('role', 'menuitem');
     b.textContent = item.label;
     b.dataset.testid = item.testid;
-    if (item.danger) b.className = 'danger';
+    if (item.danger) b.className = 'format-pandoc-table-menu-danger';
     if (!item.run) b.disabled = true;
     b.addEventListener('click', () => {
       close();

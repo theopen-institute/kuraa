@@ -19,7 +19,7 @@ import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
 import { bookmarkKind, webText } from './bookmarks.js';
 import { idFor, pickerPlugin, type LinkEditor, type PickerDeps } from './picker.js';
 import { anchorNow } from './headings.js';
-import type { Node as PMNode } from 'prosemirror-model';
+import type { Mark, Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
 import type { IdLookup } from './contract.js';
@@ -30,6 +30,7 @@ import { linkAtCursor } from './atCursor.js';
 import { OUTSIDE_FILTER, OUTSIDE_FILTER_NAME } from './outsideFilter.js';
 import { HEADINGS, ID, IDS } from './routes.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
 const LINK_DOCUMENT = 'link-document';
@@ -149,8 +150,8 @@ class DocLinkView implements NodeView {
     this.dom.textContent = s.text;
     this.dom.title = s.tip;
     this.dom.setAttribute('href', documentHref(this.id) + (this.anchor ? `#${this.anchor}` : ''));
-    this.dom.classList.toggle('kuraa-doc-link-missing', s.state === 'missing' || s.state === 'no-heading');
-    this.dom.classList.toggle('kuraa-doc-link-loading', s.state === 'loading');
+    this.dom.classList.toggle('links-doc-link-missing', s.state === 'missing' || s.state === 'no-heading');
+    this.dom.classList.toggle('links-doc-link-loading', s.state === 'loading');
   };
 
   constructor(node: PMNode, private readonly read: (node: PMNode) => { id: string; heading?: string } | null) {
@@ -158,7 +159,7 @@ class DocLinkView implements NodeView {
     this.id = to?.id ?? '';
     this.anchor = to?.heading || null;
     this.dom = document.createElement('a');
-    this.dom.className = 'kuraa-doc-link';
+    this.dom.className = 'links-doc-link';
     this.dom.contentEditable = 'false';
     this.dom.dataset.testid = 'doc-link';
     this.draw();
@@ -191,17 +192,19 @@ class DocLinkView implements NodeView {
   }
 }
 
-/** `[words](doc:k7f3q2)`: its words marked as a link to a document, and whether one here has the id. */
-function textLinks(doc: PMNode): DecorationSet {
+/** `[words](doc:k7f3q2)`: its words marked as a link to a document (as its type reads a link, `semantics.link`), and whether one here has the id. */
+function textLinks(doc: PMNode, link: ((mark: Mark) => string | null) | undefined): DecorationSet {
   const decos: Decoration[] = [];
+  if (!link) return DecorationSet.empty;
   doc.descendants((node, pos) => {
     if (!node.isText) return;
     for (const mark of node.marks) {
-      if (mark.type.name !== 'link') continue;
-      const to = documentLinkOf(mark.attrs.href);
+      const href = link(mark);
+      if (!href) continue;
+      const to = documentLinkOf(href);
       if (!to) continue;
       const s = shown(to.id, to.anchor);
-      const cls = `kuraa-doc-link-text${s.state === 'missing' || s.state === 'no-heading' ? ' kuraa-doc-link-missing' : ''}`;
+      const cls = `links-doc-link-text${s.state === 'missing' || s.state === 'no-heading' ? ' links-doc-link-missing' : ''}`;
       decos.push(Decoration.inline(pos, pos + node.nodeSize, { class: cls, title: s.tip }));
     }
   });
@@ -213,13 +216,14 @@ const key = new PluginKey<DecorationSet>('kuraa-links');
 /** The open document's links drawn: its links to documents (by its type's node for one, 0428 §3), and `[words](doc:…)`. */
 function linksPlugin(type: DocumentType): Plugin<DecorationSet> {
   const read = type.semantics?.docLink;
+  const link = type.semantics?.link?.bind(type.semantics);
   // The node its type makes a link to a document with, drawn by its own view.
   const name = type.semantics?.make?.docLink?.('', undefined)?.type.name;
   return new Plugin<DecorationSet>({
     key,
     state: {
-      init: (_config, state) => textLinks(state.doc),
-      apply: (tr, set, _old, state) => (tr.docChanged || tr.getMeta(key) ? textLinks(state.doc) : set),
+      init: (_config, state) => textLinks(state.doc, link),
+      apply: (tr, set, _old, state) => (tr.docChanged || tr.getMeta(key) ? textLinks(state.doc, link) : set),
     },
     props: {
       decorations: (state) => key.getState(state),
@@ -247,6 +251,8 @@ const linkEditor = (ctx: PageContext, document: EditorDocument): LinkEditor => (
   window: ctx.window,
   dropTarget: (element, target) => ctx.files.dropTarget(element, target),
   docLink: (id, anchor) => document.type.semantics?.make?.docLink?.(id, anchor || undefined) ?? null,
+  pathLink: (href, text) => document.type.semantics?.make?.link?.(href, text) ?? null,
+  linkMark: (href) => document.type.semantics?.make?.linkMark?.(href) ?? null,
 });
 
 /** What links do in an open document: draw them, `[[`, a document dropped with ⌥, Link to document…, the bubble. */
@@ -265,7 +271,7 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
     // plain click in a link puts the cursor there to edit it; where the document may not be changed it opens it, and
     // there is no bubble.
     atCursor: (view) => {
-      const at = linkAtCursor(view);
+      const at = linkAtCursor(view, document.type.semantics?.link?.bind(document.type.semantics));
       const { openLink } = document;
       if (!at || !openLink) return null;
       const edit = at.mark ? document.format.editLink : undefined;
@@ -362,7 +368,7 @@ async function toHeading(ctx: PageContext, path: string, written: string): Promi
 /** The filter for rendering outside Kuraa, saved where the person says (0369: the desktop app asks where). */
 function mountOutside(root: HTMLElement, ctx: PageContext): () => void {
   const box = document.createElement('div');
-  box.className = 'kuraa-links-outside';
+  box.className = 'links-outside';
   const about = document.createElement('span');
   about.textContent = S.outsideAbout;
   const save = document.createElement('button');
@@ -374,31 +380,6 @@ function mountOutside(root: HTMLElement, ctx: PageContext): () => void {
   root.append(box);
   return () => box.remove();
 }
-
-const STYLES = `
-.kuraa-doc-link { color: var(--accent, #2e6b5a); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; cursor: text; }
-.kuraa-doc-link.ProseMirror-selectednode { outline: 2px solid var(--accent-soft, #cde); border-radius: 2px; }
-.kuraa-doc-link-text { text-decoration-style: dotted; }
-.kuraa-doc-link-missing, .kuraa-doc-link-missing.kuraa-doc-link { color: var(--warn, #a15c00); text-decoration: underline wavy; text-decoration-color: var(--warn, #a15c00); }
-.kuraa-doc-link-loading { color: var(--muted, #666); }
-.kuraa-link-picker { position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 280px; overflow: auto; padding: 4px; background: var(--surface, #fff); border: 1px solid var(--border, #ddd); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); font: 13px var(--font, system-ui); }
-.kuraa-link-option { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
-.kuraa-link-option.active { background: var(--selected, #eee); }
-.kuraa-link-option-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kuraa-link-option-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; flex: none; }
-.kuraa-link-none { padding: 5px 8px; color: var(--muted, #666); }
-.kuraa-link-chooser { padding: 6px; }
-.kuraa-link-field { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 5px 8px; font: inherit; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: inherit; }
-.kuraa-link-workspace { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 4px 6px; font: inherit; font-size: 12px; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: var(--muted, #666); }
-.kuraa-links-outside { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--muted, #666); }
-.kuraa-linked-from { padding: 8px 12px 24px; font: 13px/1.45 var(--font, system-ui); }
-.kuraa-linked-note { margin: 0; color: var(--muted, #666); }
-.kuraa-linked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.kuraa-linked-item { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
-.kuraa-linked-item:hover, .kuraa-linked-item:focus-visible { background: var(--selected, #eee); }
-.kuraa-linked-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kuraa-linked-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-`;
 
 // Its manifest's page module (0333): the feature's page part.
 export default linksClient;

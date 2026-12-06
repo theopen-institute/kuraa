@@ -16,10 +16,11 @@ export interface LinkAtCursor {
   mark: boolean;
 }
 
-const hrefOf = (marks: readonly Mark[]): string | null => {
+/** The address of the link among `marks`, as the document's type reads a link (`semantics.link`, 0426 step 6). */
+const hrefOf = (marks: readonly Mark[], link: ((mark: Mark) => string | null) | undefined): string | null => {
   for (const m of marks) {
-    const h = m.attrs.href;
-    if (typeof h === 'string' && h) return h;
+    const h = link?.(m);
+    if (h) return h;
   }
   return null;
 };
@@ -41,7 +42,7 @@ function elementAt(node: Node, offset: number): Element | null {
  * The link the selection is in: an empty one in (or just after) a link's words, or an inline piece selected whole that
  * is drawn as a link. Null where none.
  */
-export function linkAtCursor(view: EditorView): LinkAtCursor | null {
+export function linkAtCursor(view: EditorView, link?: (mark: Mark) => string | null): LinkAtCursor | null {
   const sel = view.state.selection;
   if (sel instanceof NodeSelection) {
     if (!sel.node.isInline) return null;
@@ -56,7 +57,7 @@ export function linkAtCursor(view: EditorView): LinkAtCursor | null {
   if (!$p.parent.inlineContent) return null;
   // Just after a link's last letter is in it (as ⌘K takes it); else just before its first.
   for (const [node, side] of [[$p.nodeBefore, -1], [$p.nodeAfter, 1]] as const) {
-    const href = node && hrefOf(node.marks);
+    const href = node && hrefOf(node.marks, link);
     if (!href) continue;
     let el: Element | null = null;
     try {

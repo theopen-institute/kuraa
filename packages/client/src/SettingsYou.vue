@@ -1,29 +1,26 @@
 <script setup lang="ts">
 // Settings › You (decision 0064): what is yours alone, kept in this browser.
 // Your name, email and colour, saved as each is changed (others see your name
-// and colour beside what you type); you on this computer (your key), with two
-// subpanels of its own, Sign in from another device and Account recovery (the
-// recovery key alone since 0078: no trustees, escrow or email checks); and,
+// and colour beside what you type); you on this computer and your devices, with
+// their keys kept apart from the rest (YourKeys, 0433: your devices by name, one
+// asked act to remove one, signing in again on one removed; the recovery key
+// alone since 0078: no trustees, escrow or email checks); and,
 // where the shell does not run the host, the host and its access code, used
 // as the window closes (pending): half an address would connect nowhere. The rest
 // of You stays while a subpanel shows (hidden), so nothing typed there is lost.
 // What components are on for you (a format's editing, a feature shown or
 // hidden, a feature's settings of yours) is in Settings › Components, in its
 // You column (0095).
-import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { ref, shallowRef, useTemplateRef } from 'vue';
 import type { HostApi } from './api.js';
-import { personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
-import type { PersonShell, Shell } from './shell.js';
+import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
-import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import DeviceNameField from './DeviceNameField.vue';
-import type { HubApi, PeopleHere, YourWorkspace } from './hubApi.js';
-import SignOutDialog from './SignOutDialog.vue';
-import SubpanelLink from './SubpanelLink.vue';
-import SignInOnServer from './SignInOnServer.vue';
+import type { HubApi, YourWorkspace } from './hubApi.js';
+import YourKeys from './YourKeys.vue';
 import StyleChooser from './StyleChooser.vue';
 import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
@@ -34,7 +31,7 @@ import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
 
-const props = defineProps<{
+defineProps<{
   api: HostApi;
   /** The hub, for this device's name (0332), where the shell runs it. */
   hub?: HubApi;
@@ -52,7 +49,6 @@ const props = defineProps<{
 const editing = shallowRef<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart } | null>(null);
 const chooserKey = ref(0);
 function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: EditStart) {
-  sub.value = null;
   editing.value = { editor, start };
 }
 function themeDone() {
@@ -67,19 +63,10 @@ const emit = defineEmits<{
   openYours: [w: YourWorkspace];
 }>();
 
-// You on this computer: through the host, where it listens only on this computer (0047).
-const personShell = shallowRef<PersonShell | null>(null);
-/** The people this device keeps (0402), where it keeps them: Sign out… then, so someone else can use it. */
-const people = shallowRef<PeopleHere | null>(null);
-const signingOut = ref(false);
-onMounted(async () => {
-  personShell.value = await personShellFor(props.api);
-  if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
-});
-
-/** A subpanel of You, if one is open. */
-const sub = ref<'devices' | 'recovery' | 'server' | null>(null);
-const subTitle = computed(() => (sub.value === 'devices' ? S.person.signInTitle : sub.value === 'recovery' ? S.person.recoveryTitle : sub.value === 'server' ? S.person.serverTitle : ''));
+/** A subpanel of your keys open (Add a device…, Approve a browser…): the rest of You hidden meanwhile, not gone. */
+const sub = ref(false);
+/** This device's name, as its field says (0332): for the line naming where you are signed in (0433). */
+const deviceName = ref<string | null>(null);
 
 const connection = useTemplateRef<InstanceType<typeof SettingsForm>>('connection');
 /** The host and access code changed here, to use as the window closes (SettingsForm.pending). */
@@ -100,14 +87,10 @@ defineExpose({ pending });
       </section>
     </template>
     <div v-show="!editing" class="settings-you-rest">
-    <div v-if="sub" class="subpanel-head">
-      <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.you) }}</button>
-      <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
-    </div>
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
       <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
-      <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" />
+      <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" @named="(n) => (deviceName = n)" />
     </section>
     <!-- The language of the app's words, chosen here for this person alone (0269). -->
     <section v-show="!sub" class="settings-part">
@@ -128,32 +111,9 @@ defineExpose({ pending });
     <section v-if="hub && canAdd" v-show="!sub" class="settings-part">
       <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
     </section>
-    <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
-      <SignInOnServer v-if="sub === 'server'" :person="personShell" />
-      <PersonKey v-else :person="personShell" :display-name="settings.name" :view="sub ?? 'summary'" />
-      <template v-if="!sub">
-        <SubpanelLink :title="S.person.signInTitle" testid="open-sign-in" @open="sub = 'devices'" />
-        <SubpanelLink :title="S.person.serverTitle" testid="open-server-sign-in" @open="sub = 'server'" />
-        <SubpanelLink :title="S.person.recoveryTitle" testid="open-recovery" @open="sub = 'recovery'" />
-      </template>
-    </section>
-    <!-- Several people on this device (0402): signing out, so someone else can use it. -->
-    <section v-if="people && hub" v-show="!sub" class="settings-part" data-testid="settings-sign-out">
-      <div class="menu-actions">
-        <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
-      </div>
-      <SignOutDialog v-if="signingOut" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
-    </section>
-    <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
-    <section v-if="shell.signedIn" v-show="!sub" class="settings-part" data-testid="settings-signed-in">
-      <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>
-      <p class="menu-facts">{{ S.person.signedInAbout }}</p>
-      <p v-if="shell.signedIn.shared" class="menu-facts" data-testid="signed-in-shared">{{ S.person.signedInShared }}</p>
-      <div class="menu-actions">
-        <button type="button" data-testid="your-sign-in" @click="shell.signedIn.account()">{{ S.person.yourSignIn }}</button>
-        <button type="button" data-testid="sign-out" @click="shell.signedIn.signOut()">{{ S.person.signOut }}</button>
-      </div>
-    </section>
+    <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
+         asked and named, Add a device…, Approve a browser…, Sign out…, and folded recovery, signing in here and the keys. -->
+    <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" @sub="(open) => (sub = open)" />
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">
         <legend>{{ S.preferences.connection }}<HelpTip :text="S.preferences.connectionAbout" :about="S.preferences.connection" /></legend>

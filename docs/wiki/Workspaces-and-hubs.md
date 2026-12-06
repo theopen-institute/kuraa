@@ -13,7 +13,7 @@ joined with their invite link. **Invite people…** (there, and in the menu) mak
 for the open workspace, to send to whoever should join it, or to show as three words (**Show as
 words**) for someone with Kuraa open now to type in Add a workspace
 ([0171](../decisions/0171-pairing-words.md)); your identity goes to another computer of yours the
-same way (Settings › You › Sign in from another device). The desktop app works this way by itself:
+same way (Settings › You › Add a device…). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take

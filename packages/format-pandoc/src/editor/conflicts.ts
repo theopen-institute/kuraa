@@ -71,7 +71,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 };
 
 function button(label: string, title: string, testid: string, onClick: () => void): HTMLButtonElement {
-  const b = el('button', 'conflict-button', label);
+  const b = el('button', 'format-pandoc-conflict-button', label);
   b.type = 'button';
   b.title = title;
   b.dataset.testid = testid;
@@ -103,11 +103,11 @@ class ConflictView implements NodeView {
   contentDOM: HTMLElement;
 
   constructor(node: PMNode, view: EditorView, getPos: () => number | undefined, readOnly: boolean) {
-    this.dom = el('div', 'conflict-block');
+    this.dom = el('div', 'format-pandoc-conflict');
     this.dom.dataset.testid = 'conflict';
-    const bar = el('div', 'conflict-bar');
+    const bar = el('div', 'format-pandoc-conflict-bar');
     bar.contentEditable = 'false';
-    bar.append(el('span', 'conflict-title', 'Two versions of this passage'));
+    bar.append(el('span', 'format-pandoc-conflict-title', 'Two versions of this passage'));
     if (!readOnly) {
       bar.append(button('Keep both', 'Keep both versions, one after the other', 'conflict-keep-both', () => {
         const pos = getPos();
@@ -121,7 +121,7 @@ class ConflictView implements NodeView {
         resolve(view, pos, keep);
       }));
     }
-    this.contentDOM = el('div', 'conflict-versions');
+    this.contentDOM = el('div', 'format-pandoc-conflict-versions');
     this.dom.append(bar, this.contentDOM);
     void node;
   }
@@ -147,11 +147,11 @@ class VersionView implements NodeView {
   private shown = '';
 
   constructor(node: PMNode, view: EditorView, getPos: () => number | undefined, readOnly: boolean, private readonly ctx?: EditorContext) {
-    this.dom = el('div', 'conflict-version');
+    this.dom = el('div', 'format-pandoc-conflict-version');
     this.dom.dataset.testid = 'conflict-version';
-    const bar = el('div', 'conflict-version-bar');
+    const bar = el('div', 'format-pandoc-conflict-version-bar');
     bar.contentEditable = 'false';
-    this.label = el('span', 'conflict-by');
+    this.label = el('span', 'format-pandoc-conflict-by');
     this.label.dataset.testid = 'conflict-by';
     this.labelFor(String(node.attrs.attrs));
     bar.append(this.label);
@@ -163,7 +163,7 @@ class VersionView implements NodeView {
         resolve(view, $pos.before(), [$pos.index()]);
       }));
     }
-    this.contentDOM = el('div', 'conflict-version-body');
+    this.contentDOM = el('div', 'format-pandoc-conflict-version-body');
     this.dom.append(bar, this.contentDOM);
   }
 
@@ -201,11 +201,11 @@ class OriginalView implements NodeView {
   contentDOM: HTMLElement;
 
   constructor(node: PMNode, view: EditorView, getPos: () => number | undefined, readOnly: boolean) {
-    this.dom = el('div', 'conflict-version conflict-original');
+    this.dom = el('div', 'format-pandoc-conflict-version format-pandoc-conflict-original');
     this.dom.dataset.testid = 'conflict-original';
-    const bar = el('div', 'conflict-version-bar');
+    const bar = el('div', 'format-pandoc-conflict-version-bar');
     bar.contentEditable = 'false';
-    bar.append(el('span', 'conflict-by', 'Before both changes'));
+    bar.append(el('span', 'format-pandoc-conflict-by', 'Before both changes'));
     if (!readOnly) {
       bar.append(button('Keep this', 'Keep the passage as it was, and drop both changes', 'conflict-keep', () => {
         const pos = getPos();
@@ -214,7 +214,7 @@ class OriginalView implements NodeView {
         resolve(view, $pos.before(), [$pos.index()]);
       }));
     }
-    this.contentDOM = el('div', 'conflict-version-body');
+    this.contentDOM = el('div', 'format-pandoc-conflict-version-body');
     this.dom.append(bar, this.contentDOM);
     void node;
   }
@@ -236,7 +236,7 @@ class PlainDivView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
   constructor(node: PMNode) {
-    this.dom = this.contentDOM = el('div', 'fenced-div');
+    this.dom = this.contentDOM = el('div', 'format-pandoc-div');
     this.dom.dataset.attrs = String(node.attrs.attrs);
   }
   update(node: PMNode): boolean {

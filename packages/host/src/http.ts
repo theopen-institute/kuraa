@@ -764,7 +764,21 @@ const hostPerson = async (host: Host) => {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
   const keys = await personKeys();
   const p = await keys.readPerson();
-  return keys.personInfo(p ? await knownKeys(host, p.id) : []);
+  return keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
+};
+/** What workspaces know of this identity's keys (0433): every workspace on a hub (keysSeen), else this one. */
+const keysSeen = async (host: Host, id: string) => {
+  if (host.options.keysSeen) return host.options.keysSeen(id);
+  return host.peers ? host.peers.keysOf(id) : { keys: [], cut: [] };
+};
+/**
+ * The secret made anew where a device that signs with `key` is (0433: one removed that may be in someone else's
+ * hands): every workspace on a hub (secretsAnew), else this one.
+ */
+export const secretsAnew = async (host: Host, key: string, o: { besides?: boolean } = {}) => {
+  // `besides`: in the others only, this one's made anew already (removeDevice).
+  if (host.options.secretsAnew) await host.options.secretsAnew(key, o.besides ? host : undefined);
+  else if (!o.besides) await host.peers?.secretAnewFor(key);
 };
 /** The signing keys workspaces know to be this identity's: every workspace on a hub (knownKeys), else this one. */
 const knownKeys = async (host: Host, id: string): Promise<string[]> => {
@@ -845,9 +859,32 @@ const personRoutes: Route[] = [
   }),
   route('POST', '/api/person/revoke', async ({ host, req, res }) => {
     await hostPerson(host);
-    const { key } = await readChecked(req, body({ key: given('key') }));
+    const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
     await keysDo(async () => (await personKeys()).revokeKey(key));
+    // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
+    // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
     await personChanged(host);
+    if (elsewhere) await secretsAnew(host, key);
+    send(res, 200, { person: await hostPerson(host) });
+  }),
+  // Signing in again on this device, removed from another of yours (0433): the words your other device shows, your
+  // identity's line, or your recovery key, only yours; a new signing key, and every workspace's copy starts again.
+  route('POST', '/api/person/again', async ({ host, req, res }) => {
+    const before = await hostPerson(host);
+    const { line: typed } = await readChecked(req, LineIn);
+    if (!before.identity) throw new HttpError(409, 'No identity is kept on this device: sign in as on a new one');
+    if (!before.removed) throw new HttpError(409, 'This device was not removed: there is nothing to sign in again to');
+    const line = isPairCode(typed) ? await redeemed(host, typed, 'identity') : typed;
+    await keysDo(async () => {
+      const keys = await personKeys();
+      await keys.signInAgain(line, await knownKeys(host, before.identity!.id));
+    });
+    // Each copy started again first, which says the new key as it starts (a copy that took itself out says nothing
+    // until then); then whatever else follows your identity (your settings' store).
+    if (host.options.comeBack) await host.options.comeBack();
+    else await host.comeBack();
+    await personChanged(host);
+    host.log('signed in again on this device, with a new signing key (0433)');
     send(res, 200, { person: await hostPerson(host) });
   }),
   // The recovery key (0066): shown until the person says it is saved elsewhere, then removed from this computer.
@@ -1004,7 +1041,7 @@ export async function redeemed(host: Host | import('./peers/pairing.js').PairOpt
   }
   if (got.kind !== kind) {
     throw new HttpError(400, got.kind === 'identity'
-      ? 'Those words carried an identity, not an invite link: on the other computer, show a code under Settings › You › Sign in from another device, and type it there on this one'
+      ? 'Those words carried an identity, not an invite link: on the other computer, choose Settings › You › Add a device… › Show as words, and type them under Settings › You › Sign in here as you from another device on this one'
       : 'Those words carried an invite link, not an identity: type a code for a link in Add workspace › Join');
   }
   return got.line;
@@ -1081,16 +1118,21 @@ const peerRoutes: Route[] = [
   }),
 
   // Removing a device: permanent, passed on to every device; it keeps its copy.
-  route('DELETE', /^\/api\/peers\/devices\/([0-9a-f]{64})$/, async ({ host, res, params }) => {
+  // `secret` (0433), for one's own device whose key is revoked: false, no secret made anew, so it may come back by signing
+  // in again on it; true (as before), made anew here and in every other workspace it is in. Another's: always made anew.
+  route('DELETE', /^\/api\/peers\/devices\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();
+    const { secret } = await readChecked(req, body({ secret: z.boolean().optional() }));
     let revoked: boolean;
+    let key: string | null;
     try {
-      ({ revoked } = await peers.removeDevice(params[0]!));
+      ({ revoked, key } = await peers.removeDevice(params[0]!, { secret: secret !== false }));
     } catch (e) {
       // Another copy on this computer (0138): said as it is.
       if (e instanceof HttpError) throw e;
       throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message);
     }
+    if (revoked && key && secret !== false) await secretsAnew(host, key, { besides: true });
     // One's own computer: its key revoked too, where this computer keeps one's identity (0068).
     send(res, 200, { ok: true, revoked });
   }),

@@ -192,7 +192,12 @@ A format is a component of two halves, each made with `defineFormat`: its host h
 type the host does more for, its `service`); its page half gives the type and what it does in the page: its editor
 module (`editor`) or a shown type's `view`, its header's form (`headerForm`, drawn into an element, reading and writing
 the open document's header that the editor gives it, `ctx.header()`), the languages it highlights in (`languages`),
-the Source view's look (`source`) and its `styles`, which are on the page while the format is in use. The title, the
+the Source view's look (`source`) and its `styles`, which are on the page while the format is in use. Its `styles`
+style everything it draws, its node views, its plugins' decorations, its schema's `toDOM` and a shown type's view alike,
+by classes prefixed with its component's id as any component's (`format-pandoc-citation`, `format-pdf-page`); where a
+rule is the document's as a whole, a plugin of its editor module may class the editor's view of its documents
+(format-pandoc's `format-pandoc-doc`). A library's own stylesheet goes under its class too (format-pdf's copy of pdf.js's,
+every selector under `.format-pdf-view`). The title, the
 header kept out of the page and the open document's header are the editor's, made from the type's `header`: a format
 draws none of them. A format built on Pandoc's Markdown builds on format-pandoc's contract
 (`@kuraa-writer/format-pandoc/contract`, its type: `createPandocType`; `/editor-contract`, its editor module:
@@ -201,8 +206,11 @@ manifest requires `kuraa.format` 4.0, and its peer is `@kuraa-writer/format-kit`
 requires `kuraa.prosemirror` 1.0 too, its peer `@kuraa-writer/prosemirror-kit` `>=1.0.0`.
 
 A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes: its
-`semantics` (which nodes are headings, links, links to documents, images, footnotes, code and its runs, line breaks,
-and how to make a heading, a paragraph or a link to a document in its schema), one `header` (its fields in the text,
+`semantics` (which nodes are headings and a heading's own identifier, `headingId`; links, links to documents, a link
+written over words and its address, `link`; images, footnotes, code and its runs, line breaks; and how to make a
+heading, a paragraph, a link to a document, words linked by a path or an address, `make.link`, or a link to put over
+words already there, `make.linkMark`, in its schema: the links component reads a type's links by these alone), one
+`header` (its fields in the text,
 its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
 are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
 its merge changes and its schema does not. Kuraa's own components read these, not Pandoc's node names: a type without

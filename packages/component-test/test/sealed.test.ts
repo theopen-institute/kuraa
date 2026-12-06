@@ -25,7 +25,7 @@ const PACKAGES = join(import.meta.dirname, '../..');
 const TEMPLATE = join(import.meta.dirname, '../../../templates/component/build.mjs');
 
 interface Manifest { id: string; host?: string; page?: string; runtimes?: string[]; requires?: { [p: string]: string } }
-interface Package { name: string; version: string; kuraa?: Manifest; unsealed?: string; dependencies?: { [name: string]: string }; peerDependencies?: { [name: string]: string } }
+interface Package { name: string; version: string; kuraa?: Manifest; unsealed?: string; dependencies?: { [name: string]: string }; optionalDependencies?: { [name: string]: string }; peerDependencies?: { [name: string]: string } }
 
 /** The template's build (templates/component/build.mjs), as an author runs it. */
 type BuildComponent = (root: string, o: { outDir: string; host?: string; page?: string }) => Promise<void>;
@@ -74,9 +74,10 @@ for (const { dir, pkg, m } of SEALED) {
       out = mkdtempSync(join(tmpdir(), `kuraa-sealed-${m.id}-`));
       const { buildComponent } = (await import(pathToFileURL(TEMPLATE).href)) as { buildComponent: BuildComponent };
       await buildComponent(join(PACKAGES, dir), { outDir: join(out, 'dist'), ...(m.host ? { host: m.host } : {}), ...(m.page ? { page: m.page } : {}) });
-      // Its package as it would be published: its halves built, its kits and shared libraries its peers.
+      // Its package as it would be published: its halves built, its kits and shared libraries its peers, and what a
+      // library it bundles asks for only where it is there its optional dependencies (pdf.js's `@napi-rs/canvas`, in Node).
       const kuraa = { ...m, ...(m.host ? { host: './dist/host.js' } : {}), ...(m.page ? { page: './dist/client.js' } : {}) };
-      writeFileSync(join(out, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, type: 'module', kuraa, peerDependencies: peers(pkg) }, null, 2));
+      writeFileSync(join(out, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, type: 'module', kuraa, peerDependencies: peers(pkg), ...(pkg.optionalDependencies ? { optionalDependencies: pkg.optionalDependencies } : {}) }, null, 2));
       // Its peers where the host loads its host half from: a host gives a component's imports of what it shares by Node's
       // resolve hook (host-shared.ts), which the test's module runner does not take, so they are found beside it, in
       // its own package's node_modules (the workspace's copies, the ones the host itself runs with).

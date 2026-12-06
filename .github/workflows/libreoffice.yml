@@ -1,4 +1,4 @@
-# The LibreOffice @kuraa-writer/office runs (packages/office/build/build-libreoffice.mjs):
+# The LibreOffice @kuraa-writer/format-office runs (packages/format-office/build/build-libreoffice.mjs):
 # LibreOffice's own WebAssembly build, headless, from the commit sources.json pins,
 # published as a release of its own (libreoffice-v<version>-kuraa, not a version of
 # Kuraa: release.yml looks only at v* tags), whose checksums sources.json then pins.
@@ -58,8 +58,8 @@ jobs:
       - name: Versions
         id: v
         run: |
-          echo "emscripten=$(node -p "require('./packages/office/src/sources.json').libreoffice.emscripten")" >> "$GITHUB_OUTPUT"
-          echo "commit=$(node -p "require('./packages/office/src/sources.json').libreoffice.commit")" >> "$GITHUB_OUTPUT"
+          echo "emscripten=$(node -p "require('./packages/format-office/src/sources.json').libreoffice.emscripten")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -p "require('./packages/format-office/src/sources.json').libreoffice.commit")" >> "$GITHUB_OUTPUT"
       - name: Emscripten's SDK (cached)
         id: emsdk
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -82,9 +82,9 @@ jobs:
           path: |
             /home/runner/.ccache
             /home/runner/lo-tarballs
-          key: libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/office/build/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/format-office/build/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/office/build/**') }}-
+            libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/format-office/build/**') }}-
             libreoffice-${{ steps.v.outputs.commit }}-
       - name: Build (for at most 280 minutes)
         id: build
@@ -92,7 +92,7 @@ jobs:
           source /home/runner/emsdk/emsdk_env.sh
           ccache -z || true
           rc=0
-          node packages/office/build/build-libreoffice.mjs --minutes 280 || rc=$?
+          node packages/format-office/build/build-libreoffice.mjs --minutes 280 || rc=$?
           ccache -s || true
           df -h /
           if [ "$rc" = 0 ]; then echo "done=true" >> "$GITHUB_OUTPUT";
@@ -105,12 +105,12 @@ jobs:
           path: |
             /home/runner/.ccache
             /home/runner/lo-tarballs
-          key: libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/office/build/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/format-office/build/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - if: steps.build.outputs.done == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: libreoffice
-          path: packages/office/build/out/
+          path: packages/format-office/build/out/
           retention-days: 7
 
   publish:
@@ -130,8 +130,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(node -p "require('./packages/office/src/sources.json').libreoffice.release")
-          v=$(node -p "require('./packages/office/src/sources.json').libreoffice.version")
+          tag=$(node -p "require('./packages/format-office/src/sources.json').libreoffice.release")
+          v=$(node -p "require('./packages/format-office/src/sources.json').libreoffice.version")
           if gh release view "$tag" >/dev/null 2>&1; then
             if [ "$(gh release view "$tag" --json isDraft -q .isDraft)" != "true" ]; then
               echo "$tag is published, and a published release does not change. Give sources.json's release a new name (…-kuraa.<n>) to publish another."
@@ -140,7 +140,7 @@ jobs:
           else
             gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" \
               --title "LibreOffice $v for the office component" \
-              --notes "LibreOffice $v, its own WebAssembly build (headless; Writer, Calc and Impress), made by packages/office/build/build-libreoffice.mjs with the patches in packages/office/build/patches/. Not a release of Kuraa. LibreOffice is under the Mozilla Public License 2.0, its third parties under theirs (LICENSE, NOTICE). Pin manifest.json's checksums in packages/office/src/sources.json."
+              --notes "LibreOffice $v, its own WebAssembly build (headless; Writer, Calc and Impress), made by packages/format-office/build/build-libreoffice.mjs with the patches in packages/format-office/build/patches/. Not a release of Kuraa. LibreOffice is under the Mozilla Public License 2.0, its third parties under theirs (LICENSE, NOTICE). Pin manifest.json's checksums in packages/format-office/src/sources.json."
           fi
           gh release upload "$tag" built/* --clobber
           gh release edit "$tag" --draft=false --prerelease --latest=false

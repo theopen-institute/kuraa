@@ -285,7 +285,7 @@ class RefView implements NodeView {
   dom: HTMLElement;
   constructor(private node: PMNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[], ctx: EditorContext) {
     this.dom = document.createElement('span');
-    this.dom.className = 'atom footnote-ref';
+    this.dom.className = 'format-pandoc-atom format-pandoc-footnote-ref';
     this.render(decorations);
     this.dom.addEventListener('mouseenter', () => {
       const target = findNode(view.state.doc, NOTE, this.node.attrs.label);
@@ -327,7 +327,7 @@ class InlineNoteView implements NodeView {
   dom: HTMLElement;
   constructor(private node: PMNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[], ctx: EditorContext) {
     this.dom = document.createElement('span');
-    this.dom.className = 'atom inline-note';
+    this.dom.className = 'format-pandoc-atom format-pandoc-inline-note';
     this.render(decorations);
     this.dom.addEventListener('dblclick', (e) => {
       e.preventDefault();
@@ -344,7 +344,7 @@ class InlineNoteView implements NodeView {
     const text = String(this.node.attrs.text ?? '');
     this.dom.title = `${text}\n\nDouble-click to edit`;
     this.dom.replaceChildren(
-      Object.assign(document.createElement('sup'), { className: 'note-number', textContent: n != null ? String(n) : '' }),
+      Object.assign(document.createElement('sup'), { className: 'format-pandoc-note-number', textContent: n != null ? String(n) : '' }),
       document.createTextNode(shorten(text, 60)),
     );
   }
@@ -371,15 +371,15 @@ class NoteView implements NodeView {
   constructor(private node: PMNode, private view: EditorView, private getPos: () => number | undefined, decorations: readonly Decoration[], private ctx: EditorContext) {
     this.number = numberOf(decorations);
     this.dom = document.createElement('aside');
-    this.dom.className = 'note note-footnote_def';
-    this.label = Object.assign(document.createElement('button'), { type: 'button', className: 'note-label' });
+    this.dom.className = 'format-pandoc-note';
+    this.label = Object.assign(document.createElement('button'), { type: 'button', className: 'format-pandoc-note-label' });
     this.label.contentEditable = 'false';
     this.label.addEventListener('mousedown', (e) => e.preventDefault());
     this.label.addEventListener('click', (e) => {
       if (e.detail === 1) this.goToReference();
     });
     this.label.addEventListener('dblclick', () => void this.rename());
-    this.contentDOM = Object.assign(document.createElement('div'), { className: 'note-body' });
+    this.contentDOM = Object.assign(document.createElement('div'), { className: 'format-pandoc-note-body' });
     this.dom.append(this.label, this.contentDOM);
     this.render();
   }
@@ -390,7 +390,7 @@ class NoteView implements NodeView {
 
   private render() {
     this.label.textContent = this.number === undefined ? this.value : this.number === null ? '–' : String(this.number);
-    this.label.classList.toggle('unused', this.number === null);
+    this.label.classList.toggle('format-pandoc-note-unused', this.number === null);
     this.label.title = this.number === null
       ? `[^${this.value}] · nothing refers to this note · click to delete it`
       : `[^${this.value}] · click to go to the reference · double-click to rename`;

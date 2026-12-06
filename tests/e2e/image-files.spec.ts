@@ -79,7 +79,7 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await row.click();
   const view = page.getByTestId('shown-file').getByTestId('image-file');
   await expect(view.getByTestId('image-file-info')).toHaveText(`3000 × 200 · PNG · ${(bytes.length / 1024).toFixed(1)} KB`);
-  await expect(view.locator('.image-file-title')).toHaveText('Wide coast.png');
+  await expect(view.locator('.format-image-title')).toHaveText('Wide coast.png');
   const img = view.getByTestId('image-file-img');
   await expect(img).toHaveAttribute('src', /^blob:/);
   // Whole: fitted to the pane, so smaller than its own size, and nothing to scroll.
@@ -176,7 +176,7 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
 
   const view = page.getByTestId('shown-file').getByTestId('image-file');
   await expect(view.getByTestId('image-file-info')).toContainText('64 × 48 · PNG');
-  await expect(view.locator('.image-file-title')).toHaveText('chart.png');
+  await expect(view.locator('.format-image-title')).toHaveText('chart.png');
   // Still the document's: not listed on its own.
   await expect(page.getByTestId(`file:pictured-${tag}/report.md.files/chart.png`)).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "format-pandoc",
+    "label": "Pandoc Markdown",
     "host": "./src/component.ts",
     "page": "./src/editor/component.ts",
     "runtimes": ["node", "bare"],
@@ -52,7 +52,7 @@
     "build": "tsup && node ../../scripts/contract-types.mjs format-pandoc"
   },
   "devDependencies": {
-    "prosemirror-transform": "^1.12.5"
+    "@kuraa-writer/kernel": "workspace:*"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.2",
@@ -61,10 +61,11 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
     "@kuraa-writer/format-kit": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "@kuraa-writer/library": "workspace:*",
     "@kuraa-writer/prosemirror-kit": "workspace:*",
+    "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
+    "@lezer/lr": "^1.4.12",
     "@types/mdast": "^4.0.4",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-frontmatter": "^2.0.1",
@@ -86,6 +87,7 @@
     "prosemirror-schema-list": "^1.6.0",
     "prosemirror-state": "^1.4.4",
     "prosemirror-tables": "1.8.5",
+    "prosemirror-transform": "^1.12.5",
     "prosemirror-view": "^1.42.9",
     "vue": "^3.5.45",
     "yaml": "^2.9.1"

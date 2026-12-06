@@ -118,8 +118,14 @@ export interface PersonInfo {
     /** Whether its recovery key is still on this computer, to copy somewhere safe ('here'), or not ('saved'). */
     recovery: 'here' | 'saved';
   } | null;
-  /** Your signing keys the workspace knows of (this computer's among them): a lost computer's to revoke. */
-  keys: { key: string; thisComputer: boolean }[];
+  /**
+   * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
+   * your workspaces give the devices signing with it, whether it is a server seat's (held, 0174), and when one was last
+   * seen (ms since 1970).
+   */
+  keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; seen?: number | null }[];
+  /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
+  removed?: boolean;
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */
@@ -135,8 +141,13 @@ export interface PersonShell {
   copy(): Promise<boolean>;
   /** Your identity shown as a pairing code (0171), for another computer to type instead of pasting it. */
   pairing: import('./api.js').PairingSource;
-  /** Revoke one of your signing keys (a lost computer's); an error message, or null. */
-  revoke(key: string): Promise<string | null>;
+  /**
+   * Remove one of your devices by revoking its signing key (0433); `elsewhere`: it may be in someone else's hands, so
+   * each workspace it is in gets a new secret. An error message, or null.
+   */
+  revoke(key: string, elsewhere?: boolean): Promise<string | null>;
+  /** Sign in again on this device, removed from another (0433): the words, your identity's line or your recovery key. An error message, or null. */
+  again(line: string): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */
   copyRecovery(): Promise<boolean>;
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */

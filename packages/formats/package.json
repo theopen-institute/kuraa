@@ -11,12 +11,12 @@
   "dependencies": {
     "@kuraa-writer/format-image": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
+    "@kuraa-writer/format-office": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
     "@kuraa-writer/format-pdf": "workspace:*",
     "@kuraa-writer/format-rmarkdown": "workspace:*",
     "@kuraa-writer/format-text": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
-    "@kuraa-writer/office": "workspace:*",
     "@kuraa-writer/prosemirror-kit": "workspace:*"
   }
 }

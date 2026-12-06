@@ -120,14 +120,31 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>): Wh
   return { signsWith, names, personOf, formerly, cut, held };
 }
 
+/** Which devices are in, and which out (devicesFrom). */
+export interface DevicesInOut {
+  in: Map<string, { person: string; name: string }>;
+  out: Set<string>;
+  /**
+   * Of those out, the devices out only because the key they last said they sign with was revoked by its own person
+   * (0433), or left behind when their identity was recovered: not dropped here, not removed before, their person
+   * still in. Such a device may come back as itself once it says it signs with a new key its person vouched for
+   * (Identity.proven), so the others do not turn it away before it can show one.
+   */
+  back: Set<string>;
+}
+
 /** Which devices are in, and which out, by who is who (`w`) and the policy (Identity.devices); `removedBefore`: out (0072). */
-export function devicesFrom(w: Who, policy: Policy, removedBefore: Set<string>): { in: Map<string, { person: string; name: string }>; out: Set<string> } {
+export function devicesFrom(w: Who, policy: Policy, removedBefore: Set<string>): DevicesInOut {
   const inside = new Map<string, { person: string; name: string }>();
   const out = new Set(removedBefore);
+  const back = new Set<string>();
   for (const [device, key] of w.signsWith) {
     if (out.has(device)) continue;
     if (w.cut.has(key) || policy.dropped.has(key)) {
       out.add(device);
+      // Its person's own doing, and its person still in (or no policy yet): it may come back (0433).
+      const was = w.formerly.get(key);
+      if (!policy.dropped.has(key) && was && (!policy.founded || policy.role(was.key))) back.add(device);
       continue;
     }
     const p = w.personOf.get(key);
@@ -140,7 +157,7 @@ export function devicesFrom(w: Who, policy: Policy, removedBefore: Set<string>):
     if (!policy.founded || policy.role(p.key)) inside.set(device, { person: p.key, name: w.names.get(device) ?? '' });
     else if (policy.cutoffs.has(p.key)) out.add(device);
   }
-  return { in: inside, out };
+  return { in: inside, out, back };
 }
 
 /**

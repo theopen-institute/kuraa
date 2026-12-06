@@ -234,6 +234,11 @@ export class PeerNode {
   private readonly transfer: GitTransfer;
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
+  /**
+   * Of those, devices out only because their own person revoked their key (0433: Identity.mayComeBack): not turned
+   * away before their hello, which may show a new key their person vouched for, but out until it does.
+   */
+  private comingBack = new Set<string>();
   /** Links of devices out of the workspace, to be closed in a moment (letGo). */
   private readonly lettingGo = new WeakSet<PeerLink>();
   private closing = false;
@@ -969,6 +974,11 @@ export class PeerNode {
   /** Read the removed devices again (after a change), and tell git which keys sign for which devices. */
   async refresh(): Promise<void> {
     this.removedKeys = new Set(await this.identity.removed());
+    // Out only by their own person's revocation (0433): Hyperswarm may connect to them again, which it banned while
+    // its firewall refused them, so a device that signs with a new key now can show it.
+    const before = this.comingBack;
+    this.comingBack = await this.identity.mayComeBack();
+    for (const k of this.comingBack) if (!before.has(k) && !this.live(k)) this.unban(k);
     // What is remembered of removed devices: let go of.
     let pruned = false;
     for (const k of this.removedKeys) {
@@ -996,9 +1006,11 @@ export class PeerNode {
    * devices that know the workspace's secret find it at all; any other device
    * not paired is turned away after its hello, unless it brings an invite link,
    * or shows it knows the secret and then what shows it is in (0136: prove).
+   * Not one out only because its own person revoked its key (0433): it may show
+   * a new key, as a device not known to be in does (hello).
    */
   private refuse(key: string): boolean {
-    return this.closing || this.removedKeys.has(key);
+    return this.closing || (this.removedKeys.has(key) && !this.comingBack.has(key));
   }
 
   private connected(conn: SwarmConnection): void {
@@ -1245,7 +1257,8 @@ export class PeerNode {
       this.turnedAway.add(link);
       setTimeout(() => link.close(), 100);
     };
-    if (this.removedKeys.has(link.key)) return bye('this device was removed from the workspace');
+    // One that may come back (0433) is heard out: shown to know the secret, its proof may show a new key (below).
+    if (this.removedKeys.has(link.key) && !(this.comingBack.has(link.key) && h.workspace === this.ws.id)) return bye('this device was removed from the workspace');
     const same = h.workspace === this.ws.id;
     // A fork and the workspace it came from may fetch from each other; neither brings the other's work in on its own.
     const related = (h.forkedFrom ?? '').startsWith(`${this.ws.id}@`) || (this.ws.forkedFrom ?? '').startsWith(`${h.workspace}@`);
@@ -1273,12 +1286,20 @@ export class PeerNode {
       if (proven.length) await this.takeRecords(link, proven);
       member = (await this.identity.members()).find((x) => x.key === link.key);
     }
+    // One that may come back (0433), whose proof showed no new key: still out, and told so with the records that say
+    // it (a device offline when its key was revoked never heard), so it says it was removed, and may sign in again.
+    if (!member && same && this.comingBack.has(link.key) && Array.isArray(h.proof)) {
+      const told = await this.identity.revocationsOf(link.key);
+      if (told.length) link.send({ type: 'records', records: told });
+      return bye('this device was removed from the workspace');
+    }
     // A device in already, joining again by a link (0099: a server whose join got as far as its join, then stopped,
     // tried again as the same device): welcomed as one let in is, so its join goes on, rather than waiting for ever.
     if (member && same && typeof h.link === 'string' && typeof h.signer === 'string' && !link.accepted) await this.welcome(link);
-    // Let in by a link here a moment ago, connecting again before its join came (0072).
+    // Let in by a link here a moment ago, connecting again before its join came (0072). Not one out since (0433: its
+    // key revoked a moment after it joined, it is heard out above, and not let in by the link it no longer counts by).
     const recently = this.admission.letIn.get(link.key);
-    if (!member && same && recently && recently.until > Date.now()) {
+    if (!member && same && recently && recently.until > Date.now() && !this.removedKeys.has(link.key)) {
       member = { key: link.key, name: recently.name };
       // Still joining (it shows the link and its signing key, and knows no secret yet): its welcome went to the
       // connection it had, replaced meanwhile, so it is welcomed on this one, or it would wait for it in vain (0225).
@@ -1287,7 +1308,8 @@ export class PeerNode {
     if (!member) {
       // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
       // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
-      if (same && link.belongs && !Array.isArray(h.proof) && typeof h.link !== 'string') {
+      // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
+      if (same && link.belongs && !Array.isArray(h.proof) && (typeof h.link !== 'string' || this.comingBack.has(link.key))) {
         link.hello = h;
         return;
       }

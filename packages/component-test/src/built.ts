@@ -62,14 +62,15 @@ export interface BuiltParts {
 
 /**
  * What is wrong with what a built component's halves import, each in words: a module neither shared nor its own (a
- * page half's, not bundled; a host half's, not among its dependencies), one of Node's that a host half for Bare would
+ * page half's, not bundled; a host half's, not among its dependencies, or its optional ones: a library it bundles may
+ * ask for a package only where it is there, as pdf.js asks for `@napi-rs/canvas` in Node), one of Node's that a host half for Bare would
  * not be given, and a shared module whose package its `peerDependencies` do not name or name at versions this Kuraa
  * does not share (`told`: packages already said to be missing from them).
  */
-export function importProblems(dir: string, m: BuiltParts, pkg: { dependencies?: object; peerDependencies?: { [name: string]: string } }, told: ReadonlySet<string> = new Set()): string[] {
+export function importProblems(dir: string, m: BuiltParts, pkg: { dependencies?: object; optionalDependencies?: object; peerDependencies?: { [name: string]: string } }, told: ReadonlySet<string> = new Set()): string[] {
   const at = resolve(dir);
   const problems: string[] = [];
-  const own = new Set(Object.keys(pkg.dependencies ?? {}));
+  const own = new Set([...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.optionalDependencies ?? {})]);
   const peers = pkg.peerDependencies ?? {};
   const sharedUsed = new Map<string, string>();
   const bare = (m.runtimes ?? ['node']).includes('bare');
@@ -99,7 +100,7 @@ export function importProblems(dir: string, m: BuiltParts, pkg: { dependencies?:
           problems.push(`${said}, which the host does not share, though it shares ${packageName(spec)}'s ${SHARED.filter((s) => s.host && packageName(s.name) === packageName(spec)).map((s) => s.name).join(', ') || 'page modules'}: import one of those, or bundle it`);
           continue;
         }
-        if (!own.has(packageName(spec))) problems.push(`${said}, neither shared nor among its "dependencies": bundle it, or depend on it`);
+        if (!own.has(packageName(spec))) problems.push(`${said}, neither shared nor among its "dependencies" (or "optionalDependencies"): bundle it, or depend on it`);
       }
     }
   }

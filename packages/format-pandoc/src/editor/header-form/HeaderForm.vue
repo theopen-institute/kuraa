@@ -249,52 +249,52 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
 </script>
 
 <template>
-  <form class="header-form" aria-labelledby="header-form-title" data-testid="header" @submit.prevent>
-    <div class="header-top">
-      <div class="header-heading">
+  <form class="format-pandoc-header-form" aria-labelledby="header-form-title" data-testid="header" @submit.prevent>
+    <div class="format-pandoc-header-top">
+      <div class="format-pandoc-header-heading">
         <h3 id="header-form-title">{{ adding ? S.add : S.title }}</h3>
         <p class="muted">{{ S.about(name) }}</p>
       </div>
-      <div v-if="!adding" class="segmented" role="tablist" :aria-label="S.editAs">
-        <button type="button" role="tab" :aria-selected="mode === 'fields'" :class="{ active: mode === 'fields' }" :disabled="!!yamlError(yaml)" data-testid="header-fields-tab" @click="toFields">{{ S.fields }}</button>
-        <button type="button" role="tab" :aria-selected="mode === 'yaml'" :class="{ active: mode === 'yaml' }" data-testid="header-yaml-tab" @click="toYaml">{{ S.yaml }}</button>
+      <div v-if="!adding" class="format-pandoc-header-segmented" role="tablist" :aria-label="S.editAs">
+        <button type="button" role="tab" :aria-selected="mode === 'fields'" :class="{ 'format-pandoc-header-mode-active': mode === 'fields' }" :disabled="!!yamlError(yaml)" data-testid="header-fields-tab" @click="toFields">{{ S.fields }}</button>
+        <button type="button" role="tab" :aria-selected="mode === 'yaml'" :class="{ 'format-pandoc-header-mode-active': mode === 'yaml' }" data-testid="header-yaml-tab" @click="toYaml">{{ S.yaml }}</button>
       </div>
     </div>
 
-    <p v-if="changedMeanwhile" class="header-note" data-testid="header-changed">
+    <p v-if="changedMeanwhile" class="format-pandoc-header-note" data-testid="header-changed">
       {{ S.changedMeanwhile }}
     </p>
-    <p v-if="problem" class="header-error" role="alert">{{ problem }}</p>
+    <p v-if="problem" class="format-pandoc-header-error" role="alert">{{ problem }}</p>
 
     <!-- Adding a field: Pandoc's, by group, or one of your own. -->
-    <div v-if="adding" class="header-body header-picker" data-testid="header-picker">
-      <input v-model="search" v-focus class="header-search" type="search" :placeholder="S.search" :aria-label="S.searchLabel" @keydown.enter.prevent="addFirst">
-      <button v-if="custom" type="button" class="header-option" data-testid="header-custom" @click="add(custom)">
-        <span class="header-option-name">{{ S.addCustom(custom) }}</span>
-        <span class="header-option-about">{{ S.customAbout }}</span>
+    <div v-if="adding" class="format-pandoc-header-body format-pandoc-header-picker" data-testid="header-picker">
+      <input v-model="search" v-focus class="format-pandoc-header-search" type="search" :placeholder="S.search" :aria-label="S.searchLabel" @keydown.enter.prevent="addFirst">
+      <button v-if="custom" type="button" class="format-pandoc-header-option" data-testid="header-custom" @click="add(custom)">
+        <span class="format-pandoc-header-option-name">{{ S.addCustom(custom) }}</span>
+        <span class="format-pandoc-header-option-about">{{ S.customAbout }}</span>
       </button>
-      <section v-for="g in groups" :key="g.group" class="header-group">
+      <section v-for="g in groups" :key="g.group" class="format-pandoc-header-group">
         <h3>{{ g.group }}</h3>
-        <button v-for="f in g.fields" :key="f.key" type="button" class="header-option" :data-testid="`header-add:${f.key}`" @click="add(f.key, f)">
-          <span class="header-option-name">{{ f.label }} <code>{{ f.key }}</code></span>
-          <span v-if="f.description" class="header-option-about">{{ f.description }}</span>
+        <button v-for="f in g.fields" :key="f.key" type="button" class="format-pandoc-header-option" :data-testid="`header-add:${f.key}`" @click="add(f.key, f)">
+          <span class="format-pandoc-header-option-name">{{ f.label }} <code>{{ f.key }}</code></span>
+          <span v-if="f.description" class="format-pandoc-header-option-about">{{ f.description }}</span>
         </button>
       </section>
       <p v-if="!groups.length && !custom" class="muted">{{ S.noMatch }}</p>
     </div>
 
     <!-- The fields. -->
-    <div v-else-if="mode === 'fields'" class="header-body">
-      <div v-if="!entries.length" class="header-empty">
+    <div v-else-if="mode === 'fields'" class="format-pandoc-header-body">
+      <div v-if="!entries.length" class="format-pandoc-header-empty">
         <p>{{ S.empty }}</p>
         <p class="muted">{{ S.emptyAbout }}</p>
       </div>
-      <div v-for="(e, i) in entries" v-show="!hiddenFields.has(e.key)" :key="e.key" class="header-row" :data-testid="`header-field:${e.key}`">
-        <label class="header-label" :for="fieldId(e.key)">
-          <span class="header-label-name">{{ label(e) }}</span>
+      <div v-for="(e, i) in entries" v-show="!hiddenFields.has(e.key)" :key="e.key" class="format-pandoc-header-row" :data-testid="`header-field:${e.key}`">
+        <label class="format-pandoc-header-label" :for="fieldId(e.key)">
+          <span class="format-pandoc-header-label-name">{{ label(e) }}</span>
           <code v-if="e.field" aria-hidden="true">{{ e.key }}</code>
         </label>
-        <div class="header-value">
+        <div class="format-pandoc-header-value">
           <template v-if="e.kind === 'text'">
             <input :id="fieldId(e.key)" :value="asString(e)" :list="e.field?.choices ? `${fieldId(e.key)}-choices` : undefined" @input="setString(e, $event)">
             <datalist v-if="e.field?.choices" :id="`${fieldId(e.key)}-choices`">
@@ -302,61 +302,61 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
             </datalist>
           </template>
           <textarea v-else-if="e.kind === 'paragraph'" :id="fieldId(e.key)" :value="asString(e)" rows="3" @input="setString(e, $event)" />
-          <div v-else-if="e.kind === 'date'" class="header-inline">
+          <div v-else-if="e.kind === 'date'" class="format-pandoc-header-inline">
             <input :id="fieldId(e.key)" :value="asString(e)" :placeholder="S.datePlaceholder" @input="setString(e, $event)">
             <button type="button" @click="e.value = today()">{{ S.today }}</button>
           </div>
-          <label v-else-if="e.kind === 'boolean'" class="header-switch">
+          <label v-else-if="e.kind === 'boolean'" class="format-pandoc-header-switch">
             <input :id="fieldId(e.key)" type="checkbox" :checked="e.value === true" @change="e.value = ($event.target as HTMLInputElement).checked">
             <span>{{ e.value ? S.yes : S.no }}</span>
           </label>
-          <input v-else-if="e.kind === 'number'" :id="fieldId(e.key)" type="number" step="any" :value="e.value ?? ''" class="header-number" @input="setNumber(e, $event)">
+          <input v-else-if="e.kind === 'number'" :id="fieldId(e.key)" type="number" step="any" :value="e.value ?? ''" class="format-pandoc-header-number" @input="setNumber(e, $event)">
           <HeaderList v-else-if="e.kind === 'list'" :model-value="(e.value as string[])" @update:model-value="(v) => (e.value = v)" :id-base="fieldId(e.key)" :choices="e.field?.choices" :label="label(e)" />
           <template v-else>
             <textarea
               :id="fieldId(e.key)"
               :value="asString(e)"
-              class="header-yaml"
+              class="format-pandoc-header-yaml"
               spellcheck="false"
               :rows="rows(asString(e))"
               @input="setString(e, $event); checkYaml(e)"
             />
           </template>
-          <p v-if="e.error" class="header-error">{{ e.error }}</p>
-          <p v-else-if="missing.includes(e.key)" class="header-error" data-testid="header-required">{{ needs([e.key]) }}</p>
-          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'structured'" class="header-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
-          <p v-else-if="e.field?.description" class="header-help">{{ e.field.description }}</p>
-          <p v-else-if="!e.field" class="header-help">{{ S.own }}</p>
+          <p v-if="e.error" class="format-pandoc-header-error">{{ e.error }}</p>
+          <p v-else-if="missing.includes(e.key)" class="format-pandoc-header-error" data-testid="header-required">{{ needs([e.key]) }}</p>
+          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'structured'" class="format-pandoc-header-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
+          <p v-else-if="e.field?.description" class="format-pandoc-header-help">{{ e.field.description }}</p>
+          <p v-else-if="!e.field" class="format-pandoc-header-help">{{ S.own }}</p>
         </div>
-        <span v-if="required(e.key)" class="header-remove-placeholder" />
-        <button v-else type="button" class="header-remove" :title="S.removeField(label(e))" :aria-label="S.removeField(label(e))" @click="remove(i)">✕</button>
+        <span v-if="required(e.key)" class="format-pandoc-header-remove-placeholder" />
+        <button v-else type="button" class="format-pandoc-header-remove" :title="S.removeField(label(e))" :aria-label="S.removeField(label(e))" @click="remove(i)">✕</button>
       </div>
     </div>
 
     <!-- The header as YAML. -->
-    <div v-else class="header-body header-yaml-body">
+    <div v-else class="format-pandoc-header-body format-pandoc-header-yaml-body">
       <textarea
         v-model="yaml"
         v-focus
-        class="header-yaml header-yaml-all"
+        class="format-pandoc-header-yaml format-pandoc-header-yaml-all"
         spellcheck="false"
         :aria-label="S.yamlLabel"
         data-testid="header-yaml"
         placeholder="title: My document&#10;author:&#10;  - Jane Doe"
         @input="yamlEdited = true; problem = null"
       />
-      <p v-if="yamlProblem" class="header-error" role="alert">{{ yamlProblem }}</p>
+      <p v-if="yamlProblem" class="format-pandoc-header-error" role="alert">{{ yamlProblem }}</p>
     </div>
 
-    <div class="modal-actions header-actions">
+    <div class="modal-actions format-pandoc-header-actions">
       <template v-if="adding">
         <button type="button" @click="adding = false; search = ''">{{ BACK }}</button>
       </template>
       <template v-else>
-        <button v-if="mode === 'fields'" type="button" class="header-add" data-testid="header-add" @click="adding = true">{{ S.addField }}</button>
-        <span class="toolbar-spacer" />
+        <button v-if="mode === 'fields'" type="button" class="format-pandoc-header-add" data-testid="header-add" @click="adding = true">{{ S.addField }}</button>
+        <span class="format-pandoc-header-spacer" />
         <!-- No Save: written as the panel closes. Said once something is changed (or why it cannot be yet). -->
-        <span v-if="changed" class="header-pending" data-testid="header-pending">{{ canSave ? S.keptOnClose : S.fixToKeep }}</span>
+        <span v-if="changed" class="format-pandoc-header-pending" data-testid="header-pending">{{ canSave ? S.keptOnClose : S.fixToKeep }}</span>
       </template>
     </div>
   </form>

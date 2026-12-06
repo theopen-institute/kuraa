@@ -149,7 +149,6 @@ export const S = {
     /** ＋ in a pane's tabs (0352): a new document in a new tab; held (or right-clicked), a document to open in one. */
     newDocumentTab: 'New document in a new tab',
     newDocumentTabTitle: 'New document in a new tab (hold, or right-click, to open a document in one)',
-    otherPane: 'Show the other pane',
     /** The button at the right of the tabs (0192). */
     beside: 'Open beside: what this pane shows, again to its right',
     /** A file's menu, and ⌥-click (0192). */

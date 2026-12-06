@@ -512,10 +512,10 @@ test('a menu on a touch screen (0343): a finger put down elsewhere closes it and
   await expect(page.getByTestId('editor')).toContainText('The Birch text.');
 });
 
-test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a computer; a file\'s menu offers a new tab and nothing beside; then ＋ a new document in a new tab, held a file chosen for one (0352); the other pane reached', async ({ page }) => {
+test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a computer; a file\'s menu offers a new tab and nothing beside; then ＋ a new document in a new tab, held a file chosen for one (0352); two panes joined into one (0443)', async ({ page }) => {
   const id = Date.now().toString(36);
-  const [a, b, c] = [`tabs-a-${id}.md`, `tabs-b-${id}.md`, `tabs-c-${id}.md`];
-  for (const [p, title] of [[a, 'Alder'], [b, 'Beech'], [c, 'Cedar']] as const) {
+  const [a, b, c, d] = [`tabs-a-${id}.md`, `tabs-b-${id}.md`, `tabs-c-${id}.md`, `tabs-d-${id}.md`];
+  for (const [p, title] of [[a, 'Alder'], [b, 'Beech'], [c, 'Cedar'], [d, 'Dogwood']] as const) {
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: `---\ntitle: ${title} ${id}\n---\n\nThe ${title} text.\n` }) })).status).toBe(201);
   }
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
@@ -574,17 +574,23 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   await expect(menu.getByTestId('tab-menu:open-beside')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // Two panes, opened where there was room: narrow again, the other reached by the button at the tabs' right.
+  // Two panes, opened where there was room (0443): narrow again, one, the other's tabs among its own, what was shown
+  // still shown; room again, two again.
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.getByTestId('pane-beside').tap();
   await expect(page.getByTestId('pane')).toHaveCount(2);
+  await page.getByTestId(`file:${d}`).tap();
+  await expect(page.locator('.pane-group.active').getByTestId('editor')).toContainText('The Dogwood text.');
+  await page.getByTestId(`tab:${a}`).tap();
   await page.setViewportSize(size);
-  const shown = page.locator('.pane-group.active');
-  const before = await shown.getAttribute('data-group');
-  await shown.getByTestId('pane-other').tap();
-  await expect(page.locator('.pane-group.active')).not.toHaveAttribute('data-group', before!);
-  await expect(page.locator('.pane-group.active').getByTestId('pane-other')).toBeVisible();
+  await expect(page.getByTestId('pane')).toHaveCount(1);
+  await expect(tabs).toHaveCount(open + 1);
+  await expect(page.getByTestId(`tab:${a}`)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('pane-close')).toHaveCount(0);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(page.getByTestId('pane')).toHaveCount(2);
+  await expect(page.locator('.pane-group:not(.active)').getByTestId('editor')).toContainText('The Dogwood text.');
 });
 
 test('a document on a phone never scrolls sideways (0343): a wide table scrolls on its own, a comment\'s mark is inside the page, what is done with a selection is in the formatting bar; a folder\'s text has a narrow page\'s margins', async ({ page }) => {

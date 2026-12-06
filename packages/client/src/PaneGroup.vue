@@ -92,7 +92,6 @@ export interface PaneGroupApp {
   /** A document chosen to open in a new tab of `group` (＋ held). */
   pickTab: (group: string) => void;
   /** The other pane shown, in this one's place (0343). */
-  otherPane: (group: string) => void;
   bodyRef: (group: string) => (el: unknown) => void;
   closePane: (group: string) => void;
   goTab: (dir: -1 | 1, group?: string) => void;
@@ -142,14 +141,12 @@ defineProps<{
       :drops="app.drops"
       :beside="count < 2"
       :narrow="app.narrow"
-      :others="count > 1"
       @show="(t) => app.showTab(v.id, t)"
       @close="(t) => app.closeTab(v.id, t)"
       @menu="(t, at) => app.tabMenu(v.id, t, at)"
       @beside="app.toggleBeside"
       @add="app.newTab(v.id)"
       @pick="app.pickTab(v.id)"
-      @other="app.otherPane(v.id)"
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">
       <!-- With two panes (0192): this one closed, at its top right, as it is pointed at (⌘' closes the one not worked in). -->

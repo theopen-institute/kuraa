@@ -1,7 +1,7 @@
 // A Zotero web API, as far as references-zotero reads it, for tests: one key,
 // one personal library and its groups, items with versions, deletions, and
 // what each request asked for. No network.
-import type { CslItem } from '@kuraa-writer/run-kit';
+import type { CslItem } from '@kuraa-writer/references/contract';
 
 export interface FakeItem {
   key: string;

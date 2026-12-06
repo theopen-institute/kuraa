@@ -7,8 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import type { DeviceHighlight, DeviceInk, PdfMarkWrite, ReferenceLibrary, ShownGlyphPage } from '@kuraa-writer/run-kit';
-import { zoteroSource } from '../src/index.js';
+import type { DeviceHighlight, DeviceInk } from '@kuraa-writer/run-kit';
+import type { PdfMarkWrite, ReferenceLibrary, ShownGlyphPage } from '@kuraa-writer/references/contract';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { ZoteroLibrary } from '../src/index.js';
 import { keyFor, nearestColour, sortIndex } from '../src/annotations.js';
 import { drawMark } from '../src/pdf-marks.js';
 import { article, FakeZotero } from './fake-zotero.js';
@@ -39,7 +41,7 @@ beforeEach(async () => {
   z.access = { library: true, notes: true, write: true };
   z.put(LIB, { key: 'ITEM0001', itemType: 'report', csl: article('Kuraa', 2026, 'A Field Note on Flooded Councils') });
   z.put(LIB, { key: 'ATTACH01', itemType: 'attachment', parentItem: 'ITEM0001', linkMode: 'imported_file', contentType: 'application/pdf', filename: 'field-note.pdf', md5: '1c08439ab2b8d3f9ef6e8ec502e28883' });
-  lib = zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, LIB, { cacheDir: await mkdtemp(join(tmpdir(), 'kuraa-zotero-')), log: () => undefined });
+  lib = new ZoteroLibrary(z.key, LIB, { cacheDir: await mkdtemp(join(tmpdir(), 'kuraa-zotero-')), log: () => undefined, type: () => pandocMarkdown }, { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
 });
 
 describe('a mark’s key, colour and order, as Zotero writes them (0251)', () => {

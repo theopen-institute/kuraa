@@ -11,7 +11,9 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, type Device, type DeviceHighlight, type DeviceInk, type PdfMarkWrite, type ReferenceItem, type ReferenceSource, type SentItem } from '../../packages/run-kit/src/index.js';
+import { defineRunComponent, type Device, type DeviceHighlight, type DeviceInk, type SentItem } from '../../packages/run-kit/src/index.js';
+import { contribute, defineHost, type PersonContext } from '../../packages/feature-kit/src/host.js';
+import { REFERENCE_SOURCES, type PdfMarkWrite, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { showView } from './sidebar.js';
@@ -79,17 +81,14 @@ const FIELD: ReferenceItem = {
   id: ITEM, citationKey: null, csl: { id: 'field', type: 'report', title: TITLE, author: [{ family: 'Spike', given: 'Kuraa' }], issued: { 'date-parts': [[2026]] } },
   files: [{ key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'field-note.pdf', kind: 'stored', md5: MD5 }],
 };
-const source: ReferenceSource = {
+/** The test's library, as its provider's person part contributes it (0427): reached with its own key. */
+const sourceOf = (ctx: PersonContext): ReferenceSource => ({
   id: 'refs',
   label: 'Refs',
-  credential: {
-    label: 'API key',
-    async check({ secret }) {
-      if (secret !== KEY) throw new Error('Refs did not accept this key.');
-      return { credential: secret, account: { name: 'ana', libraries: [{ id: 'lib/1', name: 'My Library', read: true, notes: true, write: true }] } };
-    },
-  },
-  open() {
+  account: async () => ((await ctx.credential('key'))?.secret === KEY ? { name: 'ana', libraries: [{ id: 'lib/1', name: 'My Library', read: true, notes: true, write: true }] } : null),
+  onAccount: (fn) => ctx.onCredentialsChange(fn),
+  async open() {
+    if ((await ctx.credential('key'))?.secret !== KEY) return null;
     let updated: string | null = null;
     return {
       async update() { updated = new Date().toISOString(); },
@@ -126,7 +125,24 @@ const source: ReferenceSource = {
       close() {},
     };
   },
-};
+});
+
+/** Its provider: a person's feature with its own key, contributing the library to References (0427 §3). */
+const testRefs = defineHost({
+  id: 'test-refs',
+  credentials: [{
+    name: 'key',
+    label: 'API key',
+    async check({ secret }) {
+      if (secret !== KEY) throw new Error('Refs did not accept this key.');
+      return { credential: secret, account: { name: 'ana' } };
+    },
+  }],
+  person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, sourceOf(ctx))] }),
+});
+const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' } };
+/** The key's name, as the core keeps it: its provider's credential. */
+const KEY_NAME = 'features.test-refs/key';
 
 let host: RunningHost;
 let dir: string;
@@ -143,8 +159,8 @@ test.beforeAll(async () => {
   host = await startHost({
     dir,
     managePerson: true,
-    features: standardFeatures, manifests: standardManifests,
-    run: { engines: [], components: [defineRunComponent({ name: 'test-pdf-links', references: [source], devices: [device] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-pdf-links-data-')) },
+    features: [...standardFeatures, testRefs], manifests: [...standardManifests, TEST_REFS],
+    run: { engines: [], components: [defineRunComponent({ name: 'test-pdf-links', devices: [device] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-pdf-links-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   });
@@ -155,7 +171,7 @@ test.afterAll(async () => {
   for (const l of ((await (await fetch(`${host.url}/api/features/devices/pdf-links`, { headers: auth })).json()) as { links: { id: string }[] }).links) {
     await fetch(`${host.url}/api/features/devices/pdf-links/unlink`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ id: l.id }) }).catch(() => undefined);
   }
-  await fetch(`${host.url}/api/credentials?name=references%2Frefs`, { method: 'DELETE', headers: auth }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE', headers: auth }).catch(() => undefined);
   await fetch(`${host.url}/api/credentials?name=devices%2Ftablet`, { method: 'DELETE', headers: auth }).catch(() => undefined);
   await host?.close();
 });
@@ -163,7 +179,7 @@ test.afterAll(async () => {
 test('a library’s PDF sent to a tablet from its item’s page, what is marked there written back, and the link seen and changed from the Devices view', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  await call('/api/credentials', { name: 'references/refs', secret: KEY });
+  await call('/api/credentials', { name: KEY_NAME, secret: KEY });
   await call('/api/credentials', { name: 'devices/tablet', secret: CODE });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
 
@@ -176,7 +192,8 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await itemPage.getByTestId('item-send:tablet').click();
   await expect(page.getByTestId('notice').getByText(/is off: switch it on in Settings/)).toBeVisible();
   expect(DOCS.size).toBe(0);
-  await call('/api/features/library/sources/library', { source: 'refs', library: 'lib/1', marks: true });
+  // In References' panel (0427): what the person chose, whole, with marks written to My Library.
+  await call('/api/features/references/choices', { libraries: { refs: { 'lib/1': { marks: true } } } });
 
   // Sent: the PDF as it is, into the tablet's folder for the library; the link under its file.
   await itemPage.getByTestId('item-send:tablet').click();

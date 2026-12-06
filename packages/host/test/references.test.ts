@@ -3,7 +3,8 @@
 // searched unless they switch it off (theirs, never the workspace's), and citing
 // putting the entry (only what citing needs) in the workspace's bibliography,
 // committed and credited, its key never changing once written. A source of the
-// tests' own stands in for Zotero.
+// tests' own stands in for Zotero: a provider of References (0427), with its own
+// key, as Zotero's feature is.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -13,10 +14,13 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
-import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa-writer/run-kit';
+import { contribute, defineHost, type PersonContext } from '@kuraa-writer/feature-kit/host';
+import { REFERENCE_SOURCES, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa-writer/references/contract';
+import referencesFeature from '@kuraa-writer/references';
+import referencesPackage from '@kuraa-writer/references/package.json' with { type: 'json' };
 import { startHost, type HostTimings, type RunningHost } from '../src/index.js';
 import { libraryFeature } from '@kuraa-writer/library';
-import { fileSource } from '@kuraa-writer/references-file';
+import { fileFeature, MANIFEST as FILE_MANIFEST } from '@kuraa-writer/references-file';
 import { createPerson, personFile } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa-writer/features';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
@@ -71,20 +75,16 @@ function insertAt(doc: PMNode, anchor: string, text: string): PMNode {
   return new Transform(doc).insert(pos, pandocMarkdown.schema.text(text)).doc;
 }
 
-/** A reference source of the tests' own: one key, two libraries. */
-function testSource(): ReferenceSource {
+/** A reference source of the tests' own, as its provider's person part contributes it: one key, two libraries. */
+function testSource(ctx: PersonContext): ReferenceSource {
+  const key = async () => (await ctx.credential('key'))?.secret ?? null;
   return {
     id: 'refs',
     label: 'Refs',
-    credential: {
-      label: 'API key',
-      async check({ secret }) {
-        if (secret !== KEY) throw new Error('Refs did not accept this key.');
-        return { credential: secret, account: { name: 'ana', libraries: LIBRARIES } };
-      },
-    },
-    open(credential, library) {
-      if (credential !== KEY || !LIBRARIES.some((l) => l.id === library)) throw new Error('not reachable');
+    account: async () => ((await key()) === KEY ? { name: 'ana', libraries: LIBRARIES } : null),
+    onAccount: (fn) => ctx.onCredentialsChange(fn),
+    async open(library) {
+      if ((await key()) !== KEY || !LIBRARIES.some((l) => l.id === library)) return null;
       const items = library === 'lib/1' ? ITEMS : GROUP;
       let updated: string | null = null;
       return {
@@ -150,6 +150,33 @@ function testSource(): ReferenceSource {
   };
 }
 
+/** Its provider (0427 §3): a person's feature with its own key, contributing the source to References. */
+const testRefs = defineHost({
+  id: 'test-refs',
+  credentials: [{
+    name: 'key',
+    label: 'API key',
+    async check({ secret }) {
+      if (secret !== KEY) throw new Error('Refs did not accept this key.');
+      return { credential: secret, account: { name: 'ana' } };
+    },
+  }],
+  person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, testSource(ctx))] }),
+});
+const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' } };
+/** What a host is given for the person's libraries: References, its providers, the Library. */
+const libraryHost = (...providers: { feature: ReturnType<typeof defineHost>; manifest: { id: string } }[]) => ({
+  features: [referencesFeature, ...providers.map((p) => p.feature), libraryFeature],
+  manifests: [...standardManifests, referencesPackage.kuraa, ...providers.map((p) => p.manifest)],
+});
+/** The key's name, as the core keeps it (the provider's feature's credential). */
+const KEY_NAME = 'features.test-refs/key';
+/**
+ * What the person chose of their libraries forgotten: kept on this computer apart from the key since 0427 (References'
+ * `kept('choices')`), and the tests' person is one for the whole file, so each test starts with none.
+ */
+const forgetChoices = () => rmSync(join(dirname(personFile()), 'features', 'references'), { recursive: true, force: true });
+
 describe('reference libraries on a host', () => {
   let dir: string;
   let running: RunningHost;
@@ -157,7 +184,6 @@ describe('reference libraries on a host', () => {
   // body as a typed route takes one (0417 §8: the body as it is, who asks in a header).
   const moved = (path: string) => {
     if (path === '/api/references') return '/api/features/library/sources';
-    if (path === '/api/references/library') return '/api/features/library/sources/library';
     const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|links\/sync|links\/take-over|links\/unlink|links|note\/link-document|note\/link|note\/edit|note\/save|note\/key|note\/new|note\/start|note\/copy|note)(?=\?|$)(.*)$/.exec(path);
     return m ? `/api/features/library/${m[1]}${m[2]}` : null;
   };
@@ -168,7 +194,15 @@ describe('reference libraries on a host', () => {
     return moved(path) ? api(path, { method: 'POST', body: JSON.stringify(rest) }, by) : api(path, { method: 'POST', body: JSON.stringify(b) });
   };
   const start = async (o: { managePerson?: boolean; timings?: Partial<HostTimings> } = { managePerson: true }) => {
-    running = await startHost({ manifests: standardManifests, dir, timings: o.timings ?? FAST, managePerson: o.managePerson, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
+    running = await startHost({ dir, timings: o.timings ?? FAST, managePerson: o.managePerson, ...libraryHost({ feature: testRefs, manifest: TEST_REFS }), run: { engines: [] } });
+  };
+  /** One library's choice changed in References' panel (0427): what the person chose, whole, given back changed. */
+  const choose = async (source: string, library: string, change: { on?: boolean; edits?: boolean; marks?: boolean }) => {
+    const r = await api('/api/features/references/sources');
+    if (!r.ok) return r;
+    const { choices } = (await r.json()) as { choices: Record<string, Record<string, object>> };
+    const next = { ...choices, [source]: { ...choices[source], [library]: { ...choices[source]?.[library], ...change } } };
+    return api('/api/features/references/choices', { method: 'POST', body: JSON.stringify({ libraries: next }) });
   };
   const clients: HeadlessClient[] = [];
   /** A document opened in a room, as the app opens it: a client typing in it. */
@@ -184,6 +218,7 @@ describe('reference libraries on a host', () => {
 
   beforeEach(async () => {
     Object.assign(NOTE_NOW, { text: null, version: 9, sent: [], image: false });
+    forgetChoices();
     dir = mkdtempSync(join(tmpdir(), 'kuraa-references-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -195,34 +230,34 @@ describe('reference libraries on a host', () => {
 
   afterEach(async () => {
     for (const c of clients.splice(0)) c.destroy();
-    await api('/api/credentials?name=references%2Frefs', { method: 'DELETE' }).catch(() => undefined);
+    await api(`/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE' }).catch(() => undefined);
     await running?.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   });
 
   it('keeps a key on this computer only, readable by its owner, and never shows it', async () => {
     await start();
-    expect((await post('/api/credentials', { name: 'references/refs', secret: 'wrong' })).status).toBe(422);
-    const r = await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    expect((await post('/api/credentials', { name: KEY_NAME, secret: 'wrong' })).status).toBe(422);
+    const r = await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     expect(r.status).toBe(200);
     const status = await (await api('/api/references')).json() as { sources: { id: string; account: { name: string; libraries: { id: string; on: boolean }[] } | null }[] };
     expect(status.sources[0]!.account!.name).toBe('ana');
     // Every library it reaches is on to begin with.
     expect(status.sources[0]!.account!.libraries.map((l) => [l.id, l.on])).toEqual([['lib/1', true], ['lib/2', true]]);
     expect(JSON.stringify(status)).not.toContain(KEY);
-    const file = join(dirname(personFile()), 'references', 'refs.json');
+    const file = join(dirname(personFile()), 'features.test-refs', 'key.json');
     expect(readFileSync(file, 'utf8')).toContain(KEY);
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     // Nothing of it in the workspace.
     expect(git(dir, 'log', '-p', '--all')).not.toContain(KEY);
 
-    expect((await api('/api/credentials?name=references%2Frefs', { method: 'DELETE' })).status).toBe(200);
+    expect((await api(`/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE' })).status).toBe(200);
     expect(existsSync(file)).toBe(false);
   }, 30_000);
 
   it('searches every library the key reaches, says which each match is in, and leaves out one switched off', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const both = await search('hal');
     expect(both.label).toBe('Refs');
     // In turns: each library's best first.
@@ -231,24 +266,23 @@ describe('reference libraries on a host', () => {
       ['http://refs.test/items/HALE', 'Refuge group'],
     ]);
 
-    expect((await post('/api/references/library', { source: 'refs', library: 'lib/2', on: false })).status).toBe(200);
+    expect((await choose('refs', 'lib/2', { on: false })).status).toBe(200);
     const one = await search('hal');
     // One library: no library named.
     expect(one.items).toEqual([{ id: 'http://refs.test/items/HALL', key: 'hall2017city', authors: ['Hall'], year: '2017', title: 'The City as a Refuge' }]);
     expect((await post('/api/references/cite', { item: 'http://refs.test/items/HALE', by: ANA })).status).toBe(404);
     // Kept with the key: still off once a key is added again; nothing of it in the workspace.
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     expect((await search('hal')).items).toHaveLength(1);
     expect(readdirSync(join(dir, '.kuraa'))).toEqual(['format.json']);
 
-    await post('/api/references/library', { source: 'refs', library: 'lib/1', on: false });
+    await choose('refs', 'lib/1', { on: false });
     expect((await search('hal')).reason).toMatch(/switched off/);
-    expect((await post('/api/references/library', { source: 'refs', library: 'lib/9', on: true })).status).toBe(400);
   }, 30_000);
 
   it('cites into the workspace’s own bibliography, .kuraa/references.json (0195): the entry committed and credited, its key kept, no header named', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
 
     const cite = async (id: string) => (await post('/api/references/cite', { item: `http://refs.test/items/${id}`, by: ANA })).json() as Promise<{ key: string; file: string }>;
     const commits = () => Number(git(dir, 'rev-list', '--count', 'HEAD'));
@@ -284,7 +318,7 @@ describe('reference libraries on a host', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Cite from Refs: My Library');
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const r = await post('/api/references/cite', { item: 'http://refs.test/items/HALL', by: ANA });
     expect(r.status).toBe(200);
     expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['hall2017city']);
@@ -293,7 +327,7 @@ describe('reference libraries on a host', () => {
 
   it('gives an item’s files with it, and one kept at the library as the workspace’s are given: a PDF shown, nothing run, another saved (0179)', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const one = await (await api(`/api/references/item?id=${encodeURIComponent(ITEMS[0]!.id)}`)).json() as { files: { key: string }[] };
     expect(one.files.map((f) => f.key)).toEqual(['PDF00001', 'DATA0001']);
     const file = (key: string) => api(`/api/references/file?item=${encodeURIComponent(ITEMS[0]!.id)}&key=${key}`);
@@ -313,7 +347,7 @@ describe('reference libraries on a host', () => {
 
   it('browses a library: its collections, a page of items marked where cited, an item whole and where it is cited (step 2)', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const cols = await (await api('/api/references/collections?source=refs&library=lib/1')).json() as { collections: unknown[] };
     expect(cols.collections).toEqual([{ id: 'C1', name: 'Refuge', parent: null, size: 1 }]);
     expect((await api('/api/references/collections?source=refs&library=lib/9')).status).toBe(404);
@@ -336,7 +370,7 @@ describe('reference libraries on a host', () => {
 
   it('says which cited entries differ from the library now, and updates them only when asked, keys kept', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     await post('/api/references/cite', { item: 'http://refs.test/items/OKAF', by: ANA });
     const cited = async () => ((await (await api('/api/references/cited')).json()) as { cited: { key: string; changed: boolean | null }[] }).cited;
     expect(await cited()).toEqual([expect.objectContaining({ file: '.kuraa/references.json', key: 'okafor2020', id: 'http://refs.test/items/OKAF', title: 'Borders', changed: false })]);
@@ -363,7 +397,7 @@ describe('reference libraries on a host', () => {
 
   it('reads an item’s notes, their citations by the keys the workspace has, and copies one into the workspace (step 3)', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const list = await (await api(`/api/references/notes?item=${encodeURIComponent(ITEMS[0]!.id)}`)).json() as { notes: { id: string; title: string }[] };
     expect(list.notes).toEqual([{ id: NOTE, parent: ITEMS[0]!.id, title: 'Reading notes', version: 9 }]);
     // Not cited here, and no key of its own: the citation as the text Zotero shows.
@@ -399,7 +433,7 @@ describe('reference libraries on a host', () => {
 
   it('links a document to a note and keeps the two in step both ways: merged, sent only from the version last in step, never what a note cannot hold', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string; why?: string[] }[] }).links;
     const doc = () => readFileSync(join(dir, 'reading-notes.md'), 'utf8');
     const commit = (text: string) => {
@@ -455,7 +489,7 @@ describe('reference libraries on a host', () => {
   it('merges a change in the note into what is being typed in the document’s open room, not into its last commit: nothing typed is lost', async () => {
     // The room commits only when told: what is typed stays uncommitted for the test.
     await start({ managePerson: true, timings: { ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 } });
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string }[] }).links;
     const doc = () => readFileSync(join(dir, 'reading-notes.md'), 'utf8');
     await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
@@ -488,7 +522,7 @@ describe('reference libraries on a host', () => {
   it('sends what is typed in a linked document once its room commits it, unasked, and the banner links to the note’s item (0236)', async () => {
     const started = Date.now();
     await start({ managePerson: true, timings: FAST });
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
     const link = async () => ((await (await api('/api/outside-links?path=reading-notes.md')).json()) as { link: { shownAt?: unknown } | null }).link;
     expect((await link())?.shownAt).toEqual({ feature: 'library', page: 'item', arg: { id: ITEMS[0]!.id, title: 'The City as a Refuge' }, label: 'The City as a Refuge' });
@@ -504,7 +538,7 @@ describe('reference libraries on a host', () => {
 
   it('keeps one document in step with a note where a copy of it names the note too, and says so of the copy', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string; why?: string[] }[] }).links;
     await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
     // Copied (in Finder, say), and changed there.
@@ -529,7 +563,7 @@ describe('reference libraries on a host', () => {
 
   it('lists the workspace once for a round of keeping links in step, not again for each document it reads and sends (0411)', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string }[] }).links;
     await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
     expect(await links()).toEqual([expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' })]);
@@ -553,7 +587,7 @@ describe('reference libraries on a host', () => {
 
   it('links a document being typed in to a note: what was typed committed first, in its history, before the note’s text is written over it', async () => {
     await start({ managePerson: true, timings: { ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 } });
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     const room = await connect('paper.md');
     room.write(insertAt(room.read(), 'As shown', 'Typed first. '));
     await until(() => readFileSync(join(dir, 'paper.md'), 'utf8').includes('Typed first.'), 'what is typed on disk');
@@ -565,7 +599,7 @@ describe('reference libraries on a host', () => {
 
   it('edits a note in place: citations keyed without touching the workspace, sent from the version read at, merged, a conflict never sent, what is typed kept until taken', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     type Editing = { note: { version: number }; markdown: string; why: string[]; draft: { text: string; base: string; version: number } | null };
     type Saved = { state: string; text: string; base: string; version: number; why?: string[] };
     const open = async () => (await api(`/api/references/note/edit?id=${encodeURIComponent(NOTE)}`)).json() as Promise<Editing>;
@@ -578,7 +612,7 @@ describe('reference libraries on a host', () => {
     expect(NOTE_NOW.sent).toEqual([]);
     const libs = async () => ((await (await api('/api/references')).json()) as { sources: { account: { libraries: { id: string; edits: boolean }[] } }[] }).sources[0]!.account.libraries;
     expect((await libs()).map((l) => l.edits)).toEqual([false, false]);
-    expect((await post('/api/references/library', { source: 'refs', library: 'lib/1', edits: true })).status).toBe(200);
+    expect((await choose('refs', 'lib/1', { edits: true })).status).toBe(200);
     expect((await libs()).map((l) => [l.id, l.edits])).toEqual([['lib/1', true], ['lib/2', false]]);
     // Said again for the draft kept from the try above: taken as typed from here on.
     await post('/api/references/note/save', { id: NOTE, text: off.markdown, base: off.markdown, version: off.note.version });
@@ -625,7 +659,7 @@ describe('reference libraries on a host', () => {
 
   it('takes over a link kept in step from another computer, only where the document and the note are the same now', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     await post('/api/references/cite', { item: ITEMS[1]!.id, by: ANA });
     // Linked on another computer, by a Kuraa from before 0207: its header names the note by the field's name then
     // (`zotero-note`), and nothing of it is kept here.
@@ -666,7 +700,7 @@ describe('reference libraries on a host', () => {
     try {
       const me = await createPerson('Ana Lima');
       await start();
-      await post('/api/credentials', { name: 'references/refs', secret: KEY });
+      await post('/api/credentials', { name: KEY_NAME, secret: KEY });
       const doc = () => readFileSync(join(dir, 'reading-notes.md'), 'utf8');
       type View = { path: string; source: string; what: string; name: string | null; both: boolean; by: { name: string; you: boolean } | null; keptHere: boolean; state: string; why?: string[] };
       const link = async () => ((await (await api('/api/outside-links?path=reading-notes.md')).json()) as { link: View | null }).link;
@@ -700,7 +734,7 @@ describe('reference libraries on a host', () => {
       expect(await link()).toBeNull();
       expect((await post('/api/outside-links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(404);
     } finally {
-      await api('/api/credentials?name=references%2Frefs', { method: 'DELETE' }).catch(() => undefined);
+      await api(`/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE' }).catch(() => undefined);
       if (was === undefined) delete process.env.KURAA_PERSON;
       else process.env.KURAA_PERSON = was;
     }
@@ -708,7 +742,7 @@ describe('reference libraries on a host', () => {
 
   it('links a document of the workspace to a note there is already: the note’s text the document’s, the note unchanged', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nMy own text.\n');
     git(dir, 'commit', '-q', '-am', 'Mine');
     const r = await post('/api/references/note/link-document', { id: NOTE, path: 'paper.md', by: ANA });
@@ -728,7 +762,7 @@ describe('reference libraries on a host', () => {
 
   it('adds a new note on an item from a document (it only adds), its title first, its citations by address; refused where it cannot be', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     await post('/api/references/cite', { item: ITEMS[1]!.id, by: ANA });
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\nbibliography: references.json\n---\n\nAs shown [@okafor2020].\n');
     ADDED.length = 0;
@@ -756,7 +790,7 @@ describe('reference libraries on a host', () => {
 
   it('starts an empty note on an item (0239), only where what is typed in it may go to the library', async () => {
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     ADDED.length = 0;
     // Editing My Library's notes from Kuraa off: refused, saying how to switch it on.
     const off = await post('/api/references/note/start', { item: ITEMS[0]!.id });
@@ -767,7 +801,7 @@ describe('reference libraries on a host', () => {
     expect(group.status).toBe(403);
     expect(ADDED).toEqual([]);
 
-    expect((await post('/api/references/library', { source: 'refs', library: 'lib/1', edits: true })).status).toBe(200);
+    expect((await choose('refs', 'lib/1', { edits: true })).status).toBe(200);
     const r = await post('/api/references/note/start', { item: ITEMS[0]!.id });
     expect(r.status).toBe(200);
     expect(((await r.json()) as { note: { id: string } }).note.id).toBe('http://refs.test/items/NEW1');
@@ -782,7 +816,7 @@ describe('reference libraries on a host', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Bibliographies');
     await start();
-    await post('/api/credentials', { name: 'references/refs', secret: KEY });
+    await post('/api/credentials', { name: KEY_NAME, secret: KEY });
     expect((await post('/api/references/cite', { item: 'http://refs.test/items/OKAF', file: 'refs.json', by: ANA })).status).toBe(200);
     expect((JSON.parse(readFileSync(join(dir, 'refs.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['okafor2020', 'smith1999']);
     const bad = await post('/api/references/cite', { item: 'http://refs.test/items/OKAF', file: 'broken.json', by: ANA });
@@ -796,14 +830,14 @@ describe('reference libraries on a host', () => {
     await start();
     const r = await search('hall');
     expect(r.items).toEqual([]);
-    expect(r.reason).toMatch(/Add your Refs key in Settings › Components › Reference libraries/);
+    expect(r.reason).toMatch(/Add your Refs key in Settings › Components › You › Reference libraries/);
     expect((await post('/api/references/cite', { item: 'http://refs.test/items/HALL', by: ANA })).status).toBe(409);
   }, 30_000);
 
   it('uses nobody’s key on a host open to the network', async () => {
     await start({ managePerson: false });
-    expect((await post('/api/credentials', { name: 'references/refs', secret: KEY })).status).toBe(404);
-    expect((await post('/api/references/library', { source: 'refs', library: 'lib/1', on: true })).status).toBe(404);
+    expect((await post('/api/credentials', { name: KEY_NAME, secret: KEY })).status).toBe(404);
+    expect((await choose('refs', 'lib/1', { on: true })).status).toBe(404);
     // The person's libraries are not here at all (the Library's part for the person is not started on such a host).
     expect((await api('/api/references')).status).toBe(404);
     expect((await search('hall')).reason).toMatch(/only on the computer running this host/);
@@ -822,6 +856,7 @@ describe('two reference sources, side by side', () => {
     fetch(`${running.url}/api/features/library/${path}`, { ...(b ? { method: 'POST', body: JSON.stringify(b) } : {}), headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', [ASKED_BY]: encodeURIComponent(JSON.stringify(ANA)) } });
 
   beforeEach(async () => {
+    forgetChoices();
     dir = mkdtempSync(join(tmpdir(), 'kuraa-two-sources-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -829,7 +864,7 @@ describe('two reference sources, side by side', () => {
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nAs shown.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: true, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource(), fileSource] })] } });
+    running = await startHost({ dir, timings: FAST, managePerson: true, ...libraryHost({ feature: testRefs, manifest: TEST_REFS }, { feature: fileFeature, manifest: FILE_MANIFEST }), run: { engines: [] } });
   });
   afterEach(async () => {
     await running.close();
@@ -843,10 +878,10 @@ describe('two reference sources, side by side', () => {
       { id: 'ngozi2021', type: 'book', title: 'Harbours of the Delta', author: [{ family: 'Ngozi', given: 'A.' }], issued: { 'date-parts': [[2021]] } },
       { id: 'hall1999', type: 'book', title: 'Older Harbours', author: [{ family: 'Hall', given: 'B.' }], issued: { 'date-parts': [[1999]] } },
     ]));
-    expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'references/refs', secret: KEY }) })).status).toBe(200);
-    expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'references/csl-file', secret: file }) })).status).toBe(200);
+    expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: KEY_NAME, secret: KEY }) })).status).toBe(200);
+    expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.references-file/file', secret: file }) })).status).toBe(200);
     // A path that is no CSL JSON file is refused, saying why.
-    const bad = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'references/csl-file', secret: join(dir, 'paper.md') }) });
+    const bad = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.references-file/file', secret: join(dir, 'paper.md') }) });
     expect(bad.status).toBe(422);
 
     // Searched together: each library's matches, the sources named.

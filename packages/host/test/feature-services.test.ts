@@ -140,15 +140,15 @@ describe('the core’s services, as a feature opens', () => {
     const early = defineHost({
       id: 'early',
       workspace: (ctx) => {
-        for (const name of ['references', 'devices', 'linked-documents']) seen[name] = ctx.service(name) !== null;
+        for (const name of ['formats', 'devices', 'linked-documents']) seen[name] = ctx.service(name) !== null;
         return {};
       },
     });
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.references': '1.0', 'kuraa.devices': '1.0', 'kuraa.linked-documents': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
+      const host = await startHost({ dir, managePerson: true, features: [early], manifests: [manifestOf('early', { uses: { 'kuraa.formats': '1.0', 'kuraa.devices': '1.0', 'kuraa.linked-documents': '1.0' }, onByDefault: true })], run: { engines: [], components: [] } });
       await host.close();
-      expect(seen).toEqual({ references: true, devices: true, 'linked-documents': true });
+      expect(seen).toEqual({ formats: true, devices: true, 'linked-documents': true });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

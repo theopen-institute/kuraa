@@ -2,13 +2,14 @@ import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { connectZotero, ownCitationKey, ZoteroApi, zoteroSource } from '../src/index.js';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectZotero, ownCitationKey, ZoteroApi, ZoteroLibrary } from '../src/index.js';
 import { article, FakeZotero } from './fake-zotero.js';
 
 let z: FakeZotero;
 let cacheDir: string;
 const noWait = async () => undefined;
-const ctx = () => ({ cacheDir, log: () => undefined });
+const ctx = () => ({ cacheDir, log: () => undefined, type: () => pandocMarkdown });
 
 beforeEach(async () => {
   z = new FakeZotero();
@@ -47,7 +48,7 @@ describe('connecting a key', () => {
 });
 
 describe('the copy of a library', () => {
-  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const open = () => new ZoteroLibrary(z.key, 'users/4242', ctx(), { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
 
   it('is fetched once, then only what changed, and leaves out notes and attachments', async () => {
     z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
@@ -116,7 +117,7 @@ describe('the copy of a library', () => {
 });
 
 describe('browsing a library (0177, step 2)', () => {
-  const open = (library = 'users/4242') => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, library, ctx());
+  const open = (library = 'users/4242') => new ZoteroLibrary(z.key, library, ctx(), { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
 
   it('keeps its collections as a tree, each with how many items are in it, and follows changes and deletions', async () => {
     z.putCollection('users/4242', { key: 'COLL0001', name: 'Refuge' });
@@ -184,7 +185,7 @@ describe('browsing a library (0177, step 2)', () => {
 });
 
 describe('an item’s notes (0177, step 3)', () => {
-  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const open = () => new ZoteroLibrary(z.key, 'users/4242', ctx(), { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
   const HTML = '<div data-schema-version="9">\n<h1>Reading notes</h1>\n<p>On <strong>refuge</strong> <span class="math">$x^2$</span>.</p>\n</div>';
 
   it('are kept with the copy, listed by their first line, and read as Markdown and as safe HTML', async () => {
@@ -233,7 +234,7 @@ describe('an item’s notes (0177, step 3)', () => {
 });
 
 describe('a new note (0177, step 3: it only adds)', () => {
-  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const open = () => new ZoteroLibrary(z.key, 'users/4242', ctx(), { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
   const HALL = 'http://zotero.org/users/4242/items/AAAA1111';
   const w = { uriOf: (key: string) => (key === 'hall2017' ? HALL : null), itemData: () => undefined };
 
@@ -279,7 +280,7 @@ describe('a new note (0177, step 3: it only adds)', () => {
 });
 
 describe('an item’s files (0179)', () => {
-  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const open = () => new ZoteroLibrary(z.key, 'users/4242', ctx(), { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
   const HALL = 'http://zotero.org/users/4242/items/AAAA1111';
   const setup = async () => {
     z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
@@ -378,7 +379,7 @@ describe('a note’s images (0177)', () => {
     z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: '<div data-schema-version="8"><p>A map: <img alt="the river" data-attachment-key="IMG00001"></p></div>' });
     z.files.set('IMG00001', { bytes: new Uint8Array([137, 80, 78, 71]), type: 'image/png' });
     z.files.set('IMG00002', { bytes: new Uint8Array([1]), type: 'image/png' });
-    const lib = zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+    const lib = new ZoteroLibrary(z.key, 'users/4242', ctx(), { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
     await lib.update();
     const NOTE = 'http://zotero.org/users/4242/items/NOTE0001';
     const read = (await lib.note!(NOTE, () => null, { imageSrc: (k) => `notes.md.files/${k}.png` }))!;
@@ -395,7 +396,7 @@ describe('a note’s images (0177)', () => {
 });
 
 describe('a note changed (0177, step 3: linking)', () => {
-  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const open = () => new ZoteroLibrary(z.key, 'users/4242', ctx(), { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
   const NOTE = 'http://zotero.org/users/4242/items/NOTE0001';
   const w = { uriOf: () => null };
   const setup = async () => {

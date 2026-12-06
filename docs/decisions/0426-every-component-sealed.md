@@ -1293,6 +1293,10 @@ from their sealed box, another sense of the word, left as it is.
 - **Two libraries are bundled by one component each** (`prosemirror-search` by find, `prosemirror-tables` by
   format-pandoc): a second user of either makes it a shared module (Risks).
 
+Tests: `sealed.test.ts` whole, component-test's own tests and `component-classes.test.ts` (9 files, 176 passed); the
+lint, with a component's import of another's page half, the core's of a feature and references-file's of the host each
+still refused; touch in the phone project on its branch (15 passed).
+
 ## What it costs
 
 - **About 60 merges**: 4 shared hooks, 2 host hooks, H9's minor, one per component, a first and a last; and H8's

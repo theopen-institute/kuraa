@@ -2,10 +2,10 @@
 // started once for them while a host that manages its person runs, whichever workspaces are open. One set for each
 // person (by their settings' folder, as their keys and pairings are), so that two people in one process never share
 // one. A host that manages its person joins as it starts and leaves as it closes: the parts are started through the
-// first to join, reaching the person's libraries, devices and formats through it, and started again through another
+// first to join, reaching the person's devices and formats through it, and started again through another
 // when that one leaves while others run; closed with the last. Their routes are served on every host that joined.
 // A seat that keeps its person's devices (0385) is such a host too, its person folder its own: there the parts reach
-// the person's devices alone, never their libraries.
+// the person's devices through it.
 //
 // A part may provide services and contribute to points (0427 §5: a broker's service, a provider's contribution to its
 // point), as a workspace part does: a service is asked for as it is used, from any part of a feature naming it (the
@@ -19,14 +19,16 @@ import { contributionsTo, versionParts, type FeatureSettings, type Method, type 
 import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/feature-kit/host';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
-import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa-writer/run-kit';
+import { DEVICES_SERVICE } from '@kuraa-writer/run-kit';
+import { FORMATS_SERVICE } from '@kuraa-writer/feature-kit/host';
 import type { Host } from './host.js';
 import { personDevicesService } from './devices-service.js';
-import { personReferencesService } from './references-service.js';
+import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { keptAs, strayServices } from './features.js';
 import { givenDownload } from './render-downloads.js';
 import { featureCacheDir } from './computer-cache.js';
+import { moveReferencesOnce } from './references-moved.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential, featureFolder, onCredentialChanged } from './credentialed.js';
 import { checkedFetch } from './network.js';
@@ -46,14 +48,14 @@ interface PartSettings {
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
-  [REFERENCES_SERVICE]: personReferencesService,
+  [FORMATS_SERVICE]: formatsService,
   [DEVICES_SERVICE]: personDevicesService,
 };
 
 /**
  * What a person part is given, through one host; `parts`, the person's (every host that manages them here now, the other
- * parts' services and contributions). A core service only where the host gives it (a seat its devices, never its
- * libraries: 0385), and in a seat its own cache, in its folder.
+ * parts' services and contributions). A core service only where the host gives it (a seat its devices, 0385), and
+ * in a seat its own cache, in its folder.
  */
 function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
   const seat = !host.options.managePerson;
@@ -69,7 +71,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       return stop;
     },
     service: <T extends object>(name: string): T | null => {
-      // Only those its manifest names (0403), each a point: the core's (`kuraa.references`), else a feature's whose
+      // Only those its manifest names (0403), each a point: the core's (`kuraa.devices`, `kuraa.formats`), else a feature's whose
       // person part provides it (0427 §5: `references.libraries`), its own among them; never a workspace's.
       const p = host.features.pointsOf(f.id);
       const point = name.includes('.') ? name : `kuraa.${name}`;
@@ -256,6 +258,8 @@ class PersonParts {
   private async start(host: Host): Promise<void> {
     this.through = host;
     await moveKeptBefore(this.folder, (m) => host.log(m));
+    // Reference libraries, the core's before 0427: their key, choices and the Library's files moved to the features'.
+    if (host.options.managePerson) await moveReferencesOnce(host, this.folder);
     // The person's settings, where the hub keeps them (0205), for each part's own (`settings`).
     const yours = await host.options.yourSettings?.().catch(() => null) ?? null;
     for (const f of host.features.loaded.values()) {

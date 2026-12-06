@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { pack, unpack, type JobHead } from '@kuraa-writer/render-pandoc/wire';
+import { pack, unpack, type JobHead } from '@kuraa-writer/kernel/render-wire';
 import { RenderPage } from '../src/render-page.js';
 
 const TOKEN = 'the-code';

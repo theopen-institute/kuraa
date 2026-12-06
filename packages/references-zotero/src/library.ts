@@ -11,7 +11,8 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CslItem, PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa-writer/run-kit';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
+import type { CslItem, PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceCollection, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa-writer/references/contract';
 import { annotationOf, keyFor, made, written } from './annotations.js';
 import { drawMark } from './pdf-marks.js';
 import { ZoteroApi, type ApiOptions } from './api.js';
@@ -140,6 +141,15 @@ interface Entry {
   text: string;
 }
 
+/** What a library is opened with: its folder for copies, the log, and the type notes are read and written in. */
+export interface ZoteroContext {
+  /** A folder of its own on this computer, for the copies it keeps (its part's cache folder). */
+  cacheDir: string;
+  log(message: string): void;
+  /** Pandoc Markdown as the host has it (`formats`, 0426 H6), asked as a note is read or written; throws, in words, where it has none. */
+  type(): DocumentType;
+}
+
 export class ZoteroLibrary implements ReferenceLibrary {
   private readonly api: ZoteroApi;
   private readonly copyFile: string;
@@ -149,7 +159,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
   /** What searching and browsing read, made once per change of the copy: the items cited, and each one's notes and attachments. */
   private index: { entries: Entry[]; children: Map<string, Children> } | null = null;
 
-  constructor(key: string, private readonly library: string, private readonly ctx: ReferenceContext, o: ApiOptions = {}) {
+  constructor(key: string, private readonly library: string, private readonly ctx: ZoteroContext, o: ApiOptions = {}) {
     if (!LIBRARY.test(library)) throw new Error(`Not a Zotero library: ${library}`);
     this.api = new ZoteroApi(key, o);
     this.copyFile = join(ctx.cacheDir, `${library.replace('/', '-')}.json`);
@@ -455,10 +465,11 @@ export class ZoteroLibrary implements ReferenceLibrary {
     if (!id.startsWith(prefix)) return null;
     const k = (await this.load()).items[id.slice(prefix.length)];
     if (!k || k.t !== 'note' || typeof k.n !== 'string') return null;
-    const read = noteToMarkdown(k.n, keyOf, o.imageSrc ? { imageSrc: o.imageSrc } : {});
+    const type = this.ctx.type();
+    const read = noteToMarkdown(type, k.n, keyOf, o.imageSrc ? { imageSrc: o.imageSrc } : {});
     // Whether it goes to a document and back unchanged: its citations named back by the keys `keyOf` gave them.
     const byKey = new Map(read.cites.map((uri) => [keyOf(uri), uri] as const).filter((e): e is [string, string] => !!e[0]));
-    const trip = roundTrip(k.n, keyOf, { uriOf: (key) => byKey.get(key) ?? null });
+    const trip = roundTrip(type, k.n, keyOf, { uriOf: (key) => byKey.get(key) ?? null });
     return {
       note: { id, parent: k.p ? this.address(k.p) : null, title: noteTitle(k.n), version: k.v },
       markdown: read.markdown,
@@ -474,7 +485,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
     const prefix = `http://zotero.org/${this.library}/items/`;
     if (!id.startsWith(prefix)) throw new Error('That note is not in this library.');
     const key = id.slice(prefix.length);
-    const written = markdownToNote(markdown, w);
+    const written = markdownToNote(this.ctx.type(), markdown, w);
     if (written.cannot.length) return { cannot: written.cannot };
     // Nothing sent that would change nothing: the note as the copy has it at that version, the same.
     const k = (await this.load()).items[key];
@@ -489,7 +500,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
   async addNote(parent: string | null, markdown: string, w: ReferenceNoteWriting): Promise<{ note: ReferenceNote } | { cannot: string[] }> {
     const prefix = `http://zotero.org/${this.library}/items/`;
     if (parent !== null && !parent.startsWith(prefix)) throw new Error('That item is not in this library.');
-    const written = markdownToNote(markdown, w);
+    const written = markdownToNote(this.ctx.type(), markdown, w);
     if (written.cannot.length) return { cannot: written.cannot };
     // Nothing: an empty note, as Zotero's own New Note makes one (0239), to be written in place.
     // A token of its own, so the same note sent again after a lost answer is not added twice.

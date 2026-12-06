@@ -249,7 +249,7 @@ test('the formatting bar (0315): on a touch screen while the text is edited, wha
 async function small(page: Page): Promise<string[]> {
   await page.waitForTimeout(300);
   return page.evaluate(() => {
-    const sel = 'button, a[href], [role=button], [role=menuitem], [role=tab], [role=option], input, select, textarea, summary, .tree-row, .tree-dir-row';
+    const sel = 'button, a[href], [role=button], [role=menuitem], [role=tab], [role=option], input, select, textarea, summary, .files-tree-row, .files-tree-dir-row';
     const out = new Set<string>();
     for (const el of document.querySelectorAll<HTMLElement>(sel)) {
       const own = el.getBoundingClientRect();

@@ -7,7 +7,7 @@
 // say so: shared-credentials.ts.
 //
 // Where the device's app offers the system's key store (0391, step 4: the platform's `keyStore`), the credential itself
-// is kept there, by its file's path from the person's folder (`references/zotero`), and its file keeps the rest, saying
+// is kept there, by its file's path from the person's folder (`devices/remarkable`), and its file keeps the rest, saying
 // so (`inKeyStore`): another program the person runs reads files, not the store. One kept in its file before is moved
 // over as it is first read. Where the store cannot take it, the file keeps it, as it did. Where there is no app (a
 // server, the command line's host), files alone: a credential in the store is not read there.
@@ -175,7 +175,7 @@ export function plainKeeper(dir: string): CredentialKeeper {
 
 /** A credential kept in a person's folder, found by its file (0402: listed and forgotten as their keys are deleted). */
 export interface CredentialHere {
-  /** Its folder and id (`references/zotero`, `devices/remarkable`, `<sync>/<site>`). */
+  /** Its folder and id (`devices/remarkable`, `features.references-zotero/key`, `<sync>/<site>`). */
   name: string;
   /** Whose account it reaches, where it says. */
   account: string | null;

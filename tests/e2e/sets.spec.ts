@@ -53,7 +53,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
   // Its list icon in place of the folder's (0149), and never opened in the tree: its documents are in its list.
   await expect(page.getByTestId(`fold:${folder}`)).toHaveCount(0);
-  await expect(page.getByTestId(`folder:${folder}`).locator('.tree-fold')).toHaveAttribute('data-testid', `mark:set:${folder}`);
+  await expect(page.getByTestId(`folder:${folder}`).locator('.files-tree-fold')).toHaveAttribute('data-testid', `mark:set:${folder}`);
   await expect(page.getByTestId(`file:${folder}/milk.md`)).toHaveCount(0);
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).not.toHaveAttribute('aria-expanded');
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
@@ -82,7 +82,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId('set-finished')).toHaveCount(0);
   await page.getByTestId('set-column-finishes:done').check();
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    default: false\n    finishes: true\n');
-  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).toHaveClass(/\bfinished\b/);
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).toHaveClass(/\bsets-row-finished\b/);
   await expect(page.getByTestId('set-finished')).toContainText('2 finished');
   await page.getByTestId('set-finished-toggle').click();
   await expect.poll(rowsIn(page)).toBe('');
@@ -93,7 +93,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('hideFinished');
   // Not said any more: nothing finished, nothing to hide.
   await page.getByTestId('set-column-finishes:done').uncheck();
-  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bfinished\b/);
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bsets-row-finished\b/);
   await expect(page.getByTestId('set-finished')).toHaveCount(0);
 
   // Innate columns (0166): Modified and Modified by, from each document's history; milk last changed by its box,
@@ -342,8 +342,8 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await field.fill('Ask about the roof');
   await field.press('Enter');
   await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md ask-about-the-roof.md');
-  await expect(page.getByTestId(`set-row:${folder}/ask-about-the-roof.md`)).toHaveClass(/\bfresh\b/);
-  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bfresh\b/);
+  await expect(page.getByTestId(`set-row:${folder}/ask-about-the-roof.md`)).toHaveClass(/\bsets-fresh\b/);
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bsets-fresh\b/);
   await expect(field).toBeFocused();
 
   // ↑ from the empty field: into the row just added, its title, to fill it in.
@@ -357,7 +357,7 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
   await page.getByTestId('set-head:title').click();
   await expect.poll(rowsIn(page)).toBe('answer-the-letter.md ask-about-the-roof.md milk.md report.md');
-  await expect(page.locator('.set-row.fresh')).toHaveCount(0);
+  await expect(page.locator('.sets-row.sets-fresh')).toHaveCount(0);
 });
 
 test('a set moved into another folder is still a set', async ({ page }) => {
@@ -472,7 +472,7 @@ test('a set’s columns under its documents’ titles, changed there: Done check
   await expect.poll(() => withoutId(readIn(`${folder}/dark.md`))).toBe('---\ntitle: Dark mode\npriority: high\ndone: true\n---\n\nInvert pages.\n');
   // The list says so: finished.
   await page.getByTestId(`document-crumb:${folder}`).click();
-  await expect(page.getByTestId(`set-row:${folder}/dark.md`)).toHaveClass(/\bfinished\b/);
+  await expect(page.getByTestId(`set-row:${folder}/dark.md`)).toHaveClass(/\bsets-row-finished\b/);
 
   // A document in no set: no line under its title.
   await page.getByTestId(`file:plain-${folder}.md`).click();

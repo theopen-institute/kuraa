@@ -10,7 +10,7 @@ import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
 import type { Budget, Notice } from '@kuraa-writer/feature-kit';
-import { LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/feature-kit/host';
+import { FORMATS_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/feature-kit/host';
 import { HostFeatures, keptAs } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
@@ -34,10 +34,10 @@ import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './peer
 import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
-import { referencesService } from './references-service.js';
 import { devicesService } from './devices-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { renderedService } from './rendered-service.js';
+import { formatsService } from './formats-service.js';
 import { voicesService } from './voices-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
@@ -74,7 +74,7 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { DEVICES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { Backups, type BackupStore } from './backups.js';
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
@@ -343,8 +343,6 @@ export class Host {
   private stopOnlineBudget: (() => void) | undefined;
   /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
   backups: Backups | null = null;
-  /** Reference libraries people cite from (0177), by id: the sources the run components bring (Zotero). */
-  readonly referenceSources = new Map<string, ReferenceSource>();
   /** Devices people send documents to (0181), by id: those the run components bring (reMarkable). */
   readonly devices = new Map<string, Device>();
   /** Voices that read aloud (0254), by id: those the run components bring (Kokoro). */
@@ -593,10 +591,7 @@ export class Host {
     await this.spaces.refresh(this.following.onBranch);
     // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
     // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
-    // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
-    // its person's own, as their key is.
-    this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
-    // And their devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as
+    // The person's devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as
     // their pairing is, or in a seat that keeps its person's (0385).
     this.coreServices.set(DEVICES_SERVICE, () => (personFolderOf(this) !== null ? devicesService(this) : null));
     // And the voices that read aloud (0254), for the reader: only where it is theirs, as a server reads aloud for nobody
@@ -617,10 +612,11 @@ export class Host {
     // What the core renders, as a feature sends it on, and the workspace as a PDF's origin names it (0427 §5): on every
     // host, as rendering is.
     this.coreServices.set(RENDERED_SERVICE, () => renderedService(this));
+    // A document type by its id (0426 H6), for a part that reads or writes text in it without importing its format.
+    this.coreServices.set(FORMATS_SERVICE, () => formatsService(this));
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
-    for (const [id, source] of components.references) this.referenceSources.set(id, source);
     for (const [id, device] of components.devices) this.devices.set(id, device);
     for (const [id, voice] of components.voices) this.voiceSources.set(id, voice);
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its

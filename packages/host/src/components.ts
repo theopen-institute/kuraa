@@ -1,7 +1,6 @@
 // Run components: engines (languages), environments (places processes run),
 // tools (toolchains processes may use, downloaded on request: tools.ts),
 // renderers (documents rendered with no environment: decision 0107) and
-// reference sources (libraries people cite from: decision 0177) and
 // devices (what people send documents to, by their own pairing: decision 0181) and
 // voice sources (what reads aloud, its words timed: 0254),
 // separate components that meet only through @kuraa-writer/run-kit. The host imports
@@ -13,14 +12,13 @@ import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { acknowledgmentProblem, type Acknowledgment } from '@kuraa-writer/kernel';
-import { RUN_ID, type Engine, type Environment, type Device, type ReferenceSource, type Renderer, type RunComponent, type Tool, type VoiceSource } from '@kuraa-writer/run-kit';
+import { RUN_ID, type Engine, type Environment, type Device, type Renderer, type RunComponent, type Tool, type VoiceSource } from '@kuraa-writer/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
   environments: Map<string, Environment>;
   tools: Map<string, Tool>;
   renderers: Map<string, Renderer>;
-  references: Map<string, ReferenceSource>;
   devices: Map<string, Device>;
   voices: Map<string, VoiceSource>;
   /** The open-source projects they rest on (0267), in the order they were loaded: one said by two, once. */
@@ -55,11 +53,6 @@ function check(component: unknown, from: string): RunComponent {
   for (const r of p.renderers ?? []) {
     if (typeof r?.id !== 'string' || !RUN_ID.test(r.id)) throw new Error(`${from}: a renderer needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (!Array.isArray(r.extensions) || !Array.isArray(r.formats) || typeof r.render !== 'function' || typeof r.unavailable !== 'function') throw new Error(`${from}: the renderer "${r.id}" needs extensions, formats, unavailable() and render().`);
-  }
-  for (const r of p.references ?? []) {
-    // Its id names it in the API's paths and its credential's file.
-    if (typeof r?.id !== 'string' || !RUN_ID.test(r.id)) throw new Error(`${from}: a reference source needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
-    if (typeof r.label !== 'string' || !declares(r.credential) || typeof r.open !== 'function') throw new Error(`${from}: the reference source "${r.id}" needs a label, its credential (a label and check()) and open().`);
   }
   for (const d of p.devices ?? []) {
     // Its id names it in the API's paths and its pairing's file.
@@ -104,7 +97,7 @@ async function importComponent(spec: string): Promise<unknown> {
 
 /** Components given as modules already loaded, or as a path or package name to load. */
 export async function loadRunComponents(components: (RunComponent | string)[] = []): Promise<RunComponents> {
-  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), voices: new Map(), acknowledgments: [] };
+  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), renderers: new Map(), devices: new Map(), voices: new Map(), acknowledgments: [] };
   for (const entry of components) {
     const from = typeof entry === 'string' ? entry : (entry as Partial<RunComponent>)?.name ?? 'a run component';
     const component = check(typeof entry === 'string' ? await importComponent(entry) : entry, from);
@@ -123,10 +116,6 @@ export async function loadRunComponents(components: (RunComponent | string)[] = 
     for (const r of component.renderers ?? []) {
       if (out.renderers.has(r.id)) throw new Error(`Two run components define the renderer "${r.id}" (the second is ${from}).`);
       out.renderers.set(r.id, r);
-    }
-    for (const r of component.references ?? []) {
-      if (out.references.has(r.id)) throw new Error(`Two run components define the reference source "${r.id}" (the second is ${from}).`);
-      out.references.set(r.id, r);
     }
     for (const d of component.devices ?? []) {
       if (out.devices.has(d.id)) throw new Error(`Two run components define the device "${d.id}" (the second is ${from}).`);

@@ -3,30 +3,46 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "references-zotero",
+    "label": "Zotero",
+    "description": "Your Zotero library, and the group libraries you share, to cite from and browse: reached with your own API key.",
+    "scope": "person",
+    "onByDefault": true,
     "host": "./src/index.ts",
-    "runtimes": ["node"],
+    "runtimes": [
+      "node"
+    ],
     "brings": {
-      "references": ["zotero"]
+      "features": [
+        "references-zotero"
+      ]
     },
     "requires": {
-      "kuraa.run.references": "1.0"
+      "kuraa.host": "5.0",
+      "references.sources": "1.0"
     },
+    "uses": {
+      "kuraa.formats": "1.0"
+    },
+    "hosts": ["stream.zotero.org", "*.amazonaws.com"],
     "may": ["network"]
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./note": "./src/note.ts"
   },
   "dependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
+    "@kuraa-writer/references": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*",
     "linkedom": "^0.18.15",
     "prosemirror-model": "^1.25.13"
   },
   "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*",
     "@kuraa-writer/format-pdf": "workspace:*"
   }
 }

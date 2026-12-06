@@ -36,6 +36,7 @@
 //   @kuraa-writer/templates     documents to start new ones from: a templates folder's, copied with a title (0200; on by default)
 //   @kuraa-writer/onetext       a folder's documents as one text to write in, a folder view (0148; on by default)
 //   @kuraa-writer/code          the document's code session in its menu, and the workspace's packages (0092; on by default)
+//   @kuraa-writer/references    your reference libraries' broker, a person's: Zotero's provider contributes to it (0427; on by default)
 //   @kuraa-writer/library       your reference libraries (Zotero) browsed in the sidebar, to cite from (0177; on by default)
 //   @kuraa-writer/links         links between documents by a permanent id, shown as the document's title (0182; on by default)
 //   @kuraa-writer/devices       your paired devices (a reMarkable) in the sidebar: what was sent, notebooks, its library (0181; on by default)
@@ -64,6 +65,7 @@ import { corkboardFeature } from '@kuraa-writer/corkboard';
 import { setsFeature } from '@kuraa-writer/sets';
 import { subdocumentsFeature } from '@kuraa-writer/subdocuments';
 import { templatesFeature } from '@kuraa-writer/templates';
+import referencesFeature from '@kuraa-writer/references';
 import { libraryFeature } from '@kuraa-writer/library';
 import { linksFeature } from '@kuraa-writer/links';
 import { devicesFeature } from '@kuraa-writer/devices';
@@ -71,7 +73,7 @@ import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { coverFeature } from '@kuraa-writer/cover';
 import syncGitFeature from '@kuraa-writer/sync-git';
 
-export const standardFeatures: HostFeature[] = [compileFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature];
+export const standardFeatures: HostFeature[] = [compileFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, referencesFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature];
 
 // Their manifests (0403), apart: JSON alone, for the host to know Kuraa's own without loading their code.
 export { standardManifests } from './manifests.js';

@@ -25,7 +25,7 @@
     "server": "tsx packages/server/src/main.ts",
     "web:dev": "pnpm --filter @kuraa-writer/web dev",
     "web:build": "pnpm --filter @kuraa-writer/web build",
-    "build:contracts": "pnpm --filter @kuraa-writer/feature-kit --filter @kuraa-writer/run-kit --filter @kuraa-writer/format-kit --filter @kuraa-writer/text-type --filter @kuraa-writer/editor --filter @kuraa-writer/annotations --filter @kuraa-writer/compile --filter @kuraa-writer/details --filter @kuraa-writer/devices --filter @kuraa-writer/files --filter @kuraa-writer/import --filter @kuraa-writer/inspector --filter @kuraa-writer/library --filter @kuraa-writer/links --filter @kuraa-writer/onetext --filter @kuraa-writer/search --filter @kuraa-writer/sets --filter @kuraa-writer/format-pandoc --filter @kuraa-writer/feature-ui build",
+    "build:contracts": "pnpm --filter @kuraa-writer/feature-kit --filter @kuraa-writer/run-kit --filter @kuraa-writer/format-kit --filter @kuraa-writer/text-type --filter @kuraa-writer/editor --filter @kuraa-writer/annotations --filter @kuraa-writer/compile --filter @kuraa-writer/details --filter @kuraa-writer/devices --filter @kuraa-writer/files --filter @kuraa-writer/format-pandoc --filter @kuraa-writer/import --filter @kuraa-writer/inspector --filter @kuraa-writer/library --filter @kuraa-writer/links --filter @kuraa-writer/onetext --filter @kuraa-writer/references --filter @kuraa-writer/search --filter @kuraa-writer/sets --filter @kuraa-writer/feature-ui build",
     "docs:contracts": "typedoc",
     "release": "node scripts/release.mjs",
     "render-tools": "node scripts/fetch-render-tools.mjs",

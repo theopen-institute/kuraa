@@ -15,6 +15,7 @@
 // highlight with nothing written is left out: a Word comment has words.
 import type { SentComment } from '@kuraa-writer/run-kit';
 import { findQuote, readable } from '@kuraa-writer/feature-kit/workspace';
+import { pandocIdentifier } from '@kuraa-writer/links/contract';
 
 /** Where a comment's marks go in the source, and how many were placed on their words and how many at the start. */
 export interface Commented {
@@ -36,17 +37,6 @@ export interface Commented {
 const words = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/[!#$%&()*+,/:;<=>?@[\\\]^_`{|}~]/g, '\\$&');
 /** A value in a span's attributes: in its quotes, on one line, its quotes and backslashes escaped. */
 const attr = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/(["\\])/g, '\\$1');
-
-/**
- * A heading's identifier as pandoc makes it from its words (auto_identifiers, Pandoc's Markdown), as Links' contract
- * has it (0182; the core imports no component): written out where a comment goes into a heading, whose words its
- * own would otherwise be made from, so links to it still go there.
- */
-function autoIdentifier(words: string): string {
-  const kept = [...words].filter((c) => /[\p{L}\p{N}_\-. \t\n]/u.test(c)).join('').replace(/[ \t\n]+/g, '-').toLocaleLowerCase();
-  const first = kept.search(/\p{L}/u);
-  return first < 0 ? 'section' : kept.slice(first);
-}
 
 /** Where code and math are in the source (fenced, `inline`, $math$): a passage's marks go outside them. */
 function guarded(source: string): { blocks: [number, number][]; inline: [number, number][] } {
@@ -119,7 +109,7 @@ export function withWordComments(source: string, comments: readonly SentComment[
       const line = source.slice(lineStart, lineEnd);
       if (!/^ {0,3}#{1,6}[ \t]/.test(line) || /\{[^}]*\}[ \t]*#*[ \t]*$/.test(line) || named.has(lineStart)) continue;
       named.add(lineStart);
-      at(lineEnd).after.push(` {#${autoIdentifier(readable(line).text.replace(/[ \t]#+[ \t]*$/, '').trim())}}`);
+      at(lineEnd).after.push(` {#${pandocIdentifier(readable(line).text.replace(/[ \t]#+[ \t]*$/, '').trim())}}`);
     }
     // The comment, then each reply as a comment of its own on the same words.
     for (const [n, w] of [{ by: c.by, text: `${said}${c.text}` }, ...c.replies].entries()) {

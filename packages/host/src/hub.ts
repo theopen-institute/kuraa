@@ -42,7 +42,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { HostFeatures, knownFeatures } from './features.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
-import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
+import { DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
@@ -69,7 +69,7 @@ import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
 import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
-import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa-writer/render-pandoc/wire';
+import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
@@ -420,7 +420,7 @@ export class Hub {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
-    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: renderPagePrograms }) : null;
+    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.renderPages) }) : null;
     // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
     this.budget = o.budget ?? new DeviceBudget();
@@ -619,7 +619,7 @@ export class Hub {
     if (this.o.server && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
     this.o.server?.attach(this.forServer);
     // The environments loaded, so that a setting naming one no longer there is passed over.
-    if (this.o.settings) await this.loadComponents();
+    if (this.o.settings || this.renderPage) await this.loadComponents();
     if (this.o.folder) {
       const name = basename(this.root);
       this.entries = [{ id: slugOf(name), name, dir: this.root, added: new Date().toISOString() }];
@@ -990,11 +990,14 @@ export class Hub {
 
   /** The engines and environments loaded: a setting naming another is passed over. */
   private loaded: { engines: string[]; environments: string[] } | undefined;
+  /** What the renderers loaded give the render page (0426 H7), in the order they were loaded. */
+  private renderPages: RendererPage[] = [];
 
   private async loadComponents(): Promise<import('./components.js').RunComponents | null> {
     try {
       const c = await loadRunComponents(this.o.hosts?.run?.components ?? []);
       this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
+      this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
       return c;
     } catch (e) {
       this.log(`could not load the run components: ${(e as Error).message}`);
@@ -1908,7 +1911,7 @@ export class Hub {
       // A client that asks a hub for one workspace's API is told this is a hub.
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
       // The programs the render page runs (0300), as published: no access code, as the page's own files need none.
-      if (this.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res);
+      if (this.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res, this.renderPages);
       // Components' client halves (0196, step 6), the same for every workspace.
       if (await serveComponentFile(this.o.hosts?.clients, req, res)) return;
       // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a seat's

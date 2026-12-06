@@ -88,23 +88,6 @@ export interface ReferenceSourceView {
   libraries: { id: string; name: string; size: number; updated: string | null }[];
 }
 
-/**
- * A library a source's key reaches, as the person's settings have it (0298: the Library's settings, the core's
- * before): searched (`on`), its notes edited from Kuraa (`edits`, 0191), their devices' marks written to it (`marks`,
- * 0251), and its copy on this computer where it is on.
- */
-export interface YourReferenceLibrary {
-  id: string;
-  name: string;
-  read: boolean;
-  notes: boolean;
-  write: boolean;
-  on: boolean;
-  edits?: boolean;
-  marks?: boolean;
-  copy: { updated: string | null; size: number; problem: string | null } | null;
-}
-
 export interface ReferenceCollectionView { id: string; name: string; parent: string | null; size: number }
 
 /** An item as a list shows it, with the key the workspace cites it by, if it does. */

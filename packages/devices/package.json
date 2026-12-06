@@ -26,7 +26,7 @@
       "kuraa.outside-links": "1.0",
       "kuraa.devices": "1.0",
       "kuraa.run.devices": "1.1",
-      "kuraa.references": "1.0",
+      "references.libraries": "1.0",
       "kuraa.linked-documents": "1.0",
       "platform.save": "1.0"
     },
@@ -61,6 +61,7 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/references": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"

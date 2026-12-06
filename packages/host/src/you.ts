@@ -225,9 +225,9 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
 // Credentials sealed for your own computers (0206, choice B)
 
 /**
- * A credential's name in the store: its kind and its component's id (`references/zotero`, `devices/remarkable`), a
+ * A credential's name in the store: its kind and its component's id (`devices/remarkable`), a
  * backup's token by its site (`online/github.com`, `online/git.example.org_8443`) or a feature's by its name
- * (`features.cover/unsplash`). Before 0422 the last two were passed over here, so that they never reached your other
+ * (`features.cover/unsplash`, `features.references-zotero/key`). Before 0422 the last two were passed over here, so that they never reached your other
  * computers. Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a
  * feature's settings taken away are, so that the later of sealing and taking out wins, whichever computer did it).
  * Never given to a page: read apart from your settings (`readSealed`).

@@ -188,8 +188,11 @@ const historyKey = ref(0);
 
 // The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs; the active
 // group's tab shown is what is open (panes.ts).
+// The rooms are made further down (they need the panes' paths); until then a pane has no standing, and the panes'
+// status is read again once they are there.
+const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
 const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
-  standing: (group) => rooms.standing(group),
+  standing: (group) => roomsLate.value?.standing(group) ?? null,
 });
 // Each pane's document, drawn by the surface that opens it (0423 §3: `shell.tabs`' `shows: 'document'`), Kuraa's own
 // editor first, given its tab's frame and giving the shell back the document once it is open; what the core asks of a
@@ -927,7 +930,9 @@ const { renaming, settleCutOff, followGone, filesApi } = useRenames({
 const rooms = useRooms({
   api: () => api.value,
   settings: () => settings.value,
-  typeOf: (p) => typeAt(p),
+  // A file's type as the whole list says it, not only the files it shows: a document's own files (0109) and the app's
+  // (`.kuraa-notes.md`) open in an editor inside a component's view (the inspector's notes, 0210), held by no pane.
+  typeOf: (p) => typeAt(p) ?? registry.value.get(files.value.find((f) => f.path === p)?.type ?? ''),
   run: () => workspace.value?.run ?? null,
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
@@ -943,6 +948,7 @@ const rooms = useRooms({
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
   savingBattery,
 });
+roomsLate.value = rooms;
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
 /** The same, followed: a new document is left once none shows it (FileActions). */

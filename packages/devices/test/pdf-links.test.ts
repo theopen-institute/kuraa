@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa-writer/format-pdf';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa-writer/run-kit';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, SentItem } from '@kuraa-writer/run-kit';
+import type { PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceLibrary } from '@kuraa-writer/references/contract';
 import { markUrn, PdfLinks, type PdfLinkWorld } from '../src/pdf-links.js';
 
 const PDF = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));
@@ -288,7 +289,7 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
 
   it('stops, saying why: writing switched off, the PDF gone from the tablet, its file replaced in the library', async () => {
     tablet.put('same', PDF, fieldNote());
-    why = 'Writing your devices’ marks to My Library is off: switch it on in Settings › Components › Reference libraries.';
+    why = 'Writing your devices’ marks to My Library is off: switch it on in Settings › Components › You › Reference libraries.';
     await expect(links.link({ ...target, document: 'same' })).rejects.toThrow(/is off/);
     why = null;
     const link = await links.link({ ...target, document: 'same' });

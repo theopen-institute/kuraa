@@ -1,0 +1,121 @@
+/* Document sets' look (0142; sealed, 0426 §3): every class starting "sets-". */
+/* A set's list (SetView), its filters, sort and columns (SetFilters, SetSort, SetColumns). */
+.sets-view { padding: var(--sp-14) var(--sp-20) var(--sp-30); font-size: var(--fs-13); }
+.sets-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 10px; }
+.sets-head h2 { margin: 0; font-size: var(--fs-18); }
+.sets-crumbs { display: flex; align-items: baseline; gap: var(--sp-6); flex-wrap: wrap; min-width: 0; }
+.sets-crumb { border: 0; background: none; padding: 0; font: inherit; font-size: var(--fs-15); color: var(--muted); cursor: pointer; }
+.sets-crumb:hover { color: var(--text); text-decoration: underline; }
+.sets-crumb-sep, .sets-muted, .sets-summary { color: var(--muted); }
+.sets-summary { font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.sets-views { margin-left: auto; display: inline-flex; }
+.sets-views button { border-radius: 0; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
+.sets-views button:first-child { border-radius: var(--r-6) 0 0 var(--r-6); }
+.sets-views button:last-child { border-radius: 0 var(--r-6) var(--r-6) 0; }
+.sets-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
+.sets-tools { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.sets-tools > button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
+.sets-tools > button.sets-on, .sets-tools > button[aria-expanded='true'] { background: var(--selected); }
+.sets-chip { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--panel); color: var(--text); cursor: default; }
+button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
+.sets-x { border: 0; background: none; padding: 0 var(--sp-4); font: inherit; line-height: 1; color: var(--muted); cursor: pointer; }
+.sets-x:hover:not(:disabled) { color: var(--text); }
+.sets-x:disabled { opacity: 0.35; cursor: default; }
+.sets-link { border: 0; background: none; padding: var(--sp-2) 0; font: inherit; font-size: var(--fs-12); color: var(--accent); cursor: pointer; justify-self: start; }
+.sets-filters, .sets-sort, .sets-columns { display: grid; gap: var(--sp-6); margin: 0 0 10px; padding: var(--sp-10) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); }
+.sets-filter, .sets-column { display: flex; gap: var(--sp-6); align-items: center; flex-wrap: wrap; }
+.sets-filter-word { width: 3.5em; color: var(--muted); font-size: var(--fs-12); }
+.sets-filters select, .sets-filters input, .sets-sort select, .sets-columns select, .sets-columns input:not([type='checkbox']) { font: inherit; font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4); }
+.sets-help { margin: 0 0 4px; font-size: var(--fs-12); color: var(--muted); }
+.sets-column-name { width: 12em; }
+.sets-column-default { display: inline-flex; gap: var(--sp-4); align-items: center; font-size: var(--fs-12); color: var(--muted); }
+.sets-column-default input { width: 9em; }
+.sets-column-options { flex: 1; min-width: 10em; }
+.sets-column-tools { margin-left: auto; display: inline-flex; }
+.sets-column-title > .sets-column-name { font-weight: 600; padding: var(--sp-2) var(--sp-4); }
+.sets-column-title > .sets-help { margin: 0; }
+.sets-x-space { visibility: hidden; }
+.sets-column-new { padding-top: var(--sp-6); border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.sets-column-new button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-10); }
+.sets-problem { color: var(--warn); font-size: var(--fs-12); }
+.sets-found { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
+.sets-found-head { font-size: var(--fs-12); color: var(--muted); margin-right: 4px; }
+.sets-body-toggle, .sets-column-finishes { display: inline-flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-12); }
+
+.sets-rows { display: grid; column-gap: var(--sp-8); }
+.sets-rows > .sets-row, .sets-rows > .sets-empty { grid-column: 1 / -1; }
+.sets-row { display: grid; grid-template-columns: subgrid; align-items: center; padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); position: relative; }
+.sets-rows-head { font-size: var(--fs-11); font-weight: 600; color: var(--muted); border-bottom-color: var(--border); }
+/* A heading's words where its values' start: past their fields' border and padding. */
+.sets-rows-head button { border: 0; background: none; padding: var(--sp-2) var(--sp-5); font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.sets-rows-head button:hover { color: var(--text); }
+.sets-rows-head .sets-num { text-align: right; }
+.sets-rows-head .sets-check { text-align: center; }
+.sets-rows-head .sets-check button { padding: var(--sp-2) 0; }
+.sets-rows > .sets-row[data-path] { cursor: grab; }
+/* A row's title, until clicked: its grip (editTitle), the pointer passing through its field to the row. */
+.sets-item-title { cursor: text; }
+.sets-item-title input:not(:focus) { pointer-events: none; }
+.sets-row.sets-dragging { opacity: 0.45; }
+.sets-row.sets-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.sets-row.sets-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.sets-cell { position: relative; min-width: 0; display: flex; align-items: center; }
+.sets-check { justify-content: center; }
+.sets-check input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
+/* As wide as what it holds (its placeholder too), its column as wide as its widest; filling the column. */
+.sets-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; field-sizing: content; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); color: var(--text); }
+.sets-cell input:not([type='checkbox']):hover, .sets-cell input:not([type='checkbox']):focus, .sets-item-title:hover input { border-color: var(--border); background: var(--surface, var(--panel)); }
+.sets-innate { padding: var(--sp-2) var(--sp-5); color: var(--muted); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sets-cell.sets-num input { text-align: right; font-variant-numeric: tabular-nums; }
+/* A default, taken and not written: faint, until set. */
+.sets-imputed input[type='date'], .sets-cell input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+.sets-imputed input[type='checkbox'] { opacity: 0.55; }
+.sets-clear { position: absolute; right: 2px; visibility: hidden; background: var(--panel); }
+.sets-cell:hover .sets-clear, .sets-cell:focus-within .sets-clear { visibility: visible; }
+.sets-open { border: 0; background: none; padding: 0 var(--sp-4); font: inherit; color: var(--muted); cursor: pointer; }
+.sets-open:hover { color: var(--accent); }
+.sets-body { grid-row: 2; border: 0; background: none; padding: 0 var(--sp-4) var(--sp-3); margin: 0; text-align: left; font: inherit; font-size: var(--fs-12); line-height: 1.4; color: var(--muted); cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sets-body:hover { color: var(--text); }
+.sets-empty { padding: var(--sp-10) var(--sp-6); margin: 0; }
+.sets-new { border-bottom: 0; }
+/* Added here a moment ago (0388): kept at the foot, out of the list's order, so marked. */
+.sets-row.sets-fresh { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.sets-row.sets-fresh:not(.sets-fresh + .sets-fresh) { border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
+/* Finished (0165): faint, its title struck through; its box as clear as any, to uncheck it. */
+.sets-row.sets-row-finished > .sets-cell:not(.sets-check), .sets-row.sets-row-finished > .sets-body { opacity: 0.5; }
+.sets-row.sets-row-finished .sets-item-title input { text-decoration: line-through; }
+.sets-finished { margin: 8px 6px 0; font-size: var(--fs-12); color: var(--muted); }
+.sets-new > input { border: 1px dashed var(--border); border-radius: var(--r-4); background: none; font: inherit; padding: var(--sp-3) var(--sp-6); }
+/* Under the title: the app's own small type, not the document's; one line until unfolded. */
+.sets-page { display: flex; align-items: center; gap: var(--sp-4) var(--sp-16); flex-wrap: nowrap; overflow: hidden; font: var(--fs-13)/1.4 var(--font); color: var(--text); }
+.sets-page.sets-page-open { flex-wrap: wrap; }
+.sets-page-field { display: inline-flex; align-items: center; gap: var(--sp-6); flex: none; max-width: 100%; }
+.sets-page-name { color: var(--muted); white-space: nowrap; }
+label.sets-page-field .sets-page-name { color: var(--text); cursor: pointer; }
+.sets-page .field-input { flex: none; }
+.sets-page .field-input > input:not([type='checkbox']), .sets-page .field-input > select {
+  flex: none; field-sizing: content; min-width: 3em; max-width: 20em; box-sizing: border-box;
+  border: 1px solid transparent; background: none; padding: var(--sp-1) var(--sp-4); color: var(--text); font: inherit;
+}
+.sets-page .field-input > input:not([type='checkbox']):is(:hover, :focus), .sets-page .field-input > select:is(:hover, :focus) { border-color: var(--border); background: var(--surface, var(--panel)); }
+.sets-page .field-input > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+/* No × beside a checkbox, as in the list (0164): unchecked is what it says. */
+.sets-page-checkbox .field-input-clear { display: none; }
+.sets-page .field-input-tags { flex: none; flex-wrap: nowrap; border-color: transparent; background: none; }
+.sets-page.sets-page-open .field-input-tags { flex-wrap: wrap; }
+.sets-page .field-input .field-input-tags > input { flex: none; field-sizing: content; min-width: 2em; max-width: 12em; }
+.sets-page .field-input-tags:hover, .sets-page .field-input-tags:focus-within { border-color: var(--border); }
+.sets-page-more { flex: none; border: 0; background: none; padding: var(--sp-1) var(--sp-6); border-radius: var(--r-5); color: var(--muted); font: inherit; cursor: pointer; }
+.sets-page-more:hover, .sets-page-more:focus-visible { color: var(--text); background: var(--accent-soft); }
+/* A document of a set, in the inspector (0210): the set's columns, as the inspector's sections draw their fields. */
+.sets-section { display: grid; gap: var(--sp-10); }
+.sets-section-field { display: grid; gap: var(--sp-3); }
+.sets-section-field > span:first-child { color: var(--muted); font-size: var(--fs-12); }
+.sets-section-field input, .sets-section-field select, .sets-section-field textarea { font: inherit; min-width: 0; }
+.sets-section-quiet { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.sets-section-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer; }
+.sets-section-link:hover { text-decoration: underline; }
+/* A touch screen (0347): a row holds fields, so it keeps their long press, but not the callout of the row's own. */
+@media (hover: none) {
+  .sets-row { -webkit-touch-callout: none; }
+}

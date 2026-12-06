@@ -7,7 +7,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./code": "./src/code.ts",
-    "./references": "./src/references.ts",
     "./devices": "./src/devices.ts",
     "./voices": "./src/voices.ts",
     "./node": "./src/node.ts"
@@ -25,10 +24,6 @@
       "./code": {
         "types": "./dist/code.d.ts",
         "import": "./dist/code.js"
-      },
-      "./references": {
-        "types": "./dist/references.d.ts",
-        "import": "./dist/references.js"
       },
       "./devices": {
         "types": "./dist/devices.d.ts",

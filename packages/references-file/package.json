@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa-writer/run-kit": "workspace:*"
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/references": "workspace:*"
   }
 }

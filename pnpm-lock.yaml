@@ -701,15 +701,6 @@ importers:
 
   packages/corkboard:
     dependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
-      '@atlaskit/pragmatic-drag-and-drop-auto-scroll':
-        specifier: 3.2.1
-        version: 3.2.1
-      '@atlaskit/pragmatic-drag-and-drop-hitbox':
-        specifier: 3.0.0
-        version: 3.0.0
       '@kuraa-writer/details':
         specifier: workspace:*
         version: link:../details
@@ -719,9 +710,6 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -807,6 +795,9 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa-writer/references':
+        specifier: workspace:*
+        version: link:../references
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -856,6 +847,9 @@ importers:
 
   packages/engine-r:
     dependencies:
+      '@kuraa-writer/links':
+        specifier: workspace:*
+        version: link:../links
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1037,6 +1031,9 @@ importers:
       '@kuraa-writer/read-aloud':
         specifier: workspace:*
         version: link:../read-aloud
+      '@kuraa-writer/references':
+        specifier: workspace:*
+        version: link:../references
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
@@ -1064,24 +1061,12 @@ importers:
 
   packages/files:
     dependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
-      '@atlaskit/pragmatic-drag-and-drop-auto-scroll':
-        specifier: 3.2.1
-        version: 3.2.1
-      '@atlaskit/pragmatic-drag-and-drop-hitbox':
-        specifier: 3.0.0
-        version: 3.0.0
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1381,9 +1366,6 @@ importers:
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../language-en
-      '@kuraa-writer/render-pandoc':
-        specifier: workspace:*
-        version: link:../render-pandoc
       '@kuraa-writer/run-components':
         specifier: workspace:*
         version: link:../run-components
@@ -1520,9 +1502,15 @@ importers:
       '@kuraa-writer/read-aloud':
         specifier: workspace:*
         version: link:../read-aloud
+      '@kuraa-writer/references':
+        specifier: workspace:*
+        version: link:../references
       '@kuraa-writer/references-file':
         specifier: workspace:*
         version: link:../references-file
+      '@kuraa-writer/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
@@ -1741,9 +1729,9 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@kuraa-writer/run-kit':
+      '@kuraa-writer/references':
         specifier: workspace:*
-        version: link:../run-kit
+        version: link:../references
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1924,17 +1912,42 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  packages/references-file:
+  packages/references:
     dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
+
+  packages/references-file:
+    dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa-writer/references':
+        specifier: workspace:*
+        version: link:../references
 
   packages/references-zotero:
     dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa-writer/references':
+        specifier: workspace:*
+        version: link:../references
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1945,6 +1958,9 @@ importers:
         specifier: ^1.25.13
         version: 1.25.13
     devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
       '@kuraa-writer/format-pdf':
         specifier: workspace:*
         version: link:../format-pdf
@@ -2116,15 +2132,6 @@ importers:
 
   packages/sets:
     dependencies:
-      '@atlaskit/pragmatic-drag-and-drop':
-        specifier: 4.0.0
-        version: 4.0.0
-      '@atlaskit/pragmatic-drag-and-drop-auto-scroll':
-        specifier: 3.2.1
-        version: 3.2.1
-      '@atlaskit/pragmatic-drag-and-drop-hitbox':
-        specifier: 3.0.0
-        version: 3.0.0
       '@kuraa-writer/editor':
         specifier: workspace:*
         version: link:../editor
@@ -2134,15 +2141,9 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa-writer/files':
-        specifier: workspace:*
-        version: link:../files
       '@kuraa-writer/inspector':
         specifier: workspace:*
         version: link:../inspector
-      '@kuraa-writer/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

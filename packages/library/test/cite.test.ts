@@ -1,7 +1,7 @@
 // Citing from a reference library into a CSL JSON bibliography (0177; the Library's since 0196 step 10): an item's
 // entry, the key it is cited by, and a bibliography read and written.
 import { describe, expect, it } from 'vitest';
-import type { CslItem, ReferenceItem } from '@kuraa-writer/run-kit';
+import type { CslItem, ReferenceItem } from '@kuraa-writer/references/contract';
 import { citedEntry, entriesText, makeKey, readEntries, withItem } from '../src/cite.js';
 
 const article = (family: string, year: number, title: string, more: CslItem = {}): CslItem => ({

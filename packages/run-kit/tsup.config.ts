@@ -2,7 +2,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', code: 'src/code.ts', references: 'src/references.ts', devices: 'src/devices.ts', voices: 'src/voices.ts', node: 'src/node.ts' },
+  entry: { index: 'src/index.ts', code: 'src/code.ts', devices: 'src/devices.ts', voices: 'src/voices.ts', node: 'src/node.ts' },
   format: 'esm',
   target: 'es2023',
   platform: 'node',

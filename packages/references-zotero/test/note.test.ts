@@ -2,6 +2,7 @@
 // Zotero's editor saves them (schema versions 8 to 10), read and written again
 // unchanged; what one side cannot hold said, never written as the nearest thing.
 import { describe, expect, it } from 'vitest';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { markdownToNote, noteToMarkdown, OLDER_EDITOR, roundTrip, type NoteWriting } from '../src/note.js';
 
 const enc = (v: unknown) => encodeURIComponent(JSON.stringify(v));
@@ -52,7 +53,7 @@ let y = 2;</pre>
 
 describe('a Zotero note as Markdown', () => {
   it('reads every kind of thing a note holds into Pandoc Markdown', () => {
-    const r = noteToMarkdown(NOTE, keyOf);
+    const r = noteToMarkdown(pandocMarkdown, NOTE, keyOf);
     expect(r.version).toBe(10);
     expect(r.lost).toEqual([]);
     expect(r.cites).toEqual([HALL, AMES]);
@@ -75,13 +76,13 @@ describe('a Zotero note as Markdown', () => {
   });
 
   it('goes to a document and back unchanged', () => {
-    const r = roundTrip(NOTE, keyOf, w);
+    const r = roundTrip(pandocMarkdown, NOTE, keyOf, w);
     expect(r.why).toEqual([]);
     expect(r.same).toBe(true);
   });
 
   it('nests what Zotero nests in one span: colour within a highlight', () => {
-    const md = noteToMarkdown(`<div data-schema-version="9"><p><span class="highlight" data-annotation="${ANNOTATION}">high <span style="color: #ff2020">red</span></span></p></div>`, keyOf).markdown;
+    const md = noteToMarkdown(pandocMarkdown, `<div data-schema-version="9"><p><span class="highlight" data-annotation="${ANNOTATION}">high <span style="color: #ff2020">red</span></span></p></div>`, keyOf).markdown;
     // The space at the end of a span goes after it, as Pandoc writes spans.
     expect(md).toContain(`[high]{.highlight data-annotation="${ANNOTATION}"} [red]{.highlight data-annotation="${ANNOTATION}" style="color: #ff2020"}`);
   });
@@ -96,11 +97,11 @@ describe('a Zotero note as Markdown', () => {
       ['<div data-schema-version="11"><p>From a later Zotero</p></div>', 'a note saved by a version of Zotero’s editor this does not know (11)'],
     ];
     for (const [html, why] of cases) {
-      expect(noteToMarkdown(html, keyOf).lost).toContain(why);
-      expect(roundTrip(html, keyOf, w).same).toBe(false);
+      expect(noteToMarkdown(pandocMarkdown, html, keyOf).lost).toContain(why);
+      expect(roundTrip(pandocMarkdown, html, keyOf, w).same).toBe(false);
     }
     // A citation of an item not known is kept as the text Zotero shows, not dropped.
-    expect(noteToMarkdown(cases[4]![0], keyOf).markdown).toContain('(Gone, 2001)');
+    expect(noteToMarkdown(pandocMarkdown, cases[4]![0], keyOf).markdown).toContain('(Gone, 2001)');
   });
 
   it('takes a note from an older editor of Zotero’s as one that goes both ways, its form written as Zotero writes notes now, as Zotero itself does once it is edited (0234)', () => {
@@ -110,46 +111,46 @@ describe('a Zotero note as Markdown', () => {
       + '<div>Story of <span style="font-style: italic;">Niklas Luhmann</span>.</div>\n'
       + '<ol>\n<li>\n<div>Make fleeting notes.</div>\n</li>\n</ol>\n'
       + '<div><div class="csl-bib-body" style="margin-left: 2em; text-indent: -2em;"><div class="csl-entry">Latour, Bruno. “Visualization and Cognition.” <em>Knowledge and Society</em> 6 (1986).</div></div></div></div>';
-    const read = noteToMarkdown(html, keyOf);
+    const read = noteToMarkdown(pandocMarkdown, html, keyOf);
     expect(read.lost).toEqual([OLDER_EDITOR]);
     expect(read.markdown).toContain('**## 1 - Everything you need to know**');
     expect(read.markdown).toContain('Story of *Niklas Luhmann*.');
-    expect(roundTrip(html, keyOf, w)).toMatchObject({ same: true, why: [] });
-    const written = markdownToNote(read.markdown, w).html;
+    expect(roundTrip(pandocMarkdown, html, keyOf, w)).toMatchObject({ same: true, why: [] });
+    const written = markdownToNote(pandocMarkdown, read.markdown, w).html;
     expect(written).toMatch(/^<div data-schema-version="\d+">/);
     expect(written).toContain('<p><strong>## 1 - Everything you need to know</strong></p>');
     expect(written).toContain('<p>Latour, Bruno. “Visualization and Cognition.” <em>Knowledge and Society</em> 6 (1986).</p>');
     // Bold by a weight below bold is not bold.
-    expect(noteToMarkdown('<div data-schema-version="9"><p><span style="font-weight: 400">plain</span></p></div>', keyOf).markdown).toBe('plain\n');
+    expect(noteToMarkdown(pandocMarkdown, '<div data-schema-version="9"><p><span style="font-weight: 400">plain</span></p></div>', keyOf).markdown).toBe('plain\n');
   });
 
   it('takes an empty note (one just started, 0239) as nothing, from no editor older or newer: it loses nothing, and goes both ways', () => {
-    expect(noteToMarkdown('', keyOf)).toMatchObject({ markdown: '', lost: [] });
-    expect(roundTrip('', keyOf, w)).toMatchObject({ same: true, why: [] });
-    expect(markdownToNote('', w).html).toBe('');
+    expect(noteToMarkdown(pandocMarkdown, '', keyOf)).toMatchObject({ markdown: '', lost: [] });
+    expect(roundTrip(pandocMarkdown, '', keyOf, w)).toMatchObject({ same: true, why: [] });
+    expect(markdownToNote(pandocMarkdown, '', w).html).toBe('');
   });
 
   it('keeps its own images, by their attachments’ keys and sizes, shown where it is told, and back the same', () => {
     const html = '<div data-schema-version="9">\n<p>A map: <img alt="the river" width="300" data-attachment-key="IMG00001"></p>\n</div>';
-    const r = noteToMarkdown(html, keyOf, { imageSrc: (key) => `notes.md.files/${key}.png` });
+    const r = noteToMarkdown(pandocMarkdown, html, keyOf, { imageSrc: (key) => `notes.md.files/${key}.png` });
     expect(r.lost).toEqual([]);
     expect(r.markdown).toBe('A map: ![the river](notes.md.files/IMG00001.png){data-attachment-key="IMG00001" width=300}\n');
-    expect(markdownToNote(r.markdown, w).html).toBe('<div data-schema-version="8">\n<p>A map: <img alt="the river" width="300" data-attachment-key="IMG00001"></p>\n</div>');
-    expect(roundTrip(html, keyOf, w)).toMatchObject({ same: true, why: [] });
+    expect(markdownToNote(pandocMarkdown, r.markdown, w).html).toBe('<div data-schema-version="8">\n<p>A map: <img alt="the river" width="300" data-attachment-key="IMG00001"></p>\n</div>');
+    expect(roundTrip(pandocMarkdown, html, keyOf, w)).toMatchObject({ same: true, why: [] });
     // One added here, with no attachment of the note's: not sent as the nearest thing.
-    expect(markdownToNote('![a new one](notes.md.files/new.png)\n', w).cannot).toEqual(['an image added here, which Kuraa cannot yet send to Zotero']);
+    expect(markdownToNote(pandocMarkdown, '![a new one](notes.md.files/new.png)\n', w).cannot).toEqual(['an image added here, which Kuraa cannot yet send to Zotero']);
   });
 
   it('reads an empty note as nothing, and writes nothing as an empty note', () => {
-    expect(noteToMarkdown('', keyOf).markdown).toBe('');
-    expect(noteToMarkdown('<div data-schema-version="9"></div>', keyOf).markdown).toBe('');
-    expect(markdownToNote('', w).html).toBe('');
+    expect(noteToMarkdown(pandocMarkdown, '', keyOf).markdown).toBe('');
+    expect(noteToMarkdown(pandocMarkdown, '<div data-schema-version="9"></div>', keyOf).markdown).toBe('');
+    expect(markdownToNote(pandocMarkdown, '', w).html).toBe('');
   });
 });
 
 describe('a document as a Zotero note', () => {
   it('is written as Zotero’s editor saves notes, its citations by address, their items’ data with them', () => {
-    const r = markdownToNote('# Notes\n\nAs shown [see @hall2017, p. 3].\n', w);
+    const r = markdownToNote(pandocMarkdown, '# Notes\n\nAs shown [see @hall2017, p. 3].\n', w);
     expect(r.cannot).toEqual([]);
     expect(r.html).toMatch(/^<div data-schema-version="8" data-citation-items="[^"]+">\n<h1>Notes<\/h1>\n<p>As shown <span class="citation" data-citation="[^"]+">\(<span class="citation-item">see Hall, 2017, p\. 3<\/span>\)<\/span>\.<\/p>\n<\/div>$/);
     const data = JSON.parse(decodeURIComponent(/data-citation="([^"]+)"/.exec(r.html)![1]!));
@@ -159,8 +160,8 @@ describe('a document as a Zotero note', () => {
   });
 
   it('says the version Zotero would: 9 with maths, 10 with an underline annotation', () => {
-    expect(markdownToNote('$x$\n', w).html).toMatch(/^<div data-schema-version="9">/);
-    expect(markdownToNote(`[u]{.underline-annotation data-annotation="${ANNOTATION}"}\n`, w).html).toMatch(/^<div data-schema-version="10">/);
+    expect(markdownToNote(pandocMarkdown, '$x$\n', w).html).toMatch(/^<div data-schema-version="9">/);
+    expect(markdownToNote(pandocMarkdown, `[u]{.underline-annotation data-annotation="${ANNOTATION}"}\n`, w).html).toMatch(/^<div data-schema-version="10">/);
   });
 
   it('says what a note cannot hold, and leaves it out rather than write the nearest thing', () => {
@@ -173,7 +174,7 @@ describe('a document as a Zotero note', () => {
       '- [ ] a task', '',
       '[styled]{.big}', '',
     ].join('\n');
-    const r = markdownToNote(md, w);
+    const r = markdownToNote(pandocMarkdown, md, w);
     expect(r.cannot).toEqual(expect.arrayContaining([
       'a footnote', 'a fenced div (::: …)', 'a definition list',
       'a citation in the running text (@key), which a note writes in parentheses',

@@ -3,7 +3,7 @@
 // breaks, escapes, tables, divs) is a mark, not words. A type's `prose` keeps those marks, as counting words wants.
 // What is not prose is as the type reads its nodes (0428 §3: `semantics.code`, `note`, `lineBreak`), and its header
 // stepped over as the type does (§2: `header.body`).
-import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
 
 /** How much of a document's text past its header is read for its start: more than a list shows, in blocks. */
 const READ = 4000;

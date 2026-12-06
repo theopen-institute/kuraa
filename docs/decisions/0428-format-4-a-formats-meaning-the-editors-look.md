@@ -211,11 +211,13 @@ against it loads in an app before it. No schema, file, room key or merge signatu
   the Source view's look (`pandocPage`: Vue and CodeMirror, which `contract-build.mjs`'s tsup does not compile) are not
   in it: R Markdown's page half takes them from format-pandoc's package (`/page`) until its seal (0426 step 6).
   `contractBuild` takes the entries to build (`['contract', 'editor-contract']`). format-rmarkdown names the point in
-  `uses` and imports both modules; references-zotero still reads `@kuraa-writer/format-pandoc` itself (its run-component
-  lint and 0426 H6 are its seal's). The core host imports `/contract` itself (its standard types include R
-  Markdown's), the first component contract it does: the app and the server carry it among their shared modules, and
+  `uses` and imports both modules. references-zotero, built on `main` beside this step (0427's References, 0426 H6),
+  asks the core's `kuraa.formats` for the type (`type('pandoc-markdown')`, the host's half of that service, which 1.1's
+  `format(type)` leaves as it was) and imports only `readCitation` from `/contract`, whose list the merge made the union
+  of both (main's `readCitation`, `CITATION_KEY` and `citeKey` with this step's). The core host imports `/contract`
+  itself (its standard types include R Markdown's), the first component contract it does: the app and the server carry it among their shared modules, and
   component-test, whose kit leaves shared modules to the author, takes `@kuraa-writer/format-pandoc` as a peer, as it
-  takes text-type. One copy, the provider's: format-pandoc's own halves, `@kuraa-writer/formats` and references-zotero
+  takes text-type. One copy, the provider's: format-pandoc's own halves and `@kuraa-writer/formats`
   take the type and the editor module through the two contracts, and a shipped host's bundle, as the page's build
   does, takes a shared module imported from within its own package as the shared one (`sharedExternal`). With two
   copies, the built page registered prosemirror-tables' cell selection twice and did not start.

@@ -63,13 +63,14 @@ component that names it.
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
 | `@kuraa-writer/devices/contract` | The services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library) | page |
-| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation read (`readCitation`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`) | page and host |
+| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
 | `@kuraa-writer/library/contract` | The services `library.references` (the person's reference libraries, items, notes and citations) and `library.citing` (an editor's @, as an editor module asks its editor for it), and citing's types | page |
 | `@kuraa-writer/links/contract` | How a link names a heading (`pandocIdentifier`), and where each document id is (`IdLookup`) | page and host |
 | `@kuraa-writer/onetext/contract` | `onetext.seams`: what may be done between two documents in the Text view | page |
+| `@kuraa-writer/references/contract` | `references.sources` (a source of reference libraries, contributed from a provider's person part) and the service `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
 
@@ -164,7 +165,9 @@ its merge changes and its schema does not. Kuraa's own components read these, no
 them has no outline, links, notes or chunks to them, and is not compiled into a book, rendered by Pandoc or published.
 (`outline`, `links`, `title`, `markdown` and the editor's hints on the type went in 4.0.) A
 renderer says what it reads besides its file extensions (`reads: ['pandoc']`, `kuraa.run.code` 1.1): any document whose
-type gives `toPandoc` and runs no code.
+type gives `toPandoc` and runs no code. Where the host runs no WebAssembly itself (an iPhone's), a renderer's programs
+run in the app's render page, handed each render's files: its `page` (1.1) says which programs it has for the page and
+gives the files the page loads them from, which the hub serves it.
 
 ## The page part's context
 
@@ -266,6 +269,9 @@ A broker and its providers are features, and what they share is the person's, so
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
   host keeps nobody's.
+- **A document type the host has on** is the core's service `kuraa.formats` (`ctx.service(FORMATS_SERVICE)`,
+  `type(id)`): a component that reads or writes a format's text uses the core's copy of that type rather than importing
+  its format (Zotero's notes as Pandoc Markdown, [0426](../decisions/0426-every-component-sealed.md) H6).
 - **What the core renders** is the core's service `kuraa.rendered` (`ctx.service(RENDERED_SERVICE)`): a document's
   latest PDF with its title and where it came from (`pdf(path)`), and the workspace as a PDF's origin names it
   (`workspace()`).

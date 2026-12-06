@@ -41,8 +41,9 @@ one away here and it goes there too
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
-marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
-offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
+marked. With your Zotero API key added in Zotero's row under Settings › Components › You, `@`
+offers your libraries too (*From Zotero*; switch off any you do not cite from in **Reference libraries**, beside it,
+[decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)): taking an item copies its entry into the
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
 any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
 ([decision 0195](../decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document

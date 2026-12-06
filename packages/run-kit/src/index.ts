@@ -10,9 +10,6 @@
 //                on this computer, or on a remote server)
 //   Tool         a toolchain those processes may use, downloaded on request and
 //                kept once per computer (tool-tinytex: TeX, for PDFs with LaTeX)
-//   ReferenceSource  a place outside the workspace a person keeps what they
-//                cite, reached with their own credential (references-zotero:
-//                Zotero, by an API key; decision 0177). Loaded the same way.
 //   Device       what a person reads, writes or records on away from Kuraa,
 //                reached with their own pairing (device-remarkable: a
 //                reMarkable, through its cloud; decision 0181). Loaded the same way.
@@ -35,6 +32,5 @@
 // (`@kuraa-writer/run-kit/devices` and so on: 0326); this entry gives them all.
 export * from './base.js';
 export * from './code.js';
-export * from './references.js';
 export * from './devices.js';
 export * from './voices.js';

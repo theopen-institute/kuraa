@@ -1103,6 +1103,20 @@ export interface RenderedService {
   workspace(): Promise<string | null>;
 }
 
+/**
+ * The core's `formats` service on the host (0426 H6, `kuraa.formats` 1.0, one service with the page's): a document
+ * type by its id, as this host has it among its formats (the same copy the core reads and writes documents with), for
+ * a part that reads or writes text in that type without importing the format (references-zotero's notes, as Pandoc
+ * Markdown). Given to every part, a person part's too.
+ */
+export const FORMATS_SERVICE = 'formats';
+
+/** The core's `formats` service on the host (FORMATS_SERVICE). */
+export interface HostFormatsService {
+  /** The document type by its id (`pandoc-markdown`): its `schema`, `parse` and `serialize`; null where this host has none such. */
+  type(id: string): DocumentType | null;
+}
+
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the page's contract has it). */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
 

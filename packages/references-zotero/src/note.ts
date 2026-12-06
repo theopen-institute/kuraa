@@ -5,7 +5,8 @@
 // parser, with rules for what Zotero writes (math, citations, annotations'
 // highlights and underlines, colours), on a DOM made by linkedom, and written
 // out by the format's serializer. Going back, the format's parse is written as
-// the HTML Zotero's editor saves. Nothing here parses HTML or Markdown itself.
+// the HTML Zotero's editor saves. Nothing here parses HTML or Markdown itself. The type is the host's own
+// (`ctx.service('formats').type('pandoc-markdown')`, 0426 H6), given to each function: this imports no format.
 //
 // What one side cannot hold as the other does is said, in words, never written
 // as the nearest thing: `lost` (a note's, reading it) and `cannot` (a
@@ -21,13 +22,12 @@
 //   highlights, underlines, colours             bracketed spans: [text]{.highlight data-annotation="…"}
 import { parseHTML } from 'linkedom';
 import { DOMParser as PMDOMParser, DOMSerializer, Fragment, type Mark, type Node as PMNode, type ParseRule } from 'prosemirror-model';
-import { pandocMarkdown, readCitation } from '@kuraa-writer/format-pandoc/contract';
-import type { CslItem } from '@kuraa-writer/run-kit';
+import { readCitation } from '@kuraa-writer/format-pandoc/contract';
+import type { DocumentType } from '@kuraa-writer/feature-kit';
+import type { CslItem } from '@kuraa-writer/references/contract';
 
 /** The versions of Zotero's note editor's HTML this reads and writes. */
 export const NOTE_VERSIONS = [8, 9, 10] as const;
-
-const schema = pandocMarkdown.schema;
 
 const decode = (s: string | null): unknown => {
   try {
@@ -157,7 +157,7 @@ function citationText(data: unknown, keyOf: (uri: string) => string | null): str
 export type ImageSrc = (key: string) => string;
 const ATTACHMENT_SRC: ImageSrc = (key) => `attachment:${key}`;
 
-function rulesFor(keyOf: (uri: string) => string | null, imageSrc: ImageSrc = ATTACHMENT_SRC): readonly ParseRule[] {
+function rulesFor(schema: DocumentType['schema'], keyOf: (uri: string) => string | null, imageSrc: ImageSrc = ATTACHMENT_SRC): readonly ParseRule[] {
   const textOf = (s: string) => (s ? Fragment.from(schema.text(s)) : Fragment.empty);
   const zotero: ParseRule[] = [
     // The note's own image (one of its attachments): an image with the attachment's key, and its size, so it goes back the same.
@@ -250,8 +250,8 @@ function lostIn(root: Element, version: number | null, keyOf: (uri: string) => s
   return [...lost];
 }
 
-/** A Zotero note as Pandoc Markdown, with what it cites and holds that a document cannot. */
-export function noteToMarkdown(html: string, keyOf: (uri: string) => string | null, o: { imageSrc?: ImageSrc } = {}): NoteRead {
+/** A Zotero note as Pandoc Markdown (`type`), with what it cites and holds that a document cannot. */
+export function noteToMarkdown(type: DocumentType, html: string, keyOf: (uri: string) => string | null, o: { imageSrc?: ImageSrc } = {}): NoteRead {
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
   const wrapper = document.querySelector('body > div[data-schema-version]');
   const root = (wrapper ?? document.body) as unknown as Element;
@@ -265,12 +265,13 @@ export function noteToMarkdown(html: string, keyOf: (uri: string) => string | nu
   }
   const images = [...root.querySelectorAll('img[data-attachment-key]')].map((el) => el.getAttribute('data-attachment-key')!).filter(Boolean);
   const lost = lostIn(root, version, keyOf);
-  const parser = new PMDOMParser(schema, rulesFor(keyOf, o.imageSrc) as ParseRule[]);
+  const { schema } = type;
+  const parser = new PMDOMParser(schema, rulesFor(schema, keyOf, o.imageSrc) as ParseRule[]);
   const doc = parser.parse(root as unknown as globalThis.Node);
   const empty = doc.childCount === 1 && doc.firstChild!.type === schema.nodes.paragraph && doc.firstChild!.content.size === 0;
   const box = document.createElement('div');
   box.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: document as unknown as Document }) as unknown as Node);
-  return { markdown: empty ? '' : pandocMarkdown.serialize(doc), version, cites: [...cites], images, lost, shown: empty ? '' : box.innerHTML };
+  return { markdown: empty ? '' : type.serialize(doc), version, cites: [...cites], images, lost, shown: empty ? '' : box.innerHTML };
 }
 
 // ---------------------------------------------------------------------------
@@ -311,9 +312,9 @@ function citationItemText(it: ZoteroCitationItem, data: CslItem | undefined): st
   return [it.prefix, [who, year, where].filter(Boolean).join(', '), it.suffix].filter(Boolean).join(' ');
 }
 
-/** A document's text (its body, Pandoc Markdown) as a Zotero note, with what it holds that a note cannot. */
-export function markdownToNote(markdown: string, w: NoteWriting): NoteWritten {
-  const doc = pandocMarkdown.parse(markdown).doc;
+/** A document's text (its body, Pandoc Markdown: `type`) as a Zotero note, with what it holds that a note cannot. */
+export function markdownToNote(type: DocumentType, markdown: string, w: NoteWriting): NoteWritten {
+  const doc = type.parse(markdown).doc;
   const cannot = new Set<string>();
   const cited = new Map<string, CslItem | undefined>();
   let math = false;
@@ -498,10 +499,10 @@ export function markdownToNote(markdown: string, w: NoteWriting): NoteWritten {
  * document it makes that a note cannot hold, and the note written back reads as the same document. A note
  * from an older editor of Zotero's may be (0234): only its form changes, as Zotero's own editor would change it.
  */
-export function roundTrip(html: string, keyOf: (uri: string) => string | null, w: NoteWriting): { same: boolean; markdown: string; why: string[] } {
-  const read = noteToMarkdown(html, keyOf);
-  const written = markdownToNote(read.markdown, w);
-  const again = noteToMarkdown(written.html, keyOf);
+export function roundTrip(type: DocumentType, html: string, keyOf: (uri: string) => string | null, w: NoteWriting): { same: boolean; markdown: string; why: string[] } {
+  const read = noteToMarkdown(type, html, keyOf);
+  const written = markdownToNote(type, read.markdown, w);
+  const again = noteToMarkdown(type, written.html, keyOf);
   const why = [...read.lost.filter((l) => l !== OLDER_EDITOR), ...written.cannot];
   if (!why.length && again.markdown !== read.markdown) why.push('something the conversion does not bring back the same');
   return { same: !why.length, markdown: read.markdown, why };

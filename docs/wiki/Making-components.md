@@ -136,6 +136,16 @@ functions over data, so a test runs them as they are, with no fake:
 
 A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/editor-kit`.
 
+A document type says what its documents mean, for whatever reads documents of any type without knowing its nodes
+(`kuraa.format` 3.4, [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)): its
+`semantics` (which nodes are headings, links, links to documents, images, footnotes, code and its runs, line breaks,
+and how to make a heading, a paragraph or a link to a document in its schema), one `header` (its fields in the text,
+its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
+are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
+its merge changes and its schema does not. Kuraa's own components start reading these in place of Pandoc's node names
+with 0428's next step; give them now, beside `outline`, `links`, `title`, `markdown` and the editor's hints, which go
+in `kuraa.format` 4.0.
+
 ## The page part's context
 
 `ctx` is the same for every page part:
@@ -145,6 +155,18 @@ A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/e
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
   pasted into it kept beside it, who made a commit), until you `close()` it.
+- `ctx.drag`: dragging and dropping, with the page's one copy of what drags (never a drag-and-drop library of your
+  own: its drags would not meet the page's, nor the phone's touch drags). `item(element, { data, file })` makes an
+  element something to drag: your own `data`, which only your own targets read, and a workspace `file`, which the
+  panes, the editor and the file tree take as they take the tree's rows. `target(element, { accepts, hitbox, outside,
+  sticky, over, drop })` makes one take drags, told where a drop would land as the pointer moves (`over`) and of the
+  drop: by its nearer edge (`hitbox: 'vertical'` or `'horizontal'`), or by a tree's instruction (`{ tree: { indent,
+  level, mode } }`: above, below, into, out of its folder); with `outside: true` it takes files and folders from the
+  computer too, given at the drop as `items` (walk them with `droppedFiles`). Of targets one inside another, only the
+  innermost that takes a drag is told. `scroll(element)` scrolls a list while something is dragged near its edges;
+  `onDrag(fn)` tells you as a drag begins, moves and ends, to show what is being dragged. Each stops by itself as your
+  part stops. In tests, `fakePageContext`'s `dragOnto(target, from, { where })` plays a drag, where it lands said by
+  the test.
 - `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
   surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where find's bar goes),
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`

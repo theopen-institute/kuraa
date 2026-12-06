@@ -46,6 +46,7 @@ describe('a feature’s context across workspaces', () => {
       onMessage: sub('message'), onContributions: sub('contributions'), onBudget: none, onMoment: none, onCredentialsChange: none,
       files: { onChange: sub('files') },
       window: { onPageAlone: sub('alone'), onCommandListChange: none, popover: none, dialog: none },
+      drag: { item: sub('drag'), target: none, scroll: none, onDrag: none },
       you: { get: () => ({}), set: () => undefined, onChanged: sub('you') },
       settings: { onChanged: none },
       service: (name: string) => (name === 'kuraa.tools' ? tools : null),
@@ -57,15 +58,16 @@ describe('a feature’s context across workspaces', () => {
     t.ctx.files.onChange(() => undefined);
     t.ctx.onContributions(() => undefined);
     t.ctx.you.onChanged(() => undefined);
+    t.ctx.drag.item({} as HTMLElement, { data: 'row' });
     const stopTools = t.ctx.service<ToolService>('kuraa.tools')!.onChanged(() => undefined);
     // Everything else is the context's own.
     expect(t.ctx.route).toBe(ctx.route);
-    expect([...live].sort()).toEqual(['alone', 'contributions', 'files', 'message', 'tools', 'you']);
+    expect([...live].sort()).toEqual(['alone', 'contributions', 'drag', 'files', 'message', 'tools', 'you']);
     // One the feature stopped itself is not stopped again.
     stopTools();
     stopTools();
     t.undo();
     expect(live.size).toBe(0);
-    expect(stopped).toBe(6);
+    expect(stopped).toBe(7);
   });
 });

@@ -13,7 +13,7 @@
       "formats": ["text"]
     },
     "requires": {
-      "kuraa.format": "3.0"
+      "kuraa.format": "3.4"
     }
   },
   "exports": {

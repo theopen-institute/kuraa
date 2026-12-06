@@ -1,19 +1,21 @@
-import { Schema, type MarkSpec, type Node as PMNode, type NodeSpec } from 'prosemirror-model';
-import type { DocumentOutline, DocumentType, FileIcon, NodeViewHint } from '@kuraa-writer/kernel';
+import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model';
+import type { DocumentOutline, DocumentSemantics, DocumentType, FileIcon, HeaderField, NodeViewHint } from '@kuraa-writer/kernel';
 import { pandocMarks, pandocNodes } from './schema.js';
 import { createParser, type ParseHooks } from './parse.js';
 import { createSerializer, type SerializeHooks } from './serialize.js';
 import { pandocTitle } from './title.js';
 import { countConflicts, createMerge } from './merge.js';
 import { pandocReferences } from './references.js';
-import { pandocHeader } from './header.js';
+import { pandocHeaderOf } from './header.js';
 import { markdownProse } from './prose.js';
+import { pandocLinks, pandocSemantics } from './semantics.js';
 
 export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR, pandocMarks, pandocNodes, safeUrl } from './schema.js';
 export { parseFragment, type MdNode, type ParseContext, type ParseHooks } from './parse.js';
 export { pandocTitle } from './title.js';
 export { pandocReferences } from './references.js';
-export { headerBody, pandocHeader, withHeaderBody, withHeaderFields } from './header.js';
+export { headerBody, headerFieldsWith, pandocHeader, pandocHeaderBlock, pandocHeaderFields, pandocHeaderOf, withHeaderBody, withHeaderFields } from './header.js';
+export { fenceLanguage, pandocLinks, pandocSemantics } from './semantics.js';
 export { markdownProse, markdownWords } from './prose.js';
 export { conflictBlock, countConflicts, createMerge, isConflictAttrs, isOriginalAttrs, isVersionAttrs } from './merge.js';
 export { CITATION_KEY, citeKey, readCitation, type Citation, type CitationItem } from './citations.js';
@@ -40,6 +42,10 @@ export interface PandocExtension {
   nodeViews?: Record<string, NodeViewHint>;
   /** Its files' icon; a document page if not given. */
   icon?: FileIcon;
+  /** What its own nodes mean (0428 §3): each reader asked first, Pandoc's where it answers null (format 3.4). */
+  semantics?: DocumentSemantics;
+  /** Header fields of its own, after Pandoc's (one with the same key replaces Pandoc's): its header's `fields` (0428 §2). */
+  headerFields?: HeaderField[];
 }
 
 /** A page with a folded corner and lines of text. */
@@ -80,14 +86,6 @@ export const pandocOutline: DocumentOutline = {
   header: (node) => node.type.name === 'front_matter',
 };
 
-/** What a node links to (`DocumentType.links`): a link to a document by its id (0182), and a link's address. */
-export function pandocLinks(node: PMNode): string[] {
-  const out: string[] = [];
-  if (node.type.name === 'doc_link' && node.attrs.id) out.push(`doc:${String(node.attrs.id)}`);
-  for (const mark of node.marks) if (mark.type.name === 'link' && mark.attrs.href) out.push(String(mark.attrs.href));
-  return out;
-}
-
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };
   // Keep `text` and the inline nodes after the block nodes, as ProseMirror prefers.
@@ -110,8 +108,13 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
     serialize,
     title: pandocTitle,
     prose: markdownProse,
-    header: pandocHeader,
+    // The one header (0428 §2): its fields in the text, as before, and its title, block and fields' meaning.
+    header: pandocHeaderOf(schema, ext?.headerFields),
     markdown: true,
+    // Pandoc's Markdown is itself the interchange (0428 §4); so is a dialect built on it (R Markdown's chunks are
+    // fenced blocks Pandoc reads).
+    toPandoc: (text) => text,
+    semantics: pandocSemantics(schema, ext?.semantics),
     merge: createMerge(parse),
     conflicts: countConflicts,
     references: pandocReferences,

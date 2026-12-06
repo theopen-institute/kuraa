@@ -1,0 +1,25 @@
+{
+  "name": "@frozen/host-kit-1-person",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a host half built against host-kit 1 with a person part, a credential and a download (kuraa.host 5.0, before its split into kuraa.host.person, .credentials and .downloads), its build committed, run against today's host.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.person",
+    "label": "Frozen: a person part, a credential, a download",
+    "description": "Built against host-kit 1, and never built again.",
+    "onByDefault": true,
+    "host": "./built/host.js",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "features": ["frozen.person"]
+    },
+    "requires": {
+      "kuraa.host": "5.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": ">=6.0.0",
+    "@kuraa-writer/host-kit": ">=1.0.0"
+  }
+}

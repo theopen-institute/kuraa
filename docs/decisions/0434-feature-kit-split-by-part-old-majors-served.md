@@ -310,6 +310,8 @@ Built on `worktree-kits-split`, as §1, §3, §5 and §6 say, with these particu
   move whole to the host's name: the page names a core service by its member (`CoreHost.backups` →
   `kuraa.backups`), so the host's point took the new name (§5). Local `main` had nothing new when the renames were
   checked again before this step was finished: the formats' seals had not landed, so none of their files needed them.
+- **The host takes `prosemirror-state` itself.** It shares it with host halves, and had it through feature-kit, which
+  no longer depends on it; its shared build (`host-shared.mjs`) and Bare's look through page-kit too.
 - **Not built here**: `SERVED` and the side-by-side majors (§2, needed only at a point's first major after publishing),
   the translations and their harness (§4), the release check (§7), the frozen test components, and the point splits
   proposed in §5 and §6; all in step 2 or merges of their own.

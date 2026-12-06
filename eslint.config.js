@@ -199,16 +199,16 @@ export default tseslint.config(
   {
     // Office documents (0219): a shown type (its core and its engine's shapes, loaded by the host and the client:
     // headless), its view module (the browser), and its format service in the host (its host half's, 0428 §6, Node).
-    files: ['packages/office/src/index.ts', 'packages/office/src/engine/protocol.ts'],
+    files: ['packages/format-office/src/index.ts', 'packages/format-office/src/engine/protocol.ts'],
     rules: merge(
-      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/run-kit', '@kuraa-writer/format-kit'], "The office format's core and its engine's shapes import kernel only."),
+      restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/run-kit', '@kuraa-writer/kernel'], "The office format's core and its engine's shapes import format-kit's types only (sealed, 0426)."),
       restrict(['vue', 'node:*', '@codemirror/*', 'prosemirror-*'], "The office format's core runs on the host and in the page."),
       restrict(['./view', './view/*', '../view/*', './service', './service.js', './download', './download.js'], "The office format's core loads neither its view nor its service."),
       noYjs,
     ),
   },
   {
-    files: ['packages/office/src/view/**'],
+    files: ['packages/format-office/src/view/**'],
     rules: merge(
       restrict(['@kuraa-writer/session*', '@kuraa-writer/host*', '@kuraa-writer/client*', '@kuraa-writer/feature-kit*', '@kuraa-writer/run-kit'], 'View modules reach the client only through @kuraa-writer/format-kit.'),
       restrict(['@codemirror/*', 'prosemirror-*', 'node:*'], 'View modules draw a file; they do not edit one as text.'),
@@ -216,7 +216,7 @@ export default tseslint.config(
     ),
   },
   {
-    files: ['packages/office/src/service.ts', 'packages/office/src/download.ts', 'packages/office/src/png.ts', 'packages/office/src/format-component.ts', 'packages/office/src/engine/host-engine.ts', 'packages/office/src/engine/worker-script.ts'],
+    files: ['packages/format-office/src/service.ts', 'packages/format-office/src/download.ts', 'packages/format-office/src/png.ts', 'packages/format-office/src/format-component.ts', 'packages/format-office/src/engine/host-engine.ts', 'packages/format-office/src/engine/worker-script.ts'],
     rules: merge(
       restrict(['@kuraa-writer/client*', '@kuraa-writer/host*', '@kuraa-writer/run-kit*', 'vue', '@codemirror/*', 'prosemirror-*'], "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),
       restrictRegex('^@kuraa-writer/format-(?!kit(/host)?$)', "A format's service depends on @kuraa-writer/format-kit only (its /host, 0428 §6)."),

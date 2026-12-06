@@ -1,11 +1,11 @@
 {
-  "name": "@kuraa-writer/office",
+  "name": "@kuraa-writer/format-office",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
-    "id": "office",
+    "id": "format-office",
+    "label": "Office documents",
     "host": "./src/format-component.ts",
     "page": "./src/view/component.ts",
     "runtimes": ["node", "bare"],
@@ -27,7 +27,9 @@
   },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*",
     "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@kuraa-writer/kernel": "workspace:*"
   }
 }

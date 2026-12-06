@@ -77,7 +77,9 @@ export const WORKSPACE_BIBLIOGRAPHY = '.kuraa/references.json';
  * Whether a file's text is what `.kuraa/references.json` held before it was the workspace's bibliography: the
  * library the workspace cited from, `{ source, library, name, file }` (0177's first step, given up when libraries
  * became each person's own). A workspace that chose one then has it there still. It is read as no bibliography
- * yet, and the first write there (a citation, or 0195's move) puts the bibliography in its place.
+ * yet, and the first write there (a citation, or 0195's move) puts the bibliography in its place. The core's renders
+ * and publications and the Library's citing read it alike (0426: a workspace's convention).
+ * @since feature-kit 5.0
  */
 export function isFormerLibraryChoice(text: string | null): boolean {
   if (!text) return false;

@@ -46,5 +46,3 @@ export function whose(me: string | null, by: Linker | null): 'you' | 'other' | '
 export const byView = (me: string | null, by: Linker | null, keptHere: boolean) =>
   (by ? { name: by.name, you: whose(me, by) === 'you' || (whose(me, by) === 'unknown' && keptHere) } : null);
 
-/** Why another person's link is not kept in step here. */
-export const othersLink = (by: Linker, source: string) => [`Kept in step by ${by.name}’s Kuraa: changes made here reach ${source} when theirs next does.`];

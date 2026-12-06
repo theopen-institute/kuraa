@@ -134,7 +134,7 @@ test('a new document without a title is called by when it was made, in the page 
   // Drafts (0273): untitled and dated in their name by New file. Other untitled documents (other tests', named otherwise)
   // stay where 0270 put them, among the files.
   const rows = await page.locator('[role="treeitem"][aria-level="1"]').evaluateAll((els) =>
-    els.map((e) => ({ path: e.getAttribute('data-path'), draft: e.classList.contains('tree-file') && e.classList.contains('untitled') && /^untitled-\d{8}t\d{4}z-/.test(e.getAttribute('data-path') ?? '') })),
+    els.map((e) => ({ path: e.getAttribute('data-path'), draft: e.classList.contains('files-tree-file') && e.classList.contains('files-untitled') && /^untitled-\d{8}t\d{4}z-/.test(e.getAttribute('data-path') ?? '') })),
   );
   const ours = rows.findIndex((r) => r.path === path);
   const other = rows.findIndex((r) => !r.draft);
@@ -273,7 +273,7 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   await expect(page.getByTestId('ask').locator('input')).toHaveValue('new-folder');
   await page.getByTestId('ask').locator('input').fill(folder);
   await page.getByTestId('ask').getByRole('button', { name: 'Create' }).click();
-  const row = page.locator('.tree-dir-row', { hasText: folder.split('/')[1]! });
+  const row = page.locator('.files-tree-dir-row', { hasText: folder.split('/')[1]! });
   await expect(row).toBeVisible();
   expect(existsSync(join(E2E.dir, folder, '.gitkeep'))).toBe(true);
   await expect(page.locator('[data-testid$="/.gitkeep"]')).toHaveCount(0);
@@ -350,7 +350,7 @@ test('dragging moves files into folders, and folders to the top level', async ({
   await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
   expect(existsSync(join(E2E.dir, moved))).toBe(true);
   await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Move ${file} to ${folder}/`);
-  await expect(page.locator('.tree-file.selected')).toContainText(`drag-${stamp}.md`);
+  await expect(page.locator('.files-tree-file.files-selected')).toContainText(`drag-${stamp}.md`);
   await expect(page.getByTestId('editor')).toContainText('Dragged');
 
   // A drag that did not begin in this page (from another window of the app, 0136) names a path of the workspace
@@ -400,7 +400,7 @@ test('right-clicking a folder renames it, with what is in it', async ({ page }) 
   expect(existsSync(join(E2E.dir, folder))).toBe(false);
   // The open file's room is closed as the rename starts, so the app may show the new names a moment before its commit is made.
   await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Rename ${folder} to ${folder}-renamed`);
-  await expect(page.locator('.tree-file.selected')).toContainText('inside.md');
+  await expect(page.locator('.files-tree-file.files-selected')).toContainText('inside.md');
   await expect(page.getByTestId('editor')).toContainText('Inside');
 });
 

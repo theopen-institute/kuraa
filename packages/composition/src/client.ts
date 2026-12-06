@@ -4,7 +4,7 @@
 // You: `shell.settings`). ⌥⌘P, or the ⋯ menu (`shell.menus`), turns it on and off; Escape leaves it.
 import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type PageContext, type SurfaceFrame } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
-import { liveWords, targetOf } from '@kuraa-writer/kernel';
+import { liveWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 import { fade, refresh, typewriter } from './plugins.js';
 import { onPrefs, prefs, setPref, type CompositionPrefs } from './prefs.js';
 import { S } from './strings.js';

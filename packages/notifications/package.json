@@ -4,7 +4,6 @@
   "description": "What happened while Kuraa was not in front, told by the system's notifications (0391).",
   "private": true,
   "type": "module",
-  "unsealed": "0426",
   "kuraa": {
     "id": "notifications",
     "label": "System notifications",

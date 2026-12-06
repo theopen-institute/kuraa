@@ -1,20 +1,19 @@
 // The features at work in an open document's room (0082, Editor.vue's): each contribution to the editor's plugins
-// (`editor.plugins`, 0417 §1) given the document and the room's state for its feature (`kuraa.rooms`' `state`), where
-// the room was started with it; opened again once a feature's state is seeded later; their plugins, each guarded
-// (0189); and stopping them all as the document closes, one that fails never keeping the others from it.
+// (`editor.plugins`, 0417 §1, as the editor reads its point: `ctx.contributions`) given the document and the room's
+// state for its feature (`kuraa.rooms`' `state`), where the room was started with it; opened again once a feature's
+// state is seeded later; their plugins, each guarded (0189); and stopping them all as the document closes, one that
+// fails never keeping the others from it.
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { sourceMapOf } from '@kuraa-writer/kernel';
-import type { FeatureState, Room } from '@kuraa-writer/feature-kit/client';
-import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
+import type { Contributed, FeatureState, Room } from '@kuraa-writer/feature-kit/client';
+import type { EditorParts, EditorPlugins } from '@kuraa-writer/editor/contract';
 import type { FormatCommands } from '@kuraa-writer/editor-kit';
 import type { Plugin } from 'prosemirror-state';
-import type { ActiveFeature } from './features.js';
 import { guardPlugin } from './guardPlugin.js';
-import { contributedTo } from './pointsInUse.js';
 
 export interface RoomFeaturesContext {
-  /** The features on (0082). */
-  features: ActiveFeature[];
+  /** What the components in use contribute to the editor's plugins (0082), each by its feature's id, guarded. */
+  contributions: Contributed<EditorPlugins>[];
   /** The document's room, ready (the core's: `kuraa.rooms`). */
   room: Room;
   type: DocumentType;
@@ -45,18 +44,20 @@ export function openRoomFeatures(ctx: RoomFeaturesContext) {
   const stops: (() => void)[] = [];
   // Each feature's room state once, for all its contributions.
   const rooms = new Map<string, { state: FeatureState | null; seedable: boolean; followed: boolean }>();
-  const editors: RoomFeatureEditor[] = contributedTo(ctx.features, EDITOR_PLUGINS).flatMap(({ active: { feature, status }, value }) => {
+  const editors: RoomFeatureEditor[] = ctx.contributions.flatMap(({ from, value }) => {
+    const feature = { id: from };
     // Yours: your own map in the room, where your device seeded it from your file (0082). A document you may not change
-    // is still yours to annotate.
+    // is still yours to annotate. One the room keeps none for (you have no identity it knows yet) may be seeded later.
     let r = rooms.get(feature.id);
     if (!r) {
       const state = room.state(feature.id);
-      r = { state, seedable: !state && !!status.me, followed: false };
+      r = { state, seedable: !state, followed: false };
       rooms.set(feature.id, r);
     }
     const { state, seedable } = r;
     try {
-      const editor = value.open({
+      // (Guarded: one that throws has said so, and gives nothing.)
+      const editor: EditorParts | undefined = value.open({
         path, type, schema: type.schema, readOnly: ctx.readOnly, state,
         companions: (suffix) => room.companions(suffix).catch(() => []),
         sourceMap: (doc) => sourceMapOf(type, doc, type.parse(type.serialize(doc))),
@@ -64,6 +65,7 @@ export function openRoomFeatures(ctx: RoomFeaturesContext) {
         openLink: (href) => ctx.openLink(href),
         format: ctx.format,
       });
+      if (!editor) return [];
       if (r.followed) return [{ id: feature.id, editor, state }];
       r.followed = true;
       if (state) stops.push(state.observe(() => ctx.redraw()));

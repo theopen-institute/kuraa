@@ -5,7 +5,7 @@
 // a token and pure functions: no framework and no state.
 import { extensionPoint } from '@kuraa-writer/feature-kit';
 import type { DocumentHeader, SurfaceDocument } from '@kuraa-writer/feature-kit/client';
-import { filesFolderOf } from '@kuraa-writer/kernel';
+import { filesFolderOf } from '@kuraa-writer/feature-kit/workspace';
 
 /**
  * What a section is given of where it is drawn. A document's section is drawn

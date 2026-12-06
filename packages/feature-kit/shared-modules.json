@@ -37,6 +37,11 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/feature-kit/workspace",
+      "host": true,
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/run-kit",
       "host": true
     },

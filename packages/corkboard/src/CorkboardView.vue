@@ -13,7 +13,7 @@ import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/feature-kit/client';
-import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/files/contract';
+import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa-writer/details/contract';
 import type { DocumentCard, FolderCard } from './index.js';
@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
 /** What is in the folder, in the file tree's order. */
 const items = computed(() => {
   void changes.value;
-  let dir: Folder | undefined = buildTree(files.value, (f) => nav.order(f), (f, names) => page.files.folderText(f, names));
+  let dir: Folder<NavigationFile> | undefined = buildTree(files.value, (f) => nav.order(f), (f, names) => page.files.folderText(f, names));
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.

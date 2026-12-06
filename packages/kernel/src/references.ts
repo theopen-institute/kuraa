@@ -31,6 +31,7 @@ export interface Reference {
 /** The folder of a document's own files (0109): `report.md` → `report.md.files`, beside it. */
 export const FILES_SUFFIX = '.files';
 
+/** The folder of a document's own files, beside it (0109): `report.md` → `report.md.files`. @since feature-kit 5.0 */
 export function filesFolderOf(doc: string): string {
   return `${doc}${FILES_SUFFIX}`;
 }
@@ -39,6 +40,7 @@ export function filesFolderOf(doc: string): string {
  * Whether a name a component gives one of a document's own files (a device's drawing, a note's image) keeps it in
  * that folder: a relative path of names, none empty, `.` or `..`, and no backslash or NUL. A name that would reach
  * another file of the workspace is refused, not written there.
+ * @since feature-kit 5.0
  */
 export function isOwnFileName(name: string): boolean {
   return !!name && !/[\\\0]/.test(name) && name.split('/').every((p) => p !== '' && p !== '.' && p !== '..');
@@ -85,6 +87,7 @@ export function isFormerLibraryChoice(text: string | null): boolean {
  * A path written in the document at `docPath`, as a workspace path; null if it
  * is an address (https:, data:), absolute, only a place in the document
  * (`#intro`), or leads outside the workspace.
+ * @since feature-kit 5.0
  */
 export function workspacePath(docPath: string, written: string): string | null {
   let p = written.trim();
@@ -104,7 +107,7 @@ export function workspacePath(docPath: string, written: string): string | null {
   return parts.length ? parts.join('/') : null;
 }
 
-/** How the document at `docPath` writes the workspace path `path`: relative to the document's folder, with `/`. */
+/** How the document at `docPath` writes the workspace path `path`: relative to the document's folder, with `/`. @since feature-kit 5.0 */
 export function relativeTarget(docPath: string, path: string): string {
   const from = docPath.split('/').slice(0, -1);
   const to = path.split('/');

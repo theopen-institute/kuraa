@@ -7,7 +7,7 @@
 // file.
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/feature-kit/client';
-import { pathForTitle } from '@kuraa-writer/kernel';
+import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { DEFAULT, NEW, TEMPLATES } from './routes.js';
 import { into, load, mode } from './store.js';
 import { S } from './strings.js';

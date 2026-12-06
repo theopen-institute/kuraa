@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage } from '@kuraa-writer/kernel';
+import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage } from '@kuraa-writer/feature-kit/workspace';
 import { isUnsplashImage } from './cover.js';
 import type { Fetch } from './unsplash.js';
 

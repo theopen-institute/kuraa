@@ -12,7 +12,7 @@
       "features": ["acme.both"]
     },
     "requires": {
-      "kuraa.host": "5.0",
+      "kuraa.host": "6.0",
       "kuraa.page": "6.0",
       "kuraa.run.engines": "1.0"
     }

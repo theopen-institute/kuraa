@@ -15,7 +15,8 @@
       "features": ["devices"]
     },
     "requires": {
-      "kuraa.host": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.host.person": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.window": "1.0",
       "shell.settings": "1.0",

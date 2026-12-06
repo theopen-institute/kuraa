@@ -11,7 +11,7 @@
       "features": ["acme.past"]
     },
     "requires": {
-      "kuraa.host": "5.0"
+      "kuraa.host": "6.0"
     }
   },
   "peerDependencies": {

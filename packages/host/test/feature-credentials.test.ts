@@ -79,7 +79,7 @@ describe('a feature’s credential (0417’s credentials step)', () => {
     process.env.KURAA_PERSON = join(person, 'person.json');
     dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-credentials-'));
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    running = await startHost({ dir, managePerson: true, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true })], run: { engines: [], components: [] } });
+    running = await startHost({ dir, managePerson: true, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
   });
 
   afterEach(async () => {

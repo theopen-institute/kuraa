@@ -28,7 +28,7 @@ describe('the versions its sources use', () => {
   });
 
   it('is content with a manifest that says what its code uses', () => {
-    const m = { requires: { 'kuraa.host': '5.0', 'kuraa.page': '6.0', 'shell.surfaces': '1.0', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
+    const m = { requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'shell.surfaces': '1.0', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
     expect(checkSources(FIXTURE, m)).toEqual([]);
   });
 
@@ -48,7 +48,7 @@ describe('the versions its sources use', () => {
 
   it('says that its part’s fetch needs "network", and so does the platform’s own, which the host cannot check (0417 §9)', () => {
     const through = join(import.meta.dirname, 'fixtures/acme-network');
-    const m = { requires: { 'kuraa.host': '5.0' } };
+    const m = { requires: { 'kuraa.host': '6.0' } };
     // The part's fetch: its kit's member, refused by the host without it. A type of the platform's fetch asks nothing.
     expect(checkSources(through, m)).toEqual([expect.stringMatching(/uses fetch \(.*src\/host\.ts:11\), which needs "network" in its manifest's "may": the host refuses it otherwise/)]);
     expect(checkSources(through, { ...m, may: ['network'] })).toEqual([]);
@@ -58,12 +58,18 @@ describe('the versions its sources use', () => {
     expect(checkSources(past, { ...m, may: ['network'] })).toEqual([]);
   });
 
-  it('reads a broker on the core’s hooks for it (0427 §5): kuraa.host 5.0’s, and kuraa.rendered a service of the core’s', () => {
+  it('reads a broker on the core’s hooks for it (0427 §5): kuraa.host 6.0’s, its person part, credential and download their points’, and kuraa.rendered a service of the core’s', () => {
     const dir = join(import.meta.dirname, 'fixtures/acme-broker');
     const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: { requires: { [p: string]: string }; uses: { [p: string]: string } } }).kuraa;
     // A person part's services and contributions, a seat's credential, a download, a file kept beside the person's
-    // keys: all kuraa.host 5.0, nothing more to say.
+    // keys: kuraa.host 6.0's and the three points that left it (0434 §5), nothing more to say.
     expect(checkSources(dir, m)).toEqual([]);
+    // Without them, each said by its point.
+    const unnamed = checkSources(dir, { ...m, requires: { 'kuraa.host': '6.0' } });
+    expect(unnamed).toHaveLength(3);
+    for (const point of ['kuraa.host.person', 'kuraa.host.credentials', 'kuraa.host.downloads']) expect(unnamed).toContainEqual(expect.stringContaining(`its manifest names no ${point}: "requires"`));
+    // Named through kuraa.host 5, which gave them (namedAs): told only to build against the newest.
+    expect(checkSources(dir, { ...m, requires: { 'kuraa.host': '5.0' } })).toEqual([expect.stringContaining('kuraa.host 5.0, a major this Kuraa serves only through a translation')]);
     // The core's service asked for by name, and named, as any of the host's.
     expect(checkSources(dir, { ...m, uses: {} })).toEqual([expect.stringMatching(/asks for the service kuraa\.rendered \(.*src\/host\.ts:\d+\), but its manifest names no kuraa\.rendered/)]);
     expect(versionProblems({ uses: { 'kuraa.rendered': '1.0' } }, { since: {}, asked: {}, askedUnknown: false, may: {} })).toEqual(['its manifest names the service kuraa.rendered, but its code never asks for it: leave it out']);

@@ -97,7 +97,7 @@ const SYNCS_GONE =
 const CODE = 'kuraa.run.code';
 const CODE_KINDS = ['engines', 'environments', 'tools', 'renderers'] as const;
 const CODE_GONE =
-  'it brings engines, environments, tools or renderers as a run component ("kuraa.run.code"), which Kuraa no longer takes (0427): a feature contributes each to the core\'s point for it from its host module (contribute(ENGINES, …), the points from @kuraa-writer/run-kit; "scope": "device", "brings": { "features": [its id] }, "requires": { "kuraa.host": "5.0", "kuraa.run.engines": "1.0" }, or "kuraa.run.environments", "kuraa.run.tools", "kuraa.run.renderers")';
+  'it brings engines, environments, tools or renderers as a run component ("kuraa.run.code"), which Kuraa no longer takes (0427): a feature contributes each to the core\'s point for it from its host module (contribute(ENGINES, …), the points from @kuraa-writer/run-kit; "scope": "device", "brings": { "features": [its id] }, "requires": { "kuraa.host": "6.0", "kuraa.run.engines": "1.0" }, or "kuraa.run.environments", "kuraa.run.tools", "kuraa.run.renderers")';
 /** A run component's format services, gone with format 4.0 (0428 §6): refused by name, saying what took their place. */
 const FORMAT_SERVICES = 'kuraa.run.formats';
 const FORMAT_SERVICES_GONE =
@@ -105,7 +105,7 @@ const FORMAT_SERVICES_GONE =
 /** A run component's devices (0181's `kuraa.run.devices`), gone with 0427 §4: refused by name, saying what took their place. */
 const DEVICES = 'kuraa.run.devices';
 const DEVICES_GONE =
-  'it brings devices as a run component ("kuraa.run.devices"), which Kuraa no longer takes (0427): a kind of device is a provider\'s of the Devices feature, a person\'s feature contributing it from its person part (contribute(DEVICE_KINDS, …) from @kuraa-writer/devices/contract) with its pairing its own credential; "scope": "person", "brings": { "features": [its id] }, "requires": { "kuraa.host": "5.0", "devices.kinds": "1.0" }';
+  'it brings devices as a run component ("kuraa.run.devices"), which Kuraa no longer takes (0427): a kind of device is a provider\'s of the Devices feature, a person\'s feature contributing it from its person part (contribute(DEVICE_KINDS, …) from @kuraa-writer/devices/contract) with its pairing its own credential; "scope": "person", "brings": { "features": [its id] }, "requires": { "kuraa.host": "6.0", "kuraa.host.person": "1.0", "kuraa.host.credentials": "1.0", "devices.kinds": "1.0" }';
 
 const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';

@@ -90,7 +90,7 @@ describe('the Components folder', () => {
     running.splice(running.indexOf(h), 1);
     const copy = join(folder, 'acme-copy');
     mkdirSync(copy);
-    writeFileSync(join(copy, 'package.json'), JSON.stringify({ name: '@acme/copy', version: '1.0.0', type: 'module', kuraa: { id: 'acme.copy', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.host': '5.0' } } }));
+    writeFileSync(join(copy, 'package.json'), JSON.stringify({ name: '@acme/copy', version: '1.0.0', type: 'module', kuraa: { id: 'acme.copy', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.host': '6.0' } } }));
     writeFileSync(join(copy, 'host.mjs'), "export default { id: 'acme.cloud', workspace: () => ({}) };\n");
     const again = await startHub({
       defaultRoot: join(folder, '..', '..', 'workspaces'), registry: join(folder, '..', 'workspaces.json'),
@@ -115,7 +115,7 @@ describe('the Components folder', () => {
     // Another, bringing its feature's id: refused, saying which, nothing kept.
     const base = mkdtempSync(join(tmpdir(), 'kuraa-components-clash-'));
     temps.push(base);
-    writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/other', version: '1.0.0', type: 'module', kuraa: { id: 'acme.other', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.host': '5.0' } } }));
+    writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/other', version: '1.0.0', type: 'module', kuraa: { id: 'acme.other', host: './host.mjs', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.host': '6.0' } } }));
     writeFileSync(join(base, 'host.mjs'), "export default { id: 'acme.cloud', workspace: () => ({}) };\n");
     const other = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: base }) });
     expect(other.status).toBe(400);

@@ -109,7 +109,7 @@ step). A component from elsewhere has ids with its
 publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a feature in a package](../../packages/host/test/fixtures/acme-cloud/).
 
 ```json
-"kuraa": { "id": "acme.cloud", "label": "Cloud", "host": "./host.mjs", "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.host": "5.0" } }
+"kuraa": { "id": "acme.cloud", "label": "Cloud", "host": "./host.mjs", "brings": { "features": ["acme.cloud"] }, "requires": { "kuraa.host": "6.0" } }
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's

@@ -77,7 +77,7 @@ const tabletFeature = defineHost({
     })],
   }),
 });
-const tabletManifest = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '5.0', 'devices.kinds': '1.0' } };
+const tabletManifest = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'devices.kinds': '1.0' } };
 
 function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): DeviceConnection {
     return {
@@ -246,7 +246,7 @@ test.beforeAll(async () => {
     managePerson: true,
     // The renderer a feature's (0427 §6), the tablet a provider's of Devices (§4).
     features: [...standardFeatures, defineHost({ id: 'test-renderer', contributes: [contribute(RENDERERS, renderer)] }), tabletFeature],
-    manifests: [...standardManifests, { id: 'test-renderer', scope: 'device', onByDefault: true, host: './host.js', brings: { features: ['test-renderer'] }, requires: { 'kuraa.host': '5.0', 'kuraa.run.renderers': '1.0' } }, tabletManifest],
+    manifests: [...standardManifests, { id: 'test-renderer', scope: 'device', onByDefault: true, host: './host.js', brings: { features: ['test-renderer'] }, requires: { 'kuraa.host': '6.0', 'kuraa.run.renderers': '1.0' } }, tabletManifest],
     run: { engines: [], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-devices-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },

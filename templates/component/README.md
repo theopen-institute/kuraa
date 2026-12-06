@@ -27,7 +27,7 @@ A component's manifest says what it is before anything of it runs:
   "page": "./dist/client.js",
   "runtimes": ["node", "bare"],
   "brings": { "features": ["acme.wordcount"] },
-  "requires": { "kuraa.host": "5.0", "kuraa.page": "6.0", "shell.menus": "1.0" }
+  "requires": { "kuraa.host": "6.0", "kuraa.page": "6.0", "shell.menus": "1.0" }
 }
 ```
 

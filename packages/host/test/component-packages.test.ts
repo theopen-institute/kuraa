@@ -15,7 +15,7 @@ import type { FormatType } from '@kuraa-writer/kernel';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const ECHO = fixture('echo-engine');
-const FEATURE = { 'kuraa.host': '5.0' };
+const FEATURE = { 'kuraa.host': '6.0' };
 
 describe('components named by package', () => {
   it('take every kind a package brings, by its manifest, in the order named', async () => {
@@ -312,7 +312,7 @@ describe('components named by package', () => {
 
   it('show in Settings what a manifest says, loaded or not (0403)', async () => {
     const [info] = (await loadComponents([fixture('acme-both')])).components;
-    expect(info).toMatchObject({ brings: ['feature', 'client'], requires: { 'kuraa.host': '5.0', 'kuraa.page': '6.0', 'kuraa.run.engines': '1.0' }, uses: {}, provides: {}, may: [], runtimes: ['node'] });
+    expect(info).toMatchObject({ brings: ['feature', 'client'], requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'kuraa.run.engines': '1.0' }, uses: {}, provides: {}, may: [], runtimes: ['node'] });
     const [refused] = (await loadComponents([fixture('acme-wrong')], { tolerant: true })).components;
     expect(refused).toMatchObject({ brings: ['feature'], runtimes: ['node'], problem: expect.stringMatching(/not its publisher's/) });
   });

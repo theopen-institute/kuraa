@@ -13,7 +13,7 @@
       "features": ["acme.hello"]
     },
     "requires": {
-      "kuraa.host": "5.0",
+      "kuraa.host": "6.0",
       "kuraa.page": "6.0",
       "editor.plugins": "1.0",
       "editor.footer": "1.0"

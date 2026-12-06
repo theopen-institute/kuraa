@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./icons": "./src/icons.ts"
+    "./icons": "./src/icons.ts",
+    "./render-wire": "./src/render-wire.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

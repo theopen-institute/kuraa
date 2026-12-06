@@ -15,8 +15,8 @@
  * a heading's, which a link may name after its document's id (`doc:k7f3q2#the-harbour`).
  */
 export function pandocIdentifier(words: string): string {
-  const kept = words
-    .split('')
+  // By code point, not UTF-16 unit, so that a letter beyond the Basic Multilingual Plane is kept, as pandoc keeps it.
+  const kept = [...words]
     .filter((c) => /[\p{L}\p{N}_\-. \t\n]/u.test(c))
     .join('')
     .replace(/[ \t\n]+/g, '-')

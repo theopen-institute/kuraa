@@ -1,15 +1,15 @@
 // Where a host that runs no WebAssembly (an iPhone's) has its renders' programs run (0300): the app's render page, a
 // page of its own with a policy of its own, which connects to the hub (RENDER_PAGE_PATH) with its access code and runs
 // each job it is handed in a worker. Renders are given this as their RendererContext.webAssembly. One page at a time:
-// a page that connects takes over from the one before, whose jobs fail.
+// a page that connects takes over from the one before, whose jobs fail. What the page runs, and the files it loads
+// them from, are the renderers' (their `page`, run.code 1.1, 0426 H7): the host imports none.
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
-import type { ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa-writer/run-kit';
-import { renderPagePrograms, renderPageTool } from '@kuraa-writer/render-pandoc';
-import { pack, unpack, type DoneHead, type PageSays } from '@kuraa-writer/render-pandoc/wire';
+import type { ProgramJob, ProgramRun, RendererPage, RenderPageFile, WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { pack, unpack, type DoneHead, type PageSays } from '@kuraa-writer/kernel/render-wire';
 
 /** The most a page may send at once: what a job writes (a book as EPUB with its images). */
 const MAX_MESSAGE = 1024 * 1024 * 1024;
@@ -186,11 +186,23 @@ export class RenderPage implements WebAssemblyJobs {
   }
 }
 
-export { renderPagePrograms };
+/** The programs the renderers have for the page here, each once, in the order they were loaded. */
+export function renderPagePrograms(pages: readonly RendererPage[]): string[] {
+  return [...new Set(pages.flatMap((p) => p.programs()))];
+}
 
-/** One of the programs the page runs (RENDER_TOOLS_PATH), as this host has it; 404 for anything else. */
-export async function serveRenderTool(name: string, res: ServerResponse): Promise<void> {
-  const tool = await renderPageTool(name);
+/** A file of the render tools, as the first renderer to give it has it; null where none does. */
+async function renderPageFile(pages: readonly RendererPage[], name: string): Promise<RenderPageFile | null> {
+  for (const p of pages) {
+    const file = await p.file(name);
+    if (file) return file;
+  }
+  return null;
+}
+
+/** One of the programs the page runs (RENDER_TOOLS_PATH), as this host's renderers have it; 404 for anything else. */
+export async function serveRenderTool(name: string, res: ServerResponse, pages: readonly RendererPage[]): Promise<void> {
+  const tool = await renderPageFile(pages, name);
   if (!tool) {
     res.writeHead(404, { 'content-type': 'text/plain' });
     return void res.end('Not found');

@@ -11,6 +11,10 @@
 // image the container is built from):
 //   { "image": "docker.io/rocker/r-ver:4.5", "packages": ["dplyr"],
 //     "system": ["libxml2-dev"], "renv": true }
+//
+// Sealed (0426): its host half imports only run-kit (and run-kit/node), feature-kit's /workspace (a quoted passage
+// found as the workspace finds it) and Links' contract (a heading's identifier), which the host shares, and Node's own
+// modules; packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it.
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, rm } from 'node:fs/promises';
 import { join } from 'node:path';

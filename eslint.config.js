@@ -85,7 +85,7 @@ const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography go
 const noPrograms = restrict(['node:child_process', 'child_process'], 'The host starts programs only through ./programs.ts (0321), which says where none starts (a phone).');
 const hostCore = [
   restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
-  restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no run component; the program that starts it passes them.'),
+  restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/render-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no run component (a renderer gives its render page\'s programs as its `page`, 0426 H7); the program that starts it passes them.'),
   restrict(['@kuraa-writer/format-*'], 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa-writer/formats.'),
   noFeatures,
   noYjs,

@@ -146,7 +146,9 @@ its merge changes and its schema does not. Kuraa's own components read these, no
 them has no outline, links, notes or chunks to them, and is not compiled into a book, rendered by Pandoc or published.
 Give them beside `outline`, `links`, `title`, `markdown` and the editor's hints, which go in `kuraa.format` 4.0. A
 renderer says what it reads besides its file extensions (`reads: ['pandoc']`, `kuraa.run.code` 1.1): any document whose
-type gives `toPandoc` and runs no code.
+type gives `toPandoc` and runs no code. Where the host runs no WebAssembly itself (an iPhone's), a renderer's programs
+run in the app's render page, handed each render's files: its `page` (1.1) says which programs it has for the page and
+gives the files the page loads them from, which the hub serves it.
 
 ## The page part's context
 

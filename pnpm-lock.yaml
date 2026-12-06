@@ -856,6 +856,9 @@ importers:
 
   packages/engine-r:
     dependencies:
+      '@kuraa-writer/links':
+        specifier: workspace:*
+        version: link:../links
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1351,9 +1354,6 @@ importers:
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../language-en
-      '@kuraa-writer/render-pandoc':
-        specifier: workspace:*
-        version: link:../render-pandoc
       '@kuraa-writer/run-components':
         specifier: workspace:*
         version: link:../run-components
@@ -1493,6 +1493,9 @@ importers:
       '@kuraa-writer/references-file':
         specifier: workspace:*
         version: link:../references-file
+      '@kuraa-writer/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search

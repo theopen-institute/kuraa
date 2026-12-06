@@ -41,7 +41,7 @@ describe('the frozen components (0434 §7)', () => {
     // Each given the host as one: none refused (the host started with them all), each by its id.
     const loaded = await loadComponents(DIRS, { tolerant: true, from: 'folder' });
     expect(loaded.components.map((c) => [c.id, c.problem]).sort()).toEqual(
-      ['frozen.edited', 'frozen.format', 'frozen.host', 'frozen.language', 'frozen.person', 'frozen.page', 'frozen.platform', 'frozen.providers', 'frozen.run', 'frozen.theme'].map((id) => [id, null]),
+      ['frozen.edited', 'frozen.format', 'frozen.host', 'frozen.language', 'frozen.page', 'frozen.person', 'frozen.platform', 'frozen.providers', 'frozen.run', 'frozen.theme'].map((id) => [id, null]),
     );
   });
 

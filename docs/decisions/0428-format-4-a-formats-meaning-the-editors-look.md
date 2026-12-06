@@ -1,6 +1,6 @@
 # 0428 · Format 4.0: a format's meaning, apart from the editor's look
 
-**Status: decided (2026-12-06), not yet built.** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
+**Status: decided (2026-12-06); step 1 built (the meaning added, `kuraa.format` 3.4: below, "Step 1, as built").** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
 nothing. It is 0418's "What follows", 2 ("Format 4.0: §7 built"), and the record 0418 §7 names: *"Format 4.0's record
 builds this. It covers today's DocumentType semantics, one header, and `toPandoc`, from the review of 4 December."*
 
@@ -28,6 +28,50 @@ It would change:
   described once.
 
 It decides the contract's shape, not every member's words; the steps that build it do.
+
+## Step 1, as built
+
+Step 1 (§9) adds the meaning beside what `kuraa.format` 3.3 had, takes nothing away, and switches no reader:
+
+- **The kernel holds the new types**, as it holds `DocumentType` until the major (editor-kit re-exports them):
+  `DocumentSemantics`, `DocumentHeader` (`DocumentHeaderFields` and `title`, `block`, `fields`, `required`),
+  `DocumentHeaderBlock`, `DocumentLines`, and `HeaderField`, moved from editor-kit (re-exported there, the same type),
+  with the kind `'structured'` beside `'yaml'`. `DocumentType` gains `semantics`, `lines`, `toPandoc` and
+  `mergeVersion`, its `header` is a `DocumentHeader`, and `Reference` gains `write(path)`. Each is marked `@since 3.4
+  (the format contract)`, as the kernel's members are; `check` reads no kernel tag (the kernel is no kit), so the
+  formats' manifests were raised to `kuraa.format` 3.4 by hand (format-pandoc, format-rmarkdown, format-text). `POINTS`
+  says 3.4; `body` and `withBody` stay optional until the major.
+- **The header's block has two members more than §2 sketched**, which the editor needs to write as the editor's header
+  code writes today: **`title(node, typed)`**, the block's text with a title typed in the page (a new title first, an
+  empty one a title of nothing: `writeTitle`'s, not the fields' write, which appends and takes an empty field away),
+  and **`make(text)`**, a header block for a document with none yet (the editor cannot make one in a type's schema
+  without it). **`write(node | null, fields)` returns null** where no field is left, as `documentFields` takes the
+  block away then, and is given null for a document with no header yet.
+- **format-pandoc**: `semantics` (`semantics.ts`: the readers from `pandocOutline`, `pandocLinks` and the hints;
+  `code` for `code_block` by its info string as `blockLanguage` reads it, which format-pandoc now has its own copy of,
+  `fenceLanguage`, and for `math_display` (`latex`) and `raw_block` (`markdown`), the hints' languages; not for
+  `front_matter`, which is `header.block`; `note` for `footnote_ref` and `footnote_def`, not `inline_note`, which no
+  reader asks of; the makers in the type's schema); the one header (`pandocHeaderOf(schema, fields)`: the text's
+  fields as before, `title` from `pandocTitle`, `block` on `front_matter`, Pandoc's fields, moved from the editor
+  module, which takes them from there, and `required: ['title']`); `toPandoc` the identity; each reference's `write`
+  (`markdownTarget`, a copy of the kernel's `writeTarget`, which `rewriteReferences` uses until step 2). A type built
+  on Pandoc's gives `semantics` (its readers asked first) and `headerFields` through `PandocExtension`.
+- **format-rmarkdown**: `semantics.code` for a chunk (`chunkCode`: its engine as knitr reads its header, `engine`
+  where it names none, which is also its `language`, where the hint said `r` for every chunk; its label; its options,
+  `knitrHeader` now giving them; its header as written, which runs name it by); its header fields in its type
+  (`params` `'structured'`), the editor taking the same list; no `mergeVersion`, its version's comment saying why.
+- **text-type** gives `lines` beside `editor.layout` (so format-text's type, and every type of lines a feature makes,
+  has it); format-text changes nothing of its own. **format-image, format-pdf and office** change nothing: every member
+  step 1 adds is a document type's.
+- **The tests**: the format suite (`tests/format-suite.ts`) runs a conformance suite for each markdown type: every
+  reader answers for some node of the corpus and throws on none; the makers' nodes are written and read back as made;
+  `code.run` is what the client's chunk finder finds by the hints, and `code.language` what renders read from an info
+  string; `heading`, `links`, `header.block.is` and `header.title` agree with `outline`, `links` and `title`; `toPandoc`
+  is the identity on the corpus. The header's bytes are recorded (`format-pandoc/test/header-recorded.test.ts`, its file
+  `recorded/header-writes.txt`): for every corpus file and six more, seven field changes and four titles, what
+  `withHeaderFields`, the title's `write`, the editor's `documentFields` and `writeTitle` give, and the type's header
+  (`write`, `title.write`, `block.write`, `block.title`) held to the same, character for character. A reference's
+  `write` is held to what the kernel writes for it, for the corpus.
 
 ## Why
 

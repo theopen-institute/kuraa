@@ -11,7 +11,8 @@ import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { withHeaderFields } from '../../header.js';
 
-export type Kind = HeaderField['kind'];
+/** How a field is edited here: a structured value (`structured`, 0428 §2) as its YAML. */
+export type Kind = Exclude<HeaderField['kind'], 'structured'>;
 export type Value = string | string[] | boolean | number | null;
 
 export interface Entry {
@@ -89,7 +90,10 @@ export function kindFor(value: unknown, field?: HeaderField): Kind {
     number: (v) => v === null || typeof v === 'number',
     yaml: () => true,
   };
-  if (field) return fits[field.kind](value) ? field.kind : 'yaml';
+  if (field) {
+    const kind = field.kind === 'structured' ? 'yaml' : field.kind;
+    return fits[kind](value) ? kind : 'yaml';
+  }
   if (typeof value === 'string') return value.includes('\n') ? 'paragraph' : 'text';
   if (value === null) return 'text';
   if (typeof value === 'boolean') return 'boolean';

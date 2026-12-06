@@ -8,6 +8,7 @@ import { POINTS, browserStorage, contributionsTo, serves, versionParts, inUseWit
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/feature-kit/platform';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
+import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
 import { KURAA_SYNC_STATE, type FeatureSettings, type SyncStateService } from '@kuraa-writer/feature-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
@@ -417,6 +418,8 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     return run(...args);
   };
   const settings = () => status().settings ?? {};
+  // Its drags (0426 H4), its own items' data kept apart by its id: the page's one copy of what drags.
+  const drag = pageDrag(id);
   return {
     person: () => app.person(),
     // The policy's people, by the names their identities give (0136): what a person's own files are shown as. Two of
@@ -517,9 +520,9 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       changed: () => app.filesChanged(),
       marksChanged: () => app.marksChanged(),
       marks: (path) => app.marks?.(path) ?? [],
-      // A file dragged within the page (0424), with the page's one copy of what drags.
-      dragFile: (element, path) => dragFile(element, path),
-      dropTarget: (element, target) => fileDropTarget(element, target),
+      // A file dragged within the page (0424), as its drags make one (0426 H4).
+      dragFile: (element, path) => dragFile(drag, element, path),
+      dropTarget: (element, target) => fileDropTarget(drag, element, target),
       // A document's files (0423 §4), asked of the workspace open as each is asked, images kept beside it as this person.
       of: (path) => workspaceFiles(app.api, path, () => app.person()),
     },
@@ -543,6 +546,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       onEditorCommandsChange: (fn) => app.onEditorCommandsChange?.(fn) ?? (() => undefined),
       modalOpen: () => dialogOpen(),
     },
+    drag,
   };
 }
 
@@ -623,7 +627,7 @@ export function servicesFor(feature: { id: string }, points: () => FeaturePoints
 /**
  * A page part's context as it is started (0189), whose subscriptions (to messages, its settings, moments, the files,
  * contributions, the page alone, the budget, and the core's and other features' services' `on…`), its file drags'
- * handles and targets (0424), and the popovers and
+ * handles and targets (0424), its drags (0426 H4: items, targets, lists scrolled, `onDrag`), and the popovers and
  * dialogs it opens are all undone by `undo`, after the part's own `close`: one it forgot is not carried into the next
  * workspace, nor made twice by a part started again. Everything else is the context's own, the same functions.
  */
@@ -668,6 +672,8 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
           return { ...files, close: track((f: DocumentFiles) => () => f.close())(files) };
         },
       }),
+      // Its drags (0426 H4): its items, targets, lists scrolled and what it watched let go of with it.
+      drag: { item: track(ctx.drag.item), target: track(ctx.drag.target), scroll: track(ctx.drag.scroll), onDrag: track(ctx.drag.onDrag) },
       // Its popovers and dialogs (0417): closed with it, as what it heard is stopped; the layers it drew over editors.
       window: overlay(trackedWindow(ctx.window, stops), {
         onPageAlone: track(ctx.window.onPageAlone),

@@ -1,5 +1,5 @@
-// Documents' rooms, faked (`kuraa.rooms` 1.0, 0423 §4): each room in memory, ready at once, its standing, its
-// components' states and its files as the test says, replaced or gone when the test says. ProseMirror's adapter is a
+// Documents' rooms, faked (`kuraa.rooms` 1.0, 0423 §4): each room in memory, ready at once, its standing, who may
+// change it, its components' states and its files as the test says, replaced or gone when the test says. ProseMirror's adapter is a
 // plain one: no live sync (Yjs is the session's alone), undo and redo that do nothing, a transaction remote only where
 // the test marks it so (`FAKE_REMOTE`), and a snapshot as the test gives it.
 import type { Node as PMNode, Schema } from 'prosemirror-model';
@@ -22,6 +22,8 @@ export interface FakeRoomsOptions {
   snapshot?(path: string, schema: Schema): PMNode;
   /** How each room stands as it opens: connected, alone, all sent, where unsaid. */
   standing?: Partial<RoomStanding>;
+  /** Whether the person may change each document (0066), by path: yes where unsaid. */
+  mayChange?: { [path: string]: boolean };
 }
 
 /** A fake room, as the part opened it. */
@@ -40,6 +42,8 @@ export interface FakeRooms extends RoomsService {
   rooms(path: string): FakeRoom[];
   /** How a document's rooms stand changed: each told. */
   setStanding(path: string, standing: Partial<RoomStanding>): void;
+  /** Who may change a document changed (0066): each of its rooms told (`onMayChange`). */
+  setMayChange(path: string, may: boolean): void;
   /** A component's state seeded in a document's room (null: none): each told (`onSeeded`). */
   seed(path: string, feature: string, state: FeatureState | null): void;
   /** A document's rooms replaced: each told (`onReplaced`). */
@@ -54,6 +58,7 @@ interface Told {
   seeded: Listeners<[]>;
   replaced: Listeners<[]>;
   gone: Listeners<[string | null]>;
+  may: Listeners<[boolean]>;
   now: RoomStanding;
 }
 type Listeners<A extends unknown[]> = ReturnType<typeof listeners<A>>;
@@ -64,11 +69,12 @@ const CONNECTED: RoomStanding = { connection: 'connected', peers: [], unsent: 0,
 export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
   const states: { [path: string]: { [feature: string]: FeatureState | null } } = Object.fromEntries(Object.entries(o.states ?? {}).map(([p, s]) => [p, { ...s }]));
   const opened: FakeRoom[] = [];
+  const may: { [path: string]: boolean } = { ...o.mayChange };
   const told = new Map<FakeRoom, Told>();
   const live = (path: string) => opened.filter((r) => r.path === path && !r.closed());
   function open(path: string, options: { draft?: boolean } = {}): FakeRoom {
     let closed = false;
-    const t: Told = { standing: listeners<[RoomStanding]>(), seeded: listeners<[]>(), replaced: listeners<[]>(), gone: listeners<[string | null]>(), now: { ...CONNECTED, ...o.standing } };
+    const t: Told = { standing: listeners<[RoomStanding]>(), seeded: listeners<[]>(), replaced: listeners<[]>(), gone: listeners<[string | null]>(), may: listeners<[boolean]>(), now: { ...CONNECTED, ...o.standing } };
     const room: FakeRoom = {
       path,
       draft: !!options.draft,
@@ -78,6 +84,8 @@ export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
       onStanding: t.standing.add,
       state: (feature) => states[path]?.[feature] ?? null,
       onSeeded: t.seeded.add,
+      mayChange: () => may[path] ?? true,
+      onMayChange: t.may.add,
       fileText: async () => (options.draft ? '' : (o.texts?.[path] ?? '')),
       companions: async (suffix) => o.companions?.[path]?.[suffix] ?? [],
       onReplaced: t.replaced.add,
@@ -108,6 +116,10 @@ export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
         t.now = { ...t.now, ...standing };
         t.standing.tell(t.now);
       }
+    },
+    setMayChange: (path, now) => {
+      may[path] = now;
+      for (const r of live(path)) told.get(r)!.may.tell(now);
     },
     seed: (path, feature, state) => {
       (states[path] ??= {})[feature] = state;

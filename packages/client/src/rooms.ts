@@ -10,6 +10,10 @@
 //
 // Each room is held by what opened it: a pane (its group), whose standing the shell reads; or nothing (an editor inside
 // a component's view, 0148), whose messages about the workspace are left to the pane's.
+//
+// Who may change a room's document (0066) is the room's too (`mayChange`, 0423 step 3): a pane's room has it as the
+// pane does (paneAccess.ts: the host asked, its rules followed from other devices, the document's link, a draft, a
+// document made here), which also draws the pane's access bar; a room held by none asks the host itself, now and then.
 import { computed, markRaw, shallowReactive, watch } from 'vue';
 import type { Node as PMNode } from 'prosemirror-model';
 import { browserStorage, type FeatureState, type Json, type ProseMirrorRoom, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/feature-kit/client';
@@ -51,6 +55,15 @@ export interface RoomsContext {
   outsideConflict(savedAs: string, holder: string): void;
   /** A pane's file was renamed or moved (to `to`) or deleted (null), here or elsewhere: its tabs follow it. */
   gone(from: string, to: string | null): void;
+  /**
+   * Whether the person may change a pane's document (0066), as the pane has it (paneAccess.ts); undefined where the pane
+   * shows another document now (its room closing).
+   */
+  paneMayChange(holder: string, path: string): boolean | undefined;
+  /** For a room held by none, until the host has said who may change its document: whether it is typed in (a workspace not shared has no rules). */
+  writableUntilKnown(): boolean;
+  /** The device saves its battery (0389): the host asked again a minute apart, not ten seconds. */
+  savingBattery(): boolean;
 }
 
 const fresh = (): RoomStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null, runner: null });
@@ -123,7 +136,7 @@ export function useRooms(ctx: RoomsContext) {
     /** Where the host said this room's file went, when it closed the room (`gone`: renamed or moved there). */
     let wentTo: string | null = null;
     let moving = false;
-    const told = { standing: new Set<(s: RoomStanding) => void>(), replaced: new Set<() => void>(), gone: new Set<(to: string | null) => void>() };
+    const told = { standing: new Set<(s: RoomStanding) => void>(), replaced: new Set<() => void>(), gone: new Set<(to: string | null) => void>(), may: new Set<(may: boolean) => void>() };
     const states = new Map<string, RoomFeature>();
     const tell = <A extends unknown[]>(fns: Set<(...a: A) => void>, ...a: A) => {
       for (const fn of [...fns]) {
@@ -261,6 +274,45 @@ export function useRooms(ctx: RoomsContext) {
     // Said by whoever waits for it; none here.
     ready.catch(() => undefined);
 
+    // Who may change the document (0066): a pane's room as its pane has it, followed; a room held by none asks the host
+    // now and then (rules come from other devices too), a minute apart while the device saves its battery (0389).
+    let may = true;
+    const setMay = (now: boolean) => {
+      if (closed || now === may) return;
+      may = now;
+      tell(told.may, now);
+    };
+    let stopMay = () => {};
+    if (holder !== null) {
+      may = ctx.paneMayChange(holder, path) ?? true;
+      stopMay = watch(() => ctx.paneMayChange(holder, path), (now) => {
+        if (now !== undefined) setMay(now);
+      });
+    } else if (!draft) {
+      may = ctx.writableUntilKnown();
+      let known = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const ask = async () => {
+        try {
+          const a = await api.access(path);
+          known = true;
+          setMay(a.canWrite !== false);
+        } catch {
+          // Not answered (offline, say): typed in, as a pane's document is then; the host keeps only what may be changed.
+          if (!known) setMay(true);
+        }
+      };
+      const askAgain = () => {
+        timer = setTimeout(() => {
+          void ask();
+          askAgain();
+        }, ctx.savingBattery() ? 60_000 : 10_000);
+      };
+      void ask();
+      askAgain();
+      stopMay = () => clearTimeout(timer);
+    }
+
     const live = (): RoomConnection => {
       if (!conn || closed) throw new Error(`The room of ${path} is not open yet`);
       return conn;
@@ -288,6 +340,11 @@ export function useRooms(ctx: RoomsContext) {
         return f.seeded() ? f : null;
       },
       onSeeded: (fn) => live().onSeeded(fn),
+      mayChange: () => may,
+      onMayChange: (fn) => {
+        told.may.add(fn);
+        return () => void told.may.delete(fn);
+      },
       fileText: () => (draft ? Promise.resolve('') : api.fileText(path)),
       companions: async (suffix) => (await api.companions(path, suffix)).map((c) => ({ person: c.person, text: c.text })),
       onReplaced: (fn) => {
@@ -314,6 +371,7 @@ export function useRooms(ctx: RoomsContext) {
           if (unsent) carry(wentTo, { type: type.id, ...unsent });
         } else c?.destroy();
         closed = true;
+        stopMay();
         conn = null;
         open.delete(room);
         if (holder !== null && held.get(holder) === room) {
@@ -323,6 +381,7 @@ export function useRooms(ctx: RoomsContext) {
         told.standing.clear();
         told.replaced.clear();
         told.gone.clear();
+        told.may.clear();
       },
       reconnect: () => conn?.reconnect(),
       setUser: (u) => conn?.setUser(u),

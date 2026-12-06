@@ -1,18 +1,21 @@
 // A document's live editor drawn in a component's element (0148: `mountEditor`, App.vue's): the app's own editor,
-// embedded (EmbeddedEditor), with what the open document's has: its type, its room (the core's), and a context as a page
-// part's would be (0423 step 2), made for it here, through which it reaches its format's editor, the features in use and
-// the rest. Rendered in the app's context, so it is part of the page as the open one is.
-import { defineComponent, getCurrentInstance, h, render } from 'vue';
+// embedded, with what the open document's has: its type, its room (the core's, which says who may change it, asking the
+// host itself for a room held by no pane), and a context as a page part's would be (0423 step 2), made for it here,
+// through which it reaches its format's editor, the features in use and the rest. It is no tab, so the frame a document
+// surface is given (0423 §3: `DocumentTabFrame`) is made for it here: no place kept, never the pane worked in, no Source
+// view, no formatting bar over it, the foot of the pane it is drawn in (0342). Rendered in the app's context, so it is
+// part of the page as the open one is.
+import { h, render, type AppContext } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, PageContext, RoomsService } from '@kuraa-writer/feature-kit/client';
+import type { DocumentTabFrame, EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, OpenDocument, PageContext, RoomsService } from '@kuraa-writer/feature-kit/client';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
-import type { HostApi } from './api.js';
 import { S } from './strings.js';
-import EmbeddedEditor from './EmbeddedEditor.vue';
+import Editor from './Editor.vue';
 
 export interface EmbedContext {
-  api: () => HostApi;
+  /** The page's, so the editor is part of it as the rest of the app is. */
+  appContext: AppContext;
   /** A file's type, as the file list says it. */
   fileType: (p: string) => string | null | undefined;
   registry: () => TypeRegistry;
@@ -23,21 +26,17 @@ export interface EmbedContext {
    * document, its notes about the document unsaid.
    */
   context: (rooms: RoomsService) => PageContext;
-  /** As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules. */
-  writableUntilKnown: () => boolean;
 }
 
 /** `mountEditor` for components, made in the app's setup (its context is the app's). */
 export function useEmbedEditor(ctx: EmbedContext) {
-  const appContext = getCurrentInstance()!.appContext;
   function mountEmbedded(element: HTMLElement, p: string, o?: EmbedOptions): EmbeddedEditorHandle {
     const id = ctx.fileType(p);
     const t = id ? ctx.registry().get(id) : undefined;
     if (!t) throw new Error(S.editor.cannotEmbed(p));
-    // Its host, file, type and context as it was made; its context follows the app as the open document's editor's does
-    // (a format's editor turned off, a feature turned on, what the host runs), not as they were.
-    const api = ctx.api();
     // Its rooms, the core's, followed to say its file went elsewhere (renamed, moved, deleted): the component's to act on.
+    // Its context follows the app as the open document's editor's does (a format's editor turned off, a feature turned
+    // on, what the host runs), not as it was.
     const core = ctx.rooms();
     const rooms: RoomsService = {
       open: (path, options) => {
@@ -46,27 +45,30 @@ export function useEmbedEditor(ctx: EmbedContext) {
         return room;
       },
     };
-    const context = ctx.context(rooms);
-    let inner: { view?: () => PMView | null } | null = null;
-    const Live = defineComponent({
-      name: 'LiveEmbeddedEditor',
-      setup: () => () => h(EmbeddedEditor, {
-        ref: (el: unknown) => {
-          inner = el as typeof inner;
-        },
-        api,
-        ctx: context,
-        path: p,
-        type: t,
-        writableUntilKnown: ctx.writableUntilKnown(),
-        compact: !!o?.compact,
-      }),
-    });
-    const vnode = h(Live);
-    vnode.appContext = appContext;
+    let opened: OpenDocument | null = null;
+    const frame: DocumentTabFrame = {
+      path: p,
+      type: t,
+      tab: null,
+      draft: () => false,
+      place: () => null,
+      keep: () => undefined,
+      active: () => false,
+      source: () => false,
+      formatBar: () => false,
+      onChange: () => () => undefined,
+      known: Promise.resolve(),
+      opened: (doc) => void (opened = doc),
+      said: () => undefined,
+      top: () => null,
+      // Its formatting bar on a touch screen at the foot of the pane it is in (0342): the window's, above the keyboard.
+      foot: () => element.closest<HTMLElement>('.pane-body'),
+    };
+    const vnode = h(Editor, { ctx: ctx.context(rooms), frame, embedded: true, class: { 'editor-compact': !!o?.compact } });
+    vnode.appContext = ctx.appContext;
     render(vnode, element);
     let gone = false;
-    const view = (): PMView | null => (gone ? null : (inner?.view?.() ?? null));
+    const view = (): PMView | null => (gone ? null : (opened?.view() ?? null));
     return {
       view,
       focus(at = 'start') {

@@ -1062,6 +1062,9 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 
 /* Writing (0040): citations, images, tables, find and the outline. */
 .editor-pane { position: relative; }
+/* The document's surface (0423 §3): the editor, or a component's, drawn in its tab's element; features' panels over it (the Outline) placed against it. */
+.document-surface { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.document-mount { display: contents; }
 .atom.citation { font: inherit; font-size: 0.92em; background: var(--accent-soft); color: var(--text); padding: 0 0.35em; }
 .atom.citation-unknown { background: var(--warn-soft); color: var(--warn); text-decoration: underline dotted; }
 .citation-picker {

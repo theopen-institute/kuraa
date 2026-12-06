@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // One of the main area's panes (0178, App.vue's): where the layout places it, its tabs along its top, and what its tab
-// shown shows (a document's live editor, a past version in its place, a file shown as it is, a folder in a
-// component's view, a component's page). What it reads and does is the app's, given as one `app`.
+// shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.tabs`' `shows: 'document'`, Kuraa's
+// editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
+// page). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
+// layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
 import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
 import type { FormatEditor } from '@kuraa-writer/editor-kit';
-import type { BlocksService, OpenIn, PageContext } from '@kuraa-writer/feature-kit/client';
+import type { BlocksService, OpenDocument, OpenIn } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { Place } from './Editor.vue';
 import type { FeatureHost } from './featureHost.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import type * as L from './layout.js';
@@ -18,7 +19,6 @@ import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { ShownTab } from './TabStrip.vue';
-import Editor from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from './FeatureMount.vue';
 import FeaturePanel from './FeaturePanel.vue';
@@ -38,6 +38,10 @@ export interface PaneView {
   type: DocumentType | undefined;
   shown: ShownType | undefined;
   shownMount: Mount | null;
+  /** Its document drawn by the surface that opens it (0423 §3), given its tab's frame; null where it shows none. */
+  documentMount: Mount | null;
+  /** What its document's drawing is kept by: another, drawn anew. */
+  documentKey: string;
   pane: Pane;
   active: boolean;
   known: boolean;
@@ -62,22 +66,17 @@ export interface PaneGroupApp {
   readonly shell: Shell;
   readonly shownDrawn: Map<string, number>;
   readonly docMenu: { anchor: HTMLElement } | null;
-  readonly conflictJump: string | null;
-  readonly textFocus: string | null;
-  /** The formatting bar over the text, on a computer (0396): shown. */
-  readonly formatBar: boolean;
-  readonly drafts: Set<string>;
   readonly features: FeatureHost['features']['value'];
   readonly overPanels: FeatureHost['overPanels']['value'];
   readonly footPanels: FeatureHost['footPanels']['value'];
   readonly path: string | null;
-  readonly editor: InstanceType<typeof Editor> | null;
-  readonly openDocument: { path: string; writtenAt: string | null; unsynced: number } | null;
+  /** The open document as panels follow it: when it was last written, edits not yet at the host. */
+  readonly openSync: { path: string; writtenAt: string | null; unsynced: number } | null;
   readonly pastFeatures: ReturnType<FeatureHost['pastEditors']>;
   readonly drops: PaneDrops;
   /** One pane seen at a time (0343: too narrow for two side by side). */
   readonly narrow: boolean;
-  fh: Pick<FeatureHost, 'menuItems' | 'closePanel' | 'known'>;
+  fh: Pick<FeatureHost, 'menuItems' | 'closePanel'>;
   paneStyle: (group: string) => Record<string, string | undefined>;
   activateGroup: (group: string) => void;
   shownTabs: (group: string) => ShownTab[];
@@ -102,21 +101,16 @@ export interface PaneGroupApp {
   linkAct: (p: string, what: 'take-over' | 'unlink' | 'update') => Promise<void>;
   showPage: (feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }) => boolean;
   fileAt: (p: string | null) => TreeFile | null;
-  editorRef: (group: string) => (c: unknown) => void;
   editorFor: (typeId: string) => FormatEditor | undefined;
-  /** A pane's editor's context, as a page part's would be (0423 step 2): its rooms held by the pane (rooms.ts). */
-  editorCtx: (group: string) => PageContext;
+  /** A pane's open document (0423 §3: `OpenDocument`), once its surface has said it is open. */
+  documentOf: (group: string) => OpenDocument | null;
+  /** Goes up as a pane's document changes: what follows it is told. */
+  documentTick: (group: string) => number;
+  /** A pane's document's view, while it is open and ready: what goes over it is drawn then. */
+  documentView: (group: string) => unknown;
   /** Block renderers (`kuraa.blocks`), for a past version shown as the live editor draws its blocks. */
   blocks: BlocksService;
   readOnlyIn: (group: string) => boolean;
-  placeOf: (tab: L.Tab | null, active: boolean) => Place | null;
-  keepPlace: (key: string, place: { editor: Place }) => void;
-  placeKey: (tab: string, t: L.TabTarget) => string;
-  jumped: () => void;
-  textFocused: () => void;
-  setLiveTitle: (p: string, t: string | null) => void;
-  setLiveIcon: (p: string, icon: string | null) => void;
-  setLiveConflicts: (p: string, n: number) => void;
   paneText: (group: string) => string | null;
   view: (commit: CommitInfo | null, group: string) => void;
   restoreVersion: () => void;
@@ -198,11 +192,9 @@ defineProps<{
             :panel="o.panel"
             :path="app.path"
             :document-tick="0"
-            :view="() => null"
-            :state="() => null"
+            :open="() => null"
             :document="null"
             :asks="o.asks"
-            :header-spec="null"
             @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
           />
         </div>
@@ -244,51 +236,26 @@ defineProps<{
           <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next. -->
           <div v-if="v.active && !v.pane.showSource && (app.fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
             <span>{{ S.menu.conflicts(app.fileAt(v.path)!.conflicts!) }}</span>
-            <button type="button" :title="`${S.menu.nextConflictTitle} (F8)`" data-testid="conflict-next" @click="app.editor?.command('nextConflict')">{{ S.menu.nextConflict }}</button>
+            <button type="button" :title="`${S.menu.nextConflictTitle} (F8)`" data-testid="conflict-next" @click="app.documentOf(v.id)?.command('nextConflict')">{{ S.menu.nextConflict }}</button>
           </div>
-          <Editor
-            :ref="app.editorRef(v.id)"
-            :key="`${app.api.baseUrl}|${v.path}|${v.type.id}`"
-            :ctx="app.editorCtx(v.id)"
-            :path="v.path"
-            :type="v.type"
-            :show-source="v.pane.showSource"
-            :format-bar="app.formatBar"
-            :read-only="app.readOnlyIn(v.id)"
-            :features-known="app.fh.known.value"
-            :active="v.active"
-            :place="app.placeOf(v.tab, v.active)"
-            :tab="v.tab?.id ?? null"
-            @place="(p, at, tab) => tab && app.keepPlace(app.placeKey(tab, { kind: 'file', path: at }), { editor: p })"
-            :jump-to-conflict="v.active && app.conflictJump === v.path"
-            @jumped="app.jumped()"
-            :focus-text="v.active && app.textFocus === v.path"
-            :draft="app.drafts.has(v.path)"
-            @text-focused="app.textFocused()"
-            @title="(t) => app.setLiveTitle(v.path!, t)"
-            @icon="(i) => app.setLiveIcon(v.path!, i)"
-            @conflicts="(n) => app.setLiveConflicts(v.path!, n)"
-          >
-            <!-- Features' panels over the open document (the Outline: 0089): the active pane's. -->
-            <template #over>
-              <template v-if="v.active">
-                <FeaturePanel
-                  v-for="o in app.overPanels"
-                  :key="`${o.active.feature.id}:${o.panel.id}`"
-                  :active="o.active"
-                  :panel="o.panel"
-                  :path="app.path"
-                  :document-tick="(app.editor?.tick ?? 0) + (app.editor?.featureTick ?? 0)"
-                  :view="() => app.editor?.view ?? null"
-                  :state="() => app.editor?.featureState(o.active.feature.id) ?? null"
-                  :document="app.openDocument"
-                  :asks="o.asks"
-                  :header-spec="app.editorFor(v.type.id)?.header ?? null"
-                  @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
-                />
-              </template>
+          <!-- The document, drawn by the surface that opens it (0423 §3), given its tab's frame; over it, features' panels (the Outline: 0089), the active pane's, over the rich view only. -->
+          <div class="document-surface">
+            <template v-if="v.active && app.documentView(v.id) && !v.pane.showSource && !v.type.editor?.layout">
+              <FeaturePanel
+                v-for="o in app.overPanels"
+                :key="`${o.active.feature.id}:${o.panel.id}`"
+                :active="o.active"
+                :panel="o.panel"
+                :path="app.path"
+                :document-tick="app.documentTick(v.id)"
+                :open="() => app.documentOf(v.id)"
+                :document="app.openSync"
+                :asks="o.asks"
+                @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
+              />
             </template>
-          </Editor>
+            <FeatureMount v-if="v.documentMount" :key="v.documentKey" class="document-mount" :mount="v.documentMount" />
+          </div>
           <!-- At the page's foot (0120): a count, a status: the active pane's. -->
           <div v-if="v.active && app.footPanels.length" class="foot-panels">
             <FeaturePanel
@@ -297,12 +264,10 @@ defineProps<{
               :active="o.active"
               :panel="o.panel"
               :path="app.path"
-              :document-tick="(app.editor?.tick ?? 0) + (app.editor?.featureTick ?? 0)"
-              :view="() => app.editor?.view ?? null"
-              :state="() => app.editor?.featureState(o.active.feature.id) ?? null"
-              :document="app.openDocument"
+              :document-tick="app.documentTick(v.id)"
+              :open="() => app.documentOf(v.id)"
+              :document="app.openSync"
               :asks="o.asks"
-              :header-spec="app.editorFor(v.type.id)?.header ?? null"
               @close="(how) => app.fh.closePanel(o.active.feature.id, o.panel.id, how)"
             />
           </div>

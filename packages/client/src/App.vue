@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
-// or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
-// mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+// The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a document, drawn by
+// the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
+// menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
+// `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
+import { computed, getCurrentInstance, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { type DocumentVersion, type OpenIn, type PageContext, type RoomsService } from '@kuraa-writer/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa-writer/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
@@ -34,6 +35,8 @@ import { useRenames } from './renames.js';
 import { useRooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
 import { usePanes } from './panes.js';
+import { useDocumentTabs } from './documentTabs.js';
+import { editorTab } from './editorTab.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
 import { useBrowserTrail } from './browserTrail.js';
@@ -184,10 +187,43 @@ const orders = shallowRef<Record<string, string[]>>({});
 const marksAsked = ref(0);
 const historyKey = ref(0);
 
-// The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs, and each pane's
-// live editor; the active group's tab shown is what is open (panes.ts).
-const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource, paneEditors, editorRefs, editorRef, editor } = usePanes({
+// The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs; the active
+// group's tab shown is what is open (panes.ts).
+const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
   standing: (group) => rooms.standing(group),
+});
+// Each pane's document, drawn by the surface that opens it (0423 §3: `shell.tabs`' `shows: 'document'`), Kuraa's own
+// editor first, given its tab's frame and giving the shell back the document once it is open; what the core asks of a
+// document before it is open, held for it (documentTabs.ts).
+const builtInEditor = editorTab({
+  appContext: getCurrentInstance()!.appContext,
+  context: (frame) => editorCtx(docs.groupOf(frame) ?? layout.value.active),
+});
+const docs = useDocumentTabs({
+  layout,
+  paneOf,
+  formatBar: () => formatBar.value,
+  known: () => fh.known.value,
+  isDraft: (p) => drafts.value.has(p),
+  placeOf: (tab, p, active) => placeOf(tab, p, active),
+  keepPlace: (tab, p, place) => keepDocumentPlace(tab, p, place),
+  setLiveTitle: (p, t) => setLiveTitle(p, t),
+  setLiveIcon: (p, i) => setLiveIcon(p, i),
+  setLiveConflicts: (p, n) => setLiveConflicts(p, n),
+  surfaces: () => [builtInEditor, ...fh.documentTabs.value],
+});
+/** The open document (the active pane's), as its surface gave it, once it is open. */
+const activeDoc = computed(() => docs.of(layout.value.active));
+/** Its view, while it is open and ready: followed as it is opened again. */
+const activeView = computed(() => docs.view(layout.value.active));
+/** Goes up with every change to the open document's text: Document settings tells by it that its header changed meanwhile. */
+const docVersion = ref(0);
+let versionOf: unknown = null;
+watch(() => docs.tick(layout.value.active), () => {
+  const now = docs.view(layout.value.active)?.state.doc ?? null;
+  if (now === versionOf) return;
+  versionOf = now;
+  docVersion.value++;
 });
 /** A file's permissions, open (0066, 0067): its path, and what it is called. */
 const permissionsFor = shallowRef<{ path: string; name: string } | null>(null);
@@ -323,14 +359,14 @@ const fh = useFeatureHost({
   panelAsked: () => (docMenu.value = null),
   // A surface opened over an editor with none named or focused goes over the open document's (0417 §2); one in the
   // navigation region opened, closed, is navigation shown, put away.
-  documentView: () => editor.value?.view ?? null,
+  documentView: () => activeDoc.value?.view() ?? null,
   showNavigation: () => setNavHidden(false),
   hideNavigation: () => setNavHidden(true),
   navigationShown: () => !navHidden.value,
   // The app's keys, and those the editor modules list, are never a feature's (0091).
   takenKeys: () => takenKeys(allEditors.value),
   formats: componentFormats,
-  runEditorCommand: (feature, id) => editor.value?.runFeatureCommand(feature, id),
+  runEditorCommand: (feature, id) => activeDoc.value?.run(feature, id),
   // The open document's code session (0092): what @kuraa-writer/code offers, through the contract.
   codeSession: () => (status.value?.runner ? codeSessionOf(status.value.runner) : null),
   // Shared through a server, where pages can be published (0268: the Publish dialog @kuraa-writer/publish's, 0328).
@@ -369,14 +405,14 @@ const footPanels = fh.footPanels;
 const { pageAlone } = usePageAlone({
   pageAlone: fh.pageAlone,
   setPageAlone: (on) => fh.setPageAlone(on),
-  view: () => editor.value?.view,
+  view: () => activeDoc.value?.view(),
   shown: () => !!path.value && !!type.value,
 });
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
   drawn: () => !!layoutMount.value,
-  focusPage: () => editor.value?.view?.focus(),
+  focusPage: () => activeDoc.value?.focus(),
 });
 // The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
@@ -520,23 +556,13 @@ async function openAtText(p: string, at?: { from: number; to: number }, how?: Op
   if (!files.value.some((f) => f.path === p)) await refreshTree();
   if (p !== path.value || (how && how !== 'here')) select(p, { in: how });
   else view(null);
-  if (!at) return;
-  await nextTick();
-  editor.value?.revealText(at);
+  // Shown once it is open (held by the shell until then).
+  if (at) docs.reveal(p, { kind: 'range', from: at.from, to: at.to });
 }
-/** Items features add to the open document's ⋯ menu. */
-/** The open document as the ⋯ menu's entries are given it, as it opens (0094): its live view, and its header. */
-const openDoc = () => ({
-  view: () => editor.value?.view ?? null,
-  header: () => {
-    const v = editor.value?.view ?? null;
-    const spec = type.value ? editorFor(type.value.id)?.header : undefined;
-    return v && spec?.fieldsOf ? spec.fieldsOf(v) : null;
-  },
-});
-const featureMenu = () => (path.value && type.value ? fh.documentMenu(path.value, type.value, showSource.value, openDoc()) : { panels: [], groups: [] });
+/** Items features add to the open document's ⋯ menu, each given the document as its surface gave it (0094, 0423 §3). */
+const featureMenu = () => (path.value && type.value ? fh.documentMenu(path.value, type.value, showSource.value, activeDoc.value) : { panels: [], groups: [] });
 /** Lines features add to the ⋯ menu's foot (0094: the word count). */
-const featureFooter = () => (path.value && type.value ? fh.documentFooter(path.value, type.value, showSource.value, openDoc()) : []);
+const featureFooter = () => (path.value && type.value ? fh.documentFooter(path.value, type.value, showSource.value, activeDoc.value) : []);
 /** What features show on a past version, with what was kept beside the document then. */
 const pastFeatures = computed(() => (viewing.value?.commit && path.value && type.value ? fh.pastEditors(path.value, type.value, viewing.value.commit) : undefined));
 /** The ⋯ button opens its menu, and closes it when open. */
@@ -552,8 +578,7 @@ async function openMatch(p: string, target: MatchTarget) {
     revealMatch(p, target);
     return;
   }
-  await nextTick();
-  editor.value?.reveal(target);
+  docs.reveal(p, { kind: 'match', match: target });
 }
 
 
@@ -582,12 +607,11 @@ const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, link
 
 /** What can be done to files (0087): the core's, whatever shows them. */
 const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
-/** A file to show at its first conflict once open (its count in the file list was clicked). */
-const conflictJump = ref<string | null>(null);
+/** A file shown at its first conflict once open (its count in the file list was clicked). */
 function showConflicts(next: string) {
   select(next);
   view(null);
-  conflictJump.value = next;
+  docs.reveal(next, { kind: 'conflict' });
 }
 
 /** Close the open workspace's file and forget its files, before another is opened. */
@@ -691,11 +715,11 @@ const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt,
 });
 
 
-/** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */
+/** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through its view. */
 const header = computed(() => {
   const module = type.value ? editorFor(type.value.id) : undefined;
-  const e = editor.value;
-  return module?.headerForm && e?.view ? { view: e.view, form: module.headerForm, version: e.docVersion, hidden: fh.ownHeaderFields() } : null;
+  const v = activeView.value;
+  return module?.headerForm && v ? { view: v, form: module.headerForm, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
@@ -823,6 +847,12 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   notice,
   person,
 });
+// A new document opened with the cursor at the start of its text (0303), once it is open: asked of the shell, which holds it.
+watch(textFocus, (p) => {
+  if (!p) return;
+  docs.reveal(p, { kind: 'start' });
+  textFocus.value = null;
+});
 
 /** Open a file (if it is not open), and Settings at its section. */
 function openDocumentSettings(next: string) {
@@ -904,6 +934,12 @@ const rooms = useRooms({
   featureMessage: (feature, message, p) => fh.messages.emit(feature, message, p),
   outsideConflict: (savedAs, group) => outsideConflict(savedAs, group),
   gone: (from, to) => void followGone(from, to),
+  // Who may change a pane's document, as the pane has it (0066: paneAccess.ts), while it shows that document.
+  paneMayChange: (group, p) => (pathOf(group) === p ? !readOnlyIn(group) : undefined),
+  // A room held by none (an editor inside a component's view) asks the host; until then, typed in where the workspace is
+  // known not to be shared, which has no rules.
+  writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
+  savingBattery,
 });
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
@@ -946,30 +982,37 @@ function editorCtx(group: string): PageContext {
   }
   return c.ctx;
 }
+/** Objects told apart by a number, for what a pane's document is drawn by: another host or another type, drawn anew. */
+const serials = new WeakMap<object, number>();
+let lastSerial = 0;
+const serialOf = (o: object): number => {
+  let n = serials.get(o);
+  if (n === undefined) serials.set(o, (n = ++lastSerial));
+  return n;
+};
 
 // A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own, embedded (embedEditor.ts).
 const { mountEmbedded } = useEmbedEditor({
-  api: () => api.value,
+  appContext: getCurrentInstance()!.appContext,
   fileType: (p) => files.value.find((f) => f.path === p)?.type,
   registry: () => registry.value,
   rooms: () => rooms.serviceFor(null),
   // Its notes about the document are not said: it is inside a component's view, not the document open.
   context: (embedded: RoomsService) => fh.editorContext({ rooms: embedded, notify: false }),
-  writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
 });
 
 
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf } = useTabPlaces({
+const { tabPlace, keepPlace, keepDocumentPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf } = useTabPlaces({
   api,
   chosen,
   layout,
   tabOf,
   placeKey,
   placeKeyOf,
-  paneEditors: () => paneEditors.values(),
+  keepPlaces: () => docs.keepPlaces(),
   drafts,
   renaming: () => renaming,
   layoutRestored,
@@ -1018,7 +1061,7 @@ const type = computed(() => typeAt(path.value));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
 const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
-const openDocument = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
+const openSync = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 
 // The connection, said plainly while it is lost (after a moment, so a blink does not flash a banner).
 const offline = ref(false);
@@ -1048,7 +1091,7 @@ const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
   pathOf,
   path: () => path.value,
   type: () => type.value,
-  editor: () => editor.value,
+  document: () => activeDoc.value,
   savePaused: () => rooms.savePaused(layout.value.active),
   viewing: () => viewing.value,
   notice,
@@ -1132,7 +1175,7 @@ const { commandList } = useAppCommands({
   path: () => path.value,
   type: () => type.value,
   viewing: () => viewing.value,
-  editor: () => editor.value,
+  document: () => activeDoc.value,
   showSource,
   formatBar,
   setFormatBar,
@@ -1182,6 +1225,12 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     type,
     shown,
     shownMount: shown && p ? shownMountOf(p, shown, placeKeyOf(tab)) : null,
+    // Its document, by the surface that opens it, drawn anew for another host, document or type (as the editor opened
+    // its document afresh for another before).
+    ...(() => {
+      const key = p && type ? `${api.value.baseUrl}|${p}|${type.id}|${serialOf(api.value)}|${serialOf(type)}` : '';
+      return { documentKey: key, documentMount: p && type ? docs.mountOf(id, key, tab?.id ?? null, p, type) : null };
+    })(),
     pane,
     active: id === layout.value.active,
     known: !!fileAt(p),
@@ -1220,7 +1269,6 @@ function bodyRef(group: string) {
 }
 watch(groupIds, (ids) => {
   for (const id of [...bodyRefs.keys()]) if (!ids.includes(id)) bodyRefs.delete(id);
-  for (const id of [...editorRefs.keys()]) if (!ids.includes(id)) editorRefs.delete(id);
 });
 /** The style that puts a pane where the layout places it. */
 function paneStyle(group: string) {
@@ -1237,16 +1285,11 @@ const paneApp: PaneGroupApp = {
   get shell() { return props.shell; },
   get shownDrawn() { return shownDrawn.value; },
   get docMenu() { return docMenu.value; },
-  get conflictJump() { return conflictJump.value; },
-  get textFocus() { return textFocus.value; },
-  get formatBar() { return formatBar.value; },
-  get drafts() { return drafts.value; },
   get features() { return features.value; },
   get overPanels() { return overPanels.value; },
   get footPanels() { return footPanels.value; },
   get path() { return path.value; },
-  get editor() { return editor.value; },
-  get openDocument() { return openDocument.value; },
+  get openSync() { return openSync.value; },
   get pastFeatures() { return pastFeatures.value; },
   drops,
   fh,
@@ -1279,20 +1322,13 @@ const paneApp: PaneGroupApp = {
   linkAct,
   showPage,
   fileAt,
-  editorRef,
   editorFor,
-  editorCtx,
+  documentOf: (group) => docs.of(group),
+  documentTick: (group) => docs.tick(group),
+  documentView: (group) => docs.view(group),
   blocks,
   readOnlyIn,
-  placeOf,
-  keepPlace,
-  placeKey,
-  jumped: () => (conflictJump.value = null),
-  textFocused: () => (textFocus.value = null),
-  setLiveTitle,
-  setLiveIcon,
-  setLiveConflicts,
-  paneText: (group) => paneEditors.get(group)?.text() ?? null,
+  paneText: (group) => docs.of(group)?.text() ?? null,
   view: (commit, group) => void view(commit, group),
   restoreVersion: () => void restoreVersion(),
 };
@@ -1395,14 +1431,13 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :active="sidePanel.active"
         :panel="sidePanel.panel"
         :path="panelPath(sidePanel.panel)"
-        :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-        :view="() => (viewing ? null : editor?.view ?? null)"
+        :document-tick="docs.tick(layout.active)"
+        :open="() => activeDoc"
+        :version-shown="!!viewing"
         :shown-version="viewing?.commit?.hash ?? null"
         :show-version="showVersion"
-        :state="() => editor?.featureState(sidePanel!.active.feature.id) ?? null"
-        :document="openDocument"
+        :document="openSync"
         :asks="sidePanel.asks"
-        :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
         :narrow="fh.panelNarrow(sidePanel.panel)"
         @close="(how) => fh.closePanel(sidePanel!.active.feature.id, sidePanel!.panel.id, how)"
       />
@@ -1413,14 +1448,13 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :active="inspectorPanel.active"
         :panel="inspectorPanel.panel"
         :path="panelPath(inspectorPanel.panel)"
-        :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-        :view="() => (viewing ? null : editor?.view ?? null)"
+        :document-tick="docs.tick(layout.active)"
+        :open="() => activeDoc"
+        :version-shown="!!viewing"
         :shown-version="viewing?.commit?.hash ?? null"
         :show-version="showVersion"
-        :state="() => editor?.featureState(inspectorPanel!.active.feature.id) ?? null"
-        :document="openDocument"
+        :document="openSync"
         :asks="inspectorPanel.asks"
-        :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
         :narrow="fh.panelNarrow(inspectorPanel.panel)"
         @close="(how) => fh.closePanel(inspectorPanel!.active.feature.id, inspectorPanel!.panel.id, how)"
       />
@@ -1510,8 +1544,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :path="path && type && !viewing && !drafts.has(path) ? path : null"
       :doc-name="path && type && !viewing && !drafts.has(path) ? fileName : null"
       :header="header"
-      :opening="!!path && !drafts.has(path) && !editor?.view"
-      :document-view="() => editor?.view ?? null"
+      :opening="!!path && !drafts.has(path) && !activeView"
+      :document-view="() => activeDoc?.view() ?? null"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :can-add-workspace="canAdd"
@@ -1551,12 +1585,11 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :active="d.active"
       :panel="d.panel"
       :path="path && type && !viewing ? path : null"
-      :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-      :view="() => editor?.view ?? null"
-      :state="() => editor?.featureState(d.active.feature.id) ?? null"
-      :document="openDocument"
+      :document-tick="docs.tick(layout.active)"
+      :open="() => activeDoc"
+      :version-shown="!!viewing"
+      :document="openSync"
       :asks="d.asks"
-      :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
       :narrow="fh.panelNarrow(d.panel)"
       @close="(how) => fh.closePanel(d.active.feature.id, d.panel.id, how)"
     />

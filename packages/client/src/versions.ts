@@ -8,7 +8,7 @@ import { askConfirm } from './ask.js';
 import { keepingFields } from './docActions.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
-import type Editor from './Editor.vue';
+import type { OpenDocument } from '@kuraa-writer/feature-kit/client';
 
 /** What is shown in place of a live document: a past version from the history, or the copy of an outside edit the host kept beside the file (`outside`, its path), each comparable with now and restorable. */
 export type Viewing = { commit: CommitInfo | null; outside?: string; text: string; compare?: boolean };
@@ -23,10 +23,10 @@ export interface VersionsContext {
   noPane: { viewing: Viewing | null; viewAsked: number };
   /** A pane's file, if it shows one. */
   pathOf: (group: string) => string | null;
-  /** The open document (the active pane's), its type, what it is called, its live editor and the version shown in its place. */
+  /** The open document (the active pane's), its type, what it is called, as its surface gives it (0423 §3), and the version shown in its place. */
   path: () => string | null;
   type: () => DocumentType | undefined;
-  editor: () => InstanceType<typeof Editor> | null;
+  document: () => OpenDocument | null;
   /** Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts); null if it is not. */
   savePaused: () => string | null;
   viewing: () => Viewing | null;
@@ -110,10 +110,10 @@ export function useVersions(ctx: VersionsContext) {
       : await askConfirm(S.versions.useOutsideAsk(v.outside ?? ''), S.versions.useOutside);
     if (!ok || ctx.viewing() !== v) return;
     // What components keep through a restore as it is now (0182: the document's id, which links name it by).
-    const now = ctx.editor()?.text();
+    const now = ctx.document()?.text();
     const type = ctx.type();
     const text = type && now != null ? keepingFields(type, v.text, now, ctx.restoreKeeps()) : v.text;
-    if (!ctx.editor()?.replaceText(text)) {
+    if (!ctx.document()?.replaceText(text)) {
       notice.value = { kind: 'warn', text: S.versions.cannotRestore, document: true };
       return;
     }

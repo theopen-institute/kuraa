@@ -58,6 +58,8 @@ export interface FakePageOptions {
   texts?: { [path: string]: string };
   /** Every component's `editor` commands (`window.editorCommands`). */
   editorCommands?: EditorCommand[];
+  /** A modal dialog open over the page (`window.modalOpen`): none where unsaid. */
+  modalOpen?: boolean;
   /** The device's services (`fakePlatform`): none where unsaid. */
   platform?: Platform;
   budget?: Budget;
@@ -128,6 +130,8 @@ export interface FakePageContext extends PageContext {
   contributionsChanged(): void;
   /** Every component's `editor` commands changed (`window.onEditorCommandsChange`). */
   setEditorCommands(commands: EditorCommand[]): void;
+  /** A modal dialog opened over the page, or closed (`window.modalOpen`). */
+  setModalOpen(open: boolean): void;
   /** Its page part started with this context, as the page starts it. */
   start(page: Page): PagePart;
   /** The part stopped as the page stops it: its `close`, then every subscription made through the context undone. */
@@ -175,6 +179,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
   };
   const told = { sync: listeners<[SyncState | null]>(), settings: listeners<[FeatureSettings]>(), you: listeners<[FeatureSettings]>(), files: listeners<[]>(), message: listeners<[Json, string | null]>(), credentials: listeners<[]>(), contributions: listeners<[]>(), moment: listeners<[Moment]>(), alone: listeners<[boolean]>(), commands: listeners<[]>(), editorCommands: listeners<[]>() };
   let editorCommands = [...(o.editorCommands ?? [])];
+  let modalOpen = o.modalOpen ?? false;
   const check = (entry: string, doing: string) => {
     if (!may.includes(entry)) throw refusal(id, entry, doing);
   };
@@ -391,6 +396,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       openLink: (href, from) => void rec.links.push({ href, from }),
       editorCommands: () => editorCommands,
       onEditorCommandsChange: (fn) => sub(told.editorCommands.add(fn)),
+      modalOpen: () => modalOpen,
     },
     provider: ((slot: Exclude<ProviderSlot, 'themeEditor'>) => o.providers?.[slot] ?? null) as PageContext['provider'],
   };
@@ -409,6 +415,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       editorCommands = [...c];
       told.editorCommands.tell();
     },
+    setModalOpen: (open: boolean) => void (modalOpen = open),
     dragged: (el: HTMLElement) => {
       const path = handles.get(el);
       return path === undefined ? null : typeof path === 'function' ? path() : path;

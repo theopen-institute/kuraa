@@ -12,9 +12,14 @@
 // (`ctx.files.of`), a file dropped on it (`files.dropTarget`), the layer over it, links followed and the components'
 // commands (`ctx.window`), citing (`ctx.provider`); and what components add to it, its own points, read as a part reads
 // the points it provides (`ctx.contributions`).
+//
+// The shell gives it what it shows as a document's surface (0423 §3, step 3: `shell.tabs`' DocumentTabFrame): the
+// document, where the person was in its tab, its pane's Source view and formatting bar, the band over the text and the
+// pane's foot; and it gives the shell back the document once it is open (`OpenDocument`), which everything else reads,
+// with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, type DocumentType } from '@kuraa-writer/kernel';
-import type { DocumentFiles, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem, PageContext, Room } from '@kuraa-writer/feature-kit/client';
+import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/kernel';
+import type { DocumentFiles, DocumentTabFrame, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, Json, MarginItem, OpenDocument, PageContext, Reveal, Room } from '@kuraa-writer/feature-kit/client';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -30,7 +35,6 @@ import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
-import { dialogOpen } from './focus.js';
 import type { FormatBarItem, FormatCommands, WorkspaceFiles } from '@kuraa-writer/editor-kit';
 import { placeholderPlugin } from './placeholder.js';
 import { setFormatLanguages } from './languages.js';
@@ -53,56 +57,29 @@ const props = defineProps<{
    * `editorContext`), its rooms held by its pane, or by none inside a component's view.
    */
   ctx: PageContext;
-  path: string;
-  /** A new document with no file yet (0097): its room opens empty, its file made when there is first something in it. */
-  draft?: boolean;
-  type: DocumentType;
-  /** Show the file's markdown source (editable) instead of the rich view. */
-  showSource: boolean;
-  /** Go to the document's first conflict once it is open (its conflict count was clicked). */
-  jumpToConflict?: boolean;
-  /** Put the cursor at the start of the document's text once it is open (a new document: 0303), below its title. */
-  focusText?: boolean;
-  /** This person may not change the document (0066): shown, not editable (others' edits still arrive live). */
-  readOnly?: boolean;
   /**
-   * The host has said which features are on (featureHost's `known`). Until then the document is not opened, for a few
-   * seconds at most (FEATURES_WAIT_MS): opened before, it was opened again as they came, and what the person did in
-   * between (a click, Enter) was put back where they had been. Unset: known.
+   * What the shell gives it as a document's surface (0423 §3: `shell.tabs`' DocumentTabFrame), a document's tab's; one
+   * made for it by embedEditor.ts inside a component's view.
    */
-  featuresKnown?: boolean;
+  frame: DocumentTabFrame;
   /**
    * Drawn inside a component's view, one of several (0148: `mountEditor`): no scrolling of its own, the
    * page's padding the view's; ⌘F finds in it only while it has the focus.
    */
   embedded?: boolean;
-  /** The formatting bar over the text on a computer (0396): shown, while the person has it so. */
-  formatBar?: boolean;
-  /**
-   * In the active pane (0178), where there are several: ⌘F finds in it. False: one of the other panes', which finds
-   * only while it has the focus. Absent: the only one.
-   */
-  active?: boolean;
-  /** Where the person was in it when it was last shown here (0178: a tab shown again, or the page loaded again): put back once it is open. */
-  place?: Place | null;
-  /** The tab it is shown in (0178), told with its place: as it goes, its pane may show another tab already. */
-  tab?: string | null;
 }>();
-const emit = defineEmits<{
-  /** The document's title as it is now, for a type with titles (null: none). */
-  title: [title: string | null];
-  /** Its icon (0413) as its header has it now, as written; null for none. */
-  icon: [icon: string | null];
-  /** How many conflicts the document keeps now, for a type that counts them. */
-  conflicts: [count: number];
-  /** It went to the first conflict, as asked. */
-  jumped: [];
-  /** It put the cursor at the start of the text, as asked. */
-  textFocused: [];
-  /** Where the person is in it (0178): as it is scrolled, and as it goes, for it to be put back when shown again. */
-  /** Where the person is in it, which document and in which tab (0192: a tab may show another by the time it is told, and its pane another tab). */
-  place: [place: Place, path: string, tab: string | null];
-}>();
+const { frame } = props;
+/** This person may not change the document (0066), as its room says: shown, not editable (others' edits still arrive live). */
+const readOnly = ref(true);
+/** The file's source (editable) shown instead of the rich view: its pane's, as its frame says. */
+const showSource = ref(frame.source());
+/** The formatting bar over the text on a computer (0396): shown, while the person has it so. */
+const formatBarOn = ref(frame.formatBar());
+const stopFrame = frame.onChange(() => {
+  showSource.value = frame.source();
+  formatBarOn.value = frame.formatBar();
+});
+onBeforeUnmount(stopFrame);
 
 const mount = useTemplateRef<HTMLDivElement>('mount');
 const sourceMount = useTemplateRef<HTMLDivElement>('sourceMount');
@@ -116,7 +93,7 @@ const preview = shallowRef<string | null>(null);
 const slow = ref(false);
 /** How long opening may take, showing nothing, before "Opening…" is said. */
 const SLOW_MS = 250;
-/** Goes up with every change to the document: Document settings tells by it that the header changed meanwhile. */
+/** Goes up with every change to the document: the parts over and under the title read their header again by it. */
 const docVersion = ref(0);
 /** Goes up with every transaction: the find bar and the outline follow the document by it. */
 const tick = ref(0);
@@ -163,16 +140,16 @@ onBeforeUnmount(() => coarseQuery?.removeEventListener('change', coarseChanged))
 let room: Room | null = null;
 
 /** What the file is called, in messages: its name. */
-const name = computed(() => props.path.slice(props.path.lastIndexOf('/') + 1));
+const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 
 // What its format does in it (`kuraa.formats`): its editor module, none where this person turned it off, asked again as
 // one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
 const formats = props.ctx.service('kuraa.formats');
-const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(props.type.id) ?? undefined);
+const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(frame.type.id) ?? undefined);
 setFormatLanguages(formats.languages());
 const stopFormats = formats.onChange(() => {
   setFormatLanguages(formats.languages());
-  formatEditor.value = formats.editor(props.type.id) ?? undefined;
+  formatEditor.value = formats.editor(frame.type.id) ?? undefined;
 });
 onBeforeUnmount(stopFormats);
 
@@ -244,7 +221,7 @@ function onBlankMouseDown(e: MouseEvent) {
     // or after a rule) is an empty paragraph added; left empty, it writes nothing.
     const end = Selection.atEnd(doc);
     const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code;
-    if (!textEnd && block && !props.type.editor?.layout) {
+    if (!textEnd && block && !frame.type.editor?.layout) {
       v.focus();
       const tr = v.state.tr.insert(doc.content.size, block.create());
       v.dispatch(tr.setSelection(TextSelection.create(tr.doc, doc.content.size + 1)).scrollIntoView());
@@ -291,10 +268,10 @@ function touchesHeader(before: EditorView['state']['doc'], after: EditorView['st
 }
 /** The header read, once its text is had: the title reported, the language it declares shown (or the words' told). */
 function reportTitle(doc: EditorView['state']['doc'], force = false) {
-  const titles = props.type.title;
-  const header = props.type.header;
+  const titles = frame.type.title;
+  const header = frame.type.header;
   if (!titles && !header) return languageLater(force ? 0 : DETECT_AFTER);
-  const text = props.type.serialize(doc);
+  const text = frame.type.serialize(doc);
   const fields = header?.read(text);
   declaredLanguage = header ? languageTag(fields?.lang) : null;
   // Its icon (0413), for the file list ahead of the host's: as the title is.
@@ -303,7 +280,7 @@ function reportTitle(doc: EditorView['state']['doc'], force = false) {
     const icon = shown ? iconValue(shown) : null;
     if (force || icon !== lastIcon) {
       lastIcon = icon;
-      emit('icon', icon);
+      frame.said({ icon });
     }
   }
   if (declaredLanguage) showLanguage(declaredLanguage);
@@ -312,7 +289,7 @@ function reportTitle(doc: EditorView['state']['doc'], force = false) {
   const title = titles.read(text);
   if (!force && title === lastTitle) return;
   lastTitle = title;
-  emit('title', title);
+  frame.said({ title });
 }
 
 // A document's language (0274, step 3): its header's `lang`, else the language its words are in, else unknown. The
@@ -331,7 +308,7 @@ function showLanguage(tag: string | null) {
 /** The words' language told a moment from now, where the header declares none: the text after the header. */
 function languageLater(ms: number) {
   clearTimeout(languageTimer);
-  if (declaredLanguage || props.type.editor?.layout) return;
+  if (declaredLanguage || frame.type.editor?.layout) return;
   languageTimer = setTimeout(() => {
     const shown = view.value;
     if (!shown || shown.isDestroyed || declaredLanguage) return;
@@ -352,14 +329,14 @@ let lastConflicts = -1;
 let conflictTimer: ReturnType<typeof setTimeout> | undefined;
 /** Count the document's conflicts again, a moment after it changes. */
 function reportConflicts(doc: EditorView['state']['doc'], now = false) {
-  const count = props.type.conflicts;
+  const count = frame.type.conflicts;
   if (!count) return;
   clearTimeout(conflictTimer);
   const run = () => {
-    const n = count(props.type.serialize(doc));
+    const n = count(frame.type.serialize(doc));
     if (n === lastConflicts) return;
     lastConflicts = n;
-    emit('conflicts', n);
+    frame.said({ conflicts: n });
   };
   if (now) run();
   else conflictTimer = setTimeout(run, 300);
@@ -414,7 +391,7 @@ function restorePlace(v: EditorView, place: Place) {
   // (TabStrip's data-pointed), not :focus-visible, which Firefox does not give focus a script moves (reka-ui's arrows).
   const tabClicked = !!active && active.getAttribute('role') === 'tab' && active.hasAttribute('data-pointed')
     && !!mount.value && active.closest('[data-group]') === mount.value.closest('[data-group]');
-  const free = !dialogOpen() && (!active || active === document.body || tabClicked || !!mount.value?.contains(active));
+  const free = !props.ctx.window.modalOpen() && (!active || active === document.body || tabClicked || !!mount.value?.contains(active));
   const focus = place.focus ?? (tabClicked ? 'text' : null);
   if (free && focus === 'title') {
     const title = titleOf();
@@ -451,7 +428,9 @@ function restorePlace(v: EditorView, place: Place) {
  * was in it, opened again; `held`: the keys they typed meanwhile (0307), typed into it once it is there.
  */
 function open(place: Place | null = null, held: (() => HeldKey[]) | null = null): () => void {
-  const { ctx, path, type } = props;
+  const { ctx } = props;
+  const { path, type } = frame;
+  const draft = frame.draft();
   // Its format's editor module as it opens (opened again where it is another).
   const fe = formatEditor.value;
   let cancelled = false;
@@ -467,15 +446,20 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   // Its room, with what was typed and never reached the host carried in as it is ready (0136); replaced (another
   // device's room taken in its place, a branch switched, the access code changed), the document is opened again where
   // the person was. Not if the editor was closed or moved on meanwhile: that would open a room nobody closes.
-  const live = ctx.service('kuraa.rooms').open(path, { draft: props.draft });
+  const live = ctx.service('kuraa.rooms').open(path, { draft });
   room = live;
   const stopReplaced = live.onReplaced(() => {
     if (!cancelled) reopen();
   });
+  // Who may change it (0066), as its room says: followed as the rules change.
+  readOnly.value = !live.mayChange();
+  const stopMay = live.onMayChange((may) => {
+    if (!cancelled) mayChanged(!may);
+  });
   // The file from disk, apart from the room (which can wait behind the host's other work): shown until the room is ready.
   // A draft (0097) has no file yet: nothing to read. Nor is the file shown for a document opened again where the
   // person was: it is the page they were on a moment ago, and the file may not have their last words yet.
-  if (!props.draft && !place) live.fileText().then((text) => {
+  if (!draft && !place) live.fileText().then((text) => {
     if (!cancelled && loading.value) preview.value = text;
   }, () => undefined);
 
@@ -491,7 +475,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // ProseMirror's binding to the room: the core's one copy of y-prosemirror.
     const pm = live.prosemirror({ schema: type.schema });
     // Undoing is a change too, made to the room's text (and so not stopped by the guard below): none while read-only.
-    const unlessReadOnly = (c: Command): Command => (state, dispatch, v) => !props.readOnly && c(state, dispatch, v);
+    const unlessReadOnly = (c: Command): Command => (state, dispatch, v) => !readOnly.value && c(state, dispatch, v);
     const history = { undo: unlessReadOnly(pm.undo), redo: unlessReadOnly(pm.redo) };
     const layout = type.editor?.layout;
     // A source file gets line editing; anything else gets its format's editor
@@ -526,7 +510,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       room: live,
       type,
       path,
-      readOnly: !!props.readOnly,
+      readOnly: !!readOnly.value,
       cancelled: () => cancelled,
       reopen: () => reopen(),
       redraw: () => void featureTick.value++,
@@ -552,20 +536,20 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
       : [...(fe?.plugins?.(ectx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, fe?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
-    const guard = readOnlyGuard(() => !!props.readOnly, pm.isRemote);
+    const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
     pmView = new EditorView(mount.value!, {
       state,
-      editable: () => !props.readOnly,
-      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service('kuraa.blocks'), keepDrawings: !props.draft, ask: ctx.window.ask }),
+      editable: () => !readOnly.value,
+      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service('kuraa.blocks'), keepDrawings: !draft, ask: ctx.window.ask }),
       // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
       // selection in it the view's, and what features offer beside it shown.
       attributes: () => ({
         ...(layout ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' } : editorAttributes()),
-        ...(props.readOnly ? { tabindex: '0' } : {}),
+        ...(readOnly.value ? { tabindex: '0' } : {}),
       }),
       // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
       // where it goes beside it, with Open (0250; the links component's since 0316).
@@ -611,6 +595,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
         if (this.isDestroyed) return;
         this.updateState(this.state.apply(tr));
         tick.value++;
+        changed();
         source?.documentChanged(tr); // the source view follows the live document
         if (tr.docChanged) docVersion.value++;
         // The title is in the header, the first block: read it again when that changes.
@@ -638,7 +623,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     if (cancelled) return;
     view.value = markRaw(pmView);
     // Features' parts over this editor (0313), each in an element of its own, stopped with the features.
-    if (!props.showSource) drawOvers(pmView);
+    if (!showSource.value) drawOvers(pmView);
     const withoutOvers = disposeFeatures;
     disposeFeatures = () => {
       stopOvers();
@@ -651,6 +636,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     firstPlace = null;
     if (back) restorePlace(pmView, back);
     if (held) typeHeld(pmView, held());
+    // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
+    frame.opened(openDocument);
     // The title and conflicts are read from the whole document: after it is on the screen.
     const shown = pmView;
     requestAnimationFrame(() => setTimeout(() => {
@@ -675,6 +662,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     selectionBar.value = null;
     cancelled = true;
     stopReplaced();
+    stopMay();
     clearTimeout(slowTimer);
     clearTimeout(chunkTimer);
     clearTimeout(conflictTimer);
@@ -691,18 +679,18 @@ let close: (() => void) | null = null;
 function reopen() {
   const place = placeNow();
   // What the person types while it opens again (the editor gone for a moment) goes into it once it is there (0307).
-  const held = place?.focus ? holdTyping(() => mount.value) : null;
+  const held = place?.focus ? holdTyping(() => mount.value, () => props.ctx.window.modalOpen()) : null;
   close?.();
   close = open(place, held);
 }
 /** Where the person was when it was last shown (0178), put back as it first opens. */
-let firstPlace: Place | null = props.place ?? null;
+let firstPlace: Place | null = (frame.place() as Place | null) ?? null;
 /** Where the person is, told as it is scrolled (a moment after) and as it goes, for the tab to keep (0178). */
 let placeTimer: ReturnType<typeof setTimeout> | undefined;
 function tellPlace() {
   clearTimeout(placeTimer);
   const p = placeNow();
-  if (p) emit('place', p, props.path, props.tab ?? null);
+  if (p) frame.keep(p as unknown as Json);
 }
 /** Where the person is, told now (as its file is renamed: 0178); not while it is still opening, as it goes. */
 function tellPlaceNow() {
@@ -719,9 +707,9 @@ onMounted(() => scroller.value?.addEventListener('scroll', onScrolled, { passive
 // itself (0182), and only the innermost place that takes a drop acts. Without ⌥ the pane opens it (0178).
 /** The command putting in the file dragged, at `at`; null where none would (a folder, itself, or nothing here for it). */
 function fileInsert(path: string, at?: number) {
-  if (path.endsWith('/') || path === props.path) return null;
+  if (path.endsWith('/') || path === frame.path) return null;
   const v = view.value;
-  if (!v || v.isDestroyed || !v.editable || props.showSource) return null;
+  if (!v || v.isDestroyed || !v.editable || showSource.value) return null;
   return commands.insertFile?.(path, at) ?? null;
 }
 let stopFileDrops: (() => void) | null = null;
@@ -751,22 +739,17 @@ onBeforeUnmount(() => {
 const FEATURES_WAIT_MS = 3000;
 let featuresWait: (() => void) | null = null;
 onMounted(() => {
-  if (props.featuresKnown !== false) {
-    close = open();
-    return;
-  }
-  // Opened once, with its features: not without them and again as they come (0341).
+  // Opened once, with its features: not without them and again as they come (0341). The shell says when the host has
+  // said which are on (its frame's `known`).
   const start = () => {
-    featuresWait?.();
+    if (!featuresWait) return;
+    featuresWait();
     featuresWait = null;
     close = open();
   };
   const timer = setTimeout(start, FEATURES_WAIT_MS);
-  const stop = watch(() => props.featuresKnown, (known) => known && start());
-  featuresWait = () => {
-    clearTimeout(timer);
-    stop();
-  };
+  featuresWait = () => clearTimeout(timer);
+  void frame.known.then(start);
 });
 // The features on that do something in a document, by id: one turned on or off opens the document again, with it
 // or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0136).
@@ -774,22 +757,20 @@ const featureKey = computed(() => {
   void contributed.value;
   return [...new Set(editorPlugins().map((c) => c.from))].join(' ');
 });
-// (The access code changed: the core replaces its rooms, and the document is opened again as for a room replaced.)
-watch([() => props.ctx, () => props.path, () => props.type, formatEditor, featureKey], (now, was) => {
+// (The access code changed: the core replaces its rooms, and the document is opened again as for a room replaced.
+// Another document, another type or another context is another surface: the shell draws it anew.)
+watch([formatEditor, featureKey], () => {
   // Not opened yet (waiting for its features): it opens with what there is then.
   if (featuresWait) return;
-  // Another document: opened afresh. The same one (its features, or its format's editing changed): where the person was.
-  if (now[0] === was[0] && now[1] === was[1] && now[2] === was[2]) reopen();
-  else {
-    close?.();
-    close = open();
-  }
+  // Its features, or its format's editing changed: where the person was.
+  reopen();
 });
 onBeforeUnmount(() => {
   featuresWait?.();
   featuresWait = null;
   close?.();
   close = null;
+  frame.opened(null);
 });
 
 // What other panels ask of the live document (docActions.ts): a search match to
@@ -798,7 +779,7 @@ let pendingReveal: MatchTarget | null = null;
 function applyReveal() {
   const v = view.value;
   if (!v || v.isDestroyed || !pendingReveal) return;
-  const range = locateMatch(props.type, v.state.doc, pendingReveal);
+  const range = locateMatch(frame.type, v.state.doc, pendingReveal);
   pendingReveal = null;
   if (!range) return;
   v.focus();
@@ -813,33 +794,69 @@ function applyRange() {
   const at = pendingRange;
   pendingRange = null;
   const { doc } = v.state;
-  const map = sourceMapOf(props.type, doc, props.type.parse(props.type.serialize(doc)));
+  const map = sourceMapOf(frame.type, doc, frame.type.parse(frame.type.serialize(doc)));
   const from = Math.min(map.toDoc(at.from), doc.content.size);
   const to = Math.max(from, Math.min(map.toDoc(at.to, -1), doc.content.size));
   v.focus();
   v.dispatch(v.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))).scrollIntoView());
 }
 watch(view, applyRange, { flush: 'post' });
+// Its first conflict shown (its count in the file list was clicked), once it is open.
+let pendingConflict = false;
+function applyConflict() {
+  const v = view.value;
+  if (!v || v.isDestroyed || !pendingConflict) return;
+  pendingConflict = false;
+  const next = commands.nextConflict;
+  if (!next) return;
+  v.dispatch(v.state.tr.setSelection(Selection.atStart(v.state.doc)));
+  next(v.state, v.dispatch, v);
+  v.focus();
+}
+watch(view, applyConflict, { flush: 'post' });
+// The cursor at the start of its text (a new document, 0303), once it is open: a format with a header keeps the cursor
+// out of it, so the start is below the title (and a template's header). Whether the person has gone elsewhere meanwhile
+// (a dialog opened, a field typed in, while it was still opening), whose typing would then go into it (0139), is the
+// shell's to tell, which held the request.
+let pendingStart = false;
+function applyStart() {
+  const v = view.value;
+  if (!v || v.isDestroyed || !pendingStart) return;
+  pendingStart = false;
+  void nextTick(() => {
+    if (v.isDestroyed) return;
+    v.focus();
+    v.dispatch(v.state.tr.setSelection(Selection.atStart(v.state.doc)).scrollIntoView());
+  });
+}
+watch(view, applyStart, { flush: 'post' });
 const documentActions = {
-  reveal(target: MatchTarget) {
-    pendingReveal = target;
-    applyReveal();
-  },
-  /** Show a range of the file's text selected (offsets in its text), once the document is open. */
-  revealText(at: { from: number; to: number }) {
-    pendingRange = at;
-    applyRange();
+  /** Show a match, a range of its text (offsets in its text), its first conflict or the start of its text, once it is open. */
+  reveal(at: Reveal) {
+    if (at.kind === 'match') {
+      pendingReveal = at.match;
+      applyReveal();
+    } else if (at.kind === 'range') {
+      pendingRange = { from: at.from, to: at.to };
+      applyRange();
+    } else if (at.kind === 'conflict') {
+      pendingConflict = true;
+      applyConflict();
+    } else {
+      pendingStart = true;
+      applyStart();
+    }
   },
   /** Make the document read as `text`, as this person's edit (undoable). False if it is not open. */
   replaceText(text: string): boolean {
     const v = view.value;
     if (!v || v.isDestroyed) return false;
-    const tr = replaceWithText(v.state, props.type, text);
+    const tr = replaceWithText(v.state, frame.type, text);
     // A past version restored is the whole of it, its header too: an edit made on purpose, which the header lets through.
     if (tr) v.dispatch(tr.setMeta(DELIBERATE_EDIT, true).scrollIntoView());
     return true;
   },
-  text: (): string | null => (view.value && !view.value.isDestroyed ? props.type.serialize(view.value.state.doc) : null),
+  text: (): string | null => (view.value && !view.value.isDestroyed ? frame.type.serialize(view.value.state.doc) : null),
 };
 
 // What features put beside the text (0082): marks in the margin, at their lines,
@@ -868,7 +885,7 @@ const selectionBar = shallowRef<{ top: number; left: number; items: FeatureMenuI
 function drawFeatures() {
   const v = view.value;
   const box = scroller.value;
-  if (!v || v.isDestroyed || !box || !featureEditors.length || props.showSource) {
+  if (!v || v.isDestroyed || !box || !featureEditors.length || showSource.value) {
     // (Only when there was something: most documents have no feature at work, and type on undisturbed.)
     if (margin.value.length) margin.value = [];
     if (selectionBar.value) selectionBar.value = null;
@@ -918,7 +935,7 @@ function drawFeatures() {
   const end = v.coordsAtPos(sel.to);
   selectionBar.value = { top: at(end.bottom) + 6, left: Math.max(8, end.left - outer.left + box.scrollLeft - 12), items: actions };
 }
-watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures, { flush: 'post' });
+watch([tick, featureTick, focusTick, view, () => showSource.value], drawFeatures, { flush: 'post' });
 
 // The formatting bar (0315): on a touch screen, while the text is edited (touched, so the keyboard is up), where it may
 // be changed. A part of a page of several (a composition's, 0148) has its bar at the foot of the pane it is in, not at
@@ -926,13 +943,13 @@ watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures
 // (Found as the text takes the focus: a component's view may have drawn the editor before it put it in the page.)
 const paneFoot = computed(() => {
   void focusTick.value;
-  return props.embedded ? (mount.value?.closest<HTMLElement>('.pane-body') ?? null) : null;
+  return props.embedded ? frame.foot() : null;
 });
 const barShown = computed(() => {
   void focusTick.value;
   const v = view.value;
   if (props.embedded && !paneFoot.value) return false;
-  return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus();
+  return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !readOnly.value && !showSource.value && v.hasFocus();
 });
 
 // The formatting bar over the text, on a computer (0396): while the person has it shown, where the document may be
@@ -941,11 +958,11 @@ const barShown = computed(() => {
 // touch screen the bar is at the foot (above). A part of a page of several has none yet.
 const barPlace = computed(() => {
   void view.value;
-  return props.embedded ? null : (mount.value?.closest('.centre-stack')?.querySelector<HTMLElement>(':scope > .format-bar-place') ?? null);
+  return props.embedded ? null : frame.top();
 });
 const topBarShown = computed(() => {
   const v = view.value;
-  return !!props.formatBar && !coarse.value && !!barPlace.value && !!bar.value && bar.value.items.length > 0 && !!v && !v.isDestroyed && !props.readOnly && !props.showSource;
+  return !!formatBarOn.value && !coarse.value && !!barPlace.value && !!bar.value && bar.value.items.length > 0 && !!v && !v.isDestroyed && !readOnly.value && !showSource.value;
 });
 
 // What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
@@ -955,7 +972,7 @@ function drawAtCursor() {
   const v = view.value;
   const box = scroller.value;
   let offer: FeatureAtCursor | null = null;
-  if (v && box && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus()) {
+  if (v && box && !v.isDestroyed && !readOnly.value && !showSource.value && v.hasFocus()) {
     for (const f of featureEditors) {
       try {
         offer = f.editor.atCursor?.(v) ?? null;
@@ -981,7 +998,7 @@ function drawAtCursor() {
     above,
   };
 }
-watch([tick, featureTick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar, barShown], drawAtCursor, { flush: 'post' });
+watch([tick, featureTick, focusTick, view, () => showSource.value, () => readOnly.value, selectionBar, barShown], drawAtCursor, { flush: 'post' });
 /**
  * What is drawn beside the text (the selection's actions, what is at the cursor) kept inside the pane (0343): placed at
  * the selection's end, it would reach past a narrow pane's edge, and the whole document scroll sideways.
@@ -1031,53 +1048,18 @@ const featureState = (id: string): FeatureState | null => featureEditors.find((f
 function command(name: Exclude<keyof FormatCommands, 'insertFile'>): boolean {
   const v = view.value;
   const c = commands[name];
-  if (!v || !c || props.showSource) return false;
+  if (!v || !c || showSource.value) return false;
   // What changes the document is not done to one that may not be changed (0136); going to a conflict is.
   if (!v.editable && name !== 'nextConflict') return false;
   v.focus();
   return c(v.state, v.dispatch, v);
 }
 // Features' parts over the editor (0313) are the rich view's: stopped as the Source view is shown, drawn again as it goes.
-watch(() => props.showSource, (s) => {
+watch(() => showSource.value, (s) => {
   const v = view.value;
   if (s) stopOvers();
   else if (v && !v.isDestroyed) drawOvers(v);
 });
-
-// Asked to show the first conflict (its count in the file list was clicked).
-watch([() => props.jumpToConflict, view], ([jump, v]) => {
-  if (!jump || !v) return;
-  const next = commands.nextConflict;
-  if (next) {
-    v.dispatch(v.state.tr.setSelection(Selection.atStart(v.state.doc)));
-    next(v.state, v.dispatch, v);
-    v.focus();
-  }
-  emit('jumped');
-}, { immediate: true });
-
-// Asked to start in the text (a new document, 0303), once it is open: unless the person has gone elsewhere
-// meanwhile (a dialog opened, a field typed in, while the document was still opening), whose typing
-// would then go into the document (0139). At the start of the text: a format with a header keeps the
-// cursor out of it, so the start is below the title (and a template's header).
-let textAskedFrom: Element | null = null;
-watch([() => props.focusText, view], async ([want, v]) => {
-  if (!want) {
-    textAskedFrom = null;
-    return;
-  }
-  textAskedFrom ??= document.activeElement;
-  if (!v) return;
-  await nextTick();
-  const now = document.activeElement;
-  const elsewhere = !!now && now !== document.body && now !== textAskedFrom && !mount.value?.contains(now);
-  textAskedFrom = null;
-  if (!elsewhere && !v.isDestroyed) {
-    v.focus();
-    v.dispatch(v.state.tr.setSelection(Selection.atStart(v.state.doc)).scrollIntoView());
-  }
-  emit('textFocused');
-}, { immediate: true });
 
 /** Do a feature's `editor` command in this document (0091): true if it did. */
 function runFeatureCommand(feature: string, id: string, v: EditorView | null = view.value): boolean {
@@ -1092,31 +1074,85 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
   }
 }
 
-defineExpose({ command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, tellPlace: tellPlaceNow, ...documentActions });
+/** Whoever follows the open document (the shell, for the surfaces about it): told of each change. */
+const changeListeners = new Set<() => void>();
+function changed() {
+  for (const fn of [...changeListeners]) {
+    try {
+      fn();
+    } catch (e) {
+      console.error('[kuraa] what follows the open document failed', e);
+    }
+  }
+}
+// Shown or gone (opened again), drawn again (a feature's state, its settings), the Source view: told.
+watch(view, changed, { flush: 'sync' });
+watch([featureTick, showSource], changed);
+/** The live view, while it is shown. */
+const liveView = (): EditorView | null => (view.value && !view.value.isDestroyed ? view.value : null);
+/**
+ * The open document, as the shell has it (0423 §3: `OpenDocument`): its common reads, any editor's, and ProseMirror's
+ * view beside them. One for as long as this editor is drawn; told to the shell each time it is opened (again).
+ */
+const openDocument: OpenDocument = markRaw({
+  path: frame.path,
+  type: frame.type,
+  selection: () => {
+    const v = liveView();
+    if (!v) return null;
+    const { doc, selection } = v.state;
+    const map = sourceMapOf(frame.type, doc, frame.type.parse(frame.type.serialize(doc)));
+    return { from: map.toText(selection.from), to: map.toText(selection.to) };
+  },
+  view: liveView,
+  source: () => showSource.value,
+  header: () => {
+    const v = liveView();
+    const spec = formatEditor.value?.header;
+    return v && spec?.fieldsOf ? spec.fieldsOf(v) : null;
+  },
+  state: (feature: string) => featureState(feature),
+  onChange: (fn: () => void) => {
+    changeListeners.add(fn);
+    return () => void changeListeners.delete(fn);
+  },
+  reveal: (at: Reveal) => documentActions.reveal(at),
+  command: (name: string) => command(name as Exclude<keyof FormatCommands, 'insertFile'>),
+  run: (feature: string, id: string) => runFeatureCommand(feature, id),
+  text: () => documentActions.text(),
+  replaceText: (text: string) => documentActions.replaceText(text),
+  focus: () => liveView()?.focus(),
+  place: () => placeNow() as unknown as Json | null,
+});
 
-// Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again. A feature
-// given the document (told whether it is read-only as it opened it) opens it again, told anew, where the person was.
-watch(() => props.readOnly, () => {
+/**
+ * Becoming read-only, or editable again (the workspace's rules changed, as its room says): the view asks `editable`
+ * again. A feature given the document (told whether it is read-only as it opened it) opens it again, told anew, where
+ * the person was.
+ */
+function mayChanged(ro: boolean) {
+  if (ro === readOnly.value) return;
+  readOnly.value = ro;
   const v = view.value;
   if (!v) return;
   if (featureEditors.length) return reopen();
   v.setProps({});
   // Its code blocks are editors of their own, asked nothing by that (0136).
   editableChanged(v);
-  source?.setReadOnly(!!props.readOnly);
-});
+  source?.setReadOnly(ro);
+}
 
 // The editable Source view, while it is shown. It starts from the file as it is
 // on disk, so blocks nobody has touched show exactly as written.
-watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
+watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
   if (!showSource || !v) return;
-  const { type } = props;
+  const { type } = frame;
   const from = room;
   let cancelled = false;
   (from ? from.fileText().catch(() => '') : Promise.resolve('')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage, formatEditor.value?.source?.() ?? null);
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, formatEditor.value?.source?.() ?? null);
     source.focus();
   });
   onCleanup(() => {
@@ -1132,20 +1168,18 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <ErrorBanner v-if="error" :error="error" :lead="S.editor.couldNotOpen(name)" />
     <div v-if="loading && !error && preview === null && slow" class="loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
-      <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" :blocks="ctx.service('kuraa.blocks')" />
+      <ReadOnlyDoc :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service('kuraa.blocks')" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">
-      <UnderTitle :parts="underParts" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" />
+      <UnderTitle :parts="underParts" :path="frame.path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" />
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
-    <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->
-    <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
-      <OverTitle v-if="view && !embedded && !type.editor?.layout && formatEditor?.header?.fieldsOf" :parts="overParts" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
-      <div ref="mount" :class="type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
+      <OverTitle v-if="view && !embedded && !frame.type.editor?.layout && formatEditor?.header?.fieldsOf" :parts="overParts" :path="frame.path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" />
+      <div ref="mount" :class="frame.type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <button
         v-for="m in margin"
         :key="m.key"

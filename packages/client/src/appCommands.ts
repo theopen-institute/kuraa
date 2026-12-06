@@ -1,9 +1,8 @@
 // What can be done now, by name (0192: Go to file's, after `>`, App.vue's): the core's own commands, then every
 // component's.
 import type { Ref } from 'vue';
-import type { PaletteCommand } from '@kuraa-writer/feature-kit/client';
+import type { OpenDocument, PaletteCommand } from '@kuraa-writer/feature-kit/client';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import type Editor from './Editor.vue';
 import { APP_KEYS } from './keys.js';
 import * as L from './layout.js';
 import type { SettingsSection } from './settingsSections.js';
@@ -25,11 +24,12 @@ export interface AppCommandsContext {
   navigationDrawn: () => boolean;
   navHidden: Readonly<Ref<boolean>>;
   setNavHidden: (hidden: boolean) => void;
-  /** The open document: its path, its type, the version shown in its place, its live editor. */
+  /** The open document: its path, its type, the version shown in its place. */
   path: () => string | null;
   type: () => DocumentType | undefined;
   viewing: () => unknown;
-  editor: () => InstanceType<typeof Editor> | null;
+  /** The open document, as its surface gives it (0423 §3). */
+  document: () => OpenDocument | null;
   showSource: Ref<boolean>;
   /** The formatting bar over the text, on a computer (0396): shown. */
   formatBar: Ref<boolean>;
@@ -72,8 +72,8 @@ export function useAppCommands(ctx: AppCommandsContext) {
       // The formatting bar over the text (0396): in the View menu, beside Source.
       if (!layoutType) out.push({ id: 'core:format-bar', label: ctx.formatBar.value ? c.hideFormatBar : c.showFormatBar, group: d, run: () => ctx.setFormatBar(!ctx.formatBar.value) });
       if (!layoutType && !showSource.value) {
-        if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, keys: 'Mod-Alt-t', group: d, run: () => ctx.editor()?.command('insertTable') });
-        if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => ctx.editor()?.command('nextConflict') });
+        if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, keys: 'Mod-Alt-t', group: d, run: () => ctx.document()?.command('insertTable') });
+        if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => ctx.document()?.command('nextConflict') });
       }
       out.push({ id: 'core:document-settings', label: S.menu.documentSettings, group: d, run: () => ctx.openSettings('document') });
     }

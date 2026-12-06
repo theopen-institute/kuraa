@@ -1,6 +1,6 @@
 # 0423 · The editor a component of its own, its contract apart
 
-**Status: decided (2026-12-06); steps 1 to 3 built (the room the core's, the editor's other services, the shell's document tab and the open document: below, "Step 1, as built", "Step 2, as built" and "Step 3, as built").** The owner took every recommendation (the questions at the end), with
+**Status: decided (2026-12-06); steps 1 to 4 built (the room the core's, the editor's other services, the shell's document tab and the open document, the code moved into `packages/text-editor`: below, "Step 1, as built" to "Step 4, as built"); step 5, the seal, to come.** The owner took every recommendation (the questions at the end), with
 one caveat on the third: *keep the possibility of other editors open*. So "the editor" is ProseMirror's text editor;
 another engine is another kind of document surface, with its own name and points, in the same slot (Q7); and what
 every editor would share is engine-neutral at its base: the room (§4) and the open document's common reads (§3). Built
@@ -306,6 +306,100 @@ What is left for step 4: the code moves (`packages/text-editor`, its tab contrib
 context and frame no longer made by the client), `editor.embed` the component's (with `PastVersion.vue` and
 `textEditor.ts`), `openModal` through `ctx.window.dialog`, a document's tab without an editor in use, and the choice
 of the surface that opens a document (the slot) once there is a second.
+
+## Step 4, as built
+
+Step 4 reads §1, §2, §5 and §7 so:
+
+- **`packages/text-editor` is the editor** (`@kuraa-writer/text-editor`, its feature `editor`, `onByDefault`), a
+  component as any other, `"unsealed": "0426"` until step 5. Its page part (`client.ts`, `definePage('editor', …,
+  { navigation: true })`) is started before the host has said, as navigation's is; the option keeps its name, as one
+  that says "started early" would rename the sidebar's and the views' too for no gain. It contributes its document tab
+  (`shell.tabs`, `shows: 'document'`, `mount` drawing `Editor.vue` with the part's context and the tab's frame, and
+  `version`, below) and offers `editor.embed` (`embed.ts`: `document` and `text`, as its `services`). It reads its own
+  points itself (`ctx.contributions`), past versions among them (`pastFeatures.ts`: the client's `pastEditors` moved
+  in, each plugin guarded). Its manifest `requires` `kuraa.page` and `shell.tabs`, `uses` `kuraa.rooms`,
+  `kuraa.formats` 1.1, `kuraa.blocks`, `kuraa.code` 1.1 and `platform.spelling`, `provides` `editor.plugins`,
+  `editor.overTitle`, `editor.underTitle` and `editor.embed`, and `may` `workspace.live` and `notify`. Some 30 files
+  moved with it (`Editor.vue` and its modules as step 2 lists them, with `docHeader.ts`, `IconPicker.vue`,
+  `randomIcon.ts`, `compare.ts`, `PastVersion.vue`, `ReadOnlyCode.vue`, `textEditor.ts` and the editor's half of
+  `docActions.ts`); `editorPart.ts`, `editorTab.ts` and `embedEditor.ts` went (the last two are `client.ts` and
+  `embed.ts` now). It is Kuraa's first in `@kuraa-writer/features` (`standardFeatureClients`, `standardManifests`).
+- **The contract keeps its name**, `@kuraa-writer/editor/contract`: the components that read it (the seals of 0426's
+  batch 2 among them) change no import of a token. It gained the editor's own points' versions (`POINTS`:
+  `editor.plugins`, `editor.overTitle`, `editor.underTitle`, `editor.embed`, each 1.0), and from feature-kit the
+  embed's types (`EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`, `TextEditorHandle`, `@since editor.embed
+  1.0`) and the plugins' `MarginItem` and `FeatureAtCursor` (`@since editor.plugins 1.0`), as §1 says: annotations,
+  coding, comments, the inspector, the Library and one text import those types from it now.
+- **The editor's points left feature-kit's `POINTS`**, as §1 says; `editor.footer`, `shown.places` and `shown.view`
+  stay there, the core's, as step 3 left them (their move to `shell.menus`' `documentFoot` and to feature-kit is
+  0426's H3, as is the core's last import of the contract for them: `editor` stays in the lint's
+  `CORE_USES_CONTRACT`). The host takes `editor.` points as a component's (`manifest-schema.ts`: a manifest may provide
+  them where it is the editor's, and may not provide what the core offers; `features.ts`' `isCorePoint` is what the
+  core offers, the rest by prefix), so a component that requires `editor.plugins` requires the editor's feature, and
+  is off without it. `component-test` reads their versions from the contract's `POINTS` (a peer of it now).
+- **The client no longer makes the editor's context or its frame.** featureHost's `editorContext`, `pastEditors`,
+  `mountEditor` and `mountTextEditor`, the page context's `editor.embed` case, App.vue's built-in tab and its
+  per-pane contexts are gone; `editor.embed` is the editor part's service, reached as any part's. A pane's document is
+  drawn by the surfaces in use alone (`fh.documentTabs`), and its key names the surface, so an editor that comes after
+  the pane was drawn draws it.
+- **Before the host has said, the editor has its manifest.** A part started early was given a status with no points,
+  so every service it asked for threw. The shell now passes the page Kuraa's own manifests (`mountApp`'s `manifests`,
+  `@kuraa-writer/features/manifests`; featureHost's `manifests`), and a part started early has its manifest's points
+  (its services, its own points' contributions) until the host says; a document's tab comes from the parts started
+  (`startable`), not only those in use, until then. So a document restored over a reload is drawn at once, and still
+  opened with its features once the host has said (0341's wait, the editor's).
+- **A room held by its tab's pane**: `kuraa.rooms`' `open(path, { tab })` (1.0, unreleased, so no `@since`), the
+  document tab the editor is drawn in; the core holds the room by that tab's pane (its standing, access, edits on
+  their way, as the pane's bars show them), and by none without one (an embedded editor's).
+- **Past versions are the editor's** (§5's "read-only views stay the editor's"): `DocumentTab.version(element,
+  version)` (`shell.tabs` 1.0), given a `DocumentVersionFrame`: the version's text and commit
+  (`DocumentVersionCommit`) or the outside edit's copy, compared at once or not, the document's text now, whether it
+  may be restored, the companions kept beside it then, and `back()` and `restore()`, the shell's (versions are still
+  fetched and restored by `versions.ts`). `PaneGroup.vue` draws it in the document's place.
+- **`kuraa.formats` 1.1 gained `type(id)`**, a document type by its id, for `editor.embed`'s `text` (which was given
+  the app's registry).
+- **`OpenDocument.header()` gives format-kit's `OpenDocumentHeader`** (with the block's `text` and `write`), so
+  Document settings draws a format's header form against the open document's header as its surface gives it, not
+  `openHeader` over the view (which moved with the editor).
+- **No modal of the client's**: the icon picker is a dialog of the window's (`ctx.window.dialog`, its box the
+  `.modal.icon-picker`); a format's questions in a read-only document are the window's `ask` and `confirm`
+  (`questionsOf(ctx.window)`), where `ask.ts` gave them.
+- **A document's tab with no editor in use** says so (`NoDocumentSurface.vue`: "No editor in use opens … documents
+  here", *Open elsewhere*, and *Choose an editor in Settings*, which opens Settings › Components at the editor), as
+  does a past version with no surface to draw it; said only once the host has said which components are in use.
+  Settings › Components will not turn off (for the workspace) or hide (for you) the feature of the only surface that
+  opens documents.
+- **format-kit re-exports the kernel's functions the editor reads** (Q9): `documentIcon`, `iconValue`, `ICON_FIELD`,
+  `sourceMapOf`, `untitledName`, `wordTokens` (`matches` was there); the editor imports no kernel.
+- **The lint**: `packages/text-editor/src/**` has a feature's page rules (no host, client, session, run-kit or Node)
+  and CodeMirror its own, after the features' blocks; the client's `component-classes.test` lists the `editor-` classes
+  style.css still styles.
+- **Tests moved with it**: `lines`, `compare`, `docLanguage`, `guardPlugin`, `readOnly`, `doc-header`,
+  `header-recorded` (with its recorded writes) and `margin` (out of the client's `features.test`).
+
+Where the code said otherwise than the brief:
+
+- **`runs` needed no split.** The client's `runs.test.ts` tests the core's runner alone (`ChunkRunner`); finding a
+  document's chunks was already `chunks.ts`, which moved (`tests/format-suite.ts` reads it there).
+- **`docActions.ts` is two**: the client keeps what versions, shown files and the core's commands use
+  (`keepingFields`, `foldCase`, `matchInText`, `matchInShown`), the editor the rest (locating a match, replacing the
+  text); `foldCase` and `matchInText` are in both, to be one when a kit takes them.
+- **The client keeps CodeMirror's and ProseMirror's shared modules** among its dependencies (the page's shared build
+  resolves them from it), and drops what only the editor used: `@codemirror/commands`, `search` and `language-data`,
+  `emoji-picker-element` with its data, and `franc`.
+
+What is not in this step, for step 5 (the seal) and after:
+
+- **Its look**: the editor's rules are still in the client's style.css (with the emoji picker's), so no `styles` yet.
+- **Its commands**: *Source*, *Formatting bar*, *Insert table* and *Next conflict* stay the core's commands, as §5
+  says (the shell's menus', through `OpenDocument.command`).
+- **Its words** are its own `strings.ts`, in plain English, not yet a language pack's; smart punctuation's choice is
+  still Settings › You's, which the editor reads from this browser itself (`smartPunctuation.ts`, a reader alone).
+- **Copies of the client's pieces** it draws with (`ErrorBanner.vue`, `FeatureMount.vue`), until feature-ui has them.
+- **The slot** choosing which surface opens a document waits for a second surface (§2).
+- **A host without the editor's manifest** (an older server, not updated) lists no `editor`, so a page on it opens no
+  document: the release after this step is a whole-app update, as said, and servers must take it.
 
 ## Why
 

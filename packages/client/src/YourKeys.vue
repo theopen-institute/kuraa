@@ -375,9 +375,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
 <style scoped>
 .account-head { margin-top: 0; }
-.add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-8); }
 .add-kind legend { padding: 0; margin-bottom: 4px; }
-.add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
+.add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); align-items: baseline; }
 .add-kind-about { display: block; margin: 2px 0 0; }
 .account-devices { list-style: none; margin: 8px 0 12px; padding: 0; }
 .account-devices li { padding: var(--sp-6) 0; border-bottom: 1px solid var(--border); }

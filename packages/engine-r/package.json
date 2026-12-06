@@ -6,17 +6,22 @@
   "kuraa": {
     "id": "engine-r",
     "label": "R",
+    "description": "Runs the R code in R Markdown documents, one R session per document, in the place code runs on this device.",
+    "scope": "device",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node"],
     "brings": {
-      "engines": ["r"]
+      "features": ["engine-r"]
     },
     "requires": {
-      "kuraa.run.code": "1.0"
+      "kuraa.host": "5.0",
+      "kuraa.run.engines": "1.0"
     }
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@kuraa-writer/links": "workspace:*",

@@ -152,4 +152,12 @@ const engine = {
   },
 };
 
-export default { name: 'test-tools', tools: [tool], environments: [environment], engines: [engine] };
+// A feature giving a tool, an environment and an engine (0427 §6), each contribution written out, as contribute() makes it.
+export default {
+  id: 'fixture-tools',
+  contributes: [
+    { point: { id: 'kuraa.run.tools', version: 1 }, contribution: tool },
+    { point: { id: 'kuraa.run.environments', version: 1 }, contribution: environment },
+    { point: { id: 'kuraa.run.engines', version: 1 }, contribution: engine },
+  ],
+};

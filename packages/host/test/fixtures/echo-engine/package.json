@@ -5,12 +5,15 @@
   "type": "module",
   "kuraa": {
     "id": "fixture-echo-engine",
+    "scope": "device",
+    "onByDefault": true,
     "host": "./index.mjs",
     "brings": {
-      "engines": ["echo"]
+      "features": ["fixture-echo-engine"]
     },
     "requires": {
-      "kuraa.run.code": "1.0"
+      "kuraa.host": "5.0",
+      "kuraa.run.engines": "1.0"
     }
   }
 }

@@ -42,7 +42,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { HostFeatures, knownFeatures } from './features.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
-import { DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
+import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
@@ -67,7 +67,7 @@ import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
-import { loadRunComponents } from './components.js';
+import { loadDevices, runProviders, type RunProviders } from './run-providers.js';
 import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
 import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
@@ -965,7 +965,20 @@ export class Hub {
     return this.o.settings?.current.deviceFeatures[id] ?? f.onByDefault === true;
   }
 
-  /** Switch one of the device's features on or off here (0417 §10): kept at once, nothing opened again. */
+  /**
+   * Whether a feature's contributions to what runs code are read here (0427 §6): a device's as switched here, any
+   * other's where it is loaded.
+   */
+  private runsHere(id: string): boolean {
+    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id);
+    return !!f && (f.scope !== 'device' || this.deviceFeatureOn(id));
+  }
+
+  /**
+   * Switch one of the device's features on or off here (0417 §10): kept at once. Nothing is opened again, but for one
+   * whose host half gives what runs code (0427 §6: an engine, an environment, a tool, a renderer): every workspace, as
+   * the runner takes them as it starts.
+   */
   async setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
     const store = this.o.settings;
     if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
@@ -976,13 +989,16 @@ export class Hub {
     const next = { ...store.saved.deviceFeatures };
     if (on === (f.onByDefault === true)) delete next[id];
     else next[id] = on;
-    await this.serial(() => store.save({ ...store.saved, deviceFeatures: next }));
+    const runs = (this.o.hosts?.features ?? []).some((x) => x.id === id && (x.contributes ?? []).some((c) => CODE_POINTS.some((p) => p.point.id === c.point.id)));
+    await this.serial(async () => {
+      if ((await store.save({ ...store.saved, deviceFeatures: next })) && runs) await this.reconfigure();
+    });
     return this.deviceFeatures() ?? {};
   }
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
-    const base = { ...this.o.hosts, budget: this.budget, memory: this.memory, ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
+    const base = { ...this.o.hosts, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -993,14 +1009,19 @@ export class Hub {
   /** What the renderers loaded give the render page (0426 H7), in the order they were loaded. */
   private renderPages: RendererPage[] = [];
 
-  private async loadComponents(): Promise<import('./components.js').RunComponents | null> {
+  /**
+   * What runs code here (0427 §6: what the features on for the device contribute), and the devices' run components (the
+   * bridge, until 0427's Devices merge); null, saying why in the log, where they cannot be read.
+   */
+  private async loadComponents(): Promise<RunProviders | null> {
     try {
-      const c = await loadRunComponents(this.o.hosts?.run?.components ?? []);
+      const c = runProviders(this.o.hosts?.features, this.o.hosts?.manifests, { on: (id) => this.runsHere(id) });
+      loadDevices(this.o.hosts?.run?.components ?? [], c);
       this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
       this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
       return c;
     } catch (e) {
-      this.log(`could not load the run components: ${(e as Error).message}`);
+      this.log(`could not read what runs code here: ${(e as Error).message}`);
       return null;
     }
   }
@@ -1653,7 +1674,7 @@ export class Hub {
 
   /**
    * The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments, beside the core's:
-   * its run components' and its features'. Anyone's to see, as the app's own list is.
+   * its features', its formats' services' and its devices'. Anyone's to see, as the app's own list is.
    */
   async acknowledgments(): Promise<Acknowledgment[]> {
     const out = [...((await this.loadComponents())?.acknowledgments ?? [])];

@@ -1,7 +1,7 @@
 // A feature's host half: what it brings to every host that loads it, and what it
 // does for each workspace where it is on. The host imports no feature: whoever
 // starts it passes them (the command line, the desktop app, `pnpm dev`: the
-// standard list in @kuraa-writer/features), as run components are.
+// standard list in @kuraa-writer/features).
 import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
 import type { Budget } from './budget.js';
@@ -39,7 +39,7 @@ export interface HostFeature<Settings = FeatureSettings> {
   acknowledges?: Acknowledgment[];
   /**
    * What it asks the person for to reach a service of theirs (0417's credentials step: Header art's Unsplash key), each
-   * by a name of its own (CREDENTIAL_NAME), declared as a run component declares one (0298): entered in Settings ›
+   * by a name of its own (CREDENTIAL_NAME), declared as a device declares one (0298): entered in Settings ›
    * Components › You, checked by its `check`, kept by the core on this computer beside the person's keys (in the
    * system's key store where there is one), never in a workspace; on their other computers where they say so and it
    * `travels` (0206). Its parts have it from `credential(name)`, its page never. A credential's `hosts` are hosts its
@@ -373,7 +373,7 @@ export interface NewFile {
   bytes?: Uint8Array;
 }
 
-/** A credential a feature declares (`HostFeature.credentials`): the run components' declaration, with its name. */
+/** A credential a feature declares (`HostFeature.credentials`): a device's declaration, with its name. */
 export interface FeatureCredential<A extends CredentialAccount = CredentialAccount> extends CredentialDeclaration<A> {
   /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
   name: string;

@@ -15,6 +15,7 @@ import { defineRunComponent, type Device, type DeviceContext, type PdfOrigin, ty
 import { placeInk } from '@kuraa-writer/device-remarkable';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
+import { codeFeature, withCode } from './code-features.js';
 import { devicesFeature, sentStamp } from '@kuraa-writer/devices';
 import { personFile } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa-writer/features';
@@ -166,7 +167,7 @@ describe('devices on a host', () => {
     return api(path, { method: 'POST', body: JSON.stringify(rest), headers: by ? { [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) } : {} });
   };
   const start = async (o: { managePerson?: boolean; seatCredentials?: { folder: string }; seatBackups?: { credentials: string } } = { managePerson: true }) => {
-    running = await startHost({ manifests: standardManifests, dir, timings: FAST, managePerson: o.managePerson, ...(o.seatCredentials ? { seatCredentials: o.seatCredentials } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, ...(o.seatCredentials ? { seatCredentials: o.seatCredentials } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), ...withCode([codeFeature('test-renderer', { renderers: [testRenderer] })], { features: [devicesFeature], manifests: standardManifests }), run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()] })] } });
   };
   type Listed = { devices: { id: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
 
@@ -340,7 +341,7 @@ describe('devices on a host', () => {
     const other = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
     git(other, 'init', '-q', '-b', 'main');
     git(other, 'commit', '-q', '--allow-empty', '-m', 'Initial');
-    const second = await startHost({ manifests: standardManifests, dir: other, timings: FAST, managePerson: true, features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+    const second = await startHost({ dir: other, timings: FAST, managePerson: true, ...withCode([codeFeature('test-renderer', { renderers: [testRenderer] })], { features: [devicesFeature], manifests: standardManifests }), run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()] })] } });
     try {
       // Not paired: nothing to hear. Paired: one subscription for both.
       expect(subscriptions).toBe(0);

@@ -1,4 +1,4 @@
-// Rendering documents to HTML, Word, PDF and EPUB (0106), through run components.
+// Rendering documents to HTML, Word, PDF and EPUB (0106), through the engines and renderers features give (0427 §6).
 //
 // The host knows neither R nor pandoc: an engine that is on renders the file
 // types it says it does (run-kit's DocumentRenderer), in the environment code

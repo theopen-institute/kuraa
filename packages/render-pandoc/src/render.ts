@@ -205,13 +205,13 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   layOut(tree as { blocks?: [] }, ext);
   // Text colours, backgrounds and alignment, as the format can have them (0439).
   applyLooks(tree as { blocks?: [] }, ext);
-  // Images cropped, the picture kept whole, as the format can have it (0448).
+  // Images cropped (0448) and turned (0449), the picture kept as it is, as the format can have it.
   const uncropped = await cropImages(tree, ext, async (src) => {
     const bytes = src.startsWith('/work/') ? await readFile(join(work, src.slice('/work/'.length))).catch(() => null)
       : /^data:[^,]*;base64,/i.test(src) ? Buffer.from(src.slice(src.indexOf(',') + 1), 'base64') : null;
     return bytes ? pixelSize(bytes) : null;
   });
-  if (uncropped) notes.push(`${uncropped === 1 ? 'An image' : `${uncropped} images`} could not be cropped, as ${uncropped === 1 ? 'its size' : 'their sizes'} could not be read, and ${uncropped === 1 ? 'is' : 'are'} shown whole.`);
+  if (uncropped) notes.push(`${uncropped === 1 ? 'An image' : `${uncropped} images`} could not be cropped or turned, as ${uncropped === 1 ? 'its size' : 'their sizes'} could not be read, and ${uncropped === 1 ? 'is shown as it is' : 'are shown as they are'}.`);
   if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} could not be found in the workspace, and ${missing.size === 1 ? 'its description is' : 'their descriptions are'} shown instead: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
   await writeFile(join(out, 'tree.json'), JSON.stringify(tree));
 

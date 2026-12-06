@@ -118,7 +118,7 @@ export const MIN_CROP_LEFT = 0.03;
 
 /**
  * An image's crop (`crop="10% 0% 25% 5%"`: top, right, bottom, left, in percentages of
- * its own size, as CSS writes an inset; one to four values, as CSS repeats them), or
+ * its size as shown, turned if it is (0449); as CSS writes an inset; one to four values, as CSS repeats them), or
  * null when it says none, none it can read, or one that would leave nothing showing.
  */
 export function imageCrop(raw: string): ImageCrop | null {
@@ -149,6 +149,28 @@ export function formatCrop(crop: ImageCrop | null): string | null {
 /** The attribute text with the image cropped so, or its crop taken away (null, or nothing cut). */
 export function withImageCrop(raw: string, crop: ImageCrop | null): string {
   return withAttr(raw, 'crop', formatCrop(crop));
+}
+
+/** How far an image is turned clockwise, in degrees: a quarter turn at a time. */
+export type ImageRotation = 0 | 90 | 180 | 270;
+
+/** An image's turn (`rotate=90`: degrees clockwise, in quarter turns; negative ones anticlockwise), or 0 for none it can read. */
+export function imageRotation(raw: string): ImageRotation {
+  const v = attrValue(raw, 'rotate');
+  if (!v || !/^-?\d+$/.test(v.trim())) return 0;
+  const deg = Number(v.trim());
+  if (deg % 90 !== 0) return 0;
+  return (((deg % 360) + 360) % 360) as ImageRotation;
+}
+
+/** The attribute text with the image turned so: none, unturned, is no attribute at all. */
+export function withImageRotation(raw: string, turn: ImageRotation): string {
+  return withAttr(raw, 'rotate', turn === 0 ? null : String(turn));
+}
+
+/** A crop of an image as shown, made the same crop of it turned a quarter clockwise: what was cut from its left now from its top. */
+export function turnedCrop(crop: ImageCrop | null): ImageCrop | null {
+  return crop && { top: crop.left, right: crop.top, bottom: crop.right, left: crop.bottom };
 }
 
 /**

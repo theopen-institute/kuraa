@@ -70,11 +70,16 @@ test('two browsers co-edit one paragraph and see each other', async ({ browser }
   await caretIn(alice, 'The tide', 'end');
   await caretIn(bob, 'The tide', 'start');
 
-  // Type at the same time, into the same paragraph.
-  await Promise.all([
+  // Type at the same time, into the same paragraph: while they type, each sees the other's caret (0436).
+  const bobsCaret = alice.getByTestId('editor').locator('.ProseMirror-yjs-cursor');
+  const alicesCaret = bob.getByTestId('editor').locator('.ProseMirror-yjs-cursor');
+  const typing = Promise.all([
     alice.keyboard.type(' Alice saw herons.', { delay: 25 }),
     bob.keyboard.type('Bob counted crabs. ', { delay: 25 }),
   ]);
+  await expect(bobsCaret).toHaveClass(/ProseMirror-yjs-cursor-typing/);
+  await expect(alicesCaret).toHaveClass(/ProseMirror-yjs-cursor-typing/);
+  await typing;
 
   const paragraph = (page: Page) => page.getByTestId('editor').locator('p', { hasText: 'turn when we arrived' });
   const expected = `Bob counted crabs. ${PARAGRAPH} Alice saw herons.`;
@@ -82,7 +87,7 @@ test('two browsers co-edit one paragraph and see each other', async ({ browser }
     await expect(paragraph(page)).toContainText('Alice saw herons.');
     await expect(paragraph(page)).toContainText('Bob counted crabs.');
   }
-  // Converged: the text (without the other person's cursor label) is identical on both pages.
+  // Converged: the text (without the other person's caret) is identical on both pages.
   const text = (page: Page) => paragraph(page).evaluate((p) => {
     const clone = p.cloneNode(true) as HTMLElement;
     clone.querySelectorAll('.ProseMirror-yjs-cursor').forEach((c) => c.remove());
@@ -91,9 +96,20 @@ test('two browsers co-edit one paragraph and see each other', async ({ browser }
   await expect.poll(() => text(alice)).toBe(expected);
   await expect.poll(() => text(bob)).toBe(expected);
 
-  // Cursors: each page shows the other person's caret, labelled with their name.
-  await expect(alice.locator('.ProseMirror-yjs-cursor', { hasText: 'Bob Ferreira' })).toBeVisible();
-  await expect(bob.locator('.ProseMirror-yjs-cursor', { hasText: 'Alice Ng' })).toBeVisible();
+  // Who is where (0436): the other person's monogram in the left margin, on their line; their caret, no name on it,
+  // gone a moment after they stop typing.
+  for (const [page, name, letter] of [[alice, 'Bob Ferreira', 'B'], [bob, 'Alice Ng', 'A']] as const) {
+    const avatar = page.locator(`.editor-presence-avatar[title="${name}"]`);
+    await expect(avatar).toHaveText(letter);
+    await expect.poll(async () => {
+      const a = await avatar.boundingBox();
+      const p = await paragraph(page).boundingBox();
+      return !!a && !!p && a.x + a.width <= p.x && a.y + a.height / 2 > p.y && a.y + a.height / 2 < p.y + p.height;
+    }).toBe(true);
+  }
+  await expect(bobsCaret).not.toHaveClass(/ProseMirror-yjs-cursor-typing/);
+  await expect(alicesCaret).not.toHaveClass(/ProseMirror-yjs-cursor-typing/);
+  await expect(bobsCaret).not.toContainText('Bob');
 
   // M3 through the UI: the file on disk catches up, and untouched blocks are byte-identical.
   const file = join(E2E.dir, path);

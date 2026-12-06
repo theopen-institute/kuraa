@@ -35,7 +35,7 @@ beforeAll(() => {
   const modules = join(work, 'node_modules');
   mkdirSync(join(modules, '@kuraa-writer'), { recursive: true });
   for (const tgz of readdirSync(packs)) {
-    const name = /^kuraa-(.+)-\d+\.\d+\.\d+\.tgz$/.exec(tgz)![1]!;
+    const name = /^kuraa-writer-(.+)-\d+\.\d+\.\d+\.tgz$/.exec(tgz)![1]!;
     const to = join(modules, '@kuraa-writer', name);
     mkdirSync(to);
     execFileSync('tar', ['-xzf', join(packs, tgz), '-C', to, '--strip-components=1']);

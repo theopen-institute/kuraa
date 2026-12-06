@@ -153,6 +153,17 @@ impl Items {
     }
 }
 
+/// ⌘W (Ctrl+W), as Kuraa's items and the app's own write it.
+const CLOSE_KEYS: &str = "CmdOrCtrl+W";
+
+/// Close Window: ⌘W while no item of Kuraa's has it, else ⇧⌘W. ⌘W is File › Close (the tab) while a tab is open, as
+/// editors and browsers have it, and closes the window once none is. Closed as its close button closes it, so kept in
+/// the menu bar (0244) it hides.
+fn close_window(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {
+    let taken = KURAA.lock().unwrap().iter().any(|m| m.items.iter().flatten().any(|i| i.accelerator.as_deref() == Some(CLOSE_KEYS)));
+    MenuItem::with_id(app, "close-window", M::CLOSE_WINDOW, true, Some(if taken { "Shift+CmdOrCtrl+W" } else { CLOSE_KEYS }))
+}
+
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mac = cfg!(target_os = "macos");
     let item = |id: &str, text: &str, accelerator: Option<&str>| MenuItem::with_id(app, id, text, true, accelerator);
@@ -197,7 +208,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
     file.line(app)?;
     if mac {
-        file.item(PredefinedMenuItem::close_window(app, None)?);
+        file.item(close_window(app)?);
     } else {
         file.item(PredefinedMenuItem::quit(app, None)?);
     }
@@ -249,7 +260,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     if mac {
         window.line(app)?.item(PredefinedMenuItem::bring_all_to_front(app, None)?);
     } else {
-        window.item(PredefinedMenuItem::close_window(app, None)?);
+        window.item(close_window(app)?);
     }
     window.line(app)?.kuraa(app, "window")?;
     let window = window.submenu(app, M::WINDOW)?;
@@ -412,6 +423,11 @@ pub fn chose(app: &AppHandle, id: &str) {
             if let Some(file) = shell.log_file() {
                 use tauri_plugin_opener::OpenerExt;
                 let _ = app.opener().reveal_item_in_dir(file);
+            }
+        }
+        "close-window" => {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.close();
             }
         }
         "reload" => {

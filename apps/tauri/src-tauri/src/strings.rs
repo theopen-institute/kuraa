@@ -13,6 +13,7 @@ pub mod menu {
     pub const EDIT: &str = "Edit";
     pub const VIEW: &str = "View";
     pub const WINDOW: &str = "Window";
+    pub const CLOSE_WINDOW: &str = "Close Window";
     pub const RELOAD: &str = "Reload";
     pub const DEVTOOLS: &str = "Toggle Developer Tools";
     pub const ACTUAL_SIZE: &str = "Actual Size";

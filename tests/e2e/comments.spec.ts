@@ -51,7 +51,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.getByTestId('annotations-comment').click();
   const box = page.getByTestId('comment-box');
   await expect(box).toBeVisible();
-  await expect(editor.locator('.kuraa-now')).toHaveText('After the flood, I never trusted the council.');
+  await expect(editor.locator('.annotations-now')).toHaveText('After the flood, I never trusted the council.');
   await page.keyboard.type('Which council: the old one or the new?');
   await page.keyboard.press('Enter');
   await expect(box).toHaveCount(0);
@@ -272,9 +272,9 @@ test('comments: shown as by whose own file they are in, not by the name they giv
   const panel = page.getByTestId('feature-panel-comments-surface:comments');
   const rows = panel.getByTestId('annotations-comment-row');
   await expect(rows).toHaveCount(2);
-  const yours = rows.filter({ hasText: 'Which council?' }).locator('.kuraa-meta');
+  const yours = rows.filter({ hasText: 'Which council?' }).locator('.annotations-meta');
   await expect(yours).toHaveText(/^Ada · /);
-  await expect(rows.filter({ hasText: 'Nobody at all?' }).locator('.kuraa-meta')).toHaveText(/^Ben · /);
+  await expect(rows.filter({ hasText: 'Nobody at all?' }).locator('.annotations-meta')).toHaveText(/^Ben · /);
   await page.getByTestId('feature-mark').and(page.locator('[title^="Ada"]')).click();
   await expect(page.getByTestId('comment-thread').getByTestId('thread-comment')).toContainText('You ·');
   await expect(page.getByTestId('comment-thread')).not.toContainText('Mallory');

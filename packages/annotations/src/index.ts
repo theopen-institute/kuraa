@@ -12,11 +12,12 @@ import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, OWN_NAME, route, SEND_BACK, type Json } from '@kuraa-writer/feature-kit/host';
 import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
-import { HOST_KINDS } from './kinds.js';
+import { HOST_KINDS } from './host-kinds.js';
 import { SHOWN } from './routes.js';
 
 export * from './format.js';
-export { HOST_KINDS, KINDS, type RoomAnnotation } from './kinds.js';
+export { HOST_KINDS } from './host-kinds.js';
+export type { RoomAnnotation } from './kinds.js';
 import type { RoomAnnotation } from './kinds.js';
 
 /** People's annotation files: shown as JSON-LD text, merged by id (a person's two devices may both write theirs). */

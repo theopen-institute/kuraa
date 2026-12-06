@@ -37,11 +37,13 @@ describe('the versions its sources use', () => {
     const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: object }).kuraa;
     expect(checkSources(dir, m)).toEqual([
       expect.stringMatching(/uses definePage \(kuraa\.page 6\.0, .*src\/client\.ts:2\), but its manifest names no kuraa\.page/),
+      // The workspace's files a point of their own (0434 §5).
+      expect.stringMatching(/uses files \(kuraa\.page\.files 1\.0, .*src\/client\.ts:5\), but its manifest names no kuraa\.page\.files/),
       expect.stringMatching(/uses create \(.*src\/client\.ts:6\), which needs "workspace\.create" in its manifest's "may"/),
       expect.stringMatching(/uses place \(.*src\/client\.ts:7\), which needs "workspace\.edit" in its manifest's "may"/),
       'its manifest\'s "may" says "workspace.move", but its code never needs it: leave it out',
     ]);
-    expect(checkSources(dir, { requires: { 'kuraa.page': '6.0' }, may: ['workspace.create', 'workspace.edit'] })).toEqual([]);
+    expect(checkSources(dir, { requires: { 'kuraa.page': '6.0', 'kuraa.page.files': '1.0' }, may: ['workspace.create', 'workspace.edit'] })).toEqual([]);
   });
 
   it('says that its part’s fetch needs "network", and so does the platform’s own, which the host cannot check (0417 §9)', () => {

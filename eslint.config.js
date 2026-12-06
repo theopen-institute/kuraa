@@ -253,9 +253,10 @@ export default tseslint.config(
     rules: merge(featureClient, noYjs),
   },
   {
-    // The page part's kit (0434): what a page half is written against, in the browser, free of any framework.
+    // The page part's kit (0434): what a page half is written against, in the browser, free of any framework; ProseMirror's
+    // types only through prosemirror-kit (0434 §6), so that a ProseMirror major is that kit's alone.
     files: ['packages/page-kit/src/**'],
-    rules: merge(featureClient, restrict(['vue'], 'The kits are free of any framework, and of the core.'), noYjs),
+    rules: merge(featureClient, restrict(['vue'], 'The kits are free of any framework, and of the core.'), restrictRegex('^prosemirror-', 'page-kit names ProseMirror’s types only through @kuraa-writer/prosemirror-kit (0434 §6): its `EditorView`, `ProseMirrorRoom`, `FormatEditor`.'), noYjs),
   },
   // Each component's (every one sealed, 0426 §3), after the blocks above, so that its rules are these: a file that only its page half
   // reaches the page's, one only its host half reaches the host's, and any other (both reach it, or neither) both; its

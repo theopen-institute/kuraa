@@ -10,8 +10,11 @@ export type PointVersion = `${number}.${number}`;
 export const POINTS = Object.freeze({
   // A format's editor module on ProseMirror (format-kit's `/prosemirror` until 0434): its plugins, node views, the
   // looks of its nodes, commands, the formatting bar, help, and the context it is made with. 1.1: a bar button's glyph
-  // may be one of Lucide's icons.
-  'kuraa.prosemirror': '1.1',
+  // may be one of Lucide's icons. 1.2 (0434 §6, with `kuraa.page`'s split): the ProseMirror shapes the page gives, here
+  // rather than in page-kit (`EditorView`, a room's binding `ProseMirrorRoom`), and the page's members that carry them
+  // (the window's view over an editor, a room's `prosemirror`, the formats' `editor`), each marked `@since
+  // kuraa.prosemirror 1.2`, so that a ProseMirror major is this point's alone.
+  'kuraa.prosemirror': '1.2',
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

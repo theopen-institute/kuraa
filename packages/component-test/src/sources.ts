@@ -222,8 +222,9 @@ function contextualMember(checker: ts.TypeChecker, node: ts.Identifier): ts.Symb
   const parent = node.parent;
   const named = (ts.isPropertyAssignment(parent) || ts.isShorthandPropertyAssignment(parent) || ts.isMethodDeclaration(parent)) && parent.name === node;
   if (!named || !ts.isObjectLiteralExpression(parent.parent)) return undefined;
+  // An optional parameter's (`o?: { editor?: EditorView }`): its type without the undefined.
   const type = checker.getContextualType(parent.parent);
-  return type ? checker.getPropertyOfType(type, node.text) : undefined;
+  return type ? checker.getPropertyOfType(checker.getNonNullableType(type), node.text) : undefined;
 }
 
 /** A service's point by the name it is asked for by: a feature's (`library.references`), else the core's. */

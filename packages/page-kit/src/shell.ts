@@ -9,8 +9,7 @@
 // `definePage`'s.
 import type { DocumentType, FileIcon } from '@kuraa-writer/kernel';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
-import type { HelpItem } from '@kuraa-writer/prosemirror-kit';
-import type { EditorView } from 'prosemirror-view';
+import type { EditorView, HelpItem } from '@kuraa-writer/prosemirror-kit';
 import { extensionPoint } from '@kuraa-writer/feature-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';

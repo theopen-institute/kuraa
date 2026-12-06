@@ -2,7 +2,8 @@
 
 **Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the
 end); the point splits proposed in §5 and §6 are merges of their own, `kuraa.drag` the first built ("§5 split:
-`kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built"); `kuraa.host`'s
+`kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built"), the rest of
+`kuraa.page` the third ("§5 split: `kuraa.page.files` and `kuraa.page.window`, as built") and `kuraa.host` the fourth
 ("§5 split: `kuraa.host`, as built").** The owner decided
 on 6 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language
 and platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that
@@ -505,10 +506,70 @@ before it was finished), as §5 proposed:
   this round has nothing of it to amend. `pnpm compat` tells (page-kit is unpublished) that page-kit's `POINTS` lost
   `shell.providers`; once published, such a change is let through only with the kit's major and the point served.
 
+## §5 split: `kuraa.page.files` and `kuraa.page.window`, as built (with §6's ProseMirror out of page-kit)
+
+Built on `worktree-split-page`, the third of the owner's ordered splits (after `kuraa.drag` and `shell.providers`, the
+second merged into it before it was finished), as §5 and §6 proposed:
+
+- **The points.** `kuraa.page.files` 1.0 and `kuraa.page.window` 1.0 in page-kit's `POINTS`. Files: `PageContext.files`
+  and `PageFiles`, `DocumentFiles`, `FileDrag`, `FileDropTarget`, `FILE_DRAG`, `Elsewhere` (only `files.elsewhere()`
+  gives it), and what was dropped from the computer (`DroppedItem`, `DroppedFile`, `droppedItems`, `droppedFiles`), as
+  the drag split left them with files. Window: `PageContext.window` and `PageWindow`, `FeatureWindow` and its types
+  (`WindowAnchor`, `WindowMenuItem`, `WindowChoice`, `WindowClosing`, `WindowTransient`, `WindowMount`,
+  `PopoverOptions`, `DialogOptions`), `EditorCommand`, `PaletteCommand` and `SettingsPlace` (only the window's
+  `commandList()` and `openSettings()` take them). Each tagged `@since <point> 1.0`. Types the shell's points share
+  (`NavigationFile`, `MatchTarget`, `OpenIn`, `FileMark`, `ComponentKind`) stay the base's.
+- **`kuraa.page` 6.0 keeps the base**: who, how it stands, its settings for the workspace and for you, its routes,
+  notices, the services and providers it names, the device's budget and moments, contributions, `styles`. §5's table
+  was right about `styles` and the budget: `styles` is what a part gives back (`PagePart.styles`), not a member of its
+  context, and the budget (`budget()`, `onBudget`) is two members every part may read, unrelated to files or the window,
+  too small for a point of its own.
+- **The gate, on the page**: drag's (`gatedDrag`) made general, `ofPoint(id, point, doing, points, part)`
+  (`packages/client/src/features.ts`), which wraps each function of `ctx.drag`, `ctx.files` and `ctx.window` to refuse,
+  saying so, where the manifest does not name the point; asked as each is used, passed where the host has not said the
+  manifest yet (navigation parts), as drag's was. `fakePageContext` gives them to any part, as it gives `ctx.drag`.
+- **The manifests.** Found by `check` itself (every component's sources read with the new tags), and a search of `.vue`
+  templates, which `check` does not see (none used them there without the script too): 33 components name one or both
+  (`requires`), the e2e marks example (`tests/e2e/serve.ts`, feature-example) the window. And annotations, which
+  `check` could not see: it hands its whole context to the kinds of annotation (`{ ...ctx, ...document }`), and
+  comments and coding open cards and files through it (the browser tests found it: comments' box refused). find names `kuraa.prosemirror`
+  too (below), with prosemirror-kit among its dependencies.
+- **`kuraa.page` 6.0 amended, not 7.0.** No release has carried 6.0 (v0.24.0's `compat/declarations/` has 5.0), so its
+  step (`translate/kuraa-page-5.ts`) gained the points in `MOVED`: a component naming 5 is given `files`, `window` and
+  the window's ProseMirror members as before. `PageContext5` stays an alias of `PageContext`, as 6's shape did not change.
+- **§6, ProseMirror out of page-kit.** page-kit imports nothing of ProseMirror's packages now (lint: `restrictRegex
+  ('^prosemirror-')` on page-kit), and its `package.json` names none of them; its ProseMirror types come through
+  prosemirror-kit, so a ProseMirror major is that kit's alone (its peers), not page-kit's. prosemirror-kit gained
+  `EditorView` (prosemirror-view's, by the kit's name) and `ProseMirrorRoom` (moved from page-kit, gone from its exports:
+  only the client and the fakes imported it), both `@since kuraa.prosemirror 1.2`; `kuraa.prosemirror` is 1.2. The
+  members that carry them were moved into the point by their tags, each `@since kuraa.prosemirror 1.2`: the window's
+  `overEditor` and `open`'s `editor` option (part of `kuraa.page`'s amended major), a room's `prosemirror`, and the
+  formats' `editor` (`FormatEditor` was prosemirror-kit's already). The last two took members from points that were not
+  being majored, so **`kuraa.rooms` 2.0 and `kuraa.formats` 2.0**, 1.0 and 1.1 served, each with a step
+  (`translate/kuraa-rooms-1.ts`, `kuraa-formats-1.ts`) whose `names` give a component naming the old major
+  `kuraa.prosemirror` 1.2, its service the same object; their other members retagged 2.0 (a 1.x tag would make them
+  members of the served major alone), their old declarations aliases (`RoomsService1`, `FormatsService1`). Only
+  text-editor uses either; its manifest names `kuraa.rooms` 2.0, `kuraa.formats` 2.0 and `kuraa.prosemirror` 1.2 (it
+  named 1.0 while using 1.1's `glyph`: fixed). The page gates none of the ProseMirror members by `kuraa.prosemirror`:
+  the point is not new, and each is reached through a member already gated (the window, the rooms', the formats').
+- **Left, for `shell.surfaces`, `shell.menus` and `shell.tabs`**: the open document's view (`SurfaceDocument.view()`),
+  a surface's (`SurfaceFrame.editor`), the ⋯ menu's (`DocumentMenuContext.view()`) and a document tab's
+  (`OpenDocument.view()`, which the other two read) stay their points' members, typed with prosemirror-kit's `EditorView`. Moving them
+  is a major of each of those points and would have every surface beside the document (words, outline, inspector,
+  comments, read-aloud, onetext, …) name `kuraa.prosemirror`: the document tab's is for `shell.tabs`' split
+  (`shell.document-surface`), and the surfaces' and menus' with it or a merge of their own.
+- **`check` sees an optional parameter's properties.** A property written in an object literal given where a kit's
+  type is asked for is a use of it; the type of an optional parameter (`o?: { editor?: EditorView }`) includes
+  `undefined`, so its properties were not found. `contextualMember` reads the type without it (`getNonNullableType`):
+  that found find's `editor`, and nothing else in the repository.
+- **`pnpm compat`**: the declarations written again; told, not refused (page-kit and prosemirror-kit unpublished):
+  page-kit's `POINTS`, `ProseMirrorRoom` gone from page-kit, prosemirror-kit's `POINTS`.
+
 ## §5 split: `kuraa.host`, as built
 
-Built on `worktree-split-host`, the fourth of the owner's ordered splits (after `kuraa.drag` and `shell.providers`, at
-the same time as the rest of `kuraa.page`), as §5 proposed and the drag split built it, on the host's side:
+Built on `worktree-split-host`, the fourth of the owner's ordered splits (after `kuraa.drag`, `shell.providers` and the
+rest of `kuraa.page`, the last merged into it before it was finished), as §5 proposed and the drag split built it, on
+the host's side:
 
 - **Three points, each 1.0 in host-kit**: `kuraa.host.person` (a feature's part for its person: `HostFeature.person`,
   `PersonContext` and its own members, `PersonPart` with its routes, services and contributions, 0427 §5's H8a),

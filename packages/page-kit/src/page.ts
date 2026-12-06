@@ -19,12 +19,14 @@
 // what is that point's own (the folder a view shows, the foot's document), never the base again.
 //
 // Its manifest requires `kuraa.page` (`"requires": { "kuraa.page": "6.0" }`); members added within the major are marked
-// `@since page 6.n`. The page's drags (`drag`, below) are a point of their own, `kuraa.drag` (0434 §5), each member
-// marked `@since kuraa.drag 1.n`, given only to a part whose manifest names it; `kuraa.page` 5, before they left it, is
-// served, a part naming it given them as before (translate/kuraa-page-5.ts).
+// `@since page 6.n`. The workspace's files (`files`), the window (`window`) and the page's drags (`drag`) are points of
+// their own (0434 §5): `kuraa.page.files`, `kuraa.page.window` and `kuraa.drag`, each member marked with its point
+// (`@since kuraa.page.files 1.n`), given only to a part whose manifest names it; the window's ProseMirror view is
+// `kuraa.prosemirror`'s (0434 §6). `kuraa.page` 5, before they left it, is served, a part naming it given them as
+// before (translate/kuraa-page-5.ts).
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
-import type { EditorView } from 'prosemirror-view';
+import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { Budget } from '@kuraa-writer/feature-kit';
 import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Person } from '@kuraa-writer/feature-kit';
 import type { PlatformServiceName, PlatformServices } from '@kuraa-writer/platform-kit';
@@ -61,7 +63,10 @@ export interface PageYou {
 
 /**
  * The workspace's files (0417 §3), as the file tree has them: read, opened, and changed as navigation changes them.
- * What writes is gated by the manifest's `may`, and rejects, saying the entry it needs, where it is not there.
+ * What writes is gated by the manifest's `may`, and rejects, saying the entry it needs, where it is not there. The point
+ * `kuraa.page.files` (0434 §5): a manifest names it (`"requires": { "kuraa.page.files": "1.0" }`) for its part to be
+ * given `ctx.files`.
+ * @since kuraa.page.files 1.0
  */
 export interface PageFiles {
   /** The workspace's files, as the file tree has them (0157): documents with their titles. */
@@ -144,13 +149,19 @@ export interface PageFiles {
   of(path: string): DocumentFiles;
 }
 
-/** The workspace's files as a document reaches them (`PageFiles.of`), until closed. */
+/**
+ * The workspace's files as a document reaches them (`PageFiles.of`), until closed.
+ * @since kuraa.page.files 1.0
+ */
 export interface DocumentFiles extends WorkspaceFiles {
   /** Let go of the images' addresses made for it. */
   close(): void;
 }
 
-/** A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`). */
+/**
+ * A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`).
+ * @since kuraa.page.files 1.0
+ */
 export interface FileDrag {
   /** Its path; a folder's ends in `/`. */
   readonly path: string;
@@ -161,7 +172,10 @@ export interface FileDrag {
   readonly y: number;
 }
 
-/** What an element that takes files dragged within the page does with them (`PageFiles.dropTarget`). */
+/**
+ * What an element that takes files dragged within the page does with them (`PageFiles.dropTarget`).
+ * @since kuraa.page.files 1.0
+ */
 export interface FileDropTarget {
   /** Whether it takes this drag now (asked again as it moves, or ⌥ is pressed): every one, where not said. */
   accepts?(drag: FileDrag): boolean;
@@ -178,7 +192,7 @@ export interface FileDropTarget {
 // while something is dragged near their edges, and files and folders from the computer. One copy, as a drag starts in
 // one component and ends in another (a set's row on a pane), and the phone's touch drags (0347) are made from the page's
 // own drag events. The point `kuraa.drag` (0434 §5): a manifest names it (`"requires": { "kuraa.drag": "1.0" }`) for
-// its part to be given `ctx.drag`. A file's drag (`files.dragFile`, `files.dropTarget`) stays `kuraa.page`'s: the
+// its part to be given `ctx.drag`. A file's drag (`files.dragFile`, `files.dropTarget`) is `kuraa.page.files`': the
 // core's own shape, made with these but showing none of Pragmatic's.
 
 /**
@@ -329,7 +343,9 @@ export interface PageDrag {
 
 /**
  * The window (0417 §3): its primitives (a menu, a popover, a dialog, a choice, the questions; surfaces opened and closed
- * by their id), and what the main area, Settings and the page alone show.
+ * by their id), and what the main area, Settings and the page alone show. The point `kuraa.page.window` (0434 §5): a
+ * manifest names it (`"requires": { "kuraa.page.window": "1.0" }`) for its part to be given `ctx.window`.
+ * @since kuraa.page.window 1.0
  */
 export interface PageWindow extends FeatureWindow {
   /** A folder ('' the top level) shown in the main area, in a folder view (0142): whether it was. */
@@ -358,6 +374,8 @@ export interface PageWindow extends FeatureWindow {
    * editor gives for it over its view, for as long as that view is shown: the shell keeps the frames in it (one open at a
    * time, Escape, focus given and taken back), and a surface opened by `open` goes over the editor named, the one with
    * the focus, else the open document's. An editor inside another (a composition's) has its own. Returns how to stop.
+   * ProseMirror's view, so `kuraa.prosemirror`'s (0434 §6).
+   * @since kuraa.prosemirror 1.2
    */
   overEditor(element: HTMLElement, view: EditorView): () => void;
   /**
@@ -381,7 +399,10 @@ export interface PageWindow extends FeatureWindow {
   modalOpen(): boolean;
 }
 
-/** A component's `editor` command (`PageWindow.editorCommands`). */
+/**
+ * A component's `editor` command (`PageWindow.editorCommands`).
+ * @since kuraa.page.window 1.0
+ */
 export interface EditorCommand {
   /** The feature whose it is, and its id within the feature. */
   readonly feature: string;
@@ -393,8 +414,9 @@ export interface EditorCommand {
 
 /**
  * What a page part is given (0417 §3): the base (who, how the feature stands, its settings, its routes, the device, the
- * services it names), the workspace's files, and the window. Every subscription made through it is undone as the part
- * stops, after its own `close`.
+ * services it names), the workspace's files, and the window; the files, the window and the drags each only where its
+ * manifest names their point (0434 §5). Every subscription made through it is undone as the part stops, after its own
+ * `close`.
  */
 export interface PageContext {
   /** You, as the app knows you. */
@@ -473,9 +495,16 @@ export interface PageContext {
   contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed. Returns how to stop. */
   onContributions(fn: () => void): () => void;
-  /** The workspace's files. */
+  /**
+   * The workspace's files. Only where its manifest names `kuraa.page.files` (0434 §5): each refuses, saying so, where it
+   * does not.
+   * @since kuraa.page.files 1.0
+   */
   files: PageFiles;
-  /** The window. */
+  /**
+   * The window. Only where its manifest names `kuraa.page.window` (0434 §5): each refuses, saying so, where it does not.
+   * @since kuraa.page.window 1.0
+   */
   window: PageWindow;
   /**
    * Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. Only
@@ -486,9 +515,10 @@ export interface PageContext {
 }
 
 /**
- * A page part's context in `kuraa.page` 5 (0434 §2, §5): the same shape as 6's, but `drag` given whatever its manifest
- * names, where 6 gives it only to a part naming `kuraa.drag`. What a part whose manifest names `kuraa.page` 5 is given,
- * through its translation (translate/kuraa-page-5.ts).
+ * A page part's context in `kuraa.page` 5 (0434 §2, §5): the same shape as 6's, but `drag`, `files` and `window` given
+ * whatever its manifest names, where 6 gives each only to a part naming its point (`kuraa.drag`, `kuraa.page.files`,
+ * `kuraa.page.window`). What a part whose manifest names `kuraa.page` 5 is given, through its translation
+ * (translate/kuraa-page-5.ts).
  * @since kuraa.page 5.0
  */
 export type PageContext5 = PageContext;

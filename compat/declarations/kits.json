@@ -33,6 +33,8 @@
   "page-kit": {
     "points": {
       "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
       "kuraa.drag": "1.0",
       "shell.surfaces": "1.2",
       "editor.footer": "1.0",
@@ -55,14 +57,20 @@
       "kuraa.code": "1.1",
       "kuraa.publications": "1.0",
       "kuraa.sync-state": "1.0",
-      "kuraa.rooms": "1.0",
-      "kuraa.formats": "1.1",
+      "kuraa.rooms": "2.0",
+      "kuraa.formats": "2.0",
       "kuraa.blocks": "1.0",
       "kuraa.backups": "1.0"
     },
     "served": {
       "kuraa.page": [
         "5.0"
+      ],
+      "kuraa.rooms": [
+        "1.0"
+      ],
+      "kuraa.formats": [
+        "1.1"
       ],
       "shell.providers": [
         "1.0"
@@ -104,7 +112,7 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.1"
+      "kuraa.prosemirror": "1.2"
     },
     "served": {}
   },

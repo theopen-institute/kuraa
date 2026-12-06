@@ -178,7 +178,7 @@ onBeforeUnmount(() => {
       <p class="import-note">{{ intro }}</p>
       <div
         v-if="!chosen"
-        :class="['import-drop', { over }]"
+        :class="['import-drop', { 'import-drop-over': over }]"
         data-testid="import-drop"
         @dragover.prevent="over = true"
         @dragleave="over = false"
@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <p class="import-chosen" data-testid="import-chosen">
           {{ chosen.kind === 'word' ? S.chosenWord(chosen.name) : chosen.kind === 'source' ? S.chosenSource(chosen.name, chosen.label ?? '', chosen.files.length) : S.chosenProject(chosen.name, chosen.files.length) }}
-          <button v-if="!busy" type="button" class="link" @click="chosen = null">{{ S.other }}</button>
+          <button v-if="!busy" type="button" class="import-link" @click="chosen = null">{{ S.other }}</button>
         </p>
         <label v-if="chosen.kind === 'word'" class="import-field">
           <span>{{ S.split }}</span>
@@ -224,32 +224,9 @@ onBeforeUnmount(() => {
         </ul>
         <p v-if="brought" class="import-made" data-testid="import-brought">
           {{ S.broughtIn(brought) }}
-          <button type="button" class="link" data-testid="import-open-brought" @click="openBrought">{{ S.open }}</button>
+          <button type="button" class="import-link" data-testid="import-open-brought" @click="openBrought">{{ S.open }}</button>
         </p>
       </section>
     </template>
   </div>
 </template>
-
-<style>
-.import-dialog { display: grid; gap: var(--sp-10); padding: var(--sp-14) var(--sp-16); width: min(460px, 90vw); }
-.import-heading { margin: 0; font-size: var(--fs-15); }
-.import-note { margin: 0; color: var(--muted); font-size: var(--fs-12); }
-.import-drop { display: grid; gap: var(--sp-8); justify-items: center; text-align: center; padding: var(--sp-18) var(--sp-12); border: 1.5px dashed var(--border); border-radius: var(--r-8); }
-.import-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.import-drop > p { margin: 0; }
-.import-actions { display: flex; gap: var(--sp-8); flex-wrap: wrap; }
-.import-chosen { margin: 0; }
-.import-chosen .link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
-.import-field { display: grid; gap: var(--sp-3); }
-.import-field > span { color: var(--muted); font-size: var(--fs-12); }
-.import-status { margin: 0; font-size: var(--fs-13); }
-.import-made { margin: 0; }
-.import-left { margin: 0; padding-left: var(--sp-18); font-size: var(--fs-13); }
-.import-warn { margin: 0; color: var(--warn); font-size: var(--fs-13); }
-.import-device { display: grid; gap: var(--sp-6); border-top: 1px solid var(--border); padding-top: var(--sp-10); }
-.import-device h4 { margin: 0; font-size: var(--fs-13); }
-.import-captures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-4); }
-.import-captures li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-13); }
-.import-made .link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
-</style>

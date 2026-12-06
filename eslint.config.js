@@ -2,10 +2,10 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import pluginVue from 'eslint-plugin-vue';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve as resolvePath } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import ts from 'typescript';
+import { reachedFrom } from './scripts/sealed-reach.mjs';
 
 const yjsFamily = ['yjs', 'y-prosemirror', 'y-protocols', 'y-indexeddb', '@hocuspocus/*'];
 const restrict = (patterns, message) => ({
@@ -62,25 +62,8 @@ const sealedTo = (side) => {
   ] }] };
 };
 const noPragmatic = restrict(['@atlaskit/pragmatic-drag-and-drop*'], 'A sealed component drags and takes files through ctx.files.dragFile and ctx.files.dropTarget (0424, 0426), the page’s one copy of what drags.');
-/** A component's files that one of its halves reaches from its entry by relative imports (a .vue file's by its scripts). */
-function reachedFrom(dir, entry) {
-  const out = new Set();
-  const queue = [resolvePath(dir, entry)];
-  while (queue.length) {
-    const file = queue.pop();
-    if (out.has(file) || !existsSync(file)) continue;
-    out.add(file);
-    let text = readFileSync(file, 'utf8');
-    if (file.endsWith('.vue')) text = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
-    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
-      if (!fileName.startsWith('.')) continue;
-      const base = resolvePath(dirname(file), fileName.replace(/\?.*$/, ''));
-      const found = [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, join(base, 'index.ts')].find((p) => /\.(ts|vue)$/.test(p) && existsSync(p));
-      if (found) queue.push(found);
-    }
-  }
-  return out;
-}
+// Each half's files are those it reaches from its entry by relative imports (scripts/sealed-reach.mjs), a type's import
+// (`import type`) not among them.
 const SEALED = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir) => {
   let p;
   try { p = pkg(dir); } catch { return []; }

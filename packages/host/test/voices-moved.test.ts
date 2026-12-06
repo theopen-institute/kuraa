@@ -25,7 +25,8 @@ describe('what was kept for voices before 0427, moved once', () => {
   });
   afterAll(() => {
     rmSync(folder(), { recursive: true, force: true });
-    process.env.KURAA_PERSON = was;
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
   });
 
   it('moves each key and what was said yes to, seals a shared key again under its new name, then leaves nothing behind', async () => {

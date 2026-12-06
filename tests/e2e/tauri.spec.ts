@@ -362,6 +362,14 @@ test('renders after downloading pandoc when first needed, and saves what it rend
     await click(app, 'save-html');
     await expect.poll(() => existsSync(saved), { timeout: 30_000 }).toBe(true);
     expect(readFileSync(saved, 'utf8')).toContain('Field notes');
+    // Two downloads at once: each taken in, then asked where in turn, neither lost. (Asked by a dialog while the
+    // webview waited, a second download re-entered the first's handler and the app aborted, 2026-12-06.)
+    const both = mkdtempSync(join(tmpdir(), 'kuraa-saved-two-'));
+    await app.answerSave(join(both, 'one.txt'));
+    await app.answerSave(join(both, 'two.txt'));
+    await app.evaluate(`(() => { for (const [name, text] of [['a.txt', 'first'], ['b.txt', 'second']]) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; document.body.append(a); a.click(); a.remove(); } return true; })()`);
+    await expect.poll(() => ['one.txt', 'two.txt'].filter((f) => existsSync(join(both, f))).length, { timeout: 30_000 }).toBe(2);
+    expect(['one.txt', 'two.txt'].map((f) => readFileSync(join(both, f), 'utf8')).sort()).toEqual(['first', 'second']);
   } finally {
     await app.quit();
   }

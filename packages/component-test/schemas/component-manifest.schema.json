@@ -23,7 +23,7 @@
       "type": "boolean"
     },
     "scope": {
-      "description": "Where the feature it brings is switched on (0417 §10): \"workspace\" (the default: by everyone in a workspace, in its .kuraa/features.json), \"person\" (for you, in every workspace and with none open, in Settings › Components › You), \"device\" (for this device, in Settings › This device). A device’s feature has no host part; a person’s, only a part for the person.",
+      "description": "Where the feature it brings is switched on (0417 §10): \"workspace\" (the default: by everyone in a workspace, in its .kuraa/features.json), \"person\" (for you, in every workspace and with none open, in Settings › Components › You), \"device\" (for this device, in Settings › This device). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.",
       "type": "string",
       "enum": [
         "workspace",
@@ -92,38 +92,6 @@
             "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
           }
         },
-        "engines": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
-          }
-        },
-        "environments": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
-          }
-        },
-        "tools": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
-          }
-        },
-        "renderers": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
-          }
-        },
         "devices": {
           "minItems": 1,
           "type": "array",
@@ -173,6 +141,11 @@
           },
           {
             "required": [
+              "kuraa.run.code"
+            ]
+          },
+          {
+            "required": [
               "kuraa.run.formats"
             ]
           }
@@ -210,6 +183,11 @@
           {
             "required": [
               "kuraa.run.syncs"
+            ]
+          },
+          {
+            "required": [
+              "kuraa.run.code"
             ]
           },
           {

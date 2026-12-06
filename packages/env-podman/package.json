@@ -6,19 +6,30 @@
   "kuraa": {
     "id": "env-podman",
     "label": "Podman",
+    "description": "Runs documents’ code in a locked-down Podman container: the workspace read-only, no network unless allowed, nothing else of this computer in view.",
+    "scope": "device",
+    "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node"],
     "brings": {
-      "environments": ["podman"]
+      "features": ["env-podman"]
     },
     "requires": {
-      "kuraa.run.code": "1.0"
+      "kuraa.host": "5.0",
+      "kuraa.run.environments": "1.0"
     }
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@kuraa-writer/run-kit": "workspace:*"
+  },
+  "peerDependencies": {
+    "@kuraa-writer/feature-kit": "^5.0.0"
+  },
+  "devDependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*"
   }
 }

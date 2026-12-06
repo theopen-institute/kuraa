@@ -20,9 +20,9 @@ export class FormatServices {
 
   constructor(private readonly host: Host, private readonly services: Map<string, FormatService>) {}
 
-  /** What the services fetch when first needed (LibreOffice), listed with the tools. */
-  downloads(): FormatDownload[] {
-    return [...this.services.values()].flatMap((s) => s.downloads ?? []);
+  /** What the services fetch when first needed (LibreOffice), listed with the tools, each with the format it is for. */
+  downloads(): { component: string; download: FormatDownload }[] {
+    return [...this.services].flatMap(([type, s]) => (s.downloads ?? []).map((download) => ({ component: type, download })));
   }
 
   /** The service for a type the host has, or a 404. */

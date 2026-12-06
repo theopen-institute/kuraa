@@ -1,4 +1,4 @@
-// Tools (decision 0045) through run components the host does not know: a tool,
+// Tools (decision 0045) through a feature the host does not know (0427 §6): a tool,
 // an environment and a renderer from outside the packages (fixtures/tools),
 // which run nothing in a container. TinyTeX for real is in tinytex-podman.test.ts.
 import { afterEach, describe, expect, it } from 'vitest';

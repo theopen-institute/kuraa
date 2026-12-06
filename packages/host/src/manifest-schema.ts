@@ -23,10 +23,7 @@ export const BRINGS = {
   // A format's types (defineFormat, with a shown type's service: 0428 §6), or a feature's own file types (its `types`),
   // which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
-  engines: { points: ['kuraa.run.code'], half: 'host', label: 'engines' },
-  environments: { points: ['kuraa.run.code'], half: 'host', label: 'environments' },
-  tools: { points: ['kuraa.run.code'], half: 'host', label: 'tools' },
-  renderers: { points: ['kuraa.run.code'], half: 'host', label: 'renderers' },
+  // A run component's devices: the bridge until 0427's Devices merge. What runs code is a feature's (0427 §6).
   devices: { points: ['kuraa.run.devices'], half: 'host', label: 'devices' },
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
 } as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
@@ -81,6 +78,11 @@ const SIDEBAR_VIEWS_GONE =
 const SYNCS = 'kuraa.run.syncs';
 const SYNCS_GONE =
   'it brings syncs ("kuraa.run.syncs"), which Kuraa no longer takes (0422): the core does the copying, and a feature describes a kind of personal backup by contributing to "kuraa.backups" from its host module (contribute(BACKUPS, { id, label, … }); "uses": { "kuraa.backups": "1.0" })';
+/** A run component's code (0326's one point for engines, environments, tools and renderers), gone with 0427 §6: refused by name, saying what took its place. */
+const CODE = 'kuraa.run.code';
+const CODE_KINDS = ['engines', 'environments', 'tools', 'renderers'] as const;
+const CODE_GONE =
+  'it brings engines, environments, tools or renderers as a run component ("kuraa.run.code"), which Kuraa no longer takes (0427): a feature contributes each to the core\'s point for it from its host module (contribute(ENGINES, …), the points from @kuraa-writer/run-kit; "scope": "device", "brings": { "features": [its id] }, "requires": { "kuraa.host": "5.0", "kuraa.run.engines": "1.0" }, or "kuraa.run.environments", "kuraa.run.tools", "kuraa.run.renderers")';
 /** A run component's format services, gone with format 4.0 (0428 §6): refused by name, saying what took their place. */
 const FORMAT_SERVICES = 'kuraa.run.formats';
 const FORMAT_SERVICES_GONE =
@@ -113,7 +115,7 @@ export const manifestSchema = z
       scope: z
         .enum(SCOPES, { error: SCOPE })
         .optional()
-        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components › You), "device" (for this device, in Settings › This device). A device’s feature has no host part; a person’s, only a part for the person.'),
+        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components › You), "device" (for this device, in Settings › This device). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.'),
       host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
@@ -127,7 +129,13 @@ export const manifestSchema = z
         .describe('Where its host half can run: "node" (computers and servers), "bare" (phones). Unsaid, Node alone.'),
       brings: z
         .strictObject(Object.fromEntries(Object.keys(BRINGS).map((k) => [k, ids(k)])) as { [K in BringsKind]: ReturnType<typeof ids> }, {
-          error: `its "brings" names what it brings, by kind (${Object.keys(BRINGS).join(', ')}), each a list of ids`,
+          // What runs code, or a format's service, brought as a run component's was: said where it went (0427 §6, 0428 §6).
+          error: (iss: { code?: string; keys?: string[] }) => {
+            const keys = iss.code === 'unrecognized_keys' ? (iss.keys ?? []) : [];
+            if (keys.some((k) => (CODE_KINDS as readonly string[]).includes(k))) return CODE_GONE;
+            if (keys.includes('formatServices')) return FORMAT_SERVICES_GONE;
+            return `its "brings" names what it brings, by kind (${Object.keys(BRINGS).join(', ')}), each a list of ids`;
+          },
         })
         .optional()
         .describe('What its code brings, by kind, each a list of ids: { "features": ["acme.cloud"] }.'),
@@ -161,6 +169,7 @@ export const manifestSchema = z
   .refine((m) => !(FEATURE_4 in (m.requires ?? {})) && !(FEATURE_4 in (m.uses ?? {})), { error: FEATURE_4_GONE })
   .refine((m) => ![m.requires, m.uses, m.provides].some((p) => SIDEBAR_VIEWS in (p ?? {})), { error: SIDEBAR_VIEWS_GONE })
   .refine((m) => !(SYNCS in (m.requires ?? {})) && !(SYNCS in (m.uses ?? {})), { error: SYNCS_GONE })
+  .refine((m) => !(CODE in (m.requires ?? {})) && !(CODE in (m.uses ?? {})) && !CODE_KINDS.some((k) => k in ((m.brings as object | undefined) ?? {})), { error: CODE_GONE })
   .refine((m) => !(FORMAT_SERVICES in (m.requires ?? {})) && !(FORMAT_SERVICES in (m.uses ?? {})) && !('formatServices' in ((m.brings as object | undefined) ?? {})), { error: FORMAT_SERVICES_GONE })
   .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
     error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
@@ -239,13 +248,17 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
 
 /**
  * What a feature's host part may not be for its scope (0417 §10), after the feature's name, or null: a device's feature
- * has none (what it does is on the page of the device it is on); a person's has a part for the person alone, nothing of
- * a workspace (its part, its room, its companions).
+ * has only its contributions (0427 §6: what runs code on the device, an engine, an environment, a tool, a renderer) and
+ * what it rests on, as data; what it does for the person is on the page of the device it is on. A person's has a part
+ * for the person alone, nothing of a workspace (its part, its room, its companions).
  */
 export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): string | null {
   if (scope === 'workspace') return null;
   const workspace = (['workspace', 'room', 'companions'] as const).filter((k) => f[k] !== undefined);
-  if (scope === 'device') return ': a device\'s feature ("scope": "device") has no host part: what it does is on the page of the device it is on.';
+  if (scope === 'device') {
+    const more = Object.keys(f).filter((k) => !['id', 'contributes', 'acknowledges'].includes(k) && f[k as keyof HostFeature] !== undefined);
+    return more.length ? `: a device's feature ("scope": "device") has no host part but what it contributes ("contributes") and rests on ("acknowledges"), not ${more.map((k) => `"${k}"`).join(', ')}: what it does for the person is on the page of the device it is on.` : null;
+  }
   return workspace.length ? `: a person's feature ("scope": "person") has no ${workspace.map((k) => `"${k}"`).join(', ')}: it is on for them in every workspace, and with none open, so its host part is its part for the person ("person") alone.` : null;
 }
 
@@ -256,16 +269,16 @@ export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): stri
  */
 export function manifestJsonSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { target: 'draft-2020-12', unrepresentable: 'any' }) as Record<string, unknown> & { properties: Record<string, Record<string, unknown>> };
-  // Feature 4's page half refused by name (FEATURE_4_GONE), and a run component's syncs (SYNCS_GONE) and format
-  // services (FORMAT_SERVICES_GONE), in what it requires and uses; the sidebar's views, the shell's now
+  // Feature 4's page half refused by name (FEATURE_4_GONE), and a run component's syncs (SYNCS_GONE), code (CODE_GONE)
+  // and format services (FORMAT_SERVICES_GONE), in what it requires and uses; the sidebar's views, the shell's now
   // (SIDEBAR_VIEWS_GONE), wherever named.
   const gone = (...names: string[]) => ({ not: { anyOf: names.map((n) => ({ required: [n] })) } });
   schema.properties.requires = {
     ...schema.properties.requires,
-    ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS, FORMAT_SERVICES),
+    ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS, CODE, FORMAT_SERVICES),
     examples: [Object.fromEntries(Object.entries(OFFERED).slice(0, 1))],
   };
-  schema.properties.uses = { ...schema.properties.uses, ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS, FORMAT_SERVICES) };
+  schema.properties.uses = { ...schema.properties.uses, ...gone(FEATURE_4, SIDEBAR_VIEWS, SYNCS, CODE, FORMAT_SERVICES) };
   schema.properties.provides = { ...schema.properties.provides, ...gone(SIDEBAR_VIEWS) };
   return {
     title: 'A Kuraa component’s manifest ("kuraa" in its package.json)',

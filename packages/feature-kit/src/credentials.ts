@@ -18,7 +18,7 @@ export interface CredentialContext {
   log(message: string): void;
   /**
    * The network, to check what was entered where it is used: for a feature, only the hosts it declares (its manifest's
-   * `hosts` and its credentials'), as its parts' `fetch` (0417 §9); for a run component, the platform's own, until
+   * `hosts` and its credentials'), as its parts' `fetch` (0417 §9); for a device, the platform's own, until
    * its own record (0418 §9). The host always gives it; a test's context may leave it out.
    * @may network
    */
@@ -48,7 +48,7 @@ export interface CredentialDeclaration<A extends CredentialAccount = CredentialA
   perSite?: boolean;
   /**
    * The hosts it is used at (`api.unsplash.com`; `*.example.org` for any below it): a feature's parts may reach them
-   * with `fetch` (0417 §9), beside its manifest's `hosts`. A run component's are said, not yet checked.
+   * with `fetch` (0417 §9), beside its manifest's `hosts`. A device's are said, not yet checked.
    */
   hosts?: string[];
   /**

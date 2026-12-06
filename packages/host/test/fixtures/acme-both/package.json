@@ -9,13 +9,12 @@
     "page": "./client.mjs",
     "runtimes": ["node"],
     "brings": {
-      "features": ["acme.both"],
-      "engines": ["acme.echo"]
+      "features": ["acme.both"]
     },
     "requires": {
       "kuraa.host": "5.0",
       "kuraa.page": "5.0",
-      "kuraa.run.code": "1.0"
+      "kuraa.run.engines": "1.0"
     }
   }
 }

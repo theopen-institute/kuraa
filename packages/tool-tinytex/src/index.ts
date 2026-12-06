@@ -20,7 +20,8 @@
 //
 // Sealed (0426): its host half imports only run-kit, which the host shares, and its own files;
 // packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it so.
-import { APT_UPDATE, defineRunComponent, type Tool } from '@kuraa-writer/run-kit';
+import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { APT_UPDATE, TOOLS, type Tool } from '@kuraa-writer/run-kit';
 import { ADD_SH, INSTALL_SH } from './scripts.js';
 import { missingParts, validPart } from './missing.js';
 import pins from './pins.json' with { type: 'json' };
@@ -77,8 +78,9 @@ export const tinytex: Tool = {
   },
 };
 
-export default defineRunComponent({
-  name: '@kuraa-writer/tool-tinytex',
-  tools: [tinytex],
+// A device's feature (0427 §6): its host half contributes the tool to the core's `kuraa.run.tools`.
+export default defineHost({
+  id: 'tool-tinytex',
+  contributes: [contribute(TOOLS, tinytex)],
   acknowledges: [{ name: 'TinyTeX', licence: 'MIT, with TeX Live’s free licences', url: 'https://yihui.org/tinytex/', about: 'LaTeX, for PDFs made through it.', group: 'programs' }],
 });

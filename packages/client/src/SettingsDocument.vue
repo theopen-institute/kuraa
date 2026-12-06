@@ -38,11 +38,17 @@ watch(() => [props.path, props.header] as const, ([path, header], [was]) => {
 // The form, drawn by the format into its element, again for another document.
 const mount = useTemplateRef<HTMLElement>('mount');
 let form: HeaderForm | null = null;
+/** What the form was drawn for: drawn again only for another element, document or form. */
+let drawn: readonly [HTMLElement | null, string | null, unknown] = [null, null, null];
 const listeners = new Set<() => void>();
 watch(() => [props.header?.version, props.view()] as const, () => {
   for (const fn of [...listeners]) fn();
 });
 watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, draw]) => {
+  // The template ref set again to the same element (the part drawn again as the document is opened again, its header
+  // given anew, 0428 §1): the form stays, with what was changed in it.
+  if (form && el === drawn[0] && path === drawn[1] && draw === drawn[2]) return;
+  drawn = [el, path, draw];
   form?.destroy();
   form = null;
   if (!el || !path || !draw) return;

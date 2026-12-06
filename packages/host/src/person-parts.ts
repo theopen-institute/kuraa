@@ -29,6 +29,7 @@ import { keptAs, strayServices } from './features.js';
 import { givenDownload } from './render-downloads.js';
 import { featureCacheDir } from './computer-cache.js';
 import { moveReferencesOnce } from './references-moved.js';
+import { moveVoicesOnce } from './voices-moved.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential, featureFolder, onCredentialChanged } from './credentialed.js';
 import { checkedFetch } from './network.js';
@@ -258,8 +259,11 @@ class PersonParts {
   private async start(host: Host): Promise<void> {
     this.through = host;
     await moveKeptBefore(this.folder, (m) => host.log(m));
-    // Reference libraries, the core's before 0427: their key, choices and the Library's files moved to the features'.
-    if (host.options.managePerson) await moveReferencesOnce(host, this.folder);
+    // Reference libraries and voices, the core's before 0427: their keys and what was kept with them moved to the features'.
+    if (host.options.managePerson) {
+      await moveReferencesOnce(host, this.folder);
+      await moveVoicesOnce(host, this.folder);
+    }
     // The person's settings, where the hub keeps them (0205), for each part's own (`settings`).
     const yours = await host.options.yourSettings?.().catch(() => null) ?? null;
     for (const f of host.features.loaded.values()) {

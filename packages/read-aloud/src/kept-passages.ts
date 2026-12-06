@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SaidPassage, VoicesService } from '@kuraa-writer/run-kit';
+import type { SaidPassage, Speech } from './contract.js';
 
 /** How much is kept, at most: the oldest used goes first. About three hours of speech. */
 const KEEP_BYTES = 200_000_000;
@@ -87,11 +87,11 @@ export class KeptPassages {
 const shared = new Map<string, { kept: KeptPassages; saying: Map<string, Promise<SaidPassage>> }>();
 
 /**
- * A passage said by the voices service, or given as kept: asked of the voice once, however many ask at once. A passage
+ * A passage said by read aloud's service (`read-aloud.speech`), or given as kept: asked of the voice once, however many ask at once. A passage
  * kept is given back without the voice, so without asking again what saying it needs (the person's key, their yes to
  * sending the text away): nothing is sent anywhere.
  */
-export async function sayKept(dir: string, voices: VoicesService, source: string, voice: string, text: string, o: { around?: { before: string; after: string } }, log: (m: string) => void): Promise<SaidPassage> {
+export async function sayKept(dir: string, voices: Speech, workspace: string | null, source: string, voice: string, text: string, o: { around?: { before: string; after: string } }, log: (m: string) => void): Promise<SaidPassage> {
   let at = shared.get(dir);
   if (!at) shared.set(dir, (at = { kept: new KeptPassages(dir), saying: new Map() }));
   const { kept, saying } = at;
@@ -101,7 +101,7 @@ export async function sayKept(dir: string, voices: VoicesService, source: string
   const p = (async () => {
     const had = await kept.get(key).catch(() => null);
     if (had) return had;
-    const said = await voices.say(source, voice, text, o);
+    const said = await voices.say(workspace, source, voice, text, o);
     await kept.put(key, said).catch((e: Error) => log(`a passage could not be kept: ${e.message}`));
     return said;
   })().finally(() => saying.delete(key));

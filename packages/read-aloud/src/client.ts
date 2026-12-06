@@ -2,6 +2,9 @@
 // from the cursor (`editor.plugins`); again pauses. A PDF is read from a passage selected in it (Read Aloud, beside the
 // selection: `shown.places`). The sentence and the word being said are marked as they are said, a click on a word goes
 // there, and the player sits at the page's foot while it reads (`shell.surfaces`, the foot region).
+//
+// Sealed (0426): it imports only the page's kit, the editor's contract and ProseMirror, and its own files; its look is
+// its own (`styles`, from styles.css, every class it draws starting "read-aloud-").
 import { createApp } from 'vue';
 import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type DocumentHeader } from '@kuraa-writer/feature-kit/client';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
@@ -9,6 +12,7 @@ import type { EditorView } from 'prosemirror-view';
 import Player from './Player.vue';
 import { FileSurface, reader } from './reader.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 const KEYS = 'Mod-Alt-r';
 /** The player's id. */
@@ -42,6 +46,8 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
     else ctx.window.close(PLAYER);
   };
   return {
+    // Its look (0426 §3): the sentence and the word being said, and the player.
+    styles: STYLES,
     contributes: [
       contribute(SHELL_MENUS, {
         group: S.label,

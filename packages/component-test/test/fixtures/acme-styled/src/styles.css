@@ -1,0 +1,9 @@
+/* Every selector under a class of its own: what is inside its own elements (a button, feature-ui's icon) styled there. */
+.acme-styled-panel { padding: var(--sp-8); color: var(--text); }
+.acme-styled-panel.acme-styled-open, .acme-styled-panel:has(:focus-visible) { background: var(--selected); }
+.acme-styled-panel button, .acme-styled-panel .file-icon { color: var(--muted); }
+.acme-styled-toggle:hover:not(:disabled) { color: var(--accent); }
+@media (pointer: coarse) {
+  .acme-styled-toggle { min-height: 44px; }
+}
+@keyframes acme-styled-in { from { opacity: 0; } to { opacity: 1; } }

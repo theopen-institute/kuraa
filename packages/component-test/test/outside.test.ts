@@ -1,6 +1,6 @@
 // The template component made outside Kuraa's repository, from what would be published alone (docs/decisions/0196-
 // components-from-elsewhere.md, step 11): the contracts and this kit as `pnpm pack` makes them, the template's sources
-// copied out, built with esbuild, checked, and tested on the real host the kit carries (it starts a host: startHost(),
+// copied out, built with Vite, checked, and tested on the real host the kit carries (it starts a host: startHost(),
 // built into the kit), by plain Node with no TypeScript: as its author would.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -11,8 +11,8 @@ import { dirname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const PACKED = ['editor-kit', 'feature-kit', 'run-kit', 'text-type', 'component-test'];
-/** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and esbuild. */
-const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'esbuild', 'typescript', 'zod'];
+/** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and Vite (with Vue's plugin) to build. */
+const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'vite', '@vitejs/plugin-vue', 'vue', 'typescript', 'zod'];
 
 let work: string;
 

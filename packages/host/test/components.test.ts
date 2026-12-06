@@ -1,18 +1,20 @@
-// Run components: engines and environments as separate components meeting only
-// through the run-kit contract; loading, the version check, choosing where
-// code runs, unsandboxed environments, and what a workspace may ask for. Uses
-// components from outside the packages (fixtures/), which start no real process.
+// What runs code (0427 §6): engines and environments as separate features meeting only through run-kit, each
+// contributing to the core's point for it; reading them, the version check, choosing where code runs, unsandboxed
+// environments, and what a workspace may ask for. Uses components from outside the packages (fixtures/), which start
+// no real process.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
-import { defineRunComponent, type Engine, type EngineSession, type Environment } from '@kuraa-writer/run-kit';
-import { standardRunComponents } from '@kuraa-writer/run-components';
+import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
+import { ENGINES, ENVIRONMENTS, type Engine, type EngineSession, type Environment } from '@kuraa-writer/run-kit';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';
-import { loadRunComponents } from '../src/components.js';
+import { runProviders } from '../src/run-providers.js';
+import { codeFeature, STANDARD_CODE, withCode } from './code-features.js';
+import { manifestOf } from './manifest-of.js';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 
@@ -38,10 +40,13 @@ function repo(runJson?: object): string {
   return dir;
 }
 
-async function host(run: RunOptions | undefined, runJson?: object): Promise<RunningHost> {
-  running = await startHost({ dir: repo(runJson), port: 0, run });
+async function host(run: RunOptions | undefined, runJson?: object, code = withCode([])): Promise<RunningHost> {
+  running = await startHost({ dir: repo(runJson), port: 0, run, ...code });
   return running;
 }
+
+/** Providers with nothing loaded, for a runner made here. */
+const none = () => ({ tools: new Map(), renderers: new Map(), devices: new Map(), featureOf: new Map(), acknowledgments: [] });
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(running!.url + path, { ...init, headers: { authorization: `Bearer ${running!.token}`, 'content-type': 'application/json' } });
@@ -65,8 +70,8 @@ afterEach(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-describe('run components', () => {
-  it('an engine and an environment from separate components meet through the contract', async () => {
+describe('what runs code', () => {
+  it('an engine and an environment from separate features meet through run-kit', async () => {
     await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, { environment: 'bare', echo: { image: 'x' } });
     const ws = (await (await api('/api/workspace')).json()) as { run: unknown };
     expect(ws.run).toMatchObject({ enabled: true, engines: [{ id: 'echo', label: 'Echo', handles: ['echo'] }], environment: { id: 'fake', sandboxed: true, available: true } });
@@ -81,7 +86,7 @@ describe('run components', () => {
   });
 
   it('runs in the only environment loaded; with several, the operator chooses', async () => {
-    await host({ engines: ['echo'], components: [ECHO, ...standardRunComponents] });
+    await host({ engines: ['echo'], components: [ECHO] }, undefined, withCode(STANDARD_CODE));
     expect(((await (await api('/api/workspace')).json()) as { run: { environment: { id: string } } }).run.environment.id).toBe('podman');
     await expect(startHost({ dir, port: 0, run: { engines: ['echo'], components: [ECHO, ENVS] } }))
       .rejects.toThrow('Several environments are loaded (fake, bare, down); choose one with --env.');
@@ -126,47 +131,64 @@ describe('run components', () => {
     expect((await post('doc.Rmd')).status).toBe(202);
   });
 
-  it('is off without engines, refuses chunks no engine runs, and loads no components of its own', async () => {
+  it('is off without engines, refuses chunks no engine runs, and loads no features of its own', async () => {
     await host(undefined);
     expect(((await (await api('/api/workspace')).json()) as { run: { enabled: boolean } }).run.enabled).toBe(false);
     expect((await echo()).status).toBe(403);
     await running!.close();
     await expect(startHost({ dir, port: 0, run: { engines: ['r'] } })).rejects.toThrow('Unknown engine "r". Known: none.');
-    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents } });
+    running = await startHost({ dir, port: 0, run: { engines: ['r'] }, ...withCode(STANDARD_CODE) });
     expect(await echo()).toEqual({ status: 403, text: 'Nothing on this host runs echo chunks.' });
   });
 
-  it('refuses what is not a run component, unknown ids, and environments that do not say if they are sandboxed', async () => {
-    // A run component by its shape: a name, and what it brings; the versions it was written for are its manifest's (0403).
-    const nameless = { engines: [] } as never;
-    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, nameless] } })).rejects.toThrow('is not a Kuraa run component');
-    await expect(startHost({ dir, port: 0, run: { engines: ['python'], components: standardRunComponents } })).rejects.toThrow('Unknown engine "python". Known: r.');
-    await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker', components: standardRunComponents } })).rejects.toThrow('Unknown environment "docker". Known: podman.');
-    const vague = defineRunComponent({ name: 'vague', environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
-    await expect(startHost({ dir, port: 0, run: { engines: [], components: [vague] } })).rejects.toThrow('vague: the environment "vague" must say whether it is sandboxed.');
+  it('refuses unknown ids, what is not of its point’s shape, and environments that do not say if they are sandboxed', async () => {
+    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['python'] }, ...withCode(STANDARD_CODE) })).rejects.toThrow('Unknown engine "python". Known: r.');
+    await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker' }, ...withCode(STANDARD_CODE) })).rejects.toThrow('Unknown environment "docker". Known: podman.');
+    const vague = codeFeature('vague', { environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
+    await expect(startHost({ dir, port: 0, run: { engines: [] }, ...withCode([vague]) })).rejects.toThrow('The feature vague: the environment "vague" must say whether it is sandboxed.');
     // Ids name folders: an engine's or an environment's of other letters is refused.
     const odd = (id: string) => ({ id, label: 'Odd', handles: ['odd'], open: () => { throw new Error('no'); } }) as unknown as Engine;
-    await expect(loadRunComponents([defineRunComponent({ name: 'up', engines: [odd('../up')] })])).rejects.toThrow('up: an engine needs an id of lower-case letters, digits and dashes');
-    await expect(loadRunComponents([defineRunComponent({ name: 'caps', environments: [{ id: 'Box', label: 'a box', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] })])).rejects.toThrow('caps: an environment needs an id of lower-case letters, digits and dashes');
+    const up = codeFeature('up', { engines: [odd('../up')] });
+    expect(() => runProviders([up.feature], [up.manifest])).toThrow('The feature up: an engine needs an id of lower-case letters, digits and dashes');
+    const caps = codeFeature('caps', { environments: [{ id: 'Box', label: 'a box', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
+    expect(() => runProviders([caps.feature], [caps.manifest])).toThrow('The feature caps: an environment needs an id of lower-case letters, digits and dashes');
+    // Two of one id: the second refused, saying which.
+    const again = codeFeature('again', { engines: [odd('r')] });
+    const both = [...STANDARD_CODE, again];
+    expect(() => runProviders(both.map((c) => c.feature), both.map((c) => c.manifest))).toThrow('Two features contribute the engine "r" (the second is again).');
+  });
+
+  it('takes a contribution only to a point its feature’s manifest names, at a version it serves, from a feature on for the device', () => {
+    const engine = { id: 'quiet', label: 'Quiet', handles: ['quiet'], open: () => { throw new Error('no'); } } as unknown as Engine;
+    const feature = defineHost({ id: 'quiet', contributes: [contribute(ENGINES, engine)] });
+    const said: string[] = [];
+    // Its manifest names no point: passed over, and said in the log.
+    expect(runProviders([feature], [manifestOf('quiet', { scope: 'device' })], { log: (m) => said.push(m) }).engines.size).toBe(0);
+    expect(said).toEqual(['the feature quiet contributes to kuraa.run.engines, which its manifest does not name: passed over']);
+    // At a version this host does not serve.
+    expect(runProviders([feature], [manifestOf('quiet', { scope: 'device', requires: { 'kuraa.run.engines': '1.9' } })]).engines.size).toBe(0);
+    const named = manifestOf('quiet', { scope: 'device', requires: { 'kuraa.run.engines': '1.0' } });
+    expect([...runProviders([feature], [named]).engines.keys()]).toEqual(['quiet']);
+    expect(runProviders([feature], [named]).featureOf.get('engine:quiet')).toBe('quiet');
+    // Switched off for the device (0417 §10).
+    expect(runProviders([feature], [named], { on: () => false }).engines.size).toBe(0);
+    // An environment, from another feature: each to its own point.
+    const box = defineHost({ id: 'box', contributes: [contribute(ENVIRONMENTS, { id: 'box', label: 'a box', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } })] });
+    expect([...runProviders([box], [manifestOf('box', { requires: { 'kuraa.run.environments': '1.0' } })]).environments.keys()]).toEqual(['box']);
   });
 
   it('turns on one engine for each kind of chunk: two for one is refused, not left to the order they were loaded in', async () => {
-    const twin = defineRunComponent({ name: 'twin', engines: [{ id: 'echo-too', label: 'Echo too', handles: ['ECHO'], open: () => { throw new Error('no'); } } as unknown as Engine] });
-    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['echo', 'echo-too'], environment: 'fake', components: [ECHO, ENVS, twin] } }))
+    const twin = codeFeature('twin', { engines: [{ id: 'echo-too', label: 'Echo too', handles: ['ECHO'], open: () => { throw new Error('no'); } } as unknown as Engine] });
+    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['echo', 'echo-too'], environment: 'fake', components: [ECHO, ENVS] }, ...withCode([twin]) }))
       .rejects.toThrow('The engines "echo" and "echo-too" both run echo chunks: turn on one of them.');
-    running = await startHost({ dir, port: 0, run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS, twin] } });
+    running = await startHost({ dir, port: 0, run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, ...withCode([twin]) });
     expect((await echo()).text).toContain('echo hello');
   });
 
-  it('says what open-source projects each rests on (0267): Kuraa’s own theirs, one said twice once, one not what it says refused', async () => {
-    const standard = await loadRunComponents(standardRunComponents);
-    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'Pandoc', 'Typst']));
-    // LibreOffice is office's format service's now (0428 §6), not a run component's.
+  it('says what open-source projects each rests on (0267): Kuraa’s own theirs, as features say them', () => {
+    expect(STANDARD_CODE.flatMap((c) => c.feature.acknowledges ?? []).map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'Pandoc', 'Typst']));
+    // LibreOffice is office's format service's now (0428 §6).
     expect(standardFormatServices.flatMap(([, s]) => s.acknowledges ?? []).map((a) => a.name)).toContain('LibreOffice');
-    const pandocToo = defineRunComponent({ name: 'again', acknowledges: [{ name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Again.', group: 'documents' }] });
-    expect((await loadRunComponents([...standardRunComponents, pandocToo])).acknowledgments.filter((a) => a.name === 'Pandoc')).toHaveLength(1);
-    const odd = defineRunComponent({ name: 'odd', acknowledges: [{ name: 'X', licence: 'MIT', url: 'ftp://x', about: 'X.', group: 'documents' }] });
-    await expect(loadRunComponents([odd])).rejects.toThrow('odd: the acknowledgment of X has a web address (http, https) as its "url".');
   });
 
   it('keeps what each session has run, and records it on every run', async () => {
@@ -216,7 +238,7 @@ describe('formats', () => {
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[]; environments: unknown[]; allows: unknown };
     expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'office']);
     expect(p.formats[0]).not.toHaveProperty('on');
-    expect(p.environments).toEqual([]); // no run components loaded
+    expect(p.environments).toEqual([]); // no feature that runs code loaded
     // Nothing runs here, and nothing is allowed it.
     expect(p.allows).toEqual({ runCode: false, environment: null, network: false, write: false, installs: false, longestRun: expect.any(Number) });
     // Nothing about the host changes from the app.
@@ -300,7 +322,7 @@ describe('sessions', () => {
     const messages: RoomMessage[] = [];
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), acknowledgments: [] },
+      providers: { ...none(), engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]) },
       options: { engines: ['slow'], allowInstalls: true },
       broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
     });
@@ -366,7 +388,7 @@ describe('whether the environment is there', () => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-checks-'));
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), renderers: new Map(), devices: new Map(), acknowledgments: [] },
+      providers: { ...none(), engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]) },
       options: { engines: ['e'] },
       broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
     });

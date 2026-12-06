@@ -12,14 +12,18 @@
 //   { "image": "docker.io/rocker/r-ver:4.5", "packages": ["dplyr"],
 //     "system": ["libxml2-dev"], "renv": true }
 //
-// Sealed (0426): its host half imports only run-kit (and run-kit/node), feature-kit's /workspace (a quoted passage
-// found as the workspace finds it) and Links' contract (a heading's identifier), which the host shares, and Node's own
-// modules; packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it.
+// A device's feature (0427 §6): its host half contributes the engine to the core's `kuraa.run.engines`, and the core,
+// their broker, calls it with the contexts it makes.
+//
+// Sealed (0426): its host half imports only run-kit (and run-kit/node), feature-kit's /host (its host half) and
+// /workspace (a quoted passage found as the workspace finds it) and Links' contract (a heading's identifier), which the
+// host shares, and Node's own modules; packages/component-test/test/sealed.test.ts builds it as a component from elsewhere is built, and checks it.
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { contribute, defineHost } from '@kuraa-writer/feature-kit/host';
 import {
-  defineRunComponent,
+  ENGINES,
   type ChunkOutput, type Engine, type EngineContext, type EngineSession, type RunRequest, type RunResult, type SandboxProcess,
 } from '@kuraa-writer/run-kit';
 import { R_DRIVER, REPLY_PREFIX } from './driver.js';
@@ -323,8 +327,8 @@ export const rEngine: Engine = {
   render: rRenderer,
 };
 
-export default defineRunComponent({
-  name: '@kuraa-writer/engine-r',
-  engines: [rEngine],
+export default defineHost({
+  id: 'engine-r',
+  contributes: [contribute(ENGINES, rEngine)],
   acknowledges: [{ name: 'R', licence: 'GPL-2.0 or GPL-3.0', url: 'https://www.r-project.org', about: 'Running the R code in a document.', group: 'programs' }],
 });

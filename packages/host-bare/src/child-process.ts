@@ -1,4 +1,4 @@
-// Node's child_process as Kuraa's programs use it (the host's programs.ts, a run component's engine: env-podman), made of
+// Node's child_process as Kuraa's programs use it (the host's programs.ts, an environment's: env-podman), made of
 // Bare's (bare-subprocess), which has spawn and spawnSync alone, for a host under Bare on a computer (0366). Put in for
 // Node's names by the build (build.mjs), with util.promisify that keeps Node's custom form (execFile's {stdout, stderr}).
 //

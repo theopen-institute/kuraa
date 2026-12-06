@@ -1,6 +1,6 @@
 // Tools (decision 0045): toolchains such as TeX, downloaded when someone asks,
 // kept once per computer, and seen read-only by the processes that use them.
-// The host knows none by name: they come from run components (run-kit's Tool).
+// The host knows none by name: they come from features (run-kit's Tool, contributed to `kuraa.run.tools`, 0427 §6).
 //
 // In the data folder packages use (--data-dir, or the app's preference):
 //   tools/<id>/<version>-<arch>/tool.json   what was installed, for which
@@ -65,6 +65,8 @@ export interface ToolInfo {
   parts: { label: string; added: number } | null;
   /** Fetched by the host itself (a renderer's: pandoc, Typst, 0135): downloadable and removable whether or not code runs here. */
   always?: boolean;
+  /** The component it is of, which Settings lists it under (0427 §6): a feature's id (a tool's, a renderer's, its own download's), a format's. */
+  component?: string | null;
 }
 
 /** What an install needs from the host: where to run it and with what limits. */

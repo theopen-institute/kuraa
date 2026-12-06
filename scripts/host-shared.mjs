@@ -54,8 +54,8 @@ export const sharedExternal = {
 /** A shared module's file in shared/. */
 export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.mjs`;
 
-/** run-kit's kind modules (0326), each shared, and re-exported by its entry. */
-const RUN_KINDS = ['code', 'devices'];
+/** run-kit's modules (0326): running code's points (0427 §6) and devices', each shared, and re-exported by its entry. */
+const RUN_MODULES = ['code', 'devices'];
 
 /** The source files that are themselves shared modules: imported from within their package, still the shared one. */
 const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa-writer/')).map((n) => [sourceOf(n), n]));
@@ -65,7 +65,7 @@ const ENTRY_FILES = new Map(HOST_SHARED.filter((n) => n.startsWith('@kuraa-write
  * re-export of a module it leaves out only there (deeper, it puts the names in an object at run time, out of reach of
  * an `import { … }`).
  */
-const REEXPORTS = { '@kuraa-writer/feature-kit/host': ['@kuraa-writer/feature-kit'], '@kuraa-writer/run-kit': RUN_KINDS.map((m) => `@kuraa-writer/run-kit/${m}`) };
+const REEXPORTS = { '@kuraa-writer/feature-kit/host': ['@kuraa-writer/feature-kit'], '@kuraa-writer/run-kit': RUN_MODULES.map((m) => `@kuraa-writer/run-kit/${m}`) };
 
 /** Each shared module built as its own file in `<dir>/shared/`, every other shared one left out of it. */
 export async function buildHostShared(dir) {

@@ -1,10 +1,11 @@
-// An engine component from outside the repository's packages, as a third party
-// would write one: plain JavaScript, no imports. The "echo" language runs
-// `echo <code>` through whatever environment it is given, knowing nothing of it:
-// the two meet only through the run-kit contract.
+// A feature giving an engine (0427 §6), from outside the repository's packages, as a third party would write one:
+// plain JavaScript, no imports (a contribution written out, as contribute() makes it). The "echo" language runs
+// `echo <code>` through whatever environment it is given, knowing nothing of it: the two meet only through run-kit.
+const ENGINES = { id: 'kuraa.run.engines', version: 1 };
+
 export default {
-  name: 'echo-engine',
-  engines: [{
+  id: 'fixture-echo-engine',
+  contributes: [{ point: ENGINES, contribution: {
     id: 'echo',
     label: 'Echo',
     handles: ['echo'],
@@ -29,5 +30,5 @@ export default {
         async stop() {},
       };
     },
-  }],
+  } }],
 };

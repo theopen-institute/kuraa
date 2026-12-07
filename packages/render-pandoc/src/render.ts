@@ -32,6 +32,9 @@ import type { Programs } from './programs.js';
 import { resolveLinks } from './links.js';
 import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
+import { defaultStyle, fontFaces, NO_STYLE, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style, type StyleSettings } from './style.js';
+import { fontFace, fontKind } from './fonts.js';
+import { FOOTER_PART, styleWordPage, styleWordStyles, withFooterRelationship, withFooterType } from './word-style.js';
 
 const NAMES: Record<RenderFormat, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
 /** What a render's log keeps. */
@@ -198,9 +201,15 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
       if (at) c[1] = c[1].split(ref).join(at);
     }
   }
-  // Files the header names are given as flags, pointing at the copies: pandoc is not to look for them itself.
-  const meta = (tree as { meta?: Record<string, unknown> }).meta;
-  if (meta) for (const k of ['bibliography', 'csl', 'css', 'reference-doc', 'cover-image']) delete meta[k];
+  const header = headerOf(text);
+  const o = headerOptions(header, req.format);
+  // Files the header names are given as flags, pointing at the copies: pandoc is not to look for them itself. Its
+  // style is Kuraa's to read (0471), not a variable of pandoc's.
+  const meta = ((tree as { meta?: Record<string, unknown> }).meta ??= {});
+  for (const k of ['bibliography', 'csl', 'css', 'reference-doc', 'cover-image', 'style']) delete meta[k];
+  // The style it takes (0471): its header's, else the workspace's default; its settings where the header has none.
+  const style = await styleOf(ctx, header.style, fromWorkspace ? posix.dirname(toPosix(relative(workspace, input))).replace(/^\.$/, '') : '', ext, notes);
+  const styled = style ? await styleInto(style, ext, { work, meta, read: ctx.read, copy: (p) => provideOwn(join(workspace, p)), notes }) : null;
   // Images placed and columns side by side, as the format can have them (0130).
   layOut(tree as { blocks?: [] }, ext);
   // Text colours, backgrounds and alignment, as the format can have them (0439).
@@ -215,8 +224,6 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} could not be found in the workspace, and ${missing.size === 1 ? 'its description is' : 'their descriptions are'} shown instead: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
   await writeFile(join(out, 'tree.json'), JSON.stringify(tree));
 
-  const header = headerOf(text);
-  const o = headerOptions(header, req.format);
   const files = async (flag: string, refs: string[]) => {
     const got: string[] = [];
     for (const ref of refs) {
@@ -225,6 +232,14 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
       else notes.push(`${ref}, which the header names, could not be found in the workspace, and was left out.`);
     }
     return got;
+  };
+  /** pandoc's own stylesheet for an EPUB, as this pandoc has it, asked of it (what it prints goes to a file of ours). */
+  const epubDefaultCss = async (): Promise<string[]> => {
+    const file = join(work, 'style', 'epub-default.css');
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, '');
+    const r = await programs.pandoc(['--print-default-data-file', 'epub.css'], { scratch: ctx.scratch, log: file, timeLimitMs: left(), signal: ctx.signal });
+    return r.code === 0 && (await readFile(file, 'utf8')).includes('{') ? ['/work/style/epub-default.css'] : [];
   };
   const stem = basename(input).replace(/\.[^.]*$/, '');
   const args = ['/out/tree.json', '-f', 'json', '--standalone', '--citeproc', `--resource-path=/work/${posix.dirname(key)}`];
@@ -235,17 +250,30 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   }
   args.push(...await files('--bibliography', o.bibliography));
   if (o.csl) args.push(...await files('--csl', [o.csl]));
-  if (o.toc) args.push('--toc');
-  if (o.numbered) args.push('--number-sections');
+  // The header's say, else the style's (0471).
+  if (o.toc ?? style?.settings.toc) args.push('--toc');
+  if (o.numbered ?? style?.settings.numbered) args.push('--number-sections');
+  if (styled) args.push(...styled.variables);
   if (ext === 'html') {
-    args.push('--embed-resources', '--math-method=mathml', ...await files('--css', o.css));
+    // The header's stylesheets, else the style's; pandoc's own look under either.
+    args.push('--embed-resources', '--math-method=mathml', ...(o.css.length ? await files('--css', o.css) : (styled?.css ?? []).map((c) => `--css=${c}`)));
     if (!o.titled) args.push(`--metadata=pagetitle:${stem}`);
   }
-  if (ext === 'docx' && o.referenceDoc) args.push(...await files('--reference-doc', [o.referenceDoc]));
+  if (ext === 'docx') {
+    if (o.referenceDoc) args.push(...await files('--reference-doc', [o.referenceDoc]));
+    else if (styled?.referenceDoc) args.push(`--reference-doc=${styled.referenceDoc}`);
+  }
   if (ext === 'epub') {
     args.push('--math-method=mathml');
     if (!o.titled) args.push(`--metadata=title:${stem}`);
     if (o.cover) args.push(...await files('--epub-cover-image', [o.cover]));
+    if (styled) {
+      // A stylesheet given takes the place of pandoc's own: the style's then, else pandoc's own asked of it, then the
+      // style's settings and fonts; the header's stylesheets after, so they win.
+      const base = styled.css.length ? styled.css : await epubDefaultCss();
+      args.push(...(o.css.length ? [] : base).map((c) => `--css=${c}`), ...(styled.epubCss ? [`--css=${styled.epubCss}`] : []), ...await files('--css', o.css));
+      args.push(...styled.fonts.map((f) => `--epub-embed-font=${f}`));
+    } else args.push(...await files('--css', o.css));
   }
   args.push(...(ext === 'pdf' ? ['-t', 'typst', '-o', '/out/document.typ'] : ['-o', `/out/document.${ext}`]));
 
@@ -255,8 +283,12 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   if (wrote) return { ok: false, message: `The document could not be rendered: ${wrote}`, log: await log() };
 
   // Word: the placement styles pandoc made, aligned; the looks' styles given their colours and alignment, and headings
-  // theirs (0439).
-  if (ext === 'docx') await alignWordFile(join(out, 'document.docx'));
+  // theirs (0439); the style's settings, where no Word template is named, the template's look being Word's own (0471).
+  if (ext === 'docx') {
+    const styledWord = style && !o.referenceDoc && !styled?.referenceDoc ? style.settings : null;
+    const left = await alignWordFile(join(out, 'document.docx'), styledWord);
+    if (left.length) notes.push(`Of the style, left out of Word: ${left.join('; ')}.`);
+  }
 
   // 4. A PDF: Typst, on what pandoc wrote.
   if (ext === 'pdf') {
@@ -275,21 +307,144 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
 }
 
 /**
+ * The style a document takes (0471): the one its header names (`style`, as written, from its folder `docFolder`), else
+ * the workspace's default; null where it takes none, or the one it takes cannot be had or read (saying so in `notes`).
+ */
+async function styleOf(ctx: RendererContext, named: unknown, docFolder: string, format: RenderFormat, notes: string[]): Promise<Style | null> {
+  // `style: none`: pandoc's own look, whatever the workspace's default (0471, step 3).
+  if (typeof named === 'string' && named.trim() === NO_STYLE) return null;
+  const at = stylePath(named, docFolder);
+  if (named !== undefined && named !== null && !at) notes.push(`The header’s style, ${String(named)}, is neither a style’s name nor a style’s YAML file, and was left out.`);
+  const byDefault = at ? null : defaultStyle((await ctx.read(STYLES_FILE))?.toString('utf8') ?? null);
+  const where = at ?? (byDefault ? { id: byDefault, path: `${STYLES_DIR}/${byDefault}/${STYLE_FILE}` } : null);
+  if (!where) return null;
+  const which = where.id ?? where.path;
+  const bytes = await ctx.read(where.path);
+  if (!bytes) {
+    notes.push(`The style ${which}, which ${at ? 'the header names' : 'the workspace takes by default'}, could not be found, and the document was rendered without it.`);
+    return null;
+  }
+  const style = readStyle(bytes.toString('utf8'), format, where);
+  if ('problem' in style) {
+    notes.push(`The style ${which} could not be read, as ${style.problem}, and the document was rendered without it.`);
+    return null;
+  }
+  notes.push(`Styled by ${style.name}.`);
+  if (style.left.length) notes.push(`Of the style, left out: ${style.left.join('; ')}.`);
+  return style;
+}
+
+/** What a style gives a render, its files copied in: pandoc's arguments and the copies' paths, as pandoc sees them. */
+interface Styled {
+  variables: string[];
+  css: string[];
+  referenceDoc: string | null;
+  /** Fonts for an EPUB to embed. */
+  fonts: string[];
+  /** The style's settings and fonts as an EPUB's stylesheet, if it has any. */
+  epubCss: string | null;
+}
+
+/**
+ * A style put into a render (0471): its files copied in (`copy`: a workspace path, to where pandoc sees the copy), its
+ * fonts into work/fonts (which Typst is given with its own: typst.ts, jobs.ts), named in an HTML page's head
+ * (`@font-face`, embedded with the rest) and in an EPUB's stylesheet; its settings as pandoc's variables where the
+ * header (`meta`) has none of its own.
+ */
+async function styleInto(style: Style, format: RenderFormat, o: { work: string; meta: Record<string, unknown>; read: (p: string) => Promise<Buffer | null>; copy: (p: string) => Promise<string | null>; notes: string[] }): Promise<Styled> {
+  const missing: string[] = [];
+  const copied = async (paths: string[]) => {
+    const out: string[] = [];
+    for (const p of paths) {
+      const at = await o.copy(p);
+      if (at) out.push(at);
+      else missing.push(p);
+    }
+    return out;
+  };
+  const variables = styleVariables(o.meta, style.settings, format);
+  const css = format === 'html' || format === 'epub' ? await copied(style.css) : [];
+  const referenceDoc = format === 'docx' && style.referenceDoc ? (await copied([style.referenceDoc]))[0] ?? null : null;
+  if (format === 'pdf' && style.template && !('template' in o.meta)) {
+    const at = (await copied([style.template]))[0];
+    if (at) variables.push(`--variable=template:${at}`);
+  }
+  // Its fonts: Typst takes TrueType and OpenType; a page and an EPUB take WOFF2 and WOFF too. Word names them alone.
+  const fonts: { at: string; face: FontFace | null }[] = [];
+  if (format !== 'docx') {
+    const taken = new Set<string>();
+    for (const p of style.fonts) {
+      const bytes = await o.read(p);
+      const kind = bytes ? fontKind(bytes) : null;
+      if (!bytes || !kind) {
+        if (!bytes) missing.push(p);
+        else o.notes.push(`${p}, which the style names, is not a font, and was left out.`);
+        continue;
+      }
+      if (format === 'pdf' && (kind === 'woff' || kind === 'woff2')) continue;
+      const stem = posix.basename(p).replace(/\.[^.]*$/, '').replace(/[^\w.-]+/g, '-') || 'font';
+      let name = `${stem}.${kind}`;
+      for (let i = 2; taken.has(name); i++) name = `${stem}-${i}.${kind}`;
+      taken.add(name);
+      await mkdir(join(o.work, 'fonts'), { recursive: true });
+      await writeFile(join(o.work, 'fonts', name), bytes);
+      fonts.push({ at: name, face: format === 'pdf' ? null : await fontFace(new Uint8Array(bytes)) });
+    }
+  }
+  if (missing.length) o.notes.push(`Of the files the style names, ${missing.length === 1 ? 'one' : `${missing.length}`} could not be found, and ${missing.length === 1 ? 'was' : 'were'} left out: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}.`);
+  const faced = fonts.filter((f): f is { at: string; face: FontFace } => !!f.face);
+  if (format === 'html' && faced.length) {
+    // In the page's head, after anything the header puts there.
+    const had = o.meta['header-includes'];
+    const before = !had ? [] : (had as { t?: string }).t === 'MetaList' ? (had as { c: unknown[] }).c : [had];
+    o.meta['header-includes'] = { t: 'MetaList', c: [...before, { t: 'MetaBlocks', c: [{ t: 'RawBlock', c: ['html', `<style>\n${fontFaces(faced.map((f) => ({ url: `/work/fonts/${f.at}`, face: f.face })))}\n</style>`] }] }] };
+  }
+  let epubCss: string | null = null;
+  if (format === 'epub') {
+    // pandoc puts the fonts it embeds in EPUB/fonts/, and its stylesheets in EPUB/styles/.
+    const text = [fontFaces(faced.map((f) => ({ url: `../fonts/${f.at}`, face: f.face }))), styleCss(style.settings)].filter(Boolean).join('\n');
+    if (text) {
+      await mkdir(join(o.work, 'style'), { recursive: true });
+      await writeFile(join(o.work, 'style', 'style.css'), `${text}\n`);
+      epubCss = '/work/style/style.css';
+    }
+  }
+  return { variables, css, referenceDoc, fonts: format === 'epub' ? fonts.map((f) => `/work/fonts/${f.at}`) : [], epubCss };
+}
+
+/**
  * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look and its headings
  * their alignment (looks.ts), if pandoc made any, and its images cropped by Word's own crop (crop.ts).
  */
-async function alignWordFile(file: string): Promise<void> {
+async function alignWordFile(file: string, styled: StyleSettings | null): Promise<string[]> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
   let changed = false;
+  let left: string[] = [];
   for (const [name, bytes] of Object.entries(files)) {
     if (!/^word\/[^/]+\.xml$/.test(name)) continue;
     const before = strFromU8(bytes);
-    const after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : lookWordHeadings(cropWordImages(before));
+    let after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : lookWordHeadings(cropWordImages(before));
+    // An export style's settings, where no Word template is named (0471, step 2).
+    if (styled && name === 'word/styles.xml') after = styleWordStyles(after, styled);
+    if (styled && name === 'word/document.xml') {
+      const page = styleWordPage(after, styled);
+      after = page.document;
+      left = page.left;
+      if (page.footer) {
+        files[FOOTER_PART] = strToU8(page.footer);
+        const rels = files['word/_rels/document.xml.rels'];
+        const types = files['[Content_Types].xml'];
+        if (rels) files['word/_rels/document.xml.rels'] = strToU8(withFooterRelationship(strFromU8(rels)));
+        if (types) files['[Content_Types].xml'] = strToU8(withFooterType(strFromU8(types)));
+        changed = true;
+      }
+    }
     if (after === before) continue;
     files[name] = strToU8(after);
     changed = true;
   }
   if (changed) await writeFile(file, zipSync(files, { level: 6 }));
+  return left;
 }
 
 /** A picture's size in pixels as it is shown (a JPEG turned on its side by its orientation, the other way), or null. */

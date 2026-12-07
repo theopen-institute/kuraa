@@ -131,9 +131,10 @@ function start(): void {
 // --- Approved from the Kuraa app (or a browser signed in) --------------------
 //
 // Whoever approves it, this browser gets a key of its own for changes to the workspace (0174, step 3): it makes one
-// as it asks, which the app approving it vouches for with the identity; or a browser approving it, holding keys,
-// seals them for it (for a one-time key it made), the server passing them on unread. Then sealed by its passkey,
-// as on joining; where it cannot be (a shared computer, a passkey without PRF), kept for this tab alone.
+// as it asks, which the identity vouches for: from the app approving it, or from a browser approving it that holds the
+// identity (someone who only uses browsers), which seals the identity for it too (for a one-time key it made), the
+// server passing it on unread (0473 M6: never the approving browser's own key). Then sealed by its passkey, as on
+// joining; where it cannot be (a shared computer, a passkey without PRF), kept for this tab alone.
 
 interface Approval {
   state: string;
@@ -142,7 +143,7 @@ interface Approval {
   options?: PublicKeyCredentialCreationOptionsJSON;
   /** The app's word for this browser's key: whose, by which of their identity's keys, and its signature. */
   present?: { id: string; name: string; personKey: string; proof: string };
-  /** Keys a browser approving this one sealed for it. */
+  /** Keys a browser approving this one sealed for it: the identity (0473 M6). */
   keys?: Boxed;
 }
 
@@ -153,10 +154,13 @@ interface Given {
 }
 
 async function keysGiven(s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<Given | null> {
-  if (s.keys) return { keys: await openBox(box.privateKey, s.keys) };
+  const sealed = s.keys ? await openBox(box.privateKey, s.keys) : null;
+  // A page from before 0473 sealed its own present key: taken, as then.
+  if (sealed?.present) return { keys: { ...sealed, present: sealed.present } };
   if (!s.present) return null;
   const keyProof = await sign(vouchMessage(present.publicKey, s.present.id, s.present.name), present);
-  return { keys: { v: 1, id: s.present.id, present: present.secretKey }, vouch: { key: present.publicKey, proof: s.present.proof, keyProof } };
+  const identity = sealed?.identity && sealed.id === s.present.id ? { identity: sealed.identity } : {};
+  return { keys: { v: 1, id: s.present.id, ...identity, present: present.secretKey }, vouch: { key: present.publicKey, proof: s.present.proof, keyProof } };
 }
 
 /** Signed in: the app's word for this browser's key given to its place, so it signs changes from here. */
@@ -440,22 +444,33 @@ async function account(note = ''): Promise<void> {
   const code = el('input', { id: 'code', placeholder: 'maple guitar sunset ocean', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
   const approve = button('Approve', () => undefined, { testid: 'auth-approve' });
   approve.onclick = busy(approve, err, async () => {
-    // This browser's keys, sealed for that one (0174, step 3): it changes the workspace as this one does.
-    const asked = await call<{ box: string | null }>('/approve-here/ask', { code: code.value }).catch(unconfirmed);
+    // Where your identity is in this browser (you use only browsers): it vouches for that browser's own key, and is
+    // sealed for it, so it changes the workspace as this one does (0473 M6). This browser's own key is never given:
+    // signing one out revokes nothing of the other's. Where your identity is in the Kuraa app, the app approves it.
+    type Ask = { box: string | null; present: string | null; vouch?: { id: string; name: string; personKey: string } | null };
+    const asked = await call<Ask>('/approve-here/ask', { code: code.value }).catch(unconfirmed);
     if (!asked) return;
-    const { box } = asked;
+    const { box, present, vouch } = asked;
     let keys: Boxed | null = null;
+    let proof: string | null = null;
     let why = '';
-    if (box && me.kind !== 'held') {
+    if (box && present && vouch && me.kind !== 'held') {
       try {
-        keys = await sealFor(box, await openKeys(makeBrowserStorage({ scope: me.seat, shared: false }).tab));
+        const mine = await openKeys(makeBrowserStorage({ scope: me.seat, shared: false }).tab);
+        const identity = mine.identity ? await keyFromSecret(mine.identity) : null;
+        if (!identity) why = 'your identity is in the Kuraa app, not this browser';
+        else if (identity.publicKey !== vouch.personKey || mine.id !== vouch.id) why = 'your identity has changed since this server last heard: sign in again here first';
+        else {
+          proof = await sign(vouchMessage(present, vouch.id, vouch.name), identity);
+          keys = await sealFor(box, { v: 1, id: mine.id, identity: mine.identity });
+        }
       } catch (e) {
         why = (e as Error).message;
       }
     }
-    if (!(await call('/approve-here', { code: code.value, ...(keys ? { keys } : {}) }).then(() => true, unconfirmed))) return;
+    if (!(await call('/approve-here', { code: code.value, ...(keys && proof ? { keys, present: { proof } } : {}) }).then(() => true, unconfirmed))) return;
     code.value = '';
-    err.textContent = keys ? 'Approved, with your key: that browser can make its passkey now.' : `Approved: that browser can make its passkey now. It has no key for changing the workspace${why ? ` (${why})` : ''}: approve it from the Kuraa app for one.`;
+    err.textContent = keys ? 'Approved, with a key of its own: that browser can make its passkey now.' : `Approved: that browser can make its passkey now. It has no key for changing the workspace${why ? ` (${why})` : ''}: approve it from the Kuraa app for one.`;
   });
   // What was kept in this browser for them goes too (0173).
   const out = button('Sign out', () => void call('/signout', {}).then(() => forgetSignedOut(me.seat)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });

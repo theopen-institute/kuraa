@@ -18,6 +18,7 @@ const FolderCompile = z.object({
   toc: z.boolean(),
   numbering: z.enum(NUMBERINGS).nullable(),
   separator: z.string().nullable(),
+  style: z.string().nullable(),
   referenceDoc: z.string().nullable(),
   cover: z.string().nullable(),
 });
@@ -62,6 +63,7 @@ const Settings = z.object({
   toc: z.boolean().optional(),
   numbering: z.enum(NUMBERINGS).nullable().optional(),
   separator: z.string().nullable().optional(),
+  style: z.string().nullable().optional(),
   referenceDoc: z.string().nullable().optional(),
   cover: z.string().nullable().optional(),
 });
@@ -84,11 +86,11 @@ export const CONTENTS = defineRoute({
   reply: z.object({ items: z.array(BookContent) }),
 });
 
-/** What a book may take as its Word template or its cover (0106): the workspace's Word documents and images. */
+/** What a book may take as its Word template or its cover (0106), or its style (0471): the workspace's Word documents, images and export styles. */
 export const FILES = defineRoute({
   method: 'GET',
   path: 'files',
-  reply: z.object({ templates: z.array(z.string()), images: z.array(z.string()) }),
+  reply: z.object({ templates: z.array(z.string()), images: z.array(z.string()), styles: z.array(z.object({ id: z.string(), name: z.string() })) }),
 });
 
 const TARGET_SAID = 'folder and target: which folder, and its words (or null)';

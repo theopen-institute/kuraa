@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, noHeadingPaths, noTitlesPaths, readCompile, withIncluded, writeCompile, type FolderCompile } from '../src/settings.js';
+import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, noHeadingPaths, noTitlesPaths, readCompile, styleIdOf, styleName, withIncluded, writeCompile, type FolderCompile } from '../src/settings.js';
 
 const folder = (f: string, more: Partial<FolderCompile> = {}): FolderCompile => ({ ...emptyCompile(f), ...more });
+
+describe('the export styles a book may take (0471)', () => {
+  it('are the workspace’s style files, each by its id, named as it says', () => {
+    expect(styleIdOf('.kuraa/styles/book/style.yml')).toBe('book');
+    expect(styleIdOf('.kuraa/styles/Book/style.yml')).toBeNull();
+    expect(styleIdOf('.kuraa/styles/book/fonts/style.yml')).toBeNull();
+    expect(styleIdOf('styles/book/style.yml')).toBeNull();
+    expect(styleName('book', 'name: Our book\n')).toBe('Our book');
+    expect(styleName('book', 'fontsize: 11\n')).toBe('book');
+    expect(styleName('book', 'name: [\n')).toBe('book');
+  });
+});
 
 describe('Compile’s file in a folder (0093)', () => {
   it('says the book’s title and format, whether its name is a heading, and what in it is left out, by name', () => {
@@ -35,19 +47,19 @@ describe('Compile’s file in a folder (0093)', () => {
 });
 
 describe('a book’s own settings (0106)', () => {
-  it('says its title page, table of contents, numbering, separator, Word template and cover; and whether a folder’s documents have titles', () => {
+  it('says its title page, table of contents, numbering, separator, export style (0471), Word template and cover; and whether a folder’s documents have titles', () => {
     const c = readCompile('novel', [
-      'subtitle: A novel', 'author: Ada Byron', 'toc: true', 'numbering: chapters', 'separator: "#"',
+      'subtitle: A novel', 'author: Ada Byron', 'toc: true', 'numbering: chapters', 'separator: "#"', 'style: manuscript',
       'reference-doc: templates/manuscript.docx', 'cover-image: art/cover.JPG', 'titles: false', 'format: epub',
     ].join('\n'));
     expect(c).toEqual(folder('novel', {
-      subtitle: 'A novel', author: 'Ada Byron', toc: true, numbering: 'chapters', separator: '#',
+      subtitle: 'A novel', author: 'Ada Byron', toc: true, numbering: 'chapters', separator: '#', style: 'manuscript',
       referenceDoc: 'templates/manuscript.docx', cover: 'art/cover.JPG', titles: false, format: 'epub',
     }));
     expect(readCompile('novel', writeCompile(c)!)).toEqual(c);
     // What it does not say well is passed over.
-    const bad = readCompile('', 'numbering: roman\nreference-doc: notes.md\ncover-image: ../cover.png\ntoc: yes\nsubtitle: 1984\n');
-    expect([bad.numbering, bad.referenceDoc, bad.cover, bad.toc, bad.subtitle]).toEqual([null, null, null, false, '1984']);
+    const bad = readCompile('', 'numbering: roman\nreference-doc: notes.md\ncover-image: ../cover.png\ntoc: yes\nsubtitle: 1984\nstyle: ../My Style\n');
+    expect([bad.numbering, bad.referenceDoc, bad.cover, bad.toc, bad.subtitle, bad.style]).toEqual([null, null, null, false, '1984', null]);
     expect(noTitlesPaths([c, folder('', { titles: false }), folder('other')])).toEqual(['novel', '']);
   });
 

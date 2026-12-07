@@ -113,6 +113,8 @@ const numbering = ref<Numbering | 'none'>('none');
 const separator = ref('');
 const referenceDoc = ref('');
 const cover = ref('');
+/** The book's export style (0471): '' the workspace's default, `none`, or a style's id. */
+const style = ref('');
 /** Whether the documents directly in the folder compiled have their titles as headings. */
 const topTitles = computed(() => (folder.value === null ? true : settingsOf(folder.value)?.titles ?? true));
 /**
@@ -136,7 +138,7 @@ async function keep(fields: CompileSettings) {
 }
 
 /** What the book may take as its Word template or cover: the workspace's Word documents and images. */
-const choices = shallowRef<{ templates: string[]; images: string[] }>({ templates: [], images: [] });
+const choices = shallowRef<{ templates: string[]; images: string[]; styles: { id: string; name: string }[] }>({ templates: [], images: [], styles: [] });
 async function loadChoices() {
   try {
     choices.value = await ctx.route(FILES);
@@ -193,6 +195,7 @@ function fill(all: boolean) {
   if (!edited.separator) separator.value = s?.separator ?? '';
   referenceDoc.value = s?.referenceDoc ?? '';
   cover.value = s?.cover ?? '';
+  style.value = s?.style ?? '';
 }
 // What is kept for the folders read again (first read after the panel opened, or someone changed it): shown (0136).
 watch(known, () => fill(false));
@@ -274,6 +277,7 @@ async function compile() {
       toc: toc.value,
       ...(numbering.value !== 'none' ? { numbering: numbering.value } : {}),
       ...(separator.value.trim() ? { separator: separator.value.trim() } : {}),
+      ...(style.value ? { style: style.value } : {}),
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
     };
@@ -344,6 +348,15 @@ onBeforeUnmount(() => {
         <legend>{{ S.format }}</legend>
         <label v-for="f in FORMATS" :key="f"><input v-model="format" type="radio" name="compile-format" :value="f" :data-testid="`compile-format:${f}`" @change="edited.format = true" /> {{ S.formats[f] }}</label>
       </fieldset>
+      <label class="compile-field" :title="S.styleTitle">
+        <span>{{ S.style }}</span>
+        <select v-model="style" data-testid="compile-style" :disabled="busy" @change="keep({ style: style || null })">
+          <option value="">{{ S.styleDefault }}</option>
+          <option v-for="s in choices.styles" :key="s.id" :value="s.id">{{ s.name }}</option>
+          <option v-if="style && style !== 'none' && !choices.styles.some((s) => s.id === style)" :value="style">{{ style }}</option>
+          <option value="none">{{ S.noStyle }}</option>
+        </select>
+      </label>
       <label v-if="format === 'docx'" class="compile-field" :title="S.templateTitle">
         <span>{{ S.template }}</span>
         <select v-model="referenceDoc" data-testid="compile-template" :disabled="busy" @change="keep({ referenceDoc: referenceDoc || null })">

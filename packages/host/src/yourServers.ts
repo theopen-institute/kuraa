@@ -12,8 +12,8 @@
 // - The role is the server's to say: kept here as last heard, to show.
 import { hkdf } from './crypto.js';
 import { HttpError } from './errors.js';
-import type { Person } from './peers/person.js';
-import type { AddAnswer, AddRequest, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
+import type { Person, Vouched } from './peers/person.js';
+import type { AddAnswer, AddRequest, IdentitySigner, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
 import { checkLine, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
@@ -85,6 +85,11 @@ export interface YourServersOptions {
   store: () => ServerStore | null;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
+  /**
+   * This device's signing key and your identity's vouch for it, where it is vouched for (0473 W1): what asks your servers
+   * where the identity's secret is not here.
+   */
+  device?: () => Promise<{ secretKey: Buffer; vouched: Vouched } | null>;
   /** The line a server's pairing words carry, fetched (http.ts's redeemed, for kind server). */
   redeem: (typed: string) => Promise<string>;
   /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
@@ -143,11 +148,18 @@ export class YourServers {
   private async ask(s: ServerLine, person: Person, request: AddRequest, ms?: number): Promise<AddAnswer> {
     const { askServer, ServerAskError } = await talk();
     try {
-      return await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: person, ...(ms ? { ms } : {}) });
+      return await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person), ...(ms ? { ms } : {}) });
     } catch (e) {
       if (e instanceof ServerAskError) throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
       throw e;
     }
+  }
+
+  /** Who asks: your identity where its secret is here, else this device as vouched for (0473 W1). */
+  private async signer(person: Person): Promise<IdentitySigner> {
+    if (person.secretKey) return person;
+    const d = await this.o.device?.().catch(() => null);
+    return { ...person, device: d && d.vouched.id === person.id ? d : null };
   }
 
   /** Your role as the server last said it, kept to show. */
@@ -205,7 +217,7 @@ export class YourServers {
     let left = !s.role;
     if (s.role) {
       try {
-        await askServer(s.at, { t: 'remove-admin', id: person.id }, { bootstrap: this.o.bootstrap(), ms: 10_000, name: s.name, as: person });
+        await askServer(s.at, { t: 'remove-admin', id: person.id }, { bootstrap: this.o.bootstrap(), ms: 10_000, name: s.name, as: await this.signer(person) });
         left = true;
       } catch (e) {
         this.o.log(`your servers: ${s.name} not told you leave it: ${(e as Error).message}`);

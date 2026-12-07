@@ -14,7 +14,7 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, contribute, defineHost, route, type WorkspaceContext, type Json, type PartRoute, type Person } from '@kuraa-writer/host-kit';
 import { bookContents, compileFolder as compileFolderBook } from './compiling.js';
 import { CONTENTS, FILES, FOLDERS, HEADING, INCLUDE, SETTINGS, TARGET, TITLES } from './routes.js';
-import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, withIncluded, writeCompile, type FolderCompile } from './settings.js';
+import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, STYLE_ID, styleIdOf, styleName, withIncluded, writeCompile, type FolderCompile } from './settings.js';
 
 export { COMPILE_FILE, emptyCompile, readCompile, writeCompile, type FolderCompile } from './settings.js';
 export type { BookContent, CompileRequest } from './compiling.js';
@@ -95,6 +95,11 @@ export const compileFeature = defineHost({
         if ('toc' in body) now.toc = body.toc === true;
         if ('numbering' in body) now.numbering = body.numbering ?? null;
         if ('separator' in body) now.separator = text(body.separator, 100);
+        if ('style' in body) {
+          const id = body.style?.trim() || null;
+          if (id && !STYLE_ID.test(id)) throw routeError('bad-request', `${id} is not the name of a style`);
+          now.style = id;
+        }
         if ('referenceDoc' in body) now.referenceDoc = file(body.referenceDoc, isTemplate, 'a Word document');
         if ('cover' in body) now.cover = file(body.cover, isCoverImage, 'an image');
         if (writeCompile(now) !== writeCompile(was)) {
@@ -110,10 +115,17 @@ export const compileFeature = defineHost({
         if (folder && !(await ctx.list()).some((p) => p.startsWith(`${folder}/`))) throw routeError('not-found', `No folder ${folder}`);
         return { items: await bookContents(ctx, folder) };
       }),
-      // What a book may take as its Word template or its cover (0106): the workspace's Word documents and images.
+      // What a book may take as its Word template or its cover (0106), or its style (0471): the workspace's Word documents, images and export styles.
       route(FILES, async () => {
         const files = (await ctx.list()).sort();
-        return { templates: files.filter(isTemplate), images: files.filter(isCoverImage) };
+        const styles: { id: string; name: string }[] = [];
+        for (const p of files) {
+          const id = styleIdOf(p);
+          const text = id ? await ctx.read(p) : null;
+          if (id && text !== null) styles.push({ id, name: styleName(id, text) });
+        }
+        styles.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+        return { templates: files.filter(isTemplate), images: files.filter(isCoverImage), styles };
       }),
       // The book's target in words (0094); none: null.
       route(TARGET, ({ body, person }) => one(async () => {

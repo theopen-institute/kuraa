@@ -75,7 +75,10 @@ URL and token in the welcome, or later in **Settings…** (You).
 ## Checks
 
 ```sh
-pnpm check       # lint (including the package dependency rules), typecheck, unit and host tests
+pnpm check       # lint (including the package dependency rules, and made files: below), typecheck, unit and host tests
+pnpm lint        # ESLint, then node scripts/lint-made.mjs: sizes from the scale, the shared lists, the authors' JSON Schemas,
+                 # the manifests' "may" as their scripts make them (0470); each says what writes it again; and the
+                 # browser specs' test ids, classes and wording, as the app has them (0472: node scripts/stale-specs.mjs)
 pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
 
@@ -106,14 +109,15 @@ the old one is kept: it then runs through the translation, and the test says whe
 
 While working and before a merge, the tests a change reaches (`vitest related`, `pnpm test:integration`
 for the host, the server and the peers, and the specs `pnpm e2e-for` names); the whole suite, every
-spec in every engine, is GitHub's, on each push to `main` ([0193](../decisions/0193-tests-for-the-change.md),
-[0231](../decisions/0231-the-whole-suite-is-ci-s.md)).
+spec in every engine, is GitHub's, on each push to `ci/main`, which follows `main` here after each merge, and to a
+release's candidate ([0193](../decisions/0193-tests-for-the-change.md),
+[0231](../decisions/0231-the-whole-suite-is-ci-s.md), [0470](../decisions/0470-ci-between-releases-and-one-way-to-release.md)).
 `pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
 start a host or a server or open network connections (most of the time), and *unit*, the rest.
 
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](../decisions/0122-every-browser-engine.md)).
-GitHub runs them on every push to main and every pull request (the Browsers workflow, a job for each).
+GitHub runs them on every push to `ci/main` and to a candidate, and every pull request (the Browsers workflow, a job for each).
 There a test that fails is run once more: one that then passes is reported **flaky** (each failed
 attempt an annotation on the run, its trace kept), not passed. `pnpm flaky` lists the tests that failed
 or were flaky in the Browsers workflow's last 30 runs (`pnpm flaky 60`: the last 60), most often first

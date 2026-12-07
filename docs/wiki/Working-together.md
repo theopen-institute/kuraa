@@ -138,8 +138,10 @@ naming it (and plainly, if it was in use within the hour), then revokes its key:
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
 identity, your identity's line, or your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
-red, also gives each workspace it is in a new secret, so it can come back only by joining each again; and, as
-it still holds your identity, the same dialog recovers your identity at once
+red, also gives each workspace it is in a new secret, so it can come back only by joining each again. A device that
+never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
+device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
+once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-second-identity-review.md))
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
@@ -155,7 +157,9 @@ credentials your devices share (reMarkable, Zotero, a backup's token, a voice se
 it was made, as the lost device had them too. A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), your devices settle which recovery is yours: each says which it
-saw, and the one more of them saw counts. One device keeps your identity
+saw, and the one more of them saw counts, each device only for a recovery that keeps it and no server's seat at all; if
+your identity was moved twice from one place (its key in two hands), the move your recovery key was used after counts,
+and a recovery ends such a dispute ([0473](../decisions/0473-the-second-identity-review.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
 and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
 device…** shows on another of yours, and moves it to a key made there; the device it leaves goes on as one vouched
@@ -170,7 +174,7 @@ person [create | export | import | recovery [saved] | recover <recovery key> | r
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
 email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
-workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
+workspace is. Adding a device of yours takes them to it. The desktop app and `pnpm
 host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
 `KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
 browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only

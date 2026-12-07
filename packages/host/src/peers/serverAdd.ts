@@ -10,16 +10,20 @@
 // - One message each way, JSON on a Protomux channel, each saying whose it is: `add` (the link) answered `joining` or
 //   `refused`; and 0451's `claim`, `people`, `admin-words`, `remove-admin` and `owner`.
 // - Whose (`as`, 0451): an identity's name, its log, and its key's signature over this connection's handshake hash, so
-//   a signature taken from one connection says nothing on another.
+//   a signature taken from one connection says nothing on another. From a device of yours not keeping the identity
+//   (0473 W1), the device's own signing key signs, its vouch from the identity said beside it: the server counts it
+//   while the identity's log keeps that vouch and no workspace it holds has the key revoked, for routine requests alone
+//   (changing the server's owner or admins needs the identity).
 import c from 'compact-encoding';
 import crypto from 'hypercore-crypto';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
 import { hkdf } from '../crypto.js';
 import { bootstrapNode, useDht } from './dht.js';
-import { readEvent, resolve, type KeyEvent } from './kel.js';
+import { readEvent, resolve, vouchCounts, type KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';
-import { IdentityKeyNeeded } from './person.js';
+import { IdentityKeyNeeded, type Vouched } from './person.js';
+import { vouchMessage } from './records.js';
 import { SECRET } from './serverLine.js';
 
 export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from './serverLine.js';
@@ -46,6 +50,19 @@ export interface AsIdentity {
   name: string;
   events: unknown[];
   proof: string;
+  /** Signed by a device of the person's, not the identity (0473 W1): its key, and the identity's vouch for it. */
+  device?: AsDevice;
+}
+
+/** A device's word beside an identity's log (0473 W1): its signing key, and the vouch the identity signed for it. */
+export interface AsDevice {
+  key: string;
+  /** The identity's key that vouched (its key then). */
+  personKey: string;
+  /** The name the vouch was signed with. */
+  name: string;
+  /** The identity's signature over vouchMessage(key, id, name). */
+  vouch: string;
 }
 
 /** An identity, as a computer of its person holds it: enough to sign for a request (its secret half null where not here: 0454). */
@@ -53,6 +70,8 @@ export interface IdentitySigner {
   name: string;
   events: KeyEvent[];
   secretKey: Buffer | null;
+  /** Where the identity's secret is not here (0473 W1): this device's signing key and the identity's vouch for it. */
+  device?: { secretKey: Buffer; vouched: Vouched } | null;
 }
 
 /** An identity a request was checked to come from (0451): its id, name and log, and the key that signed. */
@@ -61,6 +80,8 @@ export interface CheckedIdentity {
   name: string;
   events: KeyEvent[];
   key: string;
+  /** The key that signed is a device's of the person's, vouched for by `personKey` (0473 W1), not the identity's. */
+  device?: { personKey: string };
 }
 
 /** A person with a role, as a server lists them. */
@@ -91,12 +112,28 @@ const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
+/** What a device of the identity's signs instead (0473 W1): told apart from the identity's own word. */
+const deviceProofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0device\0`), hash, Buffer.from(name, 'utf8')]);
 
-/** An identity's word for a request on the connection whose handshake hash is `hash`. */
+/**
+ * An identity's word for a request on the connection whose handshake hash is `hash`: signed by the identity's key where
+ * it is here, else by this device's own key, vouched for (0473 W1); IdentityKeyNeeded where neither.
+ */
 export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
-  if (!who.secretKey) throw new IdentityKeyNeeded();
-  return { name: who.name, events: who.events, proof: crypto.sign(proofMessage(hash, who.name), who.secretKey).toString('hex') };
+  if (who.secretKey) return { name: who.name, events: who.events, proof: crypto.sign(proofMessage(hash, who.name), who.secretKey).toString('hex') };
+  const d = who.device;
+  if (!d || d.vouched.held) throw new IdentityKeyNeeded();
+  const key = crypto.keyPair(d.secretKey.subarray(0, 32)).publicKey.toString('hex');
+  return {
+    name: who.name,
+    events: who.events,
+    proof: crypto.sign(deviceProofMessage(hash, who.name), d.secretKey).toString('hex'),
+    device: { key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof },
+  };
 }
+
+const HEX64 = /^[0-9a-f]{64}$/;
+const HEX128 = /^[0-9a-f]{128}$/;
 
 /**
  * An identity's word, checked (0451): its log whole and not in dispute, and its key now signed over this connection's
@@ -110,6 +147,16 @@ export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity 
   if (events.some((e) => !e)) return null;
   const state = resolve(events as KeyEvent[]);
   if (!state || state.disputed) return null;
+  if (x.device !== undefined) {
+    // A device's word (0473 W1): its own key signed this connection, the identity vouched for that key, and the log
+    // still keeps it.
+    const d = x.device as Partial<AsDevice> | null;
+    if (!d || typeof d.key !== 'string' || !HEX64.test(d.key) || typeof d.personKey !== 'string' || typeof d.name !== 'string' || d.name.length > 200 || typeof d.vouch !== 'string' || !HEX128.test(d.vouch)) return null;
+    if (!verifyHex(d.key, deviceProofMessage(hash, x.name), x.proof)) return null;
+    if (!verifyHex(d.personKey, vouchMessage(d.key, state.id, d.name), d.vouch)) return null;
+    if (!vouchCounts(state, d.personKey, d.key)) return null;
+    return { id: state.id, name: x.name.trim(), events: state.events, key: d.key, device: { personKey: d.personKey } };
+  }
   if (!verifyHex(state.current, proofMessage(hash, x.name), x.proof)) return null;
   return { id: state.id, name: x.name.trim(), events: state.events, key: state.current };
 }
@@ -122,7 +169,9 @@ export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity 
 export function withKnownLog(who: CheckedIdentity, known: unknown[] | undefined): CheckedIdentity | null {
   const kept = (known ?? []).map(readEvent).filter((e): e is KeyEvent => !!e);
   const state = resolve([...kept, ...who.events], who.id);
-  if (!state || state.disputed || state.current !== who.key) return null;
+  if (!state || state.disputed) return null;
+  // A device's key counts while the log as either knows it keeps its vouch (0473 W1); the identity's, while it is its key.
+  if (who.device ? !vouchCounts(state, who.device.personKey, who.key) : state.current !== who.key) return null;
   return { ...who, events: state.events };
 }
 
@@ -133,6 +182,9 @@ function channelOn(socket: NoiseSocket, onmessage: (m: unknown) => void, onclose
   channel.open();
   return { send: (m: unknown) => message.send(m) };
 }
+
+/** A server's refusal of a word it could not check. */
+const UNCHECKED = 'your identity’s word for this could not be checked: update the app';
 
 /** A request as received, saying whose it is (0456: every one does), or null where it is not one. */
 function requestOf(m: unknown): (AddRequest & { as: AsIdentity }) | null {
@@ -184,7 +236,7 @@ export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promis
       else if (!r) a = { t: 'refused', message: 'Not a request this server takes' };
       else {
         const who = checkIdentity(r.as, socket.handshakeHash);
-        if (!who) a = { t: 'refused', message: 'your identity’s word for this could not be checked: update the app' };
+        if (!who) a = { t: 'refused', message: UNCHECKED };
         else {
           try {
             a = await o.answer(r, who);
@@ -246,16 +298,31 @@ export async function askServer(at: string, request: AddRequest, o: AskOptions):
       const timer = setTimeout(() => done(unreached()), o.ms ?? EXCHANGE_MS);
       timer.unref?.();
       socket.on('error', () => done(unreached()));
+      let byDevice = false;
       const ch = channelOn(socket, (m) => {
         const a = m as AddAnswer | null;
         if (a && typeof a.t === 'string' && ANSWERS.has(a.t)) done(null, a);
-        else if (a?.t === 'refused' && typeof a.message === 'string') done(new ServerAskError(`${who} refused: ${a.message}`, 'refused'));
+        else if (a?.t === 'refused' && typeof a.message === 'string') {
+          // Signed by this device (0473 W1): a server from before it reads no such word, and one that does refuses a
+          // device your identity no longer keeps.
+          const why = byDevice && a.message === UNCHECKED
+            ? 'this device’s word for your identity could not be checked: update the server, or do this on the device keeping your identity'
+            : a.message;
+          done(new ServerAskError(`${who} refused: ${why}`, 'refused'));
+        }
         else done(new ServerAskError(`${who} gave an answer this app does not read: update it`, 'refused'));
       }, () => done(new ServerAskError(`${who} closed the connection without answering: update it`, 'unreached')));
       // Signed over the handshake hash: known once the connection is open.
       void socket.opened.then((open) => {
         if (!open || !socket.handshakeHash) return done(unreached());
-        ch.send({ ...request, as: identityProof(socket.handshakeHash, o.as) });
+        let as: AsIdentity;
+        try {
+          as = identityProof(socket.handshakeHash, o.as);
+        } catch (e) {
+          return done(e as Error);
+        }
+        byDevice = !!as.device;
+        ch.send({ ...request, as });
       }, () => done(unreached()));
     });
   } finally {

@@ -119,6 +119,7 @@ export class ServerPeople {
   async seen(who: CheckedIdentity, known: (who: CheckedIdentity, log: unknown[] | undefined) => CheckedIdentity | null): Promise<CheckedIdentity> {
     const k = this.kept(who.id);
     const now = known(who, k?.events);
+    if (!now && who.device) throw new Error('your identity no longer keeps this device’s approval, as this server last heard: approve it again, or ask from a device still yours');
     if (!now) throw new Error('your identity’s key has been replaced since this computer last heard (a recovery): use a computer of yours that has it as it is now');
     if (k && (k.events.length !== now.events.length || k.name !== now.name)) {
       Object.assign(k, { events: now.events, name: now.name });

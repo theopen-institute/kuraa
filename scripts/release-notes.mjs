@@ -4,8 +4,9 @@
 //   node scripts/release-notes.mjs v0.19.3 v0.20.0     the notes v0.20.0 would have been drafted with
 //
 // The draft has these parts:
-// - "Update every device", when what devices say to each other changed: the peers' protocol (PROTOCOL) or
-//   how a room's session is led (ROOM_PROTOCOL).
+// - "Update every device", when what devices say to each other changed: the peers' protocol (PROTOCOL), said as
+//   a break only where the two versions no longer meet (MIN_PROTOCOL, 0121), or how a room's session is led
+//   (ROOM_PROTOCOL).
 // - "New", from the decision records added in the range.
 // - "Changes", from what was merged: the subjects of first-parent commits, without "Merge <branch>: ".
 //   Merges that say they change nothing Kuraa does (a module moved "as it was") are counted on one line.
@@ -42,13 +43,18 @@ export function draftNotes({ git, last, commit, tag, repo }) {
 
   // What devices say to each other.
   const [before, now] = [last ? at(last, LINK) : '', at(commit, LINK)];
-  const peers = constant(before, 'PROTOCOL') !== constant(now, 'PROTOCOL');
+  const bumped = constant(before, 'PROTOCOL') !== constant(now, 'PROTOCOL');
+  // Since 0121 a new protocol keeps syncing with devices on the one before, unless its oldest (MIN_PROTOCOL) is
+  // later than the older version's protocol, or the older's oldest later than the new one's (protocolsMeet).
+  const meet = (a, b) => Math.min(+constant(a, 'PROTOCOL'), +constant(b, 'PROTOCOL')) >= Math.max(+(constant(a, 'MIN_PROTOCOL') ?? 0), +(constant(b, 'MIN_PROTOCOL') ?? 0));
+  const peers = bumped && !(constant(before, 'MIN_PROTOCOL') && meet(before, now));
   const rooms = (constant(before, 'ROOM_PROTOCOL') ?? '1') !== (constant(now, 'ROOM_PROTOCOL') ?? '1');
-  if (last && (peers || rooms)) {
+  if (last && (bumped || rooms)) {
     out.push('## Update every device', '');
     const was = last.replace(/^v(\d+\.\d+).*/, '$1');
     if (peers) out.push(`**Devices on ${was} and devices on this version can't sync with each other.** Update every device to keep syncing.`, '');
-    else out.push(`**Devices on ${was} and devices on this version don't see each other's typing.** Their edits still meet, through git, once each side has saved. Update every device to keep working together live.`, '');
+    else if (rooms) out.push(`**Devices on ${was} and devices on this version don't see each other's typing.** Their edits still meet, through git, once each side has saved. Update every device to keep working together live.`, '');
+    if (bumped && !peers) out.push(`**Devices on ${was} still sync with this version**, but a device on ${was} drops what only this version says (PROTOCOL ${constant(before, 'PROTOCOL')} → ${constant(now, 'PROTOCOL')}: say what it misses). Update every device.`, '');
   }
 
   // Decided since the last release.

@@ -146,7 +146,7 @@ test('images dropped on a folder of the file list are asked about, added there a
   const dialog = page.getByTestId('add-images');
   await expect(dialog.getByTestId('add-image')).toHaveCount(1);
   await expect(dialog.getByTestId('add-image-alt')).toHaveCount(0);
-  await expect(dialog.getByTestId('add-images-total')).toContainText('even if it is deleted later');
+  await expect(dialog.getByTestId('add-images-total')).toContainText('even if deleted later');
   await expect(dialog.getByTestId('add-images-ok')).toBeEnabled();
   await dialog.getByTestId('add-images-ok').click();
   await expect(dialog).toHaveCount(0);

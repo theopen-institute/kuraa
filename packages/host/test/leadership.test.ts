@@ -383,8 +383,10 @@ function history(seed: number, n: number, ms: number): { twoHolders: string[]; p
 
 describe('the lead of a session over histories made at random (0246)', () => {
   const SEED = Number(process.env.KURAA_LEAD_SEED ?? 1);
-  it(`never two holders of one session, nor one passed over next; once all are linked and nothing happens, one holder all name (seeds ${SEED}…${SEED + 199})`, () => {
-    for (let seed = SEED; seed < SEED + 200; seed++) {
+  // 200 histories in four tests of 50: all at once took 50–60 s on a busy runner, at the edge of a test's minute.
+  const ranges = [0, 50, 100, 150].map((at) => [SEED + at, SEED + at + 49] as const);
+  it.each(ranges)('never two holders of one session, nor one passed over next; once all are linked and nothing happens, one holder all name (seeds %i…%i)', (first, last) => {
+    for (let seed = first; seed <= last; seed++) {
       const n = 3 + (seed % 4);
       const { twoHolders, passedFirst, end, said } = history(seed, n, 8000);
       expect(twoHolders, `seed ${seed}`).toEqual([]);

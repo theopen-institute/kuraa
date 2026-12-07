@@ -1,0 +1,45 @@
+// node scripts/lint-made.mjs: what is made from other files is as they make it, and sizes come from the page's scale
+// (0470). `pnpm lint` runs it after ESLint, so the cheap checks made before every merge catch what was otherwise found
+// only by a test, on CI, at a release's candidate: a merge changes what one of these is made from, another branch's
+// tests read the file as it was, and the candidate fails on it (each candidate from 0.22.1 to 0.25.0 had one).
+//
+// Each check is a script's own, run here as it is (all at once, a few seconds together); the tests that held them stay.
+//
+//   node scripts/theme-scale.mjs --check        sizes, radii and inner spacing from the scale   (theme.test)
+//   node scripts/shared-lists.mjs               the lists made from the table of what is shared (shared-modules.test)
+//   tsx scripts/json-schemas.ts --check         the JSON Schemas published for authors          (json-schemas.test)
+//   tsx scripts/may-lists.ts --check            Kuraa's own manifests' "may"                    (versions.test)
+//   node scripts/stale-specs.mjs                the browser specs' test ids, classes and wording, as the app has them
+//                                               (0472; the browser specs, on CI)
+import { execFile } from 'node:child_process';
+import console from 'node:console';
+import { resolve } from 'node:path';
+import process from 'node:process';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const node = (script, ...args) => [process.execPath, [script, ...args]];
+const tsx = (script, ...args) => [process.execPath, ['--import', 'tsx', script, ...args]];
+const CHECKS = [
+  { what: 'sizes from the page’s scale', run: node('scripts/theme-scale.mjs', '--check'), fix: 'node scripts/theme-scale.mjs' },
+  { what: 'the lists made from the table of what is shared', run: node('scripts/shared-lists.mjs'), fix: 'node scripts/shared-lists.mjs --write' },
+  { what: 'the JSON Schemas published for authors', run: tsx('scripts/json-schemas.ts', '--check'), fix: 'pnpm schemas' },
+  { what: 'Kuraa’s own manifests’ "may"', run: tsx('scripts/may-lists.ts', '--check'), fix: 'pnpm exec tsx scripts/may-lists.ts' },
+  { what: 'the browser specs', run: node('scripts/stale-specs.mjs'), say: 'look for names the app no longer has (bring them to its own; node scripts/stale-specs.mjs says them)' },
+];
+
+const results = await Promise.all(
+  CHECKS.map(
+    (c) =>
+      new Promise((done) =>
+        execFile(c.run[0], c.run[1], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) =>
+          done({ ...c, ok: !error, said: `${stdout}${stderr}`.trim() }),
+        ),
+      ),
+  ),
+);
+const failed = results.filter((r) => !r.ok);
+for (const r of failed) {
+  console.error(`lint-made: ${r.what} — ${r.say ?? `not as made (${r.fix} makes them so)`}:`);
+  if (r.said) console.error(r.said.replace(/^/gm, '  '));
+}
+process.exit(failed.length ? 1 : 0);

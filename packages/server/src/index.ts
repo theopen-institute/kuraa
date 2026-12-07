@@ -264,6 +264,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     name: o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, ''),
     ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
     join: (link) => hub.hub.join(link),
+    keyRevoked: (key) => hub.hub.keyRevoked(key),
     log: o.log,
   });
   part.use((req, res, url) => paired.api(req, res, url));

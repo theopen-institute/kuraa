@@ -23,7 +23,6 @@ export interface AppKeysContext {
   notice: Ref<Notice | null>;
   /** Show an update's release notes in the app (0262), and those of the releases since the version running, newest first (0296). */
   showReleaseNotes: (releases: ReleaseNotes[]) => void;
-  openSettingsHere: () => void;
   openSettings: () => void;
   toggleHelp: () => void;
   newDocument: () => void;
@@ -55,14 +54,14 @@ export function useAppKeys(ctx: AppKeysContext) {
     if (backspaceGoesBack(e)) e.preventDefault();
   }
 
-  // ⌘, (Ctrl+,) opens Settings at what is in front of you; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
+  // ⌘, (Ctrl+,) opens Settings, at You (0483), as ⌥⌘, does; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
   // searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait.
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
     const k = (spec: string) => keyMatches(e, spec);
     if (k(APP_KEYS.menu) && !dialogOpen()) {
       e.preventDefault();
-      ctx.openSettingsHere();
+      ctx.openSettings();
     } else if (k(APP_KEYS.help) && (helpOpen.value || !dialogOpen())) {
       e.preventDefault();
       ctx.toggleHelp();

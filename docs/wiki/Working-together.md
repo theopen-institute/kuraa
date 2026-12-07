@@ -141,7 +141,7 @@ identity, your identity's line, or your recovery key) gives it a new key and bri
 red, also gives each workspace it is in a new secret, so it can come back only by joining each again. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
-once, on any device of yours, which then keeps it ([0471](../decisions/0471-the-second-identity-review.md))
+once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-second-identity-review.md))
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
@@ -159,7 +159,7 @@ device of every workspace it was in gives that workspace a new secret, not only 
 the recovery key was used twice (a copy of it stolen), your devices settle which recovery is yours: each says which it
 saw, and the one more of them saw counts, each device only for a recovery that keeps it and no server's seat at all; if
 your identity was moved twice from one place (its key in two hands), the move your recovery key was used after counts,
-and a recovery ends such a dispute ([0471](../decisions/0471-the-second-identity-review.md)). One device keeps your identity
+and a recovery ends such a dispute ([0473](../decisions/0473-the-second-identity-review.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
 and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
 device…** shows on another of yours, and moves it to a key made there; the device it leaves goes on as one vouched

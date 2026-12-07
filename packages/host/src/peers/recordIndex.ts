@@ -22,7 +22,7 @@ export interface Held {
   about: Map<string, MemberRecord[]>;
   /** What a person said of a key, by kind, person, key and the identity's key that signed (records.ts, byPerson). */
   said: Map<string, MemberRecord[]>;
-  /** Who witnessed which change of whose log (witnessKey): each said once, whoever passed it on (0471, M2). */
+  /** Who witnessed which change of whose log (witnessKey): each said once, whoever passed it on (0473, M2). */
   witnessed: Set<string>;
 }
 

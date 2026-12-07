@@ -435,7 +435,7 @@ describe('a server’s web side (0170)', () => {
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
     // A browser approved from her app (a phished approval, say), its own key named among her devices: removed there
-    // (0471, H3), it is signed out, its passkey gone, while her other browsers stay signed in.
+    // (0473, H3), it is signed out, its passkey gone, while her other browsers stay signed in.
     const phished = new Browser(s.origin);
     const phishedKey = await web.newKey();
     const pp = await phished.call<{ id: string; code: string }>('/auth/api/pair', { present: phishedKey.publicKey });

@@ -68,7 +68,7 @@ export interface Passkey {
   /** What made it, as its browser said (the user agent, short). */
   label: string;
   /**
-   * The present key (0174) of the browser it was made in, as the app's approval named it (0471, H3): that browser,
+   * The present key (0174) of the browser it was made in, as the app's approval named it (0473, H3): that browser,
    * among your devices; removing it there removes this passkey, and ends the sessions it signed in.
    */
   present?: string;
@@ -93,7 +93,7 @@ export interface Session {
   made?: true;
   /**
    * The key the app's approval named for that browser (0174, step 3): on a shared computer, the one it may keep; on any,
-   * that browser among your devices, whose removal ends this session (0471, H3).
+   * that browser among your devices, whose removal ends this session (0473, H3).
    */
   present?: string;
 }
@@ -778,7 +778,7 @@ export class Seats {
   }
 
   /**
-   * Browsers its person removed from their devices (0471, H3): each a present key (0174) revoked, by their identity
+   * Browsers its person removed from their devices (0473, H3): each a present key (0174) revoked, by their identity
    * (Remove…) or by its own word (signing out). Its passkeys go, even the last (the person signs in again, approved by
    * the app), with their sealing of the keys; and the sessions it signed in, by those passkeys or as a shared computer.
    * How many browsers.

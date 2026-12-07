@@ -35,7 +35,7 @@ export interface Who {
 /**
  * Two changes at one place of a person's log, settled by their devices as witnesses (0454; 0453, H2): the one witnessed
  * by more of the signing keys that were theirs before it, a key of the log up to there having vouched for each and
- * none of those keys having revoked it, every one of the changes keeping it, and no server holding it (0471). A key
+ * none of those keys having revoked it, every one of the changes keeping it, and no server holding it (0473). A key
  * that witnessed both counts for neither; even, or none: a dispute. A thief with the recovery key alone, or one device,
  * cannot outweigh the person's other devices; nor one with a key moved from, whose keys the person's move does not keep,
  * and whose move the person's recovery after their own outweighs (kel.ts, rotatedBelow).
@@ -46,7 +46,7 @@ export function witnessSettle(list: MemberRecord[]): Settle {
   if (!witnesses.size) return () => null;
   const vouches = list.filter((r) => r.kind === 'vouch');
   const revocations = list.filter((r) => r.kind === 'revoke-key');
-  // Keys a server holds (0174: a vouch marked so, or the key's own word) change no one, so settle nothing (0471, M1).
+  // Keys a server holds (0174: a vouch marked so, or the key's own word) change no one, so settle nothing (0473, M1).
   const held = new Set([...vouches.filter((v) => v.held).map((v) => v.subject), ...list.filter((r) => r.kind === 'held').map((r) => r.subject)]);
   return (candidates, chain) => {
     const icp = chain[0]!;
@@ -56,7 +56,7 @@ export function witnessSettle(list: MemberRecord[]): Settle {
     const theirs = (k: string) => !held.has(k)
       && vouches.some((v) => v.person === id && v.subject === k && keys.has(v.personKey!))
       && !revocations.some((x) => x.person === id && x.subject === k && keys.has(x.personKey!));
-    // Each witness only for a change that keeps its key (0471): the change says the key is still the person's. Between
+    // Each witness only for a change that keeps its key (0473): the change says the key is still the person's. Between
     // moves, a key every one of them keeps (H1): a key moved from, which a thief may hold too, vouches for keys of their
     // own as if before the place, and those are in the thief's move's `keep`, never in the person's. Between
     // rotations, the one it witnessed: a rotation's key is new, so it vouched for nothing before the place.

@@ -249,7 +249,7 @@ async function write(file: string, p: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const before = await keptAt(file);
   const { body, stored } = await personBody(file, p, before);
-  // Beside it, flushed, then renamed over it (0471, L1: writeAtomic), so neither a crash nor a power cut leaves it
+  // Beside it, flushed, then renamed over it (0473, L1: writeAtomic), so neither a crash nor a power cut leaves it
   // half written or empty.
   await writeAtomic(file, body, { mode: 0o600 });
   // The same identity's key before (moved, recovered) taken out of the store; another identity's stays, kept aside.
@@ -296,7 +296,7 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   const recovery = crypto.keyPair();
   const events = [incept(k, recovery)];
   const p: Person = { name: name.trim(), ...k, ...logOf(events, k), only: true };
-  // Made here, marked before the identity is kept (0471, M4): stopped before its recovery key is, You says the key is
+  // Made here, marked before the identity is kept (0473, M4): stopped before its recovery key is, You says the key is
   // missing, never saved. A mark for an identity another made at once in its place is for no identity here: harmless.
   // Its folder made first, as createOnly would make it (a person's folder on a device several people use, 0402).
   await mkdir(dirname(file), { recursive: true });
@@ -443,7 +443,7 @@ export async function importPerson(code: string, file = personFile()): Promise<P
   }
   if (now && now.id === log.id && now.events.length === log.events.length && now.secretKey) return now;
   // The same identity recovered elsewhere since: the recovery key here was the one used, and is its key now. Only that
-  // (0471, M3): after a move the identity waits for the same recovery key, which may be here alone; and even a used one
+  // (0473, M3): after a move the identity waits for the same recovery key, which may be here alone; and even a used one
   // is kept aside, never deleted.
   if (now && now.id === log.id && (await recoveryUsed(file, log.events))) await aside(recoveryFile(file));
   const p: Person = { name, ...key, id: log.id, events: log.events };

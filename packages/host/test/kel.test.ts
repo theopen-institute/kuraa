@@ -114,7 +114,7 @@ describe('a move (0454): the identity handed to a new key, by its key now', () =
     expect(s.current).toBe(hex(k1));
   });
 
-  it('follows, of two moves at one place, the one the recovery key was used after (0471, H1), wherever that recovery was made', async () => {
+  it('follows, of two moves at one place, the one the recovery key was used after (0473, H1), wherever that recovery was made', async () => {
     const [k0, k1, k2, k3] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
     const icp = incept(k0, k1);
     const hers = await move([icp], edSigner(k0), p256Signer(), []);
@@ -129,7 +129,7 @@ describe('a move (0454): the identity handed to a new key, by its key now', () =
     expect(resolve([icp, theirs, hers, rot, other])!.disputed).toBe(true);
   });
 
-  it('recovers at the place two moves dispute, but never beside two recoveries (0471, H1)', async () => {
+  it('recovers at the place two moves dispute, but never beside two recoveries (0473, H1)', async () => {
     const [k0, k1, k2, k3] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
     const icp = incept(k0, k1);
     const one = await move([icp], edSigner(k0), p256Signer(), []);

@@ -389,7 +389,7 @@ describe('two recoveries at one place (0453, H2; 0454)', () => {
     // Her recovery, and one by whoever took a device with her recovery key on it: two at one place.
     const keep = [laptop, phone, tablet].map(hex);
     const hers = rotate(ada.events, ada.recovery, crypto.keyPair(), keep);
-    // A thief who keeps her devices too, so that they may count for theirs (0471: a witness counts only where kept).
+    // A thief who keeps her devices too, so that they may count for theirs (0473: a witness counts only where kept).
     const theirs = rotate(ada.events, ada.recovery, crypto.keyPair(), [...keep, hex(thief)], hers.at + 1);
     await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
     expect((await id.identityState(ada.id))?.disputed).toBe(true);
@@ -409,7 +409,7 @@ describe('two recoveries at one place (0453, H2; 0454)', () => {
     expect((await id.identityState(ada.id))?.disputed).toBe(true);
   });
 
-  it('count a device only for a recovery that keeps it (0471, H2): one it dropped is no witness of it', async () => {
+  it('count a device only for a recovery that keeps it (0473, H2): one it dropped is no witness of it', async () => {
     const { id } = repo();
     const ws = await id.found();
     await id.addRemote(hex(bo), 'bo');
@@ -426,7 +426,7 @@ describe('two recoveries at one place (0453, H2; 0454)', () => {
     expect((await id.identityState(ada.id))?.disputed).toBe(true);
   });
 
-  it('count no key a server holds (0471, M1), and each witness once, whoever passes it on (M2)', async () => {
+  it('count no key a server holds (0473, M1), and each witness once, whoever passes it on (M2)', async () => {
     const { id } = repo();
     const ws = await id.found();
     await id.addRemote(hex(bo), 'bo');
@@ -451,7 +451,7 @@ describe('two recoveries at one place (0453, H2; 0454)', () => {
   });
 });
 
-describe('two moves at one place (0471, H1)', () => {
+describe('two moves at one place (0473, H1)', () => {
   const witnessed = (ws: string, id: string, e: KeyEvent, key: { publicKey: Buffer; secretKey: Buffer }) =>
     signRecord({ kind: 'witness', workspace: ws, subject: eventHash(e), person: id, signer: hex(key), proof: sign(witnessMessage(id, eventHash(e)), key) }, bo);
 
@@ -561,7 +561,7 @@ describe('recovering an identity', () => {
     expect(await importPerson(exportPerson(made), first)).toMatchObject({ id: made.id, events: p.events });
   });
 
-  it('keeps the recovery key here when the identity’s line after a move is pasted, as it still waits for that key (0471, M3)', async () => {
+  it('keeps the recovery key here when the identity’s line after a move is pasted, as it still waits for that key (0473, M3)', async () => {
     const f = file();
     const made = await createPerson('Ada', f);
     expect(await recoveryState(f)).toBe('here');
@@ -573,7 +573,7 @@ describe('recovering an identity', () => {
     expect(readdirSync(dirname(f)).some((n) => n.startsWith('recovery.json.replaced-'))).toBe(false);
   });
 
-  it('takes no key whose public half is not its secret’s (0471, L2)', () => {
+  it('takes no key whose public half is not its secret’s (0473, L2)', () => {
     const k = crypto.keyPair();
     expect(keyFromSecret(k.secretKey.toString('hex'))?.publicKey.equals(k.publicKey)).toBe(true);
     const other = crypto.keyPair();

@@ -1,4 +1,4 @@
-# 0471 · The second identity review (2026-12-07): what 0454 left open, and the fixes
+# 0473 · The second identity review (2026-12-07): what 0454 left open, and the fixes
 
 Follows [0453](0453-identity-review-of-2026-12-07.md), whose fixes it checks, and
 [0454](0454-one-place-holds-your-identity.md), all six of whose steps were built and merged the same day. Interprets

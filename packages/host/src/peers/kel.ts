@@ -70,7 +70,7 @@ export function incept(key: KeyPair, recovery: { publicKey: Buffer }, at = Date.
 export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publicKey: Buffer }, keep: string[], at = Date.now()): Rotation {
   const state = resolve(log);
   if (!state) throw new Error('Not an identity');
-  // In dispute, the log ends at the place two changes were made from: a rotation there is followed over moves (0471,
+  // In dispute, the log ends at the place two changes were made from: a rotation there is followed over moves (0473,
   // H1); never a third beside two rotations, which only widens the dispute.
   const last = state.events[state.events.length - 1]!;
   if (state.disputed && log.some((e) => e.t === 'rot' && e.prior === eventHash(last))) throw new Error('This identity is in dispute: two different changes were made to it');
@@ -206,7 +206,7 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
     }
     const next = rotations.size ? rotations : moves;
     const candidates = [...next.values()];
-    // Two moves: the one the recovery key has been used after since (0471, H1). A move keeps the recovery key's
+    // Two moves: the one the recovery key has been used after since (0473, H1). A move keeps the recovery key's
     // commitment, so a rotation further down one branch is that key's word for the branch, which no one holding only
     // the key moved from can give; and a recovery made after the person's own move then takes the identity back,
     // even where the device recovering never saw the other move.

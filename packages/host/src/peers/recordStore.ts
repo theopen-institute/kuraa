@@ -137,7 +137,7 @@ export class RecordStore {
     // An event of a person's identity, or a policy operation, once, whoever passed it on.
     if (r.kind === 'key-event' && held.events.has(eventHash(r.event!))) return false;
     if (r.kind === 'policy' && held.ops.has(r.subject)) return false;
-    // A witness, once for its signer, change and person, whoever passed it on (0471, M2).
+    // A witness, once for its signer, change and person, whoever passed it on (0473, M2).
     if (r.kind === 'witness' && held.witnessed.has(witnessKey(r))) return false;
     // What a person says about a key, once, whoever passed it on (a vouch: the latest): once for
     // each of their identity's keys, so what a key no longer theirs signs never pushes out what theirs did.

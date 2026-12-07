@@ -13,7 +13,7 @@
 // alone, warning plainly that whoever has the device can still act as you. Where your identity is not here, the
 // warning says to recover it from Settings › You.
 //
-// Since 0454 one device keeps your identity (0471, W2): a lost device that does not (`holds` false, or this one keeps
+// Since 0454 one device keeps your identity (0473, W2): a lost device that does not (`holds` false, or this one keeps
 // it alone) held only its own key, and removing it is enough: no recovery is offered. One that does is recovered from
 // here even where this device has not the identity's key: recovered first (this device then keeps it), then removed.
 import { computed, onMounted, ref, shallowRef } from 'vue';
@@ -59,7 +59,7 @@ onMounted(async () => {
   if (me.value?.identity?.recovery === 'here') keyHere.value = await props.person.recoveryLine();
 });
 /**
- * Whether the device may hold your identity's key (0471, W2): not where this device keeps it alone, nor where your
+ * Whether the device may hold your identity's key (0473, W2): not where this device keeps it alone, nor where your
  * settings say another keeps it; otherwise (it does, or a copy from before 0454 may be anywhere) it may.
  */
 const mayHold = computed(() => {
@@ -113,7 +113,7 @@ async function confirm() {
       if (who.id !== me.value!.identity!.id) return void (error.value = S.account.recoverNotYours);
     }
     // The identity's key not here (0454: another device keeps it, the one lost): recovered first, which needs no key
-    // but the recovery key and leaves it kept here, then the device removed with it (0471, W2).
+    // but the recovery key and leaves it kept here, then the device removed with it (0473, W2).
     // (null: nowhere here; absent, an older host, which kept it here.)
     if (line && me.value?.identity?.keyHere === null) {
       if (!recoveredFirst.value) {
@@ -203,7 +203,7 @@ function cancel() {
           </label>
         </template>
       </div>
-      <!-- It held only its own key (0471, W2): removed, it is out; its workspaces get new secrets. -->
+      <!-- It held only its own key (0473, W2): removed, it is out; its workspaces get new secrets. -->
       <p v-else-if="elsewhere && keyOnly" class="menu-facts" data-testid="remove-device-key-only">{{ S.account.keyOnlyWhat(name) }}</p>
       <!-- Your identity elsewhere: what is left to do, from Settings › You. -->
       <p v-else-if="elsewhere" class="menu-facts remove-device-warning" role="alert" data-testid="remove-device-elsewhere-what"><strong>{{ S.account.elsewhereWarning }}</strong> {{ S.account.elsewhereWhat }}</p>

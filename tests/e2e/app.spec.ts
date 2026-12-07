@@ -362,7 +362,7 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   ]);
 });
 
-test('a device lost or stolen that never held your identity: removed, with no recovery (0471, W2)', async ({ page }) => {
+test('a device lost or stolen that never held your identity: removed, with no recovery (0473, W2)', async ({ page }) => {
   const id = 'a'.repeat(64);
   const IPHONE = '1'.repeat(64);
   // Kept on this device alone (0454): the iPhone held only its own key.

@@ -26,10 +26,13 @@ export function signOut(scope: string): void {
     .finally(() => location.replace('/auth/'));
 }
 
-/** This tab's present key's revocation, by the key (records.ts, revokeKeyMessage); null where none is kept for the tab. */
-async function retired(): Promise<{ key: string; proof: string } | null> {
+/**
+ * This tab's present key's revocation, by the key (records.ts, revokeKeyMessage); null where none is kept for the tab.
+ * `tab`: the seat's tab storage, where the page is not the app's (the account page, 0473 L8).
+ */
+export async function retired(tab?: Parameters<typeof tabKeys>[0]): Promise<{ key: string; proof: string } | null> {
   try {
-    const kept = tabKeys();
+    const kept = tabKeys(tab);
     if (!kept) return null;
     const key = await keyFromSecret(kept.present);
     return { key: key.publicKey, proof: await sign(revokeKeyText(key.publicKey), key) };

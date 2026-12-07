@@ -223,6 +223,16 @@ admins (M9); then the low findings.
   that identity. A code approved twice at once is approved by the first, the other refused, whole (`/approve-here`
   and the app's approval). The identity's line pasted for one request may come from a page at an `--allow-origin`
   origin (CORS allows `x-kuraa-identity`).
+- **Step 10, the other low findings** (L3, L5, L7, L8, L10, L12). One change signed twice (a secure chip's
+  signatures differ each time) is one change: events at one place with the same signed text are twins, followed as
+  one, and what follows any of them follows it (`follow`). A recovery keeps no key this device revoked, but those the
+  person takes back (`recoverPerson`'s `undo`). An ask from a seat (0467) dated before the computer started is
+  refused, as one answered before it started again could be replayed. The account page's Sign out revokes a present
+  key kept for that tab, as the app's does. A passkey the server refuses is said unknown to the authenticator where
+  the browser can (WebAuthn's `signalUnknownCredential`), and a passkey step tried twice says so. A page giving up on
+  its code for a new one withdraws it first (`DELETE /pair/<id>`), so an approval in its last seconds is refused, or,
+  where it came first, taken. Left of L8: a key kept for a tab is not revoked when the tab is closed (a page cannot
+  tell closing from reloading) or when its session ends elsewhere.
 
 ## Order
 
@@ -235,4 +245,5 @@ admins (M9); then the low findings.
 7. M5, M7.
 8. M9.
 9. L4, L6, L9, L11.
-10. L3, L5, L7, L8, L10, L12; W3 and W4.
+10. L3, L5, L7, L8, L10, L12.
+11. W3 and W4.

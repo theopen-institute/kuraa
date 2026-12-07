@@ -9,7 +9,7 @@ import { parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey
 import { identityId, incept, keyFromSecret, newBox, newKey, openBox, PRF_SALT, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
 import { makeBrowserStorage } from '@kuraa-writer/feature-kit/storage';
 import { TAB_KEYS, openKeys } from './present.js';
-import { forgetSignedOut, forgetUnscoped } from './signout.js';
+import { forgetSignedOut, forgetUnscoped, retired } from './signout.js';
 
 const root = document.getElementById('auth')!;
 let server = { name: 'this server', domain: location.hostname, signedIn: false };
@@ -76,6 +76,21 @@ async function createPasskey(options: PublicKeyCredentialCreationOptionsJSON): P
     response.clientExtensionResults = { ...results, prf: typeof enabled === 'boolean' ? { enabled } : {} } as typeof response.clientExtensionResults;
   }
   return response;
+}
+
+/**
+ * A passkey just made, given to the server by `finish`: where the server refuses it, the authenticator is told the
+ * passkey is unknown here (0473 L10), so it does not offer it ever after, where the browser can say so (the WebAuthn
+ * signal API); the refusal thrown on.
+ */
+async function keptOrForgotten<T>(options: PublicKeyCredentialCreationOptionsJSON, response: RegistrationResponseJSON, finish: () => Promise<T>): Promise<T> {
+  try {
+    return await finish();
+  } catch (e) {
+    const signal = (PublicKeyCredential as unknown as { signalUnknownCredential?: (o: { rpId: string; credentialId: string }) => Promise<void> }).signalUnknownCredential;
+    await signal?.call(PublicKeyCredential, { rpId: options.rp.id ?? location.hostname, credentialId: response.id }).catch(() => undefined);
+    throw e;
+  }
 }
 
 /** Run `fn` from a button, showing what goes wrong in `err`, the button off meanwhile. */
@@ -213,7 +228,12 @@ function pair(): void {
         return;
       }
       wait = 1500;
-      if (s.state === 'waiting' && Date.now() - shown > CODE_SHOWN_MS) return pair();
+      // A new code, the old one withdrawn first (0473 L12): unless it was approved meanwhile, which is then taken.
+      if (s.state === 'waiting' && Date.now() - shown > CODE_SHOWN_MS) {
+        const withdrawn = await call(`/pair/${id}`, undefined, 'DELETE').then(() => true, (e: Error & { status?: number }) => e.status !== 409);
+        if (withdrawn) return pair();
+        continue;
+      }
       if (s.state !== 'signed-in' && !(s.state === 'approved' && s.options)) continue;
       const given = await keysGiven(s, present, box);
       // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.
@@ -234,7 +254,7 @@ function makePasskey(pairing: string, name: string, options: PublicKeyCredential
   const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
   make.onclick = busy(make, err, async () => {
     const response = await createPasskey(options);
-    const { credential } = await call<{ credential: string }>(`/pair/${pairing}/passkey`, { response });
+    const { credential } = await keptOrForgotten(options, response, () => call<{ credential: string }>(`/pair/${pairing}/passkey`, { response }));
     await adopt(given);
     if (given) return lockKeys(credential, given.keys, intoApp);
     intoApp();
@@ -272,7 +292,7 @@ function join(): void {
     const pv = await vouchPresent(identity, id, [icp], who, present);
     show(el('h1', { textContent: 'Joining…' }), el('p', { className: 'muted', textContent: 'Copying the workspace to your place on this server. This can take a moment.' }));
     try {
-      const done = await call<{ name: string; credential: string }>('/join/finish', { ask, response, events: [icp], seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } });
+      const done = await keptOrForgotten(options, response, () => call<{ name: string; credential: string }>('/join/finish', { ask, response, events: [icp], seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } }));
       // The recovery key first (0473 M5): until the passkey seals them, the keys are in this page alone, and with it
       // a page closed or a sealing refused loses nothing that cannot be recovered.
       const keys: Unsealed = { v: 1, id, identity: identity.secretKey, present: present.secretKey };
@@ -384,7 +404,7 @@ function recover(o: { heading?: string; about?: string } = {}): void {
       testid: 'auth-make-passkey',
       run: async () => {
         const response = await createPasskey(r.options);
-        const done = await call<{ credential: string }>('/recover/finish', { ask: r.ask, response });
+        const done = await keptOrForgotten(r.options, response, () => call<{ credential: string }>('/recover/finish', { ask: r.ask, response }));
         lockKeys(done.credential, { v: 1, id, identity: key.secretKey, present: present.secretKey }, intoApp);
       },
     });
@@ -439,7 +459,7 @@ async function account(note = ''): Promise<void> {
     const asked = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {}).catch(unconfirmed);
     if (!asked) return;
     const response = await createPasskey(asked.options);
-    const { credential } = await call<{ credential: string }>('/passkeys/finish', { ask: asked.ask, response });
+    const { credential } = await keptOrForgotten(asked.options, response, () => call<{ credential: string }>('/passkeys/finish', { ask: asked.ask, response }));
     // Your keys in this browser (0174): the new passkey given them too, opened first with one that has them.
     if (me.kind !== 'held') await keysFor(credential, me.seat, err);
     await account();
@@ -476,7 +496,10 @@ async function account(note = ''): Promise<void> {
     err.textContent = keys ? 'Approved, with a key of its own: that browser can make its passkey now.' : `Approved: that browser can make its passkey now. It has no key for changing the workspace${why ? ` (${why})` : ''}: approve it from the Kuraa app for one.`;
   });
   // What was kept in this browser for them goes too (0173).
-  const out = button('Sign out', () => void call('/signout', {}).then(() => forgetSignedOut(me.seat)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
+  // A present key kept for this tab alone revoked by its own word as it goes, as the app's Sign out does (0473 L8).
+  const out = button('Sign out', () => void retired(makeBrowserStorage({ scope: me.seat, shared: false }).tab)
+    .then((present) => call('/signout', present ? { present } : {}))
+    .then(() => forgetSignedOut(me.seat)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
   const others = button('Sign out everywhere else', () => void call('/signout-others', {}).then(() => account()));
   show(
     el('h1', { textContent: me.name }),

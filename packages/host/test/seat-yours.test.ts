@@ -157,6 +157,7 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
 
   it('refuses an ask the server could make itself, and one answered already', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const before = Date.now() - 1000;
     const laptop = await computer(ada, 'Laptop');
     const s = await seat(ada, (await laptop.you.source())!);
     try {
@@ -183,6 +184,9 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       const ask = signedBy(s.browser);
       expect(await peers.yours.ask(link, ask)).toEqual([]);
       await expect(peers.yours.ask(link, ask)).rejects.toThrow(/answered already/);
+      // Asked before the laptop started (0473, L7): it may have answered it then, before it started again.
+      const earlier = { ...base, at: before, nonce: yoursNonce() };
+      await expect(peers.yours.ask(link, { ...earlier, key: hex(s.browser), signature: crypto.sign(yoursAskMessage(peers.node.myKey, earlier), s.browser.secretKey).toString('hex') })).rejects.toThrow(/before this computer started/);
       // Too old.
       const old = { ...base, at: Date.now() - 10 * 60_000, nonce: yoursNonce() };
       await expect(peers.yours.ask(link, { ...old, key: hex(s.browser), signature: crypto.sign(yoursAskMessage(peers.node.myKey, old), s.browser.secretKey).toString('hex') })).rejects.toThrow(/too long ago/);

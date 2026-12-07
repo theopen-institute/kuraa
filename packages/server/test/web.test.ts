@@ -652,6 +652,9 @@ describe('a server’s web side (0170)', () => {
     const pair = await b.call<{ id: string }>('/auth/api/pair', {});
     // Every second and a half for ten minutes would be 400; two people behind one address, pairing at once, twice that.
     for (let i = 0; i < 80; i++) expect((await b.call(`/auth/api/pair/${pair.body.id}`)).status).toBe(200);
+    // Given up for a new code (0473 L12): withdrawn, so nothing approves it now.
+    expect((await b.call(`/auth/api/pair/${pair.body.id}`, undefined, { method: 'DELETE' })).status).toBe(200);
+    expect((await b.call(`/auth/api/pair/${pair.body.id}`)).status).toBe(404);
     expect((await b.call('/auth/api/info')).status).toBe(200);
     // What guesses still is counted: a passkey's question asked too often, from one address, is refused.
     const asked: number[] = [];

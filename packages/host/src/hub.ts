@@ -1891,6 +1891,8 @@ export class Hub {
 
   /** Asks of seats answered here lately (0467), by nonce, with when: each answered once. */
   private readonly seatAsks = new Map<string, number>();
+  /** When this hub started: an ask dated before may have been answered before it started again (0473, L7). */
+  private readonly askedAfter = Date.now();
 
   /**
    * A seat of yours asking this computer for your workspaces (0467). Answered only where the asking device is yours, the
@@ -1910,6 +1912,8 @@ export class Hub {
     if (!hcrypto.verify(yoursAskMessage(asker, ask), Buffer.from(ask.signature, 'hex'), Buffer.from(ask.key, 'hex'))) throw new Error('its signature is not that key’s');
     for (const [n, at] of this.seatAsks) if (at < now - 2 * SEAT_ASK_MS) this.seatAsks.delete(n);
     if (this.seatAsks.has(ask.nonce)) throw new Error('it was answered already');
+    // Those answered are kept in memory alone: one dated before this start may be one answered then, replayed.
+    if (ask.at < this.askedAfter) throw new Error('it was asked before this computer started again: ask again');
     this.seatAsks.set(ask.nonce, now);
     this.log(`your workspaces: ${ask.op === 'list' ? 'listed' : 'an entry given'} to a browser of yours on a server`);
     return ask.op === 'list' ? this.yours.forSeat(ask.held) : this.yours.entryForSeat(ask.workspace!, ask.held);

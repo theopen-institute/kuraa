@@ -1,0 +1,98 @@
+# A release made by GitHub once CI passes on its candidate (decision 0452), so that it needs no computer awake for it.
+# Asked for by pnpm release <version> --when-green in the main checkout: everything it can check then is checked, and
+# the release's notes are left on the candidate, as a note in refs/notes/release. Each time Check, Tauri or Browsers
+# finishes on a candidate, this asks whether all three have passed on its tip; once they have, it runs pnpm release
+# <version> --on-green, which makes the release commit and its tag on the candidate, with those notes, and pushes them,
+# as pnpm release would here: Check runs on it, and the Release workflow builds and publishes it (release.yml).
+#
+# Nothing asked, CI still running, or something failed (fixed on the candidate, or re-run): nothing done, and said.
+# Main gets the version by merge-to-main in the main checkout, as after any release: pnpm release <version> there
+# brings the candidate to the release first.
+#
+# The push is made with RELEASE_PUSH_TOKEN, a fine-grained token of the owner's (Contents: write on this repository):
+# a push made with the workflow's own token starts no workflow, so Check, and the release after it, would never run;
+# and only the owner may make a v* tag (the repository's ruleset).
+name: "Release: on green"
+
+on:
+  workflow_run:
+    workflows: ["CI: Check", "CI: Tauri", "CI: Browsers"]
+    types: [completed]
+    branches: ['candidate/**']
+
+permissions:
+  contents: read
+  actions: read
+
+# One at a time for a candidate: the last of the three to pass releases it; another finishing with it finds it released.
+concurrency:
+  group: release-on-green-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'candidate/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+          fetch-depth: 0
+          # Each step says which token it reaches origin with: the workflow's to read, the owner's to push.
+          persist-credentials: false
+      - name: Asked for, and not released yet
+        id: asked
+        env:
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HAS_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN != '' }}
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git remote set-url origin "https://x-access-token:${READ_TOKEN}@github.com/${REPO}.git"
+          tag=${BRANCH#candidate/}
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "$tag is released already: nothing to do."
+            exit 0
+          fi
+          # Asked for: a note of release's naming it, on some commit (pnpm release --on-green finds which, and that it
+          # is the candidate's).
+          if ! git fetch --quiet origin '+refs/notes/release:refs/notes/release' 2>/dev/null; then
+            echo "No release has been asked for on green (pnpm release <version> --when-green): nothing to do."
+            exit 0
+          fi
+          found=false
+          for note in $(git notes --ref=refs/notes/release list | awk '{ print $1 }'); do
+            if [ "$(git cat-file -p "$note" | head -1)" = "Kuraa-Release: $tag" ]; then found=true; fi
+          done
+          if [ "$found" != true ]; then
+            echo "$tag was not asked to be released on green (pnpm release ${tag#v} --when-green): nothing to do."
+            exit 0
+          fi
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "::error::$tag was asked to be released on green, but this repository has no RELEASE_PUSH_TOKEN secret: a fine-grained token of the owner's with Contents: write (decision 0452). Add it and re-run this, or release from the main checkout: pnpm release ${tag#v}."
+            exit 1
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - if: steps.asked.outputs.go == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.asked.outputs.go == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: steps.asked.outputs.go == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Release it, once all three have passed
+        if: steps.asked.outputs.go == 'true'
+        env:
+          # The API, for how CI went (the workflow's token reads it); git, for the push, the owner's token.
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.asked.outputs.version }}
+        run: |
+          git remote set-url origin "https://x-access-token:${RELEASE_PUSH_TOKEN}@github.com/${REPO}.git"
+          git config user.name "Kuraa release (on green)"
+          git config user.email "release@kuraa.invalid"
+          node scripts/release.mjs "$VERSION" --on-green

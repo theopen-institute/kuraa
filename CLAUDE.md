@@ -90,7 +90,10 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   own, merged like any other (`gh run list --branch main` shows how the last pushes went). A release
   goes out from its candidate branch, tested there and fixed there without what `main` has had since:
   `pnpm release --candidate <version>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md),
-  [0272](docs/decisions/0272-every-release-from-its-candidate.md)).
+  [0272](docs/decisions/0272-every-release-from-its-candidate.md)). With its notes written, `pnpm release <version>
+  --when-green` has GitHub release it once CI passes on it, nothing here needing to be awake
+  ([0452](docs/decisions/0452-a-release-made-on-green.md)); `pnpm release <version>` here then brings the candidate to
+  the release for merge-to-main.
 - **The chat making a release fixes the flaky tests it meets** ([0341](docs/decisions/0341-a-release-commit-checked-for-its-version.md)).
   On CI a failed test is tried again (vitest twice, Playwright once), and one that passes then is
   *flaky*: listed in Check's job summary ("Flaky Tests") and Browsers' (Playwright's flaky count),

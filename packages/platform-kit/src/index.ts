@@ -274,8 +274,17 @@ export interface SystemNotification {
   body?: string;
   /** One of a kind at a time: showing another with the same tag takes the last one's place (sync trouble, say). */
   tag?: string;
-  /** What clicking it opens: a document of a workspace, by the workspace's id and the document's path; else the app. */
-  open?: { workspace: string; path?: string };
+  /**
+   * What clicking it opens: a document of a workspace, by the workspace's id and the document's path; else the app. On
+   * a device of several people (0479), whose workspace it is (`person`, as `SystemNotification.person`).
+   */
+  open?: { workspace: string; path?: string; person?: string };
+  /**
+   * Whose it is, on a device several people are signed in on at once (0479): a word of letters and digits naming them
+   * on this device. Their own taken away as they sign out (`clear(person)`), and a tag is theirs alone.
+   * @since platform.notify 1.2
+   */
+  person?: string;
 }
 
 /**
@@ -292,12 +301,13 @@ export interface NotifyService {
    */
   allow(): Promise<boolean>;
   /** Told when one is clicked, with what it opens. Returns how to stop. Absent on the host's side: the app opens it. */
-  onOpen?(fn: (open: { workspace: string; path?: string }) => void): () => void;
+  onOpen?(fn: (open: { workspace: string; path?: string; person?: string }) => void): () => void;
   /**
    * Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the device, whose
-   * they were). An app from before does nothing. @since platform.notify 1.1
+   * they were); `person`, only theirs (0479: `SystemNotification.person`, @since platform.notify 1.2). An app from
+   * before does nothing. @since platform.notify 1.1
    */
-  clear?(): Promise<void>;
+  clear?(person?: string): Promise<void>;
 }
 
 /**
@@ -325,6 +335,12 @@ export interface SearchItem {
   description?: string;
   /** Its words, which it is found by and are not shown. */
   text?: string;
+  /**
+   * Whose it is, on a device several people are signed in on at once (0479): a word of letters and digits naming them
+   * on this device. Kept with their own (its domain `<person>.<workspace>`), its link saying it (`&person=`).
+   * @since platform.searchIndex 1.1
+   */
+  person?: string;
 }
 
 /**
@@ -336,12 +352,12 @@ export interface SearchItem {
 export interface SearchIndexService {
   /** Each given, in place of what the index had of the same document. */
   put(items: SearchItem[]): Promise<void>;
-  /** These of a workspace's documents, by path, taken out. */
-  remove(workspace: string, paths: string[]): Promise<void>;
-  /** All of a workspace's taken out. */
-  forget(workspace: string): Promise<void>;
-  /** All of Kuraa's taken out. */
-  clear(): Promise<void>;
+  /** These of a workspace's documents, by path, taken out: `person`'s, where they were given as theirs. */
+  remove(workspace: string, paths: string[], person?: string): Promise<void>;
+  /** All of a workspace's taken out: `person`'s, where they were given as theirs. */
+  forget(workspace: string, person?: string): Promise<void>;
+  /** All of Kuraa's taken out; `person`, all of theirs alone (0479, @since platform.searchIndex 1.1). */
+  clear(person?: string): Promise<void>;
 }
 
 /**
@@ -610,10 +626,10 @@ const FROM_CALLS: {
   notify: (call, listen) => ({
     show: (n) => call('show', notificationJson(n)).then((v) => v === true, () => false),
     allow: () => call('allow').then((v) => v === true, () => false),
-    clear: () => call('clear').then(() => undefined, () => undefined),
+    clear: (person) => call('clear', ...(typeof person === 'string' ? [person] : [])).then(() => undefined, () => undefined),
     ...(listen
       ? {
-          onOpen: (fn: (open: { workspace: string; path?: string }) => void) =>
+          onOpen: (fn: (open: { workspace: string; path?: string; person?: string }) => void) =>
             listen('open', (said) => {
               const o = openedOf(said);
               if (o) fn(o);
@@ -623,9 +639,9 @@ const FROM_CALLS: {
   }),
   searchIndex: (call) => ({
     put: async (items) => void (await call('put', items.map(searchItemJson))),
-    remove: async (workspace, paths) => void (await call('remove', String(workspace), paths.map(String))),
-    forget: async (workspace) => void (await call('forget', String(workspace))),
-    clear: async () => void (await call('clear')),
+    remove: async (workspace, paths, person) => void (await call('remove', String(workspace), paths.map(String), ...(typeof person === 'string' ? [person] : []))),
+    forget: async (workspace, person) => void (await call('forget', String(workspace), ...(typeof person === 'string' ? [person] : []))),
+    clear: async (person) => void (await call('clear', ...(typeof person === 'string' ? [person] : []))),
   }),
   keyStore: (call) => ({
     get: (name) => call('get', String(name)).then((v) => (typeof v === 'string' ? v : null)),
@@ -670,7 +686,8 @@ export function notificationJson(n: SystemNotification): Json {
   const out: { [k: string]: Json } = { title: String(n.title) };
   if (typeof n.body === 'string') out.body = n.body;
   if (typeof n.tag === 'string') out.tag = n.tag;
-  if (n.open && typeof n.open.workspace === 'string') out.open = { workspace: n.open.workspace, ...(typeof n.open.path === 'string' ? { path: n.open.path } : {}) };
+  if (n.open && typeof n.open.workspace === 'string') out.open = { workspace: n.open.workspace, ...(typeof n.open.path === 'string' ? { path: n.open.path } : {}), ...(typeof n.open.person === 'string' ? { person: n.open.person } : {}) };
+  if (typeof n.person === 'string') out.person = n.person;
   return out;
 }
 
@@ -679,14 +696,15 @@ export function searchItemJson(item: SearchItem): Json {
   const out: { [k: string]: Json } = { workspace: String(item.workspace), path: String(item.path), title: String(item.title) };
   if (typeof item.description === 'string') out.description = item.description;
   if (typeof item.text === 'string') out.text = item.text;
+  if (typeof item.person === 'string') out.person = item.person;
   return out;
 }
 
 /** What a click opens, as the app says it: null where it says nothing that can be opened. */
-export function openedOf(said: unknown): { workspace: string; path?: string } | null {
+export function openedOf(said: unknown): { workspace: string; path?: string; person?: string } | null {
   const o = (said ?? {}) as { [k: string]: unknown };
   if (typeof o.workspace !== 'string' || !o.workspace) return null;
-  return { workspace: o.workspace, ...(typeof o.path === 'string' && o.path ? { path: o.path } : {}) };
+  return { workspace: o.workspace, ...(typeof o.path === 'string' && o.path ? { path: o.path } : {}), ...(typeof o.person === 'string' && o.person ? { person: o.person } : {}) };
 }
 
 /** The facts as the app says them: only what the contract names, each a boolean. */

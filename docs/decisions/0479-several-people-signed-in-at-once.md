@@ -5,7 +5,7 @@ narrows [0136](0136-what-a-review-of-the-whole-application-found.md)'s *one app 
 with a hub for each person signed in. Keeps 0402's option A (nothing sealed) and
 [0454](0454-one-place-holds-your-identity.md) (one place holds your identity).
 
-**Status: decided by the owner (2026-12-07); being built, in the steps below: steps 1 and 2 built.**
+**Status: decided by the owner (2026-12-07); being built, in the steps below: steps 1 to 3 built.**
 
 ## Why
 
@@ -143,9 +143,50 @@ Each a merge of its own.
    at quitting and suspending. **The git program** (0283) is each hub's own (`HostOptions.gitProgram`, from its
    person's settings; `repositoryAt`'s `program`), no longer set for the whole process as a hub starts.
    - **Left for step 3**: the key store's log is still the process's, as the last hub set it.
-3. **The device's services by person**: the system's search tagged, notifications, links, Shortcuts and `--open`
-   routed, a phone's rounds and push wake for everyone signed in, the Files app.
-4. **Computers**: a window for each person (`shell.rs`, `tray.rs`), the People menu, the menu-bar icon's list, quit,
-   update and open at login for every hub.
+3. **The device's services by person**. *Built.* Whose a thing is, as the system is told, is a word: the person's
+   folder, the first person's `first` (`personTag`).
+   - **The system's search**: each person's record in their own data (the first person's where the device's was), its
+     documents given as theirs (`SearchItem.person`; their domain in the index `<person>.<workspace>`, their link
+     `kuraa://open?…&person=`), and theirs alone cleared as they sign out or their folder becomes another's
+     (`clear(person)`, `forget` and `remove` by person: platform.searchIndex 1.1, on a Mac and an iPhone). A record from
+     before (version 1) has each of its workspaces taken out as it was given, by its id, once.
+   - **Notifications**: each says whose it is (`SystemNotification.person`, and in what a click opens), known in the
+     system's centre by its person's (`kuraa-tag:<person>:<tag>`, so a tag is theirs alone), and theirs alone taken away
+     as they sign out (`clear(person)`, as the centre lists them: platform.notify 1.2).
+   - **Links, search results and notifications clicked** go to the page in the window, which asks its hub whose they
+     are (`GET /hub/api/people/whose`, by the person they say, else by the workspace they name): this window's person's
+     open as before; someone else's signed in here is not opened in this person's (a workspace of the same id or name)
+     but said to be theirs. Opening it in their window is step 4's, as their window is.
+   - **A phone**: a background round (0327) and a push's wake (0400) sync everyone signed in, side by side in the time
+     given; everyone signed in keeps their workspaces in the Files app, those signed out none, and someone signed out
+     beside the window's person has theirs put out of sight at once (`DeviceHubOptions.signedOut`).
+   - **The key store's log** is each person's: their hub's, where what the store does with theirs is said
+     (`personHere`'s log, `systemKeyStore(path)`).
+   - **Left for step 4**: `--open` and a second launch add a folder to the window's person's list (refused, naming
+     whose, where someone else signed in has it open: step 2), and the app's update notice is the window's person's.
+   - **Found on the way**: the page took the first person listed as signed in for its own, wrong once several are; it
+     now reads whose its window is (`signedIn`).
+4. **Computers**. *Built.* The host tells the shell who is signed in as it changes (`DeviceHubOptions.changed`, its
+   `people` event: the window's person, those beside with their hub's address and code, those kept here not signed
+   in), and the shell (`people.rs`) keeps a window for each person beside (`person-<tag>`), loading their hub's page
+   alone (its own origin, the address and code in the page's fragment), made as the main one is
+   (`desktop::kuraa_window`).
+   - **Their windows**: someone signed in from the menus has theirs shown; those signed in as the app starts are shown
+     as the main window is (out of sight when it starts at login in the menu bar). Closing one hides it, its person
+     still signed in and syncing; signing out closes it; quitting and restarting to update close them all, after every
+     hub is stopped and saved (step 2). Its title says whose it is where more than one person is signed in.
+   - **The People menu** in the menu bar: everyone signed in, the person of the window in front ticked, each bringing
+     their window forward; **New Window As** with everyone kept here not signed in, signing them in beside and opening
+     their window; **Sign Out…**, Settings › You (0484) in the window in front.
+   - **The menu-bar icon's menu** (0244) lists everyone signed in where there are several, each opening their window.
+     The app leaves the Dock only once none of its windows is shown.
+   - **To the right window**: a notification clicked and a search result or link saying whose it is (step 3) go to
+     their person's window; the menu bar's page items, reload and developer tools to the window in front; the device's
+     facts and the update notices to every window. A person's window may not quit the app (`leave`), and its *home*
+     loads their hub's page again.
+   - **Left for step 5**: **Someone new…** (the welcome's other two ways, from the page), a window's colour.
+   - **Left for later**: a person's window comes back hidden after a restart to update (the main one alone is
+     remembered as shown); `--open` and a second launch still go to the window's person; the page's menu items (0384's
+     menu bar) are the app's, so the last page to set them wins. None of it tried yet in the app itself.
 5. **The page**: the header menu's people, **Sign in someone else…**, switching on a phone, a window's name and colour.
    The wiki's page on people and devices updated.

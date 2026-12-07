@@ -179,8 +179,8 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
     // In the home folder, never Documents: iCloud keeps Documents on many Macs (0103). Another person's by their name,
     // as it is once the welcome has made them one.
     defaultRoot: first ? defaultWorkspacesFolder() : () => `${defaultWorkspacesFolder()} (${person.label()})`,
-    // Who is signed in, and the system's search record that is the computer's, whoever's documents it holds (0402).
-    ...(person.people ? { people: person.people, systemSearch: { file: join(DATA, '.kuraa-system-search.json'), owner: person.folder } } : {}),
+    // Who is signed in, and their system's search record, in their own data: each person's documents theirs (0479).
+    ...(person.people ? { people: person.people, systemSearch: { file: join(person.data, '.kuraa-system-search.json'), owner: person.folder } } : {}),
     // Loopback: the person using the app is its owner (Preferences, Open a folder…, identity, online copy).
     host: '127.0.0.1',
     port: address.port,
@@ -222,7 +222,38 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
 }
 
 /** This app's hub: the signed-in person's (0402), one at a time. */
-const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), memory, log: (m) => console.log(`[desktop] ${m}`) });
+const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), memory, changed: () => peopleChanged(), log: (m) => console.log(`[desktop] ${m}`) });
+
+/**
+ * Who is signed in (0479): the window's person, those beside them with their hubs' addresses and access codes (none
+ * while theirs is closed, memory short), and those kept here who may sign in beside them (their keys here). For the
+ * shell: a window for each, the People menu, the menu bar icon's list. None where the device keeps one person alone.
+ */
+async function signedIn(): Promise<object | null> {
+  if (!PEOPLE) return null;
+  const list = await PEOPLE.list();
+  const name = (folder: string) => list.find((p) => p.folder === folder)?.name ?? null;
+  const window = PEOPLE.signedIn();
+  const also = PEOPLE.alsoSignedIn();
+  return {
+    window: { folder: window, name: name(window) },
+    beside: also.map((folder) => {
+      const h = device.alongside.get(folder);
+      return { folder, name: name(folder), ...(h ? { url: h.url, token: h.token } : {}) };
+    }),
+    kept: list.filter((p) => p.keys && !p.signedIn && p.name).map((p) => ({ folder: p.folder, name: p.name })),
+  };
+}
+
+/** Told the shell, once for changes close together. */
+let peopleTelling: ReturnType<typeof setTimeout> | null = null;
+function peopleChanged(): void {
+  if (peopleTelling) return;
+  peopleTelling = setTimeout(() => {
+    peopleTelling = null;
+    void signedIn().then((p) => p && tell({ event: 'people', ...p }), (e: Error) => console.error(`[desktop] who is signed in: ${e.message}`));
+  }, 50);
+}
 
 /** This app's hub, started if it is not running (or the one starting). */
 const ensureHub = (): Promise<RunningHub> => device.ensure();
@@ -303,6 +334,14 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   memory: async (r) => {
     memory.short(r.level);
     return null;
+  },
+  // Who is signed in (0479), as the shell is told it as it changes.
+  people: async () => signedIn(),
+  // Someone kept here signed in beside the others (0479: the People menu's New Window As): their hub's address and code.
+  signInAlso: async (r) => {
+    const folder = text(r.folder) ?? '';
+    const h = await device.signInAlso(folder);
+    return { folder, url: h.url, token: h.token };
   },
   notice: async (r) => {
     device.current?.hub.notice(r.notice);

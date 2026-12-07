@@ -13,14 +13,35 @@ pub fn offered() -> bool {
     cfg!(target_os = "macos") && std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/Contents/MacOS/")).unwrap_or(false)
 }
 
-/// What a click opens, as the page is told it: `{ workspace, path? }`; none where it says nothing that can be opened.
+/// What a click opens, as the page is told it: `{ workspace, path?, person? }` (whose, 0479); none where it says nothing
+/// that can be opened.
 pub fn opened(said: &Value) -> Option<Value> {
     let workspace = said.get("workspace")?.as_str().filter(|w| !w.is_empty())?;
     let mut out = json!({ "workspace": workspace });
     if let Some(path) = said.get("path").and_then(Value::as_str).filter(|p| !p.is_empty()) {
         out["path"] = json!(path);
     }
+    if let Some(person) = crate::spotlight::person_of(said.get("person")) {
+        out["person"] = json!(person);
+    }
     Some(out)
+}
+
+/// What a notification is known by in the centre: a tag's takes the last one's place, any other is its own; each its
+/// person's where it is someone's (0479), so that a tag is theirs alone and theirs are taken away alone.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn request_id(tag: Option<&str>, person: Option<&str>, now: u128) -> String {
+    let whose = person.map(|p| format!("{p}:")).unwrap_or_default();
+    match tag {
+        Some(tag) => format!("kuraa-tag:{whose}{tag}"),
+        None => format!("kuraa:{whose}{now}"),
+    }
+}
+
+/// Whether a notification, by what it is known by, is this person's (request_id).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn persons(id: &str, person: &str) -> bool {
+    id.strip_prefix("kuraa-tag:").or_else(|| id.strip_prefix("kuraa:")).is_some_and(|rest| rest.strip_prefix(person).is_some_and(|r| r.starts_with(':')))
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -32,6 +53,14 @@ fn bounded(s: &str, most: usize) -> String {
 /// A click, told: the window shown and in front, and the page told what it opens.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn clicked(app: &tauri::AppHandle, open: Option<Value>) {
+    // Someone's signed in beside the window's person (0479): their window, told.
+    if let Some(label) = open.as_ref().and_then(|o| o.get("person")).and_then(Value::as_str).and_then(crate::people::for_tag) {
+        crate::people::show_label(app, &label);
+        if let Some(open) = open {
+            crate::people::emit_to(app, &label, "platform", json!({ "service": "notify", "event": "open", "value": open }));
+        }
+        return;
+    }
     crate::tray::show_window(app);
     if let (Some(open), Some(shell)) = (open, tauri::Manager::try_state::<crate::shell::Shared>(app)) {
         shell.emit(app, "platform", json!({ "service": "notify", "event": "open", "value": open }));
@@ -40,16 +69,17 @@ fn clicked(app: &tauri::AppHandle, open: Option<Value>) {
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use super::{bounded, clicked, opened};
+    use super::{bounded, clicked, opened, persons, request_id};
     use block2::RcBlock;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject};
     use objc2::{define_class, msg_send, AllocAnyThread};
-    use objc2_foundation::{NSDictionary, NSError, NSString};
+    use objc2_foundation::{NSArray, NSDictionary, NSError, NSString};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest, UNNotificationResponse, UNUserNotificationCenter,
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification, UNNotificationRequest, UNNotificationResponse, UNUserNotificationCenter,
         UNUserNotificationCenterDelegate,
     };
+    use std::ptr::NonNull;
     use serde_json::Value;
     use std::sync::{Mutex, OnceLock};
     use tauri::AppHandle;
@@ -101,11 +131,36 @@ mod mac {
         std::mem::forget(clicks);
     }
 
-    /// Every one of Kuraa's taken away: those shown and those waiting (0402: someone signing out).
-    pub fn clear() {
+    /// Every one of Kuraa's taken away: those shown and those waiting (0402: someone signing out); `person`, theirs
+    /// alone (0479), as the centre lists them.
+    pub fn clear(person: Option<String>) {
         let center = UNUserNotificationCenter::currentNotificationCenter();
-        center.removeAllDeliveredNotifications();
-        center.removeAllPendingNotificationRequests();
+        let Some(person) = person else {
+            center.removeAllDeliveredNotifications();
+            center.removeAllPendingNotificationRequests();
+            return;
+        };
+        let ids = |ids: Vec<String>| {
+            let ids: Vec<Retained<NSString>> = ids.iter().map(|s| NSString::from_str(s)).collect();
+            NSArray::from_retained_slice(&ids)
+        };
+        let who = person.clone();
+        let delivered = RcBlock::new(move |list: NonNull<NSArray<UNNotification>>| {
+            let list = unsafe { list.as_ref() };
+            let theirs: Vec<String> = list.iter().map(|n| n.request().identifier().to_string()).filter(|id| persons(id, &who)).collect();
+            if !theirs.is_empty() {
+                UNUserNotificationCenter::currentNotificationCenter().removeDeliveredNotificationsWithIdentifiers(&ids(theirs));
+            }
+        });
+        center.getDeliveredNotificationsWithCompletionHandler(&delivered);
+        let pending = RcBlock::new(move |list: NonNull<NSArray<UNNotificationRequest>>| {
+            let list = unsafe { list.as_ref() };
+            let theirs: Vec<String> = list.iter().map(|r| r.identifier().to_string()).filter(|id| persons(id, &person)).collect();
+            if !theirs.is_empty() {
+                UNUserNotificationCenter::currentNotificationCenter().removePendingNotificationRequestsWithIdentifiers(&ids(theirs));
+            }
+        });
+        center.getPendingNotificationRequestsWithCompletionHandler(&pending);
     }
 
     /// Whether the person allows them, asked the first time.
@@ -148,11 +203,9 @@ mod mac {
                 let info: Retained<NSDictionary> = unsafe { Retained::cast_unchecked(info) };
                 unsafe { content.setUserInfo(&info) };
             }
-            // A tag's takes the last one's place; any other is its own.
-            let id = match n["tag"].as_str() {
-                Some(tag) => format!("kuraa-tag:{tag}"),
-                None => format!("kuraa:{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)),
-            };
+            // A tag's takes the last one's place; any other is its own; each its person's (0479).
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+            let id = request_id(n["tag"].as_str(), crate::spotlight::person_of(n.get("person")), now);
             let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&NSString::from_str(&id), &content, None);
             let answer = answer.clone();
             let added = RcBlock::new(move |error: *mut NSError| answer(error.is_null()));
@@ -166,12 +219,14 @@ mod mac {
 pub use mac::listen;
 
 /// Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the computer, whose
-/// they were); nothing where the app shows none.
-pub fn clear() {
+/// they were); `person`, theirs alone (0479); nothing where the app shows none.
+pub fn clear(person: Option<String>) {
     #[cfg(target_os = "macos")]
     if offered() {
-        mac::clear();
+        mac::clear(person);
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = person;
 }
 
 /// Whether the person allows them, asked the first time: false where the app shows none.
@@ -195,10 +250,9 @@ pub async fn show(app: &tauri::AppHandle, n: Value) -> bool {
         return false;
     }
     // Kuraa in front: the person is looking at it already (the centre would show nothing, and keep nothing).
-    if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
-        if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
-            return false;
-        }
+    // Any of its windows, the main one or a person's (0479).
+    if tauri::Manager::webview_windows(app).iter().any(|(l, w)| (l == "main" || crate::people::is_window(l)) && w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false)) {
+        return false;
     }
     #[cfg(target_os = "macos")]
     {
@@ -227,5 +281,19 @@ mod tests {
         assert_eq!(opened(&json!({ "workspace": "" })), None);
         assert_eq!(opened(&json!({ "path": "a.md" })), None);
         assert_eq!(opened(&Value::Null), None);
+        assert_eq!(opened(&json!({ "workspace": "w1", "person": "first" })), Some(json!({ "workspace": "w1", "person": "first" })));
+        assert_eq!(opened(&json!({ "workspace": "w1", "person": "../x" })), Some(json!({ "workspace": "w1" })));
+    }
+
+    #[test]
+    fn each_persons_own_are_known_as_theirs() {
+        assert_eq!(request_id(Some("sync:w1"), None, 5), "kuraa-tag:sync:w1");
+        assert_eq!(request_id(Some("sync:w1"), Some("first"), 5), "kuraa-tag:first:sync:w1");
+        assert_eq!(request_id(None, Some("0123456789abcdef"), 5), "kuraa:0123456789abcdef:5");
+        assert!(persons("kuraa-tag:first:sync:w1", "first"));
+        assert!(persons("kuraa:first:5", "first"));
+        assert!(!persons("kuraa-tag:sync:w1", "first"));
+        assert!(!persons("kuraa-tag:firstly:x", "first"));
+        assert!(!persons("kuraa-tag:0123456789abcdef:sync:w1", "first"));
     }
 }

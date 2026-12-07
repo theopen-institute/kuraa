@@ -190,16 +190,23 @@ async function main(): Promise<void> {
   // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer); the
   // same for everyone on the phone, whose page then only loads again as they switch (0402).
   const token = env.KURAA_HOST_TOKEN || randomBytes(18).toString('base64url');
-  // Everyone else's workspaces out of the Files app's sight, and this person's back where they were (0402).
+  // The workspaces of everyone signed out out of the Files app's sight, and this person's back where they were (0402);
+  // everyone's signed in, the window's and those beside it, left in sight (0479).
   const awayOf = (folder: string) => join(app, 'away', folder || 'first');
   const inSight = (person: PersonStart) => {
     if (!people) return;
+    const signedIn = new Set([people.signedIn(), ...people.alsoSignedIn(), person.folder]);
     for (const { folder } of people.read().people) {
-      if (folder === person.folder) continue;
+      if (signedIn.has(folder)) continue;
       const n = moveWorkspaces(registryOf(DevicePeople.dataOf(app, folder)), root, awayOf(folder), say);
       if (n) say(`${n} workspace${n === 1 ? '' : 's'} of someone signed out put out of the Files app's sight`);
     }
     moveWorkspaces(registryOf(person.data), awayOf(person.folder), root, say);
+  };
+  /** Someone signed out beside the window's person (0479): their workspaces out of sight at once, their hub closed. */
+  const outOfSight = (folder: string) => {
+    const n = moveWorkspaces(registryOf(DevicePeople.dataOf(app, folder)), root, awayOf(folder), say);
+    if (n) say(`${n} workspace${n === 1 ? '' : 's'} of someone signed out put out of the Files app's sight`);
   };
   const startFor = (person: PersonStart) => {
     inSight(person);
@@ -208,7 +215,7 @@ async function main(): Promise<void> {
       // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
       defaultRoot: person.folder === FIRST ? root : () => join(root, person.label()),
       settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
-      ...(person.people ? { people: person.people, systemSearch: { file: join(app, '.kuraa-system-search.json'), owner: person.folder } } : {}),
+      ...(person.people ? { people: person.people, systemSearch: { file: join(person.data, '.kuraa-system-search.json'), owner: person.folder } } : {}),
       budget,
       memory,
       // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
@@ -253,11 +260,10 @@ async function main(): Promise<void> {
     },
     // Memory short: the hubs of those beside the window's person closed first (0479).
     memory,
+    signedOut: outOfSight,
     log: say,
   });
   const started = await device.ensure();
-  /** The hub running: none for a moment while someone switches. */
-  const hub = () => device.current;
   // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
   // (lastresort.ts); Bare would otherwise end the app at the first.
   lastResort({ log: (m) => say(m), save: async () => void (await Promise.all(device.all().map((h) => h.hub.saveAll()))), stop: () => void device.stop() });
@@ -280,9 +286,10 @@ async function main(): Promise<void> {
     say('back from the background');
     for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
-  // Woken in the background by the app, which the system gave a little time to sync (0327): every workspace's devices
-  // reached, waited on until they and it have taken each other's work, then everything saved and let go of again, all
-  // before Bare's deadline (in ms), when it idles. The app told how it went, which ends its time.
+  // Woken in the background by the app, which the system gave a little time to sync (0327), or by a push (0400): every
+  // workspace's devices reached, waited on until they and it have taken each other's work, then everything saved and
+  // let go of again, all before Bare's deadline (in ms), when it idles. Everyone's signed in (0479), side by side in the
+  // time given. The app told how it went, which ends its time.
   let rounding = false;
   bare?.on?.('wakeup', (deadline) => {
     if (rounding) return;
@@ -292,14 +299,17 @@ async function main(): Promise<void> {
     say(`woken to sync, for ${within} ms`);
     void (async () => {
       try {
-        const h = hub();
-        if (!h) throw new Error('no one’s hub is running (someone is switching)');
-        const round = await h.hub.round(within);
-        say(`synced: ${round.settled} of ${round.workspaces} workspaces in step, with ${round.met} devices, in ${round.ms} ms (the first device let in after ${round.metMs ?? '–'} ms; fetching or serving for ${round.busyMs} ms)`);
+        const hubs = device.all();
+        if (!hubs.length) throw new Error('no one’s hub is running (someone is switching)');
+        await Promise.all(hubs.map(async (h) => {
+          const round = await h.hub.round(within);
+          const whose = hubs.length > 1 ? `${h.hub.root}: ` : '';
+          say(`${whose}synced: ${round.settled} of ${round.workspaces} workspaces in step, with ${round.met} devices, in ${round.ms} ms (the first device let in after ${round.metMs ?? '–'} ms; fetching or serving for ${round.busyMs} ms)`);
+        }));
       } catch (e) {
         say(`could not sync: ${(e as Error).message}`);
       }
-      if (back === was) await hub()?.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`));
+      if (back === was) await Promise.all(device.all().map((h) => h.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`))));
     })().finally(() => {
       rounding = false;
       tell({ round: true, back: back !== was });

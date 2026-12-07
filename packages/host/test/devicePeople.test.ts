@@ -216,8 +216,8 @@ describe('one hub on a device', () => {
     await createPerson('Ada', people.personFileOf(FIRST));
     const cleared: string[] = [];
     const services: { [name: string]: unknown } = {
-      notify: { show: async () => false, allow: async () => false, clear: async () => void cleared.push('notifications') },
-      searchIndex: { put: async () => undefined, remove: async () => undefined, forget: async () => undefined, clear: async () => void cleared.push('search') },
+      notify: { show: async () => false, allow: async () => false, clear: async (p?: string) => void cleared.push(`notifications ${p}`) },
+      searchIndex: { put: async () => undefined, remove: async () => undefined, forget: async () => undefined, clear: async (p?: string) => void cleared.push(`search ${p}`) },
     };
     const platform = { get: (n: string) => services[n] ?? null, has: (n: string) => n in services, offered: () => Object.keys(services) } as unknown as Platform;
     let port = 0;
@@ -248,9 +248,10 @@ describe('one hub on a device', () => {
       // Removed anyway: the folder deleted once the hub has closed, the next person's hub on the same address.
       expect((await api('/hub/api/people/switch', { folder: null, remove: true, force: true })).status).toBe(202);
       await vi.waitFor(() => expect(device.current && device.current !== first).toBe(true), { timeout: 15_000 });
-      // Notifications cleared, and the system's search cleared last, after the workspace was taken off the list.
-      expect(cleared[0]).toBe('notifications');
-      expect(cleared.at(-1)).toBe('search');
+      // Notifications cleared, and the system's search cleared last, after the workspace was taken off the list: Ada's
+      // alone (0479).
+      expect(cleared[0]).toBe('notifications first');
+      expect(cleared.at(-1)).toBe('search first');
       expect(existsSync(join(data, 'search.json'))).toBe(false);
       expect(existsSync(made.workspace.path)).toBe(false);
       expect(device.current!.url).toBe(first.url);
@@ -501,6 +502,56 @@ describe('several people signed in at once (0479, step 2)', () => {
       await vi.waitFor(() => expect(people.alsoSignedIn()).toEqual([]), { timeout: 10_000 });
       expect(device.alongside.size).toBe(0);
       expect([people.signedIn(), device.current]).toEqual([grace, window]);
+    } finally {
+      await device.stop();
+    }
+  }, 60_000);
+});
+
+describe('the device’s services by person (0479, step 3)', () => {
+  it('says whose a link, a search result or a notification is: this window’s person’s, someone else’s signed in, or no one’s here', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signIn(FIRST);
+    await people.signInAlso(grace);
+    let port = 0;
+    const device = new DeviceHub({
+      people,
+      data,
+      start: async (p) => {
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
+        if (!p.alongside) port = Number(new URL(h.url).port);
+        return h;
+      },
+      log: () => undefined,
+    });
+    const api = (url: string, path: string, body?: unknown) => fetch(`${url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    try {
+      const ada = await device.ensure();
+      await device.settled();
+      const g = device.alongside.get(grace)!;
+      expect((await api(g.url, '/hub/api/workspaces', { kind: 'new', name: 'Diary' })).status).toBe(201);
+      const whose = async (url: string, q: string) => {
+        const r = await api(url, `/hub/api/people/whose?${q}`);
+        return r.status === 404 ? null : ((await r.json()) as unknown);
+      };
+      // By whose it says it is: this window's person's, as the system was told (`first`), or Grace's.
+      expect(await whose(ada.url, 'person=first&workspace=diary')).toEqual({ mine: true });
+      expect(await whose(ada.url, `person=${grace}`)).toEqual({ folder: grace, name: 'Grace' });
+      expect(await whose(g.url, `person=${grace}`)).toEqual({ mine: true });
+      expect(await whose(g.url, 'person=first')).toEqual({ folder: FIRST, name: 'Ada' });
+      // Someone no one signed in here is: none's.
+      expect(await whose(ada.url, 'person=fedcba9876543210')).toBeNull();
+      // By the workspace a link names (Shortcuts, another app's): Grace's by its id or name; one no one has, left to
+      // this window's person's own list.
+      expect(await whose(ada.url, 'workspace=diary')).toEqual({ folder: grace, name: 'Grace' });
+      expect(await whose(ada.url, 'workspace=DIARY')).toEqual({ folder: grace, name: 'Grace' });
+      expect(await whose(ada.url, 'workspace=nowhere')).toEqual({ mine: true });
     } finally {
       await device.stop();
     }

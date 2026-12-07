@@ -609,15 +609,13 @@ pub fn update_status(app: &AppHandle, status: &Value) {
     }
     // A release held for servers it would leave behind (0293): the page says so, with Update Anyway; once for each
     // release and servers held for (`news`), not at every look.
-    if kind == "held" && status["news"].as_bool() == Some(true) {
-        if let Some(shell) = app.try_state::<Shared>() {
-            shell.emit(app, "update-held", json!({ "version": status["version"], "servers": status["servers"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
-        }
+    if kind == "held" && status["news"].as_bool() == Some(true) && app.try_state::<Shared>().is_some() {
+        crate::people::emit_all(app, "update-held", json!({ "version": status["version"], "servers": status["servers"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
     }
     if kind == "ready" {
         crate::tray::update_ready(app);
         if let Some(shell) = app.try_state::<Shared>() {
-            shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
+            crate::people::emit_all(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
             // The system's notification too (0391), once for each version, where the person wants it (the host says).
             let version = status["version"].as_str().unwrap_or_default().to_string();
             let mut told = UPDATE_TOLD.lock().unwrap_or_else(|e| e.into_inner());

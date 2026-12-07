@@ -12,9 +12,9 @@ declare const POINTS: Readonly<{
     readonly 'platform.popupMenus': "1.1";
     readonly 'platform.haptics': "1.0";
     readonly 'platform.device': "1.0";
-    readonly 'platform.notify': "1.1";
+    readonly 'platform.notify': "1.2";
     readonly 'platform.links': "1.0";
-    readonly 'platform.searchIndex': "1.0";
+    readonly 'platform.searchIndex': "1.1";
     readonly 'platform.keyStore': "1.0";
     readonly 'platform.wake': "1.0";
     readonly 'platform.dragOut': "1.0";
@@ -268,11 +268,21 @@ interface SystemNotification {
     body?: string;
     /** One of a kind at a time: showing another with the same tag takes the last one's place (sync trouble, say). */
     tag?: string;
-    /** What clicking it opens: a document of a workspace, by the workspace's id and the document's path; else the app. */
+    /**
+     * What clicking it opens: a document of a workspace, by the workspace's id and the document's path; else the app. On
+     * a device of several people (0479), whose workspace it is (`person`, as `SystemNotification.person`).
+     */
     open?: {
         workspace: string;
         path?: string;
+        person?: string;
     };
+    /**
+     * Whose it is, on a device several people are signed in on at once (0479): a word of letters and digits naming them
+     * on this device. Their own taken away as they sign out (`clear(person)`), and a tag is theirs alone.
+     * @since platform.notify 1.2
+     */
+    person?: string;
 }
 /**
  * The system's notifications (0391), shown only while Kuraa is not in front (the system's own rule in an app; a
@@ -291,12 +301,14 @@ interface NotifyService {
     onOpen?(fn: (open: {
         workspace: string;
         path?: string;
+        person?: string;
     }) => void): () => void;
     /**
      * Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the device, whose
-     * they were). An app from before does nothing. @since platform.notify 1.1
+     * they were); `person`, only theirs (0479: `SystemNotification.person`, @since platform.notify 1.2). An app from
+     * before does nothing. @since platform.notify 1.1
      */
-    clear?(): Promise<void>;
+    clear?(person?: string): Promise<void>;
 }
 /**
  * Links to Kuraa that other apps open (0391, step 2): `kuraa://open?workspace=…&path=…`, and `new`, `add`, `command`,
@@ -322,6 +334,12 @@ interface SearchItem {
     description?: string;
     /** Its words, which it is found by and are not shown. */
     text?: string;
+    /**
+     * Whose it is, on a device several people are signed in on at once (0479): a word of letters and digits naming them
+     * on this device. Kept with their own (its domain `<person>.<workspace>`), its link saying it (`&person=`).
+     * @since platform.searchIndex 1.1
+     */
+    person?: string;
 }
 /**
  * The system's search (0391, step 3: Spotlight, through CoreSpotlight on a Mac and an iPhone): the device's
@@ -332,12 +350,12 @@ interface SearchItem {
 interface SearchIndexService {
     /** Each given, in place of what the index had of the same document. */
     put(items: SearchItem[]): Promise<void>;
-    /** These of a workspace's documents, by path, taken out. */
-    remove(workspace: string, paths: string[]): Promise<void>;
-    /** All of a workspace's taken out. */
-    forget(workspace: string): Promise<void>;
-    /** All of Kuraa's taken out. */
-    clear(): Promise<void>;
+    /** These of a workspace's documents, by path, taken out: `person`'s, where they were given as theirs. */
+    remove(workspace: string, paths: string[], person?: string): Promise<void>;
+    /** All of a workspace's taken out: `person`'s, where they were given as theirs. */
+    forget(workspace: string, person?: string): Promise<void>;
+    /** All of Kuraa's taken out; `person`, all of theirs alone (0479, @since platform.searchIndex 1.1). */
+    clear(person?: string): Promise<void>;
 }
 /**
  * The system's store of secrets (0391, step 4: the Keychain on a Mac and an iPhone, Credential Manager on Windows, the
@@ -462,6 +480,7 @@ declare function searchItemJson(item: SearchItem): Json;
 declare function openedOf(said: unknown): {
     workspace: string;
     path?: string;
+    person?: string;
 } | null;
 /** The facts as the app says them: only what the contract names, each a boolean. */
 declare function deviceFacts(said: unknown): DeviceFacts;

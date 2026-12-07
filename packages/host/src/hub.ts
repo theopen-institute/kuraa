@@ -81,7 +81,7 @@ import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { DeviceBudget, paced, type Paced } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
-import { SystemSearch } from './systemSearch.js';
+import { personTag, SystemSearch } from './systemSearch.js';
 import { SyncWatch, troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
@@ -222,8 +222,8 @@ export interface HubOptions {
    */
   personFile?: string;
   /**
-   * Where the system's search keeps its record, and whose documents it holds (0402: the device's one record, so that
-   * the next person's hub takes the last one's out of the system's index). Default: beside the list, the first person's.
+   * Where the system's search keeps its record, and whose documents it holds (0402; 0479: each person's own, in their
+   * data, their documents given as theirs). Default: beside the list; whose, the hub's person's (`people`).
    */
   systemSearch?: { file: string; owner: string };
   /** false: no new workspace is made here (0170: a seat holds what its person is in, or joins by a link). */
@@ -476,7 +476,7 @@ export class Hub {
     this.personFile = o.personFile ?? personFile();
     this.keys = personAt(this.personFile);
     // One of the device's own people (0402, 0479): their identity's key and credentials named by their folder in the key store.
-    if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder));
+    if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder), (m) => this.log(m));
     this.personDir = o.people ? dirname(this.personFile) : null;
     // An empty access code is what git sends with no password (kuraa:), and what a room could send: anyone would be let in.
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
@@ -495,6 +495,8 @@ export class Hub {
     if (!o.server) identityUnderApp(!!o.platform);
     this.notices = new Notices({
       platform: this.platform,
+      // Whose they are (0479): a click opens them as their person's, and signing out clears theirs alone.
+      person: () => this.personWord,
       you: async () => (this.you ? this.you.read() : null),
       // A device's feature (0417 §10): on where this device has it on, whichever workspace it is of. Not a server's: whose
       // they are is its people's, each told on their own devices.
@@ -567,10 +569,20 @@ export class Hub {
    * The system's search kept in step with the workspaces (0391, step 3), once the list is read (what it does not name
    * is taken out): first a minute after starting, then every five minutes, hourly while saving battery.
    */
+  /** Whose the documents given to the system's search are: this hub's person's folder (0402, 0479). */
+  private get searchOwner(): string {
+    return this.o.people?.folder ?? this.o.systemSearch?.owner ?? FIRST;
+  }
+
+  /** Whose what this hub gives the device's own services is, as they are told (0479): its person's word. */
+  private get personWord(): string {
+    return personTag(this.searchOwner);
+  }
+
   private startSearch(): void {
     const index = this.platform.get('searchIndex');
     if (!index || this.o.server || this.search) return;
-    this.search = new SystemSearch({ index, file: this.searchFile, owner: this.o.systemSearch?.owner ?? FIRST, log: (m) => this.log(m) });
+    this.search = new SystemSearch({ index, file: this.searchFile, owner: this.searchOwner, log: (m) => this.log(m) });
     let first = true;
     this.searchClock = paced(() => this.keepSearch(), () => {
       if (first) {
@@ -2621,6 +2633,13 @@ export class Hub {
         });
         return send(res, 201, started);
       }
+      // Whose a link, a search result or a notification is (0479): this window's person's, or someone else's signed in.
+      if (route === 'GET /hub/api/people/whose') {
+        const workspace = url.searchParams.get('workspace') || undefined;
+        const person = url.searchParams.get('person') || undefined;
+        const whose = people.whose ? await people.whose({ ...(workspace ? { workspace } : {}), ...(person ? { person } : {}) }) : 'mine';
+        return whose === null ? send(res, 404, { error: 'No one signed in on this device has it' }) : send(res, 200, whose === 'mine' ? { mine: true } : whose);
+      }
       // What deleting your keys as you sign out would cost (step 3): for the warning to say it.
       if (route === 'GET /hub/api/people/keys') return send(res, 200, await this.keysHere());
       // Your recovery key, to save before your keys go with it (0066's, here with no workspace open).
@@ -3179,7 +3198,8 @@ export class Hub {
     const said = Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.sayWake(null)));
     await Promise.race([said, new Promise((r) => setTimeout(r, 3000))]);
     const away = o.deleteKeys ? await this.letKeysGo().catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
-    await this.platform.get('notify')?.clear?.().catch(() => undefined);
+    // Theirs alone (0479): the others signed in on this device keep their own.
+    await this.platform.get('notify')?.clear?.(this.personWord).catch(() => undefined);
     this.searchClock?.stop();
     const dirs: string[] = [];
     for (const e of o.remove ? [...this.entries] : []) {
@@ -3188,7 +3208,7 @@ export class Hub {
     // Last, so that nothing given since is left: the next person's hub gives its own anew.
     const index = this.platform.get('searchIndex');
     if (index && !this.o.server) {
-      const search = this.search ?? new SystemSearch({ index, file: this.searchFile, log: (m) => this.log(m) });
+      const search = this.search ?? new SystemSearch({ index, file: this.searchFile, owner: this.searchOwner, log: (m) => this.log(m) });
       await search.clearAll().catch((e: Error) => this.log(`the system's search could not be cleared: ${e.message}`));
     }
     return { dirs, ...(away ? { away } : {}) };

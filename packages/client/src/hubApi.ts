@@ -270,6 +270,10 @@ export interface PeopleHere {
   people: PersonHere[];
   /** Whether a signed-out person's workspaces are kept out of sight (a phone's Files app); else anyone using the device may open them. */
   outOfSight: boolean;
+  /** This page's person is signed in beside the window's (0479): signing out closes their hub alone. */
+  alongside?: boolean;
+  /** The app has a window for each person signed in (0479, step 5: a computer's), shown when asked (`showPerson`). */
+  windows?: boolean;
 }
 
 /** A workspace with work no other device is known to hold (0402: asked before it is removed from the device). */
@@ -576,6 +580,21 @@ export class HubApi extends HostApi {
       if (e instanceof ApiError && e.status === 403) return 'mine';
       throw e;
     }
+  }
+
+  /** Someone kept here signed in beside the others (0479): the app opens their window. */
+  async signInAlso(folder: string): Promise<void> {
+    await this.json('/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder }) });
+  }
+
+  /** Someone new signed in beside the others (0479, step 5): their window opens at its welcome. */
+  async signInNew(): Promise<void> {
+    await this.json('/hub/api/people/new', { method: 'POST' });
+  }
+
+  /** The window of someone signed in here brought forward (0479, step 5), where the app has one for each. */
+  async showPerson(folder: string): Promise<void> {
+    await this.json('/hub/api/people/show', { method: 'POST', body: JSON.stringify({ folder }) });
   }
 
   /** What deleting your keys here would cost (0402, step 3). */

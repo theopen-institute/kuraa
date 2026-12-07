@@ -1162,6 +1162,8 @@ export class Hub {
         this.log(`new workspaces now go in ${root}`);
       }
     }
+    // Whose this hub is, named or made (0479, step 5): the app's windows and menus say the name.
+    this.o.people?.named?.();
   }
 
   /**
@@ -2623,7 +2625,23 @@ export class Hub {
       this.mayOwn();
       const people = this.o.people;
       if (!people) return send(res, 404, { error: 'This host is one person’s' });
-      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}) });
+      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}), ...(people.show ? { windows: true } : {}) });
+      // Someone new signed in beside the others (0479, step 5): their hub's welcome makes them, in a window of theirs.
+      if (route === 'POST /hub/api/people/new') {
+        if (!people.signInNew) return send(res, 404, { error: 'Not found' });
+        const started = await people.signInNew().catch((e: Error) => {
+          throw new HttpError(400, e.message);
+        });
+        return send(res, 201, started);
+      }
+      // The window of someone signed in here brought forward (0479, step 5), where the app has a window for each.
+      if (route === 'POST /hub/api/people/show') {
+        const { folder } = await readChecked(req, z.object({ folder: z.string() }, { error: 'Whose window to show (folder)' }));
+        if (!people.show) return send(res, 404, { error: 'This app has one window' });
+        if (!(await people.list()).some((p) => p.folder === folder && p.signedIn)) return send(res, 404, { error: 'No one by that folder is signed in on this device' });
+        people.show(folder);
+        return send(res, 200, { ok: true });
+      }
       // Someone kept here signed in beside the others (0479): their hub's address and access code, for a window of theirs.
       if (route === 'POST /hub/api/people/also') {
         const { folder } = await readChecked(req, z.object({ folder: z.string() }, { error: 'Whose folder to sign in beside the others (folder)' }));

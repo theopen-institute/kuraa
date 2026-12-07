@@ -488,6 +488,18 @@ export const S = {
     forgetAsk: (name: string) => `Forget ${name}? Their name, their settings and the workspaces kept for them are deleted from this device.`,
     forgetOnlyHere: (names: string[]) => `${list(names)} ${names.length === 1 ? 'has' : 'have'} work no other device has yet: forgetting loses it.`,
     forgetAnyway: 'Forget anyway',
+    /** Several people signed in at once (0479, step 5): the header menu's, and its dialog. */
+    someone: 'Someone',
+    signInSomeone: 'Sign in someone else…',
+    signInSomeoneHeading: 'Sign in someone else',
+    signInSomeoneTitle: 'Someone else signed in beside you, in a window of their own',
+    signInSomeoneAbout: 'They sign in beside you, in a window of their own. You stay signed in.',
+    someoneNew: 'Someone new',
+    someoneNewAbout: 'A window of their own asks who they are: new to Kuraa, or using it on another device.',
+    signingInSomeone: 'Signing in…',
+    signInFailed: (why: string) => `Could not sign them in: ${why}`,
+    /** A person's window brought forward from the header menu. */
+    showTitle: (name: string) => `${name}’s window`,
   },
 
   settings: {

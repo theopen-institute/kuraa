@@ -38,6 +38,8 @@ pub mod tray {
 pub mod people {
     pub const MENU: &str = "People";
     pub const NEW_WINDOW_AS: &str = "New Window As";
+    /// Someone not kept here yet, made in their own window's welcome (step 5).
+    pub const SOMEONE_NEW: &str = "Someone New…";
     pub const SIGN_OUT: &str = "Sign Out…";
     /// Someone kept here with no name yet.
     pub const SOMEONE: &str = "Someone";

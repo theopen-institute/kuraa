@@ -4,7 +4,11 @@
 > idea of "points" into provider contracts and services, either technically or in terms of our descriptive language and
 > documentation?"*, then *"yes, write the decision record"*.
 
-**Status: proposed (2026-12-07), for the owner to decide; builds nothing.** It applies
+**Status: decided by the owner (2026-12-07), every recommendation taken (*"take all your recommendations"*): the
+parallel names contribution point and service point (the owner's choice), provider contract kept for the interchangeable
+ones, `extensionPoint` renamed `contributionPoint`, the string form kept until each kit's next planned major,
+`services: [offer(…)]`, the words first. Step 1 built ("Step 1, as built", at the end); steps 2 and 3 before the kits'
+first publish.** It applies
 [0418](0418-the-core-the-shell-and-surfaces.md) §9's words (provider, broker, consumer, provider contract, service) to
 every point, not only to the run components' old kinds, and gives a service point the typed, versioned token a point that is
 contributed to already has. It keeps [0434](0434-feature-kit-split-by-part-old-majors-served.md)'s machinery (versions,
@@ -176,3 +180,25 @@ string form is one more to carry to the next major.
    }`). *Recommended: the list. It reads as `contributes` does, so a part's two kinds of point are written the same way.*
 5. **The order**: words first (step 1), then tokens (2 and 3) before the kits' first publish; or both at once. *Recommended:
    words first. They are worth having alone, cost nothing, and settle question 1 before the code takes the names.*
+
+## Step 1, as built
+
+The words, on `worktree-points-two-kinds`, the day the owner decided:
+
+- **The wiki's *Making components***: its section *Contributions to points* is *Points: contribution points and
+  service points*, opening with the two kinds (a contribution given at a contribution point, a service offered at a
+  service point), both versioned and named in the manifest alike. Rather than one table with a *Kind* column, it has
+  two: the core's contribution points (as before) and the core's service points (new: the page's and the host's
+  services, and `platform.*`), which say more than a column would. The editor's table and its `editor.embed` say their
+  kinds; the contracts' table names each provider contract (`references.sources`, `read-aloud.voices`, `devices.kinds`)
+  and each service point. *Brokers and providers* says a provider contract is a contribution point whose contributions
+  are alternatives for one job, that most contribution points are not, and the test (with one contributor gone, would
+  another do its job?).
+- **Each kit's `POINTS`** (and the editor's contract's) marks every point's kind, `// contribution point` or `// service
+  point`, beside its version: the one place each point's version is written and its history said. The doc comment on
+  each token is left to step 2, which rewrites every token's declaration anyway (`contributionPoint`, `servicePoint`).
+- **One point is of both kinds**: `kuraa.prosemirror`, whose members are a format's editor module (contributed, inside
+  `kuraa.format`'s contribution) and the editor's views (given to a part). It is marked so. Splitting it in two is not
+  needed for this record; it can be weighed at prosemirror-kit's next planned major.
+- **The contexts and the person part** (`kuraa.page`, `kuraa.host`, `kuraa.host.person`) are marked service points, as
+  §1 says.

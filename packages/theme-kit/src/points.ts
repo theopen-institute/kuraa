@@ -10,9 +10,9 @@ export type PointVersion = `${number}.${number}`;
 /** theme-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A theme's file: the page's colours and fonts (0302).
-  'kuraa.theme': '1.8',
+  'kuraa.theme': '1.8', // contribution point
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
-  'kuraa.style': '1.0',
+  'kuraa.style': '1.0', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

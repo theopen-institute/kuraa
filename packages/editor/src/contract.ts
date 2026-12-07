@@ -41,10 +41,10 @@ import type { EditorView } from 'prosemirror-view';
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 export const POINTS = Object.freeze({
-  'editor.plugins': '1.0',
-  'editor.overTitle': '1.0',
-  'editor.underTitle': '1.0',
-  'editor.embed': '1.0',
+  'editor.plugins': '1.0', // contribution point
+  'editor.overTitle': '1.0', // contribution point
+  'editor.underTitle': '1.0', // contribution point
+  'editor.embed': '1.0', // service point
 } as const);
 
 // ---------------------------------------------------------------------------------------------------------------

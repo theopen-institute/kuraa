@@ -10,7 +10,7 @@ export type PointVersion = `${number}.${number}`;
 /** language-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A language pack's file of messages (0269).
-  'kuraa.language': '1.0',
+  'kuraa.language': '1.0', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

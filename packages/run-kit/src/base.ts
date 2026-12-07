@@ -17,10 +17,10 @@ export type PointVersion = `${number}.${number}`;
  * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428).
  */
 export const POINTS = Object.freeze({
-  'kuraa.run.engines': '1.0',
-  'kuraa.run.environments': '1.0',
-  'kuraa.run.tools': '1.0',
-  'kuraa.run.renderers': '1.0',
+  'kuraa.run.engines': '1.0', // contribution point
+  'kuraa.run.environments': '1.0', // contribution point
+  'kuraa.run.tools': '1.0', // contribution point
+  'kuraa.run.renderers': '1.0', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

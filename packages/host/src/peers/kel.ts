@@ -193,18 +193,29 @@ export function resolveAll(events: KeyEvent[], settle?: Settle): Map<string, Ide
  */
 function follow(icp: Inception, which: string, after: (prior: string) => (Rotation | Move)[], settle?: Settle): IdentityState {
   const chain: KeyEvent[] = [icp];
+  // The hashes the last event in the chain is known by: one, or a change's twins (below).
+  let priors = [eventHash(icp)];
   for (;;) {
     const last = chain[chain.length - 1]!;
     const seq = last.t === 'icp' ? 1 : last.seq + 1;
-    const prior = eventHash(last);
     const rotations = new Map<string, Rotation>();
     const moves = new Map<string, Move>();
-    for (const r of after(prior)) {
-      if (r.id !== which || r.seq !== seq) continue;
-      if (r.t === 'rot' && nextDigest(r.key) === last.next) rotations.set(eventHash(r), r);
-      if (r.t === 'mov' && r.from === last.key && r.next === last.next && !chain.some((e) => e.key === r.key)) moves.set(eventHash(r), r);
+    for (const prior of priors) {
+      for (const r of after(prior)) {
+        if (r.id !== which || r.seq !== seq) continue;
+        if (r.t === 'rot' && nextDigest(r.key) === last.next) rotations.set(eventHash(r), r);
+        if (r.t === 'mov' && r.from === last.key && r.next === last.next && !chain.some((e) => e.key === r.key)) moves.set(eventHash(r), r);
+      }
     }
-    const next = rotations.size ? rotations : moves;
+    // Twins (0473, L3): one change signed twice (a retry, a key whose signatures differ each time, as P-256's do) is
+    // one change, by the first of its hashes; what follows any of them follows it.
+    const twins = new Map<string, { event: Rotation | Move; hashes: string[] }>();
+    for (const [hash, r] of [...(rotations.size ? rotations : moves)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      const same = twins.get(body(r));
+      if (same) same.hashes.push(hash);
+      else twins.set(body(r), { event: r, hashes: [hash] });
+    }
+    const next = new Map([...twins.values()].map((t) => [t.hashes[0]!, t.event]));
     const candidates = [...next.values()];
     // Two moves: the one the recovery key has been used after since (0473, H1). A move keeps the recovery key's
     // commitment, so a rotation further down one branch is that key's word for the branch, which no one holding only
@@ -216,6 +227,7 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
     if (next.size > 1 && !r) return { id: which, events: chain, current: last.key, disputed: true };
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };
     chain.push(r);
+    priors = twins.get(body(r))!.hashes;
   }
 }
 

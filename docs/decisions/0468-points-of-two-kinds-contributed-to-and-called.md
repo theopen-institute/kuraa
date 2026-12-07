@@ -1,4 +1,4 @@
-# 0465 · Points of two kinds: contribution points and service points
+# 0468 · Points of two kinds: contribution points and service points
 
 > Asked by the owner (2026-12-07), after an explanation of points in the words of 0418 §9: *"is it worth splitting the
 > idea of "points" into provider contracts and services, either technically or in terms of our descriptive language and

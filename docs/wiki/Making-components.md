@@ -29,7 +29,7 @@ A feature with nothing to do in the background has no host part; one with nothin
 
 A component reaches Kuraa, and other components, only through **points**: named, versioned contracts, each owned by
 the core or by a component. A point is one of two kinds ([decision
-0465](../decisions/0465-points-of-two-kinds-contributed-to-and-called.md)):
+0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)):
 
 - **A contribution point** is contributed to: components give it something, a **contribution**, and its owner gathers
   what they give. `contribute(SHELL_MENUS_2, { commands })` gives the shell a command, which it puts in the menus, the

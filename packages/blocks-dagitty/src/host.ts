@@ -1,6 +1,6 @@
 // DAGitty's library as a download (0475): fetched at the person's asking, checked against sources.json, kept once per
 // computer beside pandoc and Kokoro (0135), and served to the page from its own origin (`served`, kuraa.host.downloads
-// 1.1), where the block renderer loads it as a script. It is GPL (DAGitty's interface GPL-2.0, libdagitty GPL-3.0): Kuraa
+// 1.1), where the block renderer loads it as a script. It is GPL-2.0-or-later: Kuraa
 // never carries it, the person's computer fetches it from DAGitty's own repository, as espeak-ng is fetched (0254).
 //
 //   KURAA_DAGITTY   a dagitty.js on this computer, used instead (its folder's dagitty.js)

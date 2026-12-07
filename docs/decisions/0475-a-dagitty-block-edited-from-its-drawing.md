@@ -10,8 +10,8 @@ the visual representation."* Asked about DAGitty's licence, they chose to fetch 
 
 ## 1. DAGitty is fetched, never carried
 
-DAGitty's interface (`dagitty.js`) is GPL-2.0 and carries libdagitty, GPL-3.0. Bundled into the app it would make the
-app's page a combined work under the GPL. So Kuraa carries only its own component, `blocks-dagitty` (the renderer and
+DAGitty's library (`dagitty.js`) is GPL-2.0-or-later (each of its three notices; Underscore.js in it, MIT). Bundled
+into the app it would make the app's page a combined work under the GPL. So Kuraa carries only its own component, `blocks-dagitty` (the renderer and
 the editing glue), and the person's computer fetches the library from DAGitty's own repository when they first ask:
 
 - **Pinned**: `packages/blocks-dagitty/src/sources.json` names DAGitty 3.1 at one commit of `jtextor/dagitty`, the
@@ -21,6 +21,10 @@ the editing glue), and the person's computer fetches the library from DAGitty's 
 - **Asked for by the person**: the block says what it needs and offers **Download**; Settings › Components › Host lists
   it with the host's other downloads, to fetch or remove. Nothing is fetched unasked.
 - Where the host downloads nothing (a phone, 0221), the block shows its text and says why.
+
+Since this was built the owner has said (2026-12-07) that Kuraa will be licensed AGPL-3.0. GPL-2.0-or-later code may be
+combined with it (GPL-3.0's and AGPL-3.0's §13), so DAGitty could be carried with the app, drawn offline and on phones
+with nothing to download; the fetch stays until the owner chooses.
 
 ## 2. A download the page loads: `served` (`kuraa.host.downloads` 1.1)
 

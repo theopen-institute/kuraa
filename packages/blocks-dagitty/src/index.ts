@@ -324,7 +324,7 @@ export const dagittyRenderer = defineBlockRenderer({
   version: DAGITTY_VERSION,
   languages: ['dagitty'],
   needs: ['dagitty'],
-  acknowledges: [{ name: 'DAGitty', licence: 'GPL-2.0', url: 'https://www.dagitty.net', about: 'Causal diagrams drawn and changed in documents; downloaded when first asked for, not part of Kuraa.', group: 'editing' }],
+  acknowledges: [{ name: 'DAGitty', licence: 'GPL-2.0-or-later', url: 'https://www.dagitty.net', about: 'Causal diagrams drawn and changed in documents; downloaded when first asked for, not part of Kuraa.', group: 'editing' }],
   render: draw,
   edit,
 });

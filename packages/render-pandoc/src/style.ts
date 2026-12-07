@@ -19,6 +19,8 @@ export const STYLES_DIR = '.kuraa/styles';
 export const STYLES_FILE = '.kuraa/styles.yml';
 /** A style's own file, in its folder. */
 export const STYLE_FILE = 'style.yml';
+/** What a header or a book names for no style, whatever the workspace's default: pandoc's own look. */
+export const NO_STYLE = 'none';
 
 /** A style's settings, checked, for one format: each pandoc's own variable, as that format's template reads it. */
 export interface StyleSettings {

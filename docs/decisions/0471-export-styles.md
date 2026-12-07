@@ -12,7 +12,7 @@
 > [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
 > as they are, but for step 5.
 
-**Status: decided by the owner (2026-12-07); steps 1 and 2 built.**
+**Status: decided by the owner (2026-12-07); steps 1 to 3 built.**
 
 ## What was there
 
@@ -78,7 +78,7 @@ a host's components.
 2. the workspace's default style (`.kuraa/styles.yml`: `default: manuscript`), where it names one;
 3. the style a book names (`.kuraa-compile.yml`'s `style:`), or a document's header (`style: manuscript`, or the path
    of a style's YAML file, relative to the document), in place of the workspace's default;
-4. the style chosen in the Export panel for this export (step 3), in place of those;
+4. the style chosen in the Export panel for this export (step 3), in place of those (built as 3: the panel writes it in the header);
 5. each setting the document's header gives itself (`mainfont:`, `css:`, `reference-doc:` …).
 
 ### Sharing: data files, components one way of bringing them
@@ -162,6 +162,33 @@ are not put over it):
   number of pages (`NUMPAGES`), in the counter's kind (1, i, I, a, A), the text between kept: `i / i` is *iii / xvii*.
 
 Tried by hand as well as tested: the file opened in LibreOffice is A5, in the style's fonts, numbered *i / xvii*.
+
+## Step 3, as built
+
+- **The choice is the document's header, not one export's.** Item 4 of the order above (a style chosen in the Export
+  panel *for this export*) is built as item 3: the panel's **Style** writes `style:` in the document's header (Preview's
+  host part, through `setHeader`), so the commit an export is made from says how it looks (0081's *Files it was made
+  from…* holds it), a co-author's export comes out the same, and nothing is kept beside the document for one panel.
+  **The workspace's default** takes `style:` away; **None** writes `style: none`, which render-pandoc now reads as no
+  style, whatever the default.
+- **Kuraa's starting styles**, offered beneath the workspace's own until taken: *Manuscript* (12pt, double-spaced,
+  US letter, an inch of margin), *Book* (A5, 11pt, contents first), *Article* (A4, New Computer Modern, numbered
+  sections) and *Plain* (pandoc's look with room and page numbers). Their fonts are those Typst comes with (Libertinus
+  Serif, New Computer Modern, DejaVu Sans Mono), so a PDF looks as the style says on every computer; Kuraa's own faces
+  (IBM Plex, 0274) wait on the PDF fonts below. A starting style is copied into `.kuraa/styles/<id>/` (as it is, with a
+  comment saying where it came from) the first time it is chosen, made the default or changed; after that the
+  workspace's copy is the style.
+- **Editing**: **Edit…** opens the style the document takes (its own, or the default) above the rendered page;
+  **New style…** starts from it under a new name, made at its first save (its id from its name, none a starting style
+  has) and chosen for the document. Name, description, font and code font (Typst's own suggested), size, line
+  spacing, paper, one margin for every side, columns, page numbers, contents and numbered sections; saved into the
+  style's file a moment after each change (what else the file says, its fonts, each format's files, its comments,
+  kept; a margin of sides of its own kept until one for all is given), checked as render-pandoc checks them, and the
+  page rendered again. **Make it the default** names it in `.kuraa/styles.yml`.
+- **Compile**: a **Style** select with the workspace's styles, its default and None, kept in `.kuraa-compile.yml`
+  (`FILES` now lists the styles). Starting styles and editing are the Export panel's.
+- **Its manifest**: Preview now has host routes (`styles`, `choose`, `default`, `save`) and may `workspace.edit` and
+  `workspace.header`.
 
 ## Not decided here
 

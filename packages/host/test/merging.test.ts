@@ -418,6 +418,9 @@ describe('Sync', () => {
     // Data may be spent: synced at once, then on the clock.
     budget.setChoices({ saveBattery: 'system', saveData: 'system' });
     await expect.poll(() => has('It rained all day.'), { timeout: 10_000 }).toBe(true);
+    // Merged with this host's own commit (.kuraa/format.json, 0208): the merge pushed after it is checked out here,
+    // so waited for at the backup before Bo pulls, or Bo's next push is refused as any push behind would be.
+    await expect.poll(() => git(remote, 'rev-parse', 'main') === git(dir, 'rev-parse', 'HEAD'), { timeout: 10_000 }).toBe(true);
     git(work, 'pull', '-q');
     edit('It rained all day.', 'It rained all week.');
     await expect.poll(() => has('It rained all week.'), { timeout: 10_000 }).toBe(true);

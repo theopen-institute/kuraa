@@ -10,7 +10,7 @@
 import type { DocumentType, FileIcon } from '@kuraa-writer/kernel';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { EditorView } from '@kuraa-writer/prosemirror-kit';
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint } from '@kuraa-writer/feature-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import type { ComponentKind, DocumentHeader, FeatureMenuEntry, FeatureState, MatchTarget, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './index.js';
@@ -112,7 +112,7 @@ export interface ShellMenus {
 }
 
 /** The shell's menus (0417 §1), version 2: `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
-export const SHELL_MENUS_2 = extensionPoint<ShellMenus>('shell.menus', 2);
+export const SHELL_MENUS_2 = contributionPoint<ShellMenus>('shell.menus', 2);
 
 /**
  * What a feature puts in the shell's menus in shell.menus 1: the same shape as 2's, the ⋯ menu's editor view
@@ -127,7 +127,7 @@ export type ShellMenus1 = ShellMenus;
  * (0434 §4); new code contributes to `SHELL_MENUS_2`.
  * @since shell.menus 1.0
  */
-export const SHELL_MENUS = extensionPoint<ShellMenus1>('shell.menus', 1);
+export const SHELL_MENUS = contributionPoint<ShellMenus1>('shell.menus', 1);
 
 // ── shell.settings: a feature's panels in Settings.
 
@@ -160,7 +160,7 @@ export interface SettingsPanel {
 }
 
 /** The shell's settings (0417 §1), version 1: `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
-export const SHELL_SETTINGS = extensionPoint<SettingsPanel>('shell.settings', 1);
+export const SHELL_SETTINGS = contributionPoint<SettingsPanel>('shell.settings', 1);
 
 // ── shell.tabs: what opens in a tab of the main area beside documents, by what it shows (a folder's view, a page:
 // 0423 §2). 2.0 (0434 §5): without a document's surface, now `shell.document-surface`'s (below); 1.0 served (SERVED),
@@ -324,7 +324,7 @@ export interface PageTab {
 export type Tab2 = FolderTab | PageTab;
 
 /** The shell's tabs (0417 §1), version 2: `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
-export const SHELL_TABS_2 = extensionPoint<Tab2>('shell.tabs', 2);
+export const SHELL_TABS_2 = contributionPoint<Tab2>('shell.tabs', 2);
 
 /**
  * shell.tabs 1's document tab: a document's surface, contributed to `shell.tabs` with `shows: 'document'`; since 2, a
@@ -344,7 +344,7 @@ export type Tab = FolderTab | PageTab | DocumentTab;
  * translation (0434 §4); new code contributes to `SHELL_TABS_2` and `SHELL_DOCUMENT_SURFACE`.
  * @since shell.tabs 1.0
  */
-export const SHELL_TABS = extensionPoint<Tab>('shell.tabs', 1);
+export const SHELL_TABS = contributionPoint<Tab>('shell.tabs', 1);
 
 // ── shell.document-surface: what draws a document in its tab (0423 §2, §3), split out of `shell.tabs` (0434 §5): the
 // surface a component gives (`DocumentSurface`), the frame the shell gives it (`DocumentTabFrame`), the open document it
@@ -524,7 +524,7 @@ export interface DocumentVersionFrame {
  * mount })`. The page reads it only where its component's manifest names the point.
  * @since shell.document-surface 1.0
  */
-export const SHELL_DOCUMENT_SURFACE = extensionPoint<DocumentSurface>('shell.document-surface', 1);
+export const SHELL_DOCUMENT_SURFACE = contributionPoint<DocumentSurface>('shell.document-surface', 1);
 
 // ── shell.views: the ways of seeing the workspace's files, in whichever surface is in the navigation region (0424).
 
@@ -570,7 +570,7 @@ export interface NavigationView {
 }
 
 /** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
-export const SHELL_VIEWS = extensionPoint<NavigationView>('shell.views', 1);
+export const SHELL_VIEWS = contributionPoint<NavigationView>('shell.views', 1);
 
 // ── The page's providers (0417 §7): a point each (0434 §5), each a slot that one contribution fills at a time: the one
 // chosen in Settings (`shell.popup-menus` in Settings › This device, kept on the device; the rest in Settings ›
@@ -589,7 +589,7 @@ export interface PopupMenusProvider {
 }
 
 /** The page's pop-up menus (0369), version 1: `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
-export const SHELL_POPUP_MENUS = extensionPoint<PopupMenusProvider>('shell.popup-menus', 1);
+export const SHELL_POPUP_MENUS = contributionPoint<PopupMenusProvider>('shell.popup-menus', 1);
 
 /**
  * What an editor's @ searches and puts in the bibliography (0177): `citing()` gives the Library's contract's
@@ -602,7 +602,7 @@ export interface CitingProvider {
 }
 
 /** The editors' citing (0177), version 1: `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
-export const SHELL_CITING = extensionPoint<CitingProvider>('shell.citing', 1);
+export const SHELL_CITING = contributionPoint<CitingProvider>('shell.citing', 1);
 
 /**
  * The workspace's search (0156): navigation's field, and what it finds, drawn where navigation puts it.
@@ -624,7 +624,7 @@ export interface ShellSearch {
 }
 
 /** The workspace's search (0156), version 1: `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
-export const SHELL_SEARCH = extensionPoint<ShellSearch>('shell.search', 1);
+export const SHELL_SEARCH = contributionPoint<ShellSearch>('shell.search', 1);
 
 /**
  * A link followed in a document, asked before the core opens it: true from `openLink`, taken.
@@ -635,7 +635,7 @@ export interface LinkOpener {
 }
 
 /** Links followed in documents, version 1: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
-export const SHELL_OPEN_LINK = extensionPoint<LinkOpener>('shell.open-link', 1);
+export const SHELL_OPEN_LINK = contributionPoint<LinkOpener>('shell.open-link', 1);
 
 /**
  * Which file in a folder is its text (0147), by its name among `names`; null: none. The same choice as the host's
@@ -647,14 +647,14 @@ export interface FolderTextProvider {
 }
 
 /** A folder's text on the page (0147), version 1: `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
-export const SHELL_FOLDER_TEXT = extensionPoint<FolderTextProvider>('shell.folder-text', 1);
+export const SHELL_FOLDER_TEXT = contributionPoint<FolderTextProvider>('shell.folder-text', 1);
 
 /**
  * A theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
  * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
  * @since shell.theme-editor 1.0
  */
-export const SHELL_THEME_EDITOR = extensionPoint<ThemeEditorPanel>('shell.theme-editor', 1);
+export const SHELL_THEME_EDITOR = contributionPoint<ThemeEditorPanel>('shell.theme-editor', 1);
 
 // ── shell.providers 1: the slots above in one contribution, as they were before each became a point of its own (0434
 // §5). Retired: no longer offered, served for a component built against it, its contribution read as one to each point
@@ -685,4 +685,4 @@ export type ProviderSlot = keyof ShellProviders;
  * The shell's providers (0417 §1, §7), version 1, retired (0434 §5): name each provider's point instead
  * (`contribute(SHELL_SEARCH, { … })`). @since shell.providers 1.0
  */
-export const SHELL_PROVIDERS = extensionPoint<ShellProviders>('shell.providers', 1);
+export const SHELL_PROVIDERS = contributionPoint<ShellProviders>('shell.providers', 1);

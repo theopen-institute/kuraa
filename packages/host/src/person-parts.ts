@@ -12,7 +12,7 @@
 // workspace parts of the features providing the point. Each is told (`onContributions`) once every part has started,
 // and again as they close.
 import { join } from 'node:path';
-import { contributionsAsNewest, contributionsTo, givenAs, versionParts, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, contributionsTo, givenAs, serviceMajorProblem, serviceName, versionParts, type ServicePoint, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
 import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
@@ -45,7 +45,7 @@ interface PartSettings {
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
-  [DOCUMENT_TYPES_SERVICE]: formatsService,
+  [DOCUMENT_TYPES_SERVICE.id]: formatsService,
 };
 
 /**
@@ -66,20 +66,24 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       stops.push(stop);
       return stop;
     },
-    service: <T extends object>(name: string): T | null => {
+    // By its point's token (0468) or, as before it, by name (the core's by its short name: `document-types`).
+    service: (<T extends object>(token: string | ServicePoint<T>): T | null => {
+      const name = serviceName(token);
       // Only those its manifest names (0403), each a point: the core's (`kuraa.document-types`), else a feature's whose
       // person part provides it (0427 §5: `references.libraries`), its own among them; never a workspace's.
       const p = host.features.pointsOf(f.id);
       const point = name.includes('.') ? name : `kuraa.${name}`;
       const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
       if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
-      if (!name.includes('.')) {
-        const make = SERVICES[name];
+      const wrongMajor = serviceMajorProblem(token, asked);
+      if (wrongMajor) throw new Error(`The feature ${f.id}: ${wrongMajor}.`);
+      const make = SERVICES[point];
+      if (make || host.coreServices.has(point)) {
         // In the major its manifest names (0434 §4): the newest's, translated where that is older.
-        return make && host.coreServices.get(name)?.() ? givenAs<T>(host.features.served, point, asked, make(host)) : null;
+        return make && host.coreServices.get(point)?.() ? givenAs<T>(host.features.served, point, asked, make(host)) : null;
       }
-      return (parts.service(name, host.features.providersOf(point, asked)) as T | undefined) ?? null;
-    },
+      return (parts.service(point, host.features.providersOf(point, asked)) as T | undefined) ?? null;
+    }) as PersonContext['service'],
     // What the features in use for the person contribute to its own points (0427 §5): their own and their person parts'.
     contributions: (point) => {
       const own = host.features.pointsOf(f.id).provides[point.id];
@@ -163,7 +167,7 @@ class PersonParts {
   /** A service a running part provides (0427 §5): the first of `from` (feature ids) whose part provides it. */
   service(name: string, from: readonly string[]): object | undefined {
     for (const id of from) {
-      const s = this.running.get(id)?.part.services?.[name];
+      const s = (this.running.get(id)?.part.services as { [name: string]: object } | undefined)?.[name];
       if (s) return s;
     }
     return undefined;
@@ -268,9 +272,11 @@ class PersonParts {
         // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
         const made = f.person(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, sched, stops, settings))) ?? {};
         // Its services only those named under its feature's id (0196 §5), as a workspace part's; any other logged and left out.
-        const stray = strayServices(f.id, made.services);
+        // Given as offers (0468) or by name; an offer of another major than its manifest provides, logged and left out.
+        const byName = made.services ? host.features.offered(f.id, made.services) : undefined;
+        const stray = strayServices(f.id, byName);
         if (stray.length) host.log(`${f.id}: the services its part for you provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
-        const part: PersonPart = stray.length ? { ...made, services: Object.fromEntries(Object.entries(made.services ?? {}).filter(([n]) => !stray.some(([s]) => s === n))) } : made;
+        const part: PersonPart = byName ? { ...made, services: Object.fromEntries(Object.entries(byName).filter(([n]) => !stray.some(([s]) => s === n))) } : made;
         this.running.set(f.id, { part, sched, stops, settings });
         // A workspace part already open with a route of the same place (0417 §8): the person's is served, said so.
         for (const h of this.hosts) {

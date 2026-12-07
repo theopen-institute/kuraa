@@ -7,7 +7,7 @@
 // host gives each only to a feature whose manifest names it.
 import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
-import { RouteError, checked, extensionPoint, isBytes, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { RouteError, checked, contributionPoint, isBytes, servicePoint, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
 
@@ -468,7 +468,13 @@ export interface BaseContext {
    * `onContributions` tells as person parts start and stop. A person part has the core's of the person alone, never a
    * workspace's (`kuraa.rendered`: null) nor a workspace part's services, and a member of one that is a workspace's
    * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws. Throws for one its manifest does not name.
+   *
+   * Asked by its point's token (0468): `ctx.service(RENDERED_SERVICE)`, `ctx.service(REFERENCE_LIBRARIES)`, which gives
+   * the service's type; refused (it throws) for a token of another major than its manifest names. By name, as before
+   * 0468, until host-kit's next planned major (0434 §2).
    */
+  service<T extends object>(point: ServicePoint<T>): T | null;
+  /** @deprecated Since 0468: by its point's token. */
   service<T extends object = object>(name: string): T | null;
   /**
    * A round on a clock (0417 §4), kept by the host: `due` every `ms`, the first after `first` ms (`ms` where unsaid).
@@ -677,7 +683,7 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    * rejects is logged and says nothing (undefined). Throws if its manifest
    * does not provide the point (`provides`, 0403).
    */
-  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
   onContributions(fn: () => void): () => void;
   /**
@@ -818,7 +824,7 @@ export interface PersonContext extends BaseContext {
    * while its broker is). Throws if its manifest does not provide the point (`provides`).
    * @since kuraa.host.person 1.0
    */
-  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
   /**
    * Be told when what is contributed to its points may have changed: once every person part has started (one made
    * before another has none of that one's yet). Returns how to stop.
@@ -842,10 +848,11 @@ export interface PersonPart {
    * Services it provides for the person (0427 §2: a broker's one service), each by a name under its feature's id
    * (`references.libraries`) that its manifest provides (0403): what any part of a feature whose manifest names it has
    * from `ctx.service(name)`, its own feature's workspace part among them, while the part runs. A name not under its id
-   * is logged and left out.
+   * is logged and left out. Given as offers (0468), `[offer(REFERENCE_LIBRARIES, libraries)]`; a map of names, as
+   * before 0468, is taken until host-kit's next planned major (0434 §2).
    * @since kuraa.host.person 1.0
    */
-  services?: { [name: string]: object };
+  services?: readonly Offer[] | { [name: string]: object };
   /**
    * What it brings to points, made for the person (0427 §2: a provider's contribution to its broker's point), sharing
    * what the part holds (its credential, its cache): read by the features providing those points (`ctx.contributions`),
@@ -863,9 +870,10 @@ export interface WorkspacePart {
   /**
    * Services it provides to other features' parts for this workspace, each by a name under its feature's id
    * (`library.cite`) that its manifest provides (0403): what a feature whose manifest names it has from
-   * `ctx.service(name)`, while both are on.
+   * `ctx.service(POINT)`, while both are on. Given as offers (0468), `[offer(POINT, service)]`; a map of names, as before
+   * 0468, is taken until host-kit's next planned major (0434 §2).
    */
-  services?: { [name: string]: object };
+  services?: readonly Offer[] | { [name: string]: object };
   /**
    * What it brings to points, made for this workspace (0417 §5): the core's own (`contribute(COMPILE_FOLDER, …)`,
    * `NEW_DOCUMENT`, `SEND_BACK`, `DRAFT_TEXT`, `RENDER_LINKS`, `OUTSIDE_LINKS`), sharing what the part keeps. Its
@@ -895,7 +903,7 @@ export interface WorkspacePart {
 export interface CompileFolder {
   compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
 }
-export const COMPILE_FOLDER = extensionPoint<CompileFolder>('kuraa.compile-folder', 1);
+export const COMPILE_FOLDER = contributionPoint<CompileFolder>('kuraa.compile-folder', 1);
 
 /**
  * Header fields for a document as it is made here (0182: its `kuraa-document-id`), by its path and its text as it is to
@@ -908,7 +916,7 @@ export const COMPILE_FOLDER = extensionPoint<CompileFolder>('kuraa.compile-folde
 export interface NewDocument {
   fields(path: string, text: string): { [field: string]: Json } | null;
 }
-export const NEW_DOCUMENT = extensionPoint<NewDocument>('kuraa.new-document', 1);
+export const NEW_DOCUMENT = contributionPoint<NewDocument>('kuraa.new-document', 1);
 
 /**
  * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy), as
@@ -919,7 +927,7 @@ export const NEW_DOCUMENT = extensionPoint<NewDocument>('kuraa.new-document', 1)
 export interface SendBackTo {
   send(o: SendBack): string | null | undefined;
 }
-export const SEND_BACK = extensionPoint<SendBackTo>('kuraa.send-back', 1);
+export const SEND_BACK = contributionPoint<SendBackTo>('kuraa.send-back', 1);
 
 /**
  * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New
@@ -931,7 +939,7 @@ export const SEND_BACK = extensionPoint<SendBackTo>('kuraa.send-back', 1);
 export interface DraftText {
   text(path: string): Promise<string | null> | string | null;
 }
-export const DRAFT_TEXT = extensionPoint<DraftText>('kuraa.draft-text', 1);
+export const DRAFT_TEXT = contributionPoint<DraftText>('kuraa.draft-text', 1);
 
 /**
  * Links of its own in what is about to be rendered (0182: `doc:` links), resolved: each by its address as written, to
@@ -941,13 +949,13 @@ export const DRAFT_TEXT = extensionPoint<DraftText>('kuraa.draft-text', 1);
 export interface RenderLinks {
   resolve(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
 }
-export const RENDER_LINKS = extensionPoint<RenderLinks>('kuraa.render-links', 1);
+export const RENDER_LINKS = contributionPoint<RenderLinks>('kuraa.render-links', 1);
 
 /**
  * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
  * a linked document (`OutsideLinks`). Asked of every feature in use.
  */
-export const OUTSIDE_LINKS = extensionPoint<OutsideLinks>('kuraa.outside-links', 1);
+export const OUTSIDE_LINKS = contributionPoint<OutsideLinks>('kuraa.outside-links', 1);
 
 /**
  * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
@@ -958,7 +966,7 @@ export const OUTSIDE_LINKS = extensionPoint<OutsideLinks>('kuraa.outside-links',
 export interface FolderText {
   of(folder: string, names: readonly string[]): string | null;
 }
-export const FOLDER_TEXT = extensionPoint<FolderText>('kuraa.folder-text', 1);
+export const FOLDER_TEXT = contributionPoint<FolderText>('kuraa.folder-text', 1);
 
 /**
  * A line for an automatic commit that changed one of its files (its companions, or a file by one of its `names`): "2
@@ -968,7 +976,7 @@ export const FOLDER_TEXT = extensionPoint<FolderText>('kuraa.folder-text', 1);
 export interface CommitLine {
   line(change: { path: string; before: string | null; after: string | null }): string | null;
 }
-export const COMMIT_LINE = extensionPoint<CommitLine>('kuraa.commit-line', 1);
+export const COMMIT_LINE = contributionPoint<CommitLine>('kuraa.commit-line', 1);
 
 /**
  * A kind of personal backup (0422, 0418's worked example): a place the core copies a workspace's history to and brings
@@ -1043,7 +1051,7 @@ export interface BackupMakeContext {
   fetch(input: string | URL, init?: RequestInit): Promise<Response>;
   log(message: string): void;
 }
-export const BACKUPS = extensionPoint<BackupKind>('kuraa.backup-kinds', 1);
+export const BACKUPS = contributionPoint<BackupKind>('kuraa.backup-kinds', 1);
 
 /** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
 export interface OutsideLinks {
@@ -1113,7 +1121,7 @@ export interface OutsideLinkView {
  * link of one of `fields` (each by its name now or before 0207, `kuraa-` before it or not): each one's path, the field,
  * what it names, and its header's fields; each header read again only when its file changes.
  */
-export const LINKED_DOCUMENTS_SERVICE = 'linked-documents';
+export const LINKED_DOCUMENTS_SERVICE = servicePoint<LinkedDocumentsService>('kuraa.linked-documents', 1);
 /** The core's `linked-documents` service (LINKED_DOCUMENTS_SERVICE). */
 export interface LinkedDocumentsService {
   find(fields: string[]): Promise<{ path: string; field: string; value: string; fields: Record<string, unknown> }[]>;
@@ -1125,7 +1133,7 @@ export interface LinkedDocumentsService {
  * its text changes (its file's, or its room's where it is open), so that no component parses every document for
  * itself. Every document of a type with a title that this device holds, parsed by its own type.
  */
-export const WORKSPACE_INDEX_SERVICE = 'workspace-index';
+export const WORKSPACE_INDEX_SERVICE = servicePoint<WorkspaceIndexService>('kuraa.workspace-index', 1);
 
 /** A document as the workspace's index has it (WorkspaceIndexService). */
 export interface IndexedDocument {
@@ -1157,7 +1165,7 @@ export interface WorkspaceIndexService {
  * tablet: the Devices feature), and the workspace as such a file says where it came from. A workspace part's alone: a
  * person part has none (null).
  */
-export const RENDERED_SERVICE = 'rendered';
+export const RENDERED_SERVICE = servicePoint<RenderedService>('kuraa.rendered', 1);
 
 /** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). */
 export interface PdfOrigin {
@@ -1203,7 +1211,7 @@ export interface RenderedService {
  * reads and writes documents with), for a part that reads or writes text in that type without importing the format
  * (references-zotero's notes, as Pandoc Markdown). Given to every part, a person part's too.
  */
-export const DOCUMENT_TYPES_SERVICE = 'document-types';
+export const DOCUMENT_TYPES_SERVICE = servicePoint<DocumentTypesService>('kuraa.document-types', 1);
 
 /** The core's service of document types on the host (DOCUMENT_TYPES_SERVICE). */
 export interface DocumentTypesService {

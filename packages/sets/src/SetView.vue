@@ -11,7 +11,7 @@
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
 // the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388).
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
-import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
@@ -269,7 +269,7 @@ async function setField(i: SetItem, key: string, value: unknown) {
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(key, { value, n }));
   items.value = items.value.map((x) => (x.path === i.path ? withValue(x, key, value) : x));
   try {
-    await ctx.service('kuraa.documents').setHeader(i.path, { [key]: value ?? null });
+    await ctx.service(KURAA_DOCUMENTS).setHeader(i.path, { [key]: value ?? null });
   } catch (e) {
     ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
   } finally {

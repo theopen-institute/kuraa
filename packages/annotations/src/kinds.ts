@@ -7,7 +7,7 @@
 // to each person's own file beside the document. Its commands, panels, settings and routes are its own component's.
 // On the host (./host-kinds), it says which annotations it takes on a file shown as it is (0202), which only the base
 // may write. Each module is one half's, so that each half's files import only what its side shares (0426).
-import { extensionPoint, type Json } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type Json } from '@kuraa-writer/feature-kit';
 import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
@@ -131,4 +131,4 @@ export interface ClientKind {
 }
 
 /** The base's point, on the page. */
-export const KINDS = extensionPoint<ClientKind>('annotations.kinds', 1);
+export const KINDS = contributionPoint<ClientKind>('annotations.kinds', 1);

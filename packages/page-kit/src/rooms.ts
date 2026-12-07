@@ -1,5 +1,5 @@
 // A document's live state, the core's (0423 §4, step 1): its room over the session, which every editor opens, whatever
-// its engine. A page part has it by name, `ctx.service('kuraa.rooms')`, its manifest naming it (`"uses": {
+// its engine. A page part has it by its token, `ctx.service(KURAA_ROOMS)` (0468), its manifest naming it (`"uses": {
 // "kuraa.rooms": "2.0" }`) and saying it may (`"may": ["workspace.live"]`): whoever opens a room sees the document live
 // and every component's state in it, and changes it as the person may.
 //
@@ -16,9 +16,10 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
 import type { FeatureState } from './index.js';
 import type { DocumentTabFrame } from './shell.js';
+import { coreServicePoint } from './services.js';
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.rooms 2.0 */
-export const KURAA_ROOMS = 'kuraa.rooms';
+/** The documents' rooms' service point (0468: a token, `ctx.service(KURAA_ROOMS)`), a point of the core's (POINTS). @since kuraa.rooms 2.0 */
+export const KURAA_ROOMS = coreServicePoint<RoomsService>('kuraa.rooms', 2);
 
 /** The documents' rooms (`kuraa.rooms` 2.0). @since kuraa.rooms 2.0 */
 export interface RoomsService {

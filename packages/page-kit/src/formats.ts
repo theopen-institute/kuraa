@@ -1,6 +1,6 @@
 // What a document's format does in an editor, and the blocks drawn in it (0423 §4, step 2): the core's, as formats and
 // their editor modules are the workspace's file types (0418 §7). A page part has each by name, its manifest naming it
-// in `uses`: `ctx.service('kuraa.formats')`, `ctx.service('kuraa.blocks')`.
+// in `uses`: `ctx.service(KURAA_FORMATS)`, `ctx.service(KURAA_BLOCKS)` (0468).
 //
 // The registries stay the core's: which formats the page has (its own, and those components bring), which editor
 // modules this person turned off (Settings › Components), the block renderers and the check of what they draw
@@ -8,9 +8,10 @@
 // draws a block, and the editor module's plugins, are the editor's.
 import type { DocumentType, FormatPage, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import { coreServicePoint } from './services.js';
 
-/** The formats' service, a point of the core's (POINTS). @since kuraa.formats 2.0 */
-export const KURAA_FORMATS = 'kuraa.formats';
+/** The formats' service point (0468: a token), a point of the core's (POINTS). @since kuraa.formats 2.0 */
+export const KURAA_FORMATS = coreServicePoint<FormatsService>('kuraa.formats', 2);
 
 /** What a document's format does in an editor (`kuraa.formats` 2.0). @since kuraa.formats 2.0 */
 export interface FormatsService {
@@ -62,8 +63,8 @@ export interface FormatsService {
  */
 export type FormatsService1 = FormatsService;
 
-/** The block renderers' service, a point of the core's (POINTS). @since kuraa.blocks 1.0 */
-export const KURAA_BLOCKS = 'kuraa.blocks';
+/** The block renderers' service point (0468: a token), a point of the core's (POINTS). @since kuraa.blocks 1.0 */
+export const KURAA_BLOCKS = coreServicePoint<BlocksService>('kuraa.blocks', 1);
 
 /** A block a renderer draws (`BlocksService.claims`): the renderer, and the language it draws the block as. @since kuraa.blocks 1.0 */
 export interface BlockClaim {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
+import { contribute, definePage, contributionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
 import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
@@ -186,7 +186,7 @@ describe('features in the client', () => {
   });
 
   it('read what the features in use contribute to their own points through their context (0146)', () => {
-    const ROWS = extensionPoint<{ badge(path: string): string }>('rows.badges', 1);
+    const ROWS = contributionPoint<{ badge(path: string): string }>('rows.badges', 1);
     const rows = page('rows');
     const stars = page('stars', { contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
     const broken = page('broken', { contributes: [contribute(ROWS, { badge: () => { throw new Error('no'); } })] });
@@ -208,11 +208,11 @@ describe('features in the client', () => {
   });
 
   it('say how each stands with the others: what it needs, adds to, and what builds on it (0146)', () => {
-    const ROWS = extensionPoint<object>('files.rows', 2);
-    const OLD = extensionPoint<object>('files.rows', 1);
+    const ROWS = contributionPoint<object>('files.rows', 2);
+    const OLD = contributionPoint<object>('files.rows', 1);
     const files = page('files');
     const nest = page('nest', { contributes: [contribute(ROWS, {})] });
-    const old = page('old', { contributes: [contribute(OLD, {}), contribute(extensionPoint<object>('nowhere.x', 1), {})] });
+    const old = page('old', { contributes: [contribute(OLD, {}), contribute(contributionPoint<object>('nowhere.x', 1), {})] });
     const all: FeatureStatus[] = [
       { ...named('files', false, { provides: { 'files.rows': '2.0' } }), label: 'Files' },
       { ...named('nest', true, { requires: { 'files.rows': '2.0' }, provides: { 'nest.split': '1.0' } }), label: 'Nesting', requires: ['files'] },

@@ -3,7 +3,7 @@
 // whom, and how many versions it has, from the workspace's history; asked again
 // as the document is saved.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { DocumentVersion, PageContext, SurfaceDocument } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, type DocumentVersion, type PageContext, type SurfaceDocument } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from './contract.js';
 import { S } from './strings.js';
 
@@ -16,7 +16,7 @@ let asked = 0;
 async function load() {
   const n = ++asked;
   try {
-    const v = await ctx.service('kuraa.documents').history(props.path);
+    const v = await ctx.service(KURAA_DOCUMENTS).history(props.path);
     if (n !== asked) return;
     versions.value = v.filter((x) => x.kind !== 'not-kept');
     failed.value = false;

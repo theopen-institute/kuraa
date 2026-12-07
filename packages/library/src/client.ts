@@ -10,7 +10,7 @@
 // common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
 // built in). packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_CITING, SHELL_MENUS_2, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, offer, SHELL_CITING, SHELL_MENUS_2, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';
@@ -39,7 +39,7 @@ export const libraryClient = definePage('library', (ctx) => {
   // The person's reference libraries (0298): the Devices feature's devices and PDF links beside them (0251).
   const references = referenceService(ctx);
   return {
-    services: { [REFERENCE_SERVICE]: references },
+    services: [offer(REFERENCE_SERVICE, references)],
     styles: STYLES,
     contributes: [
       // The editors' citing (0177): what @ searches, where a cited item goes.

@@ -2,6 +2,10 @@
 // `major.minor`: the one place a version of them is written, and where it goes up. Each member added within a major
 // is marked `@since kuraa.theme 1.n`.
 //
+// Beside each version, the point's kind (0468): a contribution point or a service point. A contribution point whose
+// owner passes what it gathers on to other components, through a service point or a frame of its own, is a provider
+// contract, and says what passes it on ("passed on by …").
+//
 // Plain data, and nothing imported: a theme's author depends on this kit alone, not on feature-kit (0434 §1).
 
 /** A point's version, as people and manifests write it: '1.7'. */
@@ -10,9 +14,9 @@ export type PointVersion = `${number}.${number}`;
 /** theme-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A theme's file: the page's colours and fonts (0302).
-  'kuraa.theme': '1.8',
+  'kuraa.theme': '1.8', // contribution point, partly passed on: the chosen theme by the theme editor's frame (ThemeEditorContext.start), its tokens to blocks drawn
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
-  'kuraa.style': '1.0',
+  'kuraa.style': '1.0', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

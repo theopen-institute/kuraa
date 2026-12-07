@@ -18,7 +18,7 @@
 // a document's surface, now `shell.document-surface`'s) has an ordinary step that does the same for the contributions
 // that left (`split` beside `contributed`): an old contribution either moves whole to the points it names, or stays and
 // is wrapped up as any other.
-import type { Contribution, ExtensionPoint } from './extensions.js';
+import type { Contribution, ContributionPoint } from './extensions.js';
 import { serves, versionParts, type PointVersion } from './points.js';
 
 /** The older majors a kit still serves of its points, each at its last minor (0434 §2): `{ 'shell.tabs': ['1.3'] }`. */
@@ -82,7 +82,7 @@ export function translation<New, Old>(point: string, from: number, o: { given?: 
  * `retirement<ShellProviders>('shell.providers', 1, [SHELL_CITING, …], (old) => old.citing ? [contribute(SHELL_CITING, …)] : [])`.
  * A provider contract alone: a retired point gives nothing (a context, a service) to translate down to.
  */
-export function retirement<Old>(point: string, from: number, into: readonly ExtensionPoint[], split: (older: Old) => readonly Contribution[]): PointTranslation<never, Old> {
+export function retirement<Old>(point: string, from: number, into: readonly ContributionPoint[], split: (older: Old) => readonly Contribution[]): PointTranslation<never, Old> {
   if (!Number.isInteger(from) || from < 1) throw new Error(`A translation of ${point} goes from a major, a whole number from 1 (not ${from}).`);
   if (!into.length) throw new Error(`The retirement of ${point} ${from} names no point its members went into (into).`);
   const names = Object.freeze(Object.fromEntries(into.map((p) => [p.id, `${p.version}.0` as PointVersion])));

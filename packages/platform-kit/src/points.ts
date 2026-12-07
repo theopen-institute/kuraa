@@ -8,21 +8,21 @@ import type { PointVersion } from '@kuraa-writer/feature-kit';
 /** platform-kit's points, by id. */
 export const POINTS = Object.freeze({
   // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
-  'platform.spelling': '1.0',
-  'platform.speech': '1.0',
-  'platform.save': '1.0',
-  'platform.share': '1.0',
-  'platform.open': '1.0',
-  'platform.menuBar': '1.0',
-  'platform.pick': '1.0',
-  'platform.popupMenus': '1.1',
-  'platform.haptics': '1.0',
-  'platform.device': '1.0',
-  'platform.notify': '1.1',
-  'platform.links': '1.0',
-  'platform.searchIndex': '1.0',
-  'platform.keyStore': '1.0',
-  'platform.wake': '1.0',
+  'platform.spelling': '1.0', // service point
+  'platform.speech': '1.0', // service point
+  'platform.save': '1.0', // service point
+  'platform.share': '1.0', // service point
+  'platform.open': '1.0', // service point
+  'platform.menuBar': '1.0', // service point
+  'platform.pick': '1.0', // service point
+  'platform.popupMenus': '1.1', // service point
+  'platform.haptics': '1.0', // service point
+  'platform.device': '1.0', // service point
+  'platform.notify': '1.1', // service point
+  'platform.links': '1.0', // service point
+  'platform.searchIndex': '1.0', // service point
+  'platform.keyStore': '1.0', // service point
+  'platform.wake': '1.0', // service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

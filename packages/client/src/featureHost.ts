@@ -11,7 +11,7 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { HOST_SLOT_POINTS, servicesByName, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
@@ -279,7 +279,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
           } else if (isFormat(f)) {
             // A format's page half (its type, and its editor or view); the services it offers other formats only those
             // under its component's id (0426 step 6), as a feature's.
-            const services = f.services ? Object.fromEntries(Object.entries(f.services).filter(([name]) => name.startsWith(`${id}.`))) : undefined;
+            const services = f.services ? Object.fromEntries(Object.entries(servicesByName(f.services) ?? {}).filter(([name]) => name.startsWith(`${id}.`))) : undefined;
             formats.push(services ? { ...f, services } : f);
           } else console.warn(`[kuraa] the component ${id}'s page module gives something that is neither a page part (definePage), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
         }

@@ -9,7 +9,7 @@
 // output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
 // shares. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_CODE, CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
 import { S } from './strings.js';
@@ -37,7 +37,7 @@ function stateLine(session: CodeSession): FeatureMenuEntry {
 
 /** Settings › Components, in its row: the way to the packages, while a document that runs code is open. */
 function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
-  const code = ctx.service('kuraa.code');
+  const code = ctx.service(KURAA_CODE);
   let offChange: (() => void) | undefined;
   const draw = () => {
     offChange?.();
@@ -74,7 +74,7 @@ function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
 }
 
 export const codeClient = definePage('code', (ctx) => {
-  const code = ctx.service('kuraa.code');
+  const code = ctx.service(KURAA_CODE);
   // Each chunk's run controls and output, and whether they miss the code above as it reads (0320, 0322).
   const stopChunks = code.drawChunks((chunk) => drawChunk(chunk, (keys) => ctx.keyLabel(keys)));
   return {

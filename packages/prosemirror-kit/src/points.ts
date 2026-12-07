@@ -16,7 +16,7 @@ export const POINTS = Object.freeze({
   // document's `view()`, and with `shell.surfaces` 2 and `shell.menus` 2 a surface's frame's `editor`, the open document's
   // view beside it and the ⋯ menu's), each marked `@since kuraa.prosemirror 1.2`, so that a ProseMirror major is this
   // point's alone.
-  'kuraa.prosemirror': '1.2',
+  'kuraa.prosemirror': '1.2', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

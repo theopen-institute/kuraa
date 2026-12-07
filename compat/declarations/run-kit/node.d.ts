@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 import { Mount, PathView } from './code.js';
+import '@kuraa-writer/feature-kit';
 import 'node:stream';
 import '@kuraa-writer/host-kit';
 

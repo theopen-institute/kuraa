@@ -14,7 +14,7 @@ import { REFERENCE_SERVICE } from './contract.js';
 // Its feature's context, and its window's frame (closing it).
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 
-const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
+const refs: ReferenceService | undefined = props.ctx.service(REFERENCE_SERVICE) ?? undefined;
 
 const path = linkAsked.value;
 const text = ref('');

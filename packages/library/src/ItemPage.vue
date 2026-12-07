@@ -25,12 +25,12 @@ import { REFERENCE_SERVICE } from './contract.js';
 // Its feature's context, and its tab (what it shows, navigation's own).
 const props = defineProps<{ ctx: PageContext; tab: PageTabFrame }>();
 
-const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
+const refs: ReferenceService | undefined = props.ctx.service(REFERENCE_SERVICE) ?? undefined;
 
 // The Devices feature's (0298), while it is in use: none, and nothing is sent from here.
-const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
+const devices: DeviceService | undefined = props.ctx.service(DEVICE_SERVICE) ?? undefined;
 // The Devices feature's (0298), while it is in use: none, and nothing is sent or linked from here.
-const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;
+const pdfLinks: PdfLinkService | undefined = props.ctx.service(PDF_LINKS_SERVICE) ?? undefined;
 
 const id = String((props.tab.arg() as { id?: string } | null)?.id ?? '');
 const item = shallowRef<ReferenceItemView | null>(null);

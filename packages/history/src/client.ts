@@ -5,7 +5,7 @@
 // from styles.css, every class it draws starting "history-"). packages/component-test/test/sealed.test.ts builds and
 // checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type PageContext } from '@kuraa-writer/page-kit';
 import HistoryPanel from './HistoryPanel.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
@@ -21,7 +21,7 @@ async function saveVersion(ctx: PageContext, path: string) {
   const name = (await ctx.window.ask(S.namePrompt, S.defaultName(title), S.save))?.trim();
   if (!name) return;
   try {
-    await ctx.service('kuraa.documents').saveVersion(path, name);
+    await ctx.service(KURAA_DOCUMENTS).saveVersion(path, name);
     // About this document: gone when another is opened, as the core's was (0136).
     ctx.notify(S.savedVersion(name), 'info', { document: true });
   } catch (e) {

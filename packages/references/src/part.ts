@@ -17,7 +17,7 @@
 //                  on's copy here; and the choices, whole
 //   POST choices   { libraries }: what the person chose, whole (the panel keeps it in their settings as well)
 //   POST update    { source? }: the libraries switched on brought up to date now
-import { route, routeError, RouteError, type Json, type PersonContext, type PersonPart, type RouteCall } from '@kuraa-writer/host-kit';
+import { offer, route, routeError, RouteError, type Json, type PersonContext, type PersonPart, type RouteCall } from '@kuraa-writer/host-kit';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
 import { choicesIn, REFERENCE_LIBRARIES, REFERENCE_SOURCES, type LibraryChoices, type OpenedLibrary, type ReferenceAccount, type ReferenceLibraries, type ReferenceLibrary, type ReferenceLibraryInfo, type ReferenceSource } from './contract.js';
 import { CHOOSE, SOURCES, UPDATE } from './routes.js';
@@ -266,7 +266,7 @@ export function referencesPart(ctx: PersonContext): PersonPart {
   };
 
   return {
-    services: { [REFERENCE_LIBRARIES]: service },
+    services: [offer(REFERENCE_LIBRARIES, service)],
     routes: [
       route(SOURCES, inWords(async () => {
         // The libraries switched on, opened (a copy never made is not waited for: it is shown as it comes).

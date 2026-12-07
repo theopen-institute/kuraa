@@ -11,7 +11,7 @@
 //                 (PlannedFolder), which Import names, writes and adds at once
 //
 // The two halves are matched by the contributing component's id.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint } from '@kuraa-writer/feature-kit';
 import type { FolderCompile } from '@kuraa-writer/compile/contract';
 
 /** A document's details (0094), as its header keeps them. */
@@ -134,6 +134,6 @@ export interface ImportPlanner {
 }
 
 /** The page's point: kinds of things to import, recognised among what is dropped or chosen. */
-export const SOURCES = extensionPoint<ImportSource>('import.sources', 1);
+export const SOURCES = contributionPoint<ImportSource>('import.sources', 1);
 /** The host's point: the folder what was sent makes. */
-export const PLANS = extensionPoint<ImportPlanner>('import.plans', 1);
+export const PLANS = contributionPoint<ImportPlanner>('import.plans', 1);

@@ -3,6 +3,7 @@
 // asks of them recorded, changes told when the test says. Given to `fakePageContext` by name (`services`).
 import type { BlockClaim, BlockDrawn, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, FormatsService, Room } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
+import { serviceName, servicesByName } from '@kuraa-writer/page-kit';
 
 type FormatEditor = NonNullable<ReturnType<FormatsService['editor']>>;
 type FormatPage = NonNullable<ReturnType<FormatsService['format']>>;
@@ -38,7 +39,7 @@ export function fakeFormats(o: FakeFormatsOptions = {}): FakeFormats {
     editor: (type) => editors[type] ?? null,
     format: (type) => formats[type] ?? null,
     // Its page half's source, given a context offering the fake formats' own services.
-    source: (type) => formats[type]?.source?.({ service: <T,>(name: string) => (Object.values(formats).find((f) => f.services?.[name])?.services?.[name] ?? null) as T | null }) ?? null,
+    source: (type) => formats[type]?.source?.({ service: ((asked: string | { readonly id: string }) => Object.values(formats).map((f) => servicesByName(f.services)?.[serviceName(asked)]).find(Boolean) ?? null) as never }) ?? null,
     type: (id) => o.types?.[id] ?? null,
     languages: () => languages,
     onChange: (fn) => told.add(fn),

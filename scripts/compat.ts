@@ -15,7 +15,7 @@
 // - a point a kit offered (its newest, or an older major it served) is still served: a component naming it still runs;
 // - for each type a kit exports, in each direction its point's kind asks: what the host gives (contexts, services,
 //   events: `@given`, the default) the new type assignable to the old, so an old consumer's view still fits; what
-//   components give (contributions, provider contracts: `@contributed`, and every type an exported `ExtensionPoint<…>`
+//   components give (contributions, provider contracts: `@contributed`, and every type an exported `ContributionPoint<…>`
 //   carries or a `define…` takes) the old assignable to the new, so a new member a provider must give is optional or a
 //   major. Both tags: both ways. A function's or a constant's type, which components call, is given;
 // - no exported type or run-time export is gone (0434 §4: run-time exports stay backward compatible across majors).
@@ -198,12 +198,12 @@ interface Declared {
 /** JSDoc tags of a declaration, by name. */
 const tagsOf = (d: ts.Declaration) => ts.getJSDocTags(d).map((t) => ({ name: t.tagName.text, text: typeof t.comment === 'string' ? t.comment : ts.getTextOfJSDocComment(t.comment) ?? '' }));
 
-/** The names a kit's declarations say are contributed by components: what an exported `ExtensionPoint<…>` carries, what a `define…` takes. */
+/** The names a kit's declarations say are contributed by components: what an exported `ContributionPoint<…>` (or `ExtensionPoint<…>`, its old name) carries, what a `define…` takes. */
 function contributedNames(sf: ts.SourceFile): Set<string> {
   const out = new Set<string>();
   const nameOf = (t: ts.TypeNode | undefined) => (t && ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) ? t.typeName.text : null);
   const visit = (n: ts.Node) => {
-    if (ts.isVariableDeclaration(n) && n.type && ts.isTypeReferenceNode(n.type) && ts.isIdentifier(n.type.typeName) && n.type.typeName.text === 'ExtensionPoint') {
+    if (ts.isVariableDeclaration(n) && n.type && ts.isTypeReferenceNode(n.type) && ts.isIdentifier(n.type.typeName) && (n.type.typeName.text === 'ContributionPoint' || n.type.typeName.text === 'ExtensionPoint')) {
       const carried = nameOf(n.type.typeArguments?.[0]);
       if (carried) out.add(carried);
     }

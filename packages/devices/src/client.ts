@@ -5,7 +5,7 @@
 // them itself. Its view is drawn by navigation, so it is started before the host has said how features stand
 // (`navigation: true`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SETTINGS, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, offer, SHELL_SETTINGS, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import DevicesView from './DevicesView.vue';
 import DocumentPage from './DocumentPage.vue';
 import DevicesSettings from './DevicesSettings.vue';
@@ -22,7 +22,7 @@ export const devicesClient = definePage('devices', (ctx) => ({
   // Its look (0426 §3): its own classes, each starting "devices-", from styles.css.
   styles: STYLES,
   // The person's devices, and their PDF links (0251): a PDF here linked to a library's, its marks written there.
-  services: { [DEVICE_SERVICE]: deviceService(ctx), [PDF_LINKS_SERVICE]: pdfLinkService(ctx) },
+  services: [offer(DEVICE_SERVICE, deviceService(ctx)), offer(PDF_LINKS_SERVICE, pdfLinkService(ctx))],
   contributes: [
     // Your devices (0298: the core's before; 0427 §4: each paired in its provider's row), as its own panel.
     contribute(SHELL_SETTINGS, {

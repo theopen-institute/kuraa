@@ -8,7 +8,7 @@
 // 0319: on its shelf of each device's data, through the core's `runs`
 // service): outputs.ts.
 import { defineHost } from '@kuraa-writer/host-kit';
-import { RUNS_SERVICE, type RunsService } from '@kuraa-writer/run-kit';
+import { RUNS_SERVICE } from '@kuraa-writer/run-kit';
 import { MAX_OUTPUTS_BYTES, SharedOutputs } from './outputs.js';
 
 export { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, liveRun, readRun, type SharedOutputsDeps } from './outputs.js';
@@ -23,7 +23,7 @@ export const codeFeature = defineHost({
   id: 'code',
   deviceData: { maxBytes: MAX_OUTPUTS_BYTES },
   workspace(ctx) {
-    const runs = ctx.service<RunsService>(RUNS_SERVICE);
+    const runs = ctx.service(RUNS_SERVICE);
     if (!runs || !ctx.deviceData) return {};
     const outputs = new SharedOutputs({
       shelf: ctx.deviceData,

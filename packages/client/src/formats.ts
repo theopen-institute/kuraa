@@ -7,7 +7,7 @@ import { computed, markRaw, ref, shallowRef, watch } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import type { FormatPageContext, FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { EditorFormat, FormatEditor } from '@kuraa-writer/prosemirror-kit';
-import type { FormatsService } from '@kuraa-writer/page-kit';
+import { serviceName, servicesByName, type FormatsService } from '@kuraa-writer/page-kit';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { loadEditorsOff } from './editor-choices.js';
 
@@ -109,13 +109,15 @@ export function useFormats(ctx: FormatsContext) {
    * (the feature host keeps no other).
    */
   const formatContext: FormatPageContext = {
-    service: <T,>(name: string) => {
+    // By its point's token (0468) or, as before it, by name; offered as offers or by name alike.
+    service: ((asked: string | { readonly id: string }) => {
+      const name = serviceName(asked);
       for (const f of [...ctx.formats(), ...componentFormats.value]) {
-        const offered = f.services?.[name];
-        if (offered) return offered as T;
+        const offered = servicesByName(f.services)?.[name];
+        if (offered) return offered;
       }
       return null;
-    },
+    }) as FormatPageContext['service'],
   };
 
   /** What a document's format does in an editor (`kuraa.formats` 1.1), as an editor is given it. */

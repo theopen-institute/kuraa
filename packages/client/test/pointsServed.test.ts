@@ -3,7 +3,7 @@
 // naming only the newest is run as it is. Over a test point, `test.example`, at 2.0 serving 1.3, and `kuraa.page` 6.0
 // serving 5.0 (0434 §5: `ctx.drag` gone to `kuraa.drag`, the context the same object).
 import { describe, expect, it } from 'vitest';
-import { contribute, extensionPoint, pointsServed, translation, type PointsServed } from '@kuraa-writer/feature-kit';
+import { contribute, contributionPoint, pointsServed, translation, type PointsServed } from '@kuraa-writer/feature-kit';
 import { definePage, type PageContext } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, pageAsServed, unservedOnPage } from '../src/pointsServed.js';
 
@@ -31,7 +31,7 @@ describe('a page half in an older major (0434 §4)', () => {
   let seen: PageContext | null = null;
   const old = definePage('acme.old', (ctx) => {
     seen = ctx;
-    return { contributes: [contribute(extensionPoint<Provider1>('test.example', 1), { id: 'acme.old' })] };
+    return { contributes: [contribute(contributionPoint<Provider1>('test.example', 1), { id: 'acme.old' })] };
   });
 
   it('is given its context and the core’s service in the major it names, and read in the newest', () => {

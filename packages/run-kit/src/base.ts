@@ -1,7 +1,7 @@
 // The kit for running programs (0427 §6): its points, ids, the extension points the core reads its providers' features
 // by, and the helpers every provider may use. Engines, environments, tools and renderers are features (`defineHost`)
 // contributing to these points, with the core their broker. Devices are the Devices feature's (`devices.kinds`, 0427 §4).
-import { extensionPoint, type ExtensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type ContributionPoint } from '@kuraa-writer/feature-kit';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 
 export type { Acknowledgment, AcknowledgmentGroup, SentComment } from '@kuraa-writer/kernel';
@@ -14,13 +14,14 @@ export type PointVersion = `${number}.${number}`;
  * What each minor adds is marked where it is added (`@since run.engines 1.1`, …). The four code points (0427 §6) share
  * their processes, policies and packages: a change to what they share raises all four, a change to one alone only it.
  * Syncs moved to the core's `kuraa.backups` (0422), reference sources to `references.sources`, voices to
- * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428).
+ * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428). Beside each
+ * version, its kind (0468), and for a provider contract what passes it on.
  */
 export const POINTS = Object.freeze({
-  'kuraa.run.engines': '1.0',
-  'kuraa.run.environments': '1.0',
-  'kuraa.run.tools': '1.0',
-  'kuraa.run.renderers': '1.0',
+  'kuraa.run.engines': '1.0', // contribution point
+  'kuraa.run.environments': '1.0', // contribution point
+  'kuraa.run.tools': '1.0', // contribution point, partly passed on, by kuraa.tools (list())
+  'kuraa.run.renderers': '1.0', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**
@@ -43,13 +44,13 @@ export function versionParts(version: PointVersion): { major: number; minor: num
 // broker: it reads each from the features loaded and on for the device, and calls them with the contexts it makes.
 
 /** Languages: how to run a chunk's code, and report what it produced. */
-export const ENGINES: ExtensionPoint<Engine> = extensionPoint<Engine>('kuraa.run.engines', versionParts(POINTS['kuraa.run.engines']).major);
+export const ENGINES: ContributionPoint<Engine> = contributionPoint<Engine>('kuraa.run.engines', versionParts(POINTS['kuraa.run.engines']).major);
 /** Places processes run, and what they may touch there. */
-export const ENVIRONMENTS: ExtensionPoint<Environment> = extensionPoint<Environment>('kuraa.run.environments', versionParts(POINTS['kuraa.run.environments']).major);
+export const ENVIRONMENTS: ContributionPoint<Environment> = contributionPoint<Environment>('kuraa.run.environments', versionParts(POINTS['kuraa.run.environments']).major);
 /** Toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
-export const TOOLS: ExtensionPoint<Tool> = extensionPoint<Tool>('kuraa.run.tools', versionParts(POINTS['kuraa.run.tools']).major);
+export const TOOLS: ContributionPoint<Tool> = contributionPoint<Tool>('kuraa.run.tools', versionParts(POINTS['kuraa.run.tools']).major);
 /** Renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
-export const RENDERERS: ExtensionPoint<Renderer> = extensionPoint<Renderer>('kuraa.run.renderers', versionParts(POINTS['kuraa.run.renderers']).major);
+export const RENDERERS: ContributionPoint<Renderer> = contributionPoint<Renderer>('kuraa.run.renderers', versionParts(POINTS['kuraa.run.renderers']).major);
 
 /** The code points, each with what one contribution to it is called. */
 export const CODE_POINTS = [

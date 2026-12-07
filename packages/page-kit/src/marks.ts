@@ -4,7 +4,7 @@
 // named in its manifest (`"uses": { "kuraa.file-marks": "1.0" }`). Marks are asked for again when the component says
 // they changed (`marksChanged`).
 import type { FileIcon } from '@kuraa-writer/kernel';
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint } from '@kuraa-writer/feature-kit';
 
 /**
  * How a file stands with something outside the workspace, in a word (0417 §6): a document waiting on the tablet, out
@@ -48,4 +48,4 @@ export interface FileMarks {
 }
 
 /** File marks, version 1: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
-export const KURAA_FILE_MARKS = extensionPoint<FileMarks>('kuraa.file-marks', 1);
+export const KURAA_FILE_MARKS = contributionPoint<FileMarks>('kuraa.file-marks', 1);

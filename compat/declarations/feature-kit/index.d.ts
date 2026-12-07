@@ -2,24 +2,87 @@ export { D as DocumentHeaderFields, a as DocumentTitle, b as DocumentType, F as 
 import 'prosemirror-model';
 
 /**
- * An extension point: its id (the offering component's id, a dot, a name:
- * `files.rows`) and its version, carrying the type of what is contributed to
- * it. Made with extensionPoint(); compared by id and version, never by identity.
+ * A contribution point (0468): its id (the offering component's id, a dot, a name: `files.rows`) and its version,
+ * carrying the type of what is contributed to it. Made with contributionPoint(); compared by id and version, never by
+ * identity. A service point (`ServicePoint`) is the other kind of point: called, not contributed to.
  */
-interface ExtensionPoint<T = unknown> {
+interface ContributionPoint<T = unknown> {
     readonly id: string;
     readonly version: number;
     /** Never set: it carries the contributions' type. */
     readonly contribution?: T;
+    /** Never set: what keeps a service point's token from being taken for one (0468). */
+    readonly kind?: 'contribution';
 }
+/**
+ * A contribution point, by its name before 0468.
+ * @deprecated Since 0468: `ContributionPoint`. Kept until feature-kit's next planned major (0434 §2).
+ */
+type ExtensionPoint<T = unknown> = ContributionPoint<T>;
 /**
  * A point's id: the offering component's id (FEATURE_ID: 'files', or one from elsewhere, 'acme.wordcloud'), a dot,
  * and a name of letters, digits and dashes: 'files.rows', 'acme.wordcloud.shapes'. Its component's is all before the
  * last dot.
  */
 declare const POINT_ID: RegExp;
-/** A point's token, for its /contract entry: `extensionPoint<RowExtension>('files.rows', 1)`. */
-declare function extensionPoint<T>(id: string, version: number): ExtensionPoint<T>;
+/** A contribution point's token, for its /contract entry: `contributionPoint<RowExtension>('files.rows', 1)`. */
+declare function contributionPoint<T>(id: string, version: number): ContributionPoint<T>;
+/**
+ * A contribution point's token, by its name before 0468.
+ * @deprecated Since 0468: `contributionPoint`. Kept until feature-kit's next planned major (0434 §2).
+ */
+declare const extensionPoint: <T>(id: string, version: number) => ContributionPoint<T>;
+/**
+ * A service point (0468): its id (the offering component's id, a dot, a name: `references.libraries`; the core's under
+ * `kuraa.`) and its major, carrying the type of the service offered at it. Made with servicePoint(); asked for with
+ * `ctx.service(POINT)`, which gives that type, and offered from a part's `services` with `offer(POINT, service)`.
+ * Compared by id and version, never by identity: a part is given the major its manifest names (0434 §4), and a token of
+ * another major than the manifest's is refused.
+ */
+interface ServicePoint<T extends object = object> {
+    readonly id: string;
+    readonly version: number;
+    readonly kind: 'service';
+    /** True on the core's own page services, which the page always gives: `ctx.service` gives them, never null. */
+    readonly always?: boolean;
+    /** Never set: it carries the service's type. */
+    readonly service?: T;
+}
+/** A service point's token, for its /contract entry: `servicePoint<ReferenceLibraries>('references.libraries', 1)`. */
+declare function servicePoint<T extends object>(id: string, version: number): ServicePoint<T>;
+/** A service offered at a service point (a part's `services`). */
+interface Offer<T extends object = object> {
+    readonly point: ServicePoint<T>;
+    readonly service: T;
+}
+/** A service offered, its type checked against the point's: `services: [offer(REFERENCE_LIBRARIES, libraries)]`. */
+declare function offer<T extends object>(point: ServicePoint<T>, service: T): Offer<T>;
+/**
+ * A part's services as it gives them: a list of offers (0468), or, as before it, a map of name to service (kept until
+ * the kits' next planned majors, 0434 §2).
+ */
+type OfferedServices = readonly Offer[] | {
+    readonly [name: string]: object;
+};
+/** A part's services by name, whichever way it gave them (a list of offers, or a map); undefined for none. */
+declare function servicesByName(given: OfferedServices | undefined): {
+    [name: string]: object;
+} | undefined;
+/** The offers among a part's services, each with its point's major (a map gives none). */
+declare const offersOf: (given: OfferedServices | undefined) => readonly Offer[];
+/** The name of a service asked for, by its token or (before 0468) by its name. */
+declare const serviceName: (asked: string | {
+    readonly id: string;
+}) => string;
+/**
+ * Why a service may not be asked for, or offered, with this token: one of another major than the one its manifest names
+ * (`named`, `major.minor`), so that what it is given is not what its code expects. Null for a name (before 0468), for a
+ * point the manifest does not name (refused apart), and for a token of the major named.
+ */
+declare function serviceMajorProblem(token: string | {
+    readonly id: string;
+    readonly version: number;
+}, named: string | undefined): string | null;
 /** What a component brings to another's point: the point it was written for, and what it gives. */
 interface Contribution<T = unknown> {
     readonly point: ExtensionPoint<T>;
@@ -473,7 +536,7 @@ declare function translation<New, Old>(point: string, from: number, o: {
  * `retirement<ShellProviders>('shell.providers', 1, [SHELL_CITING, …], (old) => old.citing ? [contribute(SHELL_CITING, …)] : [])`.
  * A provider contract alone: a retired point gives nothing (a context, a service) to translate down to.
  */
-declare function retirement<Old>(point: string, from: number, into: readonly ExtensionPoint[], split: (older: Old) => readonly Contribution[]): PointTranslation<never, Old>;
+declare function retirement<Old>(point: string, from: number, into: readonly ContributionPoint[], split: (older: Old) => readonly Contribution[]): PointTranslation<never, Old>;
 /** What the host and the page serve of the kits' points: their newest versions, the older majors, the translations. */
 interface PointsServed {
     readonly offered: {
@@ -788,5 +851,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, slotChoicesOf, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, Shape, SlotChoices, Spend, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, WorkspaceSlot };

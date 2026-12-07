@@ -121,7 +121,7 @@ export interface SurfaceDocument {
   path(): string | null;
   /**
    * Its live view, while it is open and ready; null while a version is shown in its place. ProseMirror's view, so
-   * `kuraa.prosemirror`'s (0434 §5): a surface reading it names that point. The same as `opened()?.view()` where the
+   * `kuraa.prosemirror`'s (0434 §5): a surface reading it names that point. As `opened()?.view()` gives it, where the
    * open document's surface is ProseMirror's.
    * @since kuraa.prosemirror 1.2
    */

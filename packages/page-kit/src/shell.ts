@@ -56,7 +56,7 @@ export interface DocumentMenuContext {
   readonly source: boolean;
   /**
    * The open document's live view, while it is ready (0094: its words, counted as the menu opens). ProseMirror's view,
-   * so `kuraa.prosemirror`'s (0434 §5): an entry reading it names that point. The same as `opened()?.view()` where the
+   * so `kuraa.prosemirror`'s (0434 §5): an entry reading it names that point. As `opened()?.view()` gives it, where the
    * open document's surface is ProseMirror's.
    * @since kuraa.prosemirror 1.2
    */

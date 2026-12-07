@@ -5,7 +5,10 @@ end); the point splits proposed in §5 and §6 are merges of their own, `kuraa.d
 `kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built"), the rest of
 `kuraa.page` the third ("§5 split: `kuraa.page.files` and `kuraa.page.window`, as built"), `kuraa.host` the fourth
 ("§5 split: `kuraa.host`, as built") and `shell.tabs` the fifth ("§5 split: `shell.tabs` and `shell.document-surface`,
-as built"): all five of §5's proposed splits built (`kuraa.code` left whole, as §5 says).** The owner decided
+as built"): all five of §5's proposed splits built (`kuraa.code` left whole, as §5 says); and, as `shell.tabs`' note
+recommended, the editor's views moved out of `shell.surfaces` and `shell.menus` into `kuraa.prosemirror` ("§5 split: the
+editor views of `shell.surfaces` and `shell.menus`, as built"), which leaves page-kit's points free of ProseMirror's
+types but by `kuraa.prosemirror`'s members.** The owner decided
 on 6 December, before the kits are first published to npm, that feature-kit is split by part, that its theme, language
 and platform entries become kits of their own, that a point's new major is an addition and not a replacement, and that
 once the kits are published an old major keeps working through a translation. This record says how. It changes:
@@ -249,8 +252,11 @@ Where the code still breaks the rule, to be fixed in the point splits above:
   format's type and every reader of documents meets `Node` and `Schema`. It stays; a `prosemirror-model` major is a
   `kuraa.format` major.
 - **page-kit**: the open document's and a surface's editor view (`EditorView`), a room's ProseMirror binding
-  (`ProseMirrorRoom`), and `kuraa.formats`' `FormatEditor` reach ProseMirror's types; proposed: the view behind the
-  editor's contract, the binding and the service's editor modules into prosemirror-kit's point.
+  (`ProseMirrorRoom`), and `kuraa.formats`' `FormatEditor` reached ProseMirror's types. Built: each member carrying them
+  is `kuraa.prosemirror` 1.2's (the window's, the rooms' and the formats' by `kuraa.page`'s split; the open document's
+  by `shell.tabs`'; a surface's frame's, the open document's beside it and the ⋯ menu's by the split of `shell.surfaces`
+  and `shell.menus`), and page-kit imports nothing of ProseMirror's packages. Left naming prosemirror-kit: `shell.menus`'
+  `help` (`HelpItem`, a line of the shortcuts sheet, plain data of the kit's own, not ProseMirror's).
 - **host-kit**: a parsed document's `doc` (`prosemirror-model`'s `Node`), as format-kit's.
 - **feature-kit**: `/workspace` re-exports the kernel's `proseWords` and `liveWords`, which count a ProseMirror `Node`'s
   words, so the base names `prosemirror-model` too (a peer). The same reason as format-kit's: what a workspace's
@@ -707,3 +713,62 @@ the rest of `kuraa.page` and `kuraa.host`, the last merged before it was begun),
   it is cheap now and a major after publishing; or drop the three members for `opened()?.view()`, which carries the same
   view and is already `kuraa.prosemirror`'s, leaving `shell.surfaces` and `shell.menus` free of ProseMirror (the same
   majors, fewer members).
+
+## §5 split: the editor views of `shell.surfaces` and `shell.menus`, as built
+
+Built on `worktree-move-views`, after the five splits, as `shell.tabs`' note recommended and the owner chose ("do the
+move", 7 December), with these particulars:
+
+- **Why.** The shell is the broker of "the document beside you" (0418 §9): the text editor provides the document's
+  surface, and side panels and menu items consume the shell's service of it through `shell.surfaces` and `shell.menus`.
+  Those services handed out the provider's own shape, ProseMirror's `EditorView`, so every consumer was tied to that
+  library, though only a few reach into the editor, and a ProseMirror major was a major of both points. The generic
+  service stays in `shell.surfaces` and `shell.menus`; the ProseMirror-specific part is `kuraa.prosemirror`'s, named
+  only by the consumers that use it.
+- **Moved, not dropped.** `SurfaceFrame.editor`, `SurfaceDocument.view()` (`src/surfaces.ts`) and
+  `DocumentMenuContext.view()` (`src/shell.ts`) keep their names and their meaning (the surface's own editor or the
+  document beside it, not the open tab's), retagged `@since kuraa.prosemirror 1.2`, as `OpenDocument.view()` and the
+  window's `overEditor` are. 1.2 is not yet in a release (v0.24.1 carries 1.1), so it takes them without a minor of its
+  own. No other `EditorView` was left in page-kit's shell points; nor any other ProseMirror type: what is left naming
+  prosemirror-kit is `ShellMenus.help`'s `HelpItem`, plain data of the kit's (§6).
+- **`shell.surfaces` 2.0 and `shell.menus` 2.0, 1.2 and 1.0 served.** Neither had a major in a release (v0.24.1's
+  `compat/declarations/` carry `shell.surfaces` 1.2 and `shell.menus` 1.0), so this makes them. Each 2's shape is 1's,
+  as `kuraa.rooms` 2's is: what changed is which point the views are members of. The new tokens take the new names
+  (`SHELL_SURFACES_2`, `SHELL_MENUS_2`), as `shell.tabs`' did: a token is a run-time export whose major the page reads
+  (`refusal` takes a contribution of the point's major alone), so the old ones keep meaning 1 (§4). Their types keep
+  their names for 2, as the services' majors did (`Surface`, `ShellMenus`, `SurfaceFrame`, `DocumentMenuContext`, …,
+  retagged `@since shell.surfaces 2.0` and `shell.menus 2.0`: a 1.x tag would make them members of the served major
+  alone), 1's an alias each (`Surface1`, `ShellMenus1`), the old tokens typed by them and tagged 1.0. The members
+  1.1 and 1.2 added (`workspaceMenu`'s `o.chosen` and `o.workspacesOnly`) are 2.0's.
+- **The translations, provider contracts alone.** The shell gives a surface nothing but its frame, and a menu's entries
+  nothing but the document they are made for, the same objects in both majors; no context or service of either point
+  reaches a component. So each step (`src/translate/shell-surfaces-1.ts`, `shell-menus-1.ts`) is `contributed` (the
+  contribution as it is) with `names` giving `kuraa.prosemirror` 1.2, as `kuraa.rooms` 1's does: a component naming
+  `shell.surfaces` 1 or `shell.menus` 1 is read through the page's harness (`pageAsServed`, `contributionsAsNewest`),
+  its contribution wrapped to the 2.0 token, and its manifest taken to name `kuraa.prosemirror` (`namedAs`), so `check`
+  asks nothing more of it. No machinery was added.
+- **Not gated at call time** (`ofPoint` was not needed), as the page split decided for the window's, the rooms' and the
+  formats' ProseMirror members. Each view is reached only through what is already gated: a surface's frame through a
+  contribution to `shell.surfaces`, the ⋯ menu's document through a contribution to `shell.menus`, each refused by the
+  page where the manifest does not name the point. `kuraa.prosemirror` is not a new point given only to those who name
+  it, but a point named so that a ProseMirror major majors it alone: its gate is `check`'s, at build, which asks a
+  component reading a view to name it. And a call-time gate would close nothing: the same view of the open document is
+  `opened()?.view()` (`OpenDocument.view()`, `kuraa.prosemirror` 1.2's since `shell.tabs`' split), which that split
+  left ungated; and `frame.editor` is a property, so a gate would be a getter that throws, breaking a surface that
+  spreads or inspects its frame.
+- **The manifests.** All 25 that named either point (21 `shell.surfaces`, 22 `shell.menus`) name 2.0 and contribute to
+  the new tokens; the template, component-test's fixtures, the e2e marks example (`tests/e2e/serve.ts`) and the tests'
+  manifests the same. `check`, run over every component with the views tagged, found the five `shell.tabs`' note
+  measured: comments, feature-example, inspector, outline and read-aloud, each now naming `kuraa.prosemirror` 1.2 with
+  prosemirror-kit among its dependencies (find, composition and words named it already). The e2e marks example names it
+  too, as feature-example's manifest does.
+- **The frozen components**, built against today's page-kit before any change (their own commit):
+  `frozen/page-kit-1-surfaces` (`kuraa.page` 6.0, `shell.surfaces` 1.2: a surface beside the document drawing
+  `frame.document.view()`'s text, one over an editor drawing `frame.editor`'s) and `frozen/page-kit-1-menus`
+  (`kuraa.page` 6.0, `shell.menus` 1.0: a ⋯ menu line counting the words of `DocumentMenuContext.view()`), run by
+  `frozen.test` through today's page harness, each read as 2's and named `kuraa.prosemirror` 1.2 through its step.
+  page-kit's next major (2.0.0, for `kuraa.page`'s) already takes these; `kit-versions.mjs` needs nothing more.
+- **`pnpm compat`**: the declarations written again; nothing told of this split (page-kit's `POINTS` told as before),
+  as 1's declarations kept their shape.
+- **One major per release**: a later change before the next release amends `shell.surfaces` 2.0, `shell.menus` 2.0 and
+  their steps.

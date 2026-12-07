@@ -508,26 +508,26 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
 test('⌘W closes the tab in the main window, and the focused window elsewhere; Close Window closes the focused window (0444)', async () => {
   const dir = makeRepo();
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
-  const tabs = () => app.evaluate<number>(`document.querySelectorAll('.tab-strip .tab').length`);
+  // notes.md's tab, as the page has it (the strip drawn only while there are several).
+  const notesTab = () => app.evaluate<boolean>(inPage(`return !!$t('tab:notes.md');`));
   try {
     await openNotes(app);
-    const open = await tabs();
-    expect(open).toBeGreaterThan(0);
-    // ⌘W (File › Close this tab's keys) with Updates focused: Updates closes, and the main window keeps its tabs.
+    expect(await notesTab()).toBe(true);
+    // ⌘W (File › Close this tab's keys) with Updates focused: Updates closes, and the main window keeps its tab.
     await app.menu('updates');
     await expect.poll(() => app.windows()).toContain('updates');
     await app.menu('kuraa:core:close-tab', { focused: 'updates' });
     await expect.poll(() => app.windows()).toEqual(['main']);
-    expect(await tabs()).toBe(open);
+    expect(await notesTab()).toBe(true);
     // Close Window (⇧⌘W) with Updates focused: Updates closes, not the main window.
     await app.menu('updates');
     await expect.poll(() => app.windows()).toContain('updates');
     await app.menu('close-window', { focused: 'updates' });
     await expect.poll(() => app.windows()).toEqual(['main']);
-    expect(await tabs()).toBe(open);
+    expect(await notesTab()).toBe(true);
     // ⌘W in the main window: its tab closes, and the window stays.
     await app.menu('kuraa:core:close-tab', { focused: 'main' });
-    await expect.poll(() => tabs()).toBe(open - 1);
+    await expect.poll(() => notesTab()).toBe(false);
     expect(await app.windows()).toEqual(['main']);
   } finally {
     await app.quit();

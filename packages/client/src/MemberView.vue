@@ -151,8 +151,8 @@ async function rename(current: string) {
         <span class="member-state" data-testid="member-state">{{ memberState(i, m).text }}</span>
       </div>
       <p class="menu-facts">{{ m.kind === 'server' ? S.servers.about : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle }}</p>
-      <!-- Whether it holds your latest work (0112): a server that does not, for a while, is said to be behind. -->
-      <p v-if="m.kind === 'server' && holding" :class="['menu-facts', { warn: holding.state === 'behind' }]" data-testid="server-holding">{{ holding.state === 'holds' ? S.servers.holdsMine : S.servers.behind(time(new Date(holding.since).toISOString())) }}</p>
+      <!-- Whether it holds your latest work (0112): taking it in for a moment (0459), behind after that. -->
+      <p v-if="m.kind === 'server' && holding" :class="['menu-facts', { warn: holding.state === 'behind' }]" data-testid="server-holding">{{ holding.state === 'holds' ? S.servers.holdsMine : holding.state === 'taking' ? S.servers.takingMine : S.servers.behind(time(new Date(holding.since).toISOString())) }}</p>
       <!-- And how it says it stands (0121): room on its disk, when it last took in work. -->
       <p v-if="health && (health.freeBytes !== null || health.lastFetch !== null)" :class="['menu-facts', { warn: health.lowOnSpace }]" data-testid="server-health">{{ health.lowOnSpace ? S.servers.lowOnSpace : S.servers.health(health.freeBytes !== null ? S.images.bytes(health.freeBytes) : null, health.lastFetch ? time(new Date(health.lastFetch).toISOString()) : null) }}</p>
 

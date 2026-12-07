@@ -6,7 +6,7 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
-import type { HostApi, HubApi, HubWorkspace, YourWorkspace } from './api.js';
+import type { HostApi, HubApi, HubWorkspace, YourWorkspace, YoursNow } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import { loadWorkspaceLink } from './navigation.js';
 import type { Notice, WorkspaceLink } from './types.js';
@@ -126,7 +126,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       if (l?.reachable && l.trouble.length) trouble[w.id] = l.trouble;
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, elsewhere: elsewhere.value, elsewhereNote: elsewhereNote.value, elsewhereAsk: elsewhereAsk.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
+      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, elsewhere: elsewhere.value, elsewhereNote: elsewhereNote.value, computers: computers.value, elsewhereAsk: elsewhereAsk.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
       {
         switch: (id) => {
           told?.(id);
@@ -157,15 +157,18 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   // Your workspaces on your other computers and not here (0376): asked as the menu opens, where workspaces may be
   // added here; the menu drawn again with them. Kept between openings, so it does not jump each time.
   const elsewhere = shallowRef<YourWorkspace[]>([]);
-  // Why one may be missing (0461): said where your settings are still arriving or your other devices are not connected.
+  // Why one may be missing (0461): said where your settings are still arriving. Your other devices not connected are
+  // not said in a line but by an icon on each workspace offered from them alone (0480).
   const elsewhereNote = shallowRef<string | null>(null);
+  const computers = shallowRef<YoursNow['computers']>([]);
   // In a browser signed in to a server (0467): your other devices to be asked for theirs, in Add a workspace.
   const elsewhereAsk = shallowRef(false);
   function loadElsewhere() {
     if (!ctx.canAdd.value) return;
     void hubApi.value.yoursNow().then((now) => {
       elsewhere.value = now?.workspaces ?? [];
-      elsewhereNote.value = now && (now.arriving || !now.computers.some((c) => c.online)) ? yoursSyncLine(now) : null;
+      elsewhereNote.value = now?.arriving ? yoursSyncLine(now) : null;
+      computers.value = now?.computers ?? [];
       elsewhereAsk.value = !!now && now.ask === 'ask' && now.computers.length > 0;
       redrawWorkspaceMenu();
     }, () => undefined);

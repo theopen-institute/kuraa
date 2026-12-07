@@ -3,7 +3,7 @@
 // file converted into Markdown to import it.
 import { randomBytes } from './crypto.js';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { cleanImage, filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
@@ -71,6 +71,84 @@ export class FileMaking {
     this.host.filesChanged(ready.map((f) => f.path), { rooms: true });
     // At the top of an arranged folder (0306): an import's folder, files dropped or added.
     await this.host.placeNew(ready.map((f) => f.path));
+    return { created: ready.map((f) => f.path), skipped };
+  }
+
+  /**
+   * A folder's files made these (0471, step 4: a style imported from another workspace brought up to date), in one
+   * commit: each written over the one there or new, those there not among them taken away. All or none: where one
+   * cannot be written or the commit fails, the folder is as it was. Not a folder fewer read (0069), whose commits go
+   * into a space of their own. Images kept without their details, as `createFiles` keeps them.
+   */
+  async replaceFolder(given: string, files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+    const folder = this.host.relPath(given).replace(/\/+$/, '');
+    const bad = unportablePath(folder);
+    if (bad || !folder || folder === '.') throw new HttpError(400, bad ?? `${given} is not a folder of the workspace`);
+    const seen = new Set<string>();
+    const ready: { path: string; abs: string; data: string | Uint8Array }[] = [];
+    const skipped: { path: string; why: string }[] = [];
+    for (const f of files) {
+      const path = this.host.relPath(f.path);
+      const why = unportablePath(path);
+      if (why) throw new HttpError(400, why);
+      if (!path.startsWith(`${folder}/`)) throw new HttpError(400, `${path} is not in ${folder}, whose files these replace`);
+      if (seen.has(path.toLowerCase())) throw new HttpError(400, `${path} is named twice`);
+      seen.add(path.toLowerCase());
+      let data: string | Uint8Array = f.text ?? f.bytes ?? '';
+      if (f.bytes && /\.(png|jpe?g|gif|webp|svg)$/i.test(path)) {
+        const clean = cleanImage(f.bytes);
+        if (!clean) {
+          skipped.push({ path, why: 'an image whose details could not be found (it may be damaged)' });
+          continue;
+        }
+        data = clean.bytes;
+      }
+      ready.push({ path, abs: this.host.resolvePath(path), data });
+    }
+    if (this.host.peers) {
+      if (!(await this.host.peers.access(folder)).canWrite) throw new HttpError(403, `You may not change ${folder}`);
+      if ((await this.host.peers.spaceForNew(`${folder}/x`)) !== null) throw new HttpError(403, `${folder} is read by fewer people: its files are not replaced from here`);
+    }
+    const by = creditFor(o.by);
+    const changed = await this.host.serial(async () => {
+      await this.host.requireWritable();
+      const root = this.host.resolvePath(folder);
+      const there = (await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []))
+        .filter((e) => e.isFile() || e.isSymbolicLink())
+        .map((e) => `${folder}/${join(e.parentPath, e.name).slice(root.length + 1).split('\\').join('/')}`);
+      const keep = new Set(ready.map((f) => f.path));
+      const gone = there.filter((p) => !keep.has(p));
+      // What was there, to put back where it cannot all be done.
+      const before = new Map<string, Buffer | null>();
+      for (const p of [...ready.map((f) => f.path), ...gone]) before.set(p, await readFile(this.host.resolvePath(p, { link: 'self' })).catch(() => null));
+      const paths: string[] = [];
+      try {
+        for (const f of ready) {
+          const data = typeof f.data === 'string' ? Buffer.from(f.data) : Buffer.from(f.data);
+          const now = before.get(f.path);
+          if (now && Buffer.compare(now, data) === 0) continue;
+          await mkdir(dirname(f.abs), { recursive: true });
+          await writeAtomic(f.abs, data);
+          paths.push(f.path);
+        }
+        for (const p of gone) {
+          await rm(this.host.resolvePath(p, { link: 'self' }), { force: true });
+          paths.push(p);
+        }
+        if (paths.length) await this.host.commitPaths(paths, o.message, by);
+        return paths;
+      } catch (e) {
+        for (const p of paths) {
+          const was = before.get(p);
+          const abs = this.host.resolvePath(p, { link: 'self' });
+          if (was) await writeAtomic(abs, was).catch(() => undefined);
+          else await rm(abs, { force: true }).catch(() => undefined);
+        }
+        if (paths.length) await this.host.git.stage(paths).catch(() => undefined);
+        throw e;
+      }
+    });
+    if (changed.length) this.host.filesChanged(changed, { rooms: true });
     return { created: ready.map((f) => f.path), skipped };
   }
 

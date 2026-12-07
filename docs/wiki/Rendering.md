@@ -53,7 +53,11 @@ document. A file that is not a style, or brings files a style does not (a progra
 refused. A style file, or a style's folder, dropped on the Export panel is added the same way. Components may bring
 styles too ([Making components](Making-components.md)): the Style menu offers them under *From components*, and one
 is copied into the workspace when it is first chosen, made the default or changed, so a new version of the
-component never changes how your documents look. Your own styles in every workspace are to come.
+component never changes how your documents look. The styles of your other workspaces on this computer are offered
+under *From your other workspaces*, as each last committed them, and copied in the same way: an organisation's house
+styles can live in a workspace of their own. Where that workspace changes a style later, the copy stays as it is
+until you press **Update from …** beside the Style menu, which takes that workspace's files in place of the copy's
+(what was changed in the copy is given up). Your own styles in every workspace are to come.
 
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as

@@ -372,6 +372,45 @@ test('a workspace given a key in Settings › You opens by it; none has one at f
   }
 });
 
+test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged, and the menu lists them so (0463)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-order-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name }),
+  });
+  for (const name of ['Thesis', 'Fieldwork', 'Letters']) expect((await add(name)).status).toBe(201);
+  const menuOrder = async () => {
+    await page.getByTestId('workspace-switcher').click();
+    const ids = await page.locator('[data-testid^="workspace:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice('workspace:'.length)));
+    await page.keyboard.press('Escape');
+    return ids;
+  };
+  const rows = () => page.locator('[data-testid^="workspace-row:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice('workspace-row:'.length)));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    // As they were added, at first.
+    expect(await menuOrder()).toEqual(['thesis', 'fieldwork', 'letters']);
+
+    await openYourSettings(page);
+    await expect(page.getByTestId('workspace-up:thesis')).toBeDisabled();
+    await page.getByTestId('workspace-up:letters').click();
+    await expect.poll(rows).toEqual(['thesis', 'letters', 'fieldwork']);
+    // Dragged by its name: Fieldwork onto the top of Thesis's row, so first.
+    await page.getByTestId('workspace-row:fieldwork').locator('.workspace-key-name').dragTo(page.getByTestId('workspace-row:thesis'), { targetPosition: { x: 40, y: 3 } });
+    await expect.poll(rows).toEqual(['fieldwork', 'thesis', 'letters']);
+    await page.getByTestId('settings-close').click();
+
+    expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
+    // Kept with your settings: the same after the page is opened again.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
+  } finally {
+    await hub.close();
+  }
+});
+
 test('a workspace in a folder a cloud service keeps is said to be, and moved out of it into the workspaces’ folder (0103)', async ({ page }) => {
   // A home of the test's own, with a Dropbox folder in it: found as Dropbox's by its name (cloud.ts).
   const home = mkdtempSync(join(tmpdir(), 'kuraa-e2e-home-'));
@@ -464,6 +503,7 @@ test('the welcome on a hub with no workspace signs you in from another device (0
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
     await expect(welcome.getByLabel('Your name')).toBeVisible();
     await welcome.getByTestId('welcome-other-device').click();
+    await welcome.getByTestId('welcome-paste').locator('summary').click();
     await welcome.getByTestId('welcome-line').fill(exportPerson(ada));
     await welcome.getByTestId('welcome-sign-in-button').click();
     await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');

@@ -4,6 +4,12 @@
 // service `Kuraa`. On a Mac only from the app as it is bundled: the Keychain lets the app that made an item read it
 // without asking, and a program built afresh (`pnpm dev`) is another app each time. Where the store fails (no Secret
 // Service running), the host keeps the credential in its file, as before.
+//
+// This device only (0454: the identity's key above all): on Windows each kept `Local`, on this machine, not
+// `Enterprise`, which a domain's roaming profile carries to the person's other machines. The Mac's login Keychain and
+// the Secret Service keep their items on the device.
+use std::collections::HashMap;
+
 use serde_json::{json, Value};
 
 /// The service each secret is kept under.
@@ -17,11 +23,18 @@ pub fn offered() -> bool {
     keyring::Entry::store_status().is_ok()
 }
 
-fn entry(name: &str) -> Result<keyring::Entry, String> {
+fn entry(name: &str) -> Result<keyring_core::Entry, String> {
     if name.is_empty() || name.len() > 1000 {
         return Err("A credential's name is between 1 and 1000 characters.".into());
     }
-    keyring::Entry::new(SERVICE, name).map_err(|e| e.to_string())
+    // The store made the default (keyring's, as `offered` asked for it) before an entry is built in it.
+    keyring::Entry::store_status().as_ref().map_err(|e| e.to_string())?;
+    if cfg!(windows) {
+        keyring_core::Entry::new_with_modifiers(SERVICE, name, &HashMap::from([("persistence", "Local")]))
+    } else {
+        keyring_core::Entry::new(SERVICE, name)
+    }
+    .map_err(|e| e.to_string())
 }
 
 /// The calls, each blocking (the store may ask the person): `get`, `set`, `remove`.

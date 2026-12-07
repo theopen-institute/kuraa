@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import type { Identity } from './identity.js';
-import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import { adoptLog, createPerson, IdentityKeyNeeded, identityKeyOf, vouchedHere, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
 import type { Policy } from './policy.js';
 import type { PresentOptions } from './present.js';
 import { revokeKeyMessage } from './records.js';
@@ -125,6 +125,29 @@ export class Self {
   }
 
   /**
+   * Your identity's log as this workspace knows it, where it goes on from the one kept here (0454): moved to another
+   * device of yours, or recovered on one. Taken in, and whatever this device had of the identity's key let go of
+   * (person.ts, adoptLog): it goes on as a device vouched for, its signing key kept by the move or the recovery.
+   * Then said again here. Whether it was taken in. Not where a test gives its person.
+   */
+  async followLog(): Promise<boolean> {
+    if (this.ctx.person() !== undefined) return false;
+    const person = await this.person();
+    if (!person) return false;
+    const there = await this.ctx.identity.identityState(person.id);
+    if (!there || there.disputed || there.events.length <= person.events.length) return false;
+    const adopted = await adoptLog(there.events, personFile());
+    if (!adopted) return false;
+    this.personRead = null;
+    this.ctx.log(adopted.publicKey.equals(person.publicKey)
+      ? 'peers: your identity’s log, as another device of yours said it, taken in here'
+      : 'peers: your identity is kept on another device of yours now (moved or recovered there): this device let go of its key, and goes on vouched for');
+    this.sayAgain();
+    await this.syncPerson();
+    return true;
+  }
+
+  /**
    * Say in this workspace which key this device's commits are signed with (with
    * that key's signature) and, if this computer keeps its person's identity,
    * that the key is theirs and which of their keys they revoked (with their
@@ -148,23 +171,48 @@ export class Self {
     // them still counts; nothing after changes the workspace). Before its person's word, which marks it too.
     if (this.ctx.heldByServer()) await this.ctx.identity.markHeld(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
-    if (vouched) await this.ctx.identity.vouchFrom(vouched, key);
+    if (vouched) {
+      await this.ctx.identity.vouchFrom(vouched, key);
+      await this.ctx.identity.witness(vouched.id, vouched.events, key);
+      // A browser signed out (0454): its present key revoked by its own word, kept by the seat, said here.
+      const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
+      if (own.length) {
+        const heads = await this.ctx.branchTips();
+        for (const r of own) await this.ctx.identity.revokeKey(vouched.id, r.key, r.key, r.proof, heads);
+      }
+    }
     // Its person's present key (0174, step 2): theirs, as their identity said, so what it signs is theirs.
     for (const v of this.ctx.present()?.vouches ?? []) await this.ctx.identity.passVouch(v);
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.ctx.identity.identityState(person.id));
     if (person && there && there.events.length > person.events.length) {
-      this.ctx.log(`peers: your identity was recovered on another computer; copy it here again for what you save here to be marked as yours`);
+      // Moved or recovered on another device of yours (0454): followed (followLog), unless it does not go on from this one.
+      if (this.ctx.person() === undefined && !there.disputed && (await adoptLog(there.events, personFile()))) {
+        this.personRead = null;
+        this.saidFor = null;
+        return this.syncPerson();
+      }
+      this.ctx.log(`peers: your identity’s log in this workspace does not go on from the one kept here: sign in on this device again`);
     } else if (person) {
-      await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true });
+      // Vouched for once, by the identity's key: where this device has not its secret half (0454: in the app's key store,
+      // beside `pnpm dev`; or pasted when needed), one vouched before stands, and one not yet waits for the device that has it.
+      // A device your identity's holder vouched for (0454): its word, as the holder signed it.
+      const given = person.secretKey ? null : await vouchedHere();
+      if (given) await this.ctx.identity.vouchFrom(given, key);
+      else await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true }).catch((e: unknown) => {
+        if (!(e instanceof IdentityKeyNeeded)) throw e;
+        this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');
+      });
+      // Its person's log as this device has it, witnessed (0453, H2): what it made or took first, against another at one place.
+      await this.ctx.identity.witness(person.id, person.events, key);
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.ctx.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.
-      for (const r of await revokedKeys(revoked)) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads);
+      for (const r of await revokedKeys(revoked)) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads, { lost: r.lost === true });
       // Keys no longer theirs since their identity was recovered: revoked here too, for their cutoff.
-      for (const k of await this.ctx.identity.droppedKeys(person.id)) {
-        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, crypto.sign(revokeKeyMessage(k), person.secretKey).toString('hex'), heads);
+      for (const k of person.secretKey ? await this.ctx.identity.droppedKeys(person.id) : []) {
+        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, crypto.sign(revokeKeyMessage(k), identityKeyOf(person).secretKey).toString('hex'), heads);
       }
     }
     this.saidFor = said;

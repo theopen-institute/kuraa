@@ -12,6 +12,14 @@ export const GROUPS: { id: 'page' | 'text' | 'accent' | 'warnings' | 'code' | 'm
   { id: 'marked', colours: THEME_COLOURS.filter((c) => c.startsWith('text-') || c.startsWith('bg-')) },
 ];
 
+/** A theme's sizes in two groups, so that the app's are not taken for a document's: a document's text (`doc-…`), and
+ * the interface around it, the sidebar's text among them (`ui-text`, `radius`, `density`). Every size in one. */
+export type SizeGroup = 'document' | 'interface';
+export const SIZE_GROUPS: { id: SizeGroup; sizes: ThemeSize[] }[] = [
+  { id: 'document', sizes: (Object.keys(THEME_SIZES) as ThemeSize[]).filter((z) => z.startsWith('doc-')) },
+  { id: 'interface', sizes: (Object.keys(THEME_SIZES) as ThemeSize[]).filter((z) => !z.startsWith('doc-')) },
+];
+
 /** A theme being made: every part present, empty where the theme says nothing (Kuraa's own shown there). */
 export interface Draft {
   label: string;

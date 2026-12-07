@@ -1,0 +1,111 @@
+// The settings key (0454; 0453, M2 and M3): kept with those it replaced, taken from the key file before it; sealed to
+// each computer of yours by its box key, never to a key that is not yours now; made anew without the device removed.
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import { boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
+import { SettingsKeys, boxMessage } from '../src/settingsKeys.js';
+import { changeKeys, readKeys } from '../src/you.js';
+
+const before = process.env.KURAA_PERSON;
+const dirs: string[] = [];
+const temp = () => {
+  const d = mkdtempSync(join(tmpdir(), 'kuraa-settings-key-'));
+  dirs.push(d);
+  return d;
+};
+/** This process as one computer of yours or another: its folder for your identity's files. */
+const as = (dir: string) => (process.env.KURAA_PERSON = join(dir, 'person.json'));
+
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+afterAll(() => {
+  if (before === undefined) delete process.env.KURAA_PERSON;
+  else process.env.KURAA_PERSON = before;
+});
+
+describe('the settings key on one computer', () => {
+  it('takes in the key file from before 0454, and keeps the keys a new one replaced, to open what they sealed', async () => {
+    const d = temp();
+    as(d);
+    const old = 'ab'.repeat(32);
+    writeFileSync(join(d, 'you-seal.key'), old);
+    expect((await readSealKey())!.toString('hex')).toBe(old);
+    const sealed = seal(Buffer.from(old, 'hex'), { a: 1 }, 'thing');
+    const next = await newSealKey();
+    expect(existsSync(join(d, 'you-seal.key'))).toBe(false);
+    expect(JSON.parse(readFileSync(join(d, 'settings-key.json'), 'utf8'))).toEqual({ current: next.toString('hex'), before: [old] });
+    // Opened by the key before, said to be: to be sealed again with the one now.
+    expect(unsealAny(await sealKeys(), sealed, 'thing')).toEqual({ value: { a: 1 }, by: 1 });
+    expect(unsealAny(await sealKeys(), seal(next, { b: 2 }, 'thing'), 'thing')).toEqual({ value: { b: 2 }, by: 0 });
+  });
+
+  it('seals to a box key that only its secret half opens', async () => {
+    as(temp());
+    const box = await boxKeys();
+    expect((await boxKeys()).publicKey.equals(box.publicKey)).toBe(true);
+    const key = await ensureSealKey();
+    const sealed = sealTo(box.publicKey, key);
+    expect(openSealedTo(box, sealed)!.equals(key)).toBe(true);
+    as(temp());
+    expect(openSealedTo(await boxKeys(), sealed)).toBeNull();
+  });
+});
+
+describe('the settings key among your computers', () => {
+  /** Your settings' store, as far as the key goes: one file's text, as the store keeps it. */
+  function store() {
+    let text = '';
+    return { keys: async () => readKeys(text), changeKeys: async (c: Parameters<typeof changeKeys>[1]) => void (text = changeKeys(text, c, Date.now())), text: () => text };
+  }
+
+  it('reaches another computer of yours by its box key, not a key that is not yours, and is made anew without one removed', async () => {
+    const s = store();
+    const [a, b, c] = [temp(), temp(), temp()];
+    const [sa, sb, sc] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+    // Yours: A's and B's keys; C's is not (another's, or a server's), though it puts its box in your store.
+    let yours = new Set([hex(sa), hex(sb)]);
+    const changed: string[] = [];
+    const keys = (dir: string, signing: typeof sa, name: string) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, changed: async () => void changed.push(name), log: () => undefined });
+    const [ka, kb, kc] = [keys(a, sa, 'A'), keys(b, sb, 'B'), keys(c, sc, 'C')];
+
+    as(a);
+    const first = await ensureSealKey();
+    await ka.sync();
+    expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sa) });
+    // B, with no key yet, says where to seal it to it; and waits.
+    as(b);
+    await kb.sync();
+    expect(await readSealKey()).toBeNull();
+    as(c);
+    await kc.sync();
+    // A seals it to B, not to C.
+    as(a);
+    await ka.sync();
+    expect(Object.keys(readKeys(s.text()).sealedFor).sort()).toEqual([hex(sa), hex(sb)].sort());
+    as(b);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    expect(changed).toEqual(['B']);
+    // A box said to be B's but not signed by B's key is sealed to by no one.
+    const forged = await boxKeys();
+    await s.changeKeys({ boxes: { [hex(sb)]: { box: forged.publicKey.toString('hex'), proof: crypto.sign(boxMessage(forged.publicKey.toString('hex')), sc.secretKey).toString('hex') } } });
+
+    // B removed as lost or stolen: a new key, sealed to A alone; B keeps the old, and never takes the new.
+    as(a);
+    yours = new Set([hex(sa)]);
+    const id = await ka.anew([hex(sb)]);
+    const now = readKeys(s.text());
+    expect(now.current?.id).toBe(id);
+    expect(Object.keys(now.sealedFor)).toEqual([hex(sa)]);
+    expect(keyId((await readSealKey())!)).toBe(id);
+    expect((await sealKeys())[1]!.equals(first)).toBe(true);
+    as(b);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+  });
+});

@@ -12,8 +12,9 @@ ones: a new folder (made a git repository, inside `~/research`), or a workspace 
 joined with their invite link. **Invite people…** (there, and in the menu) makes an invite link
 for the open workspace, to send to whoever should join it, or to show as three words (**Show as
 words**) for someone with Kuraa open now to type in Add a workspace
-([0171](../decisions/0171-pairing-words.md)); your identity goes to another computer of yours the
-same way (Settings › You › Add a device…). The desktop app works this way by itself:
+([0171](../decisions/0171-pairing-words.md)); another computer of yours is added the other way round:
+it shows the words, typed in Settings › You › Add a device… on the device holding your identity
+([0454](../decisions/0454-one-place-holds-your-identity.md)). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take
@@ -27,6 +28,12 @@ copied until you ask. One shows once this computer's settings have synced with a
 under the list, a line says when your settings are still coming from another device, or which of your
 devices are connected, or when one last was. A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
+
+**Settings › You › Workspace order and keys** arranges the menu: drag a workspace to its place (or move it by its ↑
+and ↓), and give it a number from 1 to 9 to open it by a key, ⌘ with the number in the app (Ctrl on Windows and
+Linux), ⌃⌘ in a browser on a Mac; none has one at first. The menu lists them as they were added until arranged, and
+one added since goes at the bottom. Both are your settings, the same on all your computers, unless **Set differently on
+this device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md)).
 
 **A workspace has one name, the same for everyone in it**
 ([0061](../decisions/0061-one-name-for-a-workspace.md)). Whoever makes it names it; it is kept in

@@ -1566,6 +1566,9 @@ importers:
       '@kuraa-writer/theme-kit':
         specifier: workspace:*
         version: link:../theme-kit
+      '@noble/curves':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@scure/bip39':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1620,6 +1623,9 @@ importers:
       sirv:
         specifier: 3.0.2
         version: 3.0.2
+      sodium-universal:
+        specifier: ^5.0.1
+        version: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
       tinyqueue:
         specifier: 3.0.0
         version: 3.0.0
@@ -3440,6 +3446,10 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
+
+  '@noble/curves@2.4.0':
+    resolution: {integrity: sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==}
+    engines: {node: '>= 20.19.0'}
 
   '@noble/ed25519@3.2.0':
     resolution: {integrity: sha512-criDgRlnUA09hchYrTy/JUWPIEap5rZxQe6wDWzRx51oWWpDRcUpuNzlgPxDJaOK6AsW9c0wKcj3rKRv6t+bPQ==}
@@ -7510,6 +7520,10 @@ snapshots:
       '@emnapi/runtime': 2.0.0-beta.2
       '@tybys/wasm-util': 0.10.4
     optional: true
+
+  '@noble/curves@2.4.0':
+    dependencies:
+      '@noble/hashes': 2.4.0
 
   '@noble/ed25519@3.2.0': {}
 

@@ -90,6 +90,8 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
 - **People…** asks the server who its owner and admins are. **Only the owner** makes admins (**Add an admin…** shows
   words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
   admin.
+- After your identity is recovered, each server is marked *look at its people* until you open **People…**: whoever
+  had your identity's key before may have changed who runs it, and the recovery does not undo that there.
 - **Remove…** on the server itself takes you off it there. If you were its owner, it is left with no owner: its
   admins stay, and its command line changes the rest.
 

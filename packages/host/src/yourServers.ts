@@ -34,6 +34,11 @@ export interface YourServer extends ServerLine {
   paired: number;
   /** Your role there (0451), as it last said: none where it said you have none (or it was paired before 0456). */
   role?: ServerPeopleRole;
+  /**
+   * When your identity was recovered, until you next look at its owner and admins (0473 M9): whoever had your key
+   * before may have changed them, which the recovery does not undo.
+   */
+  recovered?: number;
 }
 
 /** A server as a page is shown it. */
@@ -43,6 +48,8 @@ export interface ServerShown {
   newWorkspaces: boolean;
   /** Your role there (0451), as it last said; null where it said you have none: pair it again. */
   role: ServerPeopleRole | null;
+  /** Your identity was recovered since you last looked at its owner and admins (0473 M9): look again. */
+  recovered: boolean;
 }
 
 /** A server's owner and admins, as its owner or an admin is shown them (0451). */
@@ -73,12 +80,12 @@ export function openServer(keys: Buffer | readonly Buffer[], serverKey: string, 
   // A claim is used once, as it is paired: never kept. (A pairing, 0442's, checkLine leaves out.)
   const { claim, ...kept } = line;
   void claim;
-  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
+  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(typeof v.recovered === 'number' && v.recovered > 0 ? { recovered: v.recovered } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
 }
 
 export const sealServer = (key: Buffer, s: YourServer) => seal(key, s, serverSetting(s.key));
 
-const shown = (s: YourServer): ServerShown => ({ key: s.key, name: s.name, newWorkspaces: s.newWorkspaces, role: s.role ?? null });
+const shown = (s: YourServer): ServerShown => ({ key: s.key, name: s.name, newWorkspaces: s.newWorkspaces, role: s.role ?? null, recovered: !!s.recovered });
 
 export interface YourServersOptions {
   /** Your settings' store, while it is open here. */
@@ -162,12 +169,17 @@ export class YourServers {
     return { ...person, device: d && d.vouched.id === person.id ? d : null };
   }
 
-  /** Your role as the server last said it, kept to show. */
-  private async keepRole(o: { store: ServerStore; key: Buffer }, s: YourServer, role: ServerPeopleRole | null): Promise<YourServer> {
-    if ((s.role ?? null) === role) return s;
-    const { role: before, ...rest } = s;
+  /**
+   * Your role as the server last said it, kept to show; and whether its people are to be looked at since a recovery
+   * (`recovered`: a time, marked; null, looked at; left out, as it was).
+   */
+  private async keepRole(o: { store: ServerStore; key: Buffer }, s: YourServer, role: ServerPeopleRole | null, recovered?: number | null): Promise<YourServer> {
+    const mark = recovered === undefined ? s.recovered : recovered ?? undefined;
+    if ((s.role ?? null) === role && mark === s.recovered) return s;
+    const { role: before, recovered: was, ...rest } = s;
     void before;
-    const now: YourServer = { ...rest, ...(role ? { role } : {}) };
+    void was;
+    const now: YourServer = { ...rest, ...(role ? { role } : {}), ...(mark ? { recovered: mark } : {}) };
     await o.store.changeServers({ [s.key]: sealServer(o.key, now) });
     return now;
   }
@@ -263,29 +275,38 @@ export class YourServers {
       throw e;
     }
     if (a.t !== 'people') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
-    await this.keepRole(o, o.s, a.you);
+    // Looked at: no longer marked as to be looked at since a recovery.
+    await this.keepRole(o, o.s, a.you, null);
     return { owner: a.owner, admins: a.admins, you: a.you, me: o.person.id };
   }
 
   /**
    * Each server of yours told your identity's log as it is now (0454: a recovery's clean-up): it takes the log as it
-   * checks who asks (any request), and refuses the key the recovery replaced from then on. By name, those told and
-   * those not reached (told the next time).
+   * checks who asks (any request), and refuses the key the recovery replaced from then on. Each marked to have its
+   * owner and admins looked at (0473 M9: whoever had the key may have changed them), with your role as it now says.
+   * By name, those told and those not reached (told the next time).
    */
   async tellAll(): Promise<{ told: string[]; missed: string[] }> {
     const o = await this.open();
     const out = { told: [] as string[], missed: [] as string[] };
     if (!o) return out;
-    await Promise.all(o.servers.map(async (s) => {
+    const at = Date.now();
+    // One at a time: each keeps its mark in your settings' store.
+    for (const s of o.servers) {
+      let role: ServerPeopleRole | null | undefined;
       try {
-        await this.ask(s, o.person, { t: 'people' });
+        const a = await this.ask(s, o.person, { t: 'people' });
+        if (a.t === 'people') role = a.you;
         out.told.push(s.name);
       } catch (e) {
         // Refused for want of a role there: the log was taken all the same, as it checked who asked.
-        if (e instanceof HttpError && e.status < 500) out.told.push(s.name);
-        else out.missed.push(s.name);
+        if (e instanceof HttpError && e.status < 500) {
+          out.told.push(s.name);
+          if (/not this server’s owner/.test(e.message)) role = null;
+        } else out.missed.push(s.name);
       }
-    }));
+      await this.keepRole(o, s, role === undefined ? s.role ?? null : role, at).catch((e: Error) => this.o.log(`your servers: ${s.name} not marked to look at: ${e.message}`));
+    }
     return out;
   }
 

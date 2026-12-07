@@ -272,7 +272,11 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       expect((await api(w, '/api/sync', { method: 'POST', body: '{}' })).status).toBeLessThan(300);
       await until(async () => (await api(w, '/api/files?path=other.md')).status, (s) => s === 200, 30_000, 'the laptop’s file on the phone');
     } catch (e) {
-      throw new Error(`${(e as Error).message}\n${h.output()}`, { cause: e });
+      // And where the backup stands, as the host says (never synced, still busy, or why not) and as git has it.
+      const said = (f: () => string | Promise<string>) => Promise.resolve().then(f).catch((x: Error) => `(${x.message.split('\n')[0]})`);
+      const standing = await said(async () => JSON.stringify(await (await api(w, '/api/backups')).json()));
+      const remotes = await said(() => git(ws!.path, 'config', '--get-regexp', '^remote\\.'));
+      throw new Error(`${(e as Error).message}\nbackups: ${standing}\nremotes: ${remotes}\n${h.output()}`, { cause: e });
     }
     await h.stop();
     // Longer than any one of its waits (30 s each, twice that with KURAA_TEST_SLOW=2) with time for the rest, so a wait

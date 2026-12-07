@@ -321,7 +321,9 @@ export class Backups {
     if (this.closed) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      void this.names().then((names) => Promise.all(names.map((n) => this.sync(n, false)))).catch(() => undefined);
+      void this.names()
+        .then((names) => Promise.all(names.map((n) => this.sync(n, false))))
+        .catch((e: Error) => this.o.log(`backups: not pushed after the save: ${e.message}`));
     }, this.o.delayMs);
     this.timer.unref?.();
   }
@@ -381,17 +383,25 @@ export class Backups {
 
   private async syncNow(name: string, fetchFirst: boolean): Promise<string | null> {
     if (this.closed) return null;
-    const t = (await this.current()).get(name);
-    if (!t) return null;
-    const remote = t.remote;
     const s = this.status.get(name) ?? { lastSync: null, error: null, busy: false };
-    this.status.set(name, s);
-    s.busy = true;
     const fail = (why: string) => {
       s.error = why;
+      this.status.set(name, s);
       this.o.log(`backup ${name}: ${why}`);
       return null;
     };
+    // The backups read (a remote made for a new one) before anything is synced: where that fails, said as any failure
+    // is, not lost in the callers' catch, which left a backup never pushed to with nothing said why.
+    let t: Target | undefined;
+    try {
+      t = (await this.current()).get(name);
+    } catch (e) {
+      return fail((e as Error).message);
+    }
+    if (!t) return null;
+    const remote = t.remote;
+    this.status.set(name, s);
+    s.busy = true;
     try {
       let said = '';
       for (let i = 0; i < TRIES; i++) {
